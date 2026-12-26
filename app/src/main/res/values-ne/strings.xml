@@ -1184,6 +1184,10 @@
     <string name="media_tray_live_hint">यो च्याटमा स्ट्रिम गर्नुहोस्</string>
     <string name="media_tray_clip_hint">छोटो क्लिप रेकर्ड गर्नुहोस्</string>
     <string name="cd_retake_photo">फेरि खिच्नुहोस्</string>
+    <string name="video_live_broadcast">लाइभ प्रसारण</string>
+    <string name="cd_clip_start">भिडियोको सुरु</string>
+    <string name="cd_clip_end">भिडियोको अन्त्य</string>
+    <string name="cd_clip_position">प्लेब्याकको स्थान</string>
     <string name="photo_capture_failed">फोटो खिच्न सकिएन</string>
     <string name="cd_shutter">फोटो खिच्नुहोस् वा भिडियो रेकर्ड गर्नुहोस्</string>
     <string name="cd_stop_recording">रेकर्डिङ रोक्नुहोस्</string>

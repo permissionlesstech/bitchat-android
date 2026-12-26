@@ -1196,6 +1196,10 @@
     <string name="media_tray_live_hint">Diffuser dans cette discussion</string>
     <string name="media_tray_clip_hint">Enregistrer un court clip</string>
     <string name="cd_retake_photo">Reprendre</string>
+    <string name="video_live_broadcast">Diffusion en direct</string>
+    <string name="cd_clip_start">Début de la vidéo</string>
+    <string name="cd_clip_end">Fin de la vidéo</string>
+    <string name="cd_clip_position">Position de lecture</string>
     <string name="photo_capture_failed">Impossible de prendre la photo</string>
     <string name="cd_shutter">Prendre une photo ou enregistrer une vidéo</string>
     <string name="cd_stop_recording">Arrêter l\'enregistrement</string>

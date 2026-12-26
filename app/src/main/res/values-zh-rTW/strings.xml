@@ -1172,6 +1172,10 @@
     <string name="media_tray_live_hint">直播到此聊天</string>
     <string name="media_tray_clip_hint">錄製一段短片</string>
     <string name="cd_retake_photo">重拍</string>
+    <string name="video_live_broadcast">直播</string>
+    <string name="cd_clip_start">影片開頭</string>
+    <string name="cd_clip_end">影片結尾</string>
+    <string name="cd_clip_position">播放位置</string>
     <string name="photo_capture_failed">無法拍攝照片</string>
     <string name="cd_shutter">拍照或錄影</string>
     <string name="cd_stop_recording">停止錄影</string>

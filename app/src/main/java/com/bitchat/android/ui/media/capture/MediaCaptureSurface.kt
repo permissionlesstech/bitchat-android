@@ -1,6 +1,8 @@
 package com.bitchat.android.ui.media.capture
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -18,11 +20,14 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsIgnoringVisibility
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -41,6 +46,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.round
 import com.bitchat.android.R
 import com.bitchat.android.core.ui.component.paper.PaperShapes
 import com.bitchat.android.ui.media.Darkroom
@@ -107,7 +113,7 @@ internal fun MediaCaptureSurface(
                 liveAvailable = state.liveAvailable,
                 onGallery = onGallery,
                 onFile = onFile,
-                onVideo = { state.openCamera(CameraMode.VIDEO) },
+                onVideo = state::openForVideo,
                 onDismiss = state::dismiss
             )
         }
@@ -123,6 +129,13 @@ internal fun MediaCaptureSurface(
             trayVisible = trayVisible
         )
 
+        ClipCut(
+            state = state,
+            modifier = Modifier
+                .offset { geometry.timeline.topLeft.round() }
+                .size(with(density) { geometry.timeline.size.toDpSize() })
+        )
+
         if (state.expanded) {
             Darkroom {
                 StageChrome(
@@ -136,7 +149,7 @@ internal fun MediaCaptureSurface(
                     hold = state.hold,
                     holdProgress = state.holdProgress,
                     videoEnabled = state.videoEnabled,
-                    liveAvailable = state.liveAvailable,
+                    goesLive = state.videoEnabled && state.wantsLive && state.liveAvailable,
                     micOn = state.micOn,
                     captureHasAudio = state.captureHasAudio,
                     clipProgress = state.clipProgress,
@@ -193,6 +206,12 @@ private fun CapturePicture(
 ) {
     val palette = LocalPaperPalette.current
     val density = LocalDensity.current
+    // Gives the timeline of a clip its room, where there is not enough.
+    val clipRoom = animateFloatAsState(
+        targetValue = if (state.draft is ClipDraft) 1f else 0f,
+        animationSpec = tween(BitchatMotion.EMPHASIZED_MS, easing = FastOutSlowInEasing),
+        label = "clipRoom"
+    )
     val tileInteraction = remember { MutableInteractionSource() }
     val swipeThreshold = with(density) { 48.dp.toPx() }
     val cameraLabel = stringResource(R.string.attach_camera)
@@ -200,13 +219,13 @@ private fun CapturePicture(
         state.videoEnabled && state.draft == null
     Box(
         modifier = Modifier
-            .tileToFrame(motion, geometry, heightPx)
+            .tileToFrame(motion, geometry, clipRoom, heightPx)
             .background(ViewerBackdrop)
             .then(
                 if (!state.expanded) {
                     Modifier
                         .clickable(interactionSource = tileInteraction, indication = null, role = Role.Button) {
-                            state.openCamera(CameraMode.PHOTO)
+                            state.openCamera()
                         }
                         .semantics { contentDescription = cameraLabel }
                 } else if (state.phase == CapturePhase.IDLE && state.videoEnabled) {
@@ -256,11 +275,14 @@ private fun CapturePicture(
                     startedAt = state.startedAt,
                     weakLink = state.weakLink,
                     frameCorner = with(density) { geometry.frameCorner.toDp() },
-                    showQuality = choosingVideo && state.liveAvailable,
+                    showLiveSwitch = choosingVideo,
+                    wantsLive = state.wantsLive,
+                    showQuality = choosingVideo && state.wantsLive && state.liveAvailable,
                     quality = state.quality,
-                    showClipReason = choosingVideo && !state.liveAvailable && cameraProblem == null,
+                    showClipReason = choosingVideo && state.wantsLive && !state.liveAvailable,
                     clipReason = liveUnavailableText,
                     processingLabel = state.processingLabel,
+                    onWantsLive = state::switchLive,
                     onQuality = state::selectQuality,
                     onGrantCamera = state::requestCamera,
                     modifier = Modifier
@@ -288,19 +310,53 @@ private fun DraftReview(state: MediaCaptureState) {
                 modifier = Modifier.fillMaxSize(),
                 contentScale = ContentScale.Crop
             )
-            is ClipDraft -> ClipReview(path = shown.path, modifier = Modifier.fillMaxSize())
+            is ClipDraft -> ClipReview(
+                path = shown.path,
+                trim = shown.trim,
+                poster = shown.frames.firstOrNull(),
+                modifier = Modifier.fillMaxSize()
+            )
             null -> Unit
         }
     }
 }
 
+/** The timeline on which either end of the clip being looked at can be cut. */
+@Composable
+private fun ClipCut(state: MediaCaptureState, modifier: Modifier) {
+    AnimatedVisibility(
+        visible = state.draft is ClipDraft,
+        enter = fadeIn(tween(BitchatMotion.STANDARD_MS)),
+        exit = fadeOut(tween(BitchatMotion.QUICK_MS)),
+        modifier = modifier
+    ) {
+        // Kept through the exit, as the clip above it.
+        val clip = remember { state.draft as? ClipDraft }
+        if (clip != null) {
+            ClipTimeline(
+                trim = clip.trim,
+                frames = clip.frames,
+                enabled = !state.keepingDraft,
+                onLimit = state::onTrimLimit,
+                modifier = Modifier.fillMaxSize()
+            )
+        }
+    }
+}
+
 /** Places and clips the picture somewhere between the tray tile and the stage frame. */
-private fun Modifier.tileToFrame(motion: CaptureMotion, geometry: CaptureLayout, heightPx: Float): Modifier = this
+private fun Modifier.tileToFrame(
+    motion: CaptureMotion,
+    geometry: CaptureLayout,
+    clipRoom: State<Float>,
+    heightPx: Float
+): Modifier = this
     .layout { measurable, constraints ->
         val p = motion.progress.value
         val sheetTop = heightPx - geometry.sheetHeight +
             (1f - motion.sheetIn.value) * geometry.sheetHeight + motion.sheetDrag.value
-        val target = lerp(geometry.tileInSheet.translate(0f, sheetTop), geometry.frame, p)
+        val stage = lerp(geometry.frame, geometry.clipFrame, clipRoom.value)
+        val target = lerp(geometry.tileInSheet.translate(0f, sheetTop), stage, p)
         val placeable = measurable.measure(
             Constraints.fixed(
                 target.width.roundToInt().coerceAtLeast(1),

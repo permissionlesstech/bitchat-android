@@ -1172,6 +1172,10 @@
     <string name="media_tray_live_hint">이 채팅으로 스트리밍</string>
     <string name="media_tray_clip_hint">짧은 클립 녹화</string>
     <string name="cd_retake_photo">다시 찍기</string>
+    <string name="video_live_broadcast">라이브 방송</string>
+    <string name="cd_clip_start">동영상 시작 지점</string>
+    <string name="cd_clip_end">동영상 끝 지점</string>
+    <string name="cd_clip_position">재생 위치</string>
     <string name="photo_capture_failed">사진을 찍을 수 없습니다</string>
     <string name="cd_shutter">사진 찍기 또는 동영상 녹화</string>
     <string name="cd_stop_recording">녹화 중지</string>

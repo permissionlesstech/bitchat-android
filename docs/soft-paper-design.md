@@ -418,16 +418,22 @@ read as a second family.
   current style.
 - One shutter does both. A tap takes a photo, a hold records and sliding to the lock keeps recording.
   In VIDEO a tap starts and stops. Without a camera it is dimmed.
-- PHOTO and VIDEO are a `PaperSegmented` under the shutter, with no line of text below it. Where a video
-  will be a clip rather than a stream, a pill on the picture says why, in the place of the quality.
+- PHOTO and VIDEO are a `PaperSegmented` under the shutter, with no line of text below it.
+- Video is private until the user says otherwise. "Live broadcast" is a switch on the picture that is
+  off, and on only for who came by way of Go live; even then nothing goes out before the shutter is
+  pressed. Switched on, it shows the quality above it, or why there will be a clip instead of a stream.
 - The shutter is felt each time it does something: a photo, a start and a stop, also one at the time
   limit. So are the switches around it: mode, lens, quality and microphone.
 - The backdrop around the picture is the scene, blurred. It follows the scene slowly and never pulses.
-- A photo or a clip is looked at before it is kept; the clip plays over and over. "Retake" goes back,
-  the check puts it above the field. The check is not the send arrow, because nothing is sent yet.
+- A photo or a clip is looked at before it is kept. "Retake" goes back, the check puts it above the
+  field, exactly where the shutter was. It is not the send arrow, because nothing is sent yet.
+- A clip rests on its first picture until a tap plays it, over and over. Its timeline lies between it
+  and the check; where there is too little room the picture gets smaller, never the check lower. The
+  yellow frame (`TrimYellow`) holds what is kept: an end that is dragged shows its picture and its time
+  in tenths, and stops one second from the other with a tick. Anywhere else moves the white playhead.
 - On air is one strong red in every theme, the darkroom's `accentRed`: the frame around the picture,
   its glow, the shutter and the dot beside `LIVE`. On another person's stream the whole badge is red,
-  also in the chat. Nothing else on the picture is coloured until the signal
+  also in the chat. Nothing else on a live picture is coloured until the signal
   gets weak: then the bars turn orange, then red.
 - A video in the chat is the same framed figure as a photo, with a play button and its length. While
   it is sent it has the photo's cancel button and a white progress bar. Its player names the sender

@@ -12,14 +12,18 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -31,8 +35,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -42,9 +48,12 @@ import com.bitchat.android.core.ui.component.paper.PaperDot
 import com.bitchat.android.core.ui.component.paper.PaperHeroIcon
 import com.bitchat.android.core.ui.component.paper.PaperIcons
 import com.bitchat.android.core.ui.component.paper.PaperSegmented
+import com.bitchat.android.core.ui.component.paper.PaperShapes
+import com.bitchat.android.core.ui.component.paper.PaperSwitch
 import com.bitchat.android.features.video.LiveVideoLimits
 import com.bitchat.android.features.video.LiveVideoQuality
 import com.bitchat.android.ui.media.PicturePill
+import com.bitchat.android.ui.media.PictureScrim
 import com.bitchat.android.ui.media.ViewerContent
 import com.bitchat.android.ui.media.formatVideoDuration
 import com.bitchat.android.ui.theme.BitchatMotion
@@ -67,12 +76,15 @@ internal fun FrameOverlays(
     startedAt: Long,
     weakLink: Boolean,
     frameCorner: Dp,
+    showLiveSwitch: Boolean,
+    wantsLive: Boolean,
     showQuality: Boolean,
     quality: LiveVideoQuality,
     showClipReason: Boolean,
     /** Why a video will be a clip rather than a stream. */
     clipReason: String,
     processingLabel: Int,
+    onWantsLive: (Boolean) -> Unit,
     onQuality: (LiveVideoQuality) -> Unit,
     onGrantCamera: () -> Unit,
     modifier: Modifier = Modifier
@@ -116,12 +128,23 @@ internal fun FrameOverlays(
         }
 
         AnimatedVisibility(
-            visible = showQuality,
+            visible = showLiveSwitch,
             enter = fadeIn(tween(BitchatMotion.STANDARD_MS)),
             exit = fadeOut(tween(BitchatMotion.QUICK_MS)),
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .padding(bottom = 14.dp)
+        ) {
+            LiveSwitch(checked = wantsLive, onCheckedChange = onWantsLive)
+        }
+
+        AnimatedVisibility(
+            visible = showQuality,
+            enter = fadeIn(tween(BitchatMotion.STANDARD_MS)),
+            exit = fadeOut(tween(BitchatMotion.QUICK_MS)),
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(bottom = AboveLiveSwitch)
         ) {
             PaperSegmented(
                 options = LiveVideoQuality.entries.filter { it.isLivePreset },
@@ -139,7 +162,7 @@ internal fun FrameOverlays(
             exit = fadeOut(tween(BitchatMotion.QUICK_MS)),
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .padding(14.dp)
+                .padding(start = 14.dp, end = 14.dp, bottom = AboveLiveSwitch)
         ) {
             PicturePill(contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)) {
                 Text(
@@ -163,6 +186,36 @@ internal fun FrameOverlays(
                 Text(text = stringResource(processingLabel), color = ViewerContent, style = MaterialTheme.typography.labelLarge)
             }
         }
+    }
+}
+
+private val AboveLiveSwitch = 14.dp + 48.dp + 10.dp
+
+/** Off until the user asks for it: nothing goes out while a video is recorded unless this is on. */
+@Composable
+private fun LiveSwitch(checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+    val palette = LocalPaperPalette.current
+    Row(
+        modifier = Modifier
+            .height(48.dp)
+            .clip(PaperShapes.Pill)
+            .background(PictureScrim)
+            .toggleable(value = checked, role = Role.Switch, onValueChange = onCheckedChange)
+            .padding(start = 18.dp, end = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Text(
+            text = stringResource(R.string.video_live_broadcast),
+            style = MaterialTheme.typography.labelLarge,
+            color = ViewerContent
+        )
+        PaperSwitch(
+            checked = checked,
+            onCheckedChange = null,
+            checkedColor = palette.accentRed,
+            onCheckedColor = palette.onAccentRed
+        )
     }
 }
 

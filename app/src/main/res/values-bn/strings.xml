@@ -1184,6 +1184,10 @@
     <string name="media_tray_live_hint">এই চ্যাটে স্ট্রিম করুন</string>
     <string name="media_tray_clip_hint">একটি ছোট ক্লিপ রেকর্ড করুন</string>
     <string name="cd_retake_photo">আবার তুলুন</string>
+    <string name="video_live_broadcast">লাইভ সম্প্রচার</string>
+    <string name="cd_clip_start">ভিডিওর শুরু</string>
+    <string name="cd_clip_end">ভিডিওর শেষ</string>
+    <string name="cd_clip_position">প্লেব্যাকের অবস্থান</string>
     <string name="photo_capture_failed">ছবি তোলা যায়নি</string>
     <string name="cd_shutter">ছবি তুলুন বা ভিডিও রেকর্ড করুন</string>
     <string name="cd_stop_recording">রেকর্ডিং বন্ধ করুন</string>

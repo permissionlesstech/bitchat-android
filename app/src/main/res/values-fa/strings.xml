@@ -1184,6 +1184,10 @@
     <string name="media_tray_live_hint">پخش در این گفتگو</string>
     <string name="media_tray_clip_hint">یک کلیپ کوتاه ضبط کنید</string>
     <string name="cd_retake_photo">گرفتن دوباره</string>
+    <string name="video_live_broadcast">پخش زنده</string>
+    <string name="cd_clip_start">ابتدای ویدیو</string>
+    <string name="cd_clip_end">انتهای ویدیو</string>
+    <string name="cd_clip_position">موقعیت پخش</string>
     <string name="photo_capture_failed">گرفتن عکس ممکن نشد</string>
     <string name="cd_shutter">عکس بگیرید یا ویدیو ضبط کنید</string>
     <string name="cd_stop_recording">توقف ضبط</string>

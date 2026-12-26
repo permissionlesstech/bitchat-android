@@ -1184,6 +1184,10 @@
     <string name="media_tray_live_hint">ტრანსლაცია ამ ჩატში</string>
     <string name="media_tray_clip_hint">ჩაწერეთ მოკლე კლიპი</string>
     <string name="cd_retake_photo">თავიდან გადაღება</string>
+    <string name="video_live_broadcast">პირდაპირი ეთერი</string>
+    <string name="cd_clip_start">ვიდეოს დასაწყისი</string>
+    <string name="cd_clip_end">ვიდეოს დასასრული</string>
+    <string name="cd_clip_position">დაკვრის პოზიცია</string>
     <string name="photo_capture_failed">ფოტოს გადაღება ვერ მოხერხდა</string>
     <string name="cd_shutter">გადაიღეთ ფოტო ან ჩაწერეთ ვიდეო</string>
     <string name="cd_stop_recording">ჩაწერის შეწყვეტა</string>

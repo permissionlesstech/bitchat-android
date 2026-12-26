@@ -1196,6 +1196,10 @@
     <string name="media_tray_live_hint">Transmitir para esta conversa</string>
     <string name="media_tray_clip_hint">Gravar um clipe curto</string>
     <string name="cd_retake_photo">Tirar de novo</string>
+    <string name="video_live_broadcast">Transmissão ao vivo</string>
+    <string name="cd_clip_start">Início do vídeo</string>
+    <string name="cd_clip_end">Fim do vídeo</string>
+    <string name="cd_clip_position">Posição de reprodução</string>
     <string name="photo_capture_failed">Não foi possível tirar a foto</string>
     <string name="cd_shutter">Tirar uma foto ou gravar vídeo</string>
     <string name="cd_stop_recording">Parar gravação</string>

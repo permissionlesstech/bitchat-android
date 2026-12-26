@@ -31,11 +31,13 @@ import com.bitchat.android.ui.theme.LocalPaperPalette
  * The tray shows a live camera tile beside Gallery and (when video is possible) Go live, and File
  * below them where files can be sent. Gallery and File leave to the phone's own pickers. Tapping
  * the tile grows it into a full camera without rebinding: tap the shutter for a photo, hold it to
- * record video, or switch to VIDEO. Video streams live to the conversation when a live path exists
- * and otherwise records a clip. The lens can be flipped at any time, including mid-recording.
+ * record video, or switch to VIDEO. Video is recorded and goes nowhere, unless the user turned the
+ * live broadcast on or came by way of Go live; then it streams to the conversation while a live path
+ * exists. The lens can be flipped at any time, including mid-recording.
  *
- * A photo or clip is looked at first and then waits above the message field, like what comes from
- * the gallery. Only a live stream goes out by itself, as its viewers have seen it already.
+ * A photo or clip is looked at first, a clip can be cut, and then it waits above the message field,
+ * like what comes from the gallery. Only a live stream goes out by itself, as its viewers have seen
+ * it already.
  *
  * Whatever is captured goes to the conversation the sheet was opened in, even when another one is on
  * screen by the time it is ready. The tray is paper; the camera is a [Darkroom] in every theme.
@@ -113,6 +115,7 @@ internal fun MediaCaptureSheet(
     LaunchedEffect(Unit) { motion.enter() }
     LaunchedEffect(state.expanded) { motion.expand(state.expanded) }
     LaunchedEffect(state.expanded, state.mode, cameraGranted) { state.askForPermissions() }
+    LaunchedEffect(state.draft) { state.loadFrames() }
     LaunchedEffect(state.phase) { state.watchRecording() }
     DisposableEffect(Unit) {
         onDispose { state.onDisposed() }

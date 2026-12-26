@@ -237,9 +237,11 @@ media packets cannot recreate it.
 - **Capture surface.** The composer's "+" opens one tray and camera
   (`MediaCaptureSheet`) for photos and video. Tapping the shutter takes a
   photo; holding it records video (slide to the lock to continue hands-free),
-  or VIDEO mode toggles on tap. Video streams live whenever a live target exists
-  and otherwise records a clip. Photos and clips are reviewed before they are
-  kept. The lens can flip mid-stream: the
+  or VIDEO mode toggles on tap. Video is recorded as a clip unless the user
+  switched the live broadcast on in VIDEO mode, or opened the camera with
+  "Go live"; it then streams while a live target exists. A held shutter in
+  PHOTO mode never streams. Photos and clips are reviewed before they are
+  kept, and either end of a clip can be cut. The lens can flip mid-stream: the
   encoder rescales whatever geometry and rotation the new lens delivers, so the
   wire format is unchanged. Front-lens frames are streamed unmirrored; only the
   sender's own preview (and captured selfie photos) are mirrored.
@@ -315,5 +317,5 @@ The executable vector is `ReedSolomonErasureTest.pinnedParityVectorMatchesSpecif
 - `.../features/video/VideoStreamPacketizer.kt`, `VideoStreamAssembler.kt`: sender and receiver state machines
 - `.../features/video/LiveVideoCapture.kt`, `LiveVideoCongestionController.kt`: capture, pacing, congestion control
 - `.../features/video/LiveVideoManager.kt`, `LiveVideoStream.kt`, `LiveVideoDecoder.kt`: receive, decode, reconstruction
-- `.../features/video/VideoTranscoder.kt`: clip and gallery transcoding
+- `.../features/video/VideoTranscoder.kt`: clip and gallery transcoding, and cutting clips
 - `app/src/test/java/com/bitchat/android/features/video/`: wire, FEC, loss-simulation and congestion tests

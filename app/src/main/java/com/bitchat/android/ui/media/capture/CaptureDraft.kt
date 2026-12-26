@@ -7,15 +7,16 @@ import android.util.Log
 import androidx.camera.core.ImageCapture
 import androidx.camera.core.ImageCaptureException
 import androidx.camera.core.ImageProxy
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.core.content.ContextCompat
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.asExecutor
 import java.io.File
 import java.io.FileOutputStream
 import kotlin.math.max
 import kotlin.math.min
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.asExecutor
 
 private const val TAG = "MediaCaptureSheet"
 private const val PHOTO_DRAFT_MAX_DIM = 1600
@@ -27,7 +28,10 @@ internal sealed interface CaptureDraft {
 
 internal class PhotoDraft(override val path: String, val bitmap: ImageBitmap) : CaptureDraft
 
-internal class ClipDraft(override val path: String) : CaptureDraft
+internal class ClipDraft(override val path: String, durationMs: Long) : CaptureDraft {
+    val trim = ClipTrim(durationMs)
+    val frames = mutableStateListOf<ImageBitmap>()
+}
 
 /** Takes a photo and gives it, or null if that failed, to [onTaken] on the main thread. */
 internal fun ImageCapture.takePhotoDraft(

@@ -1203,6 +1203,10 @@
     <string name="media_tray_live_hint">Stream to this chat</string>
     <string name="media_tray_clip_hint">Record a short clip</string>
     <string name="cd_retake_photo">Retake</string>
+    <string name="video_live_broadcast">Live broadcast</string>
+    <string name="cd_clip_start">Start of the video</string>
+    <string name="cd_clip_end">End of the video</string>
+    <string name="cd_clip_position">Playback position</string>
     <string name="photo_capture_failed">Couldn\'t take the photo</string>
     <string name="cd_shutter">Take a photo or record video</string>
     <string name="cd_stop_recording">Stop recording</string>

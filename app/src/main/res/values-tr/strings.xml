@@ -1184,6 +1184,10 @@
     <string name="media_tray_live_hint">Bu sohbete yayın yap</string>
     <string name="media_tray_clip_hint">Kısa bir klip kaydet</string>
     <string name="cd_retake_photo">Yeniden çek</string>
+    <string name="video_live_broadcast">Canlı yayın</string>
+    <string name="cd_clip_start">Videonun başı</string>
+    <string name="cd_clip_end">Videonun sonu</string>
+    <string name="cd_clip_position">Oynatma konumu</string>
     <string name="photo_capture_failed">Fotoğraf çekilemedi</string>
     <string name="cd_shutter">Fotoğraf çek veya video kaydet</string>
     <string name="cd_stop_recording">Kaydı durdur</string>

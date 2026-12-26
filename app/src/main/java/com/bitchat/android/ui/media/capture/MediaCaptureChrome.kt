@@ -55,11 +55,6 @@ import kotlin.math.roundToInt
 /** The gallery and the lens switch either side of the shutter. */
 private val SideButtonSize = 52.dp
 
-/** What is under the frame, the same before and after a picture is taken so that nothing jumps. */
-private val ShutterRowHeight = 84.dp
-private val ModeRowGap = 16.dp
-private val ModeRowHeight = 48.dp
-
 /** As wide as the shutter's ring. */
 private val KeepButtonSize = 80.dp
 
@@ -75,7 +70,8 @@ internal fun StageChrome(
     hold: HoldState,
     holdProgress: Float,
     videoEnabled: Boolean,
-    liveAvailable: Boolean,
+    /** The shutter starts a live stream. */
+    goesLive: Boolean,
     micOn: Boolean,
     captureHasAudio: Boolean,
     clipProgress: Float,
@@ -159,7 +155,7 @@ internal fun StageChrome(
                             phase = phase,
                             hold = hold,
                             holdProgress = holdProgress,
-                            liveLabel = if (videoEnabled && liveAvailable) stringResource(R.string.video_live_badge) else null,
+                            liveLabel = if (goesLive) stringResource(R.string.video_live_badge) else null,
                             clipProgress = clipProgress,
                             lockDistance = geometry.lockDistance,
                             flipTurns = flipTurns,

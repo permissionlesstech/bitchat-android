@@ -1184,6 +1184,10 @@
     <string name="media_tray_live_hint">Naar deze chat streamen</string>
     <string name="media_tray_clip_hint">Neem een korte clip op</string>
     <string name="cd_retake_photo">Opnieuw</string>
+    <string name="video_live_broadcast">Live-uitzending</string>
+    <string name="cd_clip_start">Begin van de video</string>
+    <string name="cd_clip_end">Einde van de video</string>
+    <string name="cd_clip_position">Afspeelpositie</string>
     <string name="photo_capture_failed">Kan de foto niet maken</string>
     <string name="cd_shutter">Maak een foto of neem video op</string>
     <string name="cd_stop_recording">Opname stoppen</string>

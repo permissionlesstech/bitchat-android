@@ -1184,6 +1184,10 @@
     <string name="media_tray_live_hint">Mag-stream sa chat na ito</string>
     <string name="media_tray_clip_hint">Mag-record ng maikling clip</string>
     <string name="cd_retake_photo">Kunan muli</string>
+    <string name="video_live_broadcast">Live na broadcast</string>
+    <string name="cd_clip_start">Simula ng video</string>
+    <string name="cd_clip_end">Dulo ng video</string>
+    <string name="cd_clip_position">Posisyon ng pag-play</string>
     <string name="photo_capture_failed">Hindi makakuha ng larawan</string>
     <string name="cd_shutter">Kumuha ng larawan o mag-record ng video</string>
     <string name="cd_stop_recording">Itigil ang pagre-record</string>

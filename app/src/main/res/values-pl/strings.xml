@@ -1208,6 +1208,10 @@
     <string name="media_tray_live_hint">Transmituj do tego czatu</string>
     <string name="media_tray_clip_hint">Nagraj krótki klip</string>
     <string name="cd_retake_photo">Powtórz</string>
+    <string name="video_live_broadcast">Transmisja na żywo</string>
+    <string name="cd_clip_start">Początek filmu</string>
+    <string name="cd_clip_end">Koniec filmu</string>
+    <string name="cd_clip_position">Pozycja odtwarzania</string>
     <string name="photo_capture_failed">Nie udało się zrobić zdjęcia</string>
     <string name="cd_shutter">Zrób zdjęcie lub nagraj wideo</string>
     <string name="cd_stop_recording">Zakończ nagrywanie</string>

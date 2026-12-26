@@ -1184,6 +1184,10 @@
     <string name="media_tray_live_hint">Transmititu txat honetara</string>
     <string name="media_tray_clip_hint">Grabatu klip labur bat</string>
     <string name="cd_retake_photo">Berriro atera</string>
+    <string name="video_live_broadcast">Zuzeneko emisioa</string>
+    <string name="cd_clip_start">Bideoaren hasiera</string>
+    <string name="cd_clip_end">Bideoaren amaiera</string>
+    <string name="cd_clip_position">Erreprodukzioaren posizioa</string>
     <string name="photo_capture_failed">Ezin izan da argazkia atera</string>
     <string name="cd_shutter">Atera argazki bat edo grabatu bideoa</string>
     <string name="cd_stop_recording">Gelditu grabaketa</string>

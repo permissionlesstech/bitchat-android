@@ -80,6 +80,8 @@ internal class MediaCaptureState(
     private var stopWhenStarted by mutableStateOf(false)
     var quality by mutableStateOf(LiveVideoQuality.LOW)
         private set
+    var wantsLive by mutableStateOf(false)
+        private set
     var micOn by micOn
         private set
     var captureHasAudio by mutableStateOf(false)
@@ -155,8 +157,17 @@ internal class MediaCaptureState(
 
     fun requestCamera() = cameraPermission.request()
 
-    fun openCamera(mode: CameraMode) {
-        this.mode = mode
+    /** From the tray's tile: a camera that keeps what it records to itself. */
+    fun openCamera() {
+        mode = CameraMode.PHOTO
+        wantsLive = false
+        expanded = true
+    }
+
+    /** From the tray's Go live, which asks for a stream where one is possible. */
+    fun openForVideo() {
+        mode = CameraMode.VIDEO
+        wantsLive = liveAvailable
         expanded = true
     }
 
@@ -211,7 +222,18 @@ internal class MediaCaptureState(
                 }
                 // Nobody is left to look at it here, but above the field it is not lost.
                 disposed.get() -> onAttach(ComposerAttachment(ready.absolutePath, AttachmentKind.Video))
-                else -> review(ClipDraft(ready.absolutePath))
+                else -> {
+                    val length = withContext(Dispatchers.IO) { readClipDurationMs(ready.absolutePath) }
+                    when {
+                        length == null -> {
+                            ready.delete()
+                            toast(R.string.video_prepare_failed)
+                            phase = CapturePhase.IDLE
+                        }
+                        disposed.get() -> onAttach(ComposerAttachment(ready.absolutePath, AttachmentKind.Video))
+                        else -> review(ClipDraft(ready.absolutePath, length))
+                    }
+                }
             }
         }
     }
@@ -234,7 +256,8 @@ internal class MediaCaptureState(
 
     private fun startVideo(holding: Boolean) {
         if (phase != CapturePhase.IDLE || !videoEnabled || !cameraGranted) return
-        val live = liveAvailable
+        // In PHOTO the switch is out of sight, so what a held shutter records there stays private.
+        val live = liveAvailable && wantsLive && mode == CameraMode.VIDEO
         val preset = if (live) quality else LiveVideoQuality.CLIP
         val audioEnabled = micOn && micPermission.isGranted
         // Its microphone would record a voice note that is still playing.
@@ -317,8 +340,7 @@ internal class MediaCaptureState(
         // The user's from here on, so closing the sheet no longer discards it.
         draftRef.set(null)
         if (kept is ClipDraft) {
-            onAttach(ComposerAttachment(kept.path, AttachmentKind.Video))
-            dismiss()
+            keepClip(kept)
             return
         }
         keepingDraft = true
@@ -336,6 +358,38 @@ internal class MediaCaptureState(
             onAttach(ComposerAttachment(out, AttachmentKind.Photo))
             dismiss()
         }
+    }
+
+    private fun keepClip(kept: ClipDraft) {
+        kept.trim.pause()
+        if (kept.trim.isWhole) {
+            onAttach(ComposerAttachment(kept.path, AttachmentKind.Video))
+            dismiss()
+            return
+        }
+        keepingDraft = true
+        CaptureDeliveryScope.launch {
+            val cut = withContext(Dispatchers.IO) {
+                val out = File(videoDir, "clip_${System.currentTimeMillis()}.mp4")
+                VideoTranscoder.trim(context, File(kept.path), out, kept.trim.startMs, kept.trim.endMs)
+            }
+            if (cut != null || disposed.get()) File(kept.path).delete()
+            if (cut == null) {
+                toast(R.string.video_prepare_failed)
+                // Still there to be cut another way, or kept as it is.
+                if (!disposed.get()) draftRef.set(kept)
+                keepingDraft = false
+                return@launch
+            }
+            onAttach(ComposerAttachment(cut.absolutePath, AttachmentKind.Video))
+            dismiss()
+        }
+    }
+
+    /** Fills the timeline of the clip being looked at. */
+    suspend fun loadFrames() {
+        val clip = draft as? ClipDraft ?: return
+        loadClipFrames(clip.path, clip.trim.durationMs) { clip.frames += it }
     }
 
     fun retake() {
@@ -359,12 +413,22 @@ internal class MediaCaptureState(
         haptic(HapticFeedbackConstants.CONTEXT_CLICK)
     }
 
+    fun switchLive(on: Boolean) {
+        if (phase == CapturePhase.IDLE) {
+            wantsLive = on
+            haptic(HapticFeedbackConstants.CONTEXT_CLICK)
+        }
+    }
+
     fun selectQuality(selected: LiveVideoQuality) {
         if (phase == CapturePhase.IDLE && selected != quality) {
             quality = selected
             haptic(HapticFeedbackConstants.CONTEXT_CLICK)
         }
     }
+
+    /** An end of the clip was dragged as far as it goes. */
+    fun onTrimLimit() = haptic(HapticFeedbackConstants.CONTEXT_CLICK)
 
     private fun stopVideo(canceled: Boolean = false) {
         if (phase == CapturePhase.STARTING) {

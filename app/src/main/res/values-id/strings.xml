@@ -1172,6 +1172,10 @@
     <string name="media_tray_live_hint">Siarkan ke obrolan ini</string>
     <string name="media_tray_clip_hint">Rekam klip pendek</string>
     <string name="cd_retake_photo">Ambil ulang</string>
+    <string name="video_live_broadcast">Siaran langsung</string>
+    <string name="cd_clip_start">Awal video</string>
+    <string name="cd_clip_end">Akhir video</string>
+    <string name="cd_clip_position">Posisi pemutaran</string>
     <string name="photo_capture_failed">Tidak dapat mengambil foto</string>
     <string name="cd_shutter">Ambil foto atau rekam video</string>
     <string name="cd_stop_recording">Hentikan rekaman</string>
