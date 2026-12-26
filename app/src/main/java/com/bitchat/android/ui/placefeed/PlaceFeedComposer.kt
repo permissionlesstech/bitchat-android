@@ -37,6 +37,7 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -214,13 +215,12 @@ internal fun PlaceFeedComposer(
                 attachments.isNotEmpty() || upload.isRunning || upload.error != null
             }
         ) { (photos, status) ->
-            Row(
+            AttachmentStrip(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(start = PlaceFeedHorizontalPadding, end = PlaceFeedHorizontalPadding, top = 8.dp)
                     // As tall as a pill from the start, so the end of the upload moves nothing.
-                    .heightIn(min = PlaceFeedChipHeight),
-                verticalAlignment = Alignment.CenterVertically
+                    .heightIn(min = PlaceFeedChipHeight)
             ) {
                 PaperRevealEach(
                     items = photos,
@@ -261,7 +261,9 @@ internal fun PlaceFeedComposer(
                                 text = error,
                                 style = MaterialTheme.typography.bodySmall,
                                 color = palette.accentRed,
-                                maxLines = 2
+                                maxLines = 2,
+                                // The strip scrolls, so it sets no width for the text to wrap at.
+                                modifier = Modifier.widthIn(max = 240.dp)
                             )
                         }
                     }
