@@ -15,7 +15,7 @@ import com.bitchat.android.service.notifications.NotificationManager
 import com.bitchat.android.services.ContactIdentityResolver
 import java.util.UUID
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -23,6 +23,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** Private groups on the phone: everything [GroupEngine] does, and Nostr as well. */
 class GroupRuntime private constructor(context: Context) :
@@ -91,34 +92,46 @@ class GroupRuntime private constructor(context: Context) :
      * looks at its radar: each time tells the relays that this device follows these keys.
      */
     suspend fun lookUpCrew(conversationID: String) {
-        val subscriptionID = "crew-find-${UUID.randomUUID()}"
-        try {
-            while (true) {
-                val slots = withCoordinator { crewFinder.lookupSlots(conversationID) }
-                if (slots.isNotEmpty()) subscribeToReports(subscriptionID, slots)
-                // The next hour has a new key.
-                delay(CrewFindKeys.HOUR_MS - System.currentTimeMillis().mod(CrewFindKeys.HOUR_MS))
+        val search = CrewReportSearch(reportRelays)
+        while (true) {
+            val slots = withCoordinator { crewFinder.lookupSlots(conversationID) }
+            // The next hour has a new key.
+            withTimeoutOrNull(CrewFindKeys.HOUR_MS - System.currentTimeMillis().mod(CrewFindKeys.HOUR_MS)) {
+                if (slots.isEmpty()) awaitCancellation()
+                // Deriving a few dozen keys takes a moment.
+                val slotsByKey = withContext(reportReader) { slots.associateBy { it.keys.publicKeyHex } }
+                search.follow(slotsByKey.keys) { event -> readReport(event, slotsByKey) }
             }
-        } finally {
-            relays.unsubscribe(subscriptionID)
         }
     }
 
-    private suspend fun subscribeToReports(id: String, slots: List<CrewFindSlot>) {
-        // Deriving a few dozen keys takes a moment.
-        val slotsByKey = withContext(reportReader) { slots.associateBy { it.keys.publicKeyHex } }
-        relays.unsubscribe(id)
-        relays.subscribe(
-            filter = NostrFilter.Builder()
+    private val reportRelays = object : CrewReportSearch.Relays {
+        override val urls get() = NostrRelayManager.defaultRelays()
+
+        override fun subscribe(
+            url: String,
+            keys: Collection<String>,
+            untilSeconds: Int?,
+            onEvent: (NostrEvent) -> Unit,
+            onStored: () -> Unit
+        ): () -> Unit {
+            val filter = NostrFilter.Builder()
                 .kinds(NostrKind.GIFT_WRAP)
-                .tagP(*slotsByKey.keys.toTypedArray())
+                .tagP(*keys.toTypedArray())
                 .limit(MAX_REPORTS)
-                .build(),
-            id = id,
-            handler = { event -> readReport(event, slotsByKey) },
-            targetRelayUrls = NostrRelayManager.defaultRelays(),
-            owner = CREW_FIND_OWNER
-        )
+            untilSeconds?.let { filter.until(it * 1000L) }
+            val id = relays.subscribe(
+                filter = filter.build(),
+                id = "crew-find-${UUID.randomUUID()}",
+                handler = onEvent,
+                targetRelayUrls = listOf(url),
+                owner = CREW_FIND_OWNER,
+                // Each relay's answers count for its own pages, also what another one sent before.
+                observeOnly = true,
+                onEose = onStored
+            )
+            return { relays.unsubscribe(id) }
+        }
     }
 
     private fun readReport(event: NostrEvent, slotsByKey: Map<String, CrewFindSlot>) {
@@ -205,7 +218,7 @@ class GroupRuntime private constructor(context: Context) :
     companion object {
         private const val CREW_FIND_OWNER = "crew-find"
 
-        /** As many as the default relays answer with at once. */
+        /** As many as the default relays answer with at once. [CrewReportSearch] asks for the rest. */
         private const val MAX_REPORTS = 500
 
         @Volatile

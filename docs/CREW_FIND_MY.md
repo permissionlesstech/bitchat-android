@@ -206,6 +206,11 @@ While the radar of a crew is open, and only then, a member asks the default rela
 with the public keys of the last 24 hours, this hour and the next one, for the current group key and
 every kept one. It asks again when the hour changes.
 
+A relay answers with its newest events only, often fewer than asked for. In a busy crew these may all
+be about members who are not lost. So the member asks each relay again with `until` set to the oldest
+`created_at` it sent, until nothing older comes, and at most 40 times. The second named by `until`
+comes again, so events are told apart by their ID.
+
 An answer counts only if all of this holds:
 
 1. The event has exactly one `p` tag, and it is a key that was asked for.
