@@ -675,6 +675,47 @@ class NotificationManagerTest {
     }
 
     @Test
+    fun `group notification keeps each message under its original sender`() {
+        val alice = resolveShippedString(R.string.group_notification_title, "alice", "Trail Crew")
+        val bob = resolveShippedString(R.string.group_notification_title, "bob", "Trail Crew")
+        manager.showPrivateMessageNotification(groupPeerID, alice, "I'm at the north gate")
+        manager.showPrivateMessageNotification(groupPeerID, bob, "ok")
+
+        val notification = shadowOf(systemManager).getNotification(groupPeerID.hashCode())
+        val style = messagingStyleOf(notification)
+        assertEquals(
+            listOf(alice to "I'm at the north gate", bob to "ok"),
+            style.messages.map { it.person?.name to it.text }
+        )
+        // Android groups consecutive senders by key before falling back to their names.
+        style.messages.forEach { assertNull(it.person?.key) }
+        assertFalse(style.isGroupConversation)
+        assertEquals(Notification.VISIBILITY_PRIVATE, notification.visibility)
+        assertEquals("New private message", notification.publicVersion.title())
+        assertEquals("Open bitchat to view it", notification.publicVersion.body())
+        assertNull(NotificationCompat.MessagingStyle.extractMessagingStyleFromNotification(notification.publicVersion))
+        val markRead = shadowOf(notification.actions.single().actionIntent).savedIntent
+        assertEquals(NotificationManager.ACTION_MARK_CONVERSATION_READ, markRead.action)
+        assertEquals(groupPeerID, markRead.getStringExtra(NotificationManager.EXTRA_PEER_ID))
+    }
+
+    @Test
+    fun `direct notification keeps one person when a contact changes name`() {
+        manager.showPrivateMessageNotification(dmPeerID, "alice", "first")
+        manager.showPrivateMessageNotification(dmPeerID, "alice renamed", "second")
+
+        val style = messagingStyleOf(shadowOf(systemManager).getNotification(dmPeerID.hashCode()))
+        assertFalse(style.isGroupConversation)
+        assertEquals(
+            listOf("alice renamed" to dmPeerID, "alice renamed" to dmPeerID),
+            style.messages.map { it.person?.name to it.person?.key }
+        )
+    }
+
+    private fun messagingStyleOf(notification: Notification): NotificationCompat.MessagingStyle =
+        requireNotNull(NotificationCompat.MessagingStyle.extractMessagingStyleFromNotification(notification))
+
+    @Test
     fun `private message notification with empty or whitespace nickname falls back instead of crashing shortcut publishing`() {
         manager.showPrivateMessageNotification(dmPeerID, "", "first message")
 

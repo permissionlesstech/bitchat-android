@@ -443,7 +443,8 @@ class NotificationManager(
 
         // The reply action sends a direct message. A private group has no single recipient, so it
         // is opened in the app to reply.
-        if (!GroupIds.isGroup(senderPeerID)) {
+        val isGroup = GroupIds.isGroup(senderPeerID)
+        if (!isGroup) {
             val replyIntent = Intent(context, ConversationNotificationReceiver::class.java).apply {
                 action = ACTION_REPLY_TO_CONVERSATION
                 putExtra(EXTRA_PEER_ID, senderPeerID)
@@ -485,7 +486,7 @@ class NotificationManager(
             messagingStyle.addMessage(
                 notification.messageContent,
                 notification.timestamp,
-                person
+                if (isGroup) Person.Builder().setName(notification.senderNickname).build() else person
             )
         }
         builder.setStyle(messagingStyle)
