@@ -69,7 +69,6 @@ class HeaderIslandTest {
         return object : Resources(base.assets, base.displayMetrics, base.configuration) {
             override fun getText(id: Int): CharSequence = when (id) {
                 R.string.messages_title -> "Messages"
-                R.string.place_feed_scope_remote -> "teleported"
                 R.string.cd_messages_unread -> "Messages, unread"
                 R.string.cd_messages_alert -> "Messages, someone needs help"
                 else -> "label"
@@ -129,21 +128,15 @@ class HeaderIslandTest {
     }
 
     @Test
-    fun `a location channel says where it is, and only a remote one that we are teleported`() {
-        var place by mutableStateOf(PlaceFeedTarget("u4pr", "Old harbour", isLiveDerived = true))
+    fun `a location channel has the name of its place below, once that is known`() {
+        var place by mutableStateOf(PlaceFeedTarget("u4pr", locationName = null, isTeleported = true))
         show { ChannelButton(place = place, onClick = {}) }
 
         compose.onNodeWithText("#u4pr", useUnmergedTree = true).assertExists()
-        compose.onNodeWithText("Old harbour", useUnmergedTree = true).assertExists()
-        compose.onNodeWithText("teleported", substring = true, useUnmergedTree = true).assertDoesNotExist()
-
-        place = PlaceFeedTarget("u4pr", "Old harbour", isTeleported = true)
-        compose.onNodeWithText(" · teleported", useUnmergedTree = true).assertExists()
-
-        // The name is not known: nothing stands in for it.
-        place = PlaceFeedTarget("u4pr", locationName = null, isTeleported = true)
         compose.onNodeWithText("Old harbour", useUnmergedTree = true).assertDoesNotExist()
-        compose.onNodeWithText("teleported", useUnmergedTree = true).assertExists()
+
+        place = place.copy(locationName = "Old harbour")
+        compose.onNodeWithText("Old harbour", useUnmergedTree = true).assertExists()
     }
 
     @Test

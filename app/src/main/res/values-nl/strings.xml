@@ -645,7 +645,6 @@
     <string name="place_feed_search">Posts zoeken</string>
     <string name="place_feed_search_placeholder">Zoek posts of @namen</string>
     <string name="place_feed_scope_live">in de buurt</string>
-    <string name="place_feed_scope_remote">geteleporteerd</string>
     <string name="place_feed_sort_latest">Nieuwste</string>
     <string name="place_feed_sort_top">Populair</string>
     <string name="place_feed_filter_all">Alles</string>

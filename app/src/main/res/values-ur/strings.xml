@@ -645,7 +645,6 @@
     <string name="place_feed_search">پوسٹس تلاش کریں</string>
     <string name="place_feed_search_placeholder">پوسٹس یا @نام تلاش کریں</string>
     <string name="place_feed_scope_live">قریب</string>
-    <string name="place_feed_scope_remote">ٹیلی پورٹ شدہ</string>
     <string name="place_feed_sort_latest">تازہ ترین</string>
     <string name="place_feed_sort_top">مقبول</string>
     <string name="place_feed_filter_all">سب</string>

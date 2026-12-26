@@ -645,7 +645,6 @@
     <string name="place_feed_search">পোস্ট খুঁজুন</string>
     <string name="place_feed_search_placeholder">পোস্ট বা @নাম খুঁজুন</string>
     <string name="place_feed_scope_live">কাছাকাছি</string>
-    <string name="place_feed_scope_remote">টেলিপোর্ট করা</string>
     <string name="place_feed_sort_latest">সর্বশেষ</string>
     <string name="place_feed_sort_top">জনপ্রিয়</string>
     <string name="place_feed_filter_all">সব</string>

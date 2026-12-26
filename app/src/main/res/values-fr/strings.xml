@@ -654,7 +654,6 @@
     <string name="place_feed_search">Rechercher des publications</string>
     <string name="place_feed_search_placeholder">Rechercher des publications ou des @noms</string>
     <string name="place_feed_scope_live">à proximité</string>
-    <string name="place_feed_scope_remote">téléporté</string>
     <string name="place_feed_sort_latest">Récentes</string>
     <string name="place_feed_sort_top">Populaires</string>
     <string name="place_feed_filter_all">Toutes</string>

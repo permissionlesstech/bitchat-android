@@ -653,7 +653,6 @@
     <string name="place_feed_search">Search posts</string>
     <string name="place_feed_search_placeholder">Search posts or @names</string>
     <string name="place_feed_scope_live">nearby</string>
-    <string name="place_feed_scope_remote">teleported</string>
     <string name="place_feed_sort_latest">Latest</string>
     <string name="place_feed_sort_top">Top</string>
     <string name="place_feed_filter_all">All</string>

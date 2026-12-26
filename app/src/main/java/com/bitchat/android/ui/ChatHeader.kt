@@ -81,7 +81,7 @@ import com.bitchat.android.geohash.ChannelID
 import com.bitchat.android.geohash.GeohashBookmarksStore
 import com.bitchat.android.geohash.LocationChannelManager
 import com.bitchat.android.nostr.placefeed.PlaceFeedTarget
-import com.bitchat.android.ui.placefeed.PlaceStatus
+import com.bitchat.android.ui.placefeed.PlaceSubtitle
 import com.bitchat.android.ui.placefeed.placeOf
 import com.bitchat.android.net.ArtiTorManager
 import com.bitchat.android.net.TorMode
@@ -873,12 +873,7 @@ private fun ChannelName(place: PlaceFeedTarget?) {
                 )
             }
             // The name is looked up, so it can arrive while the channel is open.
-            PaperReveal(place?.takeIf { !it.isLiveDerived || !it.locationName.isNullOrBlank() }) { known ->
-                PlaceStatus(
-                    name = known.locationName?.takeIf { it.isNotBlank() },
-                    isTeleported = !known.isLiveDerived
-                )
-            }
+            PaperReveal(place?.locationName?.takeIf { it.isNotBlank() }) { name -> PlaceSubtitle(name) }
         }
     }
 }

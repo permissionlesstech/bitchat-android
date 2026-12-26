@@ -663,7 +663,6 @@
     <string name="place_feed_search">Искать посты</string>
     <string name="place_feed_search_placeholder">Поиск постов или @имён</string>
     <string name="place_feed_scope_live">рядом</string>
-    <string name="place_feed_scope_remote">через телепорт</string>
     <string name="place_feed_sort_latest">Новые</string>
     <string name="place_feed_sort_top">Популярные</string>
     <string name="place_feed_filter_all">Все</string>

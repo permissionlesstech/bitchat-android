@@ -645,7 +645,6 @@
     <string name="place_feed_search">पोस्ट खोज्नुहोस्</string>
     <string name="place_feed_search_placeholder">पोस्ट वा @नाम खोज्नुहोस्</string>
     <string name="place_feed_scope_live">नजिकै</string>
-    <string name="place_feed_scope_remote">टेलिपोर्ट गरिएको</string>
     <string name="place_feed_sort_latest">पछिल्लो</string>
     <string name="place_feed_sort_top">लोकप्रिय</string>
     <string name="place_feed_filter_all">सबै</string>

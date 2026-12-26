@@ -645,7 +645,6 @@
     <string name="place_feed_search">جستجوی پست‌ها</string>
     <string name="place_feed_search_placeholder">جستجوی پست‌ها یا @نام‌ها</string>
     <string name="place_feed_scope_live">نزدیک شما</string>
-    <string name="place_feed_scope_remote">تله‌پورت‌شده</string>
     <string name="place_feed_sort_latest">تازه‌ترین</string>
     <string name="place_feed_sort_top">برترین</string>
     <string name="place_feed_filter_all">همه</string>

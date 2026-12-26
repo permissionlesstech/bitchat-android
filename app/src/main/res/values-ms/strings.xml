@@ -636,7 +636,6 @@
     <string name="place_feed_search">Cari siaran</string>
     <string name="place_feed_search_placeholder">Cari siaran atau @nama</string>
     <string name="place_feed_scope_live">berdekatan</string>
-    <string name="place_feed_scope_remote">diteleport</string>
     <string name="place_feed_sort_latest">Terkini</string>
     <string name="place_feed_sort_top">Teratas</string>
     <string name="place_feed_filter_all">Semua</string>

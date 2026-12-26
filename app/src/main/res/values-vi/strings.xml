@@ -636,7 +636,6 @@
     <string name="place_feed_search">Tìm bài viết</string>
     <string name="place_feed_search_placeholder">Tìm bài viết hoặc @tên</string>
     <string name="place_feed_scope_live">ở gần</string>
-    <string name="place_feed_scope_remote">đã dịch chuyển</string>
     <string name="place_feed_sort_latest">Mới nhất</string>
     <string name="place_feed_sort_top">Nổi bật</string>
     <string name="place_feed_filter_all">Tất cả</string>

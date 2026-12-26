@@ -645,7 +645,6 @@
     <string name="place_feed_search">Maghanap ng mga post</string>
     <string name="place_feed_search_placeholder">Maghanap ng mga post o @pangalan</string>
     <string name="place_feed_scope_live">malapit</string>
-    <string name="place_feed_scope_remote">naka-teleport</string>
     <string name="place_feed_sort_latest">Pinakabago</string>
     <string name="place_feed_sort_top">Nangunguna</string>
     <string name="place_feed_filter_all">Lahat</string>

@@ -636,7 +636,6 @@
     <string name="place_feed_search">게시물 검색</string>
     <string name="place_feed_search_placeholder">게시물 또는 @이름 검색</string>
     <string name="place_feed_scope_live">근처</string>
-    <string name="place_feed_scope_remote">텔레포트함</string>
     <string name="place_feed_sort_latest">최신순</string>
     <string name="place_feed_sort_top">인기순</string>
     <string name="place_feed_filter_all">전체</string>

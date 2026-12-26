@@ -654,7 +654,6 @@
     <string name="place_feed_search">Cerca post</string>
     <string name="place_feed_search_placeholder">Cerca post o @nomi</string>
     <string name="place_feed_scope_live">nelle vicinanze</string>
-    <string name="place_feed_scope_remote">con teletrasporto</string>
     <string name="place_feed_sort_latest">Recenti</string>
     <string name="place_feed_sort_top">Popolari</string>
     <string name="place_feed_filter_all">Tutti</string>

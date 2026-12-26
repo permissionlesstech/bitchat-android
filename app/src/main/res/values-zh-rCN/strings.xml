@@ -636,7 +636,6 @@
     <string name="place_feed_search">搜索帖子</string>
     <string name="place_feed_search_placeholder">搜索帖子或 @昵称</string>
     <string name="place_feed_scope_live">附近</string>
-    <string name="place_feed_scope_remote">已传送</string>
     <string name="place_feed_sort_latest">最新</string>
     <string name="place_feed_sort_top">热门</string>
     <string name="place_feed_filter_all">全部</string>

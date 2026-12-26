@@ -645,7 +645,6 @@
     <string name="place_feed_search">Hitady lahatsoratra</string>
     <string name="place_feed_search_placeholder">Hitady lahatsoratra na @anarana</string>
     <string name="place_feed_scope_live">eo akaiky</string>
-    <string name="place_feed_scope_remote">teleport</string>
     <string name="place_feed_sort_latest">Farany</string>
     <string name="place_feed_sort_top">Malaza</string>
     <string name="place_feed_filter_all">Rehetra</string>

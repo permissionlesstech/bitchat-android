@@ -663,7 +663,6 @@
     <string name="place_feed_search">Szukaj postów</string>
     <string name="place_feed_search_placeholder">Szukaj postów lub @nazw</string>
     <string name="place_feed_scope_live">w pobliżu</string>
-    <string name="place_feed_scope_remote">przez teleport</string>
     <string name="place_feed_sort_latest">Najnowsze</string>
     <string name="place_feed_sort_top">Popularne</string>
     <string name="place_feed_filter_all">Wszystkie</string>

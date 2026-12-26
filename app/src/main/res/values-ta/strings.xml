@@ -645,7 +645,6 @@
     <string name="place_feed_search">பதிவுகளைத் தேடு</string>
     <string name="place_feed_search_placeholder">பதிவுகளை அல்லது @பெயர்களைத் தேடு</string>
     <string name="place_feed_scope_live">அருகில்</string>
-    <string name="place_feed_scope_remote">டெலிபோர்ட்</string>
     <string name="place_feed_sort_latest">புதியவை</string>
     <string name="place_feed_sort_top">பிரபலம்</string>
     <string name="place_feed_filter_all">எல்லாம்</string>

@@ -654,7 +654,6 @@
     <string name="place_feed_search">Buscar publicaciones</string>
     <string name="place_feed_search_placeholder">Buscar publicaciones o @nombres</string>
     <string name="place_feed_scope_live">cerca</string>
-    <string name="place_feed_scope_remote">por teletransporte</string>
     <string name="place_feed_sort_latest">Recientes</string>
     <string name="place_feed_sort_top">Populares</string>
     <string name="place_feed_filter_all">Todas</string>

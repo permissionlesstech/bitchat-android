@@ -645,7 +645,6 @@
     <string name="place_feed_search">Gönderilerde ara</string>
     <string name="place_feed_search_placeholder">Gönderi veya @ad ara</string>
     <string name="place_feed_scope_live">yakınında</string>
-    <string name="place_feed_scope_remote">ışınlandı</string>
     <string name="place_feed_sort_latest">En yeni</string>
     <string name="place_feed_sort_top">Popüler</string>
     <string name="place_feed_filter_all">Tümü</string>

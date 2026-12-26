@@ -636,7 +636,6 @@
     <string name="place_feed_search">搜尋貼文</string>
     <string name="place_feed_search_placeholder">搜尋貼文或 @暱稱</string>
     <string name="place_feed_scope_live">附近</string>
-    <string name="place_feed_scope_remote">已瞬移</string>
     <string name="place_feed_sort_latest">最新</string>
     <string name="place_feed_sort_top">熱門</string>
     <string name="place_feed_filter_all">全部</string>

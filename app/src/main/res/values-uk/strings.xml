@@ -663,7 +663,6 @@
     <string name="place_feed_search">Шукати дописи</string>
     <string name="place_feed_search_placeholder">Пошук дописів або @імен</string>
     <string name="place_feed_scope_live">поруч</string>
-    <string name="place_feed_scope_remote">через телепорт</string>
     <string name="place_feed_sort_latest">Нові</string>
     <string name="place_feed_sort_top">Популярні</string>
     <string name="place_feed_filter_all">Усі</string>

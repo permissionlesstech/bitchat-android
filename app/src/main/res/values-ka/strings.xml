@@ -645,7 +645,6 @@
     <string name="place_feed_search">პოსტების ძებნა</string>
     <string name="place_feed_search_placeholder">პოსტების ან @სახელების ძებნა</string>
     <string name="place_feed_scope_live">ახლოს</string>
-    <string name="place_feed_scope_remote">ტელეპორტით</string>
     <string name="place_feed_sort_latest">უახლესი</string>
     <string name="place_feed_sort_top">პოპულარული</string>
     <string name="place_feed_filter_all">ყველა</string>

@@ -636,7 +636,6 @@
     <string name="place_feed_search">投稿を検索</string>
     <string name="place_feed_search_placeholder">投稿や @名前 を検索</string>
     <string name="place_feed_scope_live">近く</string>
-    <string name="place_feed_scope_remote">テレポート中</string>
     <string name="place_feed_sort_latest">最新</string>
     <string name="place_feed_sort_top">人気</string>
     <string name="place_feed_filter_all">すべて</string>

@@ -645,7 +645,6 @@
     <string name="place_feed_search">पोस्ट खोजें</string>
     <string name="place_feed_search_placeholder">पोस्ट या @नाम खोजें</string>
     <string name="place_feed_scope_live">आस-पास</string>
-    <string name="place_feed_scope_remote">टेलीपोर्ट</string>
     <string name="place_feed_sort_latest">सबसे नई</string>
     <string name="place_feed_sort_top">लोकप्रिय</string>
     <string name="place_feed_filter_all">सभी</string>

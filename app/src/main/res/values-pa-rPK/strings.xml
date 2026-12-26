@@ -645,7 +645,6 @@
     <string name="place_feed_search">پوسٹاں لبھو</string>
     <string name="place_feed_search_placeholder">پوسٹاں یا @ناں لبھو</string>
     <string name="place_feed_scope_live">نیڑے</string>
-    <string name="place_feed_scope_remote">ٹیلی پورٹ</string>
     <string name="place_feed_sort_latest">تازہ</string>
     <string name="place_feed_sort_top">مقبول</string>
     <string name="place_feed_filter_all">سارے</string>

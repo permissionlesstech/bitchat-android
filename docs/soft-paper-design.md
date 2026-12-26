@@ -57,7 +57,7 @@ more than one screen there, not here.
 - The main header has your avatar (your profile), the current channel with an arrow (Channels) and
   at the end an island (`PaperIsland`): the people of the channel, and Messages with an orange dot
   while something is unread, or the red `!` of a call for help. Muted conversations never raise the
-  dot. A location channel has the name of its place below, as in Place Feed (`PlaceStatus`). The
+  dot. A location channel has the name of its place below, as in Place Feed (`PlaceSubtitle`). The
   people are green while anyone is there, and those across the bridge follow in purple after a `+`.
   They open the page of Messages where it lists the people around. A `#channel` has Messages at the
   end too, and its `#` is the mark in front of its name. The avatar opens the profile at once. Two
@@ -167,7 +167,7 @@ more than one screen there, not here.
   panic wipe clears them. What went wrong shows in a card above the field, in the feed and in a
   thread.
 - The message field is the chat's: centred text, the same focus outline, a shadow nothing clips.
-- Filters scroll clear of the sort button; "teleported" is never the part of the title that gets cut.
+- Filters scroll clear of the sort button.
 
 ## Notices
 

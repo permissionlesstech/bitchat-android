@@ -636,7 +636,6 @@
     <string name="place_feed_search">Cari postingan</string>
     <string name="place_feed_search_placeholder">Cari postingan atau @nama</string>
     <string name="place_feed_scope_live">di sekitar</string>
-    <string name="place_feed_scope_remote">teleportasi</string>
     <string name="place_feed_sort_latest">Terbaru</string>
     <string name="place_feed_sort_top">Teratas</string>
     <string name="place_feed_filter_all">Semua</string>

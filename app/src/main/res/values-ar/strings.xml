@@ -681,7 +681,6 @@
     <string name="place_feed_search">البحث في المنشورات</string>
     <string name="place_feed_search_placeholder">ابحث عن منشورات أو @أسماء</string>
     <string name="place_feed_scope_live">بالقرب منك</string>
-    <string name="place_feed_scope_remote">منتقل آنيًا</string>
     <string name="place_feed_sort_latest">الأحدث</string>
     <string name="place_feed_sort_top">الأبرز</string>
     <string name="place_feed_filter_all">الكل</string>
