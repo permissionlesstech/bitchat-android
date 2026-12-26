@@ -405,8 +405,6 @@
     <string name="you">Вы</string>
     <string name="cd_teleported">Через телепорт</string>
     <string name="cd_open_location_channels">Открыть настройки местоположения и каналов</string>
-    <string name="cd_connected_peers">Подключённые устройства</string>
-    <string name="cd_geohash_participants">Участники geohash</string>
     <string name="cd_handshake_failed">Сбой рукопожатия</string>
 
     <!-- One-shot private-media downgrade consent -->
@@ -665,7 +663,6 @@
     <string name="place_feed_search">Искать посты</string>
     <string name="place_feed_search_placeholder">Поиск постов или @имён</string>
     <string name="place_feed_scope_live">рядом</string>
-    <string name="place_feed_scope_remote">через телепорт</string>
     <string name="place_feed_sort_latest">Новые</string>
     <string name="place_feed_sort_top">Популярные</string>
     <string name="place_feed_filter_all">Все</string>

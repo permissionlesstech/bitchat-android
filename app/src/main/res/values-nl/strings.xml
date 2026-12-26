@@ -387,8 +387,6 @@
     <string name="you">Jij</string>
     <string name="cd_teleported">Geteleporteerd</string>
     <string name="cd_open_location_channels">Locatie- en kanaalinstellingen openen</string>
-    <string name="cd_connected_peers">Verbonden mensen</string>
-    <string name="cd_geohash_participants">Geohashdeelnemers</string>
     <string name="cd_handshake_failed">Handshake mislukt</string>
 
     <!-- One-shot private-media downgrade consent -->
@@ -647,7 +645,6 @@
     <string name="place_feed_search">Posts zoeken</string>
     <string name="place_feed_search_placeholder">Zoek posts of @namen</string>
     <string name="place_feed_scope_live">in de buurt</string>
-    <string name="place_feed_scope_remote">geteleporteerd</string>
     <string name="place_feed_sort_latest">Nieuwste</string>
     <string name="place_feed_sort_top">Populair</string>
     <string name="place_feed_filter_all">Alles</string>

@@ -405,8 +405,6 @@
     <string name="you">Ви</string>
     <string name="cd_teleported">Через телепорт</string>
     <string name="cd_open_location_channels">Відкрити налаштування геопозиції та каналів</string>
-    <string name="cd_connected_peers">Підключені пристрої</string>
-    <string name="cd_geohash_participants">Учасники геохешу</string>
     <string name="cd_handshake_failed">Рукостискання не вдалося</string>
 
     <!-- One-shot private-media downgrade consent -->
@@ -665,7 +663,6 @@
     <string name="place_feed_search">Шукати дописи</string>
     <string name="place_feed_search_placeholder">Пошук дописів або @імен</string>
     <string name="place_feed_scope_live">поруч</string>
-    <string name="place_feed_scope_remote">через телепорт</string>
     <string name="place_feed_sort_latest">Нові</string>
     <string name="place_feed_sort_top">Популярні</string>
     <string name="place_feed_filter_all">Усі</string>

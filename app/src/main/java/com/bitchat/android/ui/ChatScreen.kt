@@ -4,6 +4,8 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.bitchat.android.onboarding.AccessPrompt
 import com.bitchat.android.onboarding.AccessPromptsViewModel
 import com.bitchat.android.onboarding.NearbyStatus
+import com.bitchat.android.core.ui.component.sheet.HeaderFadeClearance
+import com.bitchat.android.core.ui.component.sheet.headerFade
 import com.bitchat.android.core.ui.component.paper.PaperEmptyIconSize
 import com.bitchat.android.core.ui.component.paper.PaperHeroIcon
 import com.bitchat.android.core.ui.component.sheet.pageTop
@@ -26,6 +28,8 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.platform.LocalContext
@@ -69,6 +73,7 @@ fun ChatScreen(
     accessPrompts: AccessPromptsViewModel,
     noticesViewModel: NoticesViewModel,
     onOpenPeerList: () -> Unit = { viewModel.showMeshPeerList() },
+    onOpenPeople: () -> Unit = onOpenPeerList,
     onOpenProfile: () -> Unit = {},
     onOpenLocationChannels: () -> Unit = {},
     onOpenNotices: () -> Unit = {},
@@ -278,14 +283,15 @@ fun ChatScreen(
             .background(colorScheme.background) // Extend background to fill entire screen including status bar
     ) {
         val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
-        val headerHeight = ChatHeaderHeight
+        // Measured, since the header grows with the text size.
+        var headerHeight by remember { mutableStateOf(ChatHeaderHeight) }
         val statusBarHeight = WindowInsets.pageTop.asPaddingValues().calculateTopPadding()
         var bannersHeight by remember { mutableStateOf(0.dp) }
         val density = LocalDensity.current
 
         // Main content area that responds to keyboard/window insets
         ConversationScaffold(
-            topContentPadding = statusBarHeight + headerHeight + bannersHeight + ConversationHeaderFadeHeight,
+            topContentPadding = statusBarHeight + headerHeight + bannersHeight + HeaderFadeClearance,
             modifier = Modifier
                 .fillMaxSize()
                 .readableContentWidth()
@@ -474,6 +480,8 @@ fun ChatScreen(
         Column(
             modifier = Modifier
                 .align(Alignment.TopCenter)
+                // Above the header's fade, which begins below them.
+                .zIndex(2f)
                 .padding(top = statusBarHeight + headerHeight)
                 .readableContentWidth()
                 .onSizeChanged { bannersHeight = with(density) { it.height.toDp() } }
@@ -512,7 +520,13 @@ fun ChatScreen(
             onLocationChannelsClick = {
                 focusManager.clearFocus()
                 onOpenLocationChannels()
-            }
+            },
+            onPeopleClick = {
+                focusManager.clearFocus()
+                onOpenPeople()
+            },
+            bannersHeight = bannersHeight,
+            modifier = Modifier.onSizeChanged { headerHeight = with(density) { it.height.toDp() } }
         )
 
         ReactionPickerHost(
@@ -845,15 +859,7 @@ private const val ProblemShownMs = 8_000L
  */
 private const val BarBackgroundAlpha = 0.88f
 
-/**
- * Height of the soft fade under the header.
- *
- * The header itself is solid paper, so nothing ghosts through behind its title. Below it the
- * transcript dissolves over this short ramp instead of being cut off at a hard edge, the same way
- * it fades out above the floating composer.
- */
-private val HeaderFadeHeight = 14.dp
-
+/** The header of the chat, over the messages, which fade out behind it. */
 @Composable
 private fun ChatFloatingHeader(
     currentChannel: String?,
@@ -863,35 +869,41 @@ private fun ChatFloatingHeader(
     onMessagesClick: () -> Unit,
     onProfileClick: () -> Unit,
     avatarTaps: QuickTaps,
-    onLocationChannelsClick: () -> Unit
+    onLocationChannelsClick: () -> Unit,
+    onPeopleClick: () -> Unit,
+    /** What stands between the header and the messages. */
+    bannersHeight: Dp,
+    /** For the header alone, without the status bar above it. */
+    modifier: Modifier = Modifier
 ) {
-
-    Column(modifier = Modifier.fillMaxWidth().zIndex(1f)) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                // Solid paper, extended under the transparent status bar so the system bar reads as
-                // part of the app and no scrolled text shows through behind the title.
-                .background(colorScheme.background)
-                .windowInsetsPadding(WindowInsets.pageTop) // Extend into status bar area
-                .readableContentWidth()
-        ) {
-            // No TopAppBar: it silently injects a 4.dp horizontal pad plus a 12.dp title inset and
-            // applies its own minimum heights, which made the header's spacing impossible to specify
-            // exactly. Height and edge insets belong to each header variant, so that a conversation
-            // header rendered here and one rendered in a sheet are laid out identically.
-            ChatHeaderContent(
-                currentChannel = currentChannel,
-                nickname = nickname,
-                viewModel = viewModel,
-                onBackClick = { viewModel.switchToChannel(null) },
-                onMessagesClick = onMessagesClick,
-                onProfileClick = onProfileClick,
-                avatarTaps = avatarTaps,
-                onLocationChannelsClick = onLocationChannelsClick
-            )
-        }
-        ConversationHeaderFade()
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .zIndex(1f)
+            // From the top of the transparent status bar, so the system bar reads as part of
+            // the app and nothing shows through behind the clock.
+            .headerFade(colorScheme.background, below = bannersHeight)
+            // A tap beside the buttons must not reach the message behind them.
+            .pointerInput(Unit) {}
+            .windowInsetsPadding(WindowInsets.pageTop) // Extend into status bar area
+            .readableContentWidth()
+            .then(modifier)
+    ) {
+        // No TopAppBar: it silently injects a 4.dp horizontal pad plus a 12.dp title inset and
+        // applies its own minimum heights, which made the header's spacing impossible to specify
+        // exactly. Height and edge insets belong to each header variant, so that a conversation
+        // header rendered here and one rendered in a sheet are laid out identically.
+        ChatHeaderContent(
+            currentChannel = currentChannel,
+            nickname = nickname,
+            viewModel = viewModel,
+            onBackClick = { viewModel.switchToChannel(null) },
+            onMessagesClick = onMessagesClick,
+            onProfileClick = onProfileClick,
+            avatarTaps = avatarTaps,
+            onLocationChannelsClick = onLocationChannelsClick,
+            onPeopleClick = onPeopleClick
+        )
     }
 }
 

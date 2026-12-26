@@ -387,8 +387,6 @@
     <string name="you">तपाईं</string>
     <string name="cd_teleported">टेलिपोर्ट गरिएको</string>
     <string name="cd_open_location_channels">लोकेसन र च्यानल सेटिङ खोल्नुहोस्</string>
-    <string name="cd_connected_peers">जोडिएका पियरहरू</string>
-    <string name="cd_geohash_participants">Geohash का सहभागीहरू</string>
     <string name="cd_handshake_failed">ह्यान्डसेक असफल भयो</string>
 
     <!-- One-shot private-media downgrade consent -->
@@ -647,7 +645,6 @@
     <string name="place_feed_search">पोस्ट खोज्नुहोस्</string>
     <string name="place_feed_search_placeholder">पोस्ट वा @नाम खोज्नुहोस्</string>
     <string name="place_feed_scope_live">नजिकै</string>
-    <string name="place_feed_scope_remote">टेलिपोर्ट गरिएको</string>
     <string name="place_feed_sort_latest">पछिल्लो</string>
     <string name="place_feed_sort_top">लोकप्रिय</string>
     <string name="place_feed_filter_all">सबै</string>

@@ -220,6 +220,7 @@ same thing a second time, put it in the kit.
 | Main action | `PaperButton` `Primary`: 48 pill, 22 at the sides, label up to 2 lines, `loading`. `compact` draws it 36 high |
 | Other actions | `Secondary` (1.5 outline), `Tonal` (in a card), `Text` ("Not now"), `Destructive` |
 | Icon action | `PaperIconButton`: 40 disc, glyph 19; `flat = true` inside a card or the composer; `filled` for the armed one |
+| Two or more actions of a header | `PaperIsland`: one 40 high pill, a 48 target for each, no line between them. `PaperIslandAction` is a glyph on it |
 | Way out | `BackButton` on a page, `CloseButton` on a sheet |
 | Settings, details | `PaperGroup` with `PaperRow`, `PaperToggleRow`, `PaperRowIcon`, `PaperDivider(startInset = PaperRowIconInset)` |
 | One of 2 to 5 short options | `PaperSegmented`: at least 40 high, the thumb slides in 180 |
@@ -253,9 +254,11 @@ bottom of a column. One primary per screen. If labels do not fit side by side, s
 
 ### Anatomy
 
-- **Header**: `PageHeaderHeight` 52, title 17/22, an optional second line in `bodySmall`, actions at the
-  end as discs. It is the same height on every page, so the way back never moves; only a chat's grows
-  with large text. It is solid `paper` over a 14 fade, without a line (`rememberTopBarAlpha`).
+- **Header**: `PageHeaderHeight` 52, title 17/22, an optional second line in `bodySmall`, one action at
+  the end as a disc, more joined on a `PaperIsland`. It is the same height on every page, so the way back never moves; only a chat's grows
+  with large text. Content fades out under it over 36, without a line. A chat runs on behind its
+  header, 95% covered at the title (`headerFade`), and rests 28 below it. A page ends at the header,
+  which shows its paper only while scrolled (`rememberTopBarAlpha`).
 - **Order of content**: what needs action now, the main thing, related things, settings, and what
   destroys last. Label a group only if the label says something its rows do not.
 - **Width**: at most 600, centred (`readableContentWidth()`).

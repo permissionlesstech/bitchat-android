@@ -54,11 +54,15 @@ more than one screen there, not here.
 
 ## Header and profiles
 
-- The main header has three targets: your avatar (your profile), the current channel with an arrow
-  and its people count (Channels) and Messages, a paper disc like every header button, with an
-  orange dot while something is unread, or the red `!` of a call for help. Muted conversations never
-  raise the dot. The avatar opens the profile at once. Two more quick taps on the same spot ask to
-  erase everything (`QuickTaps`), whatever page has opened there.
+- The main header has your avatar (your profile), the current channel with an arrow (Channels) and
+  at the end an island (`PaperIsland`): the people of the channel, and Messages with an orange dot
+  while something is unread, or the red `!` of a call for help. Muted conversations never raise the
+  dot. A location channel has the name of its place below, as in Place Feed (`PlaceSubtitle`). The
+  people are green while anyone is there, and those across the bridge follow in purple after a `+`.
+  They open the page of Messages where it lists the people around. A `#channel` has Messages at the
+  end too, and its `#` is the mark in front of its name. The avatar opens the profile at once. Two
+  more quick taps on the same spot ask to erase everything (`QuickTaps`), whatever page has opened
+  there.
 - **Your profile** holds your nickname, your QR code, the scanner and Settings. A tap on the code
   fills the screen with it on white, at full brightness, in every theme. "Erase everything" is
   the last row of Settings, in red.
@@ -163,7 +167,7 @@ more than one screen there, not here.
   panic wipe clears them. What went wrong shows in a card above the field, in the feed and in a
   thread.
 - The message field is the chat's: centred text, the same focus outline, a shadow nothing clips.
-- Filters scroll clear of the sort button; "teleported" is never the part of the title that gets cut.
+- Filters scroll clear of the sort button.
 
 ## Notices
 
@@ -243,10 +247,10 @@ more than one screen there, not here.
 - Links, names and channels inside a text are links for TalkBack too (`AnnotatedClickableText`
   marks them). Tapping a sender's name says "Mention …" there.
 - Ecash is a perforated ticket. Internet media is a dashed placeholder that never loads on its own.
-- Chrome floats: the header is solid `paper` with a short fade under it, and the composer is its
+- Chrome floats: messages fade out behind the header (`headerFade`), and the composer is its
   own `composerSurface` pill with the transcript fading out above it. Neither bar draws a rule.
 - Lists run behind the navigation bar and end with room for it. Only the top bar covers content,
-  with the same short fade.
+  with the same fade.
 - Work in progress (a handshake, Tor connecting) is a thin turning arc around its icon, never a
   glow.
 

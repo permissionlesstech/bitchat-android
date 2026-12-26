@@ -387,8 +387,6 @@
     <string name="you">Du</string>
     <string name="cd_teleported">Teleporterad</string>
     <string name="cd_open_location_channels">Öppna plats- och kanalinställningar</string>
-    <string name="cd_connected_peers">Anslutna personer</string>
-    <string name="cd_geohash_participants">Geohashdeltagare</string>
     <string name="cd_handshake_failed">Handskakningen misslyckades</string>
 
     <!-- One-shot private-media downgrade consent -->
@@ -647,7 +645,6 @@
     <string name="place_feed_search">Sök inlägg</string>
     <string name="place_feed_search_placeholder">Sök inlägg eller @namn</string>
     <string name="place_feed_scope_live">i närheten</string>
-    <string name="place_feed_scope_remote">teleporterad</string>
     <string name="place_feed_sort_latest">Senaste</string>
     <string name="place_feed_sort_top">Populära</string>
     <string name="place_feed_filter_all">Alla</string>

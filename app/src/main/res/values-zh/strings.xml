@@ -378,8 +378,6 @@
     <string name="you">你</string>
     <string name="cd_teleported">已传送</string>
     <string name="cd_open_location_channels">打开位置和频道设置</string>
-    <string name="cd_connected_peers">已连接的节点</string>
-    <string name="cd_geohash_participants">geohash 参与者</string>
     <string name="cd_handshake_failed">握手失败</string>
 
     <!-- One-shot private-media downgrade consent -->
@@ -638,7 +636,6 @@
     <string name="place_feed_search">搜索帖子</string>
     <string name="place_feed_search_placeholder">搜索帖子或 @昵称</string>
     <string name="place_feed_scope_live">附近</string>
-    <string name="place_feed_scope_remote">已传送</string>
     <string name="place_feed_sort_latest">最新</string>
     <string name="place_feed_sort_top">热门</string>
     <string name="place_feed_filter_all">全部</string>

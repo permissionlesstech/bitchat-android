@@ -387,8 +387,6 @@
     <string name="you">நீங்கள்</string>
     <string name="cd_teleported">டெலிபோர்ட் செய்யப்பட்டது</string>
     <string name="cd_open_location_channels">இருப்பிடம் மற்றும் சேனல் அமைப்புகளைத் திற</string>
-    <string name="cd_connected_peers">இணைக்கப்பட்ட பியர்கள்</string>
-    <string name="cd_geohash_participants">ஜியோஹாஷ் பங்கேற்பாளர்கள்</string>
     <string name="cd_handshake_failed">ஹேண்ட்ஷேக் தோல்வியடைந்தது</string>
 
     <!-- One-shot private-media downgrade consent -->
@@ -647,7 +645,6 @@
     <string name="place_feed_search">பதிவுகளைத் தேடு</string>
     <string name="place_feed_search_placeholder">பதிவுகளை அல்லது @பெயர்களைத் தேடு</string>
     <string name="place_feed_scope_live">அருகில்</string>
-    <string name="place_feed_scope_remote">டெலிபோர்ட்</string>
     <string name="place_feed_sort_latest">புதியவை</string>
     <string name="place_feed_sort_top">பிரபலம்</string>
     <string name="place_feed_filter_all">எல்லாம்</string>

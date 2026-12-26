@@ -378,8 +378,6 @@
     <string name="you">คุณ</string>
     <string name="cd_teleported">เทเลพอร์ตมา</string>
     <string name="cd_open_location_channels">เปิดการตั้งค่าตำแหน่งและช่อง</string>
-    <string name="cd_connected_peers">อุปกรณ์ที่เชื่อมต่อ</string>
-    <string name="cd_geohash_participants">ผู้เข้าร่วม geohash</string>
     <string name="cd_handshake_failed">แฮนด์เชกล้มเหลว</string>
 
     <!-- One-shot private-media downgrade consent -->
@@ -638,7 +636,6 @@
     <string name="place_feed_search">ค้นหาโพสต์</string>
     <string name="place_feed_search_placeholder">ค้นหาโพสต์หรือ @ชื่อ</string>
     <string name="place_feed_scope_live">ใกล้เคียง</string>
-    <string name="place_feed_scope_remote">เทเลพอร์ตมา</string>
     <string name="place_feed_sort_latest">ล่าสุด</string>
     <string name="place_feed_sort_top">ยอดนิยม</string>
     <string name="place_feed_filter_all">ทั้งหมด</string>

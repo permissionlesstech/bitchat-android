@@ -378,8 +378,6 @@
     <string name="you">Bạn</string>
     <string name="cd_teleported">Đã dịch chuyển</string>
     <string name="cd_open_location_channels">Mở cài đặt vị trí và kênh</string>
-    <string name="cd_connected_peers">Thiết bị đã kết nối</string>
-    <string name="cd_geohash_participants">Người tham gia geohash</string>
     <string name="cd_handshake_failed">Handshake thất bại</string>
 
     <!-- One-shot private-media downgrade consent -->
@@ -638,7 +636,6 @@
     <string name="place_feed_search">Tìm bài viết</string>
     <string name="place_feed_search_placeholder">Tìm bài viết hoặc @tên</string>
     <string name="place_feed_scope_live">ở gần</string>
-    <string name="place_feed_scope_remote">đã dịch chuyển</string>
     <string name="place_feed_sort_latest">Mới nhất</string>
     <string name="place_feed_sort_top">Nổi bật</string>
     <string name="place_feed_filter_all">Tất cả</string>

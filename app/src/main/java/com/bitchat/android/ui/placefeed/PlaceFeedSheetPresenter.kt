@@ -43,6 +43,7 @@ import com.bitchat.android.ui.media.PhotoCaption
 import com.bitchat.android.ui.rememberIsOnline
 import com.bitchat.android.geohash.ChannelID
 import com.bitchat.android.geohash.GeohashBookmarksStore
+import com.bitchat.android.geohash.GeohashChannel
 import com.bitchat.android.geohash.GeohashChannelLevel
 import com.bitchat.android.geohash.LocationChannelManager
 import com.bitchat.android.nostr.NostrProtocol
@@ -400,13 +401,7 @@ fun PlaceFeedSheetPresenter(
 
     val activeChannelPlace = remember(selectedChannel, locationNames, bookmarkNames) {
         (selectedChannel as? ChannelID.Location)?.let { location ->
-            val live = locationManager.isSelectedChannelLiveDerived(location.channel)
-            PlaceFeedTarget(
-                geohash = location.channel.geohash,
-                locationName = if (live) locationNames[location.channel.level] else bookmarkNames[location.channel.geohash],
-                isLiveDerived = live,
-                isTeleported = !live
-            )
+            placeOf(location.channel, locationManager, locationNames, bookmarkNames)
         }
     }
 
@@ -669,6 +664,22 @@ private const val PULL_REFRESH_TIMEOUT_MS = 12_000L
 /** Shortest time the pull indicator stays up, so an instant answer does not flicker. */
 private const val PULL_REFRESH_MIN_SHOWN_MS = 500L
 
+/** The place of the selected location [channel], with its name if that is known. */
+internal fun placeOf(
+    channel: GeohashChannel,
+    locationManager: LocationChannelManager,
+    locationNames: Map<GeohashChannelLevel, String>,
+    bookmarkNames: Map<String, String>
+): PlaceFeedTarget {
+    val live = locationManager.isSelectedChannelLiveDerived(channel)
+    return PlaceFeedTarget(
+        geohash = channel.geohash,
+        locationName = if (live) locationNames[channel.level] else bookmarkNames[channel.geohash],
+        isLiveDerived = live,
+        isTeleported = !live
+    )
+}
+
 private fun resolveInitialPlace(
     selectedChannel: ChannelID?,
     locationManager: LocationChannelManager,
@@ -678,14 +689,7 @@ private fun resolveInitialPlace(
     availableChannels: List<com.bitchat.android.geohash.GeohashChannel>
 ): PlaceFeedTarget? {
     if (selectedChannel is ChannelID.Location) {
-        val channel = selectedChannel.channel
-        val live = locationManager.isSelectedChannelLiveDerived(channel)
-        return PlaceFeedTarget(
-            geohash = channel.geohash,
-            locationName = if (live) locationNames[channel.level] else bookmarkNames[channel.geohash],
-            isLiveDerived = live,
-            isTeleported = !live
-        )
+        return placeOf(selectedChannel.channel, locationManager, locationNames, bookmarkNames)
     }
     if (!locationAvailable) return null
     val building = availableChannels.firstOrNull { it.level == GeohashChannelLevel.BUILDING } ?: return null
