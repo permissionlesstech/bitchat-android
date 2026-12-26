@@ -247,10 +247,10 @@ more than one screen there, not here.
 - Links, names and channels inside a text are links for TalkBack too (`AnnotatedClickableText`
   marks them). Tapping a sender's name says "Mention …" there.
 - Ecash is a perforated ticket. Internet media is a dashed placeholder that never loads on its own.
-- Chrome floats: the header is solid `paper` with a short fade under it, and the composer is its
+- Chrome floats: messages fade out behind the header (`headerFade`), and the composer is its
   own `composerSurface` pill with the transcript fading out above it. Neither bar draws a rule.
 - Lists run behind the navigation bar and end with room for it. Only the top bar covers content,
-  with the same short fade.
+  with the same fade.
 - Work in progress (a handshake, Tor connecting) is a thin turning arc around its icon, never a
   glow.
 

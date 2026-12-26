@@ -256,7 +256,9 @@ bottom of a column. One primary per screen. If labels do not fit side by side, s
 
 - **Header**: `PageHeaderHeight` 52, title 17/22, an optional second line in `bodySmall`, one action at
   the end as a disc, more joined on a `PaperIsland`. It is the same height on every page, so the way back never moves; only a chat's grows
-  with large text. It is solid `paper` over a 14 fade, without a line (`rememberTopBarAlpha`).
+  with large text. Content fades out under it over 36, without a line. A chat runs on behind its
+  header, 95% covered at the title (`headerFade`), and rests 28 below it. A page ends at the header,
+  which shows its paper only while scrolled (`rememberTopBarAlpha`).
 - **Order of content**: what needs action now, the main thing, related things, settings, and what
   destroys last. Label a group only if the label says something its rows do not.
 - **Width**: at most 600, centred (`readableContentWidth()`).
