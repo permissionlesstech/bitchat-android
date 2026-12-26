@@ -189,7 +189,7 @@ class AppStateStoreTest {
     }
 
     @Test
-    fun `restored unread and nickname state canonicalize with message aliases`() {
+    fun `restored chats and nicknames canonicalize with message aliases`() {
         val noiseKeyHex = "02".repeat(32)
         val contactID = ContactIdentityResolver.contactConversationIdForNoiseKey(
             ByteArray(32) { 2 }
@@ -205,16 +205,13 @@ class AppStateStoreTest {
         AppStateStore.restorePrivateConversations(
             PersistedConversationSnapshot(
                 chats = mapOf(noiseKeyHex to listOf(message)),
-                readMessageIDs = emptySet(),
                 arrivalOrder = listOf(message.id),
                 deletedMessageIDs = emptySet(),
-                displayNames = mapOf(noiseKeyHex to "Alice Renamed"),
-                unreadCounts = mapOf(noiseKeyHex to 1)
+                displayNames = mapOf(noiseKeyHex to "Alice Renamed")
             )
         )
 
         assertEquals(setOf(contactID), AppStateStore.privateMessages.value.keys)
-        assertEquals(mapOf(contactID to 1), AppStateStore.unreadPrivateMessageCounts.value)
         assertEquals(
             mapOf(contactID to "Alice Renamed"),
             AppStateStore.privateConversationDisplayNames.value
@@ -248,12 +245,11 @@ class AppStateStoreTest {
     }
 
     @Test
-    fun `a message that learns its shared ID keeps its place and read state`() {
+    fun `a message that learns its shared ID keeps its place`() {
         val before = privateMessage("before")
         val live = privateMessage("live-note")
         val after = privateMessage("after")
         listOf(before, live, after).forEach { AppStateStore.addPrivateMessage("peer-a", it) }
-        AppStateStore.markPrivateMessageRead(live.id)
         val final = live.copy(id = "media-00112233445566778899aabbccddeeff", content = "final.m4a")
 
         AppStateStore.replacePrivateMessage("peer-a", live.id, final)
@@ -262,8 +258,6 @@ class AppStateStoreTest {
             listOf(before, final, after),
             AppStateStore.privateMessages.value.values.single()
         )
-        assertTrue(AppStateStore.isPrivateMessageRead(final.id))
-        assertFalse(AppStateStore.isPrivateMessageRead(live.id))
         assertTrue(AppStateStore.hasSeenMessage(final.id))
     }
 
@@ -401,7 +395,6 @@ class AppStateStoreTest {
 
         AppStateStore.addPrivateMessage("peer-a", from("peer-a", sender = "me"))
 
-        assertEquals(mapOf("peer-a" to 1), AppStateStore.unreadPrivateMessageCounts.value)
         assertEquals("me", AppStateStore.privateConversationDisplayNames.value["peer-a"])
     }
 
@@ -418,7 +411,6 @@ class AppStateStoreTest {
         }
 
         assertEquals(null, AppStateStore.privateConversationDisplayNames.value["peer-a"])
-        assertTrue(AppStateStore.unreadPrivateMessageCounts.value.isEmpty())
     }
 
     private fun from(senderPeerID: String, sender: String) = BitchatMessage(
@@ -462,7 +454,7 @@ class AppStateStoreTest {
     }
 
     @Test
-    fun `private message admission is atomic and can durably classify known read messages`() {
+    fun `private message admission is atomic`() {
         val message = BitchatMessage(
             id = "same-transport-message",
             sender = "alice",
@@ -471,11 +463,10 @@ class AppStateStoreTest {
             isPrivate = true
         )
 
-        assertTrue(AppStateStore.addPrivateMessage("peer-a", message, forceRead = true))
+        assertTrue(AppStateStore.addPrivateMessage("peer-a", message))
         assertFalse(AppStateStore.addPrivateMessage("peer-a", message))
 
         assertEquals(1, AppStateStore.privateMessages.value.getValue("peer-a").size)
-        assertTrue(AppStateStore.isPrivateMessageRead(message.id))
     }
 
     @Test

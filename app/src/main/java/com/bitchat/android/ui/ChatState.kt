@@ -55,8 +55,6 @@ class ChatState(
     private val _selectedPrivateChatPeer = MutableStateFlow<String?>(null)
     val selectedPrivateChatPeer: StateFlow<String?> = _selectedPrivateChatPeer.asStateFlow()
     
-    private val _unreadPrivateMessages = MutableStateFlow<Set<String>>(emptySet())
-    val unreadPrivateMessages: StateFlow<Set<String>> = _unreadPrivateMessages.asStateFlow()
     
     // Channels
     private val _joinedChannels = MutableStateFlow<Set<String>>(emptySet())
@@ -151,21 +149,12 @@ class ChatState(
             initialValue = false
         )
 
-    val hasUnreadPrivateMessages: StateFlow<Boolean> = _unreadPrivateMessages
-        .map { unreadSet -> unreadSet.isNotEmpty() }
-        .stateIn(
-            scope = scope,
-            started = WhileSubscribed(5_000),
-            initialValue = false
-        )
-    
     // Getters for internal state access
     fun getMessagesValue() = _messages.value
     fun getConnectedPeersValue() = _connectedPeers.value
     fun getNicknameValue() = _nickname.value
     fun getPrivateChatsValue() = _privateChats.value
     fun getSelectedPrivateChatPeerValue() = _selectedPrivateChatPeer.value
-    fun getUnreadPrivateMessagesValue() = _unreadPrivateMessages.value
     fun getJoinedChannelsValue() = _joinedChannels.value
     fun getPeerFavoritedUsValue() = _peerFavoritedUs.value
     fun getCurrentChannelValue() = _currentChannel.value
@@ -215,10 +204,6 @@ class ChatState(
     fun setSelectedPrivateChatPeer(peerID: String?) {
         _selectedPrivateChatPeer.value = peerID
         com.bitchat.android.services.AppStateStore.setSelectedPrivateChatPeer(peerID)
-    }
-    
-    fun setUnreadPrivateMessages(unread: Set<String>) {
-        _unreadPrivateMessages.value = unread
     }
     
     fun setJoinedChannels(channels: Set<String>) {

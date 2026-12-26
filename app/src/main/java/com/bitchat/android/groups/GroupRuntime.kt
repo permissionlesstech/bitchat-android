@@ -463,7 +463,7 @@ class GroupRuntime private constructor(private val context: Context) {
 
     private fun watchOpenConversation() {
         scope.launch {
-            AppStateStore.selectedPrivateChatPeer.collect { conversationID ->
+            AppStateStore.visiblePrivateChatPeer.collect { conversationID ->
                 if (isSuspended || !GroupIds.isGroup(conversationID)) return@collect
                 coordinator.markSeen(requireNotNull(conversationID))
                 NotificationManager.acknowledgeConversation(context, conversationID)
