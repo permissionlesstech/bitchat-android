@@ -54,8 +54,15 @@ class UnifiedMeshService(
     override val myPeerID: String
         get() = bluetooth.myPeerID
 
+    @Volatile
     override var delegate: MeshDelegate? = null
         set(value) {
+            // The transports let go first: while one still sees a screen it does not notify, and
+            // what it delivers has to reach that screen.
+            if (value == null) {
+                try { bluetooth.delegate = null } catch (_: Exception) { }
+                try { WifiAwareController.getService()?.delegate = null } catch (_: Exception) { }
+            }
             field = value
             refreshDelegates()
         }
