@@ -887,7 +887,7 @@ private fun RecordingProgress(elapsedMs: Long, amplitude: Int, isLive: Boolean) 
         stringResource(R.string.voice_seconds_left, ((leftMs + 999) / 1000).toInt().coerceAtLeast(1))
     } else {
         (if (isLive) stringResource(R.string.voice_live_label).uppercase() + " " else "") +
-            "%d:%02d".format(seconds / 60, seconds % 60)
+            "${seconds / 60}:${if (seconds % 60 < 10) "0" else ""}${seconds % 60}"
     }
     Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         // The digits just change. Only the turn into a countdown fades, and moves what follows.
