@@ -277,7 +277,11 @@ at the limited rate below, never raise anything above the preset.
   than 200 ms after its previous report.
 - Released units are muxed asynchronously on a dedicated writer thread into a
   local MP4 (`video_<streamID>_…mp4`), with the sound re-encoded as AAC. This
-  is the viewer's copy if no final file arrives.
+  is the viewer's copy if no final file arrives. Its sound track has no holes,
+  because many players would skip the pictures across one: silent AAC frames
+  stand for sound that was suppressed, was lost, started late or ended early.
+  `ptsMs` is the sender's word, so a recording is filled no further than the
+  time that went by at the viewer since it began, plus 30 s.
 - Resource bounds: 4 concurrent streams, 24 MiB per stream, 96 kB/s per stream
   with a 3 s allowance, 48 tracked blocks, and 192 pending or ready units per
   track. Duplicate packets are dropped via O(1) sliding sequence bitmaps
@@ -474,7 +478,8 @@ The executable vector is `ReedSolomonErasureTest.pinnedParityVectorMatchesSpecif
 - `.../features/video/LivePlayoutClock.kt`: playout clock and queue delay estimate
 - `.../features/video/LiveVideoCapture.kt`, `LiveVideoSender.kt`, `LiveVideoCongestionController.kt`: capture, pacing, rate control
 - `.../features/video/LiveVideoCodecs.kt`, `LiveVideoBitstream.kt`, `LiveAudioCodecs.kt`: encoders, bitstream inspection, Opus and the silence gate
-- `.../features/video/LiveVideoManager.kt`, `LiveVideoStream.kt`, `LiveVideoDecoder.kt`, `LiveVideoSound.kt`, `LiveAudioPlayout.kt`: receive, decode, playout, reconstruction
+- `.../features/video/LiveVideoManager.kt`, `LiveVideoStream.kt`, `LiveVideoDecoder.kt`, `LiveVideoSound.kt`, `LiveAudioPlayout.kt`: receive, decode, playout
+- `.../features/video/LiveVideoRecordings.kt`, `Mp4Writer.kt`, `AacSilence.kt`: the viewer's own recording
 - `.../features/video/LiveVideoFeedbackReporter.kt`: the viewer's reports
 - `.../features/video/VideoTranscoder.kt`: clip and gallery transcoding, and cutting clips
 - `core/mesh/src/main/java/com/bitchat/android/mesh/LiveMediaLinkBoost.kt`, `bluetooth/BluetoothPacketFlooder.kt`, `bluetooth/BluetoothLinkSendQueue.kt`: link boost, link choice and queue priority

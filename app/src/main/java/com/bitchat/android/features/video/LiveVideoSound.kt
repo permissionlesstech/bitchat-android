@@ -55,6 +55,7 @@ internal class LiveVideoSound(
             clock = clock,
             nowMs = nowMs,
             onPcm = opened?.let { active -> { chunk -> runCatching { active.write(chunk) } } },
+            onQuiet = opened?.let { active -> { runCatching { active.rest() } } },
             onPlayed = trace?.let { trace ->
                 { ptsMs, heardNs -> trace.add(trace.audioPlayed, ptsMs, heardNs) }
             },
