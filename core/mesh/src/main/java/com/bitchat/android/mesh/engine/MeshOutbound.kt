@@ -37,6 +37,7 @@ internal class MeshOutbound(
     private val handshakes: MeshHandshakes,
     private val nickname: () -> String?,
     private val recordForGossip: (BitchatPacket) -> Unit,
+    private val isTerminated: () -> Boolean,
     /** True when somebody else delivers the receipt, as for geohash conversations. */
     private val interceptReadReceipt: (messageID: String, recipientPeerID: String) -> Boolean,
     private val onReadReceiptSent: (messageID: String) -> Unit
@@ -60,7 +61,7 @@ internal class MeshOutbound(
             )
             dispatcher.broadcast(RoutedPacket(packet))
             recordForGossip(packet)
-            if (policyAtSend == BridgeOutboundPolicy.ALLOWED) {
+            if (policyAtSend == BridgeOutboundPolicy.ALLOWED && !isTerminated()) {
                 MeshBridgeTraffic.handler?.onOutgoingPublicMeshMessage(
                     content = content,
                     senderPeerID = myPeerID,

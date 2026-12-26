@@ -80,7 +80,7 @@ class MeshCore(
 
     private val packets = MeshPacketFactory(myPeerID, maxTtl)
     private val signer = MeshPacketSigner(myPeerID, encryptionService)
-    private val dispatcher = MeshDispatcher(transport)
+    private val dispatcher = MeshDispatcher(transport, isTerminated = { isTerminated })
     private val announcedNickname = {
         hooks.announcementNicknameProvider?.invoke() ?: delegate?.getNickname()
     }
@@ -143,6 +143,7 @@ class MeshCore(
         handshakes = handshakes,
         nickname = announcedNickname,
         recordForGossip = ::recordForGossip,
+        isTerminated = { isTerminated },
         interceptReadReceipt = { messageID, peerID ->
             hooks.readReceiptInterceptor?.invoke(messageID, peerID) == true
         },
@@ -232,7 +233,10 @@ class MeshCore(
         if (ownsGossip) gossipSyncManager.stop()
     }
 
-    /** Ends this mesh for good; [atomically] runs before anything can be recorded for gossip. */
+    /**
+     * Ends this mesh for good: nothing is received, sent or recorded for gossip afterwards.
+     * [atomically] runs before anything can be recorded.
+     */
     fun terminate(atomically: () -> Unit = {}) = lifecycle.terminate(atomically)
 
     /** Releases every part, even when one of them fails. */
@@ -303,10 +307,11 @@ class MeshCore(
     }
 
     fun sendFromBridge(packet: RoutedPacket) {
-        transport.broadcastPacket(packet)
+        dispatcher.broadcastOnThisTransport(packet)
     }
 
-    fun sendFromBridgeAndReport(packet: RoutedPacket): Boolean = transport.broadcastPacket(packet)
+    fun sendFromBridgeAndReport(packet: RoutedPacket): Boolean =
+        dispatcher.broadcastOnThisTransport(packet)
 
     /** Routes and signs a packet that somebody else sends, such as the shared gossip manager. */
     fun signForBroadcast(packet: BitchatPacket): BitchatPacket = signer.sign(packet)
