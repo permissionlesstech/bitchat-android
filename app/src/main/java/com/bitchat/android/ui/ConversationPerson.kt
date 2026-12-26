@@ -49,6 +49,8 @@ internal data class ConversationPerson(
     val isDirect: Boolean,
     val isWifiAware: Boolean,
     val isReachedOverNostr: Boolean,
+    /** A mutual favorite whose Nostr key we know: Nostr carries the chat while the mesh cannot. */
+    val hasNostrFallback: Boolean,
     val sessionState: String?,
     val isFavorite: Boolean,
     val theyFavoritedUs: Boolean,
@@ -105,8 +107,8 @@ internal fun rememberConversationPerson(peerID: String, viewModel: ChatViewModel
 
     val isDirect = meshPeerID?.let { peerDirectMap[it] } == true || peerDirectMap[peerID] == true
     val isConnected = meshPeerID?.let { it in connectedPeers } == true || peerID in connectedPeers || isDirect
-    val isReachedOverNostr = isNostrPeer ||
-        (!isConnected && favorite?.isMutual == true && favorite.peerNostrPublicKey != null)
+    val hasNostrFallback = favorite?.isMutual == true && favorite.peerNostrPublicKey != null
+    val isReachedOverNostr = isNostrPeer || (!isConnected && hasNostrFallback)
 
     val isLocationContact = isNostrPeer && accountNostrPubkey == null
     val geohash = if (isLocationContact) GeohashConversationRegistry.get(peerID) ?: "geohash" else null
@@ -164,6 +166,7 @@ internal fun rememberConversationPerson(peerID: String, viewModel: ChatViewModel
         isDirect = isDirect,
         isWifiAware = meshPeerID in wifiAwareConnected.keys || peerID in wifiAwareConnected.keys,
         isReachedOverNostr = isReachedOverNostr,
+        hasNostrFallback = hasNostrFallback,
         sessionState = resolveConversationSessionState(
             conversationID = peerID,
             activeMeshPeerID = meshPeerID,

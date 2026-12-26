@@ -309,6 +309,19 @@ internal fun ComposerWaitingCard(name: String, modifier: Modifier = Modifier) {
     }
 }
 
+/** Nothing can be sent to this chat, and [reason] says why. Commands still work in the field below. */
+@Composable
+internal fun ComposerUnavailableCard(reason: String, modifier: Modifier = Modifier) {
+    ComposerCard(modifier) {
+        Text(
+            text = reason,
+            style = MaterialTheme.typography.bodyMedium,
+            color = LocalPaperPalette.current.inkMuted,
+            modifier = Modifier.weight(1f).padding(horizontal = 6.dp)
+        )
+    }
+}
+
 @Composable
 private fun ComposerCard(
     modifier: Modifier = Modifier,

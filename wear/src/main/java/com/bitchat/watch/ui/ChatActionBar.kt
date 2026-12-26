@@ -33,10 +33,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Keyboard
-import androidx.compose.material.icons.filled.Mic
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -54,23 +50,26 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.unit.toSize
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.toSize
 import androidx.core.content.ContextCompat
 import androidx.wear.compose.material3.Icon
 import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.Text
 import androidx.wear.compose.material3.ripple
-import com.bitchat.watch.ui.media.WaveformBars
+import com.bitchat.android.core.ui.component.paper.PaperIcons
 import com.bitchat.android.ui.theme.BitchatMotion
+import com.bitchat.android.ui.theme.LocalPaperPalette
+import com.bitchat.watch.ui.media.WaveformBars
 import com.bitchat.watch.ui.theme.ChatVisualTokens
-import com.bitchat.android.ui.theme.LocalBitchatPalette
 
 /**
  * Native Wear bottom action bar (designed for the ScreenScaffold `edgeButton` slot): a keyboard
@@ -86,25 +85,25 @@ fun ChatActionBar(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
 
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { granted -> if (granted) voice.start() }
 
-    // Someone else holding the public channel tints the mic amber; recording fills it green.
+    // Someone else holding the public channel tints the mic amber; recording fills it red.
     val micContainer by animateColorAsState(
         targetValue = when {
-            voice.recording -> MaterialTheme.colorScheme.primary
+            voice.recording -> MaterialTheme.colorScheme.error
             busyTalker != null -> palette.accentOrange.copy(alpha = 0.28f)
-            else -> palette.inputButton
+            else -> palette.card
         },
         animationSpec = tween(BitchatMotion.STANDARD_MS),
         label = "micContainer"
     )
     val micTint by animateColorAsState(
         targetValue = when {
-            voice.recording -> MaterialTheme.colorScheme.onPrimary
+            voice.recording -> MaterialTheme.colorScheme.onError
             busyTalker != null -> palette.accentOrange
             else -> MaterialTheme.colorScheme.primary
         },
@@ -118,9 +117,9 @@ fun ChatActionBar(
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        RoundActionButton(onClick = onKeyboard, container = palette.inputButton) {
+        RoundActionButton(onClick = onKeyboard, container = palette.card) {
             Icon(
-                imageVector = Icons.Filled.Keyboard,
+                imageVector = PaperIcons.Keyboard,
                 contentDescription = "Type message",
                 tint = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.size(ActionIconSize)
@@ -160,7 +159,7 @@ fun ChatActionBar(
             contentAlignment = Alignment.Center
         ) {
             Icon(
-                imageVector = Icons.Filled.Mic,
+                imageVector = PaperIcons.Mic,
                 contentDescription = "Hold to talk",
                 tint = micTint,
                 modifier = Modifier.size(ActionIconSize)
@@ -222,8 +221,8 @@ internal fun Modifier.pressScale(pressed: Boolean): Modifier {
  * slot, which would clip it to the slot bounds).
  *
  * The big mic button doubles as the slide-to-cancel target: when the user's finger approaches
- * it ([hoveringCancel]), it snaps into a red cancel button with a bouncy spring; lifting the
- * finger there cancels the recording, dragging back out returns to send mode.
+ * it ([hoveringCancel]), it snaps into a hollow button with a red cross and a bouncy spring;
+ * lifting the finger there cancels the recording, dragging back out returns to send mode.
  */
 @Composable
 fun VoiceRecordOverlay(
@@ -268,13 +267,12 @@ private fun VoiceRecordPane(
     magnetPull: Offset,
     onCancelBounds: (androidx.compose.ui.geometry.Rect) -> Unit,
 ) {
-    val palette = LocalBitchatPalette.current
-    // The cancel morph, choreographed for feel:
-    // - color flows green→red CONTINUOUSLY as the finger approaches (finger-driven, so it
-    //   is perfectly fluid), completing to full red on activation
+    val palette = LocalPaperPalette.current
+    // Recording is red, as everywhere, so cancelling cannot be told by that color. It takes the red
+    // away instead: the disc empties around a large cross and the ring and waveform fade to grey.
     // - the button leans toward the approaching finger (magnetic pull), chasing it with a
-    //   smooth spring so it lags and settles naturally
-    // - scale blooms with a soft bounce on activation — no rotation, no wobble
+    //   smooth spring so it lags and settles naturally, and gets a halo that thickens
+    // - scale blooms with a soft bounce on activation, without rotation or wobble
     val cancelScale by
         androidx.compose.animation.core.animateFloatAsState(
             targetValue = if (hoveringCancel) 1.32f else 1f + 0.1f * proximity,
@@ -295,16 +293,17 @@ private fun VoiceRecordPane(
                 ),
             label = "magnetPull",
         )
-    // Green and red blend through olive, so the fill switches cleanly on activation and the
-    // approach is told by a red halo that thickens as the finger nears.
-    val cancelColor by animateColorAsState(
-        targetValue =
-            if (hoveringCancel) MaterialTheme.colorScheme.error
-            else MaterialTheme.colorScheme.primary,
+    val discColor by animateColorAsState(
+        targetValue = if (hoveringCancel) palette.sunken else palette.accentRed,
         animationSpec = tween(BitchatMotion.QUICK_MS),
         label = "cancelFill",
     )
-    val haloColor = MaterialTheme.colorScheme.error.copy(alpha = proximity)
+    val waveColor by animateColorAsState(
+        targetValue = if (hoveringCancel) palette.inkFaint else palette.ink,
+        animationSpec = tween(BitchatMotion.QUICK_MS),
+        label = "cancelWave",
+    )
+    val haloColor = palette.inkMuted.copy(alpha = proximity)
     // isLive drops as soon as recording stops; hold the label through the fade-out.
     var showLive by remember { mutableStateOf(false) }
     LaunchedEffect(voice.recording, voice.isLive) { if (voice.recording) showLive = voice.isLive }
@@ -318,9 +317,9 @@ private fun VoiceRecordPane(
     )
     val ringColor by animateColorAsState(
         targetValue = when {
-            hoveringCancel -> MaterialTheme.colorScheme.error
+            hoveringCancel -> palette.inkFaint
             budget >= 0.8f -> palette.accentOrange
-            else -> MaterialTheme.colorScheme.primary
+            else -> palette.accentRed
         },
         animationSpec = tween(BitchatMotion.STANDARD_MS),
         label = "voiceBudgetRing",
@@ -340,9 +339,9 @@ private fun VoiceRecordPane(
             modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
             contentAlignment = Alignment.Center,
         ) {
-            val trackColor = palette.inputButton
+            val trackColor = palette.hairline
             Canvas(Modifier.fillMaxSize().padding(4.dp)) {
-                val stroke = 5.dp.toPx()
+                val stroke = 4.dp.toPx()
                 val inset = stroke / 2
                 val arcSize = Size(size.width - stroke, size.height - stroke)
                 val topLeft = Offset(inset, inset)
@@ -411,7 +410,7 @@ private fun VoiceRecordPane(
                                 )
                                 .padding((4f * proximity).dp)
                                 .clip(CircleShape)
-                                .background(cancelColor),
+                                .background(discColor),
                         contentAlignment = Alignment.Center,
                     ) {
                         androidx.compose.animation.Crossfade(
@@ -420,10 +419,10 @@ private fun VoiceRecordPane(
                             label = "cancelIcon",
                         ) { cancel ->
                             Icon(
-                                imageVector = if (cancel) Icons.Filled.Close else Icons.Filled.Mic,
+                                imageVector = if (cancel) PaperIcons.Close else PaperIcons.Mic,
                                 contentDescription = if (cancel) "Cancel recording" else null,
-                                tint = MaterialTheme.colorScheme.onPrimary,
-                                modifier = Modifier.size(iconSize / 2),
+                                tint = if (cancel) palette.accentRed else palette.onAccentRed,
+                                modifier = Modifier.size(iconSize * if (cancel) 0.7f else 0.5f),
                             )
                         }
                     }
@@ -431,8 +430,8 @@ private fun VoiceRecordPane(
                 WaveformBars(
                     samples = voice.liveSamples,
                     progress = 1f,
-                    activeColor = MaterialTheme.colorScheme.primary,
-                    inactiveColor = MaterialTheme.colorScheme.primary,
+                    activeColor = waveColor,
+                    inactiveColor = waveColor,
                     modifier = Modifier.fillMaxWidth(0.8f).height(14.dp),
                 )
                 Text(
@@ -442,7 +441,10 @@ private fun VoiceRecordPane(
                                 voice.elapsedMs / 1000 / 60,
                                 voice.elapsedMs / 1000 % 60,
                             ),
-                    style = ChatVisualTokens.SenderStyle,
+                    style = ChatVisualTokens.MonoValueStyle.copy(
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 13.sp,
+                    ),
                     textAlign = TextAlign.Center,
                     color =
                         if (showLive) palette.accentOrange
@@ -452,9 +454,9 @@ private fun VoiceRecordPane(
                 WearSwap(hoveringCancel, Modifier.fillMaxWidth()) { cancel ->
                     Text(
                         text = if (cancel) "Lift to cancel" else "Lift to send",
-                        style = ChatVisualTokens.SystemActionStyle,
+                        style = ChatVisualTokens.SystemActionStyle.copy(fontSize = 13.sp),
                         color =
-                            if (cancel) MaterialTheme.colorScheme.error
+                            if (cancel) MaterialTheme.colorScheme.onSurface
                             else MaterialTheme.colorScheme.onSurfaceVariant,
                         textAlign = TextAlign.Center,
                         maxLines = 1,
@@ -463,8 +465,8 @@ private fun VoiceRecordPane(
                 // Without this line the cancel gesture is invisible until discovered by luck.
                 Text(
                     text = "Slide up to cancel",
-                    style = ChatVisualTokens.TimestampStyle,
-                    color = palette.textTertiary,
+                    style = ChatVisualTokens.HintStyle,
+                    color = palette.inkFaint,
                     textAlign = TextAlign.Center,
                     maxLines = 1,
                     modifier = Modifier

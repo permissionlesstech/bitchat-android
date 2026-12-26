@@ -201,6 +201,7 @@ class PlaceFeedMotionTest {
                     isSending = false,
                     isMining = false,
                     onSend = {},
+                    reach = placeReach("u4pruydq", isReply = true),
                     replyingTo = target?.displayName ?: "someone",
                     onCancelReply = if (target != null) ({}) else null
                 )

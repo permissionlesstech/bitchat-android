@@ -24,8 +24,8 @@
     <string name="group_add_members_optional">Tambah ahli (pilihan)</string>
     <string name="group_add_members">Tambah ahli</string>
     <string name="group_add_selected">Tambah</string>
-    <string name="group_no_candidates_create">Belum ada rakan berdekatan atau kegemaran yang boleh ditambah. Anda boleh mencipta kumpulan sekarang dan menambah orang kemudian.</string>
-    <string name="group_no_candidates">Belum ada rakan berdekatan atau kegemaran lain yang boleh ditambah.</string>
+    <string name="group_no_candidates_create">Belum ada rakan dalam mesh atau kegemaran yang boleh ditambah. Anda boleh mencipta kumpulan sekarang dan menambah orang kemudian.</string>
+    <string name="group_no_candidates">Belum ada rakan dalam mesh atau kegemaran lain yang boleh ditambah.</string>
     <string name="group_info">Maklumat kumpulan</string>
     <string name="group_members">Ahli</string>
     <string name="group_members_summary">%1$d daripada %2$d ahli · Disulitkan</string>
@@ -76,7 +76,7 @@
     <string name="group_already_member">%1$s sudah menjadi ahli</string>
     <string name="group_not_supported">versi aplikasi %1$s tidak mempunyai kumpulan peribadi</string>
     <string name="group_support_unknown">belum ada pengesahan bahawa %1$s menyokong kumpulan peribadi, cuba lagi sebentar nanti</string>
-    <string name="group_not_reachable">%1$s tiada berdekatan dan tidak dapat dihubungi melalui Nostr</string>
+    <string name="group_not_reachable">%1$s tiada dalam mesh dan tidak dapat dihubungi melalui Nostr</string>
     <string name="group_cannot_remove_creator">pencipta kumpulan tidak boleh dialih keluar</string>
     <string name="group_cannot_demote_creator">pencipta kumpulan sentiasa menjadi admin</string>
     <string name="group_unavailable">kumpulan peribadi ini tidak tersedia</string>
@@ -232,7 +232,7 @@
     <string name="command_pass">Tetapkan kata laluan saluran</string>
     <string name="command_pass_next">Taip kata laluan baharu, kemudian hantar</string>
     <string name="erase_everything">Padam semuanya</string>
-    <string name="chat_empty_mesh">Belum ada sesiapa berdekatan</string>
+    <string name="chat_empty_mesh">Belum ada sesiapa dalam mesh</string>
     <string name="chat_empty_mesh_next">Minta seseorang berdekatan membuka bitchat, atau berbual melalui internet dalam saluran.</string>
     <string name="chat_empty_mesh_channels">Buka saluran</string>
     <string name="chat_empty">Belum ada mesej</string>
@@ -258,7 +258,7 @@
     <string name="first_hop_name_action">Itu saya</string>
     <string name="first_hop_live_title">Sekarang cuba betul-betul</string>
     <string name="first_hop_live_body">bitchat menggunakan Bluetooth untuk mencari telefon di sekeliling anda.</string>
-    <string name="first_hop_live_action">Hidupkan sembang berdekatan</string>
+    <string name="first_hop_live_action">Hidupkan sembang mesh</string>
 
     <!-- Notifications -->
     <string name="notification_messages_from_people">%1$d mesej daripada %2$d orang</string>
@@ -318,7 +318,7 @@
     <string name="cd_delivery_partial">Mesej sedang dihantar, %1$d daripada %2$d bahagian telah sampai</string>
     <string name="a11y_incoming_message">Mesej baharu daripada %1$s: %2$s</string>
     <string name="a11y_incoming_voice_message">Mesej suara</string>
-    <string name="offline_not_in_mesh">Tidak berdekatan</string>
+    <string name="offline_not_in_mesh">Tiada dalam mesh</string>
     <string name="offline_reachable_via_nostr">Melalui internet</string>
     <string name="delete">Padam</string>
     <string name="clear">Kosongkan</string>
@@ -378,8 +378,6 @@
     <string name="you">Anda</string>
     <string name="cd_teleported">Diteleport</string>
     <string name="cd_open_location_channels">Buka tetapan lokasi dan saluran</string>
-    <string name="cd_connected_peers">Rakan yang disambungkan</string>
-    <string name="cd_geohash_participants">Peserta geohash</string>
     <string name="cd_handshake_failed">Jabat tangan gagal</string>
 
     <!-- One-shot private-media downgrade consent -->
@@ -545,9 +543,9 @@
     <string name="hotspot_disconnect_confirm">Putuskan dan mulakan</string>
 
     <!-- Generic content descriptions -->
-    <string name="cd_direct_wifi_aware">Berdekatan melalui Wi-Fi</string>
-    <string name="cd_direct_bluetooth">Berdekatan melalui Bluetooth</string>
-    <string name="cd_routed_mesh">Berdekatan melalui telefon lain</string>
+    <string name="cd_direct_wifi_aware">Mesh melalui Wi-Fi</string>
+    <string name="cd_direct_bluetooth">Mesh melalui Bluetooth</string>
+    <string name="cd_routed_mesh">Mesh melalui telefon lain</string>
     <string name="cd_open_map">Buka peta</string>
     <string name="cd_remove_bookmark">Alih keluar penanda halaman</string>
     <string name="notification_action_quit_bitchat">Keluar daripada bitchat</string>
@@ -608,7 +606,7 @@
     <string name="location_channels_desc">Bersembang mengikut lokasi anggaran. Lokasi GPS yang tepat tidak pernah dikongsi.</string>
 
     <!-- Location channels sheet: sections and Tor routing -->
-    <string name="section_nearby">Berdekatan</string>
+    <string name="section_nearby">Mesh</string>
 
     <!-- People sheet -->
     <string name="people_count_title">Orang (%1$d)</string>
@@ -638,7 +636,6 @@
     <string name="place_feed_search">Cari siaran</string>
     <string name="place_feed_search_placeholder">Cari siaran atau @nama</string>
     <string name="place_feed_scope_live">berdekatan</string>
-    <string name="place_feed_scope_remote">diteleport</string>
     <string name="place_feed_sort_latest">Terkini</string>
     <string name="place_feed_sort_top">Teratas</string>
     <string name="place_feed_filter_all">Semua</string>
@@ -928,9 +925,9 @@
     <!-- Walkie-talkie -->
     <string name="walkie_title">Walkie-talkie</string>
     <string name="cd_open_walkie">Buka walkie-talkie</string>
-    <string name="walkie_nearby_count">%1$d berdekatan</string>
+    <string name="walkie_nearby_count">%1$d dalam mesh</string>
     <string name="walkie_online_count">%1$d dalam talian</string>
-    <string name="walkie_nearby_and_online_count">%1$d berdekatan · %2$d dalam talian</string>
+    <string name="walkie_nearby_and_online_count">%1$d dalam mesh · %2$d dalam talian</string>
     <string name="walkie_hold_to_talk">tahan untuk bercakap</string>
     <string name="walkie_on_air">bersiaran</string>
     <string name="walkie_recording">merakam</string>
@@ -950,10 +947,10 @@
     <string name="walkie_a11y_previous_channel">Saluran sebelumnya</string>
     <string name="walkie_alone_title">Belum ada sesiapa dalam jarak liputan</string>
     <string name="walkie_alone_hint">Minta seseorang berdekatan membuka bitchat. Anda boleh bercakap sebaik sahaja mereka muncul.</string>
-    <string name="nearby_card_title">Hidupkan sembang berdekatan</string>
+    <string name="nearby_card_title">Hidupkan sembang mesh</string>
     <string name="nearby_card_body">Hantar mesej kepada orang di sekeliling anda melalui Bluetooth. Tanpa internet.</string>
     <string name="nearby_card_location_note">Android juga memerlukan akses lokasi untuk mencari peranti Bluetooth. bitchat tidak pernah menjejaki anda.</string>
-    <string name="nearby_off">Sembang berdekatan dimatikan</string>
+    <string name="nearby_off">Sembang mesh dimatikan</string>
     <string name="nearby_bluetooth_off">Bluetooth dimatikan</string>
     <string name="nearby_location_off">Lokasi dimatikan</string>
     <string name="turn_on">Hidupkan</string>
@@ -978,9 +975,9 @@
     <string name="about_mesh_bridge_no_cell">Belum ada sel pertemuan — memerlukan akses lokasi atau rakan jambatan berdekatan</string>
     <string name="bridge_people_section_title">Di seberang jambatan</string>
     <string name="cd_bridge_scope_bridged">Melalui jambatan: mesej juga sampai kepada orang di seberang jambatan mesh</string>
-    <string name="cd_bridge_scope_nearby_only">Berdekatan sahaja: mesej kekal dalam jarak radio setempat</string>
-    <string name="bridge_scope_bridged_hint">Berdekatan + internet</string>
-    <string name="bridge_scope_nearby_only">Berdekatan sahaja</string>
+    <string name="cd_bridge_scope_nearby_only">Mesh sahaja: mesej kekal dalam jarak radio setempat</string>
+    <string name="bridge_scope_bridged_hint">Mesh + internet</string>
+    <string name="bridge_scope_nearby_only">Mesh sahaja</string>
     <string name="cd_bridged_message">Diterima melalui jambatan mesh</string>
     <string name="cd_bridged_peers">%1$d orang di seberang jambatan</string>
 
@@ -1043,7 +1040,7 @@
     <string name="attach_camera">Kamera</string>
     <string name="cd_attach">Lampirkan</string>
     <string name="attachment_to">Kepada %1$s</string>
-    <string name="attachment_to_nearby">Kepada semua orang berdekatan</string>
+    <string name="attachment_to_nearby">Kepada semua orang dalam mesh</string>
     <string name="media_waiting_for">Menyambung ke %1$s…</string>
     <string name="media_not_sent">Tidak dapat dihantar. Cuba lagi.</string>
     <string name="voice_seconds_left">tinggal %1$d s</string>
@@ -1096,6 +1093,8 @@
     <string name="cmd_unknown">arahan tidak dikenali: %1$s. taip / untuk melihat semua arahan</string>
     <string name="channel_join_protected">tidak dapat menyertai %1$s: saluran dengan kata laluan belum berfungsi</string>
     <string name="channel_send_protected">tidak dihantar: belum boleh menulis dalam saluran dengan kata laluan</string>
+    <string name="composer_channel_protected">Belum boleh menulis dalam saluran dengan kata laluan</string>
+    <string name="composer_reach_waiting">Dihantar apabila mereka dapat dihubungi</string>
     <string name="geohash_not_sent_location">tidak dihantar: lokasi anda tidak lagi tersedia. hidupkan lokasi atau teleport ke tempat itu untuk menulis di sana</string>
     <string name="chat_blocked_person">anda menyekat %1$s. nyahsekat untuk menulis</string>
     <string name="cmd_blocked">%1$s disekat</string>
@@ -1103,7 +1102,7 @@
     <string name="cmd_not_blocked">%1$s tidak disekat</string>
     <string name="cmd_blocked_count">orang yang disekat: %1$d</string>
     <string name="favorite_removed_notice">Anda bukan lagi kegemaran %1$s. Mesej melalui Nostr dijeda sehingga kamu berdua saling menjadikan kegemaran semula.</string>
-    <string name="media_error_unreachable">Tidak dihantar. Orang ini tiada berdekatan dan tidak dapat dihubungi melalui internet.</string>
+    <string name="media_error_unreachable">Tidak dihantar. Orang ini tiada dalam mesh dan tidak dapat dihubungi melalui internet.</string>
     <string name="media_error_busy">Tidak dihantar. Fail lain masih dalam perjalanan. Cuba lagi sebentar nanti.</string>
     <string name="media_error_too_large_nearby">Tidak dihantar. Fail ini terlalu besar untuk dihantar tanpa internet.</string>
     <string name="media_error_not_encrypted">Tidak dihantar. Apl mereka tidak dapat menerima fail yang disulitkan buat masa ini.</string>
@@ -1118,16 +1117,16 @@
     <string name="cd_mention_person">Sebut %1$s</string>
     <!-- Notices on the mesh board -->
     <string name="notices_title">Notis</string>
-    <string name="notices_channels_subtitle">Tinggalkan notis untuk orang berdekatan</string>
+    <string name="notices_channels_subtitle">Tinggalkan notis untuk orang dalam mesh</string>
     <string name="notices_composer_placeholder">Tulis notis</string>
     <string name="notices_empty_title">Belum ada notis</string>
-    <string name="notices_empty_body">Notis kekal untuk semua orang berdekatan, walaupun selepas anda pergi.</string>
+    <string name="notices_empty_body">Notis kekal untuk semua orang dalam mesh, walaupun selepas anda pergi.</string>
     <string name="notices_replaces_oldest">Ini akan menggantikan notis terlama anda.</string>
     <string name="notices_hide">Sembunyikan pada telefon ini</string>
     <string name="notices_delete_title">Padam notis?</string>
-    <string name="notices_delete_text">Notis turut dibuang daripada telefon berdekatan. Yang lain menyusul apabila kembali dalam julat.</string>
+    <string name="notices_delete_text">Notis turut dibuang daripada telefon dalam mesh. Yang lain menyusul apabila kembali dalam julat.</string>
     <plurals name="notices_from_others">
-        <item quantity="other">%d daripada orang berdekatan</item>
+        <item quantity="other">%d daripada orang dalam mesh</item>
     </plurals>
 
     <!-- Camera, live video and video messages -->
@@ -1151,15 +1150,12 @@
     <string name="video_preparing">Menyediakan video…</string>
     <string name="video_finishing">Menyelesaikan…</string>
     <string name="video_mode_clip">VIDEO</string>
-    <string name="video_live_nobody_nearby">Tiada sesiapa berdekatan untuk menonton secara langsung. Klip akan dirakam sebagai ganti.</string>
+    <string name="video_live_nobody_nearby">Tiada sesiapa dalam mesh untuk menonton secara langsung. Klip akan dirakam sebagai ganti.</string>
     <string name="video_live_not_in_chat">Siaran langsung belum boleh dibuat dalam sembang ini. Klip akan dirakam sebagai ganti.</string>
     <string name="video_live_busy">%1$s sudah bersiaran langsung di mesh</string>
     <string name="video_quality_low">Rendah</string>
     <string name="video_quality_medium">Sederhana</string>
     <string name="video_quality_high">Tinggi</string>
-    <string name="video_quality_low_hint">Terbaik untuk Bluetooth dan banyak hop</string>
-    <string name="video_quality_medium_hint">Satu atau dua hop Bluetooth</string>
-    <string name="video_quality_high_hint">Peer Wi-Fi Aware sahaja</string>
     <string name="cd_video">Video</string>
     <string name="cd_save_video">Simpan video</string>
     <string name="cd_share_video">Kongsi video</string>
@@ -1169,7 +1165,6 @@
     <string name="cd_unmute">Nyahsenyap</string>
     <string name="cd_switch_camera">Tukar kamera</string>
     <string name="camera_mode_photo">FOTO</string>
-    <string name="camera_hint_hold">Ketik untuk foto · tahan untuk video</string>
     <string name="camera_hint_lock">Leret ke kanan untuk terus merakam</string>
     <string name="media_tray_gallery">Galeri</string>
     <string name="media_tray_gallery_hint">Foto &amp; video</string>
@@ -1177,6 +1172,10 @@
     <string name="media_tray_live_hint">Strim ke sembang ini</string>
     <string name="media_tray_clip_hint">Rakam klip pendek</string>
     <string name="cd_retake_photo">Ambil semula</string>
+    <string name="video_live_broadcast">Siaran langsung</string>
+    <string name="cd_clip_start">Permulaan video</string>
+    <string name="cd_clip_end">Penghujung video</string>
+    <string name="cd_clip_position">Kedudukan main balik</string>
     <string name="photo_capture_failed">Tidak dapat mengambil foto</string>
     <string name="cd_shutter">Ambil foto atau rakam video</string>
     <string name="cd_stop_recording">Hentikan rakaman</string>

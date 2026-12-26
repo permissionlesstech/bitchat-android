@@ -10,6 +10,7 @@ import android.net.Uri
 import android.os.Build
 import android.util.Log
 import java.io.File
+import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import kotlin.math.roundToInt
 
@@ -76,19 +77,17 @@ object VideoTranscoder {
         repeat(MAX_ATTEMPTS) { attempt ->
             val plan = plan(totalBits, durationMs, uprightWidth, uprightHeight, audioIndex != null)
             val samples = mutableListOf<Sample>()
-            val format = encodeVideo(context, source, videoIndex, rotation, durationMs, plan, samples) ?: return null
+            val format = encodeVideo(
+                context, source, videoIndex, rotation,
+                startUs = 0L, endUs = durationMs * 1_000L, frameUs = 1_000_000L / plan.fps,
+                plan = plan, samples = samples
+            ) ?: return null
             if (plan.withAudio && audioIndex != null) {
                 runCatching { encodeAudio(context, source, audioIndex, durationMs, samples) }
                     .onFailure { Log.w(TAG, "Audio skipped: ${it.message}") }
             }
             val hasAudio = samples.any { !it.video }
-            val writer = Mp4Writer(output, hasAudio)
-            writer.setVideoFormat(format)
-            samples.sortedBy { it.ptsUs }.forEach { sample ->
-                if (sample.video) writer.writeVideo(sample.data, sample.ptsUs, sample.keyframe)
-                else writer.writeAudio(sample.data, sample.ptsUs)
-            }
-            if (!writer.finish()) return null
+            if (!write(output, format, samples)) return null
             val size = output.length()
             Log.i(TAG, "Attempt ${attempt + 1}: ${plan.width}x${plan.height}@${plan.fps} ${plan.videoBitrate}bps -> $size B")
             if (size <= budgetBytes) {
@@ -98,6 +97,108 @@ object VideoTranscoder {
         }
         output.delete()
         return null
+    }
+
+    /**
+     * Cuts a clip this app recorded to what lies between [startMs] and [endMs]. The sound is taken over
+     * as it is. So is the picture where the cut starts on a keyframe, as it always does when only the
+     * end was moved; otherwise it is encoded again, at its own size. Null when that failed.
+     */
+    fun trim(context: Context, source: File, output: File, startMs: Long, endMs: Long): File? = try {
+        trimOrThrow(context, source, output, startMs * 1_000L, endMs * 1_000L)
+    } catch (error: Exception) {
+        Log.w(TAG, "Trim failed: ${error.message}")
+        output.delete()
+        null
+    }
+
+    private fun trimOrThrow(context: Context, source: File, output: File, startUs: Long, endUs: Long): File? {
+        val uri = Uri.fromFile(source)
+        val probe = MediaExtractor().apply { setDataSource(context, uri, null) }
+        val tracks = (0 until probe.trackCount).toList()
+        val videoIndex = tracks.firstOrNull { probe.mime(it).startsWith("video/") }
+        val audioIndex = tracks.firstOrNull { probe.mime(it).startsWith("audio/") }
+        val videoFormat = videoIndex?.let(probe::getTrackFormat)
+        probe.release()
+        if (videoIndex == null || videoFormat == null) return null
+
+        val picture = readSamples(context, uri, videoIndex, video = true, maxSampleBytes = source.length())
+        // The picture on screen at the start is one that began a little earlier.
+        val first = picture.lastOrNull { it.ptsUs <= startUs } ?: picture.firstOrNull() ?: return null
+        val sound = audioIndex
+            ?.let { readSamples(context, uri, it, video = false, maxSampleBytes = source.length()) }
+            .orEmpty()
+            .cut(first.ptsUs, endUs)
+        if (first.keyframe) {
+            return output.takeIf { write(it, videoFormat, picture.cut(first.ptsUs, endUs) + sound) }
+        }
+
+        val seconds = (endUs - first.ptsUs) / 1_000_000.0
+        val soundBits = sound.sumOf { it.data.size } * 8.0
+        val clip = LiveVideoQuality.CLIP
+        var bitrate = ((LiveVideoLimits.MAX_VIDEO_FILE_BYTES * 8 * CONTAINER_HEADROOM - soundBits) / seconds)
+            // More than this adds airtime but nothing to see.
+            .coerceIn(6_000.0, clip.videoBitrate * 2.0)
+        repeat(MAX_ATTEMPTS) {
+            val encoded = mutableListOf<Sample>()
+            val plan = Plan(
+                videoFormat.getInteger(MediaFormat.KEY_WIDTH), videoFormat.getInteger(MediaFormat.KEY_HEIGHT),
+                clip.fps, bitrate.toInt(), withAudio = sound.isNotEmpty()
+            )
+            val format = encodeVideo(
+                context, uri, videoIndex, rotation = 0,
+                startUs = first.ptsUs, endUs = endUs - 1, frameUs = 1L,
+                plan = plan, samples = encoded
+            ) ?: return null
+            if (!write(output, format, encoded + sound)) return null
+            if (output.length() <= LiveVideoLimits.MAX_VIDEO_FILE_BYTES) return output
+            bitrate *= LiveVideoLimits.MAX_VIDEO_FILE_BYTES.toDouble() / output.length() * 0.85
+        }
+        output.delete()
+        return null
+    }
+
+    /** The samples from [startUs] up to [endUs], timed from the new beginning. */
+    private fun List<Sample>.cut(startUs: Long, endUs: Long): List<Sample> =
+        filter { it.ptsUs in startUs until endUs }.map { Sample(it.video, it.data, it.ptsUs - startUs, it.keyframe) }
+
+    private fun readSamples(
+        context: Context,
+        source: Uri,
+        trackIndex: Int,
+        video: Boolean,
+        maxSampleBytes: Long
+    ): List<Sample> {
+        val extractor = MediaExtractor().apply { setDataSource(context, source, null) }
+        try {
+            extractor.selectTrack(trackIndex)
+            val buffer = ByteBuffer.allocate(maxSampleBytes.toInt())
+            return buildList {
+                while (true) {
+                    val size = extractor.readSampleData(buffer, 0)
+                    if (size < 0) break
+                    val data = ByteArray(size)
+                    buffer.position(0)
+                    buffer.get(data)
+                    buffer.clear()
+                    val keyframe = extractor.sampleFlags and MediaExtractor.SAMPLE_FLAG_SYNC != 0
+                    add(Sample(video, data, extractor.sampleTime, keyframe))
+                    extractor.advance()
+                }
+            }
+        } finally {
+            extractor.release()
+        }
+    }
+
+    private fun write(output: File, format: MediaFormat, samples: List<Sample>): Boolean {
+        val writer = Mp4Writer(output, includeAudio = samples.any { !it.video })
+        writer.setVideoFormat(format)
+        samples.sortedBy { it.ptsUs }.forEach { sample ->
+            if (sample.video) writer.writeVideo(sample.data, sample.ptsUs, sample.keyframe)
+            else writer.writeAudio(sample.data, sample.ptsUs)
+        }
+        return writer.finish()
     }
 
     private fun plan(totalBits: Double, durationMs: Long, width: Int, height: Int, hasAudio: Boolean): Plan {
@@ -131,12 +232,15 @@ object VideoTranscoder {
 
     private fun roundTo16(value: Double): Int = ((value / 16.0).roundToInt() * 16).coerceAtLeast(64)
 
+    /** Encodes the pictures from [startUs] to [endUs] that are at least [frameUs] apart, timed from [startUs]. */
     private fun encodeVideo(
         context: Context,
         source: Uri,
         trackIndex: Int,
         rotation: Int,
-        durationMs: Long,
+        startUs: Long,
+        endUs: Long,
+        frameUs: Long,
         plan: Plan,
         samples: MutableList<Sample>
     ): MediaFormat? {
@@ -156,10 +260,9 @@ object VideoTranscoder {
         val decoder = MediaCodec.createDecoderByType(inputFormat.getString(MediaFormat.KEY_MIME)!!)
         decoder.configure(inputFormat, null, null, 0)
         decoder.start()
-        val encoder = H264Encoder(plan.width, plan.height, plan.fps, plan.videoBitrate, keyframeIntervalSeconds = 3)
-        val endUs = durationMs * 1_000L
-        val frameUs = 1_000_000L / plan.fps
-        var nextFrameUs = 0L
+        val encoder = VideoEncoder(plan.width, plan.height, plan.fps, plan.videoBitrate, keyframeIntervalSeconds = 3)
+        if (startUs > 0L) extractor.seekTo(startUs, MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
+        var nextFrameUs = startUs
         var inputDone = false
         var decodeDone = false
         val info = MediaCodec.BufferInfo()
@@ -193,7 +296,7 @@ object VideoTranscoder {
                                 )
                             }
                             val picture = YuvSource.fromImage(image, rotation)
-                            while (!encoder.encode(picture, pts, timeoutUs = TIMEOUT_US)) {
+                            while (!encoder.encode(picture, pts - startUs, timeoutUs = TIMEOUT_US)) {
                                 encoder.drain(0L, collect)
                             }
                         }

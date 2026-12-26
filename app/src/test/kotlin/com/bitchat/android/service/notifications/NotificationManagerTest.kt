@@ -675,6 +675,26 @@ class NotificationManagerTest {
     }
 
     @Test
+    fun `mesh mentions and geohash alerts still fire on pages above a chat where public timeline is hidden`() {
+        manager.setAppBackgroundState(false)
+        manager.setCurrentPrivateChatPeer(null)
+        manager.setPublicTimelineVisible(false)
+
+        manager.showMeshMentionNotification("alice", "hey @bob", senderPeerID = dmPeerID)
+        assertTrue(shadowOf(systemManager).allNotifications.isNotEmpty())
+
+        systemManager.cancelAll()
+        manager.setCurrentGeohash("s0000")
+        manager.showGeohashNotification(
+            geohash = "s0000",
+            senderNickname = "alice",
+            messageContent = "hello @bob",
+            isMention = true
+        )
+        assertTrue(shadowOf(systemManager).allNotifications.isNotEmpty())
+    }
+
+    @Test
     fun `private message notification with empty or whitespace nickname falls back instead of crashing shortcut publishing`() {
         manager.showPrivateMessageNotification(dmPeerID, "", "first message")
 

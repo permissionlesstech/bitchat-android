@@ -1,17 +1,16 @@
 package com.bitchat.android.ui.theme
 
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.luminance
 import com.bitchat.android.ui.PeerIdentity
 
 /**
- * Colour tokens for the Android phone client across its four themes:
- * [LightPaperPalette], [DarkPaperPalette], [LightMatrixPalette], and [DarkMatrixPalette].
- *
- * Kept separate from `:core:designsystem`'s cross-platform [BitchatPalette] so the Wear OS client
- * keeps its true-black OLED palette without inheriting or overriding phone-only tokens.
+ * Colour tokens of both clients. The phone has four themes: [LightPaperPalette],
+ * [DarkPaperPalette], [LightMatrixPalette], and [DarkMatrixPalette]. The watch has one, which is
+ * [DarkPaperPalette] on a true black page.
  *
  * Every accent, action, and self-bubble fill carries an explicit paired foreground so buttons,
  * chat bubbles, swipe actions, and badges stay WCAG AA legible in all four palettes.
@@ -104,8 +103,8 @@ data class PaperPalette(
     // MARK: - Deterministic peer colors
     val peerColors: PeerColorStyle,
 ) {
-    /** Projects the shared subset into `:core:designsystem`'s [BitchatPalette] for shared helpers. */
-    internal fun toLegacyPalette(): BitchatPalette = BitchatPalette(
+    /** Projects the shared subset into [BitchatPalette] for shared helpers. */
+    fun toLegacyPalette(): BitchatPalette = BitchatPalette(
         inputOutline = composerBorder,
         inputOutlineFocused = if (isDark) action.copy(alpha = 0.55f) else action.copy(alpha = 0.45f),
         inputSurface = composerSurface,
@@ -265,15 +264,9 @@ val DarkMatrixPalette = PaperPalette(
     peerColors = PeerColorStyle(saturation = 0.45f, value = 0.85f),
 )
 
-/** Selects the palette for a brightness and [ChatUiMode] style pair. */
-fun paperPaletteFor(darkTheme: Boolean, mode: ChatUiMode): PaperPalette = when (mode) {
-    ChatUiMode.Paper -> if (darkTheme) DarkPaperPalette else LightPaperPalette
-    ChatUiMode.Matrix -> if (darkTheme) DarkMatrixPalette else LightMatrixPalette
-}
-
 val LocalPaperPalette = staticCompositionLocalOf { DarkPaperPalette }
 
-/** Convenience overload for phone callers holding a [PaperPalette]. */
+/** Convenience overload for callers holding a [PaperPalette]. */
 fun colorForPeer(identity: PeerIdentity, palette: PaperPalette): Color =
     colorForPeer(identity, palette.peerColors)
 
@@ -281,5 +274,9 @@ fun colorForPeer(identity: PeerIdentity, palette: PaperPalette): Color =
  * What fills the red SOS button while it is held. It moves the red away from the label's color,
  * so the label gets easier to read rather than harder.
  */
-internal val PaperPalette.sosHoldFill: Color
+val PaperPalette.sosHoldFill: Color
     get() = (if (onAccentRed.luminance() < 0.5f) Color.White else Color.Black).copy(alpha = 0.28f)
+
+/** An identity colour thinned to a wash on the card. */
+fun avatarWash(color: Color, palette: PaperPalette): Color =
+    color.copy(alpha = if (palette.isDark) 0.24f else 0.14f).compositeOver(palette.card)

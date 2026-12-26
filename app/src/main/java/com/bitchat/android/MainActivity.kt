@@ -54,6 +54,7 @@ import com.bitchat.android.navigation.ChatRoute
 import com.bitchat.android.navigation.DebugSettingsRoute
 import com.bitchat.android.navigation.LocationChannelsRoute
 import com.bitchat.android.navigation.MeshPeerListRoute
+import com.bitchat.android.navigation.PeopleRoute
 import com.bitchat.android.navigation.StartupErrorRoute
 import com.bitchat.android.navigation.WelcomeRoute
 import com.bitchat.android.navigation.LaunchIntentPolicy
@@ -89,6 +90,7 @@ import com.bitchat.android.ui.ChatScreen
 import com.bitchat.android.ui.ChatViewModel
 import com.bitchat.android.ui.LocationChannelsSheet
 import com.bitchat.android.ui.MeshPeerListSheet
+import com.bitchat.android.service.notifications.NotificationFocusState
 import com.bitchat.android.service.notifications.NotificationManager
 import com.bitchat.android.ui.OrientationAwareActivity
 import com.bitchat.android.ui.PrivateChatSheet
@@ -118,6 +120,9 @@ class MainActivity : OrientationAwareActivity() {
     @Inject lateinit var sessionProvider: Lazy<MainActivitySession>
 
     private var session: MainActivitySession? = null
+    private val visibilityOwner = Any()
+    private val isActivityStarted = mutableStateOf(false)
+    private val activityStartGeneration = mutableIntStateOf(0)
     private val chatViewModel: ChatViewModel by viewModels()
     private val accessPrompts: AccessPromptsViewModel by viewModels()
     private val noticesViewModel: NoticesViewModel by viewModels()
@@ -307,25 +312,67 @@ class MainActivity : OrientationAwareActivity() {
                     liveVideoManager = liveVideoManager
                 )
 
+                val started = isActivityStarted.value
+                val startGen = activityStartGeneration.intValue
                 val currentChannel by chatViewModel.currentChannel.collectAsState()
                 val selectedLocationChannel by chatViewModel.selectedLocationChannel.collectAsState()
+                val selectedPrivateChatPeer by chatViewModel.selectedPrivateChatPeer.collectAsState()
+                val loadedConversationID by chatViewModel.loadedConversationID.collectAsState()
                 val connectedPeers by chatViewModel.connectedPeers.collectAsState()
                 val topRoute = navigator.top
-                LaunchedEffect(topRoute) {
+                val visiblePrivateChatID = if (started && selectedPrivateChatPeer != null) {
+                    val routeConversationID = when (topRoute) {
+                        is PrivateChatRoute -> topRoute.conversationID
+                        is WalkieTalkieRoute -> topRoute.peerID
+                        else -> null
+                    }
+                    if (
+                        routeConversationID != null &&
+                        chatViewModel.isSameConversation(selectedPrivateChatPeer!!, routeConversationID)
+                    ) {
+                        selectedPrivateChatPeer
+                    } else {
+                        null
+                    }
+                } else {
+                    null
+                }
+                val visibleHistoryLoaded = visiblePrivateChatID != null &&
+                    loadedConversationID != null &&
+                    chatViewModel.isSameConversation(visiblePrivateChatID, loadedConversationID!!)
+                LaunchedEffect(visiblePrivateChatID, visibleHistoryLoaded, startGen) {
+                    chatViewModel.setVisiblePrivateChat(visiblePrivateChatID, visibilityOwner)
+                }
+                LaunchedEffect(topRoute, currentChannel, selectedLocationChannel) {
                     val placeFeedFocused = topRoute == PlaceFeedRoute
+                    val publicTimelineFocused = topRoute == ChatRoute
+                    activeSession.notificationManager.setPublicTimelineVisible(publicTimelineFocused)
                     activeSession.notificationManager.setPlaceFeedVisible(placeFeedFocused)
                     if (placeFeedFocused) {
                         activeSession.notificationManager.clearPlaceFeedNotifications()
+                    } else if (publicTimelineFocused) {
+                        val location = selectedLocationChannel
+                        if (location is ChannelID.Location) {
+                            activeSession.notificationManager.clearNotificationsForGeohash(
+                                location.channel.geohash
+                            )
+                        } else if (currentChannel == null) {
+                            activeSession.notificationManager.clearMeshMentionNotifications()
+                        }
                     }
                 }
                 LaunchedEffect(topRoute, currentChannel, selectedLocationChannel, connectedPeers) {
                     when {
                         // The profile of someone whose chat is not open.
-                        topRoute is ConversationRoute && !navigator.isChatOpen(topRoute.conversationID) ->
+                        topRoute is ConversationRoute && !navigator.isChatOpen(topRoute.conversationID) -> {
                             liveVoiceManager.clearVisibleConversation()
+                            liveVideoManager.clearVisibleConversation()
+                        }
                         topRoute is ConversationRoute &&
-                            GroupIds.isGroup(topRoute.conversationID) ->
+                            GroupIds.isGroup(topRoute.conversationID) -> {
                             liveVoiceManager.showGroup(topRoute.conversationID)
+                            liveVideoManager.clearVisibleConversation()
+                        }
                         topRoute is ConversationRoute -> {
                             val meshPeerID = ContactDirectory.resolve(topRoute.conversationID).meshPeerID
                                 ?: topRoute.conversationID
@@ -335,6 +382,7 @@ class MainActivity : OrientationAwareActivity() {
                         topRoute is WalkieTalkieRoute -> {
                             if (topRoute.peerID != null && GroupIds.isGroup(topRoute.peerID)) {
                                 liveVoiceManager.showGroup(topRoute.peerID)
+                                liveVideoManager.clearVisibleConversation()
                             } else if (topRoute.peerID != null) {
                                 val meshPeerID = topRoute.meshPeerID
                                     ?: ContactDirectory.resolve(topRoute.peerID).meshPeerID
@@ -409,6 +457,7 @@ class MainActivity : OrientationAwareActivity() {
                                 accessPrompts = accessPrompts,
                                 noticesViewModel = noticesViewModel,
                                 onOpenPeerList = { navigator.goTo(MeshPeerListRoute) },
+                                onOpenPeople = { navigator.goTo(PeopleRoute) },
                                 onOpenProfile = { navigator.goTo(ProfileRoute) },
                                 onOpenLocationChannels = { navigator.goTo(LocationChannelsRoute) },
                                 onOpenNotices = { navigator.goTo(NoticesRoute) },
@@ -426,6 +475,17 @@ class MainActivity : OrientationAwareActivity() {
                                 accessPrompts = accessPrompts,
                                 onDismiss = { navigator.remove(MeshPeerListRoute) },
                                 onShowVerification = { navigator.goTo(VerificationRoute()) }
+                            )
+                        }
+
+                        entry<PeopleRoute> {
+                            MeshPeerListSheet(
+                                isPresented = true,
+                                viewModel = chatViewModel,
+                                accessPrompts = accessPrompts,
+                                onDismiss = { navigator.remove(PeopleRoute) },
+                                onShowVerification = { navigator.goTo(VerificationRoute()) },
+                                startsAtPeople = true
                             )
                         }
 
@@ -668,11 +728,32 @@ class MainActivity : OrientationAwareActivity() {
         }
     }
 
+    override fun onStart() {
+        super.onStart()
+        if (StartupWipe.isIncompleteOnLaunch) return
+        isActivityStarted.value = true
+        activityStartGeneration.intValue += 1
+        NotificationFocusState.onActivityStarted(visibilityOwner)
+        val activeSession = session ?: return
+        activeSession.notificationManager.setAppBackgroundState(false)
+    }
+
+    override fun onStop() {
+        if (!StartupWipe.isIncompleteOnLaunch) {
+            isActivityStarted.value = false
+            NotificationFocusState.onActivityStopped(visibilityOwner)
+            session?.let { activeSession ->
+                activeSession.notificationManager.setAppBackgroundState(true)
+                activeSession.privateChatSession.clearVisibleConversation(visibilityOwner)
+            }
+        }
+        super.onStop()
+    }
+
     override fun onResume() {
         super.onResume()
         if (StartupWipe.isIncompleteOnLaunch) return
         val activeSession = session ?: return
-        activeSession.notificationManager.setAppBackgroundState(false)
         activeSession.startupGate.onResumed()
         if (activeSession.startupGate.phase.value == AppPhase.READY) {
             try {
@@ -686,14 +767,15 @@ class MainActivity : OrientationAwareActivity() {
         if (StartupWipe.isIncompleteOnLaunch) return
         val activeSession = session ?: return
         activeSession.startupGate.onPaused()
-        activeSession.notificationManager.setAppBackgroundState(true)
         try {
             activeSession.meshAccess.unified.delegate = null
         } catch (_: Exception) { }
     }
 
     override fun onDestroy() {
+        NotificationFocusState.onActivityStopped(visibilityOwner)
         session?.let { activeSession ->
+            activeSession.privateChatSession.clearVisibleConversation(visibilityOwner)
             activeSession.notificationManager.setPlaceFeedVisible(false)
             activeSession.navigator.onUserNavigation = null
             // Its screen could no longer be pushed, so the open would be left half done.

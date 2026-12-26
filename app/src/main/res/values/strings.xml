@@ -26,8 +26,8 @@
     <string name="group_add_members_optional">Add members (optional)</string>
     <string name="group_add_members">Add members</string>
     <string name="group_add_selected">Add</string>
-    <string name="group_no_candidates_create">No nearby peers or favorites can be added yet. You can create the group now and add people later.</string>
-    <string name="group_no_candidates">No other nearby peers or favorites can be added yet.</string>
+    <string name="group_no_candidates_create">No one on the mesh and no favorites can be added yet. You can create the group now and add people later.</string>
+    <string name="group_no_candidates">No one else on the mesh and no other favorites can be added yet.</string>
     <string name="group_info">Group info</string>
     <string name="group_members">Members</string>
     <string name="group_members_summary">%1$d of %2$d members · Encrypted</string>
@@ -80,7 +80,7 @@
     <string name="group_already_member">%1$s is already a member</string>
     <string name="group_not_supported">%1$s uses an app version without private groups</string>
     <string name="group_support_unknown">%1$s has not confirmed support for private groups yet, try again in a moment</string>
-    <string name="group_not_reachable">%1$s is neither nearby nor reachable over Nostr</string>
+    <string name="group_not_reachable">%1$s is neither on the mesh nor reachable over Nostr</string>
     <string name="group_cannot_remove_creator">the creator of a group cannot be removed</string>
     <string name="group_cannot_demote_creator">the creator of a group is always an admin</string>
     <string name="group_unavailable">this private group is not available</string>
@@ -247,7 +247,7 @@
     <string name="command_pass">Set the channel password</string>
     <string name="command_pass_next">Type a new password, then send</string>
     <string name="erase_everything">Erase everything</string>
-    <string name="chat_empty_mesh">No one nearby yet</string>
+    <string name="chat_empty_mesh">No one on the mesh yet</string>
     <string name="chat_empty_mesh_next">Ask someone close by to open bitchat, or chat over the internet in a channel.</string>
     <string name="chat_empty_mesh_channels">Open channels</string>
     <string name="chat_empty">No messages yet</string>
@@ -273,7 +273,7 @@
     <string name="first_hop_name_action">That’s me</string>
     <string name="first_hop_live_title">Now try it for real</string>
     <string name="first_hop_live_body">bitchat uses Bluetooth to find the phones around you.</string>
-    <string name="first_hop_live_action">Turn on nearby chat</string>
+    <string name="first_hop_live_action">Turn on mesh chat</string>
   
     <!-- Notifications -->
     <string name="notification_messages_from_people">%1$d messages from %2$d people</string>
@@ -334,7 +334,7 @@
     <string name="cd_delivery_partial">Message sending, %1$d of %2$d parts delivered</string>
     <string name="a11y_incoming_message">New message from %1$s: %2$s</string>
     <string name="a11y_incoming_voice_message">Voice message</string>
-    <string name="offline_not_in_mesh">Not nearby</string>
+    <string name="offline_not_in_mesh">Not on the mesh</string>
     <string name="offline_reachable_via_nostr">Over the internet</string>
     <string name="delete">Delete</string>
     <string name="clear">Clear</string>
@@ -395,8 +395,6 @@
     <string name="you">You</string>
     <string name="cd_teleported">Teleported</string>
     <string name="cd_open_location_channels">Open location and channel settings</string>
-    <string name="cd_connected_peers">Connected peers</string>
-    <string name="cd_geohash_participants">Geohash participants</string>
     <string name="cd_handshake_failed">Handshake failed</string>
 
     <!-- One-shot private-media downgrade consent -->
@@ -562,9 +560,9 @@
     <string name="hotspot_disconnect_confirm">Disconnect and start</string>
 
     <!-- Generic content descriptions -->
-    <string name="cd_direct_wifi_aware">Nearby over Wi-Fi</string>
-    <string name="cd_direct_bluetooth">Nearby over Bluetooth</string>
-    <string name="cd_routed_mesh">Nearby through other phones</string>
+    <string name="cd_direct_wifi_aware">Mesh over Wi-Fi</string>
+    <string name="cd_direct_bluetooth">Mesh over Bluetooth</string>
+    <string name="cd_routed_mesh">Mesh through other phones</string>
     <string name="cd_open_map">Open map</string>
     <string name="cd_remove_bookmark">Remove bookmark</string>
     <string name="notification_action_quit_bitchat">Quit bitchat</string>
@@ -625,7 +623,7 @@
     <string name="location_channels_desc">Chat by coarse location. Never shares exact GPS.</string>
 
     <!-- Location channels sheet: sections and Tor routing -->
-    <string name="section_nearby">Nearby</string>
+    <string name="section_nearby">Mesh</string>
 
     <!-- People sheet -->
     <string name="people_count_title">People (%1$d)</string>
@@ -655,7 +653,6 @@
     <string name="place_feed_search">Search posts</string>
     <string name="place_feed_search_placeholder">Search posts or @names</string>
     <string name="place_feed_scope_live">nearby</string>
-    <string name="place_feed_scope_remote">teleported</string>
     <string name="place_feed_sort_latest">Latest</string>
     <string name="place_feed_sort_top">Top</string>
     <string name="place_feed_filter_all">All</string>
@@ -957,9 +954,9 @@
     <!-- Walkie-talkie -->
     <string name="walkie_title">Walkie-talkie</string>
     <string name="cd_open_walkie">Open walkie-talkie</string>
-    <string name="walkie_nearby_count" tools:ignore="PluralsCandidate">%1$d nearby</string>
+    <string name="walkie_nearby_count" tools:ignore="PluralsCandidate">%1$d on the mesh</string>
     <string name="walkie_online_count" tools:ignore="PluralsCandidate">%1$d online</string>
-    <string name="walkie_nearby_and_online_count" tools:ignore="PluralsCandidate">%1$d nearby · %2$d online</string>
+    <string name="walkie_nearby_and_online_count" tools:ignore="PluralsCandidate">%1$d on the mesh · %2$d online</string>
     <string name="walkie_hold_to_talk">hold to talk</string>
     <string name="walkie_on_air">on air</string>
     <string name="walkie_recording">recording</string>
@@ -986,15 +983,15 @@
     <string name="about_mesh_bridge_no_cell">No rendezvous cell yet — needs location access or a nearby bridge peer</string>
     <string name="bridge_people_section_title">Across the bridge</string>
     <string name="cd_bridge_scope_bridged">Bridged: messages also reach people across the mesh bridge</string>
-    <string name="cd_bridge_scope_nearby_only">Nearby only: messages stay within local radio range</string>
-    <string name="bridge_scope_bridged_hint">Nearby + internet</string>
-    <string name="bridge_scope_nearby_only">Nearby only</string>
+    <string name="cd_bridge_scope_nearby_only">Mesh only: messages stay within local radio range</string>
+    <string name="bridge_scope_bridged_hint">Mesh + internet</string>
+    <string name="bridge_scope_nearby_only">Mesh only</string>
     <string name="cd_bridged_message">Arrived across a mesh bridge</string>
     <string name="cd_bridged_peers">%1$d people across the bridge</string>
-    <string name="nearby_card_title">Turn on nearby chat</string>
+    <string name="nearby_card_title">Turn on mesh chat</string>
     <string name="nearby_card_body">Message people around you over Bluetooth. No internet needed.</string>
     <string name="nearby_card_location_note">Android also needs location access to find Bluetooth devices. bitchat never tracks you.</string>
-    <string name="nearby_off">Nearby chat is off</string>
+    <string name="nearby_off">Mesh chat is off</string>
     <string name="nearby_bluetooth_off">Bluetooth is off</string>
     <string name="nearby_location_off">Location is off</string>
     <string name="turn_on">Turn on</string>
@@ -1072,7 +1069,7 @@
     <string name="attach_camera">Camera</string>
     <string name="cd_attach">Attach</string>
     <string name="attachment_to">To %1$s</string>
-    <string name="attachment_to_nearby">To everyone nearby</string>
+    <string name="attachment_to_nearby">To everyone on the mesh</string>
     <string name="media_waiting_for">Connecting to %1$s…</string>
     <string name="media_not_sent">That could not be sent. Try again.</string>
     <string name="voice_seconds_left">%1$d s left</string>
@@ -1125,6 +1122,8 @@
     <string name="cmd_unknown">unknown command: %1$s. type / to see all commands</string>
     <string name="channel_join_protected">could not join %1$s: channels with a password don\'t work yet</string>
     <string name="channel_send_protected">not sent: you can\'t write in channels with a password yet</string>
+    <string name="composer_channel_protected">You can\'t write in channels with a password yet</string>
+    <string name="composer_reach_waiting">Goes out once they’re in reach</string>
     <string name="geohash_not_sent_location">not sent: your location is no longer available. turn location on, or teleport to that place, to write there</string>
     <string name="chat_blocked_person">you blocked %1$s. unblock them to write to them</string>
     <string name="cmd_blocked">blocked %1$s</string>
@@ -1132,7 +1131,7 @@
     <string name="cmd_not_blocked">%1$s is not blocked</string>
     <string name="cmd_blocked_count">blocked people: %1$d</string>
     <string name="favorite_removed_notice">%1$s no longer has you as a favorite. Messages over Nostr pause until you both favorite each other again.</string>
-    <string name="media_error_unreachable">Not sent. This person is not nearby and can\'t be reached over the internet.</string>
+    <string name="media_error_unreachable">Not sent. This person is not on the mesh and can\'t be reached over the internet.</string>
     <string name="media_error_busy">Not sent. Another file is still on its way. Try again in a moment.</string>
     <string name="media_error_too_large_nearby">Not sent. This file is too big to send without the internet.</string>
     <string name="media_error_not_encrypted">Not sent. Their app can\'t receive encrypted files right now.</string>
@@ -1147,18 +1146,18 @@
     <string name="cd_mention_person">Mention %1$s</string>
     <!-- Notices on the mesh board -->
     <string name="notices_title">Notices</string>
-    <string name="notices_channels_subtitle">Leave a note for people nearby</string>
+    <string name="notices_channels_subtitle">Leave a note for people on the mesh</string>
     <string name="notices_composer_placeholder">Write a notice</string>
     <string name="notices_empty_title">No notices yet</string>
-    <string name="notices_empty_body">A notice stays up for everyone nearby, even after you leave.</string>
+    <string name="notices_empty_body">A notice stays up for everyone on the mesh, even after you leave.</string>
     <string name="notices_replaces_oldest">This will replace your oldest notice.</string>
     <string name="notices_hide">Hide on this phone</string>
     <string name="notices_delete_title">Delete notice?</string>
-    <string name="notices_delete_text">It’s removed from phones nearby too. Others follow when they are back in range.</string>
+    <string name="notices_delete_text">It’s removed from phones on the mesh too. Others follow when they are back in range.</string>
     <string name="notices_strip" translatable="false">%1$s: %2$s</string>
     <plurals name="notices_from_others">
-        <item quantity="one">%d from people nearby</item>
-        <item quantity="other">%d from people nearby</item>
+        <item quantity="one">%d from people on the mesh</item>
+        <item quantity="other">%d from people on the mesh</item>
     </plurals>
 
     <!-- Camera, live video and video messages -->
@@ -1182,15 +1181,12 @@
     <string name="video_preparing">Preparing video…</string>
     <string name="video_finishing">Finishing…</string>
     <string name="video_mode_clip">VIDEO</string>
-    <string name="video_live_nobody_nearby">Nobody nearby to watch live. This records a clip instead.</string>
+    <string name="video_live_nobody_nearby">Nobody on the mesh to watch live. This records a clip instead.</string>
     <string name="video_live_not_in_chat">Live isn’t possible in this chat yet. This records a clip instead.</string>
     <string name="video_live_busy">%1$s is already live on the mesh</string>
     <string name="video_quality_low">Low</string>
     <string name="video_quality_medium">Medium</string>
     <string name="video_quality_high">High</string>
-    <string name="video_quality_low_hint">Best for Bluetooth and many hops</string>
-    <string name="video_quality_medium_hint">One or two Bluetooth hops</string>
-    <string name="video_quality_high_hint">Wi-Fi Aware peers only</string>
     <string name="cd_video">Video</string>
     <string name="cd_save_video">Save video</string>
     <string name="cd_share_video">Share video</string>
@@ -1200,7 +1196,6 @@
     <string name="cd_unmute">Unmute</string>
     <string name="cd_switch_camera">Switch camera</string>
     <string name="camera_mode_photo">PHOTO</string>
-    <string name="camera_hint_hold">Tap for photo · hold for video</string>
     <string name="camera_hint_lock">Slide right to keep recording</string>
     <string name="media_tray_gallery">Gallery</string>
     <string name="media_tray_gallery_hint">Photos &amp; videos</string>
@@ -1208,6 +1203,10 @@
     <string name="media_tray_live_hint">Stream to this chat</string>
     <string name="media_tray_clip_hint">Record a short clip</string>
     <string name="cd_retake_photo">Retake</string>
+    <string name="video_live_broadcast">Live broadcast</string>
+    <string name="cd_clip_start">Start of the video</string>
+    <string name="cd_clip_end">End of the video</string>
+    <string name="cd_clip_position">Playback position</string>
     <string name="photo_capture_failed">Couldn\'t take the photo</string>
     <string name="cd_shutter">Take a photo or record video</string>
     <string name="cd_stop_recording">Stop recording</string>

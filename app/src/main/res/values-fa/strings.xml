@@ -25,8 +25,8 @@
     <string name="group_add_members_optional">افزودن عضو (اختیاری)</string>
     <string name="group_add_members">افزودن عضو</string>
     <string name="group_add_selected">افزودن</string>
-    <string name="group_no_candidates_create">هنوز هیچ فرد نزدیک یا برگزیده‌ای برای افزودن نیست. می‌توانید گروه را اکنون بسازید و افراد را بعداً اضافه کنید.</string>
-    <string name="group_no_candidates">هنوز هیچ فرد نزدیک یا برگزیدهٔ دیگری برای افزودن نیست.</string>
+    <string name="group_no_candidates_create">هنوز هیچ فردی در شبکهٔ مِش یا برگزیده‌ای برای افزودن نیست. می‌توانید گروه را اکنون بسازید و افراد را بعداً اضافه کنید.</string>
+    <string name="group_no_candidates">هنوز هیچ فردی در شبکهٔ مِش یا برگزیدهٔ دیگری برای افزودن نیست.</string>
     <string name="group_info">اطلاعات گروه</string>
     <string name="group_members">اعضا</string>
     <string name="group_members_summary">%1$d از %2$d عضو · رمزگذاری‌شده</string>
@@ -77,7 +77,7 @@
     <string name="group_already_member">%1$s از قبل عضو است</string>
     <string name="group_not_supported">نسخهٔ برنامهٔ %1$s گروه خصوصی ندارد</string>
     <string name="group_support_unknown">هنوز معلوم نیست برنامهٔ %1$s از گروه‌های خصوصی پشتیبانی کند، کمی بعد دوباره تلاش کنید</string>
-    <string name="group_not_reachable">%1$s نه نزدیک است و نه از طریق Nostr در دسترس</string>
+    <string name="group_not_reachable">%1$s نه در شبکهٔ مِش است و نه از طریق Nostr در دسترس</string>
     <string name="group_cannot_remove_creator">سازندهٔ گروه را نمی‌توان حذف کرد</string>
     <string name="group_cannot_demote_creator">سازندهٔ گروه همیشه مدیر است</string>
     <string name="group_unavailable">این گروه خصوصی در دسترس نیست</string>
@@ -240,7 +240,7 @@
     <string name="command_pass">تعیین گذرواژهٔ کانال</string>
     <string name="command_pass_next">گذرواژهٔ جدید را بنویسید و ارسال کنید</string>
     <string name="erase_everything">پاک کردن همه چیز</string>
-    <string name="chat_empty_mesh">هنوز کسی در نزدیکی نیست</string>
+    <string name="chat_empty_mesh">هنوز کسی در شبکهٔ مِش نیست</string>
     <string name="chat_empty_mesh_next">از کسی در نزدیکی بخواهید bitchat را باز کند، یا در یک کانال از راه اینترنت گفتگو کنید.</string>
     <string name="chat_empty_mesh_channels">باز کردن کانال‌ها</string>
     <string name="chat_empty">هنوز پیامی نیست</string>
@@ -266,7 +266,7 @@
     <string name="first_hop_name_action">خودم هستم</string>
     <string name="first_hop_live_title">حالا واقعاً امتحان کنید</string>
     <string name="first_hop_live_body">bitchat با Bluetooth گوشی‌های اطراف شما را پیدا می‌کند.</string>
-    <string name="first_hop_live_action">روشن کردن گفتگوی نزدیک</string>
+    <string name="first_hop_live_action">روشن کردن گفتگوی مِش</string>
 
     <!-- Notifications -->
     <string name="notification_messages_from_people">%1$d پیام از %2$d نفر</string>
@@ -327,7 +327,7 @@
     <string name="cd_delivery_partial">پیام در حال ارسال، %1$d از %2$d بخش تحویل شد</string>
     <string name="a11y_incoming_message">پیام جدید از %1$s: %2$s</string>
     <string name="a11y_incoming_voice_message">پیام صوتی</string>
-    <string name="offline_not_in_mesh">نزدیک نیست</string>
+    <string name="offline_not_in_mesh">در شبکهٔ مِش نیست</string>
     <string name="offline_reachable_via_nostr">از طریق اینترنت</string>
     <string name="delete">حذف</string>
     <string name="clear">پاک کردن</string>
@@ -387,8 +387,6 @@
     <string name="you">شما</string>
     <string name="cd_teleported">تله‌پورت‌شده</string>
     <string name="cd_open_location_channels">باز کردن تنظیمات مکان و کانال‌ها</string>
-    <string name="cd_connected_peers">همتایان متصل</string>
-    <string name="cd_geohash_participants">شرکت‌کنندگان geohash</string>
     <string name="cd_handshake_failed">دست‌دهی ناموفق بود</string>
 
     <!-- One-shot private-media downgrade consent -->
@@ -554,9 +552,9 @@
     <string name="hotspot_disconnect_confirm">قطع و شروع</string>
 
     <!-- Generic content descriptions -->
-    <string name="cd_direct_wifi_aware">نزدیک، با Wi-Fi</string>
-    <string name="cd_direct_bluetooth">نزدیک، با Bluetooth</string>
-    <string name="cd_routed_mesh">نزدیک، از طریق گوشی‌های دیگر</string>
+    <string name="cd_direct_wifi_aware">مِش با Wi-Fi</string>
+    <string name="cd_direct_bluetooth">مِش با Bluetooth</string>
+    <string name="cd_routed_mesh">مِش از طریق گوشی‌های دیگر</string>
     <string name="cd_open_map">باز کردن نقشه</string>
     <string name="cd_remove_bookmark">حذف نشانک</string>
     <string name="notification_action_quit_bitchat">خروج از bitchat</string>
@@ -617,7 +615,7 @@
     <string name="location_channels_desc">گفتگو بر اساس موقعیت تقریبی. موقعیت دقیق GPS هرگز به اشتراک گذاشته نمی‌شود.</string>
 
     <!-- Location channels sheet: sections and Tor routing -->
-    <string name="section_nearby">نزدیک شما</string>
+    <string name="section_nearby">مِش</string>
 
     <!-- People sheet -->
     <string name="people_count_title">افراد (%1$d)</string>
@@ -647,7 +645,6 @@
     <string name="place_feed_search">جستجوی پست‌ها</string>
     <string name="place_feed_search_placeholder">جستجوی پست‌ها یا @نام‌ها</string>
     <string name="place_feed_scope_live">نزدیک شما</string>
-    <string name="place_feed_scope_remote">تله‌پورت‌شده</string>
     <string name="place_feed_sort_latest">تازه‌ترین</string>
     <string name="place_feed_sort_top">برترین</string>
     <string name="place_feed_filter_all">همه</string>
@@ -939,9 +936,9 @@
     <!-- Walkie-talkie -->
     <string name="walkie_title">بی‌سیم</string>
     <string name="cd_open_walkie">باز کردن بی‌سیم</string>
-    <string name="walkie_nearby_count">%1$d نفر در نزدیکی</string>
+    <string name="walkie_nearby_count">%1$d نفر در شبکهٔ مِش</string>
     <string name="walkie_online_count">%1$d نفر آنلاین</string>
-    <string name="walkie_nearby_and_online_count">%1$d نفر در نزدیکی · %2$d نفر آنلاین</string>
+    <string name="walkie_nearby_and_online_count">%1$d نفر در شبکهٔ مِش · %2$d نفر آنلاین</string>
     <string name="walkie_hold_to_talk">برای صحبت نگه دارید</string>
     <string name="walkie_on_air">روی آنتن</string>
     <string name="walkie_recording">در حال ضبط</string>
@@ -961,10 +958,10 @@
     <string name="walkie_a11y_previous_channel">کانال قبلی</string>
     <string name="walkie_alone_title">هنوز کسی در محدوده نیست</string>
     <string name="walkie_alone_hint">از کسی در نزدیکی بخواهید bitchat را باز کند. همین که پیدا شود می‌توانید صحبت کنید.</string>
-    <string name="nearby_card_title">روشن کردن گفتگوی نزدیک</string>
+    <string name="nearby_card_title">روشن کردن گفتگوی مِش</string>
     <string name="nearby_card_body">از طریق بلوتوث به اطرافیانتان پیام دهید. نیازی به اینترنت نیست.</string>
     <string name="nearby_card_location_note">Android برای یافتن دستگاه‌های بلوتوث به دسترسی مکان هم نیاز دارد. bitchat هرگز شما را ردیابی نمی‌کند.</string>
-    <string name="nearby_off">گفتگوی نزدیک خاموش است</string>
+    <string name="nearby_off">گفتگوی مِش خاموش است</string>
     <string name="nearby_bluetooth_off">بلوتوث خاموش است</string>
     <string name="nearby_location_off">مکان خاموش است</string>
     <string name="turn_on">روشن کردن</string>
@@ -989,9 +986,9 @@
     <string name="about_mesh_bridge_no_cell">هنوز سلول قراری نیست — به دسترسی مکان یا یک همتای پل در نزدیکی نیاز دارد</string>
     <string name="bridge_people_section_title">آن سوی پل</string>
     <string name="cd_bridge_scope_bridged">با پل: پیام‌ها به افراد آن سوی پل مِش هم می‌رسد</string>
-    <string name="cd_bridge_scope_nearby_only">فقط نزدیک: پیام‌ها در بُرد رادیویی محلی می‌مانند</string>
-    <string name="bridge_scope_bridged_hint">نزدیک + اینترنت</string>
-    <string name="bridge_scope_nearby_only">فقط نزدیک</string>
+    <string name="cd_bridge_scope_nearby_only">فقط مِش: پیام‌ها در بُرد رادیویی محلی می‌مانند</string>
+    <string name="bridge_scope_bridged_hint">مِش + اینترنت</string>
+    <string name="bridge_scope_nearby_only">فقط مِش</string>
     <string name="cd_bridged_message">از پل مِش رسیده است</string>
     <string name="cd_bridged_peers">%1$d نفر آن سوی پل</string>
 
@@ -1054,7 +1051,7 @@
     <string name="attach_camera">دوربین</string>
     <string name="cd_attach">پیوست</string>
     <string name="attachment_to">به %1$s</string>
-    <string name="attachment_to_nearby">به همهٔ افراد نزدیک</string>
+    <string name="attachment_to_nearby">به همهٔ افراد شبکهٔ مِش</string>
     <string name="media_waiting_for">در حال اتصال به %1$s…</string>
     <string name="media_not_sent">ارسال نشد. دوباره امتحان کنید.</string>
     <string name="voice_seconds_left">%1$d ثانیه مانده</string>
@@ -1107,6 +1104,8 @@
     <string name="cmd_unknown">فرمان ناشناخته: %1$s. برای دیدن همهٔ فرمان‌ها / را بنویسید</string>
     <string name="channel_join_protected">پیوستن به %1$s ممکن نشد: کانال‌های گذرواژه‌دار هنوز کار نمی‌کنند</string>
     <string name="channel_send_protected">ارسال نشد: هنوز نمی‌توان در کانال‌های گذرواژه‌دار نوشت</string>
+    <string name="composer_channel_protected">هنوز نمی‌توان در کانال‌های گذرواژه‌دار نوشت</string>
+    <string name="composer_reach_waiting">وقتی در دسترس باشد فرستاده می‌شود</string>
     <string name="geohash_not_sent_location">ارسال نشد: مکان شما دیگر در دسترس نیست. برای نوشتن در آنجا مکان را روشن کنید یا به آن محل تله‌پورت کنید</string>
     <string name="chat_blocked_person">شما %1$s را مسدود کرده‌اید. برای نوشتن، مسدودی را بردارید</string>
     <string name="cmd_blocked">%1$s مسدود شد</string>
@@ -1114,7 +1113,7 @@
     <string name="cmd_not_blocked">%1$s مسدود نیست</string>
     <string name="cmd_blocked_count">تعداد افراد مسدود: %1$d</string>
     <string name="favorite_removed_notice">دیگر در برگزیده‌های %1$s نیستید. پیام‌های Nostr متوقف می‌شوند تا دوباره یکدیگر را به برگزیده‌ها اضافه کنید.</string>
-    <string name="media_error_unreachable">ارسال نشد. این شخص نزدیک نیست و از راه اینترنت هم در دسترس نیست.</string>
+    <string name="media_error_unreachable">ارسال نشد. این شخص در شبکهٔ مِش نیست و از راه اینترنت هم در دسترس نیست.</string>
     <string name="media_error_busy">ارسال نشد. فایل دیگری هنوز در راه است. کمی بعد دوباره امتحان کنید.</string>
     <string name="media_error_too_large_nearby">ارسال نشد. این فایل برای ارسال بدون اینترنت خیلی بزرگ است.</string>
     <string name="media_error_not_encrypted">ارسال نشد. برنامهٔ او اکنون نمی‌تواند فایل رمزگذاری‌شده دریافت کند.</string>
@@ -1129,17 +1128,17 @@
     <string name="cd_mention_person">نام بردن از %1$s</string>
     <!-- Notices on the mesh board -->
     <string name="notices_title">اعلان‌ها</string>
-    <string name="notices_channels_subtitle">برای افراد نزدیک اعلانی بگذارید</string>
+    <string name="notices_channels_subtitle">برای افراد شبکهٔ مِش اعلانی بگذارید</string>
     <string name="notices_composer_placeholder">اعلانی بنویسید</string>
     <string name="notices_empty_title">هنوز اعلانی نیست</string>
-    <string name="notices_empty_body">اعلان برای همهٔ افراد نزدیک می‌ماند، حتی پس از رفتن شما.</string>
+    <string name="notices_empty_body">اعلان برای همهٔ افراد شبکهٔ مِش می‌ماند، حتی پس از رفتن شما.</string>
     <string name="notices_replaces_oldest">این جای قدیمی‌ترین اعلان شما را می‌گیرد.</string>
     <string name="notices_hide">پنهان کردن در این گوشی</string>
     <string name="notices_delete_title">اعلان حذف شود؟</string>
-    <string name="notices_delete_text">از گوشی‌های نزدیک هم حذف می‌شود و از بقیه وقتی دوباره در محدوده باشند.</string>
+    <string name="notices_delete_text">از گوشی‌های شبکهٔ مِش هم حذف می‌شود و از بقیه وقتی دوباره در محدوده باشند.</string>
     <plurals name="notices_from_others">
-        <item quantity="one">%d اعلان از افراد نزدیک</item>
-        <item quantity="other">%d اعلان از افراد نزدیک</item>
+        <item quantity="one">%d اعلان از افراد شبکهٔ مِش</item>
+        <item quantity="other">%d اعلان از افراد شبکهٔ مِش</item>
     </plurals>
 
     <!-- Camera, live video and video messages -->
@@ -1163,15 +1162,12 @@
     <string name="video_preparing">در حال آماده‌سازی ویدیو…</string>
     <string name="video_finishing">در حال اتمام…</string>
     <string name="video_mode_clip">ویدیو</string>
-    <string name="video_live_nobody_nearby">کسی در نزدیکی نیست که پخش زنده را ببیند. به‌جای آن یک کلیپ ضبط می‌شود.</string>
+    <string name="video_live_nobody_nearby">کسی در شبکهٔ مِش نیست که پخش زنده را ببیند. به‌جای آن یک کلیپ ضبط می‌شود.</string>
     <string name="video_live_not_in_chat">پخش زنده هنوز در این گفتگو ممکن نیست. به‌جای آن یک کلیپ ضبط می‌شود.</string>
     <string name="video_live_busy">%1$s همین حالا در mesh پخش زنده دارد</string>
     <string name="video_quality_low">پایین</string>
     <string name="video_quality_medium">متوسط</string>
     <string name="video_quality_high">بالا</string>
-    <string name="video_quality_low_hint">بهترین گزینه برای Bluetooth و پرش‌های زیاد</string>
-    <string name="video_quality_medium_hint">یک یا دو پرش Bluetooth</string>
-    <string name="video_quality_high_hint">فقط همتایان Wi-Fi Aware</string>
     <string name="cd_video">ویدیو</string>
     <string name="cd_save_video">ذخیرهٔ ویدیو</string>
     <string name="cd_share_video">هم‌رسانی ویدیو</string>
@@ -1181,7 +1177,6 @@
     <string name="cd_unmute">باصدا</string>
     <string name="cd_switch_camera">تعویض دوربین</string>
     <string name="camera_mode_photo">عکس</string>
-    <string name="camera_hint_hold">برای عکس ضربه بزنید · برای ویدیو نگه دارید</string>
     <string name="camera_hint_lock">برای ادامهٔ ضبط به سمت قفل بکشید</string>
     <string name="media_tray_gallery">گالری</string>
     <string name="media_tray_gallery_hint">عکس‌ها و ویدیوها</string>
@@ -1189,6 +1184,10 @@
     <string name="media_tray_live_hint">پخش در این گفتگو</string>
     <string name="media_tray_clip_hint">یک کلیپ کوتاه ضبط کنید</string>
     <string name="cd_retake_photo">گرفتن دوباره</string>
+    <string name="video_live_broadcast">پخش زنده</string>
+    <string name="cd_clip_start">ابتدای ویدیو</string>
+    <string name="cd_clip_end">انتهای ویدیو</string>
+    <string name="cd_clip_position">موقعیت پخش</string>
     <string name="photo_capture_failed">گرفتن عکس ممکن نشد</string>
     <string name="cd_shutter">عکس بگیرید یا ویدیو ضبط کنید</string>
     <string name="cd_stop_recording">توقف ضبط</string>

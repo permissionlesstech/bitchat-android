@@ -153,7 +153,13 @@ class BluetoothMeshService(private val context: Context) : TransportBridgeServic
         }
     )
     /** Live voice and live video share one best-effort, drop-when-full send queue. */
-    private data class LiveFrameRequest(val recipientPeerID: String?, val payload: ByteArray, val isVideo: Boolean)
+    private data class LiveFrameRequest(
+        val recipientPeerID: String?,
+        val payload: ByteArray,
+        val isVideo: Boolean,
+        /** Public packet addressed to one peer (a viewer's report to the streamer); never encrypted. */
+        val publicRecipient: String? = null
+    )
     private val liveFrameQueue = Channel<LiveFrameRequest>(capacity = 512)
     private val liveFrameQueueDepth = java.util.concurrent.atomic.AtomicInteger(0)
     private lateinit var gossipSyncManager: GossipSyncManager
@@ -1271,6 +1277,9 @@ class BluetoothMeshService(private val context: Context) : TransportBridgeServic
 
     fun liveSendBacklog(): Int = connectionManager.deepestLinkBacklog() + liveFrameQueueDepth.get().coerceAtLeast(0)
 
+    /** Diagnostics: completed BLE sends, their bytes, and live sends dropped as stale. */
+    fun bleSendCounters(): LongArray = connectionManager.sendCounters()
+
     fun liveSendPacketBudget(recipientPeerID: String?): Int =
         connectionManager.bleLivePacketBudget(isBroadcast = recipientPeerID == null)
 
@@ -1281,20 +1290,36 @@ class BluetoothMeshService(private val context: Context) : TransportBridgeServic
         }
     }
 
+    fun sendVideoFeedback(streamerPeerID: String, isPrivate: Boolean, payload: ByteArray) {
+        if (payload.isEmpty()) return
+        val request = if (isPrivate) {
+            LiveFrameRequest(streamerPeerID, payload.copyOf(), isVideo = true)
+        } else {
+            LiveFrameRequest(null, payload.copyOf(), isVideo = true, publicRecipient = streamerPeerID)
+        }
+        if (liveFrameQueue.trySend(request).isSuccess) liveFrameQueueDepth.incrementAndGet()
+    }
+
     private fun dispatchLiveFrame(request: LiveFrameRequest) {
         try {
             val recipientPeerID = request.recipientPeerID
+            // The transport cannot read an encrypted packet, so say here what a full queue may drop.
+            val livePriority = if (request.isVideo) {
+                com.bitchat.android.features.video.VideoBurstPacket.priorityOf(request.payload)
+            } else {
+                -1
+            }
             if (recipientPeerID == null) {
                 val packet = BitchatPacket(
                     version = 1u,
                     type = if (request.isVideo) MessageType.VIDEO_FRAME.value else MessageType.VOICE_FRAME.value,
                     senderID = hexStringToByteArray(myPeerID),
-                    recipientID = SpecialRecipients.BROADCAST,
+                    recipientID = request.publicRecipient?.let { hexStringToByteArray(it) } ?: SpecialRecipients.BROADCAST,
                     timestamp = System.currentTimeMillis().toULong(),
                     payload = request.payload,
                     ttl = if (request.isVideo) com.bitchat.android.util.AppConstants.LIVE_VIDEO_TTL_HOPS else MAX_TTL
                 )
-                broadcastRoutedPacket(RoutedPacket(signPacketBeforeBroadcast(packet), liveMedia = true))
+                broadcastRoutedPacket(RoutedPacket(signPacketBeforeBroadcast(packet), liveMedia = true, livePriority = livePriority))
             } else {
                 if (!encryptionService.hasEstablishedSession(recipientPeerID)) return
                 val innerType = if (request.isVideo) NoisePayloadType.VIDEO_FRAME else NoisePayloadType.VOICE_FRAME
@@ -1310,7 +1335,7 @@ class BluetoothMeshService(private val context: Context) : TransportBridgeServic
                     payload = ciphertext,
                     ttl = if (request.isVideo) com.bitchat.android.util.AppConstants.LIVE_VIDEO_TTL_HOPS else MAX_TTL
                 )
-                val routed = RoutedPacket(packet, liveMedia = true)
+                val routed = RoutedPacket(packet, liveMedia = true, livePriority = livePriority)
                 // Never bridge direct BLE Noise live media to another transport's Noise session.
                 if (isDirectBlePeer(recipientPeerID)) {
                     if (isBleTransportEnabled()) connectionManager.broadcastPacket(routed)

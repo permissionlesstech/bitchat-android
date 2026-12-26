@@ -25,8 +25,8 @@
     <string name="group_add_members_optional">წევრების დამატება (სურვილისამებრ)</string>
     <string name="group_add_members">წევრების დამატება</string>
     <string name="group_add_selected">დამატება</string>
-    <string name="group_no_candidates_create">ახლოს ან რჩეულებში ჯერ არავინ არის, ვისი დამატებაც შეიძლება. შეგიძლიათ ჯგუფი ახლავე შექმნათ და ადამიანები მოგვიანებით დაამატოთ.</string>
-    <string name="group_no_candidates">ახლოს ან რჩეულებში ჯერ სხვა არავინ არის, ვისი დამატებაც შეიძლება.</string>
+    <string name="group_no_candidates_create">Mesh ქსელში ან რჩეულებში ჯერ არავინ არის, ვისი დამატებაც შეიძლება. შეგიძლიათ ჯგუფი ახლავე შექმნათ და ადამიანები მოგვიანებით დაამატოთ.</string>
+    <string name="group_no_candidates">Mesh ქსელში ან რჩეულებში ჯერ სხვა არავინ არის, ვისი დამატებაც შეიძლება.</string>
     <string name="group_info">ჯგუფის ინფორმაცია</string>
     <string name="group_members">წევრები</string>
     <string name="group_members_summary">%1$d / %2$d წევრი · დაშიფრული</string>
@@ -77,7 +77,7 @@
     <string name="group_already_member">%1$s უკვე წევრია</string>
     <string name="group_not_supported">%1$s იყენებს აპის ვერსიას, რომელსაც პირადი ჯგუფები არ აქვს</string>
     <string name="group_support_unknown">%1$s ჯერ არ ადასტურებს პირადი ჯგუფების მხარდაჭერას, ცოტა ხანში სცადეთ</string>
-    <string name="group_not_reachable">%1$s არც ახლოსაა და არც Nostr-ით არის ხელმისაწვდომი</string>
+    <string name="group_not_reachable">%1$s არც mesh ქსელშია და არც Nostr-ით არის ხელმისაწვდომი</string>
     <string name="group_cannot_remove_creator">ჯგუფის შემქმნელის ამოღება შეუძლებელია</string>
     <string name="group_cannot_demote_creator">ჯგუფის შემქმნელი ყოველთვის ადმინია</string>
     <string name="group_unavailable">ეს პირადი ჯგუფი მიუწვდომელია</string>
@@ -240,7 +240,7 @@
     <string name="command_pass">არხის პაროლის დაყენება</string>
     <string name="command_pass_next">აკრიფეთ ახალი პაროლი და გაგზავნეთ</string>
     <string name="erase_everything">ყველაფრის წაშლა</string>
-    <string name="chat_empty_mesh">ახლოს ჯერ არავინ არის</string>
+    <string name="chat_empty_mesh">Mesh ქსელში ჯერ არავინ არის</string>
     <string name="chat_empty_mesh_next">სთხოვეთ ვინმეს ახლოს, გახსნას bitchat, ან ისაუბრეთ ინტერნეტით რომელიმე არხში.</string>
     <string name="chat_empty_mesh_channels">არხების გახსნა</string>
     <string name="chat_empty">შეტყობინებები ჯერ არ არის</string>
@@ -266,7 +266,7 @@
     <string name="first_hop_name_action">ეს მე ვარ</string>
     <string name="first_hop_live_title">ახლა ნამდვილად სცადეთ</string>
     <string name="first_hop_live_body">bitchat თქვენ გარშემო ტელეფონებს Bluetooth-ით პოულობს.</string>
-    <string name="first_hop_live_action">ახლომდებარე ჩატის ჩართვა</string>
+    <string name="first_hop_live_action">Mesh ჩატის ჩართვა</string>
 
     <!-- Notifications -->
     <string name="notification_messages_from_people">%1$d შეტყობინება %2$d ადამიანისგან</string>
@@ -327,7 +327,7 @@
     <string name="cd_delivery_partial">შეტყობინება იგზავნება, მიწოდებულია %1$d ნაწილი %2$d-დან</string>
     <string name="a11y_incoming_message">ახალი შეტყობინება, %1$s: %2$s</string>
     <string name="a11y_incoming_voice_message">ხმოვანი შეტყობინება</string>
-    <string name="offline_not_in_mesh">ახლოს არ არის</string>
+    <string name="offline_not_in_mesh">Mesh ქსელში არ არის</string>
     <string name="offline_reachable_via_nostr">ინტერნეტით</string>
     <string name="delete">წაშლა</string>
     <string name="clear">გასუფთავება</string>
@@ -387,8 +387,6 @@
     <string name="you">თქვენ</string>
     <string name="cd_teleported">ტელეპორტით</string>
     <string name="cd_open_location_channels">მდებარეობისა და არხების პარამეტრების გახსნა</string>
-    <string name="cd_connected_peers">დაკავშირებული მოწყობილობები</string>
-    <string name="cd_geohash_participants">Geohash არხის მონაწილეები</string>
     <string name="cd_handshake_failed">დაშიფრული კავშირი ვერ დამყარდა</string>
 
     <!-- One-shot private-media downgrade consent -->
@@ -554,9 +552,9 @@
     <string name="hotspot_disconnect_confirm">გაწყვეტა და დაწყება</string>
 
     <!-- Generic content descriptions -->
-    <string name="cd_direct_wifi_aware">ახლოს, Wi-Fi-ით</string>
-    <string name="cd_direct_bluetooth">ახლოს, Bluetooth-ით</string>
-    <string name="cd_routed_mesh">ახლოს, სხვა ტელეფონების გავლით</string>
+    <string name="cd_direct_wifi_aware">Mesh, Wi-Fi-ით</string>
+    <string name="cd_direct_bluetooth">Mesh, Bluetooth-ით</string>
+    <string name="cd_routed_mesh">Mesh, სხვა ტელეფონების გავლით</string>
     <string name="cd_open_map">რუკის გახსნა</string>
     <string name="cd_remove_bookmark">სანიშნის წაშლა</string>
     <string name="notification_action_quit_bitchat">bitchat-იდან გასვლა</string>
@@ -617,7 +615,7 @@
     <string name="location_channels_desc">ესაუბრეთ ადამიანებს მიახლოებითი მდებარეობით. ზუსტი GPS არასოდეს ზიარდება.</string>
 
     <!-- Location channels sheet: sections and Tor routing -->
-    <string name="section_nearby">ახლომახლო</string>
+    <string name="section_nearby">Mesh</string>
 
     <!-- People sheet -->
     <string name="people_count_title">ადამიანები (%1$d)</string>
@@ -647,7 +645,6 @@
     <string name="place_feed_search">პოსტების ძებნა</string>
     <string name="place_feed_search_placeholder">პოსტების ან @სახელების ძებნა</string>
     <string name="place_feed_scope_live">ახლოს</string>
-    <string name="place_feed_scope_remote">ტელეპორტით</string>
     <string name="place_feed_sort_latest">უახლესი</string>
     <string name="place_feed_sort_top">პოპულარული</string>
     <string name="place_feed_filter_all">ყველა</string>
@@ -939,9 +936,9 @@
     <!-- Walkie-talkie -->
     <string name="walkie_title">რაცია</string>
     <string name="cd_open_walkie">რაციის გახსნა</string>
-    <string name="walkie_nearby_count">%1$d ახლოს</string>
+    <string name="walkie_nearby_count">%1$d mesh ქსელში</string>
     <string name="walkie_online_count">%1$d ონლაინ</string>
-    <string name="walkie_nearby_and_online_count">%1$d ახლოს · %2$d ონლაინ</string>
+    <string name="walkie_nearby_and_online_count">%1$d mesh ქსელში · %2$d ონლაინ</string>
     <string name="walkie_hold_to_talk">გეჭიროთ და ისაუბრეთ</string>
     <string name="walkie_on_air">ეთერში</string>
     <string name="walkie_recording">იწერება</string>
@@ -961,10 +958,10 @@
     <string name="walkie_a11y_previous_channel">წინა არხი</string>
     <string name="walkie_alone_title">დაფარვის არეში ჯერ არავინ არის</string>
     <string name="walkie_alone_hint">სთხოვეთ ვინმეს ახლოს, გახსნას bitchat. გამოჩენისთანავე შეძლებთ საუბარს.</string>
-    <string name="nearby_card_title">ახლომახლო ჩატის ჩართვა</string>
+    <string name="nearby_card_title">Mesh ჩატის ჩართვა</string>
     <string name="nearby_card_body">მისწერე გარშემო მყოფებს Bluetooth-ით. ინტერნეტი საჭირო არ არის.</string>
     <string name="nearby_card_location_note">Bluetooth მოწყობილობების საპოვნელად Android-ს მდებარეობაზე წვდომაც სჭირდება. bitchat არასოდეს გითვალთვალებს.</string>
-    <string name="nearby_off">ახლომახლო ჩატი გამორთულია</string>
+    <string name="nearby_off">Mesh ჩატი გამორთულია</string>
     <string name="nearby_bluetooth_off">Bluetooth გამორთულია</string>
     <string name="nearby_location_off">მდებარეობა გამორთულია</string>
     <string name="turn_on">ჩართვა</string>
@@ -989,9 +986,9 @@
     <string name="about_mesh_bridge_no_cell">შეხვედრის უჯრედი ჯერ არ არის — საჭიროა მდებარეობაზე წვდომა ან ახლომდებარე ხიდი</string>
     <string name="bridge_people_section_title">ხიდის გაღმა</string>
     <string name="cd_bridge_scope_bridged">ხიდით: შეტყობინებები mesh ხიდის გაღმა მყოფებსაც მიუვათ</string>
-    <string name="cd_bridge_scope_nearby_only">მხოლოდ ახლოს: შეტყობინებები რადიოს დაფარვის არეში რჩება</string>
-    <string name="bridge_scope_bridged_hint">ახლოს + ინტერნეტი</string>
-    <string name="bridge_scope_nearby_only">მხოლოდ ახლოს</string>
+    <string name="cd_bridge_scope_nearby_only">მხოლოდ mesh: შეტყობინებები რადიოს დაფარვის არეში რჩება</string>
+    <string name="bridge_scope_bridged_hint">Mesh + ინტერნეტი</string>
+    <string name="bridge_scope_nearby_only">მხოლოდ mesh</string>
     <string name="cd_bridged_message">მოვიდა mesh ხიდით</string>
     <string name="cd_bridged_peers">%1$d ადამიანი ხიდის გაღმა</string>
 
@@ -1054,7 +1051,7 @@
     <string name="attach_camera">კამერა</string>
     <string name="cd_attach">მიმაგრება</string>
     <string name="attachment_to">მიმღები: %1$s</string>
-    <string name="attachment_to_nearby">ყველას ახლომახლო</string>
+    <string name="attachment_to_nearby">ყველას mesh ქსელში</string>
     <string name="media_waiting_for">%1$s: დაკავშირება…</string>
     <string name="media_not_sent">გაგზავნა ვერ მოხერხდა. სცადეთ ხელახლა.</string>
     <string name="voice_seconds_left">დარჩა %1$d წმ</string>
@@ -1107,6 +1104,8 @@
     <string name="cmd_unknown">უცნობი ბრძანება: %1$s. ყველა ბრძანების სანახავად აკრიფეთ /</string>
     <string name="channel_join_protected">%1$s: შეერთება ვერ მოხერხდა, პაროლიანი არხები ჯერ არ მუშაობს</string>
     <string name="channel_send_protected">არ გაიგზავნა: პაროლიან არხებში წერა ჯერ არ შეიძლება</string>
+    <string name="composer_channel_protected">პაროლიან არხებში წერა ჯერ არ შეიძლება</string>
+    <string name="composer_reach_waiting">გაიგზავნება, როცა ხელმისაწვდომი იქნება</string>
     <string name="geohash_not_sent_location">არ გაიგზავნა: თქვენი მდებარეობა აღარ არის ხელმისაწვდომი. იქ დასაწერად ჩართეთ მდებარეობა ან გადადით იმ ადგილას ტელეპორტით</string>
     <string name="chat_blocked_person">თქვენ დაბლოკეთ %1$s. მისაწერად მოხსენით ბლოკი</string>
     <string name="cmd_blocked">დაბლოკილია: %1$s</string>
@@ -1114,7 +1113,7 @@
     <string name="cmd_not_blocked">%1$s არ არის დაბლოკილი</string>
     <string name="cmd_blocked_count">დაბლოკილი ადამიანები: %1$d</string>
     <string name="favorite_removed_notice">%1$s: აღარ ხართ რჩეულებში. Nostr-ის შეტყობინებები შეჩერებულია, სანამ ერთმანეთს ისევ არ დაამატებთ რჩეულებში.</string>
-    <string name="media_error_unreachable">არ გაიგზავნა. ეს ადამიანი ახლოს არ არის და ინტერნეტითაც მიუწვდომელია.</string>
+    <string name="media_error_unreachable">არ გაიგზავნა. ეს ადამიანი mesh ქსელში არ არის და ინტერნეტითაც მიუწვდომელია.</string>
     <string name="media_error_busy">არ გაიგზავნა. სხვა ფაილი ჯერ კიდევ იგზავნება. სცადეთ ცოტა ხანში.</string>
     <string name="media_error_too_large_nearby">არ გაიგზავნა. ფაილი ძალიან დიდია ინტერნეტის გარეშე გასაგზავნად.</string>
     <string name="media_error_not_encrypted">არ გაიგზავნა. მის აპს ახლა დაშიფრული ფაილების მიღება არ შეუძლია.</string>
@@ -1129,17 +1128,17 @@
     <string name="cd_mention_person">%1$s: მოხსენიება</string>
     <!-- Notices on the mesh board -->
     <string name="notices_title">განცხადებები</string>
-    <string name="notices_channels_subtitle">დაუტოვეთ განცხადება ახლომახლო მყოფებს</string>
+    <string name="notices_channels_subtitle">დაუტოვეთ განცხადება mesh ქსელში მყოფებს</string>
     <string name="notices_composer_placeholder">დაწერეთ განცხადება</string>
     <string name="notices_empty_title">განცხადებები ჯერ არ არის</string>
-    <string name="notices_empty_body">განცხადება ახლომახლო ყველასთვის რჩება, თქვენი წასვლის შემდეგაც.</string>
+    <string name="notices_empty_body">განცხადება mesh ქსელში ყველასთვის რჩება, თქვენი წასვლის შემდეგაც.</string>
     <string name="notices_replaces_oldest">ეს თქვენს ყველაზე ძველ განცხადებას ჩაანაცვლებს.</string>
     <string name="notices_hide">ამ ტელეფონზე დამალვა</string>
     <string name="notices_delete_title">წავშალოთ განცხადება?</string>
-    <string name="notices_delete_text">ის ახლომახლო ტელეფონებიდანაც წაიშლება, დანარჩენებიდან კი მაშინ, როცა ისევ დაფარვის ზონაში იქნებიან.</string>
+    <string name="notices_delete_text">ის mesh ქსელის ტელეფონებიდანაც წაიშლება, დანარჩენებიდან კი მაშინ, როცა ისევ დაფარვის ზონაში იქნებიან.</string>
     <plurals name="notices_from_others">
-        <item quantity="one">%d ახლომახლო მყოფებისგან</item>
-        <item quantity="other">%d ახლომახლო მყოფებისგან</item>
+        <item quantity="one">%d mesh ქსელში მყოფებისგან</item>
+        <item quantity="other">%d mesh ქსელში მყოფებისგან</item>
     </plurals>
 
     <!-- Camera, live video and video messages -->
@@ -1163,15 +1162,12 @@
     <string name="video_preparing">ვიდეო მზადდება…</string>
     <string name="video_finishing">სრულდება…</string>
     <string name="video_mode_clip">ვიდეო</string>
-    <string name="video_live_nobody_nearby">ახლომახლო არავინაა, ვინც პირდაპირ ეთერს უყურებს. ამის ნაცვლად ჩაიწერება კლიპი.</string>
+    <string name="video_live_nobody_nearby">Mesh ქსელში არავინაა, ვინც პირდაპირ ეთერს უყურებს. ამის ნაცვლად ჩაიწერება კლიპი.</string>
     <string name="video_live_not_in_chat">ამ ჩატში პირდაპირი ეთერი ჯერ შეუძლებელია. ამის ნაცვლად ჩაიწერება კლიპი.</string>
     <string name="video_live_busy">%1$s უკვე პირდაპირ ეთერშია mesh-ში</string>
     <string name="video_quality_low">დაბალი</string>
     <string name="video_quality_medium">საშუალო</string>
     <string name="video_quality_high">მაღალი</string>
-    <string name="video_quality_low_hint">საუკეთესოა Bluetooth-ისა და მრავალი ჰოპისთვის</string>
-    <string name="video_quality_medium_hint">ერთი ან ორი Bluetooth ჰოპი</string>
-    <string name="video_quality_high_hint">მხოლოდ Wi-Fi Aware peer-ები</string>
     <string name="cd_video">ვიდეო</string>
     <string name="cd_save_video">ვიდეოს შენახვა</string>
     <string name="cd_share_video">ვიდეოს გაზიარება</string>
@@ -1181,7 +1177,6 @@
     <string name="cd_unmute">ხმის ჩართვა</string>
     <string name="cd_switch_camera">კამერის გადართვა</string>
     <string name="camera_mode_photo">ფოტო</string>
-    <string name="camera_hint_hold">შეეხეთ ფოტოსთვის · დააჭირეთ ხანგრძლივად ვიდეოსთვის</string>
     <string name="camera_hint_lock">გადაასრიალეთ მარჯვნივ ჩაწერის გასაგრძელებლად</string>
     <string name="media_tray_gallery">გალერეა</string>
     <string name="media_tray_gallery_hint">ფოტოები და ვიდეოები</string>
@@ -1189,6 +1184,10 @@
     <string name="media_tray_live_hint">ტრანსლაცია ამ ჩატში</string>
     <string name="media_tray_clip_hint">ჩაწერეთ მოკლე კლიპი</string>
     <string name="cd_retake_photo">თავიდან გადაღება</string>
+    <string name="video_live_broadcast">პირდაპირი ეთერი</string>
+    <string name="cd_clip_start">ვიდეოს დასაწყისი</string>
+    <string name="cd_clip_end">ვიდეოს დასასრული</string>
+    <string name="cd_clip_position">დაკვრის პოზიცია</string>
     <string name="photo_capture_failed">ფოტოს გადაღება ვერ მოხერხდა</string>
     <string name="cd_shutter">გადაიღეთ ფოტო ან ჩაწერეთ ვიდეო</string>
     <string name="cd_stop_recording">ჩაწერის შეწყვეტა</string>

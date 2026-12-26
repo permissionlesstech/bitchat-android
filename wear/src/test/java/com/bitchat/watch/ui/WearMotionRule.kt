@@ -112,6 +112,11 @@ class WearMotionRule : ExternalResource() {
         }
         ?.let { Rect(it.positionInRoot, it.size.toSize()) }
 
+    /** How often [text] is shown. */
+    fun count(text: String): Int = root.semanticsOwner
+        .getAllSemanticsNodes(mergingEnabled = false)
+        .count { node -> node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == text } == true }
+
     /** Moves a finger up the middle of the display by [pixels], or down if negative. */
     fun drag(pixels: Float, steps: Int = 8, lift: Boolean = true) {
         val window = controller.get().window.decorView
