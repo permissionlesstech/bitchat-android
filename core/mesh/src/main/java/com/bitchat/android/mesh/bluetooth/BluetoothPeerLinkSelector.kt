@@ -26,22 +26,20 @@ internal class BluetoothPeerLinkSelector(private val connectionTracker: Bluetoot
     fun hasPeerConnection(targetPeerID: String): Boolean =
         findServerTargetForPeer(targetPeerID) != null || findClientTargetForPeer(targetPeerID) != null
 
-    /** The link that a packet for this peer tries first, unless it is live media. */
+    /** The link that a packet for this peer tries first. */
     fun preferredLinkForPeer(targetPeerID: String): BluetoothConnectionTracker.DeviceConnection? {
         val client = findClientTargetForPeer(targetPeerID)
         val server = findServerTargetForPeer(targetPeerID)
-        return if (isClientFirst(client, server, preferClient = false)) client else server
+        return if (isClientFirst(client, server)) client else server
     }
 
-    /** Which of a peer's two links goes first: the preferred one, unless the other is far fresher. */
+    /** Which of a peer's two links goes first: the server link, unless the client link is far fresher. */
     fun isClientFirst(
         client: BluetoothConnectionTracker.DeviceConnection?,
-        server: BluetoothConnectionTracker.DeviceConnection?,
-        preferClient: Boolean
+        server: BluetoothConnectionTracker.DeviceConnection?
     ): Boolean = when {
         client == null -> false
         server == null -> true
-        preferClient -> client.freshnessAt + STALE_PREFERRED_LINK_GAP_MS >= server.freshnessAt
         else -> client.freshnessAt > server.freshnessAt + STALE_PREFERRED_LINK_GAP_MS
     }
 
@@ -49,7 +47,7 @@ internal class BluetoothPeerLinkSelector(private val connectionTracker: Bluetoot
         /**
          * If one BLE role for a peer has observed a direct ANNOUNCE more than this much more
          * recently than the other (e.g. after a peer restart or RPA rotation), prefer the fresher
-         * link over the stale role even when preferClient/server is requested.
+         * link over the stale one.
          */
         const val STALE_PREFERRED_LINK_GAP_MS = 30_000L
     }

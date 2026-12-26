@@ -404,6 +404,9 @@ class MeshCore(
     fun sendVideoFrame(recipientPeerID: String?, payload: ByteArray) =
         liveFrames.send(recipientPeerID, payload, isVideo = true)
 
+    fun sendVideoFeedback(streamerPeerID: String, isPrivate: Boolean, payload: ByteArray) =
+        liveFrames.sendVideoFeedback(streamerPeerID, isPrivate, payload)
+
     fun liveSendBacklog(): Int = liveFrames.backlog
 
     // Presence

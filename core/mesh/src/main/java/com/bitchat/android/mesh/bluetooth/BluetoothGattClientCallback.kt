@@ -104,7 +104,9 @@ internal class BluetoothGattClientCallback(
                 try { gatt.disconnect() } catch (_: Exception) { }
             }
         }
-        if (LiveMediaLinkBoost.isActive && !disconnected.get()) {
+        // A new link has no peer yet; when only named peers are boosted the
+        // periodic repeat picks it up once its peer is known.
+        if (LiveMediaLinkBoost.isActive && LiveMediaLinkBoost.targets() == null && !disconnected.get()) {
             delay(300)
             if (!disconnected.get()) {
                 runCatching { gatt.requestConnectionPriority(BluetoothGatt.CONNECTION_PRIORITY_HIGH) }

@@ -24,8 +24,10 @@ internal class BluetoothPacketFlooder(
         characteristic: BluetoothGattCharacteristic?,
         logCtx: BluetoothRelayLogContext,
         liveMedia: Boolean,
-        deadlineNs: Long
-    ): Boolean = Flood(routed, data, gattServer, characteristic, logCtx, liveMedia, deadlineNs).send()
+        deadlineNs: Long,
+        livePriority: Int
+    ): Boolean =
+        Flood(routed, data, gattServer, characteristic, logCtx, liveMedia, deadlineNs, livePriority).send()
 
     /** One packet on its way to everyone, and whom it has reached so far. */
     private inner class Flood(
@@ -35,7 +37,8 @@ internal class BluetoothPacketFlooder(
         private val characteristic: BluetoothGattCharacteristic?,
         private val logCtx: BluetoothRelayLogContext,
         private val liveMedia: Boolean,
-        private val deadlineNs: Long
+        private val deadlineNs: Long,
+        private val livePriority: Int
     ) {
         private val subscribedServers = connectionTracker.getSubscribedServerConnections()
         private val clientConnections = connectionTracker.getClientConnections()
@@ -52,8 +55,12 @@ internal class BluetoothPacketFlooder(
         private val prunedServers = mutableListOf<DeviceConnection>()
 
         fun send(): Boolean {
-            if (liveMedia) sendLiveToClients()
-            sendToServers()
+            if (liveMedia) {
+                sendLiveToServers()
+                sendLiveToClients()
+            } else {
+                sendToServers()
+            }
             // If neighbor pruning suppressed every remaining forwarding path (for example, a direct
             // sender-viewer link dropped before mesh-graph announcements refreshed), keep relaying.
             if (!accepted && pruneOriginNeighbors) sendToPruned()
@@ -67,22 +74,48 @@ internal class BluetoothPacketFlooder(
         private fun prunable(peer: String?): Boolean = pruneOriginNeighbors && peer != null &&
             MeshGraphService.getInstance().isConfirmedNeighbor(senderID, peer)
 
-        /** Client links go first for live media, and a peer reached over one is served. */
-        private fun sendLiveToClients() {
-            val freshestServerByPeer = freshestServerByPeer()
-            clientConnections.sortedByDescending { it.freshnessAt }.forEach { deviceConn ->
-                if (!deviceConn.isReady) return@forEach
-                if (leadsBack(deviceConn)) return@forEach
-                val peer = peerLinks.observedPeerOf(deviceConn)
+        /** Server links go first for live media, and a peer reached over one is served. */
+        private fun sendLiveToServers() {
+            val freshestClientByPeer = freshestClientByPeer()
+            subscribedServers.sortedByDescending { it.freshnessAt }.forEach { serverConn ->
+                if (leadsBack(serverConn)) return@forEach
+                val peer = peerLinks.observedPeerOf(serverConn)
                 if (peer != null && peer in servedPeers) return@forEach
-                // Defer to a significantly fresher subscribed server link for the same peer so an
-                // orphaned client connection from before a peer restart cannot shadow the live link.
-                val serverFreshness = peer?.let { freshestServerByPeer[it] }
-                if (serverFreshness != null &&
-                    serverFreshness > deviceConn.freshnessAt + BluetoothPeerLinkSelector.STALE_PREFERRED_LINK_GAP_MS
+                // Defer to a significantly fresher client link for the same peer so an orphaned
+                // server connection from before a peer restart cannot shadow the live link.
+                val clientFreshness = peer?.let { freshestClientByPeer[it] }
+                if (clientFreshness != null &&
+                    clientFreshness > serverConn.freshnessAt + BluetoothPeerLinkSelector.STALE_PREFERRED_LINK_GAP_MS
                 ) {
                     return@forEach
                 }
+                if (prunable(peer)) {
+                    prunedServers.add(serverConn)
+                    return@forEach
+                }
+                if (notifyServerLink(serverConn)) peer?.let(servedPeers::add)
+            }
+        }
+
+        private fun freshestClientByPeer(): Map<String, Long> {
+            val freshest = mutableMapOf<String, Long>()
+            clientConnections.forEach { deviceConn ->
+                if (!deviceConn.isReady) return@forEach
+                if (leadsBack(deviceConn)) return@forEach
+                val peer = peerLinks.observedPeerOf(deviceConn) ?: return@forEach
+                val prev = freshest[peer]
+                if (prev == null || deviceConn.freshnessAt > prev) freshest[peer] = deviceConn.freshnessAt
+            }
+            return freshest
+        }
+
+        private fun sendLiveToClients() {
+            clientConnections.sortedByDescending { it.freshnessAt }.forEach { deviceConn ->
+                if (!deviceConn.isReady) return@forEach
+                if (leadsBack(deviceConn)) return@forEach
+                if (deviceConn.device.address in sentAddresses) return@forEach
+                val peer = peerLinks.observedPeerOf(deviceConn)
+                if (peer != null && peer in servedPeers) return@forEach
                 if (prunable(peer)) {
                     prunedClients.add(deviceConn)
                     return@forEach
@@ -91,21 +124,8 @@ internal class BluetoothPacketFlooder(
             }
         }
 
-        private fun freshestServerByPeer(): Map<String, Long> {
-            val freshest = mutableMapOf<String, Long>()
-            subscribedServers.forEach { serverConn ->
-                if (leadsBack(serverConn)) return@forEach
-                val peer = peerLinks.observedPeerOf(serverConn) ?: return@forEach
-                val prev = freshest[peer]
-                if (prev == null || serverConn.freshnessAt > prev) {
-                    freshest[peer] = serverConn.freshnessAt
-                }
-            }
-            return freshest
-        }
-
         private fun writeLive(deviceConn: DeviceConnection, peer: String?) {
-            if (sendQueue.writeToDeviceConn(deviceConn, data, deadlineNs)) {
+            if (sendQueue.writeToDeviceConn(deviceConn, data, deadlineNs, livePriority)) {
                 accepted = true
                 sentAddresses += deviceConn.device.address
                 peer?.let(servedPeers::add)
@@ -115,33 +135,23 @@ internal class BluetoothPacketFlooder(
 
         /** Send to server connections (devices connected to our GATT server) */
         private fun sendToServers() {
-            val orderedServers =
-                if (liveMedia) subscribedServers.sortedByDescending { it.freshnessAt } else subscribedServers
-            orderedServers.forEach { serverConn ->
-                if (leadsBack(serverConn)) return@forEach
-                if (liveMedia) {
-                    if (serverConn.device.address in sentAddresses) return@forEach
-                    val peer = peerLinks.observedPeerOf(serverConn)
-                    if (prunable(peer)) {
-                        prunedServers.add(serverConn)
-                        return@forEach
-                    }
-                    if (peer != null && !servedPeers.add(peer)) return@forEach
-                }
-                notifyServerLink(serverConn)
+            subscribedServers.forEach { serverConn ->
+                if (!leadsBack(serverConn)) notifyServerLink(serverConn)
             }
         }
 
-        private fun notifyServerLink(serverConn: DeviceConnection) {
-            if (sendQueue.notifyDeviceConn(serverConn, data, gattServer, characteristic, deadlineNs)) {
-                accepted = true
-                sentAddresses += serverConn.device.address
-                relayLog.log(
-                    logCtx,
-                    toPeer = peerLinks.observedPeerOf(serverConn),
-                    toDeviceAddress = serverConn.device.address
-                )
+        private fun notifyServerLink(serverConn: DeviceConnection): Boolean {
+            if (!sendQueue.notifyDeviceConn(serverConn, data, gattServer, characteristic, deadlineNs, livePriority)) {
+                return false
             }
+            accepted = true
+            sentAddresses += serverConn.device.address
+            relayLog.log(
+                logCtx,
+                toPeer = peerLinks.observedPeerOf(serverConn),
+                toDeviceAddress = serverConn.device.address
+            )
+            return true
         }
 
         private fun sendToPruned() {

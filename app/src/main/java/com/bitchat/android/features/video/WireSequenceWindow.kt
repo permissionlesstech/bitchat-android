@@ -2,11 +2,13 @@ package com.bitchat.android.features.video
 
 /** Monotonic 512-packet sliding bitmap to drop cross-transport duplicates and ancient echoes. */
 internal class WireSequenceWindow {
-    private var highestSeq: Long = -1L
+    /** The latest packet, counted on past 16 bits; -1 before the first one. */
+    var highest = -1L
+        private set
     private val seenBits = LongArray(8)
 
     fun markIfNew(seq16: Int): Boolean {
-        val highest = highestSeq
+        val highest = highest
         val expanded = if (highest < 0L) {
             seq16.toLong()
         } else {
@@ -17,7 +19,7 @@ internal class WireSequenceWindow {
             candidate
         }
         if (highest < 0L) {
-            highestSeq = expanded
+            this.highest = expanded
             seenBits[0] = 1L
             return true
         }
@@ -37,7 +39,7 @@ internal class WireSequenceWindow {
                     seenBits[i] = v
                 }
             }
-            highestSeq = expanded
+            this.highest = expanded
             seenBits[0] = seenBits[0] or 1L
             return true
         }

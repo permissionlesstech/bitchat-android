@@ -15,26 +15,34 @@ import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
 
 /**
- * Decodes released live video units.
+ * Decodes released live video units and shows each picture when its moment is due.
+ *
+ * Units arrive ahead of time; the decoder holds every decoded picture until [dueAtMs] says its
+ * turn has come and only then hands it on. That hold is the whole pacing: a TextureView shows
+ * a picture the moment it gets one and ignores any display time asked for, so nothing after
+ * this point can be relied on to space pictures out.
  *
  * When a UI [Surface] (e.g. a TextureView) is attached, MediaCodec renders frames directly to the
- * GPU with zero CPU YUV->RGB conversion and hardware timestamp pacing. When no Surface is attached,
- * it converts Bitmaps only if a Bitmap observer is subscribed, and otherwise samples luma directly
- * from the Y plane in <0.1 ms so high-rate streams never stall behind software pixel loops.
+ * GPU with zero CPU YUV->RGB conversion. When no Surface is attached, it converts Bitmaps only if
+ * a Bitmap observer is subscribed, and otherwise samples luma directly from the Y plane in
+ * <0.1 ms so high-rate streams never stall behind software pixel loops.
  */
 internal class LiveVideoDecoder(
     private val onFrame: (Bitmap?) -> Unit,
     private val onLumaSample: ((Double) -> Unit)? = null,
     private val needsBitmap: () -> Boolean = { true },
-    private val jitterMs: Long = 350L
+    /** When the picture stamped `ptsMs` is due, on the [nowMs] clock; null shows it at once. */
+    private val dueAtMs: (Long) -> Long? = { null },
+    private val nowMs: () -> Long = { System.nanoTime() / 1_000_000L },
+    /** Diagnostics: (ptsMs, nanoTime the frame was handed on, nanoTime it was due or 0). */
+    private val onPresented: ((Long, Long, Long) -> Unit)? = null
 ) {
     companion object {
         private const val TAG = "LiveVideoDecoder"
         private const val QUEUE_CAPACITY = 192
         private const val POOL_SIZE = 3
-        private const val REBASE_LATE_MS = 1_500L
-        private const val REBASE_EARLY_MS = 3_000L
-        private const val MAX_RENDER_AHEAD_MS = 450L
+        /** A due time further away than this is a clock gone wrong, not a picture to wait for. */
+        private const val MAX_HOLD_MS = 3_000L
     }
 
     private class QueuedUnit(val ptsMs: Long, val keyframe: Boolean, val data: ByteArray)
@@ -48,6 +56,7 @@ internal class LiveVideoDecoder(
     private val surfaceChanged = AtomicBoolean(false)
     @Volatile private var width = 0
     @Volatile private var height = 0
+    @Volatile private var videoCodec = LiveVideoCodec.H264_ANNEX_B
     private val worker = Thread(::loop, "bitchat-video-decode").also(Thread::start)
 
     val framesDecoded: Int get() = decodedFrames.get()
@@ -55,6 +64,7 @@ internal class LiveVideoDecoder(
     fun configure(config: LiveVideoConfig) {
         width = config.width
         height = config.height
+        videoCodec = config.videoCodec
     }
 
     fun attachSurface(surface: Surface?) {
@@ -107,9 +117,9 @@ internal class LiveVideoDecoder(
     private inner class DecodeLoop {
         private var codec: MediaCodec? = null
         private var configuredSize = 0 to 0
+        private var configuredCodec: LiveVideoCodec? = null
         private var configuredSurface: Surface? = null
         private var needKeyframe = true
-        private var baseMs: Long? = null
         private val pool = arrayOfNulls<Bitmap>(POOL_SIZE)
         private var poolIndex = 0
         private var pixels: IntArray? = null
@@ -159,26 +169,29 @@ internal class LiveVideoDecoder(
             }
         }
 
-        /** Sets the codec up anew if the picture size or the surface changed. False if it cannot be. */
+        /** Sets the codec up anew if the picture size, its format or the surface changed. False if it cannot be. */
         private fun prepareCodec(unit: QueuedUnit): Boolean {
             val size = width to height
+            val kind = videoCodec
             val desiredSurface = surfaceRef.get()?.takeIf { it.isValid }
-            if (codec == null || size != configuredSize || desiredSurface !== configuredSurface) {
+            if (codec == null || size != configuredSize || kind != configuredCodec ||
+                desiredSurface !== configuredSurface
+            ) {
                 release()
-                val csd = H264NalUnits.parameterSets(unit.data) ?: return false
+                val csd = LiveVideoBitstream.parameterSets(kind, unit.data) ?: return false
                 if (width <= 0 || height <= 0) return false
-                codec = configureCodec(csd, desiredSurface)
+                codec = configureCodec(kind, csd, desiredSurface)
                 configuredSize = size
+                configuredCodec = kind
             }
             return true
         }
 
-        private fun configureCodec(csd: Pair<ByteArray, ByteArray>, targetSurface: Surface?): MediaCodec {
+        private fun configureCodec(kind: LiveVideoCodec, csd: List<ByteArray>, targetSurface: Surface?): MediaCodec {
             val surface = targetSurface?.takeIf { it.isValid }
-            val format = MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC, width, height).apply {
-                setByteBuffer("csd-0", ByteBuffer.wrap(csd.first))
-                setByteBuffer("csd-1", ByteBuffer.wrap(csd.second))
-                setInteger(MediaFormat.KEY_PRIORITY, 0)
+            val mime = LiveVideoBitstream.mime(kind)
+            fun format(extras: Boolean) = MediaFormat.createVideoFormat(mime, width, height).apply {
+                csd.forEachIndexed { index, bytes -> setByteBuffer("csd-$index", ByteBuffer.wrap(bytes)) }
                 if (surface == null) {
                     // Request flexible YUV when decoding without a Surface so getOutputImage works
                     // consistently across hardware decoders (e.g. Tensor/Exynos).
@@ -187,26 +200,19 @@ internal class LiveVideoDecoder(
                         MediaCodecInfo.CodecCapabilities.COLOR_FormatYUV420Flexible
                     )
                 }
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                    setInteger(MediaFormat.KEY_LOW_LATENCY, 1)
-                }
-            }
-            val decoder = MediaCodec.createDecoderByType(MediaFormat.MIMETYPE_VIDEO_AVC)
-            val configured = runCatching {
-                decoder.configure(format, surface, null, 0)
-            }.recoverCatching {
-                decoder.reset()
-                val plain = MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC, width, height).apply {
-                    setByteBuffer("csd-0", ByteBuffer.wrap(csd.first))
-                    setByteBuffer("csd-1", ByteBuffer.wrap(csd.second))
-                    if (surface == null) {
-                        setInteger(
-                            MediaFormat.KEY_COLOR_FORMAT,
-                            MediaCodecInfo.CodecCapabilities.COLOR_FormatYUV420Flexible
-                        )
+                if (extras) {
+                    setInteger(MediaFormat.KEY_PRIORITY, 0)
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                        setInteger(MediaFormat.KEY_LOW_LATENCY, 1)
                     }
                 }
-                decoder.configure(plain, surface, null, 0)
+            }
+            val decoder = MediaCodec.createDecoderByType(mime)
+            val configured = runCatching {
+                decoder.configure(format(extras = true), surface, null, 0)
+            }.recoverCatching {
+                decoder.reset()
+                decoder.configure(format(extras = false), surface, null, 0)
             }
             if (configured.isFailure) {
                 decoder.release()
@@ -273,15 +279,15 @@ internal class LiveVideoDecoder(
             val decoder = codec ?: return
             val ptsMs = ptsUs / 1_000L
             if (configuredSurface != null) {
-                // Zero-copy GPU presentation: let SurfaceFlinger pace by render timestamp.
-                val waitMs = (computeDueMs(ptsMs) - System.currentTimeMillis()).coerceIn(0L, MAX_RENDER_AHEAD_MS)
-                val renderNs = System.nanoTime() + waitMs * 1_000_000L
+                // Zero-copy GPU presentation, handed over at the moment it should be seen.
+                val dueNs = holdUntilDue(ptsMs)
                 runCatching {
-                    decoder.releaseOutputBuffer(index, renderNs)
+                    decoder.releaseOutputBuffer(index, true)
                 }.onFailure {
                     runCatching { decoder.releaseOutputBuffer(index, false) }
                 }
                 decodedFrames.incrementAndGet()
+                onPresented?.invoke(ptsMs, System.nanoTime(), dueNs)
                 onFrame(null)
                 return
             }
@@ -295,37 +301,33 @@ internal class LiveVideoDecoder(
                     }
                     image.close()
                     decoder.releaseOutputBuffer(index, false)
+                    onPresented?.invoke(ptsMs, System.nanoTime(), 0L)
                     onFrame(null)
                     return
                 }
-                val due = computeDueMs(ptsMs)
                 val (bitmap, buffer) = YuvToBitmap.convert(image, pool[poolIndex], pixels)
                 image.close()
                 pool[poolIndex] = bitmap
                 pixels = buffer
                 poolIndex = (poolIndex + 1) % POOL_SIZE
                 decoder.releaseOutputBuffer(index, false)
-                val wait = due - System.currentTimeMillis()
-                if (wait > 0) Thread.sleep(wait.coerceAtMost(REBASE_EARLY_MS))
+                val dueNs = holdUntilDue(ptsMs)
                 if (frameNum % 8 == 1) {
                     onLumaSample?.invoke(runCatching { YuvToBitmap.meanLuma(bitmap) }.getOrDefault(0.0))
                 }
+                onPresented?.invoke(ptsMs, System.nanoTime(), dueNs)
                 onFrame(bitmap)
             } else {
                 decoder.releaseOutputBuffer(index, false)
             }
         }
 
-        private fun computeDueMs(ptsMs: Long): Long {
-            val now = System.currentTimeMillis()
-            var base = baseMs ?: (now - ptsMs + jitterMs).also { baseMs = it }
-            var due = base + ptsMs
-            if (due < now - REBASE_LATE_MS || due > now + REBASE_EARLY_MS) {
-                base = now - ptsMs + jitterMs
-                baseMs = base
-                due = base + ptsMs
-            }
-            return due
+        /** Holds the calling thread until the picture stamped [ptsMs] is due; returns that time in nanoTime. */
+        private fun holdUntilDue(ptsMs: Long): Long {
+            val due = dueAtMs(ptsMs) ?: return 0L
+            val wait = due - nowMs()
+            if (wait > 0) Thread.sleep(wait.coerceAtMost(MAX_HOLD_MS))
+            return System.nanoTime() + (due - nowMs()).coerceAtLeast(0L) * 1_000_000L
         }
 
         private fun handleSurfaceChange() {

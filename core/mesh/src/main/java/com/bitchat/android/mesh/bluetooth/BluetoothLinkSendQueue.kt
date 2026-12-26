@@ -9,12 +9,14 @@ import android.bluetooth.BluetoothStatusCodes
 import android.os.Build
 import android.os.DeadObjectException
 import android.util.Log
+import com.bitchat.android.features.video.VideoBurstPacket
+import java.util.LinkedList
+import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
-import java.util.LinkedList
 
 /**
  * The packets waiting on each link, sent one at a time and tried again while the link lasts.
@@ -44,7 +46,9 @@ internal class BluetoothLinkSendQueue(
         var callbackFailures: Int = 0,
         var startRetries: Int = 0,
         /** Live media only: a send still queued past this instant is stale and dropped (0 = none). */
-        val deadlineNs: Long = 0L
+        val deadlineNs: Long = 0L,
+        /** Live media only: what a full queue gives up first, lowest first. */
+        val livePriority: Int = VideoBurstPacket.PRIORITY_MEDIA
     ) {
         val isLive: Boolean get() = deadlineNs != 0L
     }
@@ -63,6 +67,14 @@ internal class BluetoothLinkSendQueue(
     private val sendLock = Any()
     @Volatile var expiredLiveSends: Int = 0
         private set
+    private val completedSends = AtomicLong()
+    private val completedBytes = AtomicLong()
+    private val completedNotifications = AtomicLong()
+
+    /** Diagnostics: sends the platform has completed, their bytes, and live sends dropped as stale. */
+    fun sendCounters(): LongArray = longArrayOf(
+        completedSends.get(), completedBytes.get(), expiredLiveSends.toLong(), completedNotifications.get()
+    )
     private val sendStates = mutableMapOf<SendKey, LinkSendState>()
 
     /** Drops a link's queue. Call with [sendLock] held. */
@@ -90,14 +102,18 @@ internal class BluetoothLinkSendQueue(
         data: ByteArray,
         gattServer: BluetoothGattServer?,
         characteristic: BluetoothGattCharacteristic?,
-        deadlineNs: Long = 0L
+        deadlineNs: Long = 0L,
+        livePriority: Int = VideoBurstPacket.PRIORITY_MEDIA
     ): Boolean {
         val server = gattServer ?: return false
         val char = characteristic ?: return false
         if (deviceConn.isClient || !deviceConn.isSubscribed) return false
         return enqueueSend(
             SendKey(deviceConn.device.address, deviceConn.linkID, SendDirection.SERVER_NOTIFICATION),
-            PendingSend(data, deviceConn.device, gattServer = server, characteristic = char, deadlineNs = deadlineNs)
+            PendingSend(
+                data, deviceConn.device, gattServer = server, characteristic = char,
+                deadlineNs = deadlineNs, livePriority = livePriority
+            )
         )
     }
 
@@ -107,19 +123,43 @@ internal class BluetoothLinkSendQueue(
     fun writeToDeviceConn(
         deviceConn: BluetoothConnectionTracker.DeviceConnection, 
         data: ByteArray,
-        deadlineNs: Long = 0L
+        deadlineNs: Long = 0L,
+        livePriority: Int = VideoBurstPacket.PRIORITY_MEDIA
     ): Boolean {
         val gatt = deviceConn.gatt ?: return false
         val char = deviceConn.characteristic ?: return false
         return enqueueSend(
             SendKey(deviceConn.device.address, deviceConn.linkID, SendDirection.CLIENT_WRITE),
-            PendingSend(data, deviceConn.device, gatt = gatt, characteristic = char, deadlineNs = deadlineNs)
+            PendingSend(
+                data, deviceConn.device, gatt = gatt, characteristic = char,
+                deadlineNs = deadlineNs, livePriority = livePriority
+            )
         )
     }
 
     /** Length of the longest queue. */
     fun deepestBacklog(): Int = synchronized(sendLock) {
         sendStates.values.maxOfOrNull { it.pending.size } ?: 0
+    }
+
+    /**
+     * Makes room in a full live queue by giving up the oldest queued send that matters no more
+     * than [incoming]: repair packets go before media, and control packets are never given up.
+     * The head is left alone while it is in flight. Returns false when nothing may be dropped.
+     */
+    private fun dropLiveSendFor(state: LinkSendState, incoming: PendingSend): Boolean {
+        if (incoming.livePriority >= VideoBurstPacket.PRIORITY_CONTROL) return true
+        var victim: PendingSend? = null
+        state.pending.forEachIndexed { index, queued ->
+            if (!queued.isLive || (index == 0 && state.inFlight)) return@forEachIndexed
+            if (queued.livePriority > incoming.livePriority) return@forEachIndexed
+            if (victim == null || queued.livePriority < victim!!.livePriority) victim = queued
+        }
+        val dropped = victim ?: return false
+        state.pending.remove(dropped)
+        state.pendingBytes -= dropped.data.size
+        state.pendingLiveSends--
+        return true
     }
 
     /**
@@ -131,8 +171,9 @@ internal class BluetoothLinkSendQueue(
         val startNow = synchronized(sendLock) {
             val state = sendStates.getOrPut(key, ::LinkSendState)
             if (request.isLive && state.pendingLiveSends >= MAX_PENDING_LIVE_SENDS_PER_LINK) {
+                // A waiting packet is older than the new one, so it is the one to give up.
                 expiredLiveSends++
-                return false
+                if (!dropLiveSendFor(state, request)) return false
             }
             if (
                 state.pending.size >= MAX_PENDING_SENDS_PER_LINK ||
@@ -347,6 +388,11 @@ internal class BluetoothLinkSendQueue(
                 state.pending.removeFirst()
                 state.pendingBytes -= head.data.size
                 if (head.isLive) state.pendingLiveSends--
+                if (status == BluetoothGatt.GATT_SUCCESS) {
+                    completedSends.incrementAndGet()
+                    completedBytes.addAndGet(head.data.size.toLong())
+                    if (key.direction == SendDirection.SERVER_NOTIFICATION) completedNotifications.incrementAndGet()
+                }
                 state.backlog.value = state.pending.size
                 if (state.pending.isEmpty()) {
                     dropSendState(key)

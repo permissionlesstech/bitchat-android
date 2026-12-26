@@ -4,11 +4,12 @@ import android.bluetooth.BluetoothGattCharacteristic
 import android.bluetooth.BluetoothGattServer
 import android.util.Log
 import com.bitchat.android.diagnostics.DebugSettingsManager
+import com.bitchat.android.features.video.VideoBurstPacket
 import com.bitchat.android.mesh.FragmentManager
 import com.bitchat.android.mesh.FragmentingPacketSender
-import com.bitchat.android.protocol.SpecialRecipients
 import com.bitchat.android.model.RoutedPacket
 import com.bitchat.android.protocol.MessageType
+import com.bitchat.android.protocol.SpecialRecipients
 import com.bitchat.android.util.toHexString
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
@@ -16,11 +17,11 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.channels.actor
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.channels.actor
-import kotlinx.coroutines.flow.first
 
 /**
  * Handles packet broadcasting to connected devices using actor pattern for serialization
@@ -78,6 +79,9 @@ class BluetoothPacketBroadcaster(
 
     /** Live media dropped because it waited too long, or because too much of it was waiting. */
     val expiredLiveSends: Int get() = sendQueue.expiredLiveSends
+
+    /** Diagnostics: sends the platform has completed, their bytes, and live sends dropped as stale. */
+    fun sendCounters(): LongArray = sendQueue.sendCounters()
 
     // Data class to hold broadcast request information
     private data class BroadcastRequest(
@@ -206,24 +210,26 @@ class BluetoothPacketBroadcaster(
         gattServer: BluetoothGattServer?,
         characteristic: BluetoothGattCharacteristic?,
         logCtx: BluetoothRelayLogContext,
-        preferClient: Boolean = false,
-        deadlineNs: Long = 0L
+        deadlineNs: Long = 0L,
+        livePriority: Int = VideoBurstPacket.PRIORITY_MEDIA
     ): Boolean {
         val clientTarget = peerLinks.findClientTargetForPeer(targetPeerID)
         val serverTarget = peerLinks.findServerTargetForPeer(targetPeerID)
         fun tryClient(): Boolean {
             val target = clientTarget ?: return false
-            if (!sendQueue.writeToDeviceConn(target, data, deadlineNs)) return false
+            if (!sendQueue.writeToDeviceConn(target, data, deadlineNs, livePriority)) return false
             relayLog.log(logCtx, toPeer = peerLinks.observedPeerOf(target), toDeviceAddress = target.device.address)
             return true
         }
         fun tryServer(): Boolean {
             val target = serverTarget ?: return false
-            if (!sendQueue.notifyDeviceConn(target, data, gattServer, characteristic, deadlineNs)) return false
+            if (!sendQueue.notifyDeviceConn(target, data, gattServer, characteristic, deadlineNs, livePriority)) {
+                return false
+            }
             relayLog.log(logCtx, toPeer = peerLinks.observedPeerOf(target), toDeviceAddress = target.device.address)
             return true
         }
-        return if (peerLinks.isClientFirst(clientTarget, serverTarget, preferClient)) {
+        return if (peerLinks.isClientFirst(clientTarget, serverTarget)) {
             tryClient() || tryServer()
         } else {
             tryServer() || tryClient()
@@ -238,16 +244,15 @@ class BluetoothPacketBroadcaster(
     ): Boolean {
         val data = encode(routed) ?: return false
         val logCtx = logContextOf(routed, withDetails = true)
-        val liveMedia = isLiveMedia(routed)
-        val deadlineNs = if (liveMedia) System.nanoTime() + LIVE_SEND_DEADLINE_NS else 0L
+        val deadlineNs = if (isLiveMedia(routed)) System.nanoTime() + LIVE_SEND_DEADLINE_NS else 0L
         return sendDirectToPeer(
             targetPeerID,
             data,
             gattServer,
             characteristic,
             logCtx,
-            preferClient = liveMedia,
-            deadlineNs = deadlineNs
+            deadlineNs = deadlineNs,
+            livePriority = livePriorityOf(routed)
         )
     }
 
@@ -261,6 +266,13 @@ class BluetoothPacketBroadcaster(
         routed.liveMedia || MessageType.fromValue(routed.packet.type).let {
             it == MessageType.VOICE_FRAME || it == MessageType.VIDEO_FRAME
         }
+
+    /** What a full link queue gives up first for this packet; public video says so in the clear. */
+    private fun livePriorityOf(routed: RoutedPacket): Int = when {
+        routed.livePriority >= 0 -> routed.livePriority
+        routed.packet.type == MessageType.VIDEO_FRAME.value -> VideoBurstPacket.priorityOf(routed.packet.payload)
+        else -> VideoBurstPacket.PRIORITY_MEDIA
+    }
 
     /** The sender's nickname and the route are looked up only [withDetails]. */
     private fun logContextOf(routed: RoutedPacket, withDetails: Boolean): BluetoothRelayLogContext {
@@ -373,10 +385,12 @@ class BluetoothPacketBroadcaster(
         }
 
         // Live voice/video saturate the radio: two phones usually share a client and a server
-        // link, so send each live packet once per peer, over the client link where this side
-        // controls the connection interval. Other traffic keeps the redundant fan-out.
+        // link, so send each live packet once per peer. Where a peer has both, the server link
+        // (notifications) goes first: measured between phones it carried at least as much as
+        // writes in every pairing. Other traffic keeps the redundant fan-out.
         val liveMedia = isLiveMedia(routed)
         val deadlineNs = if (liveMedia) System.nanoTime() + LIVE_SEND_DEADLINE_NS else 0L
+        val livePriority = livePriorityOf(routed)
 
         if (packet.recipientID != SpecialRecipients.BROADCAST) {
             val recipientID = packet.recipientID?.toHexString() ?: ""
@@ -386,8 +400,8 @@ class BluetoothPacketBroadcaster(
                     gattServer,
                     characteristic,
                     logCtx,
-                    preferClient = liveMedia,
-                    deadlineNs = deadlineNs
+                    deadlineNs = deadlineNs,
+                    livePriority = livePriority
                 )
             ) {
                 return true
@@ -395,7 +409,7 @@ class BluetoothPacketBroadcaster(
         }
 
         // Else, continue with broadcasting to all devices
-        return flooder.flood(routed, data, gattServer, characteristic, logCtx, liveMedia, deadlineNs)
+        return flooder.flood(routed, data, gattServer, characteristic, logCtx, liveMedia, deadlineNs, livePriority)
     }
 
     /** Deepest per-link GATT queue plus queued actor requests: drives live media congestion control. */

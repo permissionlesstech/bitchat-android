@@ -52,7 +52,8 @@ class LiveMediaRoutes @Inject constructor(
                 LiveVideoTarget.of(
                     send = { payload -> mesh.sendVideoFrame(recipientPeerID, payload) },
                     backlog = { mesh.liveSendBacklog(recipientPeerID) },
-                    packetBudget = { mesh.liveSendPacketBudget(recipientPeerID) }
+                    packetBudget = { mesh.liveSendPacketBudget(recipientPeerID) },
+                    peerID = recipientPeerID
                 )
             toPeerIDOrNull == null && channelOrNull == null && mesh.getActivePeerCount() > 0 ->
                 LiveVideoTarget.of(

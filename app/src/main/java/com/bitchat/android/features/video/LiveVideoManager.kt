@@ -64,6 +64,12 @@ class LiveVideoManager private constructor(private val context: Context) : LiveV
     /** Debug hooks shorten this to exercise reopening a closed stream. */
     @Volatile var reconnectWindowMs: Long = DEFAULT_RECONNECT_WINDOW_MS
 
+    private val traces = LiveVideoPlayoutTraces()
+    /** Mesh Lab turns this on to record playout timing; see [playoutTrace]. */
+    var traceEnabled: Boolean by traces::enabled
+
+    fun playoutTrace(streamID: String): LiveVideoPlayoutTrace? = traces.find(streamID)
+
     private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
     private val streams = linkedMapOf<VideoStreamKey, LiveVideoStream>()
     private val streamsByMessageId = ConcurrentHashMap<String, LiveVideoStream>()
@@ -136,17 +142,24 @@ class LiveVideoManager private constructor(private val context: Context) : LiveV
     ): Boolean {
         val packet = VideoBurstPacket.decode(payload) ?: return false
         val streamHex = VideoBurstPacket.streamIDHex(packet.streamID)
+        val kind = packet.kind
+        if (kind is VideoBurstPacket.Kind.Feedback) {
+            // A viewer's report about a stream this phone sends. One about a stream that has
+            // ended, or that was never ours, is simply too late: no harm, nothing to do.
+            LiveVideoSenders.onFeedback(streamHex, peerID, isPrivate, kind)
+            return true
+        }
         val key = VideoStreamKey(peerID, isPrivate, streamHex)
         var stream = streams[key]
         if (stream == null) {
             val closed = finished[key]
             // A stream the sender ended or canceled stays closed; one closed by silence reopens in place.
             if (closed?.endedBySender == true) return true
-            if (packet.kind == VideoBurstPacket.Kind.Canceled) {
+            if (kind == VideoBurstPacket.Kind.Canceled) {
                 cancelInactiveStream(key, closed, nickname, timestampMs)
                 return true
             }
-            if (packet.kind is VideoBurstPacket.Kind.End) return true
+            if (kind is VideoBurstPacket.Kind.End) return true
             if (rows.refuses(key)) return true
             if (streams.size >= MAX_CONCURRENT_STREAMS) return false
             stream = if (closed != null) reopenStream(closed) else createStream(key, nickname, timestampMs)
@@ -160,6 +173,8 @@ class LiveVideoManager private constructor(private val context: Context) : LiveV
             return true
         }
         val now = System.currentTimeMillis()
+        val mono = LiveVideoStream.monoMs()
+        stream.onPacket(packet, nowMs = now, monoMs = mono, sentAtMs = timestampMs)
         if (stream.reconnecting) {
             stream.reconnecting = false
             stream.acquireLinkBoost()
@@ -171,7 +186,7 @@ class LiveVideoManager private constructor(private val context: Context) : LiveV
             return false
         }
         stream.recordArrival(now, sentAtMs = timestampMs)
-        handleOutputs(stream, stream.assembler.onPacket(packet, payload.size, now))
+        handleOutputs(stream, stream.assembler.onPacket(packet, payload.size, mono))
         return true
     }
 
@@ -209,7 +224,9 @@ class LiveVideoManager private constructor(private val context: Context) : LiveV
         val file = File(liveDirectory(), LiveVideoRecordings.partialName(key))
         file.delete()
         val message = rows.message(key, UUID.randomUUID().toString().uppercase(), nickname, file, Date(timestampMs))
-        val stream = LiveVideoStream(key, nickname, message, file, System.currentTimeMillis())
+        val stream = LiveVideoStream(
+            key, nickname, message, file, System.currentTimeMillis(), trace = traces.recorderFor(key.streamID)
+        )
         open(stream)
         rows.add(key, message)
         return stream
@@ -222,7 +239,9 @@ class LiveVideoManager private constructor(private val context: Context) : LiveV
         val file = File(liveDirectory(), LiveVideoRecordings.partialName(key, closed.segments.size + 1))
         file.delete()
         val message = rows.message(key, closed.messageID, closed.nickname, file, closed.timestamp)
-        val stream = LiveVideoStream(key, closed.nickname, message, file, closed.startedAtMs, closed.segments)
+        val stream = LiveVideoStream(
+            key, closed.nickname, message, file, closed.startedAtMs, closed.segments, traces.recorderFor(key.streamID)
+        )
         open(stream)
         rows.reopen(key, message)
         return stream
@@ -245,7 +264,7 @@ class LiveVideoManager private constructor(private val context: Context) : LiveV
                 is LiveVideoOutput.Audio -> stream.playAndRecord(output)
                 is LiveVideoOutput.VideoSkipped -> Unit
                 is LiveVideoOutput.Ended -> {
-                    finalizeStream(stream, endedBySender = true)
+                    finishAfterPlayout(stream)
                     return
                 }
                 LiveVideoOutput.Canceled -> {
@@ -255,6 +274,18 @@ class LiveVideoManager private constructor(private val context: Context) : LiveV
             }
         }
         publishInfo(force = false)
+    }
+
+    /**
+     * The stream is complete, but what was released last is not due yet. Closing now would cut
+     * the picture off up to a second early, so the stream closes once its last moment has had
+     * its turn. Nobody watches in the background, so there it closes at once.
+     */
+    private fun finishAfterPlayout(stream: LiveVideoStream) {
+        if (stream.finishAtMonoMs != null) return
+        if (!appForeground || !stream.waitForPlayout(LiveVideoStream.monoMs())) {
+            finalizeStream(stream, endedBySender = true)
+        }
     }
 
     private fun onConfig(stream: LiveVideoStream, config: LiveVideoConfig) {
@@ -286,7 +317,8 @@ class LiveVideoManager private constructor(private val context: Context) : LiveV
                 delay(TICK_MS)
                 val keepGoing = synchronized(this@LiveVideoManager) {
                     val now = System.currentTimeMillis()
-                    streams.values.toList().forEach { checkSilence(it, now) }
+                    val mono = LiveVideoStream.monoMs()
+                    streams.values.toList().forEach { onTick(it, now, mono) }
                     publishInfo(force = false)
                     streams.isNotEmpty()
                 }
@@ -295,9 +327,11 @@ class LiveVideoManager private constructor(private val context: Context) : LiveV
         }
     }
 
-    private fun checkSilence(stream: LiveVideoStream, now: Long) {
+    private fun onTick(stream: LiveVideoStream, now: Long, mono: Long) {
         val quiet = now - stream.lastPacketMs
+        val finishAt = stream.finishAtMonoMs
         when {
+            finishAt != null -> if (mono >= finishAt) finalizeStream(stream, endedBySender = true)
             // END arrived and only lost tail units are outstanding: done.
             quiet >= QUIET_AFTER_MS && stream.assembler.endReceived ->
                 handleOutputs(stream, stream.assembler.flush())
@@ -314,7 +348,10 @@ class LiveVideoManager private constructor(private val context: Context) : LiveV
                 handleOutputs(stream, stream.assembler.drain())
                 publishInfo(force = true)
             }
-            else -> handleOutputs(stream, stream.assembler.onTick(now))
+            else -> {
+                handleOutputs(stream, stream.assembler.onTick(mono))
+                if (streams[stream.key] === stream) stream.reportIfDue(mono)
+            }
         }
     }
 

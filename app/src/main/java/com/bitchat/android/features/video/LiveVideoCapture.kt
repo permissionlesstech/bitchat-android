@@ -6,9 +6,8 @@ import android.media.AudioRecord
 import android.media.Image
 import android.media.MediaRecorder
 import android.util.Log
+import com.bitchat.android.mesh.LiveMediaLinkBoost
 import java.io.File
-import java.util.concurrent.LinkedBlockingQueue
-import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicLong
@@ -17,53 +16,13 @@ import kotlin.math.max
 import kotlin.math.roundToInt
 import kotlin.math.sin
 
-/** Destination for one live stream's packets. Calls come from the capture's sender thread. */
-fun interface LiveVideoTarget {
-    fun send(packet: ByteArray)
-
-    /** Packets queued on the busiest outbound link (0 when unknown); drives congestion control. */
-    fun backlog(): Int = 0
-
-    /** Packets per second the route can carry without building hidden queues. */
-    fun packetBudgetPerSecond(): Int = 24
-
-    companion object {
-        fun of(send: (ByteArray) -> Unit, backlog: () -> Int, packetBudget: () -> Int): LiveVideoTarget =
-            object : LiveVideoTarget {
-                override fun send(packet: ByteArray) = send(packet)
-                override fun backlog(): Int = backlog()
-                override fun packetBudgetPerSecond(): Int = packetBudget()
-            }
-    }
-}
-
-data class LiveVideoCaptureStats(
-    val elapsedMs: Long,
-    val framesOffered: Int,
-    val framesEncoded: Int,
-    val framesDropped: Int,
-    val videoUnits: Int,
-    val audioUnits: Int,
-    val packetsSent: Int,
-    val parityPackets: Int,
-    val bytesSent: Long,
-    /** Mean wall time to convert and queue one picture into the encoder. */
-    val meanEncodeMs: Double,
-    val videoBitrate: Int,
-    val congestionSkippedUnits: Int,
-    val congestionEpisodes: Int,
-    val maxBacklog: Int,
-    val staleDropped: Int
-) {
-    val sendKbps: Double get() = if (elapsedMs <= 0) 0.0 else bytesSent * 8.0 / elapsedMs
-}
-
 /**
- * Encodes camera (or synthetic) pictures to H.264 and microphone audio to AAC, streams them as
- * [VideoBurstPacket]s when [target] is set, and muxes the same encoded samples into an MP4
- * (`video_<streamID>.mp4`) that the caller can send as the reliable final file.
+ * Encodes camera (or synthetic) pictures and microphone audio, streams them as
+ * [VideoBurstPacket]s when [target] is set, and muxes the same pictures with AAC sound into an
+ * MP4 (`video_<streamID>.mp4`) that the caller can send as the reliable final file.
  *
- * With a null [target] it only records, which is how short video clips are made.
+ * With a null [target] it only records, which is how short video clips are made; those stay
+ * H.264 Baseline so every player opens them.
  */
 class LiveVideoCapture(
     private val outputDirectory: File,
@@ -72,63 +31,59 @@ class LiveVideoCapture(
     private val audioEnabled: Boolean,
     val streamID: ByteArray = VideoBurstPacket.makeStreamID(),
     /** Debug Mesh Lab feeds a moving test card and a tone so tests never capture the room. */
-    private val synthetic: Boolean = false
+    private val synthetic: Boolean = false,
+    private val encoderChoice: VideoEncoderChoice = VideoEncoderChoice.BEST,
+    /** Opus for the live sound where the phone has an encoder; AAC otherwise. */
+    private val preferOpus: Boolean = true,
+    /** Debug Mesh Lab: the tone pauses every other second, as speech does. */
+    private val syntheticTonePauses: Boolean = false
 ) {
     companion object {
         private const val TAG = "LiveVideoCapture"
         internal const val MIN_VALID_DURATION_MS = 1_000L
-        private const val UNIT_QUEUE_CAPACITY = 512
-        private const val PACING_HEADROOM = 1.8
-        private const val PACING_BURST_PACKETS = 6
-        private const val SENDER_DRAIN_TIMEOUT_MS = 8_000L
-        /** Packets older than this in the pacing queue are dropped: they would arrive stale. */
-        private const val OUTBOUND_DEADLINE_MS = 1_200L
-        private const val DEFAULT_PACKET_BUDGET = 24
         private const val SYNTHETIC_TONE_HZ = 440.0
+        private const val SYNTHETIC_SOURCE_FPS = 30
+        /** Sound in one audio unit: three 20 ms Opus packets share one entry header. */
+        private const val AUDIO_UNIT_US = 60_000L
+        private const val DEFAULT_CAMERA_PERIOD_NS = 33_333_333L
 
         fun fileNameFor(streamID: ByteArray): String = "video_${VideoBurstPacket.streamIDHex(streamID)}.mp4"
     }
 
     private val running = AtomicBoolean(false)
-    private val senderRunning = AtomicBoolean(false)
     private val muted = AtomicBoolean(false)
     private val framesOffered = AtomicInteger()
     private val framesEncoded = AtomicInteger()
     private val framesDropped = AtomicInteger()
-    private val packetsSent = AtomicInteger()
-    private val bytesSent = AtomicLong()
     private val encodeNanos = AtomicLong()
-    private val congestionSkipped = AtomicInteger()
-    private val maxBacklog = AtomicInteger()
-    private val staleDropped = AtomicInteger()
-    @Volatile private var congestion = LiveVideoCongestionController(quality.videoBitrate)
-    @Volatile private var effectiveFpsScale = 1.0
-    private val units = LinkedBlockingQueue<LiveMediaUnit>(UNIT_QUEUE_CAPACITY)
-    private val config = LiveVideoConfig(
-        LiveVideoCodec.H264_ANNEX_B,
-        quality.width,
-        quality.height,
-        quality.fps,
-        quality.videoBitrate / 1_000,
-        if (audioEnabled) LiveVideoAudioCodec.AAC_LC_16K_MONO else LiveVideoAudioCodec.NONE
-    )
-    private val packetizer = VideoStreamPacketizer(streamID, config, quality.fec)
+    private val videoBytes = AtomicLong()
+    private val audioBytes = AtomicLong()
+    private val keyframes = AtomicInteger()
+    private val silentAudioUnits = AtomicInteger()
+    @Volatile private var config: LiveVideoConfig? = null
+    @Volatile private var packetizer: VideoStreamPacketizer? = null
+    /** Set from the start of a live stream on; kept after the end for [stats]. */
+    @Volatile private var sender: LiveVideoSender? = null
 
-    private var encoder: H264Encoder? = null
+    private var encoder: VideoEncoder? = null
+    @Volatile private var encoderName = ""
     private var aac: AacEncoder? = null
+    private var opus: OpusEncoder? = null
     private var audioRecord: AudioRecord? = null
     private var writer: Mp4Writer? = null
     private var outputFile: File? = null
     private var startNs = 0L
-    @Volatile private var lastFrameNs = 0L
-    @Volatile private var endPacketDuration: Long? = null
-    @Volatile private var canceledStream = false
+    // Camera thread only: pictures are picked by the sensor's own clock.
+    private var firstSensorNs = 0L
+    private var firstSensorAtNs = 0L
+    private var lastSensorNs = 0L
+    private var lastAcceptedSensorNs = 0L
+    private var cameraPeriodNs = DEFAULT_CAMERA_PERIOD_NS
     @Volatile private var stopRequestedNs = 0L
-    private var boosted = false
+    private var boost: LiveMediaLinkBoost.Hold? = null
     private var videoDrainThread: Thread? = null
     private var audioThread: Thread? = null
     private var syntheticThread: Thread? = null
-    private var senderThread: Thread? = null
 
     val isRunning: Boolean get() = running.get()
     val outputWidth: Int get() = quality.width
@@ -138,23 +93,52 @@ class LiveVideoCapture(
 
     fun elapsedMs(): Long = if (startNs == 0L) 0L else (System.nanoTime() - startNs) / 1_000_000L
 
-    fun stats(): LiveVideoCaptureStats = LiveVideoCaptureStats(
-        elapsedMs = elapsedMs(),
-        framesOffered = framesOffered.get(),
-        framesEncoded = framesEncoded.get(),
-        framesDropped = framesDropped.get(),
-        videoUnits = packetizer.unitsEmitted(LiveVideoTrack.VIDEO),
-        audioUnits = packetizer.unitsEmitted(LiveVideoTrack.AUDIO),
-        packetsSent = packetsSent.get(),
-        parityPackets = packetizer.parityPackets,
-        bytesSent = bytesSent.get(),
-        meanEncodeMs = framesEncoded.get().takeIf { it > 0 }?.let { encodeNanos.get() / 1e6 / it } ?: 0.0,
-        videoBitrate = congestion.bitrate,
-        congestionSkippedUnits = congestionSkipped.get(),
-        congestionEpisodes = congestion.skipEpisodes,
-        maxBacklog = maxBacklog.get(),
-        staleDropped = staleDropped.get()
-    )
+    fun stats(): LiveVideoCaptureStats {
+        val packets = packetizer
+        val live = sender
+        return LiveVideoCaptureStats(
+            elapsedMs = elapsedMs(),
+            framesOffered = framesOffered.get(),
+            framesEncoded = framesEncoded.get(),
+            framesDropped = framesDropped.get(),
+            videoUnits = packets?.unitsEmitted(LiveVideoTrack.VIDEO) ?: 0,
+            audioUnits = packets?.unitsEmitted(LiveVideoTrack.AUDIO) ?: 0,
+            packetsSent = live?.packetsSent?.get() ?: 0,
+            parityPackets = packets?.parityPackets ?: 0,
+            bytesSent = live?.bytesSent?.get() ?: 0L,
+            meanEncodeMs = framesEncoded.get().takeIf { it > 0 }?.let { encodeNanos.get() / 1e6 / it } ?: 0.0,
+            videoBitrate = live?.controller?.bitrate ?: quality.videoBitrate,
+            congestionSkippedUnits = live?.congestionSkipped?.get() ?: 0,
+            congestionEpisodes = live?.controller?.skipEpisodes ?: 0,
+            maxBacklog = live?.maxBacklog?.get() ?: 0,
+            staleDropped = live?.staleDropped?.get() ?: 0,
+            videoCodec = config?.videoCodec ?: LiveVideoCodec.H264_ANNEX_B,
+            audioCodec = config?.audioCodec ?: LiveVideoAudioCodec.NONE,
+            encoderName = encoderName,
+            videoBytes = videoBytes.get(),
+            audioBytes = audioBytes.get(),
+            keyframes = keyframes.get(),
+            discardableUnits = packets?.discardableUnits ?: 0,
+            silentAudioUnits = silentAudioUnits.get(),
+            packetRate = live?.controller?.packetRate ?: 0.0,
+            feedbackReports = live?.feedbackReports?.get() ?: 0,
+            reportedDelayMs = live?.controller?.reportedDelayMs ?: -1,
+            keyframeRequests = live?.keyframeRequests?.get() ?: 0
+        )
+    }
+
+    /**
+     * A viewer's report, from the mesh thread. A private stream listens to its one viewer
+     * only; a public stream to any verified peer, since it cannot know who is watching.
+     */
+    internal fun onFeedback(peerID: String, isPrivate: Boolean, feedback: VideoBurstPacket.Kind.Feedback): Boolean {
+        val sink = target ?: return false
+        if (!running.get()) return false
+        val viewer = sink.peerID
+        if (isPrivate != (viewer != null) || (viewer != null && viewer != peerID)) return false
+        sender?.onFeedback(peerID, feedback)
+        return true
+    }
 
     @SuppressLint("MissingPermission")
     fun start(): File? {
@@ -165,18 +149,50 @@ class LiveVideoCapture(
             file.delete()
             outputFile = file
             writer = Mp4Writer(file, audioEnabled)
-            encoder = H264Encoder(quality.width, quality.height, quality.fps, quality.videoBitrate, quality.keyframeIntervalSeconds)
+            val live = target != null
+            val videoEncoder = VideoEncoder(
+                quality.width,
+                quality.height,
+                quality.fps,
+                quality.videoBitrate,
+                quality.keyframeIntervalSeconds,
+                choice = if (live) encoderChoice else VideoEncoderChoice.H264_BASELINE,
+                temporalLayers = live
+            )
+            encoder = videoEncoder
+            encoderName = videoEncoder.encoderName
+            var audioCodec = LiveVideoAudioCodec.NONE
             if (audioEnabled) {
+                // The file always gets AAC; the stream gets Opus when the phone can make it.
                 aac = AacEncoder(quality.audioBitrate)
+                audioCodec = LiveVideoAudioCodec.AAC_LC_16K_MONO
+                if (live && preferOpus && OpusPackets.encoderAvailable()) {
+                    opus = runCatching { OpusEncoder(quality.audioBitrate) }.getOrNull()
+                    if (opus != null) audioCodec = LiveVideoAudioCodec.OPUS_16K_MONO
+                }
                 if (!synthetic) audioRecord = openMicrophone()
             }
+            val streamConfig = LiveVideoConfig(
+                videoEncoder.videoCodec,
+                quality.width,
+                quality.height,
+                quality.fps,
+                quality.videoBitrate / 1_000,
+                audioCodec,
+                quality.fec.repairWindowMs
+            )
+            config = streamConfig
+            val packets = VideoStreamPacketizer(streamID, streamConfig, quality.fec)
+            packetizer = packets
             startNs = System.nanoTime()
             running.set(true)
             if (target != null) {
-                com.bitchat.android.mesh.LiveMediaLinkBoost.acquire()
-                boosted = true
-                senderRunning.set(true)
-                senderThread = Thread(::senderLoop, "bitchat-video-sender").also(Thread::start)
+                // Only the links this stream uses are sped up: the peer's for a private stream.
+                boost = LiveMediaLinkBoost.acquire(target.peerID)
+                val created = LiveVideoSender(target, packets, quality, audioEnabled, startNs, encoder = { encoder })
+                sender = created
+                LiveVideoSenders.register(this)
+                created.start()
             }
             videoDrainThread = Thread(::videoDrainLoop, "bitchat-video-encoder").also(Thread::start)
             if (audioEnabled) audioThread = Thread(::audioLoop, "bitchat-video-audio").also(Thread::start)
@@ -185,7 +201,8 @@ class LiveVideoCapture(
         } catch (error: Exception) {
             Log.w(TAG, "Live video capture unavailable: ${error.message}")
             running.set(false)
-            senderRunning.set(false)
+            sender?.abandon()
+            releaseTransport()
             releaseCodecs()
             outputFile?.delete()
             outputFile = null
@@ -193,18 +210,45 @@ class LiveVideoCapture(
         }
     }
 
-    /** Called from the camera analyzer thread; drops pictures beyond the adapted frame rate. */
+    /**
+     * Called from the camera analyzer thread; keeps the pictures the adapted frame rate asks for.
+     *
+     * Pictures are chosen and stamped by the sensor's clock, not by when the callback happened
+     * to run: the callback jitters by tens of milliseconds, and a viewer that shows pictures at
+     * their stamped times would reproduce that jitter as uneven motion.
+     */
     fun offerFrame(image: Image, rotationDegrees: Int) {
         if (!running.get() || synthetic) return
-        val now = System.nanoTime()
-        val effectiveFps = (quality.fps * effectiveFpsScale).coerceAtLeast(2.0)
-        val interval = (1_000_000_000.0 / effectiveFps).toLong()
-        // Allow 15 % early so a 30 fps camera reliably yields the target rate.
-        if (lastFrameNs != 0L && now - lastFrameNs < interval * 85 / 100) return
-        lastFrameNs = now
+        val sensorNs = image.timestamp.takeIf { it > 0L } ?: System.nanoTime()
+        val ptsUs = acceptFrame(sensorNs) ?: return
         framesOffered.incrementAndGet()
         val source = runCatching { YuvSource.fromImage(image, rotationDegrees) }.getOrNull() ?: return
-        encodeFrame(source, (now - startNs) / 1_000L)
+        encodeFrame(source, ptsUs)
+    }
+
+    /**
+     * Decides whether the picture the sensor took at [sensorNs] is encoded; returns its stream
+     * time in microseconds, or null to leave it out. A camera delivers pictures at its own
+     * steady rate, so taking the first one at or after each interval yields every second, third
+     * or fourth picture: an even rhythm at a rate the camera divides into.
+     */
+    private fun acceptFrame(sensorNs: Long): Long? {
+        if (firstSensorNs == 0L) {
+            firstSensorNs = sensorNs
+            firstSensorAtNs = System.nanoTime() - startNs
+        }
+        if (lastSensorNs != 0L) {
+            val period = sensorNs - lastSensorNs
+            if (period <= 0L) return null
+            if (period < 500_000_000L) cameraPeriodNs += (period - cameraPeriodNs) / 8
+        }
+        lastSensorNs = sensorNs
+        val effectiveFps = (quality.fps * (sender?.fpsScale ?: 1.0)).coerceAtLeast(2.0)
+        val intervalNs = (1_000_000_000.0 / effectiveFps).toLong()
+        // A tenth of a camera period of slack: the sensor's own spacing wobbles a little.
+        if (lastAcceptedSensorNs != 0L && sensorNs - lastAcceptedSensorNs < intervalNs - cameraPeriodNs / 10) return null
+        lastAcceptedSensorNs = sensorNs
+        return ((firstSensorAtNs + (sensorNs - firstSensorNs)) / 1_000L).coerceAtLeast(0L)
     }
 
     fun requestKeyframe() {
@@ -231,18 +275,9 @@ class LiveVideoCapture(
         // so a sender storage or muxer failure never makes viewers delete their own valid recording.
         val streamValid = !canceled && durationMs >= MIN_VALID_DURATION_MS
         val fileValid = streamValid && writerOk
-        if (target != null) {
-            if (streamValid) endPacketDuration = durationMs else canceledStream = true
-            senderRunning.set(false)
-            runCatching { senderThread?.join(SENDER_DRAIN_TIMEOUT_MS) }
-            if (senderThread?.isAlive == true) senderThread?.interrupt()
-            senderThread = null
-        }
+        sender?.finish(durationMs.takeIf { streamValid })
+        releaseTransport()
         releaseCodecs()
-        if (boosted) {
-            boosted = false
-            com.bitchat.android.mesh.LiveMediaLinkBoost.release()
-        }
         val file = outputFile
         outputFile = null
         if (!fileValid) {
@@ -275,9 +310,20 @@ class LiveVideoCapture(
                         videoEncoder.outputFormat?.let(mp4::setVideoFormat)
                         mp4.writeVideo(frame.annexB, frame.ptsUs, frame.keyframe)
                     }
-                    if (target != null) {
-                        val unit = LiveMediaUnit(LiveVideoTrack.VIDEO, frame.ptsUs / 1_000L, frame.keyframe, videoEncoder.withParameterSets(frame))
-                        if (!units.offer(unit)) Log.w(TAG, "Unit queue full; dropping video frame")
+                    val live = sender
+                    if (live != null) {
+                        val data = videoEncoder.withParameterSets(frame)
+                        val unit = LiveMediaUnit(
+                            LiveVideoTrack.VIDEO,
+                            frame.ptsUs / 1_000L,
+                            frame.keyframe,
+                            data,
+                            discardable = !frame.keyframe &&
+                                LiveVideoBitstream.isDiscardable(videoEncoder.videoCodec, data)
+                        )
+                        videoBytes.addAndGet(data.size.toLong())
+                        if (frame.keyframe) keyframes.incrementAndGet()
+                        if (!live.offer(unit)) Log.w(TAG, "Unit queue full; dropping video frame")
                     }
                 }
                 // After stop, give the encoder two seconds to deliver end-of-stream.
@@ -313,16 +359,57 @@ class LiveVideoCapture(
     }
 
     private fun audioLoop() {
-        val encoder = aac ?: return
-        val pcm = ShortArray(AacEncoder.SAMPLES_PER_FRAME)
-        val frameNs = AacEncoder.SAMPLES_PER_FRAME * 1_000_000_000L / AacEncoder.SAMPLE_RATE
+        val fileEncoder = aac ?: return
+        val liveEncoder = opus
+        val pcm = ShortArray(OpusEncoder.FRAME_SAMPLES)
+        val frameNs = pcm.size * 1_000_000_000L / LiveAudio.SAMPLE_RATE
         val offsetUs = (System.nanoTime() - startNs) / 1_000L
         var totalSamples = 0L
         var nextSyntheticNs = System.nanoTime() + frameNs
-        val emit: (ByteArray, Long) -> Unit = { frame, ptsUs ->
-            writer?.writeAudio(frame, ptsUs)
-            if (target != null && !units.offer(LiveMediaUnit(LiveVideoTrack.AUDIO, ptsUs / 1_000L, false, frame))) {
+        // A steady test tone is exactly what the gate takes for a room's hum, so the lab
+        // gates only the tone that pauses.
+        val gate = if (liveEncoder != null && (!synthetic || syntheticTonePauses)) LiveAudioGate() else null
+        /** Whether each 20 ms frame given to the Opus encoder is worth sending, oldest first. */
+        val worthSending = ArrayDeque<Boolean>()
+        val unitPackets = ArrayList<ByteArray>(LiveAudioFrames.MAX_PACKETS_PER_UNIT)
+        var unitStartUs = 0L
+        var unitUs = 0L
+        var unitWorthSending = false
+        var liveOutUs = 0L
+        fun offerLive(data: ByteArray, ptsUs: Long) {
+            val live = sender ?: return
+            audioBytes.addAndGet(data.size.toLong())
+            if (!live.offer(LiveMediaUnit(LiveVideoTrack.AUDIO, ptsUs / 1_000L, false, data))) {
                 Log.w(TAG, "Unit queue full; dropping audio frame")
+            }
+        }
+        val emitFile: (ByteArray, Long) -> Unit = { frame, ptsUs ->
+            writer?.writeAudio(frame, ptsUs)
+            // Without an Opus encoder the stream carries the file's AAC frames.
+            if (target != null && liveEncoder == null) offerLive(frame, ptsUs)
+        }
+        val emitLive: (ByteArray, Long) -> Unit = { packet, _ ->
+            val packetUs = OpusPackets.durationUs(packet).takeIf { it > 0L } ?: 20_000L
+            var wanted = false
+            repeat((packetUs / 20_000L).toInt().coerceAtLeast(1)) {
+                wanted = (worthSending.removeFirstOrNull() ?: true) || wanted
+            }
+            if (unitPackets.isEmpty()) unitStartUs = offsetUs + liveOutUs
+            liveOutUs += packetUs
+            if (packet.size <= 0xFF) {
+                unitPackets += packet
+                unitWorthSending = unitWorthSending || wanted
+            }
+            unitUs += packetUs
+            if (unitUs >= AUDIO_UNIT_US || unitPackets.size >= LiveAudioFrames.MAX_PACKETS_PER_UNIT) {
+                if (unitWorthSending) {
+                    LiveAudioFrames.pack(unitPackets)?.let { offerLive(it, unitStartUs) }
+                } else {
+                    silentAudioUnits.incrementAndGet()
+                }
+                unitPackets.clear()
+                unitUs = 0L
+                unitWorthSending = false
             }
         }
         try {
@@ -331,9 +418,10 @@ class LiveVideoCapture(
                     val wait = nextSyntheticNs - System.nanoTime()
                     if (wait > 0) Thread.sleep(wait / 1_000_000L, (wait % 1_000_000L).toInt())
                     nextSyntheticNs += frameNs
+                    val paused = syntheticTonePauses && (totalSamples / LiveAudio.SAMPLE_RATE) % 2 == 1L
                     pcm.indices.forEach { index ->
-                        val phase = 2.0 * PI * SYNTHETIC_TONE_HZ * (totalSamples + index) / AacEncoder.SAMPLE_RATE
-                        pcm[index] = (sin(phase) * 6_000).roundToInt().toShort()
+                        val phase = 2.0 * PI * SYNTHETIC_TONE_HZ * (totalSamples + index) / LiveAudio.SAMPLE_RATE
+                        pcm[index] = if (paused) 0 else (sin(phase) * 6_000).roundToInt().toShort()
                     }
                     pcm.size
                 } else {
@@ -341,12 +429,22 @@ class LiveVideoCapture(
                 }
                 if (read <= 0) continue
                 if (muted.get()) pcm.fill(0, 0, read)
-                val ptsUs = offsetUs + totalSamples * 1_000_000L / AacEncoder.SAMPLE_RATE
+                val ptsUs = offsetUs + totalSamples * 1_000_000L / LiveAudio.SAMPLE_RATE
                 totalSamples += read
-                encoder.encode(pcm, read, ptsUs, endOfStream = false, onFrame = emit)
+                fileEncoder.encode(pcm, read, ptsUs, endOfStream = false, onFrame = emitFile)
+                if (liveEncoder != null && target != null) {
+                    worthSending.addLast(gate?.pass(LiveAudio.level(pcm, read)) ?: true)
+                    liveEncoder.encode(pcm, read, ptsUs, endOfStream = false, onPacket = emitLive)
+                }
             }
-            val ptsUs = offsetUs + totalSamples * 1_000_000L / AacEncoder.SAMPLE_RATE
-            encoder.encode(pcm, 0, ptsUs, endOfStream = true, onFrame = emit)
+            val ptsUs = offsetUs + totalSamples * 1_000_000L / LiveAudio.SAMPLE_RATE
+            fileEncoder.encode(pcm, 0, ptsUs, endOfStream = true, onFrame = emitFile)
+            if (liveEncoder != null && target != null) {
+                liveEncoder.encode(pcm, 0, ptsUs, endOfStream = true, onPacket = emitLive)
+                if (unitPackets.isNotEmpty() && unitWorthSending) {
+                    LiveAudioFrames.pack(unitPackets)?.let { offerLive(it, unitStartUs) }
+                }
+            }
         } catch (error: InterruptedException) {
             Thread.currentThread().interrupt()
         } catch (error: Exception) {
@@ -356,173 +454,31 @@ class LiveVideoCapture(
 
     private fun syntheticLoop() {
         val pattern = SyntheticVideoPattern(quality.width, quality.height)
-        val baseIntervalNs = 1_000_000_000L / quality.fps
-        var next = System.nanoTime()
-        var lastEncodedNs = 0L
-        var index = 0
+        // Pictures come at a camera's rate and pass through the same choice a camera's do.
+        val sourceIntervalNs = 1_000_000_000L / SYNTHETIC_SOURCE_FPS
+        val began = System.nanoTime()
+        var tick = 0L
         try {
             while (running.get()) {
-                val wait = next - System.nanoTime()
+                val sensorNs = began + tick * sourceIntervalNs
+                val wait = sensorNs - System.nanoTime()
                 if (wait > 0) Thread.sleep(wait / 1_000_000L, (wait % 1_000_000L).toInt())
-                next += baseIntervalNs
+                tick++
+                val ptsUs = acceptFrame(sensorNs) ?: continue
                 framesOffered.incrementAndGet()
-                val now = System.nanoTime()
-                val scale = effectiveFpsScale
-                if (scale < 0.99 && lastEncodedNs != 0L) {
-                    val adaptedInterval = (baseIntervalNs / scale).toLong()
-                    if (now - lastEncodedNs < adaptedInterval * 90 / 100) {
-                        index++
-                        continue
-                    }
-                }
-                lastEncodedNs = now
-                encodeFrame(pattern.frame(index++), (now - startNs) / 1_000L)
+                // The card moves with time, not with how many pictures were kept.
+                val index = ((sensorNs - began) * quality.fps / 1_000_000_000L).toInt()
+                encodeFrame(pattern.frame(index), ptsUs)
             }
         } catch (error: InterruptedException) {
             Thread.currentThread().interrupt()
         }
     }
 
-    private fun senderLoop() {
-        val sink = target ?: return
-        // Pace to the lower of what this preset needs and what the transport can carry; the
-        // queue in front of the pacer is then ours to observe, rather than an invisible buffer
-        // deep in the Bluetooth stack.
-        val presetBytesPerSecond = quality.totalBitrate / 8.0 * (1.0 + quality.fec.parityRatio) * PACING_HEADROOM
-        var packetBudget = runCatching { sink.packetBudgetPerSecond() }.getOrDefault(DEFAULT_PACKET_BUDGET)
-            .coerceAtLeast(4)
-        var bytesPerSecond = minOf(presetBytesPerSecond, packetBudget * VideoBurstPacket.MAX_PACKET_BYTES.toDouble())
-        var packetsPerSecond = packetBudget.toDouble()
-        val byteBurst = PACING_BURST_PACKETS * VideoBurstPacket.MAX_PACKET_BYTES.toDouble()
-        var byteTokens = byteBurst
-        var packetTokens = PACING_BURST_PACKETS.toDouble()
-        var lastRefill = System.nanoTime()
-        data class QueuedPacket(val queuedAtMs: Long, val data: ByteArray, val isControl: Boolean, val isParity: Boolean)
-        val outbound = ArrayDeque<QueuedPacket>()
-        val controller = LiveVideoCongestionController(
-            maxBitrate = quality.videoBitrate,
-            highWater = (packetBudget * 6 / 10).coerceIn(6, 16),
-            skipWater = (packetBudget * 3 / 2).coerceIn(18, 30)
-        )
-        congestion = controller
-        fun nowMs() = (System.nanoTime() - startNs) / 1_000_000L
-        fun enqueue(packets: List<ByteArray>, isControl: Boolean = false) {
-            val now = nowMs()
-            packets.forEach { bytes ->
-                val isParity = !isControl && bytes.size > 10 && (bytes[10].toInt() and 0xFF) == 0x03
-                outbound.addLast(QueuedPacket(now, bytes, isControl, isParity))
-            }
-        }
-        /** Under queue pressure, shed queued parity first so source shards never expire. */
-        fun shedParityIfCongested(highWater: Int) {
-            if (outbound.size < highWater) return
-            val iter = outbound.iterator()
-            while (iter.hasNext() && outbound.size >= highWater) {
-                if (iter.next().isParity) {
-                    iter.remove()
-                    staleDropped.incrementAndGet()
-                }
-            }
-        }
-        /** Sends what the token buckets allow; returns ms until the next send is possible. */
-        fun drainPaced(finalDrain: Boolean): Long {
-            while (outbound.isNotEmpty()) {
-                val item = outbound.first()
-                // Always drop stale media packets past deadline (even during finalDrain), while
-                // preserving control packets (START/END/CANCELED) so receivers close cleanly.
-                if (!item.isControl && nowMs() - item.queuedAtMs > OUTBOUND_DEADLINE_MS) {
-                    outbound.removeFirst()
-                    staleDropped.incrementAndGet()
-                    continue
-                }
-                val now = System.nanoTime()
-                val elapsed = (now - lastRefill) / 1e9
-                lastRefill = now
-                byteTokens = minOf(byteBurst, byteTokens + elapsed * bytesPerSecond)
-                packetTokens = minOf(PACING_BURST_PACKETS.toDouble(), packetTokens + elapsed * packetsPerSecond)
-                if (byteTokens < item.data.size || packetTokens < 1.0) {
-                    val byteWait = (item.data.size - byteTokens).coerceAtLeast(0.0) / bytesPerSecond
-                    val packetWait = (1.0 - packetTokens).coerceAtLeast(0.0) / packetsPerSecond
-                    return (maxOf(byteWait, packetWait) * 1_000).toLong().coerceIn(1L, 50L)
-                }
-                byteTokens -= item.data.size
-                packetTokens -= 1.0
-                outbound.removeFirst()
-                runCatching { sink.send(item.data) }
-                packetsSent.incrementAndGet()
-                bytesSent.addAndGet(item.data.size.toLong())
-            }
-            return 20L
-        }
-        var lastCongestionCheck = 0L
-        var awaitingKeyframe = false
-        fun admit(unit: LiveMediaUnit): Boolean {
-            if (unit.track != LiveVideoTrack.VIDEO) return true
-            // While the link is far behind (and until a fresh keyframe once it drains) video is
-            // dropped at the source: queued deltas would only arrive stale. Audio keeps flowing.
-            if (controller.skipping || (awaitingKeyframe && !unit.keyframe)) {
-                congestionSkipped.incrementAndGet()
-                return false
-            }
-            if (unit.keyframe) awaitingKeyframe = false
-            return true
-        }
-        try {
-            enqueue(packetizer.start(), isControl = true)
-            var wait = 0L
-            while (senderRunning.get() || units.isNotEmpty()) {
-                val unit = units.poll(wait.coerceIn(1L, 20L), TimeUnit.MILLISECONDS)
-                val now = nowMs()
-                if (now - lastCongestionCheck >= 250L) {
-                    lastCongestionCheck = now
-                    val latestBudget = runCatching { sink.packetBudgetPerSecond() }
-                        .getOrDefault(packetBudget)
-                        .coerceAtLeast(4)
-                    if (latestBudget != packetBudget) {
-                        packetBudget = latestBudget
-                        bytesPerSecond = minOf(presetBytesPerSecond, packetBudget * VideoBurstPacket.MAX_PACKET_BYTES.toDouble())
-                        packetsPerSecond = packetBudget.toDouble()
-                        controller.updateWatermarks(
-                            highWater = (packetBudget * 6 / 10).coerceIn(6, 16),
-                            skipWater = (packetBudget * 3 / 2).coerceIn(18, 30)
-                        )
-                    }
-                    val linkBacklog = runCatching { sink.backlog() }.getOrDefault(0)
-                    val backlog = maxOf(linkBacklog, outbound.size)
-                    maxBacklog.accumulateAndGet(backlog, ::maxOf)
-                    val decision = controller.onBacklog(backlog, now)
-                    encoder?.setBitrate(decision.bitrate)
-                    effectiveFpsScale = decision.fpsScale
-                    packetizer.parityScale = decision.parityScale
-                    if (decision.parityScale <= 0.0) {
-                        shedParityIfCongested((packetBudget * 6 / 10).coerceIn(6, 16))
-                    }
-                    if (decision.skipVideo) awaitingKeyframe = true
-                    if (decision.requestKeyframe) encoder?.requestKeyframe()
-                }
-                if (unit != null && unit.data.isNotEmpty() && admit(unit)) enqueue(packetizer.add(unit, now))
-                enqueue(packetizer.tick(nowMs()))
-                wait = drainPaced(finalDrain = false)
-            }
-            val duration = endPacketDuration
-            if (duration != null && !canceledStream) {
-                val tail = packetizer.finish(duration, nowMs())
-                // Last 3 packets are END copies; keep them marked as control so they are never dropped.
-                val endStart = (tail.size - 3).coerceAtLeast(0)
-                if (endStart > 0) enqueue(tail.subList(0, endStart), isControl = false)
-                enqueue(tail.subList(endStart, tail.size), isControl = true)
-            } else {
-                packetizer.cancel()?.let { enqueue(listOf(it), isControl = true) }
-            }
-            val deadline = System.nanoTime() + SENDER_DRAIN_TIMEOUT_MS * 1_000_000L
-            while (outbound.isNotEmpty() && System.nanoTime() < deadline) {
-                Thread.sleep(drainPaced(finalDrain = true).coerceAtMost(20L))
-            }
-        } catch (error: InterruptedException) {
-            Thread.currentThread().interrupt()
-        } catch (error: Exception) {
-            Log.w(TAG, "Live video sender stopped: ${error.message}")
-        }
+    private fun releaseTransport() {
+        LiveVideoSenders.unregister(this)
+        boost?.let(LiveMediaLinkBoost::release)
+        boost = null
     }
 
     private fun releaseCodecs() {
@@ -533,5 +489,7 @@ class LiveVideoCapture(
         encoder = null
         aac?.release()
         aac = null
+        opus?.release()
+        opus = null
     }
 }

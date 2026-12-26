@@ -3,16 +3,15 @@ package com.bitchat.android.features.video
 import android.graphics.Bitmap
 import android.media.MediaFormat
 import android.view.Surface
-import com.bitchat.android.features.voice.PttAudioPlayer
 import com.bitchat.android.mesh.LiveMediaLinkBoost
 import com.bitchat.android.model.BitchatMessage
-import kotlinx.coroutines.flow.MutableStateFlow
 import java.io.File
 import java.nio.ByteBuffer
+import kotlinx.coroutines.flow.MutableStateFlow
 
 /**
  * One stream that is being received: assembles, decodes, plays and records it. Guarded by the lock
- * of [LiveVideoManager], except for its audio and surfaces, which have their own.
+ * of [LiveVideoManager], except for its sound and surfaces, which have their own.
  */
 internal class LiveVideoStream(
     val key: VideoStreamKey,
@@ -21,20 +20,26 @@ internal class LiveVideoStream(
     var file: File,
     val startedAtMs: Long,
     /** Recordings of earlier sessions of this stream, joined in on finalize. */
-    val earlierSegments: List<RecordedSegment> = emptyList()
+    val earlierSegments: List<RecordedSegment> = emptyList(),
+    private val trace: LiveVideoPlayoutTrace? = null
 ) {
     var reconnecting = false
-    private var linkBoostHeld = false
+    private var linkBoost: LiveMediaLinkBoost.Hold? = null
     private var firstVideoPtsUs: Long? = null
     val assembler = VideoStreamAssembler()
     val wireSequences = WireSequenceWindow()
+    private val feedback = LiveVideoFeedbackReporter(key)
+    /** Latest stream time released; the stream is done playing once its turn has passed. */
+    private var lastReleasedPtsMs = 0L
+    /** Set once the stream ended: when what is still waiting for its turn has played. */
+    var finishAtMonoMs: Long? = null
+        private set
     @Volatile var config: LiveVideoConfig? = null
         private set
     @Volatile var decoder: LiveVideoDecoder? = null
         private set
-    private val audioLock = Any()
-    private var audio: PttAudioPlayer? = null
-    private var writer: AsyncMp4Writer? = null
+    @Volatile private var writer: AsyncMp4Writer? = null
+    private val sound = LiveVideoSound(assembler.clock, ::monoMs, trace, config = { config }, writer = { writer })
     private val surfaceLock = Any()
     /** Stack of attached UI Surfaces (e.g. inline chat bubble underneath full-screen dialog). */
     private val surfaces = ArrayList<Surface>()
@@ -54,6 +59,28 @@ internal class LiveVideoStream(
     private var frameIndex = 0
     private var waitingForKeyframe = true
     private var decoderStale = false
+
+    /** Notes a packet the sender stamped [sentAtMs]; [monoMs] is now on the monotonic clock. */
+    fun onPacket(packet: VideoBurstPacket, nowMs: Long, monoMs: Long, sentAtMs: Long) {
+        trace?.let { it.add(it.packets, packet.sequence.toLong(), System.nanoTime(), nowMs, sentAtMs) }
+        feedback.onPacket(packet.streamID, sentAtMs, monoMs)
+    }
+
+    fun reportIfDue(monoMs: Long) {
+        if (reconnecting || finishAtMonoMs != null) return
+        feedback.reportIfDue(monoMs, assembler.needsKeyframe, wireSequences.highest)
+    }
+
+    /**
+     * The stream is complete, but what was released last may not be due yet. Returns whether there
+     * is something to wait for, and then sets [finishAtMonoMs].
+     */
+    fun waitForPlayout(monoMs: Long): Boolean {
+        val due = assembler.clock.dueMs(lastReleasedPtsMs)
+        if (due == null || due <= monoMs) return false
+        finishAtMonoMs = minOf(due, monoMs + MAX_PLAYOUT_TAIL_MS)
+        return true
+    }
 
     /** Counts [size] more received bytes. Returns false once the stream is over its quota. */
     fun receive(size: Int, nowMs: Long): Boolean {
@@ -106,7 +133,12 @@ internal class LiveVideoStream(
             val created = LiveVideoDecoder(
                 onFrame = ::onDecodedFrame,
                 onLumaSample = { luma -> meanLuma = luma },
-                needsBitmap = { frames.subscriptionCount.value > 0 }
+                needsBitmap = { frames.subscriptionCount.value > 0 },
+                dueAtMs = assembler.clock::dueMs,
+                nowMs = ::monoMs,
+                onPresented = trace?.let { trace ->
+                    { ptsMs, handedOnNs, dueNs -> trace.add(trace.videoFrames, ptsMs, handedOnNs, dueNs) }
+                }
             ).also {
                 it.configure(config)
             }
@@ -131,21 +163,27 @@ internal class LiveVideoStream(
 
     /** Appends the picture to the recording, which starts at the first keyframe. */
     fun record(unit: LiveVideoOutput.Video, config: LiveVideoConfig) {
+        trace?.let { it.add(it.videoUnits, unit.ptsMs, System.nanoTime()) }
+        lastReleasedPtsMs = maxOf(lastReleasedPtsMs, unit.ptsMs)
+        val codec = config.videoCodec
         if (unit.keyframe && writer == null) {
-            val csd = H264NalUnits.parameterSets(unit.data)
+            val csd = LiveVideoBitstream.parameterSets(codec, unit.data)
             if (csd != null) {
                 writer = AsyncMp4Writer(file, config.hasAudio).also { writer ->
                     writer.setVideoFormat(
-                        MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC, config.width, config.height).apply {
-                            setByteBuffer("csd-0", ByteBuffer.wrap(csd.first))
-                            setByteBuffer("csd-1", ByteBuffer.wrap(csd.second))
+                        MediaFormat.createVideoFormat(LiveVideoBitstream.mime(codec), config.width, config.height).apply {
+                            csd.forEachIndexed { index, bytes -> setByteBuffer("csd-$index", ByteBuffer.wrap(bytes)) }
                         }
                     )
                 }
             }
         }
         if (writer != null && firstVideoPtsUs == null) firstVideoPtsUs = unit.ptsMs * 1_000L
-        writer?.writeVideo(H264NalUnits.withoutParameterSets(unit.data), unit.ptsMs * 1_000L, unit.keyframe)
+        writer?.writeVideo(
+            LiveVideoBitstream.withoutParameterSets(codec, unit.data),
+            unit.ptsMs * 1_000L,
+            unit.keyframe
+        )
         if (unit.keyframe) waitingForKeyframe = false
     }
 
@@ -163,38 +201,23 @@ internal class LiveVideoStream(
     }
 
     fun playAndRecord(unit: LiveVideoOutput.Audio) {
-        writer?.writeAudio(unit.data, unit.ptsMs * 1_000L)
-        synchronized(audioLock) { audio?.enqueue(listOf(unit.data)) }
+        trace?.let { it.add(it.audioUnits, unit.ptsMs, System.nanoTime()) }
+        lastReleasedPtsMs = maxOf(lastReleasedPtsMs, unit.ptsMs)
+        sound.submit(unit)
     }
 
-    /** Turns the sound on or off. [mayBeHeard] is asked under the lock, so the latest answer wins. */
-    fun updateAudio(mayBeHeard: () -> Boolean) {
-        synchronized(audioLock) {
-            val wanted = config?.hasAudio == true && mayBeHeard()
-            if (wanted && audio == null) {
-                audio = PttAudioPlayer()
-            } else if (!wanted && audio != null) {
-                audio?.stop()
-                audio = null
-            }
-        }
-    }
+    /** See [LiveVideoSound.update]. */
+    fun updateAudio(mayBeHeard: () -> Boolean) = sound.update(mayBeHeard)
 
     /** Shows and plays out what is buffered. */
     fun finishPlayback() {
         decoder?.finishAndJoin(600L)
-        synchronized(audioLock) {
-            audio?.finishAfterDrain()
-            audio = null
-        }
+        sound.close(playOut = true)
     }
 
     fun stopPlayback() {
         decoder?.stop()
-        synchronized(audioLock) {
-            audio?.stop()
-            audio = null
-        }
+        sound.close(playOut = false)
     }
 
     /** Closes the recording. Returns it, or null if there is no picture in it. */
@@ -204,17 +227,16 @@ internal class LiveVideoStream(
     }
 
     fun acquireLinkBoost() {
-        if (!linkBoostHeld) {
-            linkBoostHeld = true
-            LiveMediaLinkBoost.acquire()
+        if (linkBoost == null) {
+            // Only the link the stream arrives on needs to be fast; when the streamer is not a
+            // direct neighbor the transport speeds up every link instead.
+            linkBoost = LiveMediaLinkBoost.acquire(key.peerID)
         }
     }
 
     fun releaseLinkBoost() {
-        if (linkBoostHeld) {
-            linkBoostHeld = false
-            LiveMediaLinkBoost.release()
-        }
+        linkBoost?.let(LiveMediaLinkBoost::release)
+        linkBoost = null
     }
 
     fun info(nowMs: Long): LiveVideoStreamInfo {
@@ -230,16 +252,21 @@ internal class LiveVideoStream(
             startedAtMs = startedAtMs,
             receivedKbps = receivedBytes * 8.0 / elapsed,
             loss = stats.recentLoss,
-            waitingForKeyframe = waitingForKeyframe,
+            waitingForKeyframe = waitingForKeyframe || stats.needsKeyframe,
             frozen = lastFrameMs != 0L && nowMs - lastFrameMs > FROZEN_AFTER_MS,
             reconnecting = reconnecting
         )
     }
 
-    private companion object {
-        const val MAX_STREAM_BYTES = 24L * 1_024 * 1_024
-        const val INBOUND_BYTES_PER_SECOND = 96_000
-        const val INBOUND_ALLOWANCE_SECONDS = 3.0
-        const val FROZEN_AFTER_MS = 1_500L
+    companion object {
+        private const val MAX_STREAM_BYTES = 24L * 1_024 * 1_024
+        private const val INBOUND_BYTES_PER_SECOND = 96_000
+        private const val INBOUND_ALLOWANCE_SECONDS = 3.0
+        private const val FROZEN_AFTER_MS = 1_500L
+        /** After END, the pictures and sound still waiting for their turn are played first. */
+        private const val MAX_PLAYOUT_TAIL_MS = 2_500L
+
+        /** The clock that arrivals and playout are timed by. */
+        fun monoMs(): Long = System.nanoTime() / 1_000_000L
     }
 }

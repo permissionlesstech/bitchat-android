@@ -44,6 +44,11 @@ interface MeshService : MeshPeers {
     fun sendVoiceFrame(recipientPeerID: String?, payload: ByteArray)
     /** Ephemeral live video packet; best-effort, never retransmitted. */
     fun sendVideoFrame(recipientPeerID: String?, payload: ByteArray) {}
+    /**
+     * A viewer's report about a live video stream, sent to the peer that streams it: inside the
+     * Noise session for a private stream, as a signed packet addressed to the streamer otherwise.
+     */
+    fun sendVideoFeedback(streamerPeerID: String, isPrivate: Boolean, payload: ByteArray) {}
     /** Packets waiting in the busiest outbound link queue; live senders treat growth as congestion. */
     fun liveSendBacklog(): Int = 0
     /** Route-aware outbound backlog for [recipientPeerID] (null: public mesh). */

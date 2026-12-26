@@ -443,7 +443,13 @@ class BluetoothMeshService(private val context: Context) : TransportBridgeServic
     fun sendVideoFrame(recipientPeerID: String?, payload: ByteArray) =
         meshCore.sendVideoFrame(recipientPeerID, payload)
 
+    fun sendVideoFeedback(streamerPeerID: String, isPrivate: Boolean, payload: ByteArray) =
+        meshCore.sendVideoFeedback(streamerPeerID, isPrivate, payload)
+
     fun liveSendBacklog(): Int = connectionManager.deepestLinkBacklog() + meshCore.liveSendBacklog()
+
+    /** Diagnostics: completed BLE sends, their bytes, and live sends dropped as stale. */
+    fun bleSendCounters(): LongArray = connectionManager.sendCounters()
 
     fun liveSendPacketBudget(recipientPeerID: String?): Int =
         connectionManager.bleLivePacketBudget(isBroadcast = recipientPeerID == null)

@@ -4,6 +4,7 @@ import android.content.Context
 import android.util.Log
 import com.bitchat.android.favorites.FavoriteControlMessage
 import com.bitchat.android.mesh.bluetooth.PowerManager
+import com.bitchat.android.mesh.incoming.LiveVideoIngress
 import com.bitchat.android.mesh.peer.mergeTransportPeerInfo
 import com.bitchat.android.model.BitchatFilePacket
 import com.bitchat.android.model.BitchatMessage
@@ -34,13 +35,21 @@ class UnifiedMeshService(
 ) : MeshService, BluetoothMeshDelegate {
 
     companion object {
-        private const val WIFI_LIVE_PACKET_BUDGET = 300
         private const val TAG = "UnifiedMeshService"
     }
 
     private val serviceScope = CoroutineScope(Dispatchers.Default + SupervisorJob())
     private val powerManager = PowerManager.getInstance(context.applicationContext)
     private var announcementJob: Job? = null
+    private val transports = MeshTransports(bluetooth, ::wifiService)
+    private val liveMedia = LiveMediaTransport(transports)
+
+    init {
+        // Viewers answer the streamer over whichever transport this service would stream on.
+        LiveVideoIngress.feedback = { streamerPeerID, isPrivate, payload ->
+            sendVideoFeedback(streamerPeerID, isPrivate, payload)
+        }
+    }
 
     override val myPeerID: String
         get() = bluetooth.myPeerID
@@ -217,81 +226,20 @@ class UnifiedMeshService(
         }
     }
 
-    override fun sendVoiceFrame(recipientPeerID: String?, payload: ByteArray) {
-        if (recipientPeerID == null) {
-            when {
-                isBleEnabled() -> bluetooth.sendVoiceFrame(null, payload)
-                else -> wifiService()?.sendVoiceFrame(null, payload)
-            }
-            return
-        }
-        when {
-            isBleReady(recipientPeerID) -> bluetooth.sendVoiceFrame(recipientPeerID, payload)
-            isWifiReady(recipientPeerID) -> wifiService()?.sendVoiceFrame(recipientPeerID, payload)
-            isBleConnected(recipientPeerID) || (isBleEnabled() && !isWifiConnected(recipientPeerID)) ->
-                bluetooth.sendVoiceFrame(recipientPeerID, payload)
-            else -> wifiService()?.sendVoiceFrame(recipientPeerID, payload)
-        }
-    }
+    override fun sendVoiceFrame(recipientPeerID: String?, payload: ByteArray) =
+        liveMedia.sendVoiceFrame(recipientPeerID, payload)
 
     override fun liveSendBacklog(): Int = liveSendBacklog(null)
 
-    override fun liveSendBacklog(recipientPeerID: String?): Int {
-        return if (shouldUseWifiForLiveVideo(recipientPeerID)) {
-            wifiService()?.liveSendBacklog(recipientPeerID) ?: 0
-        } else if (isBleEnabled()) {
-            bluetooth.liveSendBacklog()
-        } else {
-            wifiService()?.liveSendBacklog(recipientPeerID) ?: 0
-        }
-    }
+    override fun liveSendBacklog(recipientPeerID: String?): Int = liveMedia.sendBacklog(recipientPeerID)
 
-    override fun liveSendPacketBudget(recipientPeerID: String?): Int {
-        // Mirrors sendVideoFrame's route choice: prefer Wi-Fi Aware when ready (an order of magnitude more room).
-        return if (shouldUseWifiForLiveVideo(recipientPeerID)) {
-            WIFI_LIVE_PACKET_BUDGET
-        } else if (isBleEnabled()) {
-            bluetooth.liveSendPacketBudget(recipientPeerID)
-        } else {
-            WIFI_LIVE_PACKET_BUDGET
-        }
-    }
+    override fun liveSendPacketBudget(recipientPeerID: String?): Int = liveMedia.sendPacketBudget(recipientPeerID)
 
-    override fun sendVideoFrame(recipientPeerID: String?, payload: ByteArray) {
-        if (recipientPeerID == null) {
-            when {
-                shouldUseWifiForLiveVideo(null) -> wifiService()?.sendVideoFrame(null, payload)
-                isBleEnabled() -> bluetooth.sendVideoFrame(null, payload)
-                else -> wifiService()?.sendVideoFrame(null, payload)
-            }
-            return
-        }
-        when {
-            isWifiReady(recipientPeerID) -> wifiService()?.sendVideoFrame(recipientPeerID, payload)
-            isBleReady(recipientPeerID) -> bluetooth.sendVideoFrame(recipientPeerID, payload)
-            isWifiConnected(recipientPeerID) -> wifiService()?.sendVideoFrame(recipientPeerID, payload)
-            isBleConnected(recipientPeerID) || isBleEnabled() ->
-                bluetooth.sendVideoFrame(recipientPeerID, payload)
-            else -> wifiService()?.sendVideoFrame(recipientPeerID, payload)
-        }
-    }
+    override fun sendVideoFrame(recipientPeerID: String?, payload: ByteArray) =
+        liveMedia.sendVideoFrame(recipientPeerID, payload)
 
-    private fun shouldUseWifiForLiveVideo(recipientPeerID: String?): Boolean {
-        return if (recipientPeerID == null) {
-            hasWifiConnectedPeers() || !isBleEnabled()
-        } else {
-            isWifiReady(recipientPeerID) || (!isBleReady(recipientPeerID) && isWifiConnected(recipientPeerID))
-        }
-    }
-
-    private fun hasWifiConnectedPeers(): Boolean {
-        return try {
-            val wifi = wifiService() ?: return false
-            wifi.getActivePeerCount() > 0
-        } catch (_: Exception) {
-            false
-        }
-    }
+    override fun sendVideoFeedback(streamerPeerID: String, isPrivate: Boolean, payload: ByteArray) =
+        liveMedia.sendVideoFeedback(streamerPeerID, isPrivate, payload)
 
     override fun prepareFilePrivate(
         recipientPeerID: String,
@@ -398,7 +346,7 @@ class UnifiedMeshService(
         val ble = try { bluetooth.getPeerInfo(peerID) } catch (_: Exception) { null }
         val wifi = try { wifiService()?.getPeerInfo(peerID) } catch (_: Exception) { null }
         val (primary, secondary) = when {
-            ble?.isConnected == true && hasEstablishedSessionOnBluetooth(peerID) -> ble to wifi
+            ble?.isConnected == true && transports.hasEstablishedSessionOnBluetooth(peerID) -> ble to wifi
             wifi?.isConnected == true && wifiService()?.hasEstablishedSession(peerID) == true -> wifi to ble
             ble?.isConnected == true -> ble to wifi
             wifi?.isConnected == true -> wifi to ble
@@ -564,36 +512,13 @@ class UnifiedMeshService(
         }
     }
 
-    private fun isBleEnabled(): Boolean {
-        return try {
-            com.bitchat.android.diagnostics.DebugSettingsManager.getInstance().bleEnabled.value
-        } catch (_: Exception) {
-            try { com.bitchat.android.diagnostics.DebugPreferenceManager.getBleEnabled(true) } catch (_: Exception) { true }
-        }
-    }
+    private fun isBleEnabled(): Boolean = transports.isBleEnabled()
 
-    private fun isBleConnected(peerID: String): Boolean {
-        return try { bluetooth.getPeerInfo(peerID)?.isConnected == true } catch (_: Exception) { false }
-    }
+    private fun isBleConnected(peerID: String): Boolean = transports.isBleConnected(peerID)
 
-    private fun isWifiConnected(peerID: String): Boolean {
-        return try { wifiService()?.getPeerInfo(peerID)?.isConnected == true } catch (_: Exception) { false }
-    }
+    private fun isWifiConnected(peerID: String): Boolean = transports.isWifiConnected(peerID)
 
-    private fun isBleReady(peerID: String): Boolean {
-        return isBleConnected(peerID) && hasEstablishedSessionOnBluetooth(peerID)
-    }
+    private fun isBleReady(peerID: String): Boolean = transports.isBleReady(peerID)
 
-    private fun isWifiReady(peerID: String): Boolean {
-        return try {
-            val wifi = wifiService()
-            wifi?.getPeerInfo(peerID)?.isConnected == true && wifi.hasEstablishedSession(peerID)
-        } catch (_: Exception) {
-            false
-        }
-    }
-
-    private fun hasEstablishedSessionOnBluetooth(peerID: String): Boolean {
-        return try { bluetooth.hasEstablishedSession(peerID) } catch (_: Exception) { false }
-    }
+    private fun isWifiReady(peerID: String): Boolean = transports.isWifiReady(peerID)
 }

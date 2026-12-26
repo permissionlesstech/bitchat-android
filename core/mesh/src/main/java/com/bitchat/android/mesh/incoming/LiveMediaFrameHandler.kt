@@ -1,11 +1,13 @@
 package com.bitchat.android.mesh.incoming
 
 import android.content.Context
+import com.bitchat.android.features.video.VideoBurstPacket
 import com.bitchat.android.features.voice.LiveVoiceManager
 import com.bitchat.android.features.voice.LiveVoiceScope
 import com.bitchat.android.features.voice.VoiceBurstPacket
 import com.bitchat.android.mesh.MeshGroupTraffic
 import com.bitchat.android.model.RoutedPacket
+import com.bitchat.android.util.toHexString
 
 /** Checks live voice and video frames and passes them to the players. */
 internal class LiveMediaFrameHandler(
@@ -68,15 +70,22 @@ internal class LiveMediaFrameHandler(
         val peerID = routed.peerID ?: return false
         if (peerID == myPeerID) return true
         val recipient = packet.recipientID
-        if (recipient != null && !recipient.contentEquals(delegate?.getBroadcastRecipient())) return false
+        val isBroadcast = recipient == null || recipient.contentEquals(delegate?.getBroadcastRecipient())
+        // Media goes to everyone; a viewer's report goes to the streamer and nobody else.
+        val isFeedback = VideoBurstPacket.isFeedback(packet.payload)
+        if (isBroadcast == isFeedback) return false
         if (packet.timestamp > Long.MAX_VALUE.toULong()) return false
         val ageMs = System.currentTimeMillis() - packet.timestamp.toLong()
         if (ageMs !in -30_000L..30_000L) return false
         val peerInfo = delegate?.getPeerInfo(peerID)
         if (peerInfo == null || !peerInfo.isVerifiedNickname) return false
+        if (isFeedback && recipient?.toHexString() != myPeerID) {
+            // Someone else's report passing through: relay it if it is well formed, never read it.
+            return VideoBurstPacket.decode(packet.payload) != null
+        }
         val sink = LiveVideoIngress.sink
             // No local player: relay only structurally valid packets.
-            ?: return com.bitchat.android.features.video.VideoBurstPacket.decode(packet.payload) != null
+            ?: return VideoBurstPacket.decode(packet.payload) != null
         return sink.handleFrame(
             peerID = peerID,
             nickname = delegate?.getPeerNickname(peerID) ?: peerID,
