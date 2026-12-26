@@ -118,7 +118,7 @@ class MeshPolicyTest : MeshCoreTestRig() {
     }
 
     @Test
-    fun `private media of a mesh that is not running is never prepared for sending`() = withCore { core ->
+    fun `private media without a session asks for a handshake and sends nothing`() = withCore { core ->
         val file = BitchatFilePacket("photo.jpg", 1, "image/jpeg", byteArrayOf(1))
         val prepared = core.prepareFilePrivate(PEER, file, "transfer", allowLegacyFallback = false)
         assertSame(PrivateMediaPreparation.NeedsHandshake, prepared)
