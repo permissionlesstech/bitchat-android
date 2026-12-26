@@ -83,7 +83,7 @@ object WearTestHookDriver {
             )
             "ui_demo_peers" -> WearUiDemoSeeder.refreshPeers(context)
             "ui_demo_clear_peers" -> WearUiDemoSeeder.clearPeers()
-            else -> err(cmd, "unknown command: $cmd")
+            else -> CrewTestHook.execute(context, cmd, intent) ?: err(cmd, "unknown command: $cmd")
         }
         return result.put("cmd", cmd)
     }
