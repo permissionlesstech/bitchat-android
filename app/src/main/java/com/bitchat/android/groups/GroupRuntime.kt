@@ -13,6 +13,7 @@ import com.bitchat.android.nostr.NostrRelayManager
 import com.bitchat.android.service.MeshForegroundService
 import com.bitchat.android.service.notifications.NotificationManager
 import com.bitchat.android.services.ContactIdentityResolver
+import com.bitchat.android.util.hexEncodedString
 import java.util.UUID
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.awaitCancellation
@@ -41,19 +42,37 @@ class GroupRuntime private constructor(context: Context) :
             override val isHelping get() = !isSuspended && crewHelp.isOn.value
             override val isConnected get() = environment.isNostrConnected
             override suspend fun position() = positionForReport()
-            override fun publish(event: NostrEvent, onResult: (Boolean) -> Unit) = relays.sendEventConfirmed(
-                event,
-                queueConnectingInboxes = false,
-                deliveryGuard = { isHelping }
-            ) { isAccepted -> post { onResult(isAccepted) } }
+            override fun publish(event: NostrEvent, onResult: (Boolean) -> Unit) =
+                publishReport(event, { isHelping }, onResult)
         }
     )
+
+    /** Our own beacons, for crew members who are neither near nor online right now. */
+    private val ownReports = CrewReportOutbox(
+        SealedFileVault.open(context, "own_reports").single(),
+        object : CrewReportOutbox.Relays {
+            override val isAllowed get() = !isSuspended
+            override val isConnected get() = environment.isNostrConnected
+            override fun publish(event: NostrEvent, onResult: (Boolean) -> Unit) =
+                publishReport(event, { isAllowed }, onResult)
+        }
+    )
+
+    private fun publishReport(event: NostrEvent, isAllowed: () -> Boolean, onResult: (Boolean) -> Unit) =
+        relays.sendEventConfirmed(
+            event,
+            queueConnectingInboxes = false,
+            deliveryGuard = isAllowed
+        ) { isAccepted -> post { onResult(isAccepted) } }
 
     /** Opens reports away from the thread of the group state, one at a time. */
     private val reportReader = Dispatchers.Default.limitedParallelism(1)
 
     override fun onStarted() {
-        scope.launch { crewFindHelper.load() }
+        scope.launch {
+            crewFindHelper.load()
+            ownReports.load()
+        }
         watchRelays()
         runCatching { FavoritesPersistenceService.shared.addListener(favoritesListener) }
     }
@@ -85,7 +104,18 @@ class GroupRuntime private constructor(context: Context) :
         scope.launch { crewFindHelper.onBeacon(beacon) }
     }
 
-    override fun onWipe(): Boolean = crewFindHelper.wipe()
+    override fun reportOwnBeacon(beacon: ByteArray) {
+        val recipientHex = CrewFindBeacon.publicKey(beacon)?.hexEncodedString() ?: return
+        val nowMs = System.currentTimeMillis()
+        // Where we are is in the beacon itself, signed and sealed for the crew.
+        val report = CrewFindReport(nowMs, position = null, hops = 0, beacon)
+        CrewFindEvents.seal(report, recipientHex, nowMs)?.let(ownReports::add)
+    }
+
+    override fun onWipe(): Boolean {
+        val isHelperWiped = crewFindHelper.wipe()
+        return ownReports.wipe() && isHelperWiped
+    }
 
     /**
      * Asks the relays for reports about the members of a crew, until cancelled. Only while someone
@@ -208,6 +238,7 @@ class GroupRuntime private constructor(context: Context) :
                     if (isConnected) {
                         coordinator.flush()
                         crewFindHelper.flush()
+                        ownReports.flush()
                     } else {
                         coordinator.onRelaysDisconnected()
                     }

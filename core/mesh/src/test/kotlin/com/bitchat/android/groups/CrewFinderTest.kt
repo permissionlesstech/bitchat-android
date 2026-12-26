@@ -4,7 +4,6 @@ import com.bitchat.android.mesh.HeardCrewBeacon
 import com.bitchat.android.util.hexEncodedString
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
@@ -36,9 +35,9 @@ class CrewFinderTest {
         val groupVault = MemoryVault().also { it.bytes = groups.bytes }
         val store = GroupStore(groupVault, clock).also { it.load() }
         val radar = CrewRadarStore(test.backgroundScope, clock)
-        val health = MutableStateFlow(CrewShareHealth.IDLE)
-        val finder = CrewFinder(test.backgroundScope, store, radar, health, seenVault, this, clock)
+        val finder = CrewFinder(test.backgroundScope, store, radar, seenVault, this, clock)
         val sent = mutableListOf<Pair<ByteArray, String>>()
+        val reported = mutableListOf<ByteArray>()
         val blocked = mutableSetOf<String>()
         var known: KnownPosition? = null
         /** What the next reading of the location finds. */
@@ -52,6 +51,9 @@ class CrewFinderTest {
         override fun batteryPercent(): Int? = 55
         override fun broadcast(beacon: ByteArray, senderID: ByteArray) {
             sent += beacon to senderID.hexEncodedString()
+        }
+        override fun report(beacon: ByteArray) {
+            reported += beacon
         }
         override fun knownPosition() = known
         override suspend fun refreshPosition(): Boolean {
@@ -171,26 +173,57 @@ class CrewFinderTest {
     }
 
     @Test
-    fun `a live share without a fix hands over to beacons that are soon forgotten`() = runTest {
-        val phone = Phone(this, ada)
-        val near = Phone(this, ben)
+    fun `the last place of a share that breaks off is found by members who were away`() = runTest {
+        val phone = Phone(this, ada).apply { known = KnownPosition(CrewFindPosition(700, 700, 9), 0) }
         phone.finder.start()
         phone.radar.startSharing(crewID, CrewShareDuration.ONE_HOUR)
-        phone.health.value = CrewShareHealth.LIVE
-        advanceTimeBy(1_000)
-        assertTrue(phone.sent.isEmpty())
+        advanceTimeBy(CrewFinder.REPORT_INTERVAL_MS + 1)
+        assertEquals("a beacon each minute", 6, phone.sent.size)
+        assertEquals("but a report only now and then", 2, phone.reported.size)
 
-        phone.health.value = CrewShareHealth.NO_FIX
+        // The phone dies. Ben opens the radar hours later.
+        phone.isSuspended = true
+        advanceTimeBy(5 * CrewFindKeys.HOUR_MS)
+        val ben = Phone(this, ben)
+        assertTrue(ben.getsReport(phone.reported.last(), null, START_MS + CrewFinder.REPORT_INTERVAL_MS))
+        assertEquals(700, ben.lastSeen(ada)!!.sighting!!.location.latitudeMicrodegrees)
+    }
+
+    @Test
+    fun `a share that is stopped or over is forgotten, near and far`() = runTest {
+        val phone = Phone(this, ada)
+        val near = Phone(this, ben)
+        val far = Phone(this, ben)
+        phone.finder.start()
+        phone.radar.startSharing(crewID, CrewShareDuration.ONE_HOUR)
         runCurrent()
         near.hears(phone.sent.single())
-        val seen = near.lastSeen(ada)!!
-        assertEquals(CrewFinder.SHARE_KEEP_MINUTES * 60_000L, seen.expiresAtMs - seen.heardAtMs)
+        far.getsReport(phone.reported.single(), null)
+        assertTrue(near.lastSeen(ada) != null && far.lastSeen(ada) != null)
 
+        advanceTimeBy(1_000)
         phone.radar.stopSharing(crewID)
-        advanceTimeBy(1)
+        runCurrent()
         near.hears(phone.sent.last())
+        far.getsReport(phone.reported.last(), null)
         assertEquals(2, phone.sent.size)
         assertNull(near.lastSeen(ada))
+        assertNull(far.lastSeen(ada))
+    }
+
+    @Test
+    fun `whoever may be found anyway is not forgotten after a share`() = runTest {
+        val phone = Phone(this, ada).apply { beFound(); finder.start() }
+        runCurrent()
+        assertTrue("others report it", phone.reported.isEmpty())
+        phone.radar.startSharing(crewID, CrewShareDuration.ONE_HOUR)
+        runCurrent()
+        phone.radar.stopSharing(crewID)
+        runCurrent()
+        val near = Phone(this, ben)
+        phone.sent.forEach { near.hears(it) }
+        assertTrue(near.lastSeen(ada) != null)
+        assertEquals(1, phone.reported.size)
     }
 
     @Test
@@ -215,7 +248,7 @@ class CrewFinderTest {
         val phone = Phone(this, ada).apply { beFound(); finder.start() }
         runCurrent()
         phone.finder.askToForget(crewID)
-        phone.finder.sendBeacons(mapOf(crewID to CrewFinder.SHARE_KEEP_MINUTES))
+        phone.finder.sendBeacons(setOf(crewID))
         assertEquals("a sender each", 3, phone.sent.map { it.second }.distinct().size)
     }
 
@@ -247,7 +280,7 @@ class CrewFinderTest {
 
         phone.clockSkewMs = 3 * 60_000
         phone.finder.askToForget(crewID)
-        phone.finder.sendBeacons(mapOf(crewID to 60))
+        phone.finder.sendBeacons(setOf(crewID))
         home.getsReport(phone.sent.last().first, null)
         assertNull(home.lastSeen(ada))
     }
@@ -324,18 +357,6 @@ class CrewFinderTest {
         val sent = phone.sent.size
         advanceTimeBy(5 * CrewFinder.BEACON_INTERVAL_MS)
         assertEquals(sent, phone.sent.size)
-    }
-
-    @Test
-    fun `being findable goes before a stuck share`() {
-        assertEquals(
-            mapOf("a" to CrewFindBeacon.MAX_KEEP_MINUTES, "b" to CrewFinder.SHARE_KEEP_MINUTES),
-            CrewFinder.beaconingCrews(setOf("a"), setOf("a", "b"), CrewShareHealth.NOT_SENT)
-        )
-        assertEquals(
-            setOf("a"),
-            CrewFinder.beaconingCrews(setOf("a"), setOf("a", "b"), CrewShareHealth.LIVE).keys
-        )
     }
 
     private companion object {

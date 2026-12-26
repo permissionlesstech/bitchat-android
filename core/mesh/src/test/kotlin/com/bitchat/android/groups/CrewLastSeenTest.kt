@@ -46,7 +46,7 @@ class CrewLastSeenTest {
     }
 
     @Test
-    fun `a live pin hides where they were seen until it expires`() {
+    fun `a live pin hides where they were seen, and is where they were seen once it expires`() {
         radar.recordSeen(crew, member, "ada", seen(500_000, sighting(20, 500_000, latitude = 5)))
         val location = CrewFindPosition(9, 0, 5).toLocation()
         radar.record(crew, member, "ada", live(location), nowMs)
@@ -55,8 +55,27 @@ class CrewLastSeenTest {
 
         nowMs += 60 * 60_000L
         radar.pruneExpired()
-        assertEquals(5, pin!!.place!!.latitudeMicrodegrees)
+        assertEquals(9, pin!!.place!!.latitudeMicrodegrees)
+        assertEquals("from when it was sent", 1_000_000L, pin!!.placeAtMs)
         assertTrue(pin!!.isPlaceLastSeen)
+    }
+
+    @Test
+    fun `the last pin goes with a share that was stopped, or without a beacon that allows to keep it`() {
+        val location = CrewFindPosition(9, 0, 5).toLocation()
+        radar.recordSeen(crew, member, "ada", seen(900_000, sighting(20, 900_000)))
+        radar.record(crew, member, "ada", live(location), nowMs)
+        radar.forgetSeen(crew, member, nowMs + 1_000)
+        // They want to be found again, which says nothing about where they were before.
+        radar.recordSeen(crew, member, "ada", seen(nowMs + 2_000))
+        val other = "bb".repeat(32)
+        radar.record(crew, other, "ben", live(location), nowMs)
+
+        nowMs += 60 * 60_000L
+        radar.pruneExpired()
+        assertTrue(pin!!.lastSeen != null)
+        assertNull(pin!!.place)
+        assertNull(radar.pins.value[crew]?.get(other))
     }
 
     @Test

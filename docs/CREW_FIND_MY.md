@@ -113,9 +113,9 @@ A device sends beacons for a crew in two cases:
 
 1. **The member lets that crew find them.** Off by default, kept until turned off. Every 60 seconds,
    `keep` = 1440.
-2. **The member shares their live location, but it does not get out**: there is no fix, the location is
-   off or not permitted, or nobody takes the pins. Every 60 seconds until it works again,
-   `keep` = 15.
+2. **The member shares their live location** with the crew, whether or not its pins get out. Every
+   60 seconds until the share ends, `keep` = 1440. If it breaks off, for example because the battery
+   dies, the crew still has the last place.
 
 Neither needs a location. If the device has one that is at most 15 minutes old, it goes into the
 beacon. When the location is switched off or no longer permitted, it forgets the position at once and
@@ -126,8 +126,14 @@ it is there.
 The first beacon with a position after one without gets a **new sender ID**. Otherwise a helper that
 just reported this device would skip it.
 
-When the first ends, or a share that had to use beacons does, the device sends one beacon with
-`keep` = 0 under a **new sender ID**, so that helpers do not take it for one they just reported. That
+While it shares, a device with internet of its own also **reports itself** at most every 5 minutes, and
+once more when it first has a position: it leaves the beacon with the relays as a
+[report](#reports) with `hops` = 0 and no position, since the beacon has its own. Members who are away
+find it there later. In the first case it does not, and leaves reporting to phones nearby.
+
+When the member turns the first off, or stops the share or its time is up, and the other case does not
+hold either, the device sends one beacon with `keep` = 0. It reports that one itself as well, once it
+has internet, so that it reaches members everywhere. This beacon goes out under a **new sender ID**, so that helpers do not take it for one they just reported. That
 ID is used only once: if the member wants to be found again, the next beacon has another new one.
 
 A watch does exactly the same. The current watch app cannot upload or look up reports, but it learns
@@ -238,6 +244,10 @@ does.
 What is learned is kept until `sentAt + keep`. `keep` = 0 removes everything about the member up to
 `sentAt`, and is itself remembered for a day, so that a late report does not bring it back.
 
+When the last live pin of a member expires, it counts as their own place, as long as a beacon of theirs
+still allows to keep one and they have not asked to be forgotten since that pin. Without beacons, as
+from apps that do not send any, a pin disappears for good.
+
 A live pin always comes first. Without one, the radar shows the last place as a hollow mark with its
 age, never as live. Android and Wear OS keep the last places in an encrypted file, so that they are
 still there after a restart. Leaving the crew or a panic wipe deletes them.
@@ -259,6 +269,8 @@ still there after a restart. Leaving the crew or a panic wipe deletes them.
   received the new key yet.
 - **Flooding:** anyone can send beacons that no crew can open. The rate limits bound what this costs,
   but someone near can use them up and so keep real beacons out while they stay.
+- **A share that broke off cannot be told from a dead phone.** An app that is closed by force or crashes
+  asks nobody to forget. Turning a share or "Let my crew find me" on and off again does.
 - **No stalking alert.** A device cannot tell that somebody else's beacons travel along with it. Only
   members of a crew can send valid beacons, for themselves, but nothing stops a member from hiding
   their own phone in somebody's bag. This should be solved before the feature is more than a prototype.

@@ -116,7 +116,7 @@ abstract class GroupEngine<E : MeshGroupEnvironment> protected constructor(
             batteryPercent = { CrewPinLocator.batteryPercent(context) },
             send = ::sendCrewLocation
         )
-        crewFinder = CrewFinder(scope, store, crewRadar, crewSharer.health, lastSeenVault, finderDevice())
+        crewFinder = CrewFinder(scope, store, crewRadar, lastSeenVault, finderDevice())
     }
 
     val groups: StateFlow<List<BitchatGroup>> get() = store.groups
@@ -263,6 +263,12 @@ abstract class GroupEngine<E : MeshGroupEnvironment> protected constructor(
     /** Called for every beacon, after those of our own crews were understood. */
     protected open fun onCrewBeaconHeard(beacon: HeardCrewBeacon) = Unit
 
+    /**
+     * Leaves one of our own beacons where the crew looks for reports, for members who are not near.
+     * Nothing where there is no internet of our own, as on the watch.
+     */
+    protected open fun reportOwnBeacon(beacon: ByteArray) = Unit
+
     /** Our position at most [CrewFindLocation.HELPER_MAX_AGE_MS] old, to say where a beacon was heard. */
     protected suspend fun positionForReport(): CrewFindPosition? {
         crewFindLocation.refresh(CrewFindLocation.HELPER_MAX_AGE_MS)
@@ -278,6 +284,7 @@ abstract class GroupEngine<E : MeshGroupEnvironment> protected constructor(
         override fun batteryPercent() = CrewPinLocator.batteryPercent(context)
         override fun broadcast(beacon: ByteArray, senderID: ByteArray) =
             environment.broadcastCrewBeacon(beacon, senderID)
+        override fun report(beacon: ByteArray) = reportOwnBeacon(beacon)
         override fun knownPosition() = crewFindLocation.known()
         override suspend fun refreshPosition() = crewFindLocation.refresh(CrewFindLocation.OWN_INTERVAL_MS)
     }

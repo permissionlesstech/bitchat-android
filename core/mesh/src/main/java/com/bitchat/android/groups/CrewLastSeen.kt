@@ -32,6 +32,12 @@ data class CrewLastSeen(
         return newest.copy(sighting = place)
     }
 
+    /** With the place of [pin], which was live until now, if that is the better one. */
+    internal fun withLastPin(pin: CrewTimed<CrewLocationBeacon>): CrewLastSeen {
+        val place = CrewSighting(pin.value, pin.sentAtMs, expiresAtMs, isOwn = true)
+        return copy(sighting = sighting?.betterOf(place) ?: place)
+    }
+
     internal val nextExpiryMs: Long get() = minOf(expiresAtMs, sighting?.expiresAtMs ?: Long.MAX_VALUE)
 }
 

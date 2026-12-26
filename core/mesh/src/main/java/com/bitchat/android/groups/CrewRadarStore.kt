@@ -26,7 +26,9 @@ data class CrewMemberPin(
     val checkIn: CrewTimed<CrewCheckInPayload>?,
     val updatedAtMs: Long,
     /** Where their beacons were heard last, while they do not share or after they were lost. */
-    val lastSeen: CrewLastSeen? = null
+    val lastSeen: CrewLastSeen? = null,
+    /** When they last asked to forget where they had been. A pin from before is not kept. */
+    val forgottenAtMs: Long = 0
 ) {
     val batteryPercent: Int?
         get() = location?.value?.batteryPercent
@@ -46,7 +48,10 @@ data class CrewMemberPin(
     fun pruned(nowMs: Long): CrewMemberPin? {
         val liveLocation = location?.takeIf { it.isLiveAt(nowMs) }
         val liveCheckIn = checkIn?.takeIf { it.isLiveAt(nowMs) }
-        val currentLastSeen = lastSeen?.pruned(nowMs)
+        val currentLastSeen = lastSeen?.pruned(nowMs)?.let { seen ->
+            // Their beacons allow to keep where they are, so the last pin of a share that broke off may stay.
+            location?.takeIf { liveLocation == null && it.sentAtMs > forgottenAtMs }?.let(seen::withLastPin) ?: seen
+        }
         return when {
             liveLocation == null && liveCheckIn == null && currentLastSeen == null -> null
             liveLocation === location && liveCheckIn === checkIn && currentLastSeen === lastSeen -> this
@@ -136,7 +141,8 @@ class CrewRadarStore(
                     location = updatedLocation ?: existing?.location,
                     checkIn = updatedCheckIn ?: existing?.checkIn,
                     updatedAtMs = if (isNewest) timestampMs else existing.updatedAtMs,
-                    lastSeen = existing?.lastSeen
+                    lastSeen = existing?.lastSeen,
+                    forgottenAtMs = forgotten.value[conversationID]?.get(fingerprint) ?: 0
                 )
                 all + (conversationID to group + (fingerprint to pin))
             }
@@ -160,7 +166,13 @@ class CrewRadarStore(
                     lastSeen = merged,
                     updatedAtMs = maxOf(existing.updatedAtMs, merged.heardAtMs)
                 ) ?: CrewMemberPin(
-                    fingerprint, nickname, location = null, checkIn = null, merged.heardAtMs, merged
+                    fingerprint,
+                    nickname,
+                    location = null,
+                    checkIn = null,
+                    merged.heardAtMs,
+                    merged,
+                    forgottenAtMs = forgotten.value[conversationID]?.get(fingerprint) ?: 0
                 )
                 all + (conversationID to group + (fingerprint to pin))
             }
@@ -175,9 +187,9 @@ class CrewRadarStore(
         _forgotten.value = forgotten.value + (conversationID to group + (fingerprint to atMs))
         _pins.update { all ->
             val members = all[conversationID] ?: return@update all
-            val pin = members[fingerprint]?.takeIf { it.lastSeen != null && it.lastSeen.heardAtMs <= atMs }
-                ?: return@update all
-            val left = pin.copy(lastSeen = null).pruned(clock())
+            val pin = members[fingerprint] ?: return@update all
+            val left = pin.copy(lastSeen = pin.lastSeen?.takeIf { it.heardAtMs > atMs }, forgottenAtMs = atMs)
+                .pruned(clock())
             val kept = if (left == null) members - fingerprint else members + (fingerprint to left)
             if (kept.isEmpty()) all - conversationID else all + (conversationID to kept)
         }

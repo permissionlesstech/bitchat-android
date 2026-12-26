@@ -3,20 +3,17 @@ package com.bitchat.android.groups
 import com.bitchat.android.mesh.HeardCrewBeacon
 import com.bitchat.android.nostr.NostrEvent
 import com.bitchat.android.util.hexEncodedString
-import com.google.gson.JsonArray
-import com.google.gson.JsonObject
-import com.google.gson.JsonParser
 
 /**
  * Tells the crews of people nearby where their beacons were heard, if the user agreed to help.
  *
  * Reports are sealed for that crew the moment they are made, so this phone cannot read its own
- * again. They wait here while there is no internet. Nothing says who sent them.
+ * again. They wait in a [CrewReportOutbox] while there is no internet. Nothing says who sent them.
  *
  * Runs on the thread that owns the group state.
  */
 internal class CrewFindHelper(
-    private val vault: GroupVault,
+    vault: GroupVault,
     private val dependencies: Dependencies,
     private val clock: () -> Long = System::currentTimeMillis
 ) {
@@ -30,28 +27,24 @@ internal class CrewFindHelper(
         fun publish(event: NostrEvent, onResult: (Boolean) -> Unit)
     }
 
-    private class Waiting(val event: NostrEvent, val madeAtMs: Long)
-
-    private val waiting = ArrayDeque<Waiting>()
-    private val sending = HashSet<String>()
+    private val outbox = CrewReportOutbox(
+        vault,
+        object : CrewReportOutbox.Relays {
+            override val isAllowed get() = dependencies.isHelping
+            override val isConnected get() = dependencies.isConnected
+            override fun publish(event: NostrEvent, onResult: (Boolean) -> Unit) =
+                dependencies.publish(event, onResult)
+        },
+        clock
+    )
 
     /** When each device was last reported, by sender ID, and how often each crew was. */
     private val lastReportMs = LinkedHashMap<String, Long>()
     private val crewReportsMs = LinkedHashMap<String, MutableList<Long>>()
 
-    val waitingCount: Int get() = waiting.size
+    val waitingCount: Int get() = outbox.size
 
-    fun load() {
-        val contents = vault.load() as? GroupVault.Contents.Data ?: return
-        runCatching {
-            JsonParser.parseString(String(contents.bytes, Charsets.UTF_8)).asJsonArray.forEach { element ->
-                val json = element.asJsonObject
-                NostrEvent.fromJsonString(json["event"].asString)
-                    ?.let { waiting += Waiting(it, json["at"].asLong) }
-            }
-        }
-        dropExpired()
-    }
+    fun load() = outbox.load()
 
     suspend fun onBeacon(heard: HeardCrewBeacon) {
         if (!dependencies.isHelping) return
@@ -62,42 +55,18 @@ internal class CrewFindHelper(
         if (!dependencies.isHelping) return
         val report = CrewFindReport(heard.heardAtMs, position, heard.hops, heard.payload)
         val event = CrewFindEvents.seal(report, recipientHex, clock()) ?: return
-        dropExpired()
-        while (waiting.size >= MAX_WAITING) waiting.removeFirst()
-        waiting += Waiting(event, clock())
-        flush()
-        save()
+        outbox.add(event)
     }
 
-    /** Sends what waits, if there is internet. */
-    fun flush() {
-        if (!dependencies.isHelping || !dependencies.isConnected) return
-        dropExpired()
-        waiting.filter { it.event.id !in sending }.take(MAX_SENDING - sending.size).forEach { report ->
-            sending += report.event.id
-            dependencies.publish(report.event) { isAccepted ->
-                sending -= report.event.id
-                if (isAccepted && waiting.remove(report)) {
-                    save()
-                    flush()
-                }
-            }
-        }
-    }
+    fun flush() = outbox.flush()
 
     /** Drops what was not sent yet, because the user no longer helps. */
-    fun stop() {
-        waiting.clear()
-        sending.clear()
-        save()
-    }
+    fun stop() = outbox.clear()
 
     fun wipe(): Boolean {
-        waiting.clear()
-        sending.clear()
         lastReportMs.clear()
         crewReportsMs.clear()
-        return vault.wipe()
+        return outbox.wipe()
     }
 
     /** One report per device every few minutes, and no more than a crew could need. */
@@ -114,29 +83,10 @@ internal class CrewFindHelper(
         return true
     }
 
-    private fun dropExpired() {
-        val nowMs = clock()
-        waiting.removeAll { nowMs - it.madeAtMs !in 0..MAX_WAITING_MS }
-    }
-
-    private fun save() {
-        val json = JsonArray()
-        waiting.forEach { report ->
-            json.add(JsonObject().apply {
-                addProperty("event", report.event.toJsonString())
-                addProperty("at", report.madeAtMs)
-            })
-        }
-        vault.save(json.toString().toByteArray())
-    }
-
     companion object {
         const val REPORT_INTERVAL_MS = 5 * 60_000L
         const val MAX_PER_CREW_AND_HOUR = 60
         const val MAX_PER_HOUR = 240
-        const val MAX_WAITING = 200
-        private const val MAX_SENDING = 4
         private const val HOUR_MS = 60 * 60_000L
-        private const val MAX_WAITING_MS = 24 * HOUR_MS
     }
 }

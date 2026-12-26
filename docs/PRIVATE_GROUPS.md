@@ -190,7 +190,8 @@ still shown.
   seconds and sends a pin every 10 seconds, with a fix at most 30 seconds old. The
   first pin goes out as soon as there is a fix, waiting up to 30 seconds. Each pin
   lives 2 minutes, never longer than the share, but at least the 60 seconds receivers
-  accept, so it disappears soon after sharing ends. Sharing runs in the group runtime
+  accept, so it disappears soon after sharing ends. If a share breaks off instead, the last
+  place stays for a day, see [Finding crew members](CREW_FIND_MY.md). Sharing runs in the group runtime
   rather than the screen, so it goes on with the radar closed. With the app closed it
   relies on the foreground service, which holds the location service type only while a
   share runs or finding is on (Android 11 and older also need it to scan). The service runs for a share

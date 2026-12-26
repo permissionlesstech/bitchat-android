@@ -7,7 +7,6 @@ import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
@@ -24,6 +23,9 @@ interface CrewFinderDevice {
     fun batteryPercent(): Int?
     fun broadcast(beacon: ByteArray, senderID: ByteArray)
 
+    /** Leaves [beacon] with the relays, where the crew looks for reports. */
+    fun report(beacon: ByteArray)
+
     /** Our last fix and its age, without reading the location for it. */
     fun knownPosition(): KnownPosition?
 
@@ -36,8 +38,8 @@ class KnownPosition(val position: CrewFindPosition, val ageMs: Long)
 /**
  * Finds members who are away, as described in `docs/CREW_FIND_MY.md`.
  *
- * Sends our beacons for every crew that may find us, needing neither a location nor a connection of
- * our own, and understands those of others: heard here, or reported by someone else's phone. What
+ * Sends our beacons for every crew that may find us or that we share our live location with, needing
+ * neither a location nor a connection of our own, and understands those of others: heard here, or reported by someone else's phone. What
  * they tell us goes to [radar], and to a sealed file so that it is still there after a restart.
  *
  * Runs on [scope], whose thread owns the group state.
@@ -46,7 +48,6 @@ class CrewFinder internal constructor(
     private val scope: CoroutineScope,
     private val store: GroupStore,
     private val radar: CrewRadarStore,
-    private val shareHealth: StateFlow<CrewShareHealth>,
     private val vault: GroupVault,
     private val device: CrewFinderDevice,
     private val clock: () -> Long = System::currentTimeMillis
@@ -59,8 +60,13 @@ class CrewFinder internal constructor(
     /** One random sender ID per crew and hour, so that a phone nearby can tell beacons apart. */
     private val senders = HashMap<String, Sender>()
 
-    /** Crews that got beacons only because our live share was stuck. */
+    /** Crews that got beacons because we share with them, to be told when that ends. */
     private val sharesTold = HashSet<String>()
+
+    private class Reported(val atMs: Long, val hasPosition: Boolean)
+
+    /** When we last reported ourselves, by conversation ID. */
+    private val reported = HashMap<String, Reported>()
     private var saved = CrewLastSeenSnapshot()
 
     /** Starts once the groups are loaded. */
@@ -68,10 +74,11 @@ class CrewFinder internal constructor(
     fun start() {
         restore()
         scope.launch {
-            combine(store.findableGroupIDs, radar.sharing, shareHealth) { findable, sharing, health ->
-                beaconingCrews(findable, sharing.keys, health) to sharing.keys
-            }.distinctUntilChanged().collectLatest { (crews, _) ->
-                forgetEndedShares(crews)
+            combine(store.findableGroupIDs, radar.sharing) { findable, sharing ->
+                findable to sharing.keys
+            }.distinctUntilChanged().collectLatest { (findable, sharing) ->
+                val crews = findable + sharing
+                forgetEndedShares(findable, sharing)
                 if (crews.isEmpty()) return@collectLatest
                 while (true) {
                     sendWithNewPosition(crews)
@@ -88,29 +95,31 @@ class CrewFinder internal constructor(
     }
 
     /** Waits a moment for a position that is due. One that takes longer is told once it is there. */
-    private suspend fun sendWithNewPosition(crews: Map<String, Int>) = coroutineScope {
+    private suspend fun sendWithNewPosition(crews: Set<String>) = coroutineScope {
         val reading = async { device.refreshPosition() }
         val isDone = withTimeoutOrNull(POSITION_WAIT_MS) { reading.join() } != null
         sendBeacons(crews)
         if (!isDone && reading.await()) sendBeacons(crews)
     }
 
-    /** Where beacons told of a share that has ended is not kept any longer than its last pin. */
-    private fun forgetEndedShares(crews: Map<String, Int>) {
-        sharesTold += crews.filterValues { it == SHARE_KEEP_MINUTES }.keys
-        val ended = sharesTold.filterNot { it in crews || it in radar.sharing.value }
-        ended.forEach(::askToForget)
-        sharesTold.removeAll(ended.toSet())
+    /**
+     * The last place of a share stays with the crew if it breaks off. Once the user stops it or its
+     * time is up, it is not kept any longer than its last pin, unless that crew may find us anyway.
+     */
+    private fun forgetEndedShares(findable: Set<String>, sharing: Set<String>) {
+        val ended = sharesTold - sharing
+        (ended - findable).forEach(::askToForget)
+        sharesTold.clear()
+        sharesTold += sharing
     }
 
-    /** Sends one beacon to every crew of [crews], a map of conversation ID to how long it may keep it. */
-    internal fun sendBeacons(crews: Map<String, Int>) {
-        crews.forEach { (conversationID, keepMinutes) -> sendBeacon(conversationID, keepMinutes) }
-    }
+    internal fun sendBeacons(crews: Set<String>) =
+        crews.forEach { sendBeacon(it, CrewFindBeacon.MAX_KEEP_MINUTES) }
 
     /** Tells the crew to forget where we have been, when we no longer want to be found. */
     fun askToForget(conversationID: String) {
         senders.remove(conversationID)
+        reported.remove(conversationID)
         sendBeacon(conversationID, keepMinutes = 0)
         // Used once: whoever wants to be found again soon would be taken for just reported as well.
         senders.remove(conversationID)
@@ -133,6 +142,22 @@ class CrewFinder internal constructor(
         val slot = keyring.current(record, nowMs)
         val sealed = beacon.seal(slot, sign = device::sign) ?: return
         device.broadcast(sealed, senderID(conversationID, slot.keys.hour, hasPosition = known != null))
+        if (keepMinutes == 0 || isReportDue(conversationID, hasPosition = known != null)) device.report(sealed)
+    }
+
+    /**
+     * While we share, members who are away should find our last place as well, should the share break
+     * off. Someone who only lets the crew find them leaves that to the phones nearby.
+     */
+    private fun isReportDue(conversationID: String, hasPosition: Boolean): Boolean {
+        if (conversationID !in radar.sharing.value) return false
+        val nowMs = clock()
+        val last = reported[conversationID]
+        if (last != null && nowMs - last.atMs in 0 until REPORT_INTERVAL_MS && (last.hasPosition || !hasPosition)) {
+            return false
+        }
+        reported[conversationID] = Reported(nowMs, hasPosition)
+        return true
     }
 
     /** New as well once we know where we are, or phones that just reported us would not report that. */
@@ -237,6 +262,7 @@ class CrewFinder internal constructor(
         keyring.clear()
         senders.clear()
         sharesTold.clear()
+        reported.clear()
         saved = CrewLastSeenSnapshot()
         return vault.wipe()
     }
@@ -244,17 +270,14 @@ class CrewFinder internal constructor(
     companion object {
         const val BEACON_INTERVAL_MS = 60_000L
 
+        /** How often we report ourselves while we share, as often as a helper would. */
+        const val REPORT_INTERVAL_MS = 5 * 60_000L
+
         /** How long a beacon waits for a position. Longer than receivers want between two of them. */
         const val POSITION_WAIT_MS = 10_000L
 
         /** How far back reports are looked up. */
         const val LOOKUP_HOURS = 24L
-
-        /**
-         * How long the crew may keep a beacon that only stands in for a live share without a fix.
-         * A share is meant to end soon after it is stopped.
-         */
-        const val SHARE_KEEP_MINUTES = 15
 
         /** How far away a device that is heard directly may be, and each one that passes it on. */
         const val RADIO_RANGE_METERS = 100
@@ -264,20 +287,5 @@ class CrewFinder internal constructor(
         private const val MAX_HEARD_AFTER_MS = 5 * 60_000L
         private const val SENDER_ID_BYTES = 8
         private const val SAVE_DELAY_MS = 5_000L
-
-        /**
-         * The crews that get our beacons, and for how many minutes they may keep them. A live share
-         * whose pins do not get out has beacons take over, so that others can add their location.
-         */
-        internal fun beaconingCrews(
-            findable: Set<String>,
-            sharing: Set<String>,
-            health: CrewShareHealth
-        ): Map<String, Int> {
-            val isShareStuck = health == CrewShareHealth.NO_FIX ||
-                health == CrewShareHealth.UNAVAILABLE || health == CrewShareHealth.NOT_SENT
-            return sharing.filter { isShareStuck }.associateWith { SHARE_KEEP_MINUTES } +
-                findable.associateWith { CrewFindBeacon.MAX_KEEP_MINUTES }
-        }
     }
 }
