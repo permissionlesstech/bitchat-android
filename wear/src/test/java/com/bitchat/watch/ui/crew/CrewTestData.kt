@@ -3,10 +3,12 @@ package com.bitchat.watch.ui.crew
 import com.bitchat.android.groups.BitchatGroup
 import com.bitchat.android.groups.CrewCheckInPayload
 import com.bitchat.android.groups.CrewCheckInStatus
+import com.bitchat.android.groups.CrewLastSeen
 import com.bitchat.android.groups.CrewLocationBeacon
 import com.bitchat.android.groups.CrewMemberPin
 import com.bitchat.android.groups.CrewShareDuration
 import com.bitchat.android.groups.CrewShareHealth
+import com.bitchat.android.groups.CrewSighting
 import com.bitchat.android.groups.CrewTimed
 import com.bitchat.android.groups.GroupMember
 
@@ -40,6 +42,14 @@ internal object CrewTestData {
             checkIn = status?.let { CrewTimed(CrewCheckInPayload(it), at, NOW + 600_000) },
             updatedAtMs = at
         )
+    }
+
+    /** Someone who does not share, and was heard [minutesAgo] by a phone at that place. */
+    fun seen(name: String, eastMeters: Double, northMeters: Double, minutesAgo: Int): CrewMemberPin {
+        val at = NOW - minutesAgo * 60_000L
+        val sighting = CrewSighting(place(eastMeters, northMeters), at, NOW + 600_000, isOwn = false)
+        return pin(name, minutesAgo = minutesAgo)
+            .copy(lastSeen = CrewLastSeen(at, NOW + 600_000, batteryPercent = 21, sighting = sighting))
     }
 
     fun state(

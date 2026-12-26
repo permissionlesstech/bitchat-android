@@ -29,16 +29,19 @@ import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.bitchat.android.R
 import com.bitchat.android.groups.CrewCheckInPayload
 import com.bitchat.android.groups.CrewCheckInStatus
+import com.bitchat.android.groups.CrewLastSeen
 import com.bitchat.android.groups.CrewLocationBeacon
 import com.bitchat.android.groups.CrewMemberPin
 import com.bitchat.android.groups.CrewShare
 import com.bitchat.android.groups.CrewShareDuration
 import com.bitchat.android.groups.CrewShareHealth
+import com.bitchat.android.groups.CrewSighting
 import com.bitchat.android.groups.CrewTimed
 import kotlin.math.abs
 import org.junit.Assert.assertEquals
@@ -82,6 +85,9 @@ class CrewRadarSheetMotionTest {
                 R.string.crew_alert_sos -> "%1\$s sent SOS"
                 R.string.crew_share_title -> "Share live location"
                 R.string.crew_privacy_footer -> "Memory only"
+                R.string.crew_findable_title -> "Let my crew find me"
+                R.string.crew_help_find_title -> "Help others be found"
+                R.string.crew_last_seen -> "Last seen"
                 else -> "label"
             }
 
@@ -94,9 +100,12 @@ class CrewRadarSheetMotionTest {
 
     private val listState = LazyListState()
 
-    private fun show(initial: CrewRadarState, height: Dp = 1_900.dp) {
+    private fun show(
+        initial: CrewRadarState,
+        height: Dp = 1_900.dp,
+        actions: CrewRadarActions = CrewRadarActions({}, {}, {}, {}, {}, {}, {}, {})
+    ) {
         state = initial
-        val actions = CrewRadarActions({}, {}, {}, {}, {}, {}, {}, {})
         compose.setContent {
             view = LocalView.current
             CompositionLocalProvider(LocalResources provides words()) {
@@ -222,6 +231,36 @@ class CrewRadarSheetMotionTest {
             shareHealth = CrewShareHealth.LIVE
         )
         assertGlides(framesOf(footer, live), atLeast = 60f)
+    }
+
+    @Test
+    fun helpingOthersIsOfferedOnceTheCrewMayFindUs() {
+        val changes = mutableListOf<String>()
+        show(
+            crewState(),
+            actions = CrewRadarActions(
+                {}, {}, {}, {}, {}, {}, {}, {},
+                onFindableChange = { changes += "findable $it" },
+                onHelpsFindChange = { changes += "helps $it" }
+            )
+        )
+        compose.onNodeWithText("Help others be found").assertDoesNotExist()
+        compose.onNodeWithText("Let my crew find me").performClick()
+        assertGlides(framesOf(footer, crewState().copy(isFindable = true)), atLeast = 40f)
+        compose.onNodeWithText("Help others be found").performClick()
+        assertEquals(listOf("findable true", "helps true"), changes)
+    }
+
+    @Test
+    fun someoneSeenEarlierIsOnTheRadarAndSaysSo() {
+        val sighting = CrewSighting(place(east = 100), NOW_MS - 600_000, NOW_MS + 600_000, isOwn = false)
+        val carol = pin("carol").copy(
+            lastSeen = CrewLastSeen(NOW_MS - 600_000, NOW_MS + 600_000, batteryPercent = null, sighting = sighting)
+        )
+        show(crewState())
+        val seen = crewState(carol, pin("me", place = place(east = 0)))
+        assertGlides(framesOf(footer, seen), atLeast = 300f)
+        compose.onNode(hasContentDescription("Last seen", substring = true)).assertExists()
     }
 
     private companion object {

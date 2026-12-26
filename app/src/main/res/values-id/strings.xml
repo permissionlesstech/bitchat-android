@@ -175,7 +175,12 @@
     <string name="crew_distance_meters">%1$d m</string>
     <string name="crew_distance_kilometers">%1$s km</string>
     <string name="cd_crew_battery">Baterai %1$d persen</string>
-    <string name="crew_privacy_footer">Terenkripsi · hanya di memori</string>
+    <string name="crew_findable_title">Izinkan kru menemukan saya</string>
+    <string name="crew_findable_note">Ponsel di sekitar meneruskan posisi Anda, bahkan tanpa sinyal atau GPS.</string>
+    <string name="crew_help_find_title">Bantu orang lain ditemukan</string>
+    <string name="crew_help_find_note">Membagikan lokasi Anda, terenkripsi, hanya ke kru orang di dekat Anda.</string>
+    <string name="crew_last_seen">Terakhir terlihat</string>
+    <string name="crew_privacy_footer">Terenkripsi · terakhir terlihat disimpan 24 jam</string>
     <string name="crew_direction_n">U</string>
     <string name="crew_direction_ne">TL</string>
     <string name="crew_direction_e">T</string>

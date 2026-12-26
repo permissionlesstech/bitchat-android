@@ -183,7 +183,12 @@
     <string name="crew_distance_meters">%1$d m</string>
     <string name="crew_distance_kilometers">%1$s km</string>
     <string name="cd_crew_battery">Batery %1$d isan-jato</string>
-    <string name="crew_privacy_footer">Voakaody · ao amin\'ny memoara ihany</string>
+    <string name="crew_findable_title">Avelao hahita ahy ny ekipako</string>
+    <string name="crew_findable_note">Ny finday akaiky no mampita ny misy anao, na tsy misy tambajotra na GPS aza.</string>
+    <string name="crew_help_find_title">Manampia hahitana ny hafa</string>
+    <string name="crew_help_find_note">Zaraina voakaody amin\'ny ekipan\'ny olona akaiky anao ihany ny toerana misy anao.</string>
+    <string name="crew_last_seen">Hita farany</string>
+    <string name="crew_privacy_footer">Voakaody · tehirizina 24 ora ny hita farany</string>
     <string name="crew_direction_n">N</string>
     <string name="crew_direction_ne">NE</string>
     <string name="crew_direction_e">E</string>

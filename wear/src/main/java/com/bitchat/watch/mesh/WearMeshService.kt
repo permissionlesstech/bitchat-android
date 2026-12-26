@@ -416,6 +416,9 @@ class WearMeshService private constructor(private val context: Context) : GroupM
     override fun broadcastGroupMessage(payload: ByteArray, recordForGossip: Boolean) =
         meshCore.broadcastGroupMessage(payload, recordForGossip)
 
+    override fun broadcastCrewBeacon(payload: ByteArray, senderID: ByteArray) =
+        meshCore.broadcastCrewBeacon(payload, senderID)
+
     /**
      * Noise-encrypted private file transfer with session/prep retry (mirrors the phone's
      * dispatchFileSend): ensures an established session, then retries transient

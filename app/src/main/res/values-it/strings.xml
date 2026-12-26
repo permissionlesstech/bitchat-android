@@ -191,7 +191,12 @@
     <string name="crew_distance_meters">%1$d m</string>
     <string name="crew_distance_kilometers">%1$s km</string>
     <string name="cd_crew_battery">Batteria al %1$d percento</string>
-    <string name="crew_privacy_footer">Crittografato · solo in memoria</string>
+    <string name="crew_findable_title">Fatti trovare dal gruppo</string>
+    <string name="crew_findable_note">I telefoni vicini comunicano dove sei, anche senza rete o GPS.</string>
+    <string name="crew_help_find_title">Aiuta a ritrovare gli altri</string>
+    <string name="crew_help_find_note">Condivide la tua posizione, crittografata, solo con il gruppo di chi ti è vicino.</string>
+    <string name="crew_last_seen">Ultimo avvistamento</string>
+    <string name="crew_privacy_footer">Crittografato · ultima posizione per 24 h</string>
     <string name="crew_direction_n">N</string>
     <string name="crew_direction_ne">NE</string>
     <string name="crew_direction_e">E</string>

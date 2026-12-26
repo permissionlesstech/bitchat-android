@@ -175,7 +175,12 @@
     <string name="crew_distance_meters">%1$d 公尺</string>
     <string name="crew_distance_kilometers">%1$s 公里</string>
     <string name="cd_crew_battery">電量百分之 %1$d</string>
-    <string name="crew_privacy_footer">已加密 · 只存在記憶體中</string>
+    <string name="crew_findable_title">讓隊友找到我</string>
+    <string name="crew_findable_note">即使沒有訊號或 GPS，附近的手機也會轉達你的位置。</string>
+    <string name="crew_help_find_title">協助尋找他人</string>
+    <string name="crew_help_find_note">你的位置會加密，只與附近那個人的隊友分享。</string>
+    <string name="crew_last_seen">最後出現</string>
+    <string name="crew_privacy_footer">已加密 · 最後位置保留 24 小時</string>
     <string name="crew_direction_n">北</string>
     <string name="crew_direction_ne">東北</string>
     <string name="crew_direction_e">東</string>

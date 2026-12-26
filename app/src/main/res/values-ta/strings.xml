@@ -183,7 +183,12 @@
     <string name="crew_distance_meters">%1$d மீ</string>
     <string name="crew_distance_kilometers">%1$s கி.மீ</string>
     <string name="cd_crew_battery">பேட்டரி %1$d சதவீதம்</string>
-    <string name="crew_privacy_footer">என்க்ரிப்ட் செய்யப்பட்டது · நினைவகத்தில் மட்டும்</string>
+    <string name="crew_findable_title">என் குழு என்னைக் கண்டறியட்டும்</string>
+    <string name="crew_findable_note">சிக்னல் அல்லது GPS இல்லாதபோதும் அருகிலுள்ள ஃபோன்கள் உங்கள் இடத்தைத் தெரிவிக்கும்.</string>
+    <string name="crew_help_find_title">மற்றவர்களைக் கண்டறிய உதவு</string>
+    <string name="crew_help_find_note">உங்கள் இருப்பிடம் குறியாக்கப்பட்டு, அருகிலிருப்பவரின் குழுவுடன் மட்டும் பகிரப்படும்.</string>
+    <string name="crew_last_seen">கடைசியாகக் கண்டது</string>
+    <string name="crew_privacy_footer">என்க்ரிப்ட் செய்யப்பட்டது · கடைசி இடம் 24 மணிநேரம்</string>
     <string name="crew_direction_n">வ</string>
     <string name="crew_direction_ne">வகி</string>
     <string name="crew_direction_e">கி</string>

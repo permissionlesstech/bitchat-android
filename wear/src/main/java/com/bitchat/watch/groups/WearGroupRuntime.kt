@@ -61,6 +61,8 @@ class WearGroupRuntime private constructor(context: Context) :
     /** The service that keeps the mesh alive also keeps the location going in the background. */
     override fun onCrewSharingStarted() = WearMeshForegroundService.start(context)
 
+    override fun onCrewFindingChanged() = WearMeshForegroundService.start(context)
+
     override fun onConversationShown(conversationID: String) =
         WearNotificationCoordinator.getInstance(context).clearConversation(conversationID)
 

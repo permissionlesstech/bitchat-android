@@ -183,7 +183,12 @@
     <string name="crew_distance_meters">%1$d m</string>
     <string name="crew_distance_kilometers">%1$s km</string>
     <string name="cd_crew_battery">Batteri %1$d procent</string>
-    <string name="crew_privacy_footer">Krypterat · bara i minnet</string>
+    <string name="crew_findable_title">Låt mitt gäng hitta mig</string>
+    <string name="crew_findable_note">Telefoner i närheten meddelar var du är, även utan täckning eller GPS.</string>
+    <string name="crew_help_find_title">Hjälp andra att bli hittade</string>
+    <string name="crew_help_find_note">Delar din plats krypterat och bara med gänget till någon nära dig.</string>
+    <string name="crew_last_seen">Sågs senast</string>
+    <string name="crew_privacy_footer">Krypterat · senaste plats sparas i 24 tim</string>
     <string name="crew_direction_n">N</string>
     <string name="crew_direction_ne">NO</string>
     <string name="crew_direction_e">Ö</string>

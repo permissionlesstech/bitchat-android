@@ -183,6 +183,14 @@ class UnifiedMeshService(
         }
     }
 
+    override fun broadcastCrewBeacon(payload: ByteArray, senderID: ByteArray) {
+        if (isBleEnabled()) {
+            bluetooth.broadcastCrewBeacon(payload, senderID)
+        } else {
+            wifiService()?.broadcastCrewBeacon(payload, senderID)
+        }
+    }
+
     override fun sendBoardPayload(payload: ByteArray): Boolean {
         // Without a transport the notice is still kept, and spreads once there is one.
         val wifi = if (isBleEnabled()) null else wifiService()

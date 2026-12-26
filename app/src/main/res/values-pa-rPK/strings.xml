@@ -183,7 +183,12 @@
     <string name="crew_distance_meters">%1$d میٹر</string>
     <string name="crew_distance_kilometers">%1$s کلومیٹر</string>
     <string name="cd_crew_battery">بیٹری %1$d فیصد</string>
-    <string name="crew_privacy_footer">انکرپٹڈ · صرف میموری وچ</string>
+    <string name="crew_findable_title">میری ٹیم مینوں لبھ سکے</string>
+    <string name="crew_findable_note">سگنل یا GPS نہ ہووے تاں وی نیڑے دے فون دسدے نیں تسیں کتھے او۔</string>
+    <string name="crew_help_find_title">دوجیاں نوں لبھن وچ مدد کرو</string>
+    <string name="crew_help_find_note">تہاڈی لوکیشن انکرپٹ ہو کے صرف نیڑے دے بندے دی ٹیم نال شیئر ہوندی اے۔</string>
+    <string name="crew_last_seen">آخری واری ویکھیا</string>
+    <string name="crew_privacy_footer">انکرپٹڈ · آخری تھاں 24 گھنٹے رہندی اے</string>
     <string name="crew_direction_n">شمال</string>
     <string name="crew_direction_ne">ش مش</string>
     <string name="crew_direction_e">مشرق</string>

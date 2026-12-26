@@ -183,7 +183,12 @@
     <string name="crew_distance_meters">%1$d متر</string>
     <string name="crew_distance_kilometers">%1$s کیلومتر</string>
     <string name="cd_crew_battery">باتری %1$d درصد</string>
-    <string name="crew_privacy_footer">رمزگذاری‌شده · فقط در حافظهٔ موقت</string>
+    <string name="crew_findable_title">گروهم بتواند مرا پیدا کند</string>
+    <string name="crew_findable_note">گوشی‌های نزدیک جای شما را می‌رسانند، حتی بدون آنتن یا GPS.</string>
+    <string name="crew_help_find_title">کمک به پیدا شدن دیگران</string>
+    <string name="crew_help_find_note">موقعیت شما رمزگذاری‌شده فقط به گروه فرد نزدیک شما داده می‌شود.</string>
+    <string name="crew_last_seen">آخرین بازدید</string>
+    <string name="crew_privacy_footer">رمزگذاری‌شده · آخرین بازدید ۲۴ ساعت می‌ماند</string>
     <string name="crew_direction_n">ش</string>
     <string name="crew_direction_ne">ش ق</string>
     <string name="crew_direction_e">ق</string>

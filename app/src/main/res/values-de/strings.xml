@@ -183,7 +183,12 @@
     <string name="crew_distance_meters">%1$d m</string>
     <string name="crew_distance_kilometers">%1$s km</string>
     <string name="cd_crew_battery">Akku %1$d Prozent</string>
-    <string name="crew_privacy_footer">Verschlüsselt · nur im Arbeitsspeicher</string>
+    <string name="crew_findable_title">Meine Crew darf mich finden</string>
+    <string name="crew_findable_note">Telefone in der Nähe geben weiter, wo du bist, auch ohne Netz oder GPS.</string>
+    <string name="crew_help_find_title">Beim Finden anderer helfen</string>
+    <string name="crew_help_find_note">Teilt deinen Standort verschlüsselt und nur mit der Crew von jemandem in deiner Nähe.</string>
+    <string name="crew_last_seen">Zuletzt gesehen</string>
+    <string name="crew_privacy_footer">Verschlüsselt · zuletzt gesehen bleibt 24 Std.</string>
     <string name="crew_direction_n">N</string>
     <string name="crew_direction_ne">NO</string>
     <string name="crew_direction_e">O</string>

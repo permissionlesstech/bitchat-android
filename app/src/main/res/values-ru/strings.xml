@@ -199,7 +199,12 @@
     <string name="crew_distance_meters">%1$d м</string>
     <string name="crew_distance_kilometers">%1$s км</string>
     <string name="cd_crew_battery">Заряд батареи %1$d процентов</string>
-    <string name="crew_privacy_footer">Зашифровано · только в памяти</string>
+    <string name="crew_findable_title">Команда может меня найти</string>
+    <string name="crew_findable_note">Телефоны рядом передают, где вы, даже без связи и GPS.</string>
+    <string name="crew_help_find_title">Помогать искать других</string>
+    <string name="crew_help_find_note">Ваша геопозиция в зашифрованном виде видна только команде того, кто рядом.</string>
+    <string name="crew_last_seen">Последнее появление</string>
+    <string name="crew_privacy_footer">Зашифровано · последнее место хранится 24 ч</string>
     <string name="crew_direction_n">С</string>
     <string name="crew_direction_ne">СВ</string>
     <string name="crew_direction_e">В</string>

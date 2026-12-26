@@ -175,7 +175,12 @@
     <string name="crew_distance_meters">%1$d m</string>
     <string name="crew_distance_kilometers">%1$s km</string>
     <string name="cd_crew_battery">バッテリー残量 %1$d パーセント</string>
-    <string name="crew_privacy_footer">暗号化済み · メモリ内のみ</string>
+    <string name="crew_findable_title">クルーが自分を探せるようにする</string>
+    <string name="crew_findable_note">圏外やGPSなしでも、近くの端末があなたの場所を伝えます。</string>
+    <string name="crew_help_find_title">ほかの人の捜索に協力</string>
+    <string name="crew_help_find_note">あなたの位置情報は暗号化され、近くにいる人のクルーだけに共有されます。</string>
+    <string name="crew_last_seen">最後の確認</string>
+    <string name="crew_privacy_footer">暗号化済み · 最後の確認は24時間保存</string>
     <string name="crew_direction_n">北</string>
     <string name="crew_direction_ne">北東</string>
     <string name="crew_direction_e">東</string>

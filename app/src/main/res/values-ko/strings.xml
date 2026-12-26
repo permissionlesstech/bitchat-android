@@ -175,7 +175,12 @@
     <string name="crew_distance_meters">%1$d m</string>
     <string name="crew_distance_kilometers">%1$s km</string>
     <string name="cd_crew_battery">배터리 %1$d퍼센트</string>
-    <string name="crew_privacy_footer">암호화됨 · 메모리에만 보관</string>
+    <string name="crew_findable_title">내 크루가 나를 찾도록 허용</string>
+    <string name="crew_findable_note">신호나 GPS가 없어도 주변 휴대전화가 내 위치를 전달합니다.</string>
+    <string name="crew_help_find_title">다른 사람 찾기 돕기</string>
+    <string name="crew_help_find_note">내 위치를 암호화하여 주변 사람의 크루에게만 공유합니다.</string>
+    <string name="crew_last_seen">마지막 확인</string>
+    <string name="crew_privacy_footer">암호화됨 · 마지막 위치 24시간 보관</string>
     <string name="crew_direction_n">북</string>
     <string name="crew_direction_ne">북동</string>
     <string name="crew_direction_e">동</string>

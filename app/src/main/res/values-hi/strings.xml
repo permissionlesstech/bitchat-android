@@ -183,7 +183,12 @@
     <string name="crew_distance_meters">%1$d मी</string>
     <string name="crew_distance_kilometers">%1$s किमी</string>
     <string name="cd_crew_battery">बैटरी %1$d प्रतिशत</string>
-    <string name="crew_privacy_footer">एन्क्रिप्टेड · केवल मेमोरी में</string>
+    <string name="crew_findable_title">मेरी टीम मुझे ढूँढ सके</string>
+    <string name="crew_findable_note">सिग्नल या GPS न होने पर भी आस-पास के फ़ोन बताते हैं कि आप कहाँ हैं।</string>
+    <string name="crew_help_find_title">दूसरों को ढूँढने में मदद करें</string>
+    <string name="crew_help_find_note">आपकी लोकेशन एन्क्रिप्ट करके सिर्फ़ पास वाले व्यक्ति की टीम से शेयर होती है।</string>
+    <string name="crew_last_seen">आखिरी बार देखा गया</string>
+    <string name="crew_privacy_footer">एन्क्रिप्टेड · आखिरी लोकेशन 24 घंटे रहती है</string>
     <string name="crew_direction_n">उ</string>
     <string name="crew_direction_ne">उ-पू</string>
     <string name="crew_direction_e">पू</string>

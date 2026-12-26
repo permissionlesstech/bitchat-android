@@ -15,6 +15,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import androidx.wear.ongoing.OngoingActivity
 import androidx.wear.ongoing.Status
+import com.bitchat.android.groups.CrewFindForegroundState
 import com.bitchat.android.groups.CrewSharingNotificationState
 import com.bitchat.android.groups.hasPreciseLocationPermission
 import com.bitchat.android.model.BitchatMessage
@@ -126,7 +127,9 @@ class WearMeshForegroundService : Service() {
     internal fun startForeground(activePeers: Int) {
         val notification = buildNotification(activePeers)
         val connectedDevice = ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE
-        if (CrewSharingNotificationState.snapshot.value.isSharing && hasPreciseLocationPermission(this)) {
+        val usesLocation = CrewSharingNotificationState.snapshot.value.isSharing ||
+            CrewFindForegroundState.usesLocation.value
+        if (usesLocation && hasPreciseLocationPermission(this)) {
             // The system refuses the type unless the app is in front. The mesh goes on without it.
             if (promote(notification, connectedDevice or ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION)) return
         }

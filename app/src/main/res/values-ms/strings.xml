@@ -175,7 +175,12 @@
     <string name="crew_distance_meters">%1$d m</string>
     <string name="crew_distance_kilometers">%1$s km</string>
     <string name="cd_crew_battery">Bateri %1$d peratus</string>
-    <string name="crew_privacy_footer">Disulitkan · dalam memori sahaja</string>
+    <string name="crew_findable_title">Benarkan krew mencari saya</string>
+    <string name="crew_findable_note">Telefon berdekatan menyampaikan lokasi anda, walaupun tanpa isyarat atau GPS.</string>
+    <string name="crew_help_find_title">Bantu orang lain ditemui</string>
+    <string name="crew_help_find_note">Berkongsi lokasi anda, disulitkan, hanya dengan krew orang berdekatan.</string>
+    <string name="crew_last_seen">Terakhir dilihat</string>
+    <string name="crew_privacy_footer">Disulitkan · terakhir dilihat disimpan 24 jam</string>
     <string name="crew_direction_n">U</string>
     <string name="crew_direction_ne">TL</string>
     <string name="crew_direction_e">T</string>

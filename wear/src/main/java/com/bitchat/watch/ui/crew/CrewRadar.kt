@@ -114,7 +114,7 @@ private fun RadarFace(
     val center = state.center
     val centerPin = (center as? CrewRadarCenter.Member)?.pin
     val vectors = state.others.mapNotNull { pin ->
-        val location = pin.location?.value ?: return@mapNotNull null
+        val location = pin.place ?: return@mapNotNull null
         if (center == null || pin.fingerprint == centerPin?.fingerprint) null
         else pin to center.vectorTo(location)
     }
@@ -139,7 +139,8 @@ private fun RadarFace(
         isRound = LocalConfiguration.current.isScreenRound
     )
     val summary = "Crew radar. " + vectors.joinToString("; ") { (pin, vector) ->
-        "${pin.nickname}, ${distanceLabel(vector.distanceMeters)} to the ${vector.cardinal.spoken}"
+        val way = "${distanceLabel(vector.distanceMeters)} to the ${vector.cardinal.spoken}"
+        "${pin.nickname}, " + if (pin.isPlaceLastSeen) "last seen about $way" else way
     }
     BoxWithConstraints(
         modifier = Modifier.fillMaxSize().background(palette.paper),
@@ -189,7 +190,7 @@ private fun RadarFace(
             AlertPill(
                 alerts = state.alerts.ifEmpty { listOf(pin) },
                 vector = (center as? CrewRadarCenter.Self)?.let { self ->
-                    pin.location?.value?.let(self::vectorTo)
+                    pin.place?.let(self::vectorTo)
                 },
                 heading = heading,
                 onClick = onMore,
@@ -433,6 +434,7 @@ private fun radarMember(pin: CrewMemberPin, vector: CrewRelativeVector?): RadarM
         isUrgent = pin.checkIn?.value?.status?.isUrgent == true,
         east = (sin(bearing) * distance).toFloat(),
         north = (cos(bearing) * distance).toFloat(),
-        isCenter = vector == null
+        isCenter = vector == null,
+        isPast = pin.isPlaceLastSeen
     )
 }
