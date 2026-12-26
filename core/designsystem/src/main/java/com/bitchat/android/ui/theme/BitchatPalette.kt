@@ -60,18 +60,6 @@ val DarkBitchatPalette = BitchatPalette(
     peerColors = PeerColorStyle.Dark,
 )
 
-val LightBitchatPalette = BitchatPalette(
-    inputOutline = Color(0xFFCFD3D1),
-    inputOutlineFocused = Color(0xFF8E9490),
-    inputSurface = Color(0xFFFAFAFA),
-    inputSurfaceFocused = Color(0xFFF2F2F2),
-    inputButton = Color(0xFFE8E8E8),
-    textTertiary = Color(0xFF757F75),
-    accentOrange = Color(0xFFFF9500),
-    accentPurple = Color(0xFFAF52DE),
-    peerColors = PeerColorStyle.Light,
-)
-
 val LocalBitchatPalette = staticCompositionLocalOf { DarkBitchatPalette }
 
 /**

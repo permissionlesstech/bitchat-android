@@ -6,6 +6,8 @@ import android.graphics.BitmapFactory
 import android.util.Log
 import androidx.annotation.StringRes
 import com.bitchat.android.R
+import com.bitchat.android.conversations.AppStateStore
+import com.bitchat.android.conversations.ContactDirectory
 import com.bitchat.android.favorites.FavoritesPersistenceService
 import com.bitchat.android.features.file.FileUtils
 import com.bitchat.android.features.media.remote.RemoteMediaException.Reason
@@ -13,16 +15,14 @@ import com.bitchat.android.features.voice.LiveVoiceManager
 import com.bitchat.android.groups.GroupIds
 import com.bitchat.android.groups.GroupRuntime
 import com.bitchat.android.groups.WalkiePttPayload
+import com.bitchat.android.identity.ContactIdentityResolver
 import com.bitchat.android.model.BitchatFilePacket
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.BitchatMessageType
 import com.bitchat.android.model.DeliveryStatus
 import com.bitchat.android.model.RemoteMediaReference
 import com.bitchat.android.model.remoteMedia
-import com.bitchat.android.services.AppStateStore
-import com.bitchat.android.services.ContactDirectory
-import com.bitchat.android.services.ContactIdentityResolver
-import com.bitchat.android.services.MessageRouter
+import com.bitchat.android.services.routing.MessageRouter
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope

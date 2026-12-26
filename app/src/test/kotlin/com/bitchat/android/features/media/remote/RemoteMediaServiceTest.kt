@@ -5,6 +5,9 @@ import android.content.ContextWrapper
 import android.content.res.Resources
 import android.graphics.Bitmap
 import com.bitchat.android.R
+import com.bitchat.android.conversations.AppStateStore
+import com.bitchat.android.conversations.ConversationRepository
+import com.bitchat.android.conversations.InMemoryConversationStorageCipher
 import com.bitchat.android.groups.GroupIds
 import com.bitchat.android.groups.WalkiePttPayload
 import com.bitchat.android.model.BitchatFilePacket
@@ -12,10 +15,7 @@ import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.BitchatMessageType
 import com.bitchat.android.model.DeliveryStatus
 import com.bitchat.android.model.RemoteMediaReference
-import com.bitchat.android.services.AppStateStore
-import com.bitchat.android.services.ConversationRepository
-import com.bitchat.android.services.InMemoryConversationStorageCipher
-import com.bitchat.android.services.MessageRouter
+import com.bitchat.android.services.routing.MessageRouter
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers

@@ -7,6 +7,7 @@ import android.graphics.Matrix
 import android.net.Uri
 import androidx.collection.LruCache
 import androidx.exifinterface.media.ExifInterface
+import com.bitchat.android.features.file.ImageBoundsCache
 import java.io.File
 import java.io.FileOutputStream
 import java.io.InputStream
@@ -169,34 +170,6 @@ object ImageUtils {
         }.getOrNull() ?: return null
         chatThumbnailCache.put(key, decoded)
         return decoded
-    }
-
-    fun clearChatThumbnailCache() {
-        chatThumbnailCache.clear()
-        ImageBoundsCache.clear()
-    }
-
-    fun decodeSampledFile(path: String, reqWidth: Int, reqHeight: Int): Bitmap? {
-        if (path.isBlank()) return null
-        return runCatching {
-            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-            BitmapFactory.decodeFile(path, bounds)
-            if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return@runCatching null
-            val options = BitmapFactory.Options().apply {
-                inSampleSize = bitmapInSampleSize(bounds.outWidth, bounds.outHeight, reqWidth, reqHeight)
-            }
-            BitmapFactory.decodeFile(path, options)
-        }.getOrNull()
-    }
-
-    fun loadBitmapWithExifOrientation(path: String): Bitmap? {
-        return try {
-            val base = BitmapFactory.decodeFile(path) ?: return null
-            val rotation = getRotationDegreesFromExif(path)
-            if (rotation != 0) rotateBitmap(base, rotation) else base
-        } catch (_: Exception) {
-            null
-        }
     }
 
     private fun rotateBitmap(src: Bitmap, degrees: Int): Bitmap {

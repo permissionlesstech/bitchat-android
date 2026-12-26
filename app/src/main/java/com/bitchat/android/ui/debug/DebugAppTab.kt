@@ -17,8 +17,8 @@ import com.bitchat.android.core.ui.component.paper.PaperDivider
 import com.bitchat.android.core.ui.component.paper.PaperReveal
 import com.bitchat.android.core.ui.component.paper.PaperSpacing
 import com.bitchat.android.core.ui.component.paper.PaperSwap
+import com.bitchat.android.features.apk.DistributionInfoProvider.DistributionInfo
 import com.bitchat.android.ui.theme.LocalPaperPalette
-import com.bitchat.android.util.DistributionInfoProvider.DistributionInfo
 
 /** This build and its spam filter. */
 internal fun LazyListScope.debugAppTab(info: DistributionInfo?) {

@@ -1,12 +1,12 @@
 package com.bitchat.android.bridge
 
 import android.os.Build
+import com.bitchat.android.conversations.AppStateStore
 import com.bitchat.android.geohash.LiveLocationPrivacyGate
-import com.bitchat.android.nostr.NostrEvent
-import com.bitchat.android.nostr.NostrIdentity
-import com.bitchat.android.nostr.NostrProtocol
-import com.bitchat.android.nostr.NostrRelayManager
-import com.bitchat.android.services.AppStateStore
+import com.bitchat.android.nostr.protocol.NostrEvent
+import com.bitchat.android.nostr.protocol.NostrIdentity
+import com.bitchat.android.nostr.protocol.NostrProtocol
+import com.bitchat.android.nostr.relay.NostrRelayManager
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
 import org.junit.After

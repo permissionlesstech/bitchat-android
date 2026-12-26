@@ -2,7 +2,7 @@ package com.bitchat.android.service.notifications
 
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ProcessLifecycleOwner
-import com.bitchat.android.services.AppStateStore
+import com.bitchat.android.conversations.AppStateStore
 
 /**
  * Process-wide UI focus snapshot shared between Activity-scoped screens and process-owned

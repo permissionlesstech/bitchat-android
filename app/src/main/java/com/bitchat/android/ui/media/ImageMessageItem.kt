@@ -1,5 +1,7 @@
 package com.bitchat.android.ui.media
 
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -10,11 +12,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import com.bitchat.android.core.ui.component.paper.PaperIcons
 import com.bitchat.android.core.ui.component.paper.PaperSwap
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.animateFloatAsState
-import com.bitchat.android.features.media.ImageBounds
-import com.bitchat.android.features.media.ImageBoundsCache
+import com.bitchat.android.features.file.ImageBounds
+import com.bitchat.android.features.file.ImageBoundsCache
 import com.bitchat.android.features.media.ImageUtils
+import com.bitchat.android.ui.message.LocalPaperBubbleStyle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import androidx.compose.ui.Alignment
@@ -32,7 +33,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.bitchat.android.ui.theme.LocalPaperPalette
-import com.bitchat.android.ui.LocalPaperBubbleStyle
 import com.bitchat.android.model.BitchatMessage
 import androidx.compose.ui.platform.LocalDensity
 

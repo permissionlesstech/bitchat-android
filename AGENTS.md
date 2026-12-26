@@ -57,14 +57,25 @@ with a specific destination.
 Navigation 3, Hilt DI, services, BLE/Wi-Fi mesh, Nostr, geohash, private groups,
 and media. `wear/` is the Wear OS client. Shared modules live under `core/`:
 `:core:domain` (models & message identities), `:core:designsystem` (palette,
-peer colors, typography), `:core:tor` (Arti Tor & OkHttp), and `:core:mesh`
-(shared protocol, Noise/crypto, identity, sync, favorites, spam, BLE mesh core,
-panic sandbox wipe, and conversation persistence). Shared Gradle conventions
-live in `build-logic/`. Module resources live in `src/main/` and JVM tests in
-`src/test/`. Specifications are in `docs/`; tooling is in `tools/`.
+peer colors, typography), `:core:tor` (Arti Tor & OkHttp), and five layers, each
+built only on earlier ones: `:core:protocol` (wire format, packet and peer
+models), `:core:identity` (keys, Noise, favorites, panic wipe),
+`:core:conversations` (contacts, message state and storage, received files, spam),
+`:core:voice` (live voice, walkie-talkie), and `:core:mesh` (mesh engine, BLE,
+peers, gossip sync, notices). A module declares every module it uses, as `api` only when
+its own public API shows that module's types. Shared Gradle conventions live in `build-logic/`.
+Module resources live in `src/main/` and JVM tests in `src/test/`. Specifications
+are in `docs/`; tooling is in `tools/`.
 
-Both `:app` and `:wear` depend directly on `:core:domain`, `:core:designsystem`,
-and `:core:mesh`; never copy shared Kotlin into `wear/src/`.
+In `app/`, screens live in `ui/<feature>/` (`ui/chat/`, `ui/people/`, ...) and the
+components they share in `core/ui/`. Logic that needs no Compose lives outside `ui/`, for
+example in `chat/`, `services/routing/`, `nostr/<layer>/`, or `features/<feature>/`, and must
+not import from `ui/`. `PackageDependencyTest` and `ModuleDependencyRulesTest` enforce these
+layers. File length is only a review signal: past about 600 lines, ask whether the file has
+several responsibilities, but keep state that changes together in one place.
+
+Both `:app` and `:wear` use these modules directly, except that only `:app` uses
+`:core:tor`; never copy shared Kotlin into `wear/src/`.
 
 ## Build, Test & Development Commands
 

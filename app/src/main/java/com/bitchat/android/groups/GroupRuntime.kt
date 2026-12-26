@@ -2,17 +2,33 @@ package com.bitchat.android.groups
 
 import android.content.Context
 import com.bitchat.android.R
+import com.bitchat.android.conversations.AppStateStore
 import com.bitchat.android.favorites.FavoritesChangeListener
 import com.bitchat.android.favorites.FavoritesPersistenceService
 import com.bitchat.android.geohash.LiveLocationPrivacyGate
 import com.bitchat.android.features.voice.LiveVoiceTarget
-import com.bitchat.android.mesh.GroupVoiceRoute
+import com.bitchat.android.groups.crew.CrewCheckInStatus
+import com.bitchat.android.groups.crew.CrewFix
+import com.bitchat.android.groups.crew.CrewGroupPins
+import com.bitchat.android.groups.crew.CrewLocationBeacon
+import com.bitchat.android.groups.crew.CrewLocationConsent
+import com.bitchat.android.groups.crew.CrewPinLocator
+import com.bitchat.android.groups.crew.CrewPinSharer
+import com.bitchat.android.groups.crew.CrewPositionSetting
+import com.bitchat.android.groups.crew.CrewRadarStore
+import com.bitchat.android.groups.crew.CrewShare
+import com.bitchat.android.groups.crew.CrewShareDuration
+import com.bitchat.android.groups.crew.CrewShareHealth
+import com.bitchat.android.groups.crew.CrewSharingNotificationState
+import com.bitchat.android.groups.crew.CrewSharingSnapshot
+import com.bitchat.android.groups.crew.hasPreciseLocationPermission
+import com.bitchat.android.groups.crew.isSystemLocationEnabled
+import com.bitchat.android.identity.ContactIdentityResolver
+import com.bitchat.android.features.voice.GroupVoiceRoute
 import com.bitchat.android.mesh.MeshGroupTraffic
 import com.bitchat.android.mesh.MeshGroupTrafficHandler
 import com.bitchat.android.model.NoisePayloadType
-import com.bitchat.android.nostr.NostrRelayManager
-import com.bitchat.android.services.AppStateStore
-import com.bitchat.android.services.ContactIdentityResolver
+import com.bitchat.android.nostr.relay.NostrRelayManager
 import com.bitchat.android.service.MeshForegroundService
 import com.bitchat.android.service.notifications.NotificationManager
 import kotlinx.coroutines.CoroutineScope
@@ -428,7 +444,6 @@ class GroupRuntime private constructor(private val context: Context) {
     private val favoritesListener = object : FavoritesChangeListener {
         /** A favorite may just have told us their Nostr key. */
         override fun onFavoriteChanged(noiseKeyHex: String) = post { coordinator.flush() }
-        override fun onAllCleared() = Unit
     }
 
     private fun watchRelays() {

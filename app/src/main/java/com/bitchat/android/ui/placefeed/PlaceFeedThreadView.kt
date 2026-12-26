@@ -4,6 +4,7 @@ import com.bitchat.android.core.ui.component.paper.rememberArrangedItems
 import com.bitchat.android.core.ui.component.paper.itemMotion
 import com.bitchat.android.core.ui.component.paper.onHoldAnywhere
 import androidx.compose.runtime.mutableStateOf
+import com.bitchat.android.nostr.placefeed.PlaceFeedDraft
 import com.bitchat.android.nostr.placefeed.PlaceFeedError
 import androidx.compose.ui.zIndex
 import com.bitchat.android.core.ui.component.sheet.rememberTopBarAlpha
@@ -54,8 +55,8 @@ import com.bitchat.android.core.ui.component.sheet.BitchatSheetTopBar
 import com.bitchat.android.nostr.placefeed.PlaceFeedPost
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
-import com.bitchat.android.ui.HeaderIconSize
-import com.bitchat.android.ui.lastShown
+import com.bitchat.android.core.ui.lastShown
+import com.bitchat.android.ui.chat.HeaderIconSize
 import com.bitchat.android.ui.theme.BitchatMotion
 import com.bitchat.android.ui.theme.LocalPaperPalette
 import com.bitchat.android.ui.theme.PaperType

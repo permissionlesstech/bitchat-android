@@ -8,10 +8,11 @@ import android.location.Location
 import android.location.LocationManager
 import android.util.Log
 import androidx.core.app.ActivityCompat
+import com.bitchat.android.services.DataManager
 import java.util.concurrent.CopyOnWriteArraySet
-import kotlinx.coroutines.*
-import com.google.gson.Gson
-import com.google.gson.JsonSyntaxException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -35,10 +36,6 @@ class LocationChannelManager private constructor(private val context: Context) {
             liveGeohashClearedListeners.add(listener)
         }
 
-        fun removeLiveGeohashClearedListener(listener: (Collection<String>) -> Unit) {
-            liveGeohashClearedListeners.remove(listener)
-        }
-
         fun getInstance(context: Context): LocationChannelManager {
             return INSTANCE ?: synchronized(this) {
                 INSTANCE ?: LocationChannelManager(context.applicationContext).also { INSTANCE = it }
@@ -59,10 +56,8 @@ class LocationChannelManager private constructor(private val context: Context) {
 
     private val locationManager: LocationManager = context.getSystemService(Context.LOCATION_SERVICE) as LocationManager
     private val locationProvider: LocationProvider
-    private val geocoderProvider: GeocoderProvider = GeocoderFactory.get(context)
-    private var geocodingJob: Job? = null
-    private val gson = Gson()
-    private var dataManager: com.bitchat.android.services.DataManager? = null
+    private val dataManager: DataManager
+    private val selectionStore: ChannelSelectionStore
     private var selectedLocationSource: LocationSelectionSource? = null
     private var activeLocationUpdateCallback: ((Location) -> Unit)? = null
 
@@ -103,8 +98,13 @@ class LocationChannelManager private constructor(private val context: Context) {
     private val _teleported = MutableStateFlow(false)
     val teleported: StateFlow<Boolean> = _teleported
 
-    private val _locationNames = MutableStateFlow<Map<GeohashChannelLevel, String>>(emptyMap())
-    val locationNames: StateFlow<Map<GeohashChannelLevel, String>> = _locationNames
+    private val names = LocationNames(
+        scope = scope,
+        geocoderProvider = GeocoderFactory.get(context),
+        canUseLiveLocation = ::canUseLiveLocation,
+        hasSystemAccess = { _systemLocationEnabled.value && hasRuntimeLocationPermission() }
+    )
+    val locationNames: StateFlow<Map<GeohashChannelLevel, String>> = names.current
     
     private val _isLoadingLocation = MutableStateFlow(false)
     val isLoadingLocation: StateFlow<Boolean> = _isLoadingLocation
@@ -132,7 +132,8 @@ class LocationChannelManager private constructor(private val context: Context) {
         LiveLocationPrivacyGate.addRevocationListener(::cancelLiveLocationWork)
 
         // Initialize DataManager and load persisted settings
-        dataManager = com.bitchat.android.services.DataManager(context)
+        dataManager = DataManager(context)
+        selectionStore = ChannelSelectionStore(dataManager)
         loadLocationServicesState()
         syncPermissionState()
         if (!_systemLocationEnabled.value) clearLiveLocationState()
@@ -313,7 +314,7 @@ class LocationChannelManager private constructor(private val context: Context) {
             is ChannelID.Location -> teleported
         }
         _selectedChannel.value = channel
-        saveChannelSelection(channel, source)
+        selectionStore.save(channel, source)
     }
 
     /**
@@ -330,7 +331,7 @@ class LocationChannelManager private constructor(private val context: Context) {
             runCatching { listener(clearedGeohashes) }
         }
         _availableChannels.value = emptyList()
-        _locationNames.value = emptyMap()
+        names.clear()
 
         when {
             _selectedChannel.value is ChannelID.Location &&
@@ -342,7 +343,7 @@ class LocationChannelManager private constructor(private val context: Context) {
                 // a previously retained GPS fix to classify them while live access is off.
                 selectedLocationSource = LocationSelectionSource.MANUAL
                 _teleported.value = true
-                saveChannelSelection(_selectedChannel.value, selectedLocationSource)
+                selectionStore.save(_selectedChannel.value, selectedLocationSource)
             }
         }
     }
@@ -350,8 +351,7 @@ class LocationChannelManager private constructor(private val context: Context) {
     private fun cancelLiveLocationWork() {
         locationProvider.cancel()
         activeLocationUpdateCallback = null
-        geocodingJob?.cancel()
-        geocodingJob = null
+        names.cancel()
     }
 
     // MARK: - Location Operations
@@ -398,7 +398,7 @@ class LocationChannelManager private constructor(private val context: Context) {
             if (!_systemLocationEnabled.value || !hasRuntimeLocationPermission()) return@runIfAllowed
             _isLoadingLocation.value = false
             computeChannels(location, token)
-            reverseGeocodeIfNeeded(location, token)
+            names.lookUp(location, token)
         }
     }
 
@@ -483,185 +483,38 @@ class LocationChannelManager private constructor(private val context: Context) {
         }
     }
 
-    private fun reverseGeocodeIfNeeded(location: Location, token: Long) {
-        if (!canUseLiveLocation(token)) return
-        geocodingJob?.cancel()
-
-        geocodingJob = scope.launch(Dispatchers.IO) {
-            try {
-                if (!canUseLiveLocation(token)) return@launch
-                val addresses = geocoderProvider.getFromLocation(
-                    location.latitude,
-                    location.longitude,
-                    1,
-                    liveLocationToken = token
-                )
-
-                if (!isActive || !canUseLiveLocation(token)) return@launch
-
-                if (addresses.isNotEmpty()) {
-                    val address = addresses[0]
-                    val names = namesByLevel(address)
-                    LiveLocationPrivacyGate.runIfAllowed(token) {
-                        if (_systemLocationEnabled.value && hasRuntimeLocationPermission()) {
-                            _locationNames.value = names
-                        }
-                    }
-                } else {
-                    Log.w(TAG, "No reverse geocoding results")
-                }
-            } catch (e: Exception) {
-                if (e !is CancellationException) {
-                    Log.e(TAG, "Reverse geocoding failed")
-                }
-            }
-        }
-    }
-
-    private fun namesByLevel(address: android.location.Address): Map<GeohashChannelLevel, String> {
-        val dict = mutableMapOf<GeohashChannelLevel, String>()
-        
-        // Country
-        address.countryName?.takeIf { it.isNotEmpty() }?.let {
-            dict[GeohashChannelLevel.REGION] = it
-        }
-        
-        // Province (state/province or county or city)
-        address.adminArea?.takeIf { it.isNotEmpty() }?.let {
-            dict[GeohashChannelLevel.PROVINCE] = it
-        } ?: address.subAdminArea?.takeIf { it.isNotEmpty() }?.let {
-            dict[GeohashChannelLevel.PROVINCE] = it
-        } ?: address.locality?.takeIf { it.isNotEmpty() }?.let {
-            dict[GeohashChannelLevel.PROVINCE] = it
-        }
-        
-        // City (locality)
-        address.locality?.takeIf { it.isNotEmpty() }?.let {
-            dict[GeohashChannelLevel.CITY] = it
-        } ?: address.subAdminArea?.takeIf { it.isNotEmpty() }?.let {
-            dict[GeohashChannelLevel.CITY] = it
-        } ?: address.adminArea?.takeIf { it.isNotEmpty() }?.let {
-            dict[GeohashChannelLevel.CITY] = it
-        }
-        
-        // Neighborhood
-        address.subLocality?.takeIf { it.isNotEmpty() }?.let {
-            dict[GeohashChannelLevel.NEIGHBORHOOD] = it
-        } ?: address.locality?.takeIf { it.isNotEmpty() }?.let {
-            dict[GeohashChannelLevel.NEIGHBORHOOD] = it
-        }
-        
-        // Block: reuse neighborhood/locality granularity without exposing street level
-        address.subLocality?.takeIf { it.isNotEmpty() }?.let {
-            dict[GeohashChannelLevel.BLOCK] = it
-        } ?: address.locality?.takeIf { it.isNotEmpty() }?.let {
-            dict[GeohashChannelLevel.BLOCK] = it
-        }
-        
-        return dict
-    }
-
     // MARK: - Channel Persistence
-    
-    /**
-     * Save current channel selection to persistent storage
-     */
-    private fun saveChannelSelection(
-        channel: ChannelID,
-        source: LocationSelectionSource?
-    ) {
-        try {
-            val channelData = when (channel) {
-                is ChannelID.Mesh -> gson.toJson(PersistedChannel(mesh = true))
-                is ChannelID.Location -> gson.toJson(
-                    PersistedChannel(
-                        mesh = false,
-                        level = channel.channel.level.name,
-                        geohash = channel.channel.geohash,
-                        source = source?.name
-                    )
-                )
-            }
-            dataManager?.saveLastGeohashChannel(channelData)
-        } catch (e: Exception) {
-            Log.e(TAG, "Failed to save channel selection")
-        }
-    }
-    
+
     /**
      * Load persisted channel selection from storage
      */
     private fun loadPersistedChannelSelection() {
-        try {
-            val channelData = dataManager?.loadLastGeohashChannel()
-            if (!channelData.isNullOrBlank()) {
-                val persisted = gson.fromJson(channelData, PersistedChannel::class.java)
-                val channel = persisted?.toChannel()
-                val source = persisted?.selectionSource()
-                val canRestore = channel !is ChannelID.Location ||
-                    source == LocationSelectionSource.MANUAL ||
-                    (LiveLocationPrivacyGate.isEnabled &&
-                        _systemLocationEnabled.value &&
-                        _permissionState.value == PermissionState.AUTHORIZED)
-
-                if (channel != null && canRestore) {
-                    _selectedChannel.value = channel
-                    selectedLocationSource = if (channel is ChannelID.Location) source else null
-                    _teleported.value = channel is ChannelID.Location &&
-                        source == LocationSelectionSource.MANUAL
-                } else {
-                    _selectedChannel.value = ChannelID.Mesh
-                    selectedLocationSource = null
-                    _teleported.value = false
-                    saveChannelSelection(ChannelID.Mesh, source = null)
-                }
-            } else {
-                _selectedChannel.value = ChannelID.Mesh
-                selectedLocationSource = null
-            }
-        } catch (e: JsonSyntaxException) {
-            Log.e(TAG, "Failed to parse persisted channel data")
+        val saved = selectionStore.load()
+        if (saved == null) {
             _selectedChannel.value = ChannelID.Mesh
             selectedLocationSource = null
-        } catch (e: Exception) {
-            Log.e(TAG, "Failed to load persisted channel")
+            return
+        }
+
+        val channel = saved.channel
+        val source = saved.source
+        val canRestore = channel !is ChannelID.Location ||
+            source == LocationSelectionSource.MANUAL ||
+            (LiveLocationPrivacyGate.isEnabled &&
+                _systemLocationEnabled.value &&
+                _permissionState.value == PermissionState.AUTHORIZED)
+
+        if (channel != null && canRestore) {
+            _selectedChannel.value = channel
+            selectedLocationSource = if (channel is ChannelID.Location) source else null
+            _teleported.value = channel is ChannelID.Location &&
+                source == LocationSelectionSource.MANUAL
+        } else {
             _selectedChannel.value = ChannelID.Mesh
             selectedLocationSource = null
+            _teleported.value = false
+            selectionStore.save(ChannelID.Mesh, source = null)
         }
-    }
-
-    data class PersistedChannel(
-        val mesh: Boolean,
-        val level: String? = null,
-        val geohash: String? = null,
-        val source: String? = null
-    ) {
-        fun toChannel(): ChannelID? {
-            return if (mesh) {
-                ChannelID.Mesh
-            } else {
-                val levelName = level ?: return null
-                val gh = geohash ?: return null
-                ChannelID.Location.fromPersisted(levelName, gh)
-            }
-        }
-
-        fun selectionSource(): LocationSelectionSource? {
-            if (mesh) return null
-            return source?.let {
-                runCatching { LocationSelectionSource.valueOf(it) }.getOrNull()
-            } ?: LocationSelectionSource.NEARBY
-        }
-    }
-
-    /**
-     * Clear persisted channel selection (useful for testing or reset)
-     */
-    fun clearPersistedChannel() {
-        dataManager?.clearLastGeohashChannel()
-        _selectedChannel.value = ChannelID.Mesh
-        selectedLocationSource = null
-        _teleported.value = false
     }
 
     // MARK: - Location Services State Persistence
@@ -671,7 +524,7 @@ class LocationChannelManager private constructor(private val context: Context) {
      */
     private fun saveLocationServicesState(enabled: Boolean) {
         try {
-            dataManager?.saveLocationServicesEnabled(enabled)
+            dataManager.saveLocationServicesEnabled(enabled)
         } catch (e: Exception) {
             Log.e(TAG, "Failed to save location services state")
         }
@@ -682,7 +535,7 @@ class LocationChannelManager private constructor(private val context: Context) {
      */
     private fun loadLocationServicesState() {
         try {
-            val enabled = dataManager?.isLocationServicesEnabled() ?: false
+            val enabled = dataManager.isLocationServicesEnabled()
             LiveLocationPrivacyGate.update(enabled)
         } catch (e: Exception) {
             Log.e(TAG, "Failed to load location services state")
@@ -697,8 +550,7 @@ class LocationChannelManager private constructor(private val context: Context) {
         endLiveRefresh()
         locationProvider.cancel()
         
-        geocodingJob?.cancel()
-        geocodingJob = null
+        names.cancel()
         
         // Unregister receiver
         try { context.unregisterReceiver(locationStateReceiver) } catch (_: Exception) {}

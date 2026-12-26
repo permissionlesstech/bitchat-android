@@ -3,13 +3,14 @@ package com.bitchat.android.testhook
 import android.app.Application
 import android.content.Intent
 import androidx.test.core.app.ApplicationProvider
+import com.bitchat.android.conversations.AppStateStore
+import com.bitchat.android.conversations.ContactDirectory
 import com.bitchat.android.mesh.BluetoothMeshService
-import com.bitchat.android.mesh.PeerManager
+import com.bitchat.android.mesh.MeshCore
 import com.bitchat.android.mesh.UnifiedMeshService
+import com.bitchat.android.mesh.peer.PeerManager
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.service.MeshServiceHolder
-import com.bitchat.android.services.AppStateStore
-import com.bitchat.android.services.ContactDirectory
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -41,9 +42,13 @@ class SyntheticPeerTestHookTest {
         application = ApplicationProvider.getApplicationContext()
         peerManager = PeerManager()
         bluetooth = mock()
-        BluetoothMeshService::class.java.getDeclaredField("peerManager").apply {
+        val meshCore = mock<MeshCore>()
+        whenever(meshCore.getPeerInfo(any())).thenAnswer { peerManager.getPeerInfo(it.getArgument(0)) }
+        whenever(meshCore.getPeerNickname(any())).thenAnswer { peerManager.getPeerNickname(it.getArgument(0)) }
+        whenever(meshCore.removePeer(any())).thenAnswer { peerManager.removePeer(it.getArgument(0)) }
+        BluetoothMeshService::class.java.getDeclaredField("meshCore").apply {
             isAccessible = true
-            set(bluetooth, peerManager)
+            set(bluetooth, meshCore)
         }
         whenever(bluetooth.myPeerID).thenReturn("0011223344556677")
         whenever(bluetooth.isReusable()).thenReturn(true)
@@ -98,7 +103,7 @@ class SyntheticPeerTestHookTest {
         AppStateStore.setPeers(listOf(otherPeerID))
         AppStateStore.addPublicMessage(unrelatedPublic)
 
-        val injectResult = TestHookDriver.executeInjectSyntheticPeer(
+        val injectResult = SyntheticPeerHook.executeInjectSyntheticPeer(
             mesh,
             Intent().apply {
                 putExtra("peer", peerID)
@@ -118,7 +123,7 @@ class SyntheticPeerTestHookTest {
                 .any { it.id == "testhook-synthetic-dm-$peerID" }
         )
 
-        val clearResult = TestHookDriver.executeInjectSyntheticPeer(
+        val clearResult = SyntheticPeerHook.executeInjectSyntheticPeer(
             mesh,
             Intent().apply {
                 putExtra("peer", peerID)
@@ -144,7 +149,7 @@ class SyntheticPeerTestHookTest {
     fun `empty name clears synthetic peer and injected messages`() {
         val peerID = "synthetic-peer-empty-name"
 
-        TestHookDriver.executeInjectSyntheticPeer(
+        SyntheticPeerHook.executeInjectSyntheticPeer(
             mesh,
             Intent().apply {
                 putExtra("peer", peerID)
@@ -154,7 +159,7 @@ class SyntheticPeerTestHookTest {
             }
         )
 
-        val clearResult = TestHookDriver.executeInjectSyntheticPeer(
+        val clearResult = SyntheticPeerHook.executeInjectSyntheticPeer(
             mesh,
             Intent().apply {
                 putExtra("peer", peerID)
@@ -176,7 +181,7 @@ class SyntheticPeerTestHookTest {
 
     @Test
     fun `clearing absent synthetic peer is idempotent and reports false flags`() {
-        val clearResult = TestHookDriver.executeInjectSyntheticPeer(
+        val clearResult = SyntheticPeerHook.executeInjectSyntheticPeer(
             mesh,
             Intent().apply {
                 putExtra("peer", "missing-synthetic-peer")

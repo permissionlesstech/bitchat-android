@@ -46,7 +46,6 @@ class DataManager(private val context: Context) {
     val channelCreators: Map<String, String> get() = _channelCreators
     val favoritePeers: Set<String> get() = _favoritePeers
     val blockedUsers: Set<String> get() = synchronized(blockedUsersLock) { _blockedUsers.toSet() }
-    val channelMembers: Map<String, MutableSet<String>> get() = _channelMembers
     
     // MARK: - Nickname Management
     
@@ -76,11 +75,6 @@ class DataManager(private val context: Context) {
         Log.d(TAG, "Saved last geohash channel")
     }
     
-    fun clearLastGeohashChannel() {
-        prefs.edit().remove("last_geohash_channel").apply()
-        Log.d(TAG, "Cleared last geohash channel")
-    }
-
     // MARK: - Location Services State
     
     fun saveLocationServicesEnabled(enabled: Boolean) {
@@ -224,13 +218,6 @@ class DataManager(private val context: Context) {
         }
     }
     
-    fun saveBlockedUsers() {
-        synchronized(blockedUsersLock) {
-            saveBlockedUsersLocked()
-        }
-        notifyBlockListChanged()
-    }
-
     private fun saveBlockedUsersLocked() {
         // Copy first. putStringSet keeps the set instance, so later mutations would
         // modify the stored set in-place, causing SharedPreferencesImpl to skip disk
@@ -273,13 +260,6 @@ class DataManager(private val context: Context) {
         }
     }
     
-    fun saveGeohashBlockedUsers() {
-        synchronized(blockedUsersLock) {
-            saveGeohashBlockedUsersLocked()
-        }
-        notifyBlockListChanged()
-    }
-
     private fun saveGeohashBlockedUsersLocked() {
         // Copy first. putStringSet keeps the set instance, so later adds would
         // mutate the stored set and SharedPreferences would skip the write.

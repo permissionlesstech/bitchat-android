@@ -2,28 +2,29 @@ package com.bitchat.android.di
 
 import android.app.Application
 import android.content.Context
-import androidx.core.app.NotificationManagerCompat
+import com.bitchat.android.chat.ChannelManager
+import com.bitchat.android.chat.ChatState
+import com.bitchat.android.chat.ChatViewModelUtils
+import com.bitchat.android.chat.MeshDelegateHandler
+import com.bitchat.android.chat.MessageManager
+import com.bitchat.android.chat.NoiseSessionDelegate
+import com.bitchat.android.chat.PrivateChatManager
+import com.bitchat.android.chat.VerificationHandler
+import com.bitchat.android.chat.command.CommandProcessor
+import com.bitchat.android.chat.media.MediaSendingManager
+import com.bitchat.android.chat.session.ChatSessionScope
+import com.bitchat.android.chat.session.MeshAccess
 import com.bitchat.android.features.media.remote.RemoteMediaService
 import com.bitchat.android.geohash.ChannelID
 import com.bitchat.android.geohash.LocationChannelManager
 import com.bitchat.android.identity.SecureIdentityStateManager
-import com.bitchat.android.services.SeenMessageStore
-import com.bitchat.android.ui.AppStrings
-import com.bitchat.android.ui.appStrings
-import com.bitchat.android.ui.ChannelManager
-import com.bitchat.android.ui.ChatState
-import com.bitchat.android.ui.ChatViewModelUtils
-import com.bitchat.android.ui.CommandProcessor
+import com.bitchat.android.language.AppStrings
+import com.bitchat.android.language.appStrings
+import com.bitchat.android.conversations.SeenMessageStore
+import com.bitchat.android.services.routing.MessageRouterAccess
 import com.bitchat.android.services.DataManager
-import com.bitchat.android.ui.MediaSendingManager
-import com.bitchat.android.ui.MeshDelegateHandler
-import com.bitchat.android.ui.MessageManager
-import com.bitchat.android.ui.NoiseSessionDelegate
+import com.bitchat.android.services.FavoritesAccess
 import com.bitchat.android.service.notifications.NotificationManager
-import com.bitchat.android.ui.PrivateChatManager
-import com.bitchat.android.ui.VerificationHandler
-import com.bitchat.android.ui.session.ChatSessionScope
-import com.bitchat.android.ui.session.MeshAccess
 import dagger.Lazy
 import dagger.Module
 import dagger.Provides
@@ -114,6 +115,8 @@ object ChatSessionModule {
         dataManager: DataManager,
         noiseSessionDelegate: NoiseSessionDelegate,
         strings: AppStrings,
+        routerAccess: MessageRouterAccess,
+        favoritesAccess: FavoritesAccess,
         seenMessageStore: SeenMessageStore
     ): PrivateChatManager = PrivateChatManager(
         state = state,
@@ -121,6 +124,8 @@ object ChatSessionModule {
         dataManager = dataManager,
         noiseSessionDelegate = noiseSessionDelegate,
         strings = strings,
+        routerAccess = routerAccess,
+        favoritesAccess = favoritesAccess,
         hasReadReceiptBeenSent = { messageID ->
             seenMessageStore.hasReadReceiptBeenSent(messageID)
         },
@@ -137,6 +142,7 @@ object ChatSessionModule {
         channelManager: ChannelManager,
         privateChatManager: PrivateChatManager,
         strings: AppStrings,
+        routerAccess: MessageRouterAccess,
         sessionScope: ChatSessionScope
     ): CommandProcessor = CommandProcessor(
         state = state,
@@ -144,13 +150,14 @@ object ChatSessionModule {
         channelManager = channelManager,
         privateChatManager = privateChatManager,
         strings = strings,
+        routerAccess = routerAccess,
         coroutineScope = sessionScope.scope
     )
 
     @Provides
     @ActivityRetainedScoped
     fun provideNotificationManager(@ApplicationContext context: Context): NotificationManager =
-        NotificationManager(context, NotificationManagerCompat.from(context))
+        NotificationManager.create(context)
 
     @Provides
     @ActivityRetainedScoped
@@ -161,7 +168,8 @@ object ChatSessionModule {
         identityManager: SecureIdentityStateManager,
         state: ChatState,
         notificationManager: NotificationManager,
-        messageManager: MessageManager
+        messageManager: MessageManager,
+        favoritesAccess: FavoritesAccess
     ): VerificationHandler = VerificationHandler(
         context = context,
         scope = sessionScope.scope,
@@ -169,7 +177,8 @@ object ChatSessionModule {
         identityManager = identityManager,
         state = state,
         notificationManager = notificationManager,
-        messageManager = messageManager
+        messageManager = messageManager,
+        favoritesAccess = favoritesAccess
     )
 
     @Provides
@@ -203,6 +212,7 @@ object ChatSessionModule {
         notificationManager: NotificationManager,
         sessionScope: ChatSessionScope,
         meshAccess: MeshAccess,
+        routerAccess: MessageRouterAccess,
         seenMessageStore: SeenMessageStore
     ): MeshDelegateHandler = MeshDelegateHandler(
         state = state,
@@ -215,6 +225,7 @@ object ChatSessionModule {
         getMyPeerID = { meshAccess.myPeerID },
         getMeshService = { meshAccess.unified },
         strings = application.appStrings(),
+        routerAccess = routerAccess,
         markMessageReadLocally = { messageID ->
             seenMessageStore.markReadLocally(messageID)
         }

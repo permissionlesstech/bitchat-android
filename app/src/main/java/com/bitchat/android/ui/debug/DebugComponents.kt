@@ -1,7 +1,5 @@
 package com.bitchat.android.ui.debug
 
-import com.bitchat.android.core.ui.component.paper.itemMotion
-import com.bitchat.android.core.ui.component.paper.ArrangedItems
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
@@ -36,6 +34,7 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.bitchat.android.core.ui.component.paper.ArrangedItems
 import com.bitchat.android.core.ui.component.paper.PaperCard
 import com.bitchat.android.core.ui.component.paper.PaperCardSlice
 import com.bitchat.android.core.ui.component.paper.PaperDot
@@ -43,7 +42,8 @@ import com.bitchat.android.core.ui.component.paper.PaperSectionHeader
 import com.bitchat.android.core.ui.component.paper.PaperSlider
 import com.bitchat.android.core.ui.component.paper.PaperSpacing
 import com.bitchat.android.core.ui.component.paper.easedTextHeight
-import com.bitchat.android.ui.pressScaleClickable
+import com.bitchat.android.core.ui.component.paper.itemMotion
+import com.bitchat.android.core.ui.pressScaleClickable
 import com.bitchat.android.ui.theme.BitchatMotion
 import com.bitchat.android.ui.theme.LocalPaperPalette
 import com.bitchat.android.ui.theme.PaperType

@@ -18,10 +18,6 @@ object MeshServicePreferences {
         return prefs.getBoolean(KEY_AUTO_START, default)
     }
 
-    fun setAutoStartEnabled(enabled: Boolean) {
-        prefs.edit().putBoolean(KEY_AUTO_START, enabled).apply()
-    }
-
     fun isBackgroundEnabled(default: Boolean = true): Boolean {
         return prefs.getBoolean(KEY_BACKGROUND_ENABLED, default)
     }

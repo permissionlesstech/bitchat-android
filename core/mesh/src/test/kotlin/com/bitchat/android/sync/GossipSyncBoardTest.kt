@@ -14,6 +14,9 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import com.bitchat.android.protocol.sync.GCSFilter
+import com.bitchat.android.protocol.sync.PacketIdUtil
+import com.bitchat.android.protocol.sync.SyncTypeFlags
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class GossipSyncBoardTest {

@@ -560,7 +560,6 @@
     <string name="cd_file">ไฟล์</string>
     <string name="cd_image">รูปภาพ</string>
     <string name="cd_cancel">ยกเลิก</string>
-    <string name="cd_link">ลิงก์</string>
     <string name="cd_record_voice">อัดข้อความเสียง</string>
 
     <string name="image_unavailable">รูปภาพใช้งานไม่ได้</string>

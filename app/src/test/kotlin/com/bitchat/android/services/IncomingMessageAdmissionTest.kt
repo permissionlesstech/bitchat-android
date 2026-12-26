@@ -1,16 +1,20 @@
 package com.bitchat.android.services
 
-import com.bitchat.android.ui.EnglishStrings
+import com.bitchat.android.chat.ChatState
+import com.bitchat.android.chat.MessageManager
+import com.bitchat.android.chat.NoiseSessionDelegate
+import com.bitchat.android.chat.PrivateChatManager
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
+import com.bitchat.android.conversations.AppStateStore
+import com.bitchat.android.conversations.ConversationRepository
+import com.bitchat.android.conversations.ConversationStorageCipher
+import com.bitchat.android.conversations.InMemoryConversationStorageCipher
+import com.bitchat.android.language.EnglishStrings
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.BitchatMessageType
 import com.bitchat.android.model.DeliveryStatus
-import com.bitchat.android.ui.ChatState
-import com.bitchat.android.services.DataManager
-import com.bitchat.android.ui.MessageManager
-import com.bitchat.android.ui.NoiseSessionDelegate
-import com.bitchat.android.ui.PrivateChatManager
+import com.bitchat.android.services.routing.MessageRouterAccess
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.TestScope
@@ -216,6 +220,8 @@ class IncomingMessageAdmissionTest {
             messageManager = MessageManager(state),
             dataManager = DataManager(context),
             noiseSessionDelegate = testNoiseDelegate(),
+            routerAccess = MessageRouterAccess(context),
+            favoritesAccess = FavoritesAccess(context),
             strings = EnglishStrings
         )
         var callbackInvoked = false
@@ -253,6 +259,8 @@ class IncomingMessageAdmissionTest {
             messageManager = MessageManager(state),
             dataManager = DataManager(context),
             noiseSessionDelegate = testNoiseDelegate(),
+            routerAccess = MessageRouterAccess(context),
+            favoritesAccess = FavoritesAccess(context),
             strings = EnglishStrings
         )
 
@@ -318,6 +326,8 @@ class IncomingMessageAdmissionTest {
             messageManager = MessageManager(state),
             dataManager = DataManager(context),
             noiseSessionDelegate = testNoiseDelegate(),
+            routerAccess = MessageRouterAccess(context),
+            favoritesAccess = FavoritesAccess(context),
             strings = EnglishStrings
         )
         var callbackInvoked = false

@@ -2,12 +2,11 @@ package com.bitchat.android.nostr.placefeed
 
 import android.content.Context
 import android.util.Log
-import androidx.core.app.NotificationManagerCompat
 import com.bitchat.android.bridge.BridgeRuntime
 import com.bitchat.android.geohash.LiveLocationPrivacyGate
-import com.bitchat.android.nostr.NostrIdentityBridge
-import com.bitchat.android.nostr.NostrRelayManager
-import com.bitchat.android.nostr.RelayDirectory
+import com.bitchat.android.nostr.protocol.NostrIdentityBridge
+import com.bitchat.android.nostr.relay.NostrRelayManager
+import com.bitchat.android.nostr.relay.RelayDirectory
 import com.bitchat.android.service.notifications.NotificationManager
 import com.bitchat.android.services.DataManager
 
@@ -24,9 +23,7 @@ object PlaceFeedInitializer {
             PlaceFeedPreferences.init(appContext)
             val dataManager by lazy { DataManager(appContext) }
             var loadedBlockListGeneration = -1L
-            val notifications by lazy {
-                NotificationManager(appContext, NotificationManagerCompat.from(appContext))
-            }
+            val notifications by lazy { NotificationManager.create(appContext) }
             PlaceFeedManager.getInstance().initialize(
                 PlaceFeedDependencies(
                     relayLookup = { geohash, count ->

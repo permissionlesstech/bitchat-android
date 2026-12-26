@@ -1,7 +1,6 @@
 package com.bitchat.android.model
 
 import android.os.Parcelable
-import com.google.gson.GsonBuilder
 import kotlinx.parcelize.Parcelize
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -57,17 +56,6 @@ sealed class DeliveryStatus : Parcelable {
 
     @Parcelize
     data class PartiallyDelivered(val reached: Int, val total: Int) : DeliveryStatus()
-
-    fun getDisplayText(): String {
-        return when (this) {
-            is Sending -> "Sending..."
-            is Sent -> "Sent"
-            is Delivered -> "Delivered to ${this.to}"
-            is Read -> "Read by ${this.by}"
-            is Failed -> "Failed: ${this.reason}"
-            is PartiallyDelivered -> "Delivered to ${this.reached}/${this.total}"
-        }
-    }
 }
 
 /**

@@ -1,7 +1,7 @@
 # Message reactions
 
 Emoji reactions, wire-compatible with iOS `MessageInteractionCodec`. Golden vectors live in
-`app/src/test/java/com/bitchat/android/model/MessageReactionsTest.kt`.
+`core/domain/src/test/kotlin/com/bitchat/android/model/MessageReactionsTest.kt`.
 
 ## Wire format
 

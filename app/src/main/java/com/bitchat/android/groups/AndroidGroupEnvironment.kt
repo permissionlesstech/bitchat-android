@@ -1,13 +1,15 @@
 package com.bitchat.android.groups
 
 import android.content.Context
-import androidx.core.app.NotificationManagerCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ProcessLifecycleOwner
+import com.bitchat.android.conversations.AppStateStore
 import com.bitchat.android.favorites.FavoriteRelationship
 import com.bitchat.android.favorites.FavoritesPersistenceService
 import com.bitchat.android.features.media.remote.RemoteMediaService
 import com.bitchat.android.features.voice.LiveVoiceManager
+import com.bitchat.android.groups.crew.CrewCheckInPayload
+import com.bitchat.android.identity.ContactIdentityResolver
 import com.bitchat.android.identity.SecureIdentityStateManager
 import com.bitchat.android.mesh.MeshService
 import com.bitchat.android.model.BitchatMessage
@@ -15,17 +17,15 @@ import com.bitchat.android.model.DeliveryStatus
 import com.bitchat.android.model.NoisePayloadType
 import com.bitchat.android.model.mediaFileName
 import com.bitchat.android.noise.NoiseSession
-import com.bitchat.android.nostr.DmRelayListResolver
-import com.bitchat.android.nostr.NostrEmbeddedBitChat
-import com.bitchat.android.nostr.NostrIdentity
-import com.bitchat.android.nostr.NostrIdentityBridge
-import com.bitchat.android.nostr.NostrPeerInteropStore
-import com.bitchat.android.nostr.NostrPeerWireMode
-import com.bitchat.android.nostr.NostrProtocol
-import com.bitchat.android.nostr.NostrRelayManager
+import com.bitchat.android.nostr.dm.DmRelayListResolver
+import com.bitchat.android.nostr.dm.NostrEmbeddedBitChat
+import com.bitchat.android.nostr.dm.NostrPeerInteropStore
+import com.bitchat.android.nostr.dm.NostrPeerWireMode
+import com.bitchat.android.nostr.protocol.NostrIdentity
+import com.bitchat.android.nostr.protocol.NostrIdentityBridge
+import com.bitchat.android.nostr.protocol.NostrProtocol
+import com.bitchat.android.nostr.relay.NostrRelayManager
 import com.bitchat.android.service.MeshServiceHolder
-import com.bitchat.android.services.AppStateStore
-import com.bitchat.android.services.ContactIdentityResolver
 import com.bitchat.android.services.ConversationListPreferences
 import com.bitchat.android.services.DataManager
 import com.bitchat.android.service.notifications.NotificationManager
@@ -48,9 +48,7 @@ internal class AndroidGroupEnvironment(
 ) : GroupEnvironment {
     private val background = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val relays by lazy { NostrRelayManager.getInstance(context) }
-    private val notifications by lazy {
-        NotificationManager(context, NotificationManagerCompat.from(context))
-    }
+    private val notifications by lazy { NotificationManager.create(context) }
     private val preferences by lazy { DataManager(context) }
     private val liveVoice by lazy { LiveVoiceManager.getInstance(context) }
     private var blockListGeneration: Long? = null

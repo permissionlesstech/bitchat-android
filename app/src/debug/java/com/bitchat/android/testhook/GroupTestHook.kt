@@ -2,13 +2,13 @@ package com.bitchat.android.testhook
 
 import android.content.Context
 import android.content.Intent
+import com.bitchat.android.conversations.AppStateStore
 import com.bitchat.android.geohash.LiveLocationPrivacyGate
-import com.bitchat.android.groups.CrewCheckInStatus
-import com.bitchat.android.groups.CrewLocationBeacon
 import com.bitchat.android.groups.GroupCommandResult
 import com.bitchat.android.groups.GroupIds
 import com.bitchat.android.groups.GroupRuntime
-import com.bitchat.android.services.AppStateStore
+import com.bitchat.android.groups.crew.CrewCheckInStatus
+import com.bitchat.android.groups.crew.CrewLocationBeacon
 import kotlin.math.abs
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first

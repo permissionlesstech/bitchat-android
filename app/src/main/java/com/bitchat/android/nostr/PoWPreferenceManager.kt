@@ -50,13 +50,6 @@ object PoWPreferenceManager {
     }
     
     /**
-     * Get current PoW enabled state
-     */
-    fun isPowEnabled(): Boolean {
-        return _powEnabled.value
-    }
-    
-    /**
      * Set PoW enabled state
      */
     fun setPowEnabled(enabled: Boolean) {
@@ -64,13 +57,6 @@ object PoWPreferenceManager {
         if (::sharedPrefs.isInitialized) {
             sharedPrefs.edit().putBoolean(KEY_POW_ENABLED, enabled).apply()
         }
-    }
-    
-    /**
-     * Get current PoW difficulty setting
-     */
-    fun getPowDifficulty(): Int {
-        return _powDifficulty.value
     }
     
     /**
@@ -108,22 +94,6 @@ object PoWPreferenceManager {
     fun resetToDefaults() {
         setPowEnabled(DEFAULT_POW_ENABLED)
         setPowDifficulty(DEFAULT_POW_DIFFICULTY)
-    }
-    
-    /**
-     * Get difficulty levels with descriptions for UI
-     */
-    fun getDifficultyLevels(): List<Pair<Int, String>> {
-        return listOf(
-            0 to "Disabled (no PoW)",
-            8 to "Very Low (instant)",
-            12 to "Low (~0.1s)",
-            16 to "Medium (~2s)",
-            20 to "High (~30s)",
-            24 to "Very High (~8m)",
-            28 to "Extreme (~2h)",
-            32 to "Maximum (~8h)"
-        )
     }
     
     /**

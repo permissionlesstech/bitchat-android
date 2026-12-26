@@ -1,10 +1,11 @@
 package com.bitchat.android.groups
 
 import androidx.annotation.StringRes
+import com.bitchat.android.groups.crew.CrewCheckInPayload
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.DeliveryStatus
 import com.bitchat.android.model.PeerCapabilities
-import com.bitchat.android.nostr.NostrIdentity
+import com.bitchat.android.nostr.protocol.NostrIdentity
 
 /** Someone who could be added to a group, with keys proven over an earlier Noise session. */
 data class GroupContact(

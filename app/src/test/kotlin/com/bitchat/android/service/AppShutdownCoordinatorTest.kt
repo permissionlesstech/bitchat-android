@@ -4,15 +4,16 @@ import android.app.Application
 import android.content.Context
 import android.os.Build
 import androidx.core.app.NotificationManagerCompat
+import com.bitchat.android.conversations.ContactDirectory
+import com.bitchat.android.conversations.InMemoryConversationStorageCipher
 import com.bitchat.android.identity.SecureIdentityStateManager
 import com.bitchat.android.mesh.MeshService
-import com.bitchat.android.mesh.PowerManager
-import com.bitchat.android.nostr.NostrRelayManager
+import com.bitchat.android.mesh.bluetooth.PowerManager
+import com.bitchat.android.nostr.relay.NostrRelayManager
 import com.bitchat.android.panic.ProcessRestarter
-import com.bitchat.android.services.ContactDirectory
-import com.bitchat.android.services.InMemoryConversationStorageCipher
-import com.bitchat.android.services.MessageOutboxStore
-import com.bitchat.android.services.MessageRouter
+import com.bitchat.android.services.routing.MessageOutboxStore
+import com.bitchat.android.services.routing.MessageRouter
+import com.bitchat.android.services.routing.MessageRouterAccess
 import com.bitchat.android.sync.GossipSyncManager
 import dagger.Lazy
 import kotlinx.coroutines.CompletableDeferred
@@ -217,7 +218,7 @@ class AppShutdownCoordinatorTest {
             MeshServiceHolder.setGossipManager(gossip) { it }
 
             val job = launch {
-                AppShutdownCoordinator.flushPersistentStateBeforeKill()
+                AppShutdownCoordinator.flushPersistentStateBeforeKill(MessageRouterAccess(context))
             }
 
             withTimeout(2_000L) {
@@ -258,7 +259,7 @@ class AppShutdownCoordinatorTest {
 
             router.sendPrivate("queued-before-quit", "aaaabbbbccccdddd", "peer", "msg-quit-1")
 
-            AppShutdownCoordinator.flushPersistentStateBeforeKill()
+            AppShutdownCoordinator.flushPersistentStateBeforeKill(MessageRouterAccess(context))
 
             assertFalse("Normal shutdown must stop outbox scheduler", router.isSchedulerRunning)
             assertTrue("Outbox file must be persisted before kill", outboxFile.exists())

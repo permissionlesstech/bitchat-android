@@ -129,7 +129,7 @@ class PacketProcessorLoadTest {
 
     private suspend fun recordingDelegate(handled: MutableList<ULong>): PacketProcessorDelegate {
         val delegate = mock<PacketProcessorDelegate>()
-        whenever(delegate.validatePacketSecurity(any(), any())).thenReturn(true)
+        whenever(delegate.admit(any(), any())).thenReturn(PacketAdmission.Accepted())
         doAnswer { invocation ->
             handled += invocation.getArgument<RoutedPacket>(0).packet.timestamp
             Unit

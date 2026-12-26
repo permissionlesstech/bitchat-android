@@ -157,6 +157,10 @@ dependencies {
     implementation(project(":core:domain"))
     implementation(project(":core:designsystem"))
     implementation(project(":core:tor"))
+    implementation(project(":core:protocol"))
+    implementation(project(":core:identity"))
+    implementation(project(":core:conversations"))
+    implementation(project(":core:voice"))
     implementation(project(":core:mesh"))
 
     // Core Android dependencies
@@ -229,7 +233,8 @@ dependencies {
     implementation(libs.androidx.exifinterface)
     
     // Testing
-    testImplementation(testFixtures(project(":core:mesh")))
+    testImplementation(testFixtures(project(":core:domain")))
+    testImplementation(testFixtures(project(":core:conversations")))
     testImplementation(libs.androidx.lifecycle.runtime.testing)
     testImplementation(libs.bundles.testing)
     testImplementation(platform(libs.androidx.compose.bom))
@@ -244,9 +249,10 @@ dependencies {
 // Robolectric resolves Android runtime jars itself (outside Gradle dependency resolution).
 // Its legacy repo1 endpoint rejects cold GitHub-hosted runners with HTTP 403.
 tasks.withType<org.gradle.api.tasks.testing.Test>().configureEach {
-    // Robolectric keeps every Android version it has run in memory. The tests need more than
-    // Gradle's 512 MB, and near that limit they are slow enough to run into their timeouts.
-    maxHeapSize = "2g"
+    // The architecture tests read the sources and build files of every module.
+    inputs.files(
+        fileTree(rootDir) { include("*/src/**/*.kt", "*/src/**/*.java", "core/*/src/**/*.kt", "core/*/src/**/*.java", "*/build.gradle.kts", "core/*/build.gradle.kts") }
+    ).withPropertyName("moduleSources").withPathSensitivity(PathSensitivity.RELATIVE)
     systemProperty(
         "robolectric.dependency.repo.url",
         "https://repo.maven.apache.org/maven2"

@@ -37,13 +37,12 @@ import com.bitchat.android.core.ui.component.paper.PaperSegmented
 import com.bitchat.android.core.ui.component.paper.PaperSpacing
 import com.bitchat.android.core.ui.component.paper.PaperSwap
 import com.bitchat.android.core.ui.component.paper.PaperToggleRow
-import com.bitchat.android.core.ui.component.paper.easedTextHeight
 import com.bitchat.android.diagnostics.ConnectedDevice
 import com.bitchat.android.diagnostics.ConnectionType
 import com.bitchat.android.diagnostics.DebugScanResult
 import com.bitchat.android.diagnostics.DebugSettingsManager
 import com.bitchat.android.mesh.BluetoothMeshService
-import com.bitchat.android.services.meshgraph.MeshGraphService
+import com.bitchat.android.mesh.graph.MeshGraphService
 import com.bitchat.android.ui.theme.LocalPaperPalette
 import com.bitchat.android.wifiaware.WifiAwareController
 

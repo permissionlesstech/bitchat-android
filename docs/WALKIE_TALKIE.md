@@ -169,25 +169,30 @@ gesture.
 
 | Piece | File |
 | --- | --- |
-| Screen, channel line, status, tuning | `app/src/main/java/com/bitchat/android/ui/walkie/WalkieTalkieSheet.kt` |
-| Channel chips | `app/src/main/java/com/bitchat/android/ui/walkie/WalkieTuner.kt` |
+| Screen | `app/src/main/java/com/bitchat/android/ui/walkie/WalkieTalkieSheet.kt` |
+| Channels, tuning, readiness | `app/src/main/java/com/bitchat/android/ui/walkie/WalkieChannels.kt` |
+| Channel rail and the line under it | `app/src/main/java/com/bitchat/android/ui/walkie/WalkieRail.kt`, `WalkieChannelLine.kt` |
+| Instrument screen and its status line | `app/src/main/java/com/bitchat/android/ui/walkie/WalkieDisplay.kt`, `WalkieScreenPanel.kt`, `WalkieStatusLine.kt` |
+| Current hold: microphone, clock, outcome | `app/src/main/java/com/bitchat/android/ui/walkie/WalkieHoldState.kt`, `WalkieHoldEffects.kt`, `WalkieHoldKey.kt` |
+| Channel chips (screen part / chips coming and going / flicks and settling / layout and drawing) | `app/src/main/java/com/bitchat/android/ui/walkie/WalkieTuner.kt`, `WalkieTunerRail.kt`, `WalkieTunerMotion.kt`, `WalkieTunerChips.kt` |
 | Empty-state radar | `app/src/main/java/com/bitchat/android/ui/walkie/WalkieRadar.kt` |
-| Shared waveform (drawing / time buffer) | `app/src/main/java/com/bitchat/android/ui/walkie/WalkieRiver.kt`, `WalkieRiverBuffer.kt` |
-| Talk key | `app/src/main/java/com/bitchat/android/ui/walkie/WalkieKey.kt` |
+| Shared waveform (drawing / name tags / voices and takes / time buffer) | `app/src/main/java/com/bitchat/android/ui/walkie/WalkieRiver.kt`, `WalkieRiverFrame.kt`, `WalkieRiverTags.kt`, `WalkieTape.kt`, `WalkieTapeEffects.kt`, `WalkieRiverBuffer.kt` |
+| Talk key | `app/src/main/java/com/bitchat/android/ui/walkie/WalkieKey.kt`, `WalkieKeyDrawing.kt` |
 | Haptics | `app/src/main/java/com/bitchat/android/ui/walkie/WalkieHaptics.kt` |
 | Hardware colours (dark and light) | `app/src/main/java/com/bitchat/android/ui/walkie/WalkieDeckColors.kt` |
-| Hold lifecycle (start, meter, tail, cap, cancel) | `core/mesh/src/main/java/com/bitchat/android/ui/walkie/WalkieTransmitter.kt` |
-| Pure rules (readiness, talker, level, cancel, channel list, tuner snapping) | `core/mesh/src/main/java/com/bitchat/android/ui/walkie/WalkieTalkieModel.kt` |
-| Internet walkie file playback (speaker routing, PCM loudness meter) | `core/mesh/src/main/java/com/bitchat/android/features/voice/WalkieFilePlayer.kt` |
+| Hold lifecycle (start, meter, tail, cap, cancel) | `core/voice/src/main/java/com/bitchat/android/features/walkie/WalkieTransmitter.kt` |
+| Pure rules (readiness, talker, level, cancel, channel list, tuner snapping) | `core/voice/src/main/java/com/bitchat/android/features/walkie/WalkieTalkieModel.kt` |
+| Internet walkie file playback (speaker routing, PCM loudness meter) | `core/voice/src/main/java/com/bitchat/android/features/voice/WalkieFilePlayer.kt` |
 | Signed Walkie PTT v1 group message metadata (`0x0E`/`0x0F`) | `app/src/main/java/com/bitchat/android/groups/WalkiePttPayload.kt` |
 | Active talkers, playback loudness, tuning, BLE/internet dedup | `LiveVoiceManager.activeTalkers`, `LiveVoiceManager.playbackLevel`, `LiveVoiceManager.tuneWalkie` |
 
-Unit tests live in `app/src/test/kotlin/com/bitchat/android/ui/walkie/`.
+Unit tests live in `core/voice/src/test/kotlin/com/bitchat/android/features/walkie/` (shared rules) and
+`app/src/test/kotlin/com/bitchat/android/ui/walkie/` (phone deck).
 
 ## Wear OS
 
 The watch has the same walkie-talkie, built on the same shared code. It uses
-`WalkieTransmitter.kt` and `WalkieTalkieModel.kt` from the `:core:mesh` module,
+`WalkieTransmitter.kt` and `WalkieTalkieModel.kt` from the `:core:voice` module,
 so hold, tail, minimum length,
 60 s cap and cancel distance match the phone exactly. Only the screen is
 watch-specific.
@@ -215,5 +220,9 @@ watch-specific.
 
 | Piece | File |
 | --- | --- |
-| Watch screen, pad, bezel clock, haptics | `wear/src/main/java/com/bitchat/watch/ui/WalkieTalkieScreen.kt` |
-| `#mesh` page and DM route | `wear/src/main/java/com/bitchat/watch/ui/ChatMenuScreen.kt`, `wear/src/main/java/com/bitchat/watch/MainActivity.kt` |
+| Watch screen | `wear/src/main/java/com/bitchat/watch/ui/walkie/WalkieTalkieScreen.kt` |
+| Current hold: pad gestures, clock, outcome, haptics | `wear/src/main/java/com/bitchat/watch/ui/walkie/WalkieHoldPad.kt`, `WalkieHold.kt`, `WalkieHoldEffects.kt` |
+| Live reachability, transmitter, DM claim | `wear/src/main/java/com/bitchat/watch/ui/walkie/WalkieConversation.kt` |
+| Pad, and the waves and bezel clock around it | `wear/src/main/java/com/bitchat/watch/ui/walkie/WalkiePad.kt`, `WalkieStage.kt` |
+| Channel line, status lines | `wear/src/main/java/com/bitchat/watch/ui/walkie/WalkieStatusLines.kt` |
+| `#mesh` page and DM route | `wear/src/main/java/com/bitchat/watch/ui/chat/ChatMenuScreen.kt`, `wear/src/main/java/com/bitchat/watch/navigation/WearScreenContent.kt` |

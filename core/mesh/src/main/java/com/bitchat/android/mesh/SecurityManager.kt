@@ -2,17 +2,20 @@ package com.bitchat.android.mesh
 
 import android.util.Log
 import com.bitchat.android.crypto.EncryptionService
-import com.bitchat.android.protocol.BitchatPacket
-import com.bitchat.android.sync.PacketIdUtil
-import com.bitchat.android.protocol.MessageType
+import com.bitchat.android.mesh.incoming.VideoFrameDeduplicator
+import com.bitchat.android.mesh.peer.AnnouncementIdentityValidator
+import com.bitchat.android.mesh.peer.VerifiedAnnouncement
 import com.bitchat.android.model.RoutedPacket
 import com.bitchat.android.noise.AuthenticatedNoiseSession
 import com.bitchat.android.noise.NoiseDecryptionResult
+import com.bitchat.android.protocol.BitchatPacket
+import com.bitchat.android.protocol.MessageType
+import com.bitchat.android.protocol.sync.PacketIdUtil
 import com.bitchat.android.util.toHexString
-import kotlinx.coroutines.*
-import kotlinx.coroutines.channels.Channel
 import java.util.*
 import kotlin.collections.mutableSetOf
+import kotlinx.coroutines.*
+import kotlinx.coroutines.channels.Channel
 
 /**
  * Manages security aspects of the mesh network including duplicate detection,
@@ -28,7 +31,6 @@ class SecurityManager(private val encryptionService: EncryptionService, private 
         private const val MAX_PROCESSED_MESSAGES = com.bitchat.android.util.AppConstants.Security.MAX_PROCESSED_MESSAGES
         private const val MAX_PROCESSED_KEY_EXCHANGES = com.bitchat.android.util.AppConstants.Security.MAX_PROCESSED_KEY_EXCHANGES
         private const val KEY_EXCHANGE_DEDUP_TIMEOUT = com.bitchat.android.util.AppConstants.Security.KEY_EXCHANGE_DEDUP_TIMEOUT_MS
-        private const val MAX_VIDEO_DEDUP_STREAMS = 32
         private val SIGNED_MESSAGE_TYPES = setOf(
             MessageType.ANNOUNCE,
             MessageType.MESSAGE,
@@ -39,80 +41,12 @@ class SecurityManager(private val encryptionService: EncryptionService, private 
         )
     }
 
-    /** Compact 256-packet sliding sequence bitmap for high-rate VIDEO_FRAME deduplication. */
-    private class VideoStreamDedupWindow {
-        var highest: Long = -1L
-        val bits = LongArray(4) // 256 bits
-
-        private fun expand(seq16: Int): Long {
-            if (highest < 0L) return seq16.toLong()
-            val base = highest - (highest and 0xFFFFL)
-            var candidate = base + seq16
-            if (candidate - highest > 0x8000L) candidate -= 0x10000L
-            if (highest - candidate > 0x8000L) candidate += 0x10000L
-            return candidate
-        }
-
-        fun isDuplicate(seq16: Int): Boolean {
-            if (highest < 0L) return false
-            val seq = expand(seq16)
-            if (seq > highest) return false
-            val age = (highest - seq).toInt()
-            if (age >= 256) return true
-            return ((bits[age ushr 6] ushr (age and 63)) and 1L) != 0L
-        }
-
-        fun markSeen(seq16: Int): Boolean {
-            val seq = expand(seq16)
-            if (highest < 0L) {
-                highest = seq
-                bits[0] = 1L
-                return true
-            }
-            if (seq > highest) {
-                val shift = (seq - highest).toInt()
-                if (shift >= 256) {
-                    bits.fill(0L)
-                } else {
-                    shiftUp(shift)
-                }
-                highest = seq
-                bits[0] = bits[0] or 1L
-                return true
-            }
-            val age = (highest - seq).toInt()
-            if (age >= 256) return false
-            val word = age ushr 6
-            val mask = 1L shl (age and 63)
-            if ((bits[word] and mask) != 0L) return false
-            bits[word] = bits[word] or mask
-            return true
-        }
-
-        private fun shiftUp(shift: Int) {
-            val wordShift = shift ushr 6
-            val bitShift = shift and 63
-            for (i in 3 downTo 0) {
-                val src = i - wordShift
-                var v = if (src >= 0) bits[src] shl bitShift else 0L
-                if (bitShift != 0 && src - 1 >= 0) {
-                    v = v or (bits[src - 1] ushr (64 - bitShift))
-                }
-                bits[i] = v
-            }
-        }
-    }
-    
     // Security tracking
     private val processedMessages = Collections.synchronizedSet(mutableSetOf<String>())
     private val processedKeyExchanges = Collections.synchronizedSet(mutableSetOf<String>())
     private val messageTimestamps = Collections.synchronizedMap(mutableMapOf<String, Long>())
     private val keyExchangeTimestamps = Collections.synchronizedMap(mutableMapOf<String, Long>())
-    private val videoDedupLock = Any()
-    private val videoDedupWindows = object : LinkedHashMap<String, VideoStreamDedupWindow>(32, 0.75f, true) {
-        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, VideoStreamDedupWindow>?): Boolean =
-            size > MAX_VIDEO_DEDUP_STREAMS
-    }
+    private val videoFrames = VideoFrameDeduplicator()
     
     // Delegate for callbacks
     var delegate: SecurityManagerDelegate? = null
@@ -128,13 +62,11 @@ class SecurityManager(private val encryptionService: EncryptionService, private 
         startPeriodicCleanup()
     }
     
-    /**
-     * Validate packet security (timestamp, replay attacks, duplicates, signatures)
-     */
-    fun validatePacket(packet: BitchatPacket, peerID: String): Boolean {
+    /** Checks the timestamp, replays, duplicates and the signature of an incoming packet. */
+    fun admit(packet: BitchatPacket, peerID: String): PacketAdmission {
         // Skip validation for our own packets
         if (peerID == myPeerID) {
-            return false
+            return PacketAdmission.Rejected
         }
         
         // Replay attack protection (same 5-minute window as iOS)
@@ -161,7 +93,7 @@ class SecurityManager(private val encryptionService: EncryptionService, private 
                 TAG,
                 "Dropping future-dated ${messageType?.name ?: packet.type} from $peerID"
             )
-            return false
+            return PacketAdmission.Rejected
         }
 
         // LEAVE mutates presence immediately and cannot be safely replayed after the in-memory
@@ -176,23 +108,16 @@ class SecurityManager(private val encryptionService: EncryptionService, private 
             }
             if (clockSkew > MESSAGE_TIMEOUT.toULong()) {
                 Log.w(TAG, "Dropping stale or future-dated LEAVE from $peerID")
-                return false
+                return PacketAdmission.Rejected
             }
         }
 
-        // Fast O(1) sliding-window dedup for high-rate live VIDEO_FRAME streams:
-        // avoids SHA-256 hashing and flooding the 5-minute processedMessages cache.
-        if (messageType == MessageType.VIDEO_FRAME && packet.payload.size >= 10) {
-            val streamKey = videoStreamDedupKey(peerID, packet.payload)
-            val seq16 = ((packet.payload[8].toInt() and 0xFF) shl 8) or (packet.payload[9].toInt() and 0xFF)
-            val alreadySeen = synchronized(videoDedupLock) {
-                videoDedupWindows[streamKey]?.isDuplicate(seq16) == true
-            }
-            if (alreadySeen) return false
-            if (!verifyPacketSignature(packet, peerID)) return false
-            return synchronized(videoDedupLock) {
-                videoDedupWindows.getOrPut(streamKey, ::VideoStreamDedupWindow).markSeen(seq16)
-            }
+        // Live video skips the 5-minute processedMessages cache.
+        if (messageType == MessageType.VIDEO_FRAME && videoFrames.canTrack(packet)) {
+            val isNew = !videoFrames.isDuplicate(packet, peerID) &&
+                verifyPacketSignature(packet, peerID) &&
+                videoFrames.markSeen(packet, peerID)
+            return if (isNew) PacketAdmission.Accepted() else PacketAdmission.Rejected
         }
 
         // Duplicate detection
@@ -206,13 +131,16 @@ class SecurityManager(private val encryptionService: EncryptionService, private 
                     packet.ttl >= com.bitchat.android.util.AppConstants.MESSAGE_TTL_HOPS
 
             if (!isFreshAnnounce) {
-                return false
+                return PacketAdmission.Rejected
             }
         }
 
         // Enforce mandatory signature verification
-        if (!verifyPacketSignature(packet, peerID)) {
-            return false
+        val announcement = if (messageType == MessageType.ANNOUNCE) {
+            verifyAnnouncement(packet, peerID) ?: return PacketAdmission.Rejected
+        } else {
+            if (!verifyPacketSignature(packet, peerID)) return PacketAdmission.Rejected
+            null
         }
 
         // Record only authenticated packets. Recording an attacker-controlled
@@ -224,7 +152,7 @@ class SecurityManager(private val encryptionService: EncryptionService, private 
         }
         cleanupWakeup.trySend(Unit)
 
-        return true
+        return PacketAdmission.Accepted(announcement)
     }
     
     /**
@@ -266,9 +194,10 @@ class SecurityManager(private val encryptionService: EncryptionService, private 
             }
             cleanupWakeup.trySend(Unit)
             
-            if (result.response != null) {
+            val response = result.response
+            if (response != null) {
                 // Send handshake response through delegate
-                delegate?.sendHandshakeResponse(peerID, result.response)
+                delegate?.sendHandshakeResponse(peerID, response)
             }
             if (result.establishedNow) {
                 val authenticatedRemoteStaticKey = result.authenticatedRemoteStaticKey
@@ -353,6 +282,59 @@ class SecurityManager(private val encryptionService: EncryptionService, private 
     }
     
     /**
+     * Checks that an announcement was signed by [peerID] and that its keys do not replace others
+     * already known for that peer. Null when it must be dropped.
+     */
+    private fun verifyAnnouncement(packet: BitchatPacket, peerID: String): VerifiedAnnouncement? {
+        try {
+            val verified = VerifiedAnnouncement.verify(
+                packet = packet,
+                claimedPeerID = peerID,
+                nowMs = clockMs(),
+                allowHistorical = packet.ttl == com.bitchat.android.util.AppConstants.SYNC_TTL_HOPS
+            ) { signature, data, key ->
+                encryptionService.verifyEd25519Signature(signature, data, key)
+            } ?: run {
+                Log.w(TAG, "Rejecting malformed, unbound, or invalidly signed ANNOUNCE from $peerID")
+                return null
+            }
+            val announcement = verified.content
+
+            val persistedSigningKey = delegate?.getAuthenticatedSigningKey(announcement.noisePublicKey)
+            if (persistedSigningKey != null &&
+                !persistedSigningKey.contentEquals(announcement.signingPublicKey)
+            ) {
+                Log.w(TAG, "Rejecting ANNOUNCE Ed key that conflicts with authenticated peer state for $peerID")
+                return null
+            }
+            val matchesAuthenticatedSigningKey = persistedSigningKey != null &&
+                persistedSigningKey.contentEquals(announcement.signingPublicKey)
+
+            val existingPeer = delegate?.getPeerInfo(peerID)
+                ?: delegate?.getHistoricalPeerInfo(peerID)
+            if (
+                existingPeer?.noisePublicKey != null &&
+                !existingPeer.noisePublicKey!!.contentEquals(announcement.noisePublicKey)
+            ) {
+                Log.w(TAG, "Rejecting ANNOUNCE Noise-key replacement for $peerID")
+                return null
+            }
+            if (
+                !matchesAuthenticatedSigningKey &&
+                existingPeer?.signingPublicKey != null &&
+                !existingPeer.signingPublicKey!!.contentEquals(announcement.signingPublicKey)
+            ) {
+                Log.w(TAG, "Rejecting ANNOUNCE signing-key replacement without authenticated peer state for $peerID")
+                return null
+            }
+            return verified
+        } catch (e: Exception) {
+            Log.e(TAG, "Signature verification error for $peerID: ${e.message}")
+            return null
+        }
+    }
+
+    /**
      * Verify packet signature using peer's signing public key
      * Returns true only if signature is present and valid
      */
@@ -366,58 +348,7 @@ class SecurityManager(private val encryptionService: EncryptionService, private 
                 return true
             }
 
-            if (msgType == MessageType.ANNOUNCE) {
-                val allowHistorical = packet.ttl == com.bitchat.android.util.AppConstants.SYNC_TTL_HOPS
-                val announcement = AnnouncementIdentityValidator.verify(
-                    packet = packet,
-                    claimedPeerID = peerID,
-                    nowMs = clockMs(),
-                    allowHistorical = allowHistorical
-                ) { signature, data, key ->
-                    encryptionService.verifyEd25519Signature(signature, data, key)
-                } ?: run {
-                    Log.w(TAG, "Rejecting malformed, unbound, or invalidly signed ANNOUNCE from $peerID")
-                    return false
-                }
-                // Cache verified announcement on this exact packet instance so MessageHandler
-                // avoids repeating TLV decoding + binary re-encoding + Ed25519 verification.
-                packet.cachedVerifiedAnnouncement = BitchatPacket.VerifiedAnnouncementCacheEntry(
-                    peerID = peerID,
-                    payloadRef = packet.payload,
-                    signatureRef = packet.signature,
-                    senderIDRef = packet.senderID,
-                    announcement = announcement
-                )
-
-                val persistedSigningKey = delegate?.getAuthenticatedSigningKey(announcement.noisePublicKey)
-                if (persistedSigningKey != null &&
-                    !persistedSigningKey.contentEquals(announcement.signingPublicKey)
-                ) {
-                    Log.w(TAG, "Rejecting ANNOUNCE Ed key that conflicts with authenticated peer state for $peerID")
-                    return false
-                }
-                val matchesAuthenticatedSigningKey = persistedSigningKey != null &&
-                    persistedSigningKey.contentEquals(announcement.signingPublicKey)
-
-                val existingPeer = delegate?.getPeerInfo(peerID)
-                    ?: delegate?.getHistoricalPeerInfo(peerID)
-                if (
-                    existingPeer?.noisePublicKey != null &&
-                    !existingPeer.noisePublicKey!!.contentEquals(announcement.noisePublicKey)
-                ) {
-                    Log.w(TAG, "Rejecting ANNOUNCE Noise-key replacement for $peerID")
-                    return false
-                }
-                if (
-                    !matchesAuthenticatedSigningKey &&
-                    existingPeer?.signingPublicKey != null &&
-                    !existingPeer.signingPublicKey!!.contentEquals(announcement.signingPublicKey)
-                ) {
-                    Log.w(TAG, "Rejecting ANNOUNCE signing-key replacement without authenticated peer state for $peerID")
-                    return false
-                }
-                return true
-            }
+            if (msgType == MessageType.ANNOUNCE) return verifyAnnouncement(packet, peerID) != null
 
             // 1. Mandatory Signature Check
             if (packet.signature == null) {
@@ -570,17 +501,6 @@ class SecurityManager(private val encryptionService: EncryptionService, private 
         }
     }
     
-    private fun videoStreamDedupKey(peerID: String, payload: ByteArray): String {
-        val sb = StringBuilder(peerID.length + 17)
-        sb.append(peerID).append(':')
-        val hex = "0123456789abcdef"
-        for (i in 0 until 8) {
-            val b = payload[i].toInt() and 0xFF
-            sb.append(hex[b ushr 4]).append(hex[b and 0x0F])
-        }
-        return sb.toString()
-    }
-
     /**
      * Clear all security data
      */
@@ -593,9 +513,7 @@ class SecurityManager(private val encryptionService: EncryptionService, private 
             processedKeyExchanges.clear()
             keyExchangeTimestamps.clear()
         }
-        synchronized(videoDedupLock) {
-            videoDedupWindows.clear()
-        }
+        videoFrames.clear()
     }
     
     /**
@@ -605,22 +523,4 @@ class SecurityManager(private val encryptionService: EncryptionService, private 
         managerScope.cancel()
         clearAllData()
     }
-}
-
-/**
- * Delegate interface for security manager callbacks
- */
-interface SecurityManagerDelegate {
-    fun onKeyExchangeCompleted(
-        peerID: String,
-        authenticatedRemoteStaticKey: ByteArray,
-        authenticatedSessionToken: ByteArray,
-        directRelayAddress: String?,
-        ingressLinkID: String?
-    )
-    fun sendHandshakeResponse(peerID: String, response: ByteArray)
-    fun getPeerInfo(peerID: String): PeerInfo? // NEW: For signature verification
-    fun getHistoricalPeerInfo(peerID: String): PeerInfo? = null
-    fun onHistoricalPeerMessageVerified(peerID: String) {}
-    fun getAuthenticatedSigningKey(noisePublicKey: ByteArray): ByteArray? = null
 }

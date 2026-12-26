@@ -211,49 +211,9 @@ object WifiAwareController {
             return
         }
 
-        val status = refreshSupportStatus(ctx)
-        if (!status.supported) {
-            val reason = status.reason ?: "not supported"
-            Log.w(TAG, "Wi‑Fi Aware unsupported; not starting ($reason)")
-            addBlockedDebugMessage("unsupported:$reason", "Wi-Fi Aware not supported on this device ($reason)")
+        if (!isDeviceReady(ctx)) {
             clearStartingFlag(attemptId)
             return
-        }
-
-        val awareManager = WifiAwareSupport.getManager(ctx)
-        if (awareManager == null || !status.available) {
-            Log.w(TAG, "Wi-Fi Aware is not currently available; not starting")
-            addBlockedDebugMessage("unavailable", "Wi-Fi Aware is not available right now")
-            clearStartingFlag(attemptId)
-            return
-        }
-
-        // Check system location setting: WifiAwareManager.attach() throws SecurityException if disabled
-        val lm = ctx.getSystemService(Context.LOCATION_SERVICE) as? android.location.LocationManager
-        val locationEnabled = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-            lm?.isLocationEnabled == true
-        } else {
-            @Suppress("DEPRECATION")
-            lm?.isProviderEnabled(android.location.LocationManager.GPS_PROVIDER) == true ||
-            lm?.isProviderEnabled(android.location.LocationManager.NETWORK_PROVIDER) == true
-        }
-
-        if (!locationEnabled) {
-            Log.w(TAG, "Location services are disabled; Wi-Fi Aware cannot start.")
-            addBlockedDebugMessage("location-disabled", "Enable Location Services to start Wi-Fi Aware")
-            clearStartingFlag(attemptId)
-            return
-        }
-
-        // Android 13+: require NEARBY_WIFI_DEVICES runtime permission
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            val granted = androidx.core.content.ContextCompat.checkSelfPermission(ctx, android.Manifest.permission.NEARBY_WIFI_DEVICES) == android.content.pm.PackageManager.PERMISSION_GRANTED
-            if (!granted) {
-                Log.w(TAG, "Missing NEARBY_WIFI_DEVICES permission; not starting Wi‑Fi Aware")
-                addBlockedDebugMessage("missing-nearby-wifi", "Grant Nearby Wi-Fi Devices to start Wi-Fi Aware")
-                clearStartingFlag(attemptId)
-                return
-            }
         }
         val preCreateBlocked = synchronized(lifecycleLock) {
             !_enabled.value ||
@@ -370,6 +330,51 @@ object WifiAwareController {
         }
     }
 
+    /** Whether Wi-Fi Aware can run at all right now. If not, the debug log says why. */
+    private fun isDeviceReady(ctx: Context): Boolean {
+        val status = refreshSupportStatus(ctx)
+        if (!status.supported) {
+            val reason = status.reason ?: "not supported"
+            Log.w(TAG, "Wi‑Fi Aware unsupported; not starting ($reason)")
+            addBlockedDebugMessage("unsupported:$reason", "Wi-Fi Aware not supported on this device ($reason)")
+            return false
+        }
+
+        val awareManager = WifiAwareSupport.getManager(ctx)
+        if (awareManager == null || !status.available) {
+            Log.w(TAG, "Wi-Fi Aware is not currently available; not starting")
+            addBlockedDebugMessage("unavailable", "Wi-Fi Aware is not available right now")
+            return false
+        }
+
+        // Check system location setting: WifiAwareManager.attach() throws SecurityException if disabled
+        val lm = ctx.getSystemService(Context.LOCATION_SERVICE) as? android.location.LocationManager
+        val locationEnabled = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            lm?.isLocationEnabled == true
+        } else {
+            @Suppress("DEPRECATION")
+            lm?.isProviderEnabled(android.location.LocationManager.GPS_PROVIDER) == true ||
+            lm?.isProviderEnabled(android.location.LocationManager.NETWORK_PROVIDER) == true
+        }
+
+        if (!locationEnabled) {
+            Log.w(TAG, "Location services are disabled; Wi-Fi Aware cannot start.")
+            addBlockedDebugMessage("location-disabled", "Enable Location Services to start Wi-Fi Aware")
+            return false
+        }
+
+        // Android 13+: require NEARBY_WIFI_DEVICES runtime permission
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            val granted = androidx.core.content.ContextCompat.checkSelfPermission(ctx, android.Manifest.permission.NEARBY_WIFI_DEVICES) == android.content.pm.PackageManager.PERMISSION_GRANTED
+            if (!granted) {
+                Log.w(TAG, "Missing NEARBY_WIFI_DEVICES permission; not starting Wi‑Fi Aware")
+                addBlockedDebugMessage("missing-nearby-wifi", "Grant Nearby Wi-Fi Devices to start Wi-Fi Aware")
+                return false
+            }
+        }
+        return true
+    }
+
     private fun clearStartingFlag(attemptId: Long) {
         synchronized(lifecycleLock) {
             if (activeStartAttemptId == attemptId) {
@@ -388,7 +393,7 @@ object WifiAwareController {
             current
         }
         try { stopped?.stopServices() } catch (_: Exception) { }
-        try { com.bitchat.android.services.AppStateStore.clearTransportPeers("WIFI") } catch (_: Exception) { }
+        try { com.bitchat.android.conversations.AppStateStore.clearTransportPeers("WIFI") } catch (_: Exception) { }
         clearDebugSnapshot()
         try { com.bitchat.android.diagnostics.DebugSettingsManager.getInstance().addDebugMessage(com.bitchat.android.diagnostics.DebugMessage.SystemMessage("Wi‑Fi Aware stopped")) } catch (_: Exception) {}
     }
@@ -412,8 +417,8 @@ object WifiAwareController {
             current
         }
         try { stopped?.stopForPanic() } catch (_: Exception) { }
-        try { com.bitchat.android.services.AppStateStore.clearTransportPeers("WIFI") } catch (_: Exception) { }
-        try { com.bitchat.android.services.AppStateStore.clearTransportDirectPeers("WIFI") } catch (_: Exception) { }
+        try { com.bitchat.android.conversations.AppStateStore.clearTransportPeers("WIFI") } catch (_: Exception) { }
+        try { com.bitchat.android.conversations.AppStateStore.clearTransportDirectPeers("WIFI") } catch (_: Exception) { }
         clearDebugSnapshot()
     }
 
@@ -432,7 +437,7 @@ object WifiAwareController {
             if (service !== stoppedService) return
             service = null
             _running.value = false
-            try { com.bitchat.android.services.AppStateStore.clearTransportPeers("WIFI") } catch (_: Exception) { }
+            try { com.bitchat.android.conversations.AppStateStore.clearTransportPeers("WIFI") } catch (_: Exception) { }
             clearDebugSnapshot()
         }
     }

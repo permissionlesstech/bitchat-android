@@ -2,17 +2,17 @@ package com.bitchat.android.bridge
 
 import android.app.Application
 import android.os.Build
+import com.bitchat.android.conversations.AppStateStore
 import com.bitchat.android.mesh.BluetoothMeshService
 import com.bitchat.android.mesh.BridgeOutboundPolicy
-import com.bitchat.android.mesh.PeerInfo
 import com.bitchat.android.mesh.UnifiedMeshService
 import com.bitchat.android.model.MeshMessageIdentity
 import com.bitchat.android.model.NostrCarrierPacket
 import com.bitchat.android.model.PeerCapabilities
-import com.bitchat.android.nostr.NostrIdentity
-import com.bitchat.android.nostr.NostrProtocol
+import com.bitchat.android.model.PeerInfo
+import com.bitchat.android.nostr.protocol.NostrIdentity
+import com.bitchat.android.nostr.protocol.NostrProtocol
 import com.bitchat.android.service.MeshServiceHolder
-import com.bitchat.android.services.AppStateStore
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals

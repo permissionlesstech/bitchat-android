@@ -569,7 +569,6 @@
     <string name="cd_file">Dosya</string>
     <string name="cd_image">Görsel</string>
     <string name="cd_cancel">İptal</string>
-    <string name="cd_link">Bağlantı</string>
     <string name="cd_record_voice">Sesli not kaydet</string>
 
     <string name="image_unavailable">Görsel kullanılamıyor</string>

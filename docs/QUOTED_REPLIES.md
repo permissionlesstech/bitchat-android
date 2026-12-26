@@ -2,7 +2,7 @@
 
 Replies that quote an earlier message, wire-compatible with iOS `MessageInteractionCodec`
 (`encodeReply`, `parseReply`). Golden vectors live in
-`app/src/test/java/com/bitchat/android/model/MessageReplyCodecTest.kt`.
+`core/domain/src/test/kotlin/com/bitchat/android/model/MessageReplyCodecTest.kt`.
 
 ## Wire format
 

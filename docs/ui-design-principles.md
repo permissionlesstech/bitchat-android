@@ -312,7 +312,7 @@ helpers are in `PaperMotion.kt` in `:core:designsystem` for both apps.
 | `if (isLoading) A() else B()` | `PaperSwap(state) { … }`; draw the state you are given |
 | `items.forEach { Row(it) }` | `PaperRevealRows(items, key)` in a card, `PaperRevealEach` elsewhere |
 | Text that may wrap differently | `Modifier.easedTextHeight()` |
-| A number that changes | `AnimatedCount`; `SteadyLabel` where bold would push its neighbours |
+| A number that changes | `AnimatedCount`; `CrewSteadyLabel` where bold would push its neighbours |
 | A lazy list | A stable key and `Modifier.animateItem()` on every item, labels too |
 | A lazy list whose items resize themselves | `itemMotion()` with `rememberArrangedItems()` |
 | `if (open) Sheet()` | `BitchatBottomSheet(isOpen = …)` |

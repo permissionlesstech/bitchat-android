@@ -1,7 +1,5 @@
 package com.bitchat.android.ui.debug
 
-import com.bitchat.android.core.ui.component.paper.itemMotion
-import com.bitchat.android.core.ui.component.paper.ArrangedItems
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
@@ -10,7 +8,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -27,6 +24,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.bitchat.android.R
+import com.bitchat.android.core.ui.component.paper.ArrangedItems
 import com.bitchat.android.core.ui.component.paper.PaperDot
 import com.bitchat.android.core.ui.component.paper.PaperIcons
 import com.bitchat.android.core.ui.component.paper.PaperRow
@@ -34,15 +32,16 @@ import com.bitchat.android.core.ui.component.paper.PaperRowIcon
 import com.bitchat.android.core.ui.component.paper.PaperSegmented
 import com.bitchat.android.core.ui.component.paper.PaperSpacing
 import com.bitchat.android.core.ui.component.paper.PaperToggleRow
+import com.bitchat.android.core.ui.component.paper.itemMotion
 import com.bitchat.android.diagnostics.DebugMessage
 import com.bitchat.android.diagnostics.DebugSettingsManager
 import com.bitchat.android.net.ArtiTorManager
 import com.bitchat.android.net.TorLogLine
 import com.bitchat.android.net.TorMode
+import com.bitchat.android.ui.settings.torStatusDisplay
 import com.bitchat.android.ui.theme.BitchatMotion
 import com.bitchat.android.ui.theme.LocalPaperPalette
 import com.bitchat.android.ui.theme.PaperType
-import com.bitchat.android.ui.torStatusDisplay
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale

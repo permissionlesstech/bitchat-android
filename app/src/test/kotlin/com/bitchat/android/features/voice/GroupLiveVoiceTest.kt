@@ -1,17 +1,17 @@
 package com.bitchat.android.features.voice
 
 import android.app.Application
+import com.bitchat.android.conversations.AppStateStore
 import com.bitchat.android.groups.GroupIds
-import com.bitchat.android.mesh.GroupVoiceRoute
 import com.bitchat.android.mesh.MeshGroupTraffic
 import com.bitchat.android.mesh.MeshGroupTrafficHandler
-import com.bitchat.android.mesh.MessageHandler
-import com.bitchat.android.mesh.MessageHandlerDelegate
-import com.bitchat.android.mesh.PeerInfo
+import com.bitchat.android.mesh.incoming.MessageHandler
+import com.bitchat.android.mesh.incoming.MessageHandlerDelegate
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.BitchatMessageType
 import com.bitchat.android.model.NoisePayload
 import com.bitchat.android.model.NoisePayloadType
+import com.bitchat.android.model.PeerInfo
 import com.bitchat.android.model.RemoteMediaReference
 import com.bitchat.android.model.RoutedPacket
 import com.bitchat.android.noise.AuthenticatedNoiseSession
@@ -20,7 +20,6 @@ import com.bitchat.android.noise.NoisePeerIdentity
 import com.bitchat.android.protocol.BitchatPacket
 import com.bitchat.android.protocol.MessageType
 import com.bitchat.android.protocol.SpecialRecipients
-import com.bitchat.android.services.AppStateStore
 import com.bitchat.android.util.dataFromHexString
 import java.io.File
 import java.util.Base64

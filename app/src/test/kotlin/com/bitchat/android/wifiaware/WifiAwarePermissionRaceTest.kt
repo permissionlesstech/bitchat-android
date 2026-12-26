@@ -14,8 +14,8 @@ import com.bitchat.android.crypto.EncryptionService
 import com.bitchat.android.mesh.BluetoothMeshService
 import com.bitchat.android.mesh.FragmentManager
 import com.bitchat.android.mesh.MeshCore
+import com.bitchat.android.mesh.TransportBridgeService
 import com.bitchat.android.service.MeshServiceHolder
-import com.bitchat.android.service.TransportBridgeService
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel

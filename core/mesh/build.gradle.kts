@@ -1,31 +1,24 @@
 plugins {
     id("bitchat.android.library")
-    alias(libs.plugins.kotlin.parcelize)
 }
 
 android {
     namespace = "com.bitchat.android.core.mesh"
-
-    defaultConfig {
-        consumerProguardFiles("consumer-rules.pro")
-    }
-
-    testFixtures {
-        enable = true
-    }
 }
 
-// Shared mesh protocol, Noise/crypto, identity, gossip sync, conversation storage, and voice
-// stack used by both :app and :wear. Replaces wear's syncSharedAppSources copy task.
+// The mesh itself: the engine every transport shares, Bluetooth, peers, routing and gossip sync.
 dependencies {
     api(project(":core:domain"))
+    api(project(":core:protocol"))
+    api(project(":core:identity"))
+    api(project(":core:conversations"))
+    api(project(":core:voice"))
     api(libs.kotlinx.coroutines.android)
-    api(libs.javax.inject)
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.process)
-    implementation(libs.bundles.cryptography)
-    implementation(libs.gson)
-    implementation(libs.androidx.security.crypto)
+    implementation(libs.bouncycastle.bcprov)
 
+    testImplementation(testFixtures(project(":core:domain")))
+    testImplementation(testFixtures(project(":core:conversations")))
     testImplementation(libs.bundles.testing)
 }

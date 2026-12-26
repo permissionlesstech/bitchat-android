@@ -5,7 +5,7 @@ import android.content.res.Configuration
 import android.icu.util.ULocale
 import androidx.core.content.ContextCompat
 import com.bitchat.android.R
-import com.bitchat.android.ui.LanguagePreferenceManager
+import com.bitchat.android.language.LanguagePreferenceManager
 import java.util.Locale
 
 /**

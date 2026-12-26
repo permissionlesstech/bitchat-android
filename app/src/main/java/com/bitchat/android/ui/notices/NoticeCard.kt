@@ -27,8 +27,9 @@ import com.bitchat.android.core.ui.component.paper.PaperShapes
 import com.bitchat.android.core.ui.component.paper.PaperSpacing
 import com.bitchat.android.core.ui.component.paper.onHoldAnywhere
 import com.bitchat.android.core.ui.component.paper.paperCard
-import com.bitchat.android.ui.PeerIdentity
-import com.bitchat.android.ui.openMessageUrl
+import com.bitchat.android.model.PeerIdentity
+import com.bitchat.android.notices.Notice
+import com.bitchat.android.ui.message.openMessageUrl
 import com.bitchat.android.ui.placefeed.PlaceFeedMetaItem
 import com.bitchat.android.ui.placefeed.PlaceFeedMetaLine
 import com.bitchat.android.ui.placefeed.PostMenuButton

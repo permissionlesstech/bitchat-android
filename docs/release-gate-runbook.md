@@ -344,7 +344,8 @@ python3 tools/release_gate/mesh_lab.py cmd --serial <serial> handshake --extra p
 python3 tools/release_gate/mesh_lab.py cmd --serial <serial> state   # full mesh dump
 ```
 
-See `TestHookDriver.kt` for the full command set (`ping`, `start`, `stop`,
+See `TestHookDriver.kt` and the `*Hook.kt` files next to it for the full command
+set (`ping`, `start`, `stop`,
 `whoami`, `set_nickname`, `scan`, `peers`, `connect`, `handshake`, `session`,
 `announce`, `broadcast_msg`, `dm_send`, `dm_recv`, `msg_recv`, `favorite_set`,
 `favorite_status`, `verification_set`, `verification_status`, `file_send`,

@@ -2,11 +2,23 @@ package com.bitchat.android.nostr
 
 import android.app.Application
 import android.util.Log
+import com.bitchat.android.conversations.GeohashAliasRegistry
 import com.bitchat.android.geohash.ChannelID
 import com.bitchat.android.geohash.GeohashNostrPrivacyPolicy
 import com.bitchat.android.geohash.LiveLocationPrivacyGate
 import com.bitchat.android.geohash.LocationChannelManager
-import com.bitchat.android.mesh.PowerManager
+import com.bitchat.android.mesh.bluetooth.PowerManager
+import com.bitchat.android.nostr.dm.DmRelayListPublisher
+import com.bitchat.android.nostr.dm.DmRelayListRetry
+import com.bitchat.android.nostr.geohash.GeohashConversationRegistry
+import com.bitchat.android.nostr.geohash.GeohashParticipantStore
+import com.bitchat.android.nostr.protocol.NostrEvent
+import com.bitchat.android.nostr.protocol.NostrIdentity
+import com.bitchat.android.nostr.protocol.NostrIdentityBridge
+import com.bitchat.android.nostr.protocol.NostrProtocol
+import com.bitchat.android.nostr.protocol.NostrTimestampPolicy
+import com.bitchat.android.nostr.relay.NostrRelayManager
+import com.bitchat.android.nostr.relay.NostrSubscriptionManager
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -59,10 +71,6 @@ object NostrBackgroundRuntime {
         geohashEventListeners.add(listener)
     }
 
-    fun removeGeohashEventListener(listener: (NostrEvent, String, Long?) -> Unit) {
-        geohashEventListeners.remove(listener)
-    }
-
     fun initialize(app: Application) {
         synchronized(lock) {
             if (initialized) return
@@ -82,27 +90,6 @@ object NostrBackgroundRuntime {
         observeSelectedChannel()
         startPresenceScheduler()
         ensureAccountDmSubscribed()
-    }
-
-    fun resetSubscriptions() {
-        if (!initialized) return
-        // A retry for the previous identity's list must not outlive it.
-        dmRelayListRetry.cancel()
-        synchronized(lock) {
-            accountDmSubscribedPubkey = null
-            accountDmSubscribeRetryJob?.cancel()
-            accountDmSubscribeRetryJob = null
-        }
-        subscriptions.unsubscribeAllOwned()
-        scope.launch {
-            // Let CLOSE frames be queued before replacing the deterministic IDs.
-            delay(100)
-            if (!initialized) return@launch
-            ensureAccountDmSubscribed()
-            activeGeohash?.let { geohash ->
-                subscribeSelectedGeohash(geohash, activeGeohashLiveToken)
-            }
-        }
     }
 
     /**

@@ -3,16 +3,18 @@ package com.bitchat.watch.mesh
 import android.bluetooth.BluetoothDevice
 import android.content.Context
 import android.util.Log
+import com.bitchat.android.conversations.AppStateStore
 import com.bitchat.android.crypto.EncryptionService
 import com.bitchat.android.favorites.FavoriteControlMessage
-import com.bitchat.android.mesh.BluetoothConnectionManager
-import com.bitchat.android.mesh.BluetoothConnectionManagerDelegate
-import com.bitchat.android.mesh.DirectLinkAnnouncementPolicy
 import com.bitchat.android.mesh.MeshCore
+import com.bitchat.android.mesh.MeshGossipSource
+import com.bitchat.android.mesh.MeshHooks
 import com.bitchat.android.mesh.MeshTransport
+import com.bitchat.android.mesh.bluetooth.BluetoothConnectionManager
+import com.bitchat.android.mesh.bluetooth.BluetoothConnectionManagerDelegate
+import com.bitchat.android.mesh.peer.DirectLinkAnnouncementPolicy
 import com.bitchat.android.model.RoutedPacket
 import com.bitchat.android.protocol.BitchatPacket
-import com.bitchat.android.services.AppStateStore
 import com.bitchat.android.spam.SpamFilter
 import com.bitchat.android.model.PeerCapabilities
 import com.bitchat.android.sync.GossipSyncManager
@@ -73,15 +75,16 @@ class WearMeshService private constructor(private val context: Context) {
             encryptionService = encryptionService,
             myPeerID = myPeerID,
             maxTtl = MAX_TTL,
-            sharedGossipManager = null,
+            gossip = MeshGossipSource.Owned(
+                object : GossipSyncManager.ConfigProvider {
+                    override fun seenCapacity(): Int = 500
+                    override fun gcsMaxBytes(): Int = 400
+                    override fun gcsTargetFpr(): Double = 0.01
+                }
+            ),
             // The watch has no private-group store or UI, so it must not attract invites.
             localCapabilities = PeerCapabilities.PRIVATE_MEDIA,
-            gossipConfigProvider = object : GossipSyncManager.ConfigProvider {
-                override fun seenCapacity(): Int = 500
-                override fun gcsMaxBytes(): Int = 400
-                override fun gcsTargetFpr(): Double = 0.01
-            },
-            hooks = MeshCore.Hooks(
+            hooks = MeshHooks(
                 onMessageReceived = { message -> handleMessageReceived(message) },
                 onAnnounceProcessed = { routed, _ ->
                     // Mirror the phone's BluetoothMeshService: learn the direct BLE

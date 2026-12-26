@@ -54,9 +54,9 @@ Fields (subset relevant to file transfer):
 
 Envelope creation and broadcast paths are implemented in:
 
-- `app/src/main/java/com/bitchat/android/mesh/BluetoothMeshService.kt` (/Users/cc/git/bitchat-android/app/src/main/java/com/bitchat/android/mesh/BluetoothMeshService.kt)
-- `app/src/main/java/com/bitchat/android/mesh/BluetoothConnectionManager.kt` (/Users/cc/git/bitchat-android/app/src/main/java/com/bitchat/android/mesh/BluetoothConnectionManager.kt)
-- `app/src/main/java/com/bitchat/android/mesh/PacketProcessor.kt` (/Users/cc/git/bitchat-android/app/src/main/java/com/bitchat/android/mesh/PacketProcessor.kt)
+- `core/mesh/src/main/java/com/bitchat/android/mesh/engine/MeshOutbound.kt`
+- `core/mesh/src/main/java/com/bitchat/android/mesh/bluetooth/BluetoothConnectionManager.kt`
+- `core/mesh/src/main/java/com/bitchat/android/mesh/PacketProcessor.kt`
 
 Private sends encrypt the complete file TLV as Noise payload `0x20` before
 outer fragmentation. See `PRIVATE_MEDIA_V1.md` for the capability and mixed-
@@ -133,7 +133,7 @@ wire capability/version transition must then be coordinated so old and new clien
 
 The file payload is a TLV structure with mixed length field sizes to support large contents efficiently.
 
-- Defined in `app/src/main/java/com/bitchat/android/model/BitchatFilePacket.kt` (/Users/cc/git/bitchat-android/app/src/main/java/com/bitchat/android/model/BitchatFilePacket.kt)
+- Defined in `core/domain/src/main/java/com/bitchat/android/model/BitchatFilePacket.kt`
 
 Canonical TLVs (v2 spec):
 
@@ -217,16 +217,16 @@ Transfers are cancellable mid‑flight:
 - The broadcaster keeps a `transferId → Job` map and cancels the job to stop sending remaining fragments.
 - API path:
   - `BluetoothPacketBroadcaster.cancelTransfer(transferId)`
-  - Exposed via `BluetoothConnectionManager.cancelTransfer` and `BluetoothMeshService.cancelFileTransfer`.
+  - Exposed via `BluetoothConnectionManager.cancelTransfer` and `MeshCore.cancelFileTransfer`.
   - `ChatViewModel.cancelMediaSend(messageId)` resolves `messageId → transferId` and cancels.
 - UX: tapping the “X” on a sending media removes the message from the timeline immediately.
 
 Implementation files:
 
-- `app/src/main/java/com/bitchat/android/mesh/BluetoothPacketBroadcaster.kt` (/Users/cc/git/bitchat-android/app/src/main/java/com/bitchat/android/mesh/BluetoothPacketBroadcaster.kt)
-- `app/src/main/java/com/bitchat/android/mesh/BluetoothConnectionManager.kt` (/Users/cc/git/bitchat-android/app/src/main/java/com/bitchat/android/mesh/BluetoothConnectionManager.kt)
-- `app/src/main/java/com/bitchat/android/mesh/BluetoothMeshService.kt` (/Users/cc/git/bitchat-android/app/src/main/java/com/bitchat/android/mesh/BluetoothMeshService.kt)
-- `app/src/main/java/com/bitchat/android/ui/ChatViewModel.kt` (/Users/cc/git/bitchat-android/app/src/main/java/com/bitchat/android/ui/ChatViewModel.kt)
+- `core/mesh/src/main/java/com/bitchat/android/mesh/bluetooth/BluetoothPacketBroadcaster.kt`
+- `core/mesh/src/main/java/com/bitchat/android/mesh/bluetooth/BluetoothConnectionManager.kt`
+- `core/mesh/src/main/java/com/bitchat/android/mesh/engine/MeshOutbound.kt`
+- `app/src/main/java/com/bitchat/android/ui/chat/ChatViewModel.kt`
 
 
 ---
@@ -253,7 +253,7 @@ Receiver dispatch is in `MessageHandler`:
 
 Files:
 
-- `app/src/main/java/com/bitchat/android/mesh/MessageHandler.kt` (/Users/cc/git/bitchat-android/app/src/main/java/com/bitchat/android/mesh/MessageHandler.kt)
+- `core/mesh/src/main/java/com/bitchat/android/mesh/incoming/MessageHandler.kt`
 
 
 ---
@@ -285,7 +285,7 @@ Files:
    - Map `transferId → messageId` for UI progress.
 
 4) Send
-   - Public: `BluetoothMeshService.sendFileBroadcast(filePacket)`.
+   - Public: `MeshService.sendFileBroadcast(filePacket)`.
    - Private UI: `prepareFilePrivate(...)`, followed by one-shot commit of a
      ready plan. The non-interactive `sendFilePrivate(...)` entry point commits
      only encrypted-ready plans and never silently chooses a legacy downgrade.
@@ -305,11 +305,11 @@ Files:
 
 Core files:
 
-- `app/src/main/java/com/bitchat/android/ui/ChatViewModel.kt` (sendVoiceNote) (/Users/cc/git/bitchat-android/app/src/main/java/com/bitchat/android/ui/ChatViewModel.kt)
-- `app/src/main/java/com/bitchat/android/model/BitchatFilePacket.kt` (/Users/cc/git/bitchat-android/app/src/main/java/com/bitchat/android/model/BitchatFilePacket.kt)
-- `app/src/main/java/com/bitchat/android/mesh/BluetoothMeshService.kt` (/Users/cc/git/bitchat-android/app/src/main/java/com/bitchat/android/mesh/BluetoothMeshService.kt)
-- `app/src/main/java/com/bitchat/android/features/voice/VoiceRecorder.kt` (/Users/cc/git/bitchat-android/app/src/main/java/com/bitchat/android/features/voice/VoiceRecorder.kt)
-- `app/src/main/java/com/bitchat/android/features/voice/Waveform.kt` (cache + extractor) (/Users/cc/git/bitchat-android/app/src/main/java/com/bitchat/android/features/voice/Waveform.kt)
+- `app/src/main/java/com/bitchat/android/ui/chat/ChatViewModel.kt` (sendVoiceNote)
+- `core/domain/src/main/java/com/bitchat/android/model/BitchatFilePacket.kt`
+- `core/mesh/src/main/java/com/bitchat/android/mesh/engine/MeshOutbound.kt`
+- `core/voice/src/main/java/com/bitchat/android/features/voice/VoiceRecorder.kt`
+- `core/voice/src/main/java/com/bitchat/android/features/voice/Waveform.kt` (cache + extractor)
 
 ### 4.2 Images
 
@@ -330,9 +330,9 @@ Core files:
 
 Core files:
 
-- `app/src/main/java/com/bitchat/android/features/media/ImageUtils.kt` (/Users/cc/git/bitchat-android/app/src/main/java/com/bitchat/android/features/media/ImageUtils.kt)
-- `app/src/main/java/com/bitchat/android/ui/ChatViewModel.kt` (sendImageNote) (/Users/cc/git/bitchat-android/app/src/main/java/com/bitchat/android/ui/ChatViewModel.kt)
-- `app/src/main/java/com/bitchat/android/mesh/BluetoothMeshService.kt` (/Users/cc/git/bitchat-android/app/src/main/java/com/bitchat/android/mesh/BluetoothMeshService.kt)
+- `app/src/main/java/com/bitchat/android/features/media/ImageUtils.kt`
+- `app/src/main/java/com/bitchat/android/ui/chat/ChatViewModel.kt` (sendImageNote)
+- `core/mesh/src/main/java/com/bitchat/android/mesh/engine/MeshOutbound.kt`
 
 
 ---
@@ -349,7 +349,7 @@ This section specifies exactly what users see and how inputs behave, so alternat
 
 Files:
 
-- `app/src/main/java/com/bitchat/android/ui/InputComponents.kt` (/Users/cc/git/bitchat-android/app/src/main/java/com/bitchat/android/ui/InputComponents.kt)
+- `app/src/main/java/com/bitchat/android/ui/composer/MessageInput.kt`
 
 ### 5.2 Recording UX
 
@@ -375,9 +375,9 @@ Files:
 
 Files:
 
-- `app/src/main/java/com/bitchat/android/ui/MessageComponents.kt` (/Users/cc/git/bitchat-android/app/src/main/java/com/bitchat/android/ui/MessageComponents.kt)
-- `app/src/main/java/com/bitchat/android/ui/media/WaveformViews.kt` (/Users/cc/git/bitchat-android/app/src/main/java/com/bitchat/android/ui/media/WaveformViews.kt)
-- `app/src/main/java/com/bitchat/android/features/voice/Waveform.kt` (/Users/cc/git/bitchat-android/app/src/main/java/com/bitchat/android/features/voice/Waveform.kt)
+- `app/src/main/java/com/bitchat/android/ui/message/MessageItem.kt`
+- `app/src/main/java/com/bitchat/android/ui/media/WaveformViews.kt`
+- `core/voice/src/main/java/com/bitchat/android/features/voice/Waveform.kt`
 
 ### 5.4 Image sending UX
 
@@ -395,10 +395,10 @@ Files:
 Files:
 
 - `app/src/main/java/com/bitchat/android/ui/media/AttachmentPicker.kt`
-- `app/src/main/java/com/bitchat/android/ui/ComposerPanels.kt`
-- `app/src/main/java/com/bitchat/android/features/media/ImageUtils.kt` (/Users/cc/git/bitchat-android/app/src/main/java/com/bitchat/android/features/media/ImageUtils.kt)
-- `app/src/main/java/com/bitchat/android/ui/media/BlockRevealImage.kt` (/Users/cc/git/bitchat-android/app/src/main/java/com/bitchat/android/ui/media/BlockRevealImage.kt)
-- `app/src/main/java/com/bitchat/android/ui/MessageComponents.kt` (/Users/cc/git/bitchat-android/app/src/main/java/com/bitchat/android/ui/MessageComponents.kt)
+- `app/src/main/java/com/bitchat/android/ui/composer/ComposerPanels.kt`
+- `app/src/main/java/com/bitchat/android/features/media/ImageUtils.kt`
+- `app/src/main/java/com/bitchat/android/ui/media/BlockRevealImage.kt`
+- `app/src/main/java/com/bitchat/android/ui/message/MessageItem.kt`
 
 ### 5.5 Image receiving UX
 
@@ -407,7 +407,7 @@ Files:
 
 Files:
 
-- `app/src/main/java/com/bitchat/android/ui/media/FullScreenImageViewer.kt` (/Users/cc/git/bitchat-android/app/src/main/java/com/bitchat/android/ui/media/FullScreenImageViewer.kt)
+- `app/src/main/java/com/bitchat/android/ui/media/FullScreenImageViewer.kt`
 
 
 ---
@@ -436,8 +436,8 @@ VoiceNotePlayer Seeking:
 - Updates progress state immediately for UI responsiveness even before playback reaches the new position.
 
 Files:
-- `app/src/main/java/com/bitchat/android/ui/MessageComponents.kt` (/Users/cc/git/bitchat-android/app/src/main/java/com/bitchat/android/ui/MessageComponents.kt) — VoiceNotePlayer with seekTo function
-- `app/src/main/java/com/bitchat/android/ui/media/WaveformViews.kt` (/Users/cc/git/bitchat-android/app/src/main/java/com/bitchat/android/ui/media/WaveformViews.kt) — Interactive WaveformCanvas with tap handling
+- `app/src/main/java/com/bitchat/android/ui/media/VoiceNotePlayer.kt` — VoiceNotePlayer with seekTo function
+- `app/src/main/java/com/bitchat/android/ui/media/WaveformViews.kt` — Interactive WaveformCanvas with tap handling
 
 ---
 
@@ -459,39 +459,39 @@ Files:
 
 Core protocol and transport:
 
-- `app/src/main/java/com/bitchat/android/model/BitchatFilePacket.kt` — TLV payload model + encode/decode. (/Users/cc/git/bitchat-android/app/src/main/java/com/bitchat/android/model/BitchatFilePacket.kt)
-- `app/src/main/java/com/bitchat/android/mesh/BluetoothMeshService.kt` — packet creation and broadcast for file messages. (/Users/cc/git/bitchat-android/app/src/main/java/com/bitchat/android/mesh/BluetoothMeshService.kt)
-- `app/src/main/java/com/bitchat/android/mesh/BluetoothPacketBroadcaster.kt` — fragmentation, progress, cancellation via transfer jobs. (/Users/cc/git/bitchat-android/app/src/main/java/com/bitchat/android/mesh/BluetoothPacketBroadcaster.kt)
-- `app/src/main/java/com/bitchat/android/mesh/TransferProgressManager.kt` — progress events bus. (/Users/cc/git/bitchat-android/app/src/main/java/com/bitchat/android/mesh/TransferProgressManager.kt)
-- `app/src/main/java/com/bitchat/android/mesh/MessageHandler.kt` — receive path: decode, persist to files, create chat messages. (/Users/cc/git/bitchat-android/app/src/main/java/com/bitchat/android/mesh/MessageHandler.kt)
+- `core/domain/src/main/java/com/bitchat/android/model/BitchatFilePacket.kt` — TLV payload model + encode/decode.
+- `core/mesh/src/main/java/com/bitchat/android/mesh/engine/MeshOutbound.kt` and `core/mesh/src/main/java/com/bitchat/android/mesh/engine/PrivateMediaSender.kt` — packet creation and broadcast for public and private files.
+- `core/mesh/src/main/java/com/bitchat/android/mesh/bluetooth/BluetoothPacketBroadcaster.kt` — fragmentation, progress, cancellation via transfer jobs.
+- `core/mesh/src/main/java/com/bitchat/android/mesh/TransferProgressManager.kt` — progress events bus.
+- `core/mesh/src/main/java/com/bitchat/android/mesh/incoming/MessageHandler.kt` — receive path: decode, persist to files, create chat messages.
 
 Audio capture and waveform:
 
-- `app/src/main/java/com/bitchat/android/features/voice/VoiceRecorder.kt` — MediaRecorder wrapper. (/Users/cc/git/bitchat-android/app/src/main/java/com/bitchat/android/features/voice/VoiceRecorder.kt)
-- `app/src/main/java/com/bitchat/android/features/voice/Waveform.kt` — cache + extractor + resampler. (/Users/cc/git/bitchat-android/app/src/main/java/com/bitchat/android/features/voice/Waveform.kt)
-- `app/src/main/java/com/bitchat/android/ui/media/WaveformViews.kt` — Compose waveform preview components. (/Users/cc/git/bitchat-android/app/src/main/java/com/bitchat/android/ui/media/WaveformViews.kt)
+- `core/voice/src/main/java/com/bitchat/android/features/voice/VoiceRecorder.kt` — MediaRecorder wrapper.
+- `core/voice/src/main/java/com/bitchat/android/features/voice/Waveform.kt` — cache + extractor + resampler.
+- `app/src/main/java/com/bitchat/android/ui/media/WaveformViews.kt` — Compose waveform preview components.
 
 Image pipeline:
 
-- `app/src/main/java/com/bitchat/android/features/media/ImageUtils.kt` — downscale and save to app files. (/Users/cc/git/bitchat-android/app/src/main/java/com/bitchat/android/features/media/ImageUtils.kt)
+- `app/src/main/java/com/bitchat/android/features/media/ImageUtils.kt` — downscale and save to app files.
 - `app/src/main/java/com/bitchat/android/ui/media/AttachmentPicker.kt` — camera, photo and file pickers.
-- `app/src/main/java/com/bitchat/android/ui/ComposerPanels.kt` — preview, problem and waiting cards above the text field.
-- `app/src/main/java/com/bitchat/android/ui/media/BlockRevealImage.kt` — block‑reveal progress renderer (no gaps, dense grid). (/Users/cc/git/bitchat-android/app/src/main/java/com/bitchat/android/ui/media/BlockRevealImage.kt)
+- `app/src/main/java/com/bitchat/android/ui/composer/ComposerPanels.kt` — preview, problem and waiting cards above the text field.
+- `app/src/main/java/com/bitchat/android/ui/media/BlockRevealImage.kt` — block‑reveal progress renderer (no gaps, dense grid).
 
 Recording overlay:
 
-- `app/src/main/java/com/bitchat/android/ui/media/RealtimeScrollingWaveform.kt` — dense, real‑time scrolling waveform during recording. (/Users/cc/git/bitchat-android/app/src/main/java/com/bitchat/android/ui/media/RealtimeScrollingWaveform.kt)
+- `app/src/main/java/com/bitchat/android/ui/media/RealtimeScrollingWaveform.kt` — dense, real‑time scrolling waveform during recording.
 
 UI composition and view model coordination:
 
-- `app/src/main/java/com/bitchat/android/ui/InputComponents.kt` — input field, overlays (recording), picker button, mic. (/Users/cc/git/bitchat-android/app/src/main/java/com/bitchat/android/ui/InputComponents.kt)
-- `app/src/main/java/com/bitchat/android/ui/MessageComponents.kt` — message rendering for text/audio/images including progress UIs and cancel overlays. (/Users/cc/git/bitchat-android/app/src/main/java/com/bitchat/android/ui/MessageComponents.kt)
-- `app/src/main/java/com/bitchat/android/ui/ChatViewModel.kt` — sendVoiceNote/sendImageNote, progress mapping, cancelMediaSend. (/Users/cc/git/bitchat-android/app/src/main/java/com/bitchat/android/ui/ChatViewModel.kt)
-- `app/src/main/java/com/bitchat/android/ui/MessageManager.kt` — add/remove/update messages across main, private, and channels. (/Users/cc/git/bitchat-android/app/src/main/java/com/bitchat/android/ui/MessageManager.kt)
+- `app/src/main/java/com/bitchat/android/ui/composer/MessageInput.kt` — input field, overlays (recording), picker button, mic.
+- `app/src/main/java/com/bitchat/android/ui/message/MessageItem.kt` — message rendering for text/audio/images including progress UIs and cancel overlays.
+- `app/src/main/java/com/bitchat/android/ui/chat/ChatViewModel.kt` — sendVoiceNote/sendImageNote, progress mapping, cancelMediaSend.
+- `app/src/main/java/com/bitchat/android/chat/MessageManager.kt` — add/remove/update messages across main, private, and channels.
 
 Fullscreen image:
 
-- `app/src/main/java/com/bitchat/android/ui/media/FullScreenImageViewer.kt` — fullscreen viewer + save to Downloads. (/Users/cc/git/bitchat-android/app/src/main/java/com/bitchat/android/ui/media/FullScreenImageViewer.kt)
+- `app/src/main/java/com/bitchat/android/ui/media/FullScreenImageViewer.kt` — fullscreen viewer + save to Downloads.
 
 
 ---

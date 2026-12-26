@@ -1,5 +1,7 @@
 package com.bitchat.android.mesh
 
+import com.bitchat.android.features.voice.GroupVoiceRoute
+
 /**
  * Receives private-group traffic from every mesh transport.
  *
@@ -20,13 +22,6 @@ interface MeshGroupTrafficHandler {
     /** A Noise session with this peer is up and their capabilities are settled. */
     fun onPeerReady(peerID: String)
 }
-
-/** The group conversation a live voice frame was spoken into, and by whom. */
-data class GroupVoiceRoute(
-    val conversationID: String,
-    val groupName: String,
-    val senderNickname: String
-)
 
 object MeshGroupTraffic {
     /** Null in apps without private groups, such as Wear, which only relay group messages. */

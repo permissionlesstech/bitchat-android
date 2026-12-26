@@ -4,13 +4,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.res.stringResource
 import com.bitchat.android.R
+import com.bitchat.android.features.cashu.CashuTokenDecoder
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.BitchatMessageType
 import com.bitchat.android.model.MessageReactionCodec
 import com.bitchat.android.model.MessageReplyCodec
 import com.bitchat.android.model.ParsedReply
 import com.bitchat.android.model.ReplyTarget
-import com.bitchat.android.ui.CashuTokenDecoder
 
 /**
  * What a quote says in place of a message that is not text. iOS writes these in the sender's

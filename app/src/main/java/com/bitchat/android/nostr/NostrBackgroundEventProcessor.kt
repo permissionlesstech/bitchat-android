@@ -1,11 +1,23 @@
 package com.bitchat.android.nostr
 
+import com.bitchat.android.chat.ChatState
+import com.bitchat.android.chat.MessageManager
+import com.bitchat.android.chat.NoiseSessionDelegate
+import com.bitchat.android.chat.PrivateChatManager
+import com.bitchat.android.conversations.AppStateStore
+import com.bitchat.android.conversations.NotificationTextUtils
+import com.bitchat.android.language.appStrings
+import com.bitchat.android.nostr.dm.NostrDirectMessageHandler
+import com.bitchat.android.nostr.geohash.GeohashConversationRegistry
+import com.bitchat.android.nostr.geohash.GeohashMessageHandler
+import com.bitchat.android.nostr.geohash.GeohashParticipantStore
+import com.bitchat.android.nostr.geohash.GeohashRepository
+import com.bitchat.android.nostr.protocol.NostrEvent
+import com.bitchat.android.nostr.protocol.NostrIdentity
 import com.bitchat.android.service.notifications.messagePreviewLabels
-import com.bitchat.android.ui.appStrings
 import android.app.Application
 import android.content.Context
 import android.content.SharedPreferences
-import androidx.core.app.NotificationManagerCompat
 import com.bitchat.android.groups.GroupRuntime
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.DeliveryStatus
@@ -13,13 +25,9 @@ import com.bitchat.android.model.MessageReactionCodec
 import com.bitchat.android.service.notifications.ChannelAttention
 import com.bitchat.android.service.notifications.ChannelNotificationMatcher
 import com.bitchat.android.service.notifications.NotificationManager
-import com.bitchat.android.service.notifications.NotificationTextUtils
-import com.bitchat.android.services.AppStateStore
-import com.bitchat.android.ui.ChatState
 import com.bitchat.android.services.DataManager
-import com.bitchat.android.ui.MessageManager
-import com.bitchat.android.ui.NoiseSessionDelegate
-import com.bitchat.android.ui.PrivateChatManager
+import com.bitchat.android.services.FavoritesAccess
+import com.bitchat.android.services.routing.MessageRouterAccess
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -61,14 +69,11 @@ internal class NostrBackgroundEventProcessor(
             override fun getMyPeerID(): String = ""
         },
         strings = application.appStrings(),
+        routerAccess = MessageRouterAccess(application),
+        favoritesAccess = FavoritesAccess(application),
         trackUnreadMessages = false
     )
-    private val notifications by lazy {
-        NotificationManager(
-            application.applicationContext,
-            NotificationManagerCompat.from(application.applicationContext)
-        )
-    }
+    private val notifications by lazy { NotificationManager.create(application.applicationContext) }
     private val geohashMessageHandler = GeohashMessageHandler(
         application = application,
         repo = geohashRepository,

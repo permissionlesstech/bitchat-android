@@ -3,14 +3,9 @@ package com.bitchat.android.ui.theme
 import java.util.Locale
 import androidx.compose.material3.Typography
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
-
-// Base font size for consistent scaling across the app
-internal const val BASE_FONT_SIZE = com.bitchat.android.util.AppConstants.UI.BASE_FONT_SIZE_SP
-
 
 /** Message body style. */
 val MessageBodyTextStyle = ChatVisualTokens.MessageBodyStyle
