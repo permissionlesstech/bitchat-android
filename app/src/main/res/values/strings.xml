@@ -112,6 +112,7 @@
     <string name="crew_compass">Compass</string>
     <string name="cd_crew_compass">Compass, turns the radar with your phone</string>
     <string name="crew_radar_one_pin">Only %1$s is sharing.</string>
+    <string name="crew_radar_one_seen">Show your position to see where %1$s was.</string>
     <string name="crew_radar_center_local">Centered on you · not shared</string>
     <string name="crew_radar_center_member">Distances from %1$s</string>
     <string name="crew_radar_center_middle">Centered on the crew</string>
@@ -190,7 +191,12 @@
     <string name="crew_distance_kilometers">%1$s km</string>
     <string name="crew_battery" translatable="false">%1$d%%</string>
     <string name="cd_crew_battery" tools:ignore="PluralsCandidate">Battery %1$d percent</string>
-    <string name="crew_privacy_footer">Encrypted · memory only</string>
+    <string name="crew_findable_title">Let my crew find me</string>
+    <string name="crew_findable_note">Phones nearby pass on where you are, even without signal or GPS.</string>
+    <string name="crew_help_find_title">Help others be found</string>
+    <string name="crew_help_find_note">Shares your location only with the crew of someone near you, encrypted.</string>
+    <string name="crew_last_seen">Last seen</string>
+    <string name="crew_privacy_footer">Encrypted · last seen kept for 24 h</string>
     <string name="crew_direction_n">N</string>
     <string name="crew_direction_ne">NE</string>
     <string name="crew_direction_e">E</string>

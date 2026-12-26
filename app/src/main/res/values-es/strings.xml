@@ -110,6 +110,7 @@
     <string name="crew_compass">Brújula</string>
     <string name="cd_crew_compass">Brújula, gira el radar con tu teléfono</string>
     <string name="crew_radar_one_pin">Solo %1$s comparte su ubicación.</string>
+    <string name="crew_radar_one_seen">Muestra tu posición para ver dónde estaba %1$s.</string>
     <string name="crew_radar_center_local">Centrado en ti · sin compartir</string>
     <string name="crew_radar_center_member">Distancias desde %1$s</string>
     <string name="crew_radar_center_middle">Centrado en el grupo</string>
@@ -191,7 +192,12 @@
     <string name="crew_distance_meters">%1$d m</string>
     <string name="crew_distance_kilometers">%1$s km</string>
     <string name="cd_crew_battery">Batería al %1$d por ciento</string>
-    <string name="crew_privacy_footer">Cifrado · solo en memoria</string>
+    <string name="crew_findable_title">Permitir que mi grupo me encuentre</string>
+    <string name="crew_findable_note">Los teléfonos cercanos transmiten dónde estás, incluso sin señal ni GPS.</string>
+    <string name="crew_help_find_title">Ayudar a encontrar a otros</string>
+    <string name="crew_help_find_note">Comparte tu ubicación cifrada solo con el grupo de alguien cercano.</string>
+    <string name="crew_last_seen">Visto por última vez</string>
+    <string name="crew_privacy_footer">Cifrado · última vez visto: 24 h</string>
     <string name="crew_direction_n">N</string>
     <string name="crew_direction_ne">NE</string>
     <string name="crew_direction_e">E</string>

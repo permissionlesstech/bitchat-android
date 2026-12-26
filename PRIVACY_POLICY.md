@@ -130,11 +130,14 @@ bitchat asks for location only when you use a feature that needs it, and never f
 
 ### 3. Crew Radar in Private Groups
 - **Why we need it:** To show how far away, and in which direction, members of your group are.
-- **How we use it:** There are two separate switches, both off by default:
+- **How we use it:** There are four separate switches, all off by default:
   - **Show my position** reads your location only while the radar is open. It stays on your device and is never sent.
   - **Share live location** sends your precise position to the members of that group for the time you choose. It keeps running with the app closed, a notification shows it, and you can stop it there at any time.
-- **On a watch:** The same two switches use the watch's own location, and it is sent over Bluetooth only.
-- **Privacy protection:** Shared positions are end-to-end encrypted, kept in memory only, and disappear within two minutes after you stop sharing.
+  - **Let my crew find me** sends an encrypted beacon over Bluetooth about every minute until you turn it off, also with the app closed unless you turned off running in the background. It holds your position if your device knows it. Phones nearby whose owners help can pass it on to your group, together with where they heard it, without being able to read it or tell who you are.
+  - **Help others be found** sends your precise position when your phone hears the beacon of someone in another group. It is encrypted for that group, goes through public Nostr relays, and does not say who you are. A member of that group can see where a phone was, not whose it was. The relays see your IP address unless you use Tor.
+- **While live sharing is stuck:** If you share your live location but it cannot be found or sent, your device sends the same beacons in its place until it works again. Your group can keep what they say for 15 minutes.
+- **On a watch:** The first three switches use the watch's own location, and it is sent over Bluetooth only. Phones that help may pass its beacons on.
+- **Privacy protection:** Shared positions are end-to-end encrypted, kept in memory only, and disappear within two minutes after you stop sharing. Where members were last seen is kept on your device in an encrypted file for at most 24 hours. When you turn off **Let my crew find me**, your group's devices are asked to delete it, which reaches those that are nearby or online.
 
 **We do not collect, store, or share your location history.** Location data is processed locally on your device to enable these specific features.
 

@@ -116,6 +116,7 @@
     <string name="crew_compass">البوصلة</string>
     <string name="cd_crew_compass">البوصلة، تدير الرادار مع حركة هاتفك</string>
     <string name="crew_radar_one_pin">لا يشارك موقعه سوى %1$s.</string>
+    <string name="crew_radar_one_seen">أظهر موقعك لترى أين كان %1$s.</string>
     <string name="crew_radar_center_local">أنت في المركز · موقعك غير مُشارَك</string>
     <string name="crew_radar_center_member">المسافات من %1$s</string>
     <string name="crew_radar_center_middle">المركز وسط الرفاق</string>
@@ -215,7 +216,12 @@
     <string name="crew_distance_meters">%1$d م</string>
     <string name="crew_distance_kilometers">%1$s كم</string>
     <string name="cd_crew_battery">البطارية %1$d بالمئة</string>
-    <string name="crew_privacy_footer">مشفّر · في الذاكرة فقط</string>
+    <string name="crew_findable_title">السماح لفريقي بالعثور عليّ</string>
+    <string name="crew_findable_note">تنقل الهواتف القريبة مكانك، حتى دون شبكة أو GPS.</string>
+    <string name="crew_help_find_title">المساعدة في العثور على الآخرين</string>
+    <string name="crew_help_find_note">يُشارَك موقعك مشفّرًا مع فريق الشخص القريب منك فقط.</string>
+    <string name="crew_last_seen">آخر ظهور</string>
+    <string name="crew_privacy_footer">مشفّر · يُحفظ آخر ظهور لمدة 24 ساعة</string>
     <string name="crew_direction_n">ش</string>
     <string name="crew_direction_ne">ش ق</string>
     <string name="crew_direction_e">ق</string>

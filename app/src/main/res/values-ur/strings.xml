@@ -108,6 +108,7 @@
     <string name="crew_compass">قطب نما</string>
     <string name="cd_crew_compass">قطب نما، ریڈار کو آپ کے فون کے ساتھ گھماتا ہے</string>
     <string name="crew_radar_one_pin">صرف %1$s مقام شیئر کر رہے ہیں۔</string>
+    <string name="crew_radar_one_seen">%1$s کہاں تھے، یہ دیکھنے کے لیے اپنا مقام دکھائیں۔</string>
     <string name="crew_radar_center_local">مرکز آپ ہیں · شیئر نہیں ہو رہا</string>
     <string name="crew_radar_center_member">%1$s سے فاصلے</string>
     <string name="crew_radar_center_middle">مرکز ساتھیوں کے درمیان</string>
@@ -183,7 +184,12 @@
     <string name="crew_distance_meters">%1$d میٹر</string>
     <string name="crew_distance_kilometers">%1$s کلومیٹر</string>
     <string name="cd_crew_battery">بیٹری %1$d فیصد</string>
-    <string name="crew_privacy_footer">انکرپٹڈ · صرف میموری میں</string>
+    <string name="crew_findable_title">میری ٹیم مجھے ڈھونڈ سکے</string>
+    <string name="crew_findable_note">سگنل یا GPS نہ ہو تب بھی قریبی فون بتاتے ہیں کہ آپ کہاں ہیں۔</string>
+    <string name="crew_help_find_title">دوسروں کو ڈھونڈنے میں مدد کریں</string>
+    <string name="crew_help_find_note">آپ کا مقام انکرپٹ ہو کر صرف قریبی شخص کی ٹیم سے شیئر ہوتا ہے۔</string>
+    <string name="crew_last_seen">آخری بار دیکھا گیا</string>
+    <string name="crew_privacy_footer">انکرپٹڈ · آخری مقام 24 گھنٹے رہتا ہے</string>
     <string name="crew_direction_n">شمال</string>
     <string name="crew_direction_ne">ش مش</string>
     <string name="crew_direction_e">مشرق</string>

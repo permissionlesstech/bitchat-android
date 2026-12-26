@@ -15,6 +15,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ProcessLifecycleOwner
 import com.bitchat.android.MainActivity
 import com.bitchat.android.R
+import com.bitchat.android.groups.CrewFindForegroundState
 import com.bitchat.android.groups.CrewSharingNotificationState
 import com.bitchat.android.groups.CrewSharingSnapshot
 import com.bitchat.android.groups.hasPreciseLocationPermission
@@ -559,7 +560,7 @@ class MeshForegroundService : LocalizedService() {
             val type = foregroundServiceTypes(
                 meshActive = hasMeshLease(this),
                 locationGranted = hasPreciseLocationPermission(this),
-                isSharingLocation = sharing.isSharing
+                isSharingLocation = sharing.isSharing || CrewFindForegroundState.usesLocation.value
             )
             try {
                 startForeground(NOTIFICATION_ID, notification, type)
@@ -620,9 +621,9 @@ internal fun shouldUpdateNotification(
 }
 
 /**
- * What the service tells Android it is doing. Location is part of it only while a crew share
- * runs, so that nothing else can read it in the background; Android 11 and older also need it to
- * find peers there.
+ * What the service tells Android it is doing. Location is part of it only while a crew share runs,
+ * or the user lets a crew find them or helps others be found, so that nothing else can read it in
+ * the background; Android 11 and older also need it to find peers there.
  */
 @RequiresApi(Build.VERSION_CODES.Q)
 internal fun foregroundServiceTypes(

@@ -18,30 +18,44 @@ data class CrewTimed<out T>(val value: T, val sentAtMs: Long, val expiresAtMs: L
     fun isLiveAt(nowMs: Long): Boolean = expiresAtMs > nowMs
 }
 
-/** The latest Crew Mode pin and check-in of one member, each kept until it expires. */
+/** The latest Crew Mode pin, check-in and beacon of one member, each kept until it expires. */
 data class CrewMemberPin(
     val fingerprint: String,
     val nickname: String,
     val location: CrewTimed<CrewLocationBeacon>?,
     val checkIn: CrewTimed<CrewCheckInPayload>?,
-    val updatedAtMs: Long
+    val updatedAtMs: Long,
+    /** Where their beacons were heard last, while they do not share or after they were lost. */
+    val lastSeen: CrewLastSeen? = null
 ) {
     val batteryPercent: Int?
-        get() = location?.value?.batteryPercent ?: checkIn?.value?.batteryPercent
+        get() = location?.value?.batteryPercent
+            ?: checkIn?.value?.batteryPercent
+            ?: lastSeen?.batteryPercent
+
+    /** Where to show them: live while they share, otherwise where they were last seen. */
+    val place: CrewLocationBeacon? get() = location?.value ?: lastSeen?.sighting?.location
+
+    /** When they were at [place]. */
+    val placeAtMs: Long? get() = location?.sentAtMs ?: lastSeen?.sighting?.atMs
+
+    /** Whether [place] is from the past rather than live. */
+    val isPlaceLastSeen: Boolean get() = location == null && place != null
 
     /** A copy without what expired by [nowMs], or null once nothing is left. */
     fun pruned(nowMs: Long): CrewMemberPin? {
         val liveLocation = location?.takeIf { it.isLiveAt(nowMs) }
         val liveCheckIn = checkIn?.takeIf { it.isLiveAt(nowMs) }
+        val currentLastSeen = lastSeen?.pruned(nowMs)
         return when {
-            liveLocation == null && liveCheckIn == null -> null
-            liveLocation === location && liveCheckIn === checkIn -> this
-            else -> copy(location = liveLocation, checkIn = liveCheckIn)
+            liveLocation == null && liveCheckIn == null && currentLastSeen == null -> null
+            liveLocation === location && liveCheckIn === checkIn && currentLastSeen === lastSeen -> this
+            else -> copy(location = liveLocation, checkIn = liveCheckIn, lastSeen = currentLastSeen)
         }
     }
 
     internal val nextExpiryMs: Long?
-        get() = listOfNotNull(location?.expiresAtMs, checkIn?.expiresAtMs).minOrNull()
+        get() = listOfNotNull(location?.expiresAtMs, checkIn?.expiresAtMs, lastSeen?.nextExpiryMs).minOrNull()
 }
 
 /** Pins of one group by member fingerprint. */
@@ -50,8 +64,10 @@ typealias CrewGroupPins = Map<String, CrewMemberPin>
 /**
  * Crew Mode pins and check-ins of the members of each group, by conversation ID and fingerprint.
  *
- * Lives in memory only and is never written anywhere. Everything expires on its own: a pin after
- * the lifetime its author gave it, a check-in after [CHECK_IN_TTL_MS]. A timer on [scope] drops
+ * Pins and check-ins live in memory only and are never written anywhere. Where members were last
+ * seen is needed most after a while, so [CrewFinder] keeps [lastSeenSnapshot] in a sealed file.
+ * Everything expires on its own: a pin and what a beacon told us after the lifetime its author gave
+ * it, a check-in after [CHECK_IN_TTL_MS]. A timer on [scope] drops
  * expired entries even while nothing is reading them.
  *
  * Also remembers in which groups this device shares its live location, and until when. That
@@ -72,6 +88,10 @@ class CrewRadarStore(
     val sharing: StateFlow<Map<String, CrewShare>> = _sharing.asStateFlow()
 
     private val lock = Any()
+
+    /** When members asked to forget them, by conversation ID and fingerprint. */
+    private val _forgotten = MutableStateFlow<Map<String, Map<String, Long>>>(emptyMap())
+    val forgotten: StateFlow<Map<String, Map<String, Long>>> = _forgotten.asStateFlow()
     private var expiryJob: Job? = null
     private var expiryAtMs = Long.MAX_VALUE
 
@@ -115,12 +135,84 @@ class CrewRadarStore(
                     nickname = if (isNewest) nickname else existing.nickname,
                     location = updatedLocation ?: existing?.location,
                     checkIn = updatedCheckIn ?: existing?.checkIn,
-                    updatedAtMs = if (isNewest) timestampMs else existing.updatedAtMs
+                    updatedAtMs = if (isNewest) timestampMs else existing.updatedAtMs,
+                    lastSeen = existing?.lastSeen
                 )
                 all + (conversationID to group + (fingerprint to pin))
             }
             scheduleExpiry()
             newCheckIn != null && _pins.value[conversationID]?.get(fingerprint)?.checkIn == newCheckIn
+        }
+    }
+
+    /** Adds what a beacon of a member told us. Ignored if they have since asked to be forgotten. */
+    fun recordSeen(conversationID: String, fingerprint: String, nickname: String, seen: CrewLastSeen) {
+        val nowMs = clock()
+        val current = seen.pruned(nowMs) ?: return
+        synchronized(lock) {
+            if (current.heardAtMs <= (forgotten.value[conversationID]?.get(fingerprint) ?: 0)) return
+            _pins.update { all ->
+                val group = all[conversationID].orEmpty()
+                val existing = group[fingerprint]?.pruned(nowMs)
+                val merged = existing?.lastSeen?.merge(current) ?: current
+                if (existing != null && merged == existing.lastSeen) return@update all
+                val pin = existing?.copy(
+                    lastSeen = merged,
+                    updatedAtMs = maxOf(existing.updatedAtMs, merged.heardAtMs)
+                ) ?: CrewMemberPin(
+                    fingerprint, nickname, location = null, checkIn = null, merged.heardAtMs, merged
+                )
+                all + (conversationID to group + (fingerprint to pin))
+            }
+            scheduleExpiry()
+        }
+    }
+
+    /** Forgets where a member was seen up to [atMs], because they no longer want to be found. */
+    fun forgetSeen(conversationID: String, fingerprint: String, atMs: Long) = synchronized(lock) {
+        val group = forgotten.value[conversationID].orEmpty()
+        if (atMs <= (group[fingerprint] ?: 0)) return@synchronized
+        _forgotten.value = forgotten.value + (conversationID to group + (fingerprint to atMs))
+        _pins.update { all ->
+            val members = all[conversationID] ?: return@update all
+            val pin = members[fingerprint]?.takeIf { it.lastSeen != null && it.lastSeen.heardAtMs <= atMs }
+                ?: return@update all
+            val left = pin.copy(lastSeen = null).pruned(clock())
+            val kept = if (left == null) members - fingerprint else members + (fingerprint to left)
+            if (kept.isEmpty()) all - conversationID else all + (conversationID to kept)
+        }
+        scheduleExpiry()
+    }
+
+    fun lastSeenSnapshot(): CrewLastSeenSnapshot = synchronized(lock) {
+        val oldestMs = clock() - CrewFindBeacon.MAX_KEEP_MINUTES * 60_000L
+        _forgotten.value = forgotten.value.mapValues { (_, members) -> members.filterValues { it >= oldestMs } }
+            .filterValues { it.isNotEmpty() }
+        CrewLastSeenSnapshot(
+            _pins.value.mapValues { (_, group) ->
+                group.mapNotNull { (fingerprint, pin) -> pin.lastSeen?.let { fingerprint to it } }.toMap()
+            }.filterValues { it.isNotEmpty() },
+            forgotten.value
+        )
+    }
+
+    /** Brings back what was saved, for members as [nicknameOf] knows them; null for anyone else. */
+    fun restoreLastSeen(
+        snapshot: CrewLastSeenSnapshot,
+        nicknameOf: (conversationID: String, fingerprint: String) -> String?
+    ) {
+        synchronized(lock) {
+            snapshot.forgotten.forEach { (conversationID, members) ->
+                val known = members.filterKeys { nicknameOf(conversationID, it) != null }
+                if (known.isNotEmpty()) {
+                    _forgotten.value = forgotten.value + (conversationID to known + forgotten.value[conversationID].orEmpty())
+                }
+            }
+        }
+        snapshot.seen.forEach { (conversationID, members) ->
+            members.forEach { (fingerprint, seen) ->
+                nicknameOf(conversationID, fingerprint)?.let { recordSeen(conversationID, fingerprint, it, seen) }
+            }
         }
     }
 
@@ -155,6 +247,9 @@ class CrewRadarStore(
     /** Forgets members who are no longer in the group. */
     fun retainMembers(conversationID: String, fingerprints: Set<String>) {
         synchronized(lock) {
+            forgotten.value[conversationID]?.let { members ->
+                _forgotten.value = forgotten.value + (conversationID to members.filterKeys { it in fingerprints })
+            }
             _pins.update { all ->
                 val group = all[conversationID] ?: return@update all
                 val kept = group.filterKeys { it in fingerprints }
@@ -172,6 +267,7 @@ class CrewRadarStore(
     fun removeGroup(conversationID: String) {
         synchronized(lock) {
             _pins.update { it - conversationID }
+            _forgotten.value = forgotten.value - conversationID
             _sharing.update { it - conversationID }
             scheduleExpiry()
         }
@@ -183,6 +279,7 @@ class CrewRadarStore(
             expiryJob = null
             expiryAtMs = Long.MAX_VALUE
             _pins.value = emptyMap()
+            _forgotten.value = emptyMap()
             _sharing.value = emptyMap()
         }
     }

@@ -1564,6 +1564,9 @@ class WifiAwareMeshService(private val context: Context) : MeshService, Transpor
         meshCore.broadcastGroupMessage(payload, recordForGossip)
     }
 
+    override fun broadcastCrewBeacon(payload: ByteArray, senderID: ByteArray) =
+        meshCore.broadcastCrewBeacon(payload, senderID)
+
     override fun sendBoardPayload(payload: ByteArray): Boolean = meshCore.sendBoardPayload(payload)
 
     override fun sendNostrCarrier(payload: ByteArray, recipientPeerID: String?): Boolean =

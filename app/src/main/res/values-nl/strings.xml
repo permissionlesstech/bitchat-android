@@ -108,6 +108,7 @@
     <string name="crew_compass">Kompas</string>
     <string name="cd_crew_compass">Kompas, draait de radar mee met je telefoon</string>
     <string name="crew_radar_one_pin">Alleen %1$s deelt een locatie.</string>
+    <string name="crew_radar_one_seen">Toon je positie om te zien waar %1$s was.</string>
     <string name="crew_radar_center_local">Jij in het midden · niet gedeeld</string>
     <string name="crew_radar_center_member">Afstanden vanaf %1$s</string>
     <string name="crew_radar_center_middle">Crew in het midden</string>
@@ -183,7 +184,12 @@
     <string name="crew_distance_meters">%1$d m</string>
     <string name="crew_distance_kilometers">%1$s km</string>
     <string name="cd_crew_battery">Batterij %1$d procent</string>
-    <string name="crew_privacy_footer">Versleuteld · alleen in het geheugen</string>
+    <string name="crew_findable_title">Laat mijn crew me vinden</string>
+    <string name="crew_findable_note">Telefoons in de buurt geven door waar je bent, ook zonder bereik of gps.</string>
+    <string name="crew_help_find_title">Help anderen te vinden</string>
+    <string name="crew_help_find_note">Deelt je locatie versleuteld en alleen met de crew van iemand bij jou in de buurt.</string>
+    <string name="crew_last_seen">Laatst gezien</string>
+    <string name="crew_privacy_footer">Versleuteld · laatst gezien blijft 24 uur</string>
     <string name="crew_direction_n">N</string>
     <string name="crew_direction_ne">NO</string>
     <string name="crew_direction_e">O</string>

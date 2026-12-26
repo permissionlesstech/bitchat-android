@@ -108,6 +108,7 @@
     <string name="crew_compass">Norabidea</string>
     <string name="cd_crew_compass">Norabidea, iparrorratzak radarra telefonoarekin batera biratzen du</string>
     <string name="crew_radar_one_pin">%1$s bakarrik ari da partekatzen.</string>
+    <string name="crew_radar_one_seen">Erakutsi zure kokapena %1$s non zegoen ikusteko.</string>
     <string name="crew_radar_center_local">Zu zaude erdian · partekatu gabe</string>
     <string name="crew_radar_center_member">Distantziak %1$s erabiltzailearengandik</string>
     <string name="crew_radar_center_middle">Koadrila erdian</string>
@@ -183,7 +184,12 @@
     <string name="crew_distance_meters">%1$d m</string>
     <string name="crew_distance_kilometers">%1$s km</string>
     <string name="cd_crew_battery">Bateria ehuneko %1$d</string>
-    <string name="crew_privacy_footer">Zifratua · memorian soilik</string>
+    <string name="crew_findable_title">Utzi nire taldeari ni aurkitzen</string>
+    <string name="crew_findable_note">Inguruko telefonoek non zauden jakinarazten dute, baita seinalerik edo GPSrik gabe ere.</string>
+    <string name="crew_help_find_title">Lagundu besteak aurkitzen</string>
+    <string name="crew_help_find_note">Zure kokapena zifratuta partekatzen du, gertu duzun norbaiten taldearekin soilik.</string>
+    <string name="crew_last_seen">Azkenekoz ikusia</string>
+    <string name="crew_privacy_footer">Zifratua · azken kokapena 24 orduz</string>
     <string name="crew_direction_n">I</string>
     <string name="crew_direction_ne">IE</string>
     <string name="crew_direction_e">E</string>

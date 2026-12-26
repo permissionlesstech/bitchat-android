@@ -40,7 +40,9 @@ internal data class CrewState(
     val hasCompass: Boolean,
     /** Whether the radar turns with the watch rather than keeping north up. */
     val followsWatch: Boolean,
-    val lastCheckIn: CrewCheckInOutcome?
+    val lastCheckIn: CrewCheckInOutcome?,
+    /** Whether this crew may find us through the phones around us. */
+    val isFindable: Boolean = false
 ) {
     val isSharing: Boolean get() = share != null
 
@@ -70,7 +72,8 @@ internal class CrewActions(
     /** SOS, already confirmed by holding its button. */
     val onSosHeld: () -> Unit = {},
     /** SOS asked for without holding, as by a screen reader: to be confirmed. */
-    val onSosClick: () -> Unit = {}
+    val onSosClick: () -> Unit = {},
+    val onFindableChange: (Boolean) -> Unit = {}
 )
 
 /** The pins of [group] that count now, the most recently updated first. */

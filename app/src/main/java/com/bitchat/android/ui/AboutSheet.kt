@@ -104,6 +104,7 @@ import com.bitchat.android.core.ui.component.paper.PaperSwap
 import com.bitchat.android.core.ui.component.paper.PaperToggleRow
 import com.bitchat.android.core.ui.component.paper.easedTextHeight
 import com.bitchat.android.core.ui.component.paper.paperTextFieldColors
+import com.bitchat.android.groups.GroupRuntime
 import com.bitchat.android.hotspot.HotspotActivity
 import com.bitchat.android.net.ArtiTorManager
 import com.bitchat.android.net.TorMode
@@ -567,6 +568,12 @@ private fun GeneralSettingsGroup(onBackgroundModeChanged: () -> Unit, modifier: 
         mutableStateOf(com.bitchat.android.features.voice.LiveVoicePreferences.isEnabled(context))
     }
 
+    val groups = remember(context) { GroupRuntime.getInstance(context.applicationContext) }
+    val helpsFind by groups.helpsFindCrews.collectAsStateWithLifecycle()
+    val locationAccess = rememberCrewLocationAccess(
+        remember(context) { LocationChannelManager.getInstance(context.applicationContext) }
+    )
+
     PaperGroup(
         modifier = modifier
             .padding(horizontal = AboutHorizontalPadding)
@@ -590,6 +597,24 @@ private fun GeneralSettingsGroup(onBackgroundModeChanged: () -> Unit, modifier: 
                     com.bitchat.android.service.MeshForegroundService.start(context)
                 }
             }
+        )
+
+        PaperDivider(startInset = PaperRowDividerInset)
+
+        // Here as well as on the crew radar, for people who are in no crew themselves.
+        PaperToggleRow(
+            icon = PaperIcons.Radar,
+            title = stringResource(R.string.crew_help_find_title),
+            subtitle = stringResource(R.string.crew_help_find_note),
+            checked = helpsFind,
+            onCheckedChange = { helps ->
+                groups.setHelpsFindCrews(helps)
+                if (helps && locationAccess.blocker != CrewLocationBlocker.NONE) locationAccess.request()
+            }
+        )
+        RevealedBlocker(
+            locationAccess.blocker.takeIf { helpsFind } ?: CrewLocationBlocker.NONE,
+            locationAccess.request
         )
 
         PaperDivider(startInset = PaperRowDividerInset)

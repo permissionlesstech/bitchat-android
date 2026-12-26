@@ -4,14 +4,26 @@ import android.content.Context
 import com.bitchat.android.favorites.FavoritesChangeListener
 import com.bitchat.android.favorites.FavoritesPersistenceService
 import com.bitchat.android.geohash.createLocationProvider
+import com.bitchat.android.mesh.HeardCrewBeacon
 import com.bitchat.android.model.NoisePayloadType
+import com.bitchat.android.nostr.NostrEvent
+import com.bitchat.android.nostr.NostrFilter
+import com.bitchat.android.nostr.NostrKind
 import com.bitchat.android.nostr.NostrRelayManager
 import com.bitchat.android.service.MeshForegroundService
 import com.bitchat.android.service.notifications.NotificationManager
 import com.bitchat.android.services.ContactIdentityResolver
+import java.util.UUID
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** Private groups on the phone: everything [GroupEngine] does, and Nostr as well. */
 class GroupRuntime private constructor(context: Context) :
@@ -21,7 +33,27 @@ class GroupRuntime private constructor(context: Context) :
         makeEnvironment = { host -> AndroidGroupEnvironment(context, host) }
     ) {
 
+    private val relays by lazy { NostrRelayManager.getInstance(context) }
+    private val crewHelp = CrewHelpSetting(context)
+    private val crewFindHelper = CrewFindHelper(
+        SealedFileVault.open(context, "find_reports").single(),
+        object : CrewFindHelper.Dependencies {
+            override val isHelping get() = !isSuspended && crewHelp.isOn.value
+            override val isConnected get() = environment.isNostrConnected
+            override suspend fun position() = positionForReport()
+            override fun publish(event: NostrEvent, onResult: (Boolean) -> Unit) = relays.sendEventConfirmed(
+                event,
+                queueConnectingInboxes = false,
+                deliveryGuard = { isHelping }
+            ) { isAccepted -> post { onResult(isAccepted) } }
+        }
+    )
+
+    /** Opens reports away from the thread of the group state, one at a time. */
+    private val reportReader = Dispatchers.Default.limitedParallelism(1)
+
     override fun onStarted() {
+        scope.launch { crewFindHelper.load() }
         watchRelays()
         runCatching { FavoritesPersistenceService.shared.addListener(favoritesListener) }
     }
@@ -32,6 +64,82 @@ class GroupRuntime private constructor(context: Context) :
      */
     override fun onCrewSharingStarted() {
         runCatching { MeshForegroundService.start(context) }
+    }
+
+    /** Whether this phone helps other crews find their members. */
+    val helpsFindCrews: StateFlow<Boolean> get() = crewHelp.isOn
+
+    fun setHelpsFindCrews(on: Boolean) {
+        crewHelp.set(on)
+        if (!on) post { crewFindHelper.stop() }
+    }
+
+    override val usesLocationForFinding: Flow<Boolean>
+        get() = combine(super.usesLocationForFinding, helpsFindCrews) { isFindable, helps -> isFindable || helps }
+
+    override fun onCrewFindingChanged() {
+        runCatching { MeshForegroundService.start(context) }
+    }
+
+    override fun onCrewBeaconHeard(beacon: HeardCrewBeacon) {
+        scope.launch { crewFindHelper.onBeacon(beacon) }
+    }
+
+    override fun onWipe(): Boolean = crewFindHelper.wipe()
+
+    /**
+     * Asks the relays for reports about the members of a crew, until cancelled. Only while someone
+     * looks at its radar: each time tells the relays that this device follows these keys.
+     */
+    suspend fun lookUpCrew(conversationID: String) {
+        val search = CrewReportSearch(reportRelays)
+        while (true) {
+            val slots = withCoordinator { crewFinder.lookupSlots(conversationID) }
+            // The next hour has a new key.
+            withTimeoutOrNull(CrewFindKeys.HOUR_MS - System.currentTimeMillis().mod(CrewFindKeys.HOUR_MS)) {
+                if (slots.isEmpty()) awaitCancellation()
+                // Deriving a few dozen keys takes a moment.
+                val slotsByKey = withContext(reportReader) { slots.associateBy { it.keys.publicKeyHex } }
+                search.follow(slotsByKey.keys) { event -> readReport(event, slotsByKey) }
+            }
+        }
+    }
+
+    private val reportRelays = object : CrewReportSearch.Relays {
+        override val urls get() = NostrRelayManager.defaultRelays()
+
+        override fun subscribe(
+            url: String,
+            keys: Collection<String>,
+            untilSeconds: Int?,
+            onEvent: (NostrEvent) -> Unit,
+            onStored: () -> Unit
+        ): () -> Unit {
+            val filter = NostrFilter.Builder()
+                .kinds(NostrKind.GIFT_WRAP)
+                .tagP(*keys.toTypedArray())
+                .limit(MAX_REPORTS)
+            untilSeconds?.let { filter.until(it * 1000L) }
+            val id = relays.subscribe(
+                filter = filter.build(),
+                id = "crew-find-${UUID.randomUUID()}",
+                handler = onEvent,
+                targetRelayUrls = listOf(url),
+                owner = CREW_FIND_OWNER,
+                // Each relay's answers count for its own pages, also what another one sent before.
+                observeOnly = true,
+                onEose = onStored
+            )
+            return { relays.unsubscribe(id) }
+        }
+    }
+
+    private fun readReport(event: NostrEvent, slotsByKey: Map<String, CrewFindSlot>) {
+        val slot = CrewFindEvents.recipientHex(event)?.let(slotsByKey::get) ?: return
+        scope.launch(reportReader) {
+            val report = CrewFindEvents.open(event, slot) ?: return@launch
+            post { crewFinder.onReport(slot, report) }
+        }
     }
 
     override fun onConversationShown(conversationID: String) =
@@ -91,19 +199,28 @@ class GroupRuntime private constructor(context: Context) :
     }
 
     private fun watchRelays() {
-        val relays = NostrRelayManager.getInstance(context)
         scope.launch {
             relays.relays
                 .map(relays::isDirectMessageRelayConnected)
                 .distinctUntilChanged()
                 .collect { isConnected ->
                     if (isSuspended) return@collect
-                    if (isConnected) coordinator.flush() else coordinator.onRelaysDisconnected()
+                    if (isConnected) {
+                        coordinator.flush()
+                        crewFindHelper.flush()
+                    } else {
+                        coordinator.onRelaysDisconnected()
+                    }
                 }
         }
     }
 
     companion object {
+        private const val CREW_FIND_OWNER = "crew-find"
+
+        /** As many as the default relays answer with at once. [CrewReportSearch] asks for the rest. */
+        private const val MAX_REPORTS = 500
+
         @Volatile
         private var instance: GroupRuntime? = null
 

@@ -110,6 +110,7 @@
     <string name="crew_compass">מצפן</string>
     <string name="cd_crew_compass">מצפן, מסובב את הרדאר יחד עם הטלפון</string>
     <string name="crew_radar_one_pin">רק המיקום של %1$s משותף.</string>
+    <string name="crew_radar_one_seen">יש להציג את המיקום שלך כדי לראות היכן נראה %1$s לאחרונה.</string>
     <string name="crew_radar_center_local">המיקום שלך במרכז · לא משותף</string>
     <string name="crew_radar_center_member">מרחקים מ-%1$s</string>
     <string name="crew_radar_center_middle">החבורה במרכז</string>
@@ -191,7 +192,12 @@
     <string name="crew_distance_meters">%1$d מ׳</string>
     <string name="crew_distance_kilometers">%1$s ק״מ</string>
     <string name="cd_crew_battery">סוללה %1$d אחוז</string>
-    <string name="crew_privacy_footer">מוצפן · נשמר בזיכרון בלבד</string>
+    <string name="crew_findable_title">לאפשר לצוות שלי למצוא אותי</string>
+    <string name="crew_findable_note">טלפונים קרובים מעבירים היכן אתם, גם בלי קליטה או GPS.</string>
+    <string name="crew_help_find_title">לעזור למצוא אחרים</string>
+    <string name="crew_help_find_note">משתף את המיקום שלך, מוצפן, רק עם הצוות של מי שקרוב אליך.</string>
+    <string name="crew_last_seen">נראה לאחרונה</string>
+    <string name="crew_privacy_footer">מוצפן · נראה לאחרונה נשמר 24 שעות</string>
     <string name="crew_direction_n">צ׳</string>
     <string name="crew_direction_ne">צ-מז</string>
     <string name="crew_direction_e">מז׳</string>

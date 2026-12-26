@@ -112,6 +112,7 @@
     <string name="crew_compass">Kompas</string>
     <string name="cd_crew_compass">Kompas: obraca radar razem z telefonem</string>
     <string name="crew_radar_one_pin">Lokalizację udostępnia tylko %1$s.</string>
+    <string name="crew_radar_one_seen">Pokaż swoją pozycję, aby zobaczyć, gdzie ostatnio widziano %1$s.</string>
     <string name="crew_radar_center_local">Ty w środku · inni cię nie widzą</string>
     <string name="crew_radar_center_member">W środku: %1$s</string>
     <string name="crew_radar_center_middle">W środku cała ekipa</string>
@@ -199,7 +200,12 @@
     <string name="crew_distance_meters">%1$d m</string>
     <string name="crew_distance_kilometers">%1$s km</string>
     <string name="cd_crew_battery">Bateria %1$d procent</string>
-    <string name="crew_privacy_footer">Zaszyfrowane · tylko w pamięci</string>
+    <string name="crew_findable_title">Pozwól ekipie mnie znaleźć</string>
+    <string name="crew_findable_note">Pobliskie telefony przekazują, gdzie jesteś, nawet bez zasięgu i GPS.</string>
+    <string name="crew_help_find_title">Pomagaj odnajdywać innych</string>
+    <string name="crew_help_find_note">Udostępnia Twoją lokalizację, zaszyfrowaną, tylko ekipie osoby w pobliżu.</string>
+    <string name="crew_last_seen">Ostatnio widziano</string>
+    <string name="crew_privacy_footer">Zaszyfrowane · ostatnia lokalizacja przez 24 godz.</string>
     <string name="crew_direction_n">N</string>
     <string name="crew_direction_ne">NE</string>
     <string name="crew_direction_e">E</string>

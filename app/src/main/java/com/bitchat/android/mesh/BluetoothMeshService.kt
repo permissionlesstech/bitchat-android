@@ -1605,6 +1605,11 @@ class BluetoothMeshService(private val context: Context) : TransportBridgeServic
         }
     }
 
+    fun broadcastCrewBeacon(payload: ByteArray, senderID: ByteArray) {
+        val packet = MeshCrewBeacons.createPacket(payload, senderID, System.currentTimeMillis())
+        serviceScope.launch { broadcastRoutedPacket(RoutedPacket(packet)) }
+    }
+
     /**
      * Sends a `NOSTR_CARRIER` (0x28) packet: directed when [recipientPeerID] is non-null
      * (`TO_GATEWAY`/`TO_BRIDGE`), broadcast when null (`FROM_GATEWAY`/`FROM_BRIDGE`).

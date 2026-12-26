@@ -108,6 +108,7 @@
     <string name="crew_compass">কম্পাস</string>
     <string name="cd_crew_compass">কম্পাস, ফোন ঘোরালে রাডারও ঘোরে</string>
     <string name="crew_radar_one_pin">শুধু %1$s শেয়ার করছেন।</string>
+    <string name="crew_radar_one_seen">%1$s কোথায় ছিলেন দেখতে নিজের অবস্থান দেখান।</string>
     <string name="crew_radar_center_local">কেন্দ্রে আপনি · শেয়ার করা হচ্ছে না</string>
     <string name="crew_radar_center_member">%1$s থেকে দূরত্ব</string>
     <string name="crew_radar_center_middle">কেন্দ্রে পুরো দল</string>
@@ -183,7 +184,12 @@
     <string name="crew_distance_meters">%1$d মি</string>
     <string name="crew_distance_kilometers">%1$s কিমি</string>
     <string name="cd_crew_battery">ব্যাটারি %1$d শতাংশ</string>
-    <string name="crew_privacy_footer">এনক্রিপ্ট করা · শুধু মেমরিতে থাকে</string>
+    <string name="crew_findable_title">আমার দলকে আমাকে খুঁজতে দিন</string>
+    <string name="crew_findable_note">সিগন্যাল বা GPS না থাকলেও কাছের ফোনগুলো আপনার অবস্থান জানায়।</string>
+    <string name="crew_help_find_title">অন্যদের খুঁজে পেতে সাহায্য করুন</string>
+    <string name="crew_help_find_note">আপনার লোকেশন এনক্রিপ্ট করে শুধু কাছের ব্যক্তির দলের সাথে শেয়ার করে।</string>
+    <string name="crew_last_seen">শেষ দেখা</string>
+    <string name="crew_privacy_footer">এনক্রিপ্ট করা · শেষ দেখা ২৪ ঘণ্টা রাখা হয়</string>
     <string name="crew_direction_n">উ</string>
     <string name="crew_direction_ne">উপূ</string>
     <string name="crew_direction_e">পূ</string>

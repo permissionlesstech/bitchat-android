@@ -106,6 +106,7 @@
     <string name="crew_compass">La bàn</string>
     <string name="cd_crew_compass">La bàn, xoay radar theo điện thoại của bạn</string>
     <string name="crew_radar_one_pin">Chỉ có %1$s đang chia sẻ.</string>
+    <string name="crew_radar_one_seen">Hiện vị trí của bạn để xem %1$s đã ở đâu.</string>
     <string name="crew_radar_center_local">Lấy bạn làm tâm · không chia sẻ</string>
     <string name="crew_radar_center_member">Khoảng cách tính từ %1$s</string>
     <string name="crew_radar_center_middle">Lấy nhóm bạn làm tâm</string>
@@ -175,7 +176,12 @@
     <string name="crew_distance_meters">%1$d m</string>
     <string name="crew_distance_kilometers">%1$s km</string>
     <string name="cd_crew_battery">Pin %1$d phần trăm</string>
-    <string name="crew_privacy_footer">Đã mã hóa · chỉ lưu trong bộ nhớ tạm</string>
+    <string name="crew_findable_title">Cho phép nhóm tìm thấy tôi</string>
+    <string name="crew_findable_note">Điện thoại ở gần báo vị trí của bạn, kể cả khi mất sóng hoặc GPS.</string>
+    <string name="crew_help_find_title">Giúp tìm người khác</string>
+    <string name="crew_help_find_note">Chia sẻ vị trí của bạn, đã mã hóa, chỉ với nhóm của người ở gần bạn.</string>
+    <string name="crew_last_seen">Thấy lần cuối</string>
+    <string name="crew_privacy_footer">Đã mã hóa · lần cuối thấy được lưu 24 giờ</string>
     <string name="crew_direction_n">B</string>
     <string name="crew_direction_ne">ĐB</string>
     <string name="crew_direction_e">Đ</string>

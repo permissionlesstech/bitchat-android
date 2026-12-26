@@ -1078,6 +1078,11 @@ class MeshCore(
         }
     }
 
+    fun broadcastCrewBeacon(payload: ByteArray, senderID: ByteArray) {
+        val packet = MeshCrewBeacons.createPacket(payload, senderID, System.currentTimeMillis())
+        scope.launch { dispatchGlobal(RoutedPacket(packet)) }
+    }
+
     fun sendNostrCarrier(payload: ByteArray, recipientPeerID: String? = null): Boolean {
         if (payload.isEmpty()) return false
         val recipientBytes = if (recipientPeerID != null) {

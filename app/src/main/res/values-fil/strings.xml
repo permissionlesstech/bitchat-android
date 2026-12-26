@@ -108,6 +108,7 @@
     <string name="crew_compass">Kompas</string>
     <string name="cd_crew_compass">Kompas, iniikot ang radar kasabay ng telepono mo</string>
     <string name="crew_radar_one_pin">Si %1$s lang ang nagbabahagi.</string>
+    <string name="crew_radar_one_seen">Ipakita ang posisyon mo para makita kung nasaan si %1$s noon.</string>
     <string name="crew_radar_center_local">Nakasentro sa iyo · hindi ibinabahagi</string>
     <string name="crew_radar_center_member">Mga distansya mula kay %1$s</string>
     <string name="crew_radar_center_middle">Nakasentro sa barkada</string>
@@ -183,7 +184,12 @@
     <string name="crew_distance_meters">%1$d m</string>
     <string name="crew_distance_kilometers">%1$s km</string>
     <string name="cd_crew_battery">Baterya %1$d porsyento</string>
-    <string name="crew_privacy_footer">Naka-encrypt · nasa memory lang</string>
+    <string name="crew_findable_title">Hayaang mahanap ako ng crew ko</string>
+    <string name="crew_findable_note">Ipinapasa ng mga kalapit na telepono kung nasaan ka, kahit walang signal o GPS.</string>
+    <string name="crew_help_find_title">Tumulong na mahanap ang iba</string>
+    <string name="crew_help_find_note">Ibinabahagi ang lokasyon mo, naka-encrypt, sa crew lang ng taong malapit sa iyo.</string>
+    <string name="crew_last_seen">Huling nakita</string>
+    <string name="crew_privacy_footer">Naka-encrypt · 24 oras ang huling nakita</string>
     <string name="crew_direction_n">H</string>
     <string name="crew_direction_ne">HS</string>
     <string name="crew_direction_e">S</string>

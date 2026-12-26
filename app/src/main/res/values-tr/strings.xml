@@ -108,6 +108,7 @@
     <string name="crew_compass">Pusula</string>
     <string name="cd_crew_compass">Pusula, radarı telefonunla birlikte döndürür</string>
     <string name="crew_radar_one_pin">Yalnızca %1$s paylaşıyor.</string>
+    <string name="crew_radar_one_seen">%1$s neredeydi görmek için kendi konumunuzu gösterin.</string>
     <string name="crew_radar_center_local">Merkezde sen varsın · paylaşılmıyor</string>
     <string name="crew_radar_center_member">Mesafelerin merkezi: %1$s</string>
     <string name="crew_radar_center_middle">Merkezde ekip var</string>
@@ -183,7 +184,12 @@
     <string name="crew_distance_meters">%1$d m</string>
     <string name="crew_distance_kilometers">%1$s km</string>
     <string name="cd_crew_battery">Pil yüzde %1$d</string>
-    <string name="crew_privacy_footer">Şifreli · yalnızca bellekte</string>
+    <string name="crew_findable_title">Ekibim beni bulabilsin</string>
+    <string name="crew_findable_note">Yakındaki telefonlar, sinyal veya GPS olmasa bile yerinizi iletir.</string>
+    <string name="crew_help_find_title">Başkalarının bulunmasına yardım et</string>
+    <string name="crew_help_find_note">Konumunuzu şifreli olarak yalnızca yakınınızdaki kişinin ekibiyle paylaşır.</string>
+    <string name="crew_last_seen">Son görülme</string>
+    <string name="crew_privacy_footer">Şifreli · son görülme 24 saat saklanır</string>
     <string name="crew_direction_n">K</string>
     <string name="crew_direction_ne">KD</string>
     <string name="crew_direction_e">D</string>

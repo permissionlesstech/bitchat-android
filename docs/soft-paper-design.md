@@ -46,6 +46,12 @@ more than one screen there, not here.
   while our position stays on the phone.
 - Names and ring distances sit on a small `card` patch, so the rings and the beam never run through
   them. A name goes below its mark, or above, right or left of it; urgent people choose first.
+- Someone who was only **seen earlier** is a hollow mark in their own colour, which the beam does not
+  answer. Their row says "Last seen" with the age, and puts "~" before the distance. A live position
+  always replaces it.
+- "Let my crew find me" has a card of its own below the crew. "Help others be found" opens under it, since
+  it uploads our location and is asked for only when it makes sense. The same switch is in Settings, for
+  people without a crew.
 - The Compass toggle is solid `action` when on. The dial then turns with the phone, the short way round.
 - An SOS or a call for help shows in the group chat too: the radar icon turns red with a dot, and a
   red bar under the header names who asked and opens the radar. In Messages its group comes first, in
@@ -60,8 +66,8 @@ more than one screen there, not here.
 - Names, ring distances and that line keep clear of one another and of the round edge.
 - A call for help is a red pill over the top of the radar, with an arrow and the distance once we are on
   it. The arrow turns with the watch. The same pill stands under the title of the group's chat.
-- Below the radar come the check-ins two by two, SOS, sharing with its duration, Show me, Compass and
-  the crew from nearest to farthest. With nobody on the radar it offers Share location instead.
+- Below the radar come the check-ins two by two, SOS, sharing with its duration, Show me, Let crew find
+  me, Compass and the crew from nearest to farthest. With nobody on the radar it offers Share location instead.
 - **The wrist feels it:** a tick when the watch turns to point at someone, once until it has clearly
   turned away; a tick for each third of the SOS hold and a knock when it goes out; a click for a
   check-in that was sent and a buzz for one that was not; and an alarm for a new call for help.

@@ -47,9 +47,11 @@ sealed interface CrewRadarCenter {
                 ?.let { return Self(it, isShared = true) }
             localPosition?.let { return Self(it, isShared = false) }
 
-            val located = pins.filter { it.fingerprint != myFingerprint && it.location != null }
-            if (located.isEmpty()) return null
-            val urgent = located
+            val others = pins.filter { it.fingerprint != myFingerprint && it.place != null }
+            if (others.isEmpty()) return null
+            // Whoever is live comes before those who were only seen a while ago.
+            val located = others.filter { it.location != null }.ifEmpty { others }
+            val urgent = others
                 .filter { it.checkIn?.value?.status?.isUrgent == true }
                 .sortedWith(
                     compareByDescending<CrewMemberPin> { it.checkIn?.value?.status == CrewCheckInStatus.SOS }
@@ -57,10 +59,10 @@ sealed interface CrewRadarCenter {
                         .thenBy { it.fingerprint }
                 )
                 .firstOrNull()
-            if (urgent != null) return Member(urgent, urgent.location!!.value)
-            if (located.size == 1) return Member(located[0], located[0].location!!.value)
-            return middleOf(located.map { it.location!!.value })
-                ?: located.minBy { it.fingerprint }.let { Member(it, it.location!!.value) }
+            if (urgent != null) return Member(urgent, urgent.place!!)
+            if (located.size == 1) return Member(located[0], located[0].place!!)
+            return middleOf(located.map { it.place!! })
+                ?: located.minBy { it.fingerprint }.let { Member(it, it.place!!) }
         }
 
         /** The middle on the sphere, so that it also works across the antimeridian. */
