@@ -804,10 +804,10 @@ class NostrNip17InteropSimulationTest {
         FavoritesPersistenceService.initializeForTesting(identityManager)
         ContactDirectory.identityManagerProvider = { identityManager }
         try {
-            val mutualNoiseKey = ByteArray(32) { (it + 11).toByte() }
-            FavoritesPersistenceService.shared.updateFavoriteStatus(mutualNoiseKey, "MutualPeer", true)
-            FavoritesPersistenceService.shared.updatePeerFavoritedUs(mutualNoiseKey, true)
-            FavoritesPersistenceService.shared.updateNostrPublicKey(mutualNoiseKey, nip44Peer.npub)
+            // Our own favorite is enough, even if they have not favorited us back.
+            val favoriteNoiseKey = ByteArray(32) { (it + 11).toByte() }
+            FavoritesPersistenceService.shared.updateFavoriteStatus(favoriteNoiseKey, "FavoritePeer", true)
+            FavoritesPersistenceService.shared.updateNostrPublicKey(favoriteNoiseKey, nip44Peer.npub)
 
             val verifiedNoiseKey = ByteArray(32) { (it + 41).toByte() }
             FavoritesPersistenceService.shared.updatePeerFavoritedUs(verifiedNoiseKey, true)

@@ -65,7 +65,7 @@ class NostrTransport internal constructor(
         NostrRelayManager.registerPendingGiftWrap(event.id)
         NostrRelayManager.getInstance(context).sendEvent(
             event,
-            relayUrls = NostrRelayManager.defaultRelays(),
+            relayUrls = NostrRelayManager.geohashDmRelays(),
             ttlMs = com.bitchat.android.util.AppConstants.Router.OUTBOX_MESSAGE_TTL_MS
         )
     },
@@ -94,24 +94,14 @@ class NostrTransport internal constructor(
             }
         }
 
-        private fun isTrustedForAutomaticInboxLookup(context: Context, recipientHex: String): Boolean {
-            val targetHex = ContactIdentityResolver.nostrPubkeyHex(recipientHex) ?: return false
-            return runCatching {
-                var identityManager: com.bitchat.android.identity.SecureIdentityStateManager? = null
-                com.bitchat.android.favorites.FavoritesPersistenceService.shared
-                    .getAllRelationships()
-                    .any { rel ->
-                        val storedHex = rel.peerNostrPublicKey?.let(ContactIdentityResolver::nostrPubkeyHex)
-                        if (storedHex != targetHex) return@any false
-                        if (rel.isMutual) return@any true
-                        val manager = identityManager
-                            ?: ContactDirectory.identityManagerProvider(context).also { identityManager = it }
-                        manager.isVerifiedFingerprint(
-                            ContactIdentityResolver.fingerprintHex(rel.peerNoisePublicKey)
-                        )
-                    }
-            }.getOrDefault(false)
-        }
+        /** Whether receipts, which leave without the user acting, may reach relays this person chose. */
+        private fun mayReceiptsUseInboxRelays(context: Context, recipientHex: String): Boolean = runCatching {
+            com.bitchat.android.favorites.FavoritesPersistenceService.shared.getAllRelationships().any {
+                it.peerNostrPublicKey?.let(ContactIdentityResolver::nostrPubkeyHex) == recipientHex &&
+                    (it.isFavorite || ContactDirectory.identityManagerProvider(context)
+                        .isVerifiedFingerprint(ContactIdentityResolver.fingerprintHex(it.peerNoisePublicKey)))
+            }
+        }.getOrDefault(false)
     }
 
     private data class QueuedRead(
@@ -678,26 +668,23 @@ class NostrTransport internal constructor(
         recipientHex: String,
         format: NostrProtocol.EnvelopeFormat
     ) {
-        val allowInboxRelays = isTrustedForAutomaticInboxLookup(context, recipientHex)
-        dispatchAccountEvents(
-            events = events,
-            recipientHex = recipientHex,
-            lookupRelays = allowInboxRelays && format == NostrProtocol.EnvelopeFormat.NIP44_V2,
-            useInboxRelays = allowInboxRelays
-        )
+        if (mayReceiptsUseInboxRelays(context, recipientHex)) {
+            dispatchAccountEvents(events, recipientHex, lookupRelays = format == NostrProtocol.EnvelopeFormat.NIP44_V2)
+        } else {
+            events.forEach { accountEventSender(it, emptyList()) }
+        }
     }
 
     private fun dispatchAccountEvents(
         events: List<NostrEvent>,
         recipientHex: String,
-        lookupRelays: Boolean,
-        useInboxRelays: Boolean = true
+        lookupRelays: Boolean
     ) {
-        val cachedRelays = if (useInboxRelays) peerInteropStore.dmRelays(recipientHex) else emptyList()
+        val cachedRelays = peerInteropStore.dmRelays(recipientHex)
         events.forEach { event ->
             accountEventSender(event, cachedRelays)
         }
-        if (!useInboxRelays || !lookupRelays) return
+        if (!lookupRelays) return
 
         // Refresh the recipient's kind-10050 inbox list even when one is cached (the resolver's
         // cooldown bounds the traffic), and deliver these events to any inbox relay the send

@@ -11,6 +11,7 @@ import kotlinx.coroutines.Dispatchers
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -122,14 +123,16 @@ class NostrSubscriptionScopeTest {
 
         val giftWrapSubs = initialSubs.values.filter { it.filter.kinds == listOf(NostrKind.GIFT_WRAP) }
         assertEquals(3, giftWrapSubs.size)
-        giftWrapSubs.forEach { sub ->
-            assertEquals(NostrRelayManager.defaultRelays().toSet(), sub.targetRelayUrls)
-        }
+        // Location-channel DMs also use a relay that v2.2.0 knows; the account inbox does not.
+        val (geohashDmSubs, accountSubs) = giftWrapSubs.partition { it.id.startsWith("geo-dm-") }
+        assertEquals(2, geohashDmSubs.size)
+        geohashDmSubs.forEach { assertEquals(NostrRelayManager.geohashDmRelays().toSet(), it.targetRelayUrls) }
+        assertEquals(NostrRelayManager.defaultRelays().toSet(), accountSubs.single().targetRelayUrls)
 
         val firstChannelSubIds = initialSubs.keys.filter { it.startsWith("geohash-") || (it.startsWith("geo-dm-") && !it.startsWith("geo-dm-conversation-")) }.toSet()
         assertEquals(2, firstChannelSubIds.size)
 
-        // Switching channels must close the previous opaque UUID subscriptions and open fresh ones.
+        // Switching channels must close the previous opaque subscriptions and open fresh ones.
         LocationChannelManager.getInstance(app).select(
             ChannelID.Location(GeohashChannel(GeohashChannelLevel.BUILDING, "ezs42e44"))
         )
@@ -144,6 +147,41 @@ class NostrSubscriptionScopeTest {
         switchedSubs.keys.forEach { id ->
             assertFalse("Subscription ID leaked switched geohash: $id", id.contains("ezs42e44"))
         }
+    }
+
+    @Test
+    fun `a panic wipe gives the same geohash new subscription IDs`() {
+        val geohash = "9q8yyk8y"
+        fun conversationSubId(): String {
+            seedIdentities(geohash)
+            NostrBackgroundRuntime.initialize(app)
+            NostrBackgroundRuntime.ensureConversationDm(geohash)
+            fun ids() = NostrRelayManager.shared.getActiveSubscriptions().keys
+                .filter { it.startsWith("geo-dm-conversation-") }
+            waitUntil { ids().size == 1 }
+            return ids().single()
+        }
+
+        val before = conversationSubId()
+        NostrBackgroundRuntime.stopForPanic()
+        NostrRelayManager.shared.clearAllOnPanic(reconnect = false)
+
+        assertNotEquals(before, conversationSubId())
+    }
+
+    @Test
+    fun `the relay kept for v2_2_0 is released when no location chat needs it`() {
+        seedIdentities("u4pruydq")
+        val legacy = (NostrRelayManager.geohashDmRelays() - NostrRelayManager.defaultRelays().toSet()).single()
+        fun isHeld() = NostrRelayManager.shared.getRelayStatuses().any { it.url == legacy }
+
+        NostrBackgroundRuntime.initialize(app)
+        LocationChannelManager.getInstance(app).select(
+            ChannelID.Location(GeohashChannel(GeohashChannelLevel.BUILDING, "u4pruydq"))
+        )
+        waitUntil { isHeld() }
+        LocationChannelManager.getInstance(app).select(ChannelID.Mesh)
+        waitUntil { !isHeld() }
     }
 
     @Test

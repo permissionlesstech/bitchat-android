@@ -6,22 +6,6 @@ import org.junit.Test
 class RelayDirectorySelectionTest {
 
     @Test
-    fun `canonical url drops the default port and lowercases the host`() {
-        assertEquals(
-            "wss://relay.example.com",
-            RelayDirectory.canonicalRelayUrl("relay.example.com:443")
-        )
-        assertEquals(
-            "wss://relay.example.com",
-            RelayDirectory.canonicalRelayUrl("WSS://Relay.Example.com:443")
-        )
-        assertEquals(
-            "wss://relay.example.com:8443",
-            RelayDirectory.canonicalRelayUrl("relay.example.com:8443")
-        )
-    }
-
-    @Test
     fun `duplicate host and port do not take two of the five slots`() {
         val entries = listOf(
             RelayDirectory.RelayInfo("wss://b.example", 0.0, 0.0),

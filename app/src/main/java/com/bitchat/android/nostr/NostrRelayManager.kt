@@ -71,6 +71,13 @@ class NostrRelayManager internal constructor(
             "wss://nostr.data.haus"
         )
 
+        /**
+         * Default relay of v2.2.0 that still delivers private messages, though it refuses Tor.
+         * Without it, location-channel DMs with that version share only relay.primal.net.
+         * The other two defaults of v2.2.0 no longer deliver. Remove once v2.2.0 is rare.
+         */
+        private const val LEGACY_GEOHASH_DM_RELAY = "wss://offchain.pub"
+
         @JvmStatic
         val shared = NostrRelayManager()
         
@@ -137,6 +144,9 @@ class NostrRelayManager internal constructor(
             synchronized(pendingGiftWrapIDs) { pendingGiftWrapIDs.size }
 
         fun defaultRelays(): List<String> = DEFAULT_RELAYS
+
+        /** Relays that carry location-channel DMs. */
+        fun geohashDmRelays(): List<String> = DEFAULT_RELAYS + LEGACY_GEOHASH_DM_RELAY
     }
     
     /**
@@ -2332,7 +2342,7 @@ class NostrRelayManager internal constructor(
         val connectedUrls = relaysList.filter { it.isConnected && it.url != relayUrl }
             .mapTo(HashSet()) { it.url }
         if (connectedUrls.isEmpty()) return false
-        // Default relays back the account DM/group inbox (which subscribes with targetRelayUrls = null).
+        // Default relays back the account DM/group inbox (which targets only them).
         // A connected geohash, Place Feed, Bridge, or peer extra relay is NOT a healthy alternative
         // for the default DM pool.
         if (relayUrl in DEFAULT_RELAYS && connectedUrls.none { it in DEFAULT_RELAYS }) {
