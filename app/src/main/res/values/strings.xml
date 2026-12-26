@@ -991,6 +991,16 @@
     <string name="bridge_scope_nearby_only">Nearby only</string>
     <string name="cd_bridged_message">Arrived across a mesh bridge</string>
     <string name="cd_bridged_peers">%1$d people across the bridge</string>
+    <!-- Custom Nostr relays -->
+    <string name="about_nostr_relays_title">Nostr relays</string>
+    <string name="about_nostr_relays_desc">Defaults ship with the app. Add your own if those are blocked or unreachable.</string>
+    <string name="about_nostr_relays_built_in">built-in</string>
+    <string name="about_nostr_relays_placeholder">wss://relay.example.com</string>
+    <string name="about_nostr_relays_add_cd">Add relay</string>
+    <string name="about_nostr_relays_remove_cd">Remove relay</string>
+    <string name="about_nostr_relays_error_malformed">That does not look like a relay URL</string>
+    <string name="about_nostr_relays_error_duplicate">That relay is already on the list</string>
+    <string name="about_nostr_relays_error_limit">At most %1$d custom relays</string>
     <string name="nearby_card_title">Turn on nearby chat</string>
     <string name="nearby_card_body">Message people around you over Bluetooth. No internet needed.</string>
     <string name="nearby_card_location_note">Android also needs location access to find Bluetooth devices. bitchat never tracks you.</string>

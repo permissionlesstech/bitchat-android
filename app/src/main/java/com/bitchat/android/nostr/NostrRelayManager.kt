@@ -84,6 +84,8 @@ class NostrRelayManager internal constructor(
          */
         fun getInstance(context: android.content.Context): NostrRelayManager {
             shared.appContext = context.applicationContext
+            NostrRelaySettings.init(context.applicationContext)
+            shared.syncCustomRelays()
             shared.ensureNetworkCallbackRegistered()
             shared.ensureBackgroundObserverRegistered()
             return shared
@@ -96,6 +98,9 @@ class NostrRelayManager internal constructor(
             "wss://offchain.pub",
             "wss://nostr21.com"
         )
+
+        /** Built-in clearnet set — used when rejecting duplicate custom adds. */
+        val builtInRelayUrls: Set<String> = DEFAULT_RELAYS.toSet()
         
         // Reconnect backoff lives in RelayReconnectPolicy.
 
@@ -389,6 +394,7 @@ class NostrRelayManager internal constructor(
     private val liveGeohashTokens = ConcurrentHashMap<String, Long>()
     private val liveLocationRelayTokens = ConcurrentHashMap<String, Long>()
     private val nonLiveRelayUrls = ConcurrentHashMap.newKeySet<String>()
+    private val customRelayUrls = ConcurrentHashMap.newKeySet<String>()
     private val ownerRelayLeases = ConcurrentHashMap<String, OwnerRelayLease>()
     /**
      * Bounded LRU pool for ephemeral geo-relay uplinks (e.g. peer-deposited bridge/gateway events).
@@ -473,6 +479,7 @@ class NostrRelayManager internal constructor(
         val dmExtras = synchronized(directMessageExtraRelayUrls) { directMessageExtraRelayUrls.keys.toSet() }
         val releasable = relayUrls.toSet() -
             DEFAULT_RELAYS.toSet() -
+            customRelayUrls.toSet() -
             routed -
             targeted -
             leased -
@@ -1059,14 +1066,8 @@ class NostrRelayManager internal constructor(
     init {
         // Initialize with default relays - avoid static initialization order issues
         try {
-            val defaultRelayUrls = listOf(
-                "wss://relay.damus.io",
-                "wss://relay.primal.net",
-                "wss://offchain.pub",
-                "wss://nostr21.com"
-            )
-            relaysList.addAll(defaultRelayUrls.map { Relay(it) })
-            nonLiveRelayUrls.addAll(defaultRelayUrls)
+            relaysList.addAll(DEFAULT_RELAYS.map { Relay(it) })
+            nonLiveRelayUrls.addAll(DEFAULT_RELAYS)
             _relays.value = relaysList.map { it.copy() }
             updateConnectionStatus()
             LiveLocationPrivacyGate.addRevocationListener(::revokeLiveLocationAccess)
@@ -1095,6 +1096,62 @@ class NostrRelayManager internal constructor(
             _relays.value = emptyList()
             _isConnected.value = false
         }
+    }
+
+    /**
+     * Reconcile hand-added relays against [NostrRelaySettings]. Called when the
+     * manager first gets a context and whenever the settings store changes.
+     */
+    fun syncCustomRelays() {
+        val desired = NostrRelaySettings.customRelays().toSet()
+        val previous = customRelayUrls.toSet()
+        val toAdd = desired - previous
+        val toDrop = previous - desired
+        if (toAdd.isEmpty() && toDrop.isEmpty()) return
+
+        if (toAdd.isNotEmpty()) {
+            synchronized(relaysList) {
+                toAdd.forEach { url ->
+                    if (relaysList.none { it.url == url }) {
+                        relaysList.add(Relay(url))
+                    }
+                }
+            }
+            toAdd.forEach { url ->
+                customRelayUrls.add(url)
+                nonLiveRelayUrls.add(url)
+                if (desiredConnected.get()) {
+                    scope.launch {
+                        if (desiredConnected.get() && !connections.containsKey(url)) {
+                            connectToRelay(url, null)
+                        }
+                    }
+                }
+            }
+        }
+
+        toDrop.forEach { url ->
+            customRelayUrls.remove(url)
+            val stillNeeded = url in DEFAULT_RELAYS ||
+                geohashToRelays.values.any { url in it } ||
+                synchronized(directMessageExtraRelayUrls) { url in directMessageExtraRelayUrls } ||
+                ownerRelayLeases.values.any { url in it.relayUrls } ||
+                synchronized(ephemeralUplinkRelays) { url in ephemeralUplinkRelays } ||
+                activeSubscriptions.values.any { info -> info.targetRelayUrls?.contains(url) == true }
+            if (!stillNeeded) {
+                backgroundThrottledRelays.remove(url)
+                nonLiveRelayUrls.remove(url)
+                reconnectJobs.remove(url)?.cancel()
+                connections.remove(url)?.close(1000, "Custom relay removed")
+                subscriptions.remove(url)
+                synchronized(relaysList) {
+                    relaysList.removeAll { it.url == url }
+                }
+            }
+        }
+
+        updateRelaysList()
+        updateConnectionStatus()
     }
     
     /**
@@ -1269,7 +1326,7 @@ class NostrRelayManager internal constructor(
         if (validated.isEmpty()) return emptyList()
 
         val eligibleExtras = validated
-            .filterNot { it in DEFAULT_RELAYS }
+            .filterNot { it in DEFAULT_RELAYS || it in customRelayUrls }
             .take(MAX_DIRECT_MESSAGE_EXTRA_RELAYS)
         val evicted = mutableListOf<String>()
         synchronized(directMessageExtraRelayUrls) {
@@ -1301,12 +1358,16 @@ class NostrRelayManager internal constructor(
             }
         }
 
-        return validated.filter { it in DEFAULT_RELAYS || it in eligibleExtras }
+        return validated.filter { it in DEFAULT_RELAYS || it in customRelayUrls || it in eligibleExtras }
     }
 
+    private fun configuredDirectMessageRelays(): List<String> =
+        (DEFAULT_RELAYS + customRelayUrls).distinct()
+
     /**
-     * Sends a direct-message event to [DEFAULT_RELAYS] plus any validated recipient kind-10050
-     * relay hints. Connections always traverse the existing Tor-aware WebSocket client.
+     * Sends a direct-message event to [DEFAULT_RELAYS], any user-configured custom relays, plus
+     * any validated recipient kind-10050 relay hints. Connections always traverse the existing
+     * Tor-aware WebSocket client.
      */
     fun sendEventToDirectMessageRelays(
         event: NostrEvent,
@@ -1321,7 +1382,7 @@ class NostrRelayManager internal constructor(
         } else {
             emptyList()
         }
-        val targets = (DEFAULT_RELAYS + validatedExtra).distinct()
+        val targets = (configuredDirectMessageRelays() + validatedExtra).distinct()
         sendEvent(
             event = event,
             relayUrls = targets,
@@ -1361,16 +1422,16 @@ class NostrRelayManager internal constructor(
         get() = isDirectMessageRelayConnected(relays.value)
 
     fun isDirectMessageRelayConnected(relays: List<Relay>): Boolean =
-        relays.any { it.isConnected && it.url in DEFAULT_RELAYS }
+        relays.any { it.isConnected && (it.url in DEFAULT_RELAYS || it.url in customRelayUrls) }
 
     /**
-     * Publishes [event] to the connected default DM relays (plus any validated [extraRelayUrls])
-     * and reports whether at least one connected relay accepted it via NIP-01 `OK`.
-     * Unlike [sendEvent], nothing is queued for the default relays: the caller keeps the message
-     * and retries. When [queueConnectingInboxes] is true, requested inbox relays that are still
-     * connecting get the event queued, since the caller stops retrying once a default relay accepts
-     * it. Ephemeral payloads (such as Crew live location pins) pass `queueConnectingInboxes = false`
-     * so stale coordinates are never held in [messageQueue].
+     * Publishes [event] to the connected default and custom DM relays (plus any validated
+     * [extraRelayUrls]) and reports whether at least one connected relay accepted it via NIP-01
+     * `OK`. Unlike [sendEvent], nothing is queued for the default/custom DM relays: the caller
+     * keeps the message and retries. When [queueConnectingInboxes] is true, requested inbox relays
+     * that are still connecting get the event queued, since the caller stops retrying once a DM
+     * relay accepts it. Ephemeral payloads (such as Crew live location pins) pass
+     * `queueConnectingInboxes = false` so stale coordinates are never held in [messageQueue].
      */
     fun sendEventConfirmed(
         event: NostrEvent,
@@ -1390,7 +1451,8 @@ class NostrRelayManager internal constructor(
         } else {
             emptyList()
         }
-        val targetSet = (DEFAULT_RELAYS + validatedExtra).toSet()
+        val configuredRelays = configuredDirectMessageRelays()
+        val targetSet = (configuredRelays + validatedExtra).toSet()
         val sockets = relays.value
             .filter { it.isConnected && it.url in targetSet }
             .mapNotNull { relay -> connections[relay.url]?.let { relay.url to it } }
@@ -1399,10 +1461,10 @@ class NostrRelayManager internal constructor(
             return onResult(false)
         }
         val connectedUrls = sockets.mapTo(HashSet()) { it.first }
-        // An inbox relay requested just now is still connecting, and a default relay's OK ends the
+        // An inbox relay requested just now is still connecting, and a DM relay's OK ends the
         // caller's retries, so non-ephemeral events wait in the queue for that inbox to connect.
         if (queueConnectingInboxes) {
-            val connectingInboxes = validatedExtra.filter { it !in connectedUrls && it !in DEFAULT_RELAYS }
+            val connectingInboxes = validatedExtra.filter { it !in connectedUrls && it !in configuredRelays }
             if (connectingInboxes.isNotEmpty()) {
                 sendEvent(
                     event = event,
@@ -1779,6 +1841,7 @@ class NostrRelayManager internal constructor(
     private fun forgetSessionRelays() {
         liveGeohashTokens.clear()
         liveLocationRelayTokens.clear()
+        customRelayUrls.clear()
         ownerRelayLeases.clear()
         synchronized(ephemeralUplinkRelays) {
             ephemeralUplinkRelays.values.forEach { it.idleReleaseJob?.cancel() }

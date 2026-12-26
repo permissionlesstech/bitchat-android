@@ -173,6 +173,11 @@ class GeohashSession @Inject constructor(
         geoTimer?.cancel()
         geoTimer = null
         NostrBackgroundRuntime.stopForPanic()
+        runCatching {
+            com.bitchat.android.nostr.NostrRelaySettings.init(application)
+            com.bitchat.android.nostr.NostrRelaySettings.reset()
+            nostrRelayManager.syncCustomRelays()
+        }
         runCatching { nostrRelayManager.clearAllOnPanic(reconnect = false) }
         runCatching { placeFeedManager.resetForPanic() }
         runCatching { PlaceFeedPreferences.clearAll() }
