@@ -25,8 +25,15 @@ internal class CrewFindLocation(
     @Volatile
     private var triedAtMs: Long? = null
 
-    /** The newest position we have, if it is at most [MAX_AGE_MS] old. */
+    /**
+     * The newest position we have, if it is at most [MAX_AGE_MS] old. None once the location is off
+     * or not permitted, as that also says not to send where we were.
+     */
     fun known(): KnownPosition? {
+        if (!canUseDeviceLocation()) {
+            forget()
+            return null
+        }
         val fix = listOfNotNull(last, locator().recentFix(MAX_AGE_MS)).maxByOrNull { it.elapsedRealtimeMs }
             ?: return null
         val ageMs = (elapsedMs() - fix.elapsedRealtimeMs).coerceAtLeast(0)

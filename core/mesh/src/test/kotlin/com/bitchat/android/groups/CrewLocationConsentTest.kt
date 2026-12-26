@@ -159,6 +159,28 @@ class CrewLocationConsentTest {
     }
 
     @Test
+    fun `switching the location off forgets the position for beacons`() = runTest {
+        advanceTimeBy(1_000_000)
+        val consent = consent()
+        val location = CrewFindLocation(
+            consent,
+            { locator!! },
+            canUseDeviceLocation = { canUseDeviceLocation },
+            elapsedMs = { testScheduler.currentTime }
+        )
+        provider.freshLocation = fix()
+        assertTrue(location.refresh(CrewFindLocation.OWN_INTERVAL_MS))
+        assertTrue(location.known() != null)
+
+        canUseDeviceLocation = false
+        assertNull(location.known())
+
+        // Switched on again, it takes a new reading.
+        canUseDeviceLocation = true
+        assertNull(location.known())
+    }
+
+    @Test
     fun `a share keeps reading under its own consent`() = runTest {
         advanceTimeBy(1_000_000)
         isSharing = true
@@ -203,6 +225,9 @@ class CrewLocationConsentTest {
     private class FakeLocationProvider : LocationProvider {
         var updateRequests = 0
         var cancels = 0
+
+        /** What a request for the location answers; none leaves it open. */
+        var freshLocation: Location? = null
         var isAllowed: () -> Boolean = { false }
         private var updates: ((Location) -> Unit)? = null
 
@@ -213,7 +238,9 @@ class CrewLocationConsentTest {
 
         override fun getLastKnownLocation(callback: (Location?) -> Unit) = callback(null)
 
-        override fun requestFreshLocation(callback: (Location?) -> Unit) = Unit
+        override fun requestFreshLocation(callback: (Location?) -> Unit) {
+            freshLocation?.let(callback)
+        }
 
         override fun requestLocationUpdates(
             intervalMs: Long,

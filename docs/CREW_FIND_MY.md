@@ -118,7 +118,8 @@ A device sends beacons for a crew in two cases:
    `keep` = 15.
 
 Neither needs a location. If the device has one that is at most 15 minutes old, it goes into the
-beacon. It reads its location for this at most every 5 minutes. The beacon that is due then waits up to
+beacon. When the location is switched off or no longer permitted, it forgets the position at once and
+sends beacons without one. It reads its location for this at most every 5 minutes. The beacon that is due then waits up to
 10 seconds for it. If the position takes longer, another beacon follows as soon as it is there.
 
 The first beacon with a position after one without gets a **new sender ID**. Otherwise a helper that
