@@ -452,20 +452,6 @@ class NoiseEncryptionService(private val context: Context) {
         // This is the ONLY place where fingerprints are stored - after successful Noise handshake
         fingerprintManager.storeFingerprintForPeer(peerID, remoteStaticKey)
 
-        // Preserve the canonical peerID -> npub index, but only after Noise proves possession of
-        // the static key. Announcement-time indexing was unsafe because a peer can copy another
-        // party's public Noise key without possessing its private key.
-        try {
-            com.bitchat.android.favorites.FavoritesPersistenceService.shared
-                .findNostrPubkey(remoteStaticKey)
-                ?.let { npub ->
-                    com.bitchat.android.favorites.FavoritesPersistenceService.shared
-                        .updateNostrPublicKeyForPeerID(peerID, npub)
-                }
-        } catch (_: Exception) {
-            // Favorites may not be initialized in isolated/background crypto tests.
-        }
-        
         // Calculate fingerprint for logging and callback
         val fingerprint = calculateFingerprint(remoteStaticKey)
         

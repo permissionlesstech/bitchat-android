@@ -448,7 +448,7 @@ class MessageSender @Inject constructor(
                         ?: GeohashAliasRegistry.get(alias)
                 },
                 findNoiseKeyForNostr = { key ->
-                    FavoritesPersistenceService.shared.findNoiseKey(key)
+                    FavoritesPersistenceService.shared.findFavoriteNoiseKey(key)
                 }
             )
         )

@@ -380,7 +380,7 @@ class GroupRuntime private constructor(private val context: Context) {
     fun onNostrMessage(payload: ByteArray) = post { coordinator.onMessage(payload, viaNostr = true) }
 
     fun onNostrState(type: NoisePayloadType, payload: ByteArray, senderPubkeyHex: String) = post {
-        val favorite = FavoritesPersistenceService.shared.findNoiseKey(senderPubkeyHex)
+        val favorite = FavoritesPersistenceService.shared.findFavoriteNoiseKey(senderPubkeyHex)
         coordinator.onState(
             GroupStateSender(
                 favorite?.let(ContactIdentityResolver::fingerprintHex),

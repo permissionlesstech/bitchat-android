@@ -869,7 +869,7 @@ class NostrNip17InteropSimulationTest {
         val androidAccount = NostrIdentity.generate()
         val mutualPeerNostr = NostrIdentity.generate()
         val peerNoiseKey = ByteArray(32) { 0x42 }
-        val peerMeshID = "4242424242424242"
+        val peerMeshID = com.bitchat.android.services.ContactIdentityResolver.peerIdForNoiseKey(peerNoiseKey)
 
         val favPrefs = app.getSharedPreferences(
             "favorites-interop-test-${UUID.randomUUID()}",
@@ -882,7 +882,6 @@ class NostrNip17InteropSimulationTest {
             FavoritesPersistenceService.shared.updateFavoriteStatus(peerNoiseKey, "MutualDamus", true)
             FavoritesPersistenceService.shared.updatePeerFavoritedUs(peerNoiseKey, true)
             FavoritesPersistenceService.shared.updateNostrPublicKey(peerNoiseKey, mutualPeerNostr.npub)
-            FavoritesPersistenceService.shared.updateNostrPublicKeyForPeerID(peerMeshID, mutualPeerNostr.npub)
 
             val accountOutbound = mutableListOf<NostrEvent>()
             val transport = NostrTransport(

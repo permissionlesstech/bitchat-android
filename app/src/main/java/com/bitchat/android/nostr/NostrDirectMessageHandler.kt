@@ -461,6 +461,8 @@ class NostrDirectMessageHandler(
 
                 val favoriteControl = FavoriteControlMessage.parse(pm.content)
                 if (favoriteControl != null) {
+                    // Favorite relationships belong strictly to the account identity, never geohash DMs.
+                    if (isGeohashDm) return
                     val admitted = handleFavoriteControl(
                         favoriteControl,
                         conversationID,
@@ -470,7 +472,7 @@ class NostrDirectMessageHandler(
                     )
                     if (!admitted) return
                     if (!seenStore.hasDelivered(pm.messageID)) {
-                        sendDeliveryAck(pm.messageID, senderPubkey, recipientIdentity, isGeohashDm)
+                        sendDeliveryAck(pm.messageID, senderPubkey, recipientIdentity, isGeohashDm = false)
                         seenStore.markDelivered(pm.messageID)
                     }
                     return
@@ -663,9 +665,15 @@ class NostrDirectMessageHandler(
         senderPubkey: String
     ): Boolean {
         return try {
-            val senderNpub = control.npub ?: ContactIdentityResolver.npubFromHex(senderPubkey)
-            val noiseKey = senderNpub?.let { FavoritesPersistenceService.shared.findNoiseKey(it) }
-                ?: FavoritesPersistenceService.shared.findNoiseKey(senderPubkey)
+            // If an npub is embedded, it must match the NIP-17 authenticated sender pubkey.
+            val claimedNpub = control.npub
+            if (claimedNpub != null &&
+                ContactIdentityResolver.nostrPubkeyHex(claimedNpub) != senderPubkey
+            ) {
+                Log.w(TAG, "Rejecting Nostr favorite control with mismatched npub for sender ${senderPubkey.take(16)}...")
+                return false
+            }
+            val noiseKey = FavoritesPersistenceService.shared.findNoiseKey(senderPubkey)
 
             if (noiseKey == null) {
                 Log.w(TAG, "Favorite notification from Nostr sender without known Noise key: ${senderPubkey.take(16)}...")
@@ -673,9 +681,7 @@ class NostrDirectMessageHandler(
             }
 
             val changed = FavoritesPersistenceService.shared.updatePeerFavoritedUs(noiseKey, control.isFavorite)
-            senderNpub?.let { FavoritesPersistenceService.shared.updateNostrPublicKey(noiseKey, it) }
             if (!changed) return true
-            val targetConversationID = ContactDirectory.canonicalConversationId(conversationID)
 
             val relationship = FavoritesPersistenceService.shared.getFavoriteStatus(noiseKey)
             val displayName = relationship
@@ -690,7 +696,7 @@ class NostrDirectMessageHandler(
                 ),
                 timestamp = timestamp,
                 isPrivate = true,
-                senderPeerID = targetConversationID
+                senderPeerID = conversationID
             )
 
             val admitted = withContext(Dispatchers.Main) {
@@ -702,7 +708,7 @@ class NostrDirectMessageHandler(
             }
             if (admitted && control.isFavorite && isRecentForNotification(timestamp)) {
                 onNotifyFavorite(
-                    targetConversationID,
+                    conversationID,
                     displayName,
                     relationship?.isFavorite == true
                 )

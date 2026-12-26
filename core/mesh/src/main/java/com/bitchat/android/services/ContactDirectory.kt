@@ -62,7 +62,9 @@ object ContactDirectory {
 
         if (ContactIdentityResolver.isNostrAlias(value)) {
             nostrPubkeyHexForAlias(value)?.let { pubHex ->
-                findFavoriteByNostrHex(pubHex)?.peerNoisePublicKey?.let {
+                runCatching {
+                    FavoritesPersistenceService.shared.findFavoriteNoiseKey(pubHex)
+                }.getOrNull()?.let {
                     return ContactIdentityResolver.contactConversationIdForNoiseKey(it)
                 }
             }
@@ -198,17 +200,6 @@ object ContactDirectory {
             null
         }
 
-    private fun findFavoriteByNostrHex(pubHex: String): FavoriteRelationship? =
-        try {
-            FavoritesPersistenceService.shared.getAllRelationships().firstOrNull {
-                it.peerNostrPublicKey
-                    ?.let { npub -> ContactIdentityResolver.nostrPubkeyHex(npub) }
-                    ?.equals(pubHex, ignoreCase = true) == true
-            }
-        } catch (_: Exception) {
-            null
-        }
-
     private fun nostrPubkeyHexForAlias(alias: String): String? {
         accountDmPubkeyProvider(alias)?.let { return it.lowercase() }
         GeohashAliasRegistry.get(alias)?.let { return it.lowercase() }
@@ -216,6 +207,7 @@ object ContactDirectory {
         if (prefix.isBlank()) return null
         return try {
             FavoritesPersistenceService.shared.getAllRelationships()
+                .filter { it.isFavorite }
                 .mapNotNull { it.peerNostrPublicKey?.let { npub -> ContactIdentityResolver.nostrPubkeyHex(npub) } }
                 .map { it.lowercase() }
                 .filter { it.startsWith(prefix, ignoreCase = true) }

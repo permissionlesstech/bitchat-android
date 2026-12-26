@@ -89,7 +89,7 @@ class FavoritesPersistenceService private constructor(
     companion object {
         private const val TAG = "FavoritesPersistenceService"
         private const val FAVORITES_KEY = "favorite_relationships"            // noiseHex -> relationship
-        private const val PEERID_INDEX_KEY = "favorite_peerid_index"         // peerID(16-hex) -> npub
+        private const val LEGACY_PEERID_INDEX_KEY = "favorite_peerid_index"
 
         @Volatile
         private var INSTANCE: FavoritesPersistenceService? = null
@@ -125,13 +125,13 @@ class FavoritesPersistenceService private constructor(
     private val gson = Gson()
     private val dataLock = Any()
     private val favorites = mutableMapOf<String, FavoriteRelationship>() // noiseHex -> relationship
-    private val peerIdIndex = mutableMapOf<String, String>() // peerID (lowercase 16-hex) -> npub
     private val listeners = mutableListOf<FavoritesChangeListener>()
 
     init {
         synchronized(dataLock) {
             loadFavoritesLocked()
-            loadPeerIdIndexLocked()
+            // Older versions kept a second peerID -> npub copy that unproven claims could write to.
+            stateManager.removeSecureValue(LEGACY_PEERID_INDEX_KEY)
         }
     }
 
@@ -161,11 +161,6 @@ class FavoritesPersistenceService private constructor(
         }
 
         if (ContactIdentityResolver.isMeshPeerId(pid)) {
-            peerIdIndex[pid]?.let { indexedNpub ->
-                findNoiseKeyLocked(indexedNpub)?.let { noiseKey ->
-                    return favorites[ContactIdentityResolver.noiseKeyHex(noiseKey)]
-                }
-            }
             return favorites.values.firstOrNull { relationship ->
                 ContactIdentityResolver.peerIdForNoiseKey(relationship.peerNoisePublicKey) == pid
             }
@@ -174,86 +169,52 @@ class FavoritesPersistenceService private constructor(
         return null
     }
 
-    /** Update Nostr public key for a peer (indexed by Noise key) */
-    fun updateNostrPublicKey(noisePublicKey: ByteArray, nostrPubkey: String) {
+    /**
+     * Update Nostr public key for a peer (indexed by Noise key).
+     * Enforces 1:1 `peerNostrPublicKey` uniqueness across Noise keys and rejects invalid keys.
+     */
+    fun updateNostrPublicKey(noisePublicKey: ByteArray, nostrPubkey: String): Boolean {
+        if (noisePublicKey.size != 32) return false
         val keyHex = ContactIdentityResolver.noiseKeyHex(noisePublicKey)
-        val normalizedNpub = ContactIdentityResolver.nostrPubkeyHex(nostrPubkey)
-            ?.let { ContactIdentityResolver.npubFromHex(it) }
-            ?: nostrPubkey
+        val targetHex = ContactIdentityResolver.nostrPubkeyHex(nostrPubkey) ?: return false
+        val normalizedNpub = ContactIdentityResolver.npubFromHex(targetHex) ?: return false
         synchronized(dataLock) {
-            val existing = favorites[keyHex]
-
-            if (existing != null) {
-                val updated = existing.copy(
-                    peerNostrPublicKey = normalizedNpub,
-                    lastUpdated = Date()
-                )
-                favorites[keyHex] = updated
-            } else {
-                val relationship = FavoriteRelationship(
-                    peerNoisePublicKey = noisePublicKey,
-                    peerNostrPublicKey = normalizedNpub,
-                    peerNickname = "Unknown",
-                    isFavorite = false,
-                    theyFavoritedUs = false,
-                    favoritedAt = Date(),
-                    lastUpdated = Date()
-                )
-                favorites[keyHex] = relationship
+            val ownedByAnotherPeer = favorites.any { (otherKeyHex, rel) ->
+                otherKeyHex != keyHex &&
+                    rel.peerNostrPublicKey?.let(ContactIdentityResolver::nostrPubkeyHex) == targetHex
+            }
+            if (ownedByAnotherPeer) {
+                Log.w(TAG, "Refusing to bind npub already owned by another peer for ${keyHex.take(16)}...")
+                return false
             }
 
+            val now = Date()
+            favorites[keyHex] = favorites[keyHex]?.copy(
+                peerNostrPublicKey = normalizedNpub,
+                lastUpdated = now
+            ) ?: FavoriteRelationship(
+                peerNoisePublicKey = noisePublicKey,
+                peerNostrPublicKey = normalizedNpub,
+                peerNickname = "Unknown",
+                isFavorite = false,
+                theyFavoritedUs = false,
+                favoritedAt = now,
+                lastUpdated = now
+            )
             saveFavoritesLocked()
         }
         notifyChanged(keyHex)
         Log.d(TAG, "Updated Nostr pubkey association for ${keyHex.take(16)}...")
+        return true
     }
 
 
-    /** Update Nostr pubkey for a specific mesh peerID. */
-    fun updateNostrPublicKeyForPeerID(peerID: String, nostrPubkey: String) {
-        val pid = peerID.trim().lowercase()
-        val normalizedNpub = ContactIdentityResolver.nostrPubkeyHex(nostrPubkey)
-            ?.let { ContactIdentityResolver.npubFromHex(it) }
-            ?: nostrPubkey
-        if (ContactIdentityResolver.isMeshPeerId(pid)) {
-            synchronized(dataLock) {
-                peerIdIndex[pid] = normalizedNpub
-                savePeerIdIndexLocked()
-            }
-            notifyChanged(pid)
-            Log.d(TAG, "Indexed npub for peerID ${pid.take(8)}…")
-        } else {
-            Log.w(TAG, "updateNostrPublicKeyForPeerID called with non-16hex peerID: $peerID")
-        }
-    }
-
-
-    /** Resolve Nostr pubkey via current peerID mapping or stored Noise identity. */
-    fun findNostrPubkeyForPeerID(peerID: String): String? {
-        val pid = peerID.trim().lowercase()
-        return synchronized(dataLock) {
-            peerIdIndex[pid] ?: getFavoriteStatusLocked(pid)?.peerNostrPublicKey
-        }
-    }
+    /** Resolve Nostr pubkey for a mesh peer ID, Noise key hex or contact conversation ID. */
+    fun findNostrPubkeyForPeerID(peerID: String): String? = getFavoriteStatus(peerID)?.peerNostrPublicKey
 
     /** Resolve mesh peerID for a given Nostr pubkey (npub or hex). */
-    fun findPeerIDForNostrPubkey(nostrPubkey: String): String? {
-        val targetHex = ContactIdentityResolver.nostrPubkeyHex(nostrPubkey) ?: return null
-
-        return synchronized(dataLock) {
-            peerIdIndex.entries.firstOrNull { (_, stored) ->
-                ContactIdentityResolver.nostrPubkeyHex(stored) == targetHex
-            }?.let { return@synchronized it.key }
-
-            favorites.values.firstOrNull { relationship ->
-                relationship.peerNostrPublicKey?.let { ContactIdentityResolver.nostrPubkeyHex(it) } == targetHex
-            }?.let { relationship ->
-                return@synchronized ContactIdentityResolver.peerIdForNoiseKey(relationship.peerNoisePublicKey)
-            }
-
-            null
-        }
-    }
+    fun findPeerIDForNostrPubkey(nostrPubkey: String): String? =
+        findNoiseKey(nostrPubkey)?.let(ContactIdentityResolver::peerIdForNoiseKey)
 
     /** Update favorite status */
     fun updateFavoriteStatus(noisePublicKey: ByteArray, nickname: String, isFavorite: Boolean) {
@@ -325,23 +286,33 @@ class FavoritesPersistenceService private constructor(
         synchronized(dataLock) {
             favorites.clear()
             saveFavoritesLocked()
-            peerIdIndex.clear()
-            savePeerIdIndexLocked()
         }
         Log.i(TAG, "Cleared all favorites")
         notifyAllCleared()
     }
 
-    /** Find Noise key by Nostr pubkey */
+    /** Find Noise key by Nostr pubkey (prefers favorited/mutual entries on legacy duplicates). */
     fun findNoiseKey(forNostrPubkey: String): ByteArray? = synchronized(dataLock) {
-        findNoiseKeyLocked(forNostrPubkey)
+        findNoiseKeyLocked(forNostrPubkey, requireFavorite = false)
     }
 
-    private fun findNoiseKeyLocked(forNostrPubkey: String): ByteArray? {
+    /** Find Noise key by Nostr pubkey strictly among contacts we favorited (`isFavorite == true`). */
+    fun findFavoriteNoiseKey(forNostrPubkey: String): ByteArray? = synchronized(dataLock) {
+        findNoiseKeyLocked(forNostrPubkey, requireFavorite = true)
+    }
+
+    private fun findNoiseKeyLocked(
+        forNostrPubkey: String,
+        requireFavorite: Boolean
+    ): ByteArray? {
         val targetHex = ContactIdentityResolver.nostrPubkeyHex(forNostrPubkey) ?: return null
-        return favorites.values.firstOrNull { rel ->
-            rel.peerNostrPublicKey?.let { stored -> ContactIdentityResolver.nostrPubkeyHex(stored) } == targetHex
-        }?.peerNoisePublicKey
+        return favorites.values
+            .filter { rel ->
+                (!requireFavorite || rel.isFavorite) &&
+                    rel.peerNostrPublicKey?.let { stored -> ContactIdentityResolver.nostrPubkeyHex(stored) } == targetHex
+            }
+            .maxWithOrNull(compareBy<FavoriteRelationship>({ it.isFavorite }, { it.isMutual }, { it.lastUpdated.time }))
+            ?.peerNoisePublicKey
     }
 
     /** Find Nostr pubkey by Noise key */
@@ -380,36 +351,6 @@ class FavoritesPersistenceService private constructor(
             Log.d(TAG, "Saved ${favorites.size} favorite relationships")
         } catch (e: Exception) {
             Log.e(TAG, "Failed to save favorites: ${e.message}")
-        }
-    }
-
-    private fun loadPeerIdIndexLocked() {
-        try {
-            val json = stateManager.getSecureValue(PEERID_INDEX_KEY)
-            if (json != null) {
-                val type = object : TypeToken<Map<String, String>>() {}.type
-                val data: Map<String, String> = gson.fromJson(json, type)
-                peerIdIndex.clear()
-                data.forEach { (peerID, npub) ->
-                    val normalizedPeerID = peerID.lowercase()
-                    if (ContactIdentityResolver.isMeshPeerId(normalizedPeerID)) {
-                        peerIdIndex[normalizedPeerID] = npub
-                    }
-                }
-                Log.d(TAG, "Loaded ${peerIdIndex.size} peerID→npub mappings")
-            }
-        } catch (e: Exception) {
-            Log.e(TAG, "Failed to load peerID index: ${e.message}")
-        }
-    }
-
-    private fun savePeerIdIndexLocked() {
-        try {
-            val json = gson.toJson(peerIdIndex)
-            stateManager.storeSecureValue(PEERID_INDEX_KEY, json)
-            Log.d(TAG, "Saved ${peerIdIndex.size} peerID→npub mappings")
-        } catch (e: Exception) {
-            Log.e(TAG, "Failed to save peerID index: ${e.message}")
         }
     }
 

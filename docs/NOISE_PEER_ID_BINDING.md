@@ -37,9 +37,9 @@ only by the authenticated Noise-session callback. A known peer's signing key
 also cannot change based on an announcement or merely because some session for
 that peer ID is active. Rotation requires an authenticated peer-state proof
 tied to the exact Noise channel; ambient session presence is not enough.
-The same authenticated callback restores any existing Noise-key-to-Nostr
-relationship under the canonical 16-hex mesh ID; unproven announcements never
-write that routing index.
+A Nostr key is stored only with the Noise key it was proven for. The 16-hex
+mesh ID is derived from that Noise key, so there is no separate routing index
+that an unproven announcement could write.
 
 Generation-sensitive consumers use the 32-byte Noise handshake hash as a local
 session token. The hash is cloned before handshake-state zeroization, and
