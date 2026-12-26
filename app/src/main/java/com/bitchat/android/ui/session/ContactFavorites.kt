@@ -4,6 +4,13 @@ import android.app.Application
 import android.util.Log
 import com.bitchat.android.favorites.FavoritesPersistenceService
 import com.bitchat.android.identity.SecureIdentityStateManager
+import com.bitchat.android.invite.FriendInvite
+import com.bitchat.android.invite.FriendInviteAcceptResult
+import com.bitchat.android.invite.FriendInviteError
+import com.bitchat.android.invite.FriendInviteSupport
+import com.bitchat.android.nostr.NostrIdentity
+import com.bitchat.android.nostr.NostrIdentityBridge
+import com.bitchat.android.nostr.NostrPeerInteropStore
 import com.bitchat.android.services.ContactDirectory
 import com.bitchat.android.services.ContactIdentityResolver
 import com.bitchat.android.services.MessageRouter
@@ -92,9 +99,117 @@ class ContactFavorites @Inject constructor(
         logCurrentFavoriteState()
     }
 
-    fun refreshPeerFavoritedUs() {
+    fun buildMyFriendInvite(
+        nostrIdentityProvider: () -> NostrIdentity? = {
+            runCatching { NostrIdentityBridge.getCurrentNostrIdentity(application) }.getOrNull()
+        }
+    ): FriendInvite? {
+        val mesh = meshAccess.unified
+        val noiseKey = mesh.getStaticNoisePublicKey()?.takeIf { it.size == 32 } ?: return null
+        val signingKey = mesh.getSigningPublicKey()?.takeIf { it.size == 32 } ?: return null
+        val nostrIdentity = nostrIdentityProvider() ?: return null
+        return FriendInvite.makeSigned(
+            nickname = state.getNicknameValue(),
+            noisePublicKey = noiseKey,
+            signingPublicKey = signingKey,
+            nostrIdentity = nostrIdentity,
+            signWithEd25519 = { digest -> mesh.signData(digest) }
+        )
+    }
+
+    fun acceptFriendInvite(
+        rawText: String,
+        favorites: FavoritesPersistenceService = FavoritesPersistenceService.shared,
+        peerInteropStore: NostrPeerInteropStore = NostrPeerInteropStore.shared,
+        nostrIdentityProvider: () -> NostrIdentity? = {
+            runCatching { NostrIdentityBridge.getCurrentNostrIdentity(application) }.getOrNull()
+        },
+        isKnownGroupMember: (String) -> Boolean = { fp ->
+            FriendInviteSupport.isGroupMemberKnown(application, fp)
+        },
+        dispatchFavoriteNotification: (
+            toPeerID: String,
+            recipientNpubHint: String,
+            customFavoritePayload: String?
+        ) -> Unit = { toPeerID, recipientNpubHint, customFavoritePayload ->
+            runCatching {
+                MessageRouter
+                    .getInstance(application, meshAccess.unified)
+                    .sendFavoriteNotification(
+                        toPeerID = toPeerID,
+                        isFavorite = true,
+                        recipientNpubHint = recipientNpubHint,
+                        customFavoritePayload = customFavoritePayload
+                    )
+            }
+        }
+    ): FriendInviteAcceptResult {
+        val invite = FriendInvite.parse(rawText)
+            ?: return FriendInviteAcceptResult.Failed(FriendInviteError.INVALID_LINK)
+
+        val mesh = meshAccess.unified
+        val myNoiseKey = mesh.getStaticNoisePublicKey()?.takeIf { it.size == 32 }
+            ?: return FriendInviteAcceptResult.Failed(FriendInviteError.MISSING_OWN_IDENTITY)
+        if (myNoiseKey.contentEquals(invite.noisePublicKey)) {
+            return FriendInviteAcceptResult.Failed(FriendInviteError.CANNOT_INVITE_SELF)
+        }
+
+        val fingerprint = invite.noiseFingerprint
+        val nostrHex = invite.nostrPubkeyHex
+        if (dataManager.isUserBlocked(fingerprint) ||
+            (nostrHex != null && dataManager.isGeohashUserBlocked(nostrHex.lowercase()))
+        ) {
+            return FriendInviteAcceptResult.Failed(FriendInviteError.BLOCKED_CONTACT)
+        }
+
+        val canBind = FriendInviteSupport.canBindNostrIdentityFromUnauthenticatedChannel(
+            noiseKey = invite.noisePublicKey,
+            signingKey = invite.signingPublicKey,
+            nostrNpub = invite.nostrNpub,
+            hasVerifiedEd25519Binding = invite.hasVerifiedEd25519Binding,
+            favorites = favorites,
+            identityManager = identityManager,
+            meshService = mesh,
+            isKnownGroupMember = isKnownGroupMember
+        )
+        if (!canBind) {
+            return FriendInviteAcceptResult.Failed(FriendInviteError.INVALID_LINK)
+        }
+
+        FriendInviteSupport.cacheVerifiedInviteIdentity(
+            invite = invite,
+            identityManager = identityManager,
+            peerInteropStore = peerInteropStore
+        )
+        favorites.establishMutualFavorite(
+            peerNoisePublicKey = invite.noisePublicKey,
+            peerNostrPublicKey = invite.nostrNpub,
+            peerNickname = invite.nickname
+        )
+        dataManager.addFavorite(fingerprint)
+        state.setFavoritePeers(dataManager.favoritePeers.toSet())
+        refreshPeerFavoritedUs(favorites)
+
+        val acceptancePayload = buildMyFriendInvite(nostrIdentityProvider)
+            ?.favoriteAcceptancePayload(
+                includeEd25519Binding = invite.ed25519BindingSignature != null
+            )
+        dispatchFavoriteNotification(
+            invite.contactConversationID,
+            invite.nostrNpub,
+            acceptancePayload
+        )
+        return FriendInviteAcceptResult.Accepted(
+            invite = invite,
+            conversationID = invite.contactConversationID
+        )
+    }
+
+    fun refreshPeerFavoritedUs(
+        favorites: FavoritesPersistenceService = FavoritesPersistenceService.shared
+    ) {
         try {
-            val fingerprints = FavoritesPersistenceService.shared
+            val fingerprints = favorites
                 .getAllRelationships()
                 .filter { it.theyFavoritedUs }
                 .mapNotNull { relationship ->

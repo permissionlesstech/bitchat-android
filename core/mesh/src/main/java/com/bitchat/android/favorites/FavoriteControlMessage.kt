@@ -21,6 +21,13 @@ data class FavoriteControlMessage(
         private const val FAVORITED = "[FAVORITED]"
         private const val UNFAVORITED = "[UNFAVORITED]"
 
+        /**
+         * Verifies a signed multi-field `[FAVORITED]:<npub>:<k>:<s>:<b>[:ed25519=<e>]`
+         * payload received over a mesh Noise session against [senderNoisePublicKey].
+         */
+        @Volatile
+        var acceptanceVerifier: ((content: String, senderNoisePublicKey: ByteArray) -> Boolean)? = null
+
         fun parse(content: String): FavoriteControlMessage? {
             val trimmed = content.trim()
             val isFavorite = when {
@@ -28,12 +35,23 @@ data class FavoriteControlMessage(
                 trimmed.startsWith(UNFAVORITED) -> false
                 else -> return null
             }
-            val encodedKey = trimmed.substringAfter(":", "").trim()
+            val parts = trimmed.split(':')
+            val encodedKey = parts.getOrNull(1)?.trim().orEmpty()
             val npub = encodedKey
                 .takeIf { it.isNotEmpty() }
                 ?.let { ContactIdentityResolver.nostrPubkeyHex(it) }
                 ?.let { ContactIdentityResolver.npubFromHex(it) }
             return FavoriteControlMessage(isFavorite = isFavorite, npub = npub)
+        }
+
+        fun hasSignedIdentityBundle(content: String): Boolean {
+            val trimmed = content.trim()
+            return trimmed.startsWith("$FAVORITED:") && trimmed.split(':').size >= 5
+        }
+
+        fun verifyAcceptanceBundle(content: String, senderNoisePublicKey: ByteArray): Boolean {
+            val verifier = acceptanceVerifier ?: return true
+            return verifier(content.trim(), senderNoisePublicKey)
         }
 
         fun encode(isFavorite: Boolean, npub: String?): String {

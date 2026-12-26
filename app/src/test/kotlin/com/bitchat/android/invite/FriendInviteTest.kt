@@ -1,0 +1,274 @@
+package com.bitchat.android.invite
+
+import com.bitchat.android.favorites.FavoritesPersistenceService
+import com.bitchat.android.identity.SecureIdentityStateManager
+import com.bitchat.android.model.AuthenticatedPeerState
+import com.bitchat.android.model.PeerCapabilities
+import com.bitchat.android.nostr.NostrIdentity
+import org.bouncycastle.crypto.params.Ed25519PrivateKeyParameters
+import org.bouncycastle.crypto.signers.Ed25519Signer
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+import android.content.Context
+import android.os.Build
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [Build.VERSION_CODES.P], manifest = Config.NONE)
+class FriendInviteTest {
+
+    @After
+    fun tearDown() {
+        FavoritesPersistenceService.resetForTesting()
+    }
+
+    private fun makeEd25519KeyPair(seedByte: Byte): Pair<Ed25519PrivateKeyParameters, ByteArray> {
+        val priv = Ed25519PrivateKeyParameters(ByteArray(32) { (it + seedByte).toByte() }, 0)
+        return priv to priv.generatePublicKey().encoded
+    }
+
+    private fun signEd25519(priv: Ed25519PrivateKeyParameters, message: ByteArray): ByteArray {
+        val signer = Ed25519Signer()
+        signer.init(true, priv)
+        signer.update(message, 0, message.size)
+        return signer.generateSignature()
+    }
+
+    @Test
+    fun `round-trips universal fragment, legacy query, QR deep link, and share payload text`() {
+        val noiseKey = ByteArray(32) { (it + 1).toByte() }
+        val (edPriv, edPub) = makeEd25519KeyPair(0x21)
+        val nostr = NostrIdentity.generate()
+
+        val invite = requireNotNull(
+            FriendInvite.makeSigned(
+                nickname = "alice & bob #1 = who? +more",
+                noisePublicKey = noiseKey,
+                signingPublicKey = edPub,
+                nostrIdentity = nostr,
+                signWithEd25519 = { signEd25519(edPriv, it) }
+            )
+        )
+        assertTrue(invite.hasVerifiedEd25519Binding)
+
+        val fragmentUrl = requireNotNull(invite.universalUrl(useFragment = true))
+        assertTrue(fragmentUrl.startsWith("https://bitchat.free/invite#"))
+        assertFalse(fragmentUrl.contains("https://bitchat.free/invite?"))
+        assertEquals(invite, FriendInvite.parse(fragmentUrl))
+
+        val legacyQueryUrl = requireNotNull(invite.universalUrl(useFragment = false))
+        assertTrue(legacyQueryUrl.startsWith("https://bitchat.free/invite?"))
+        assertEquals(invite, FriendInvite.parse(legacyQueryUrl))
+        // Stray non-invite fragment must not hide a legacy `?` query invite.
+        assertEquals(invite, FriendInvite.parse("$legacyQueryUrl#source=message"))
+
+        val qrUrl = requireNotNull(invite.qrCodeUrl)
+        assertTrue(qrUrl.startsWith("bitchat://invite?"))
+        assertEquals(invite, FriendInvite.parse(qrUrl))
+
+        val shareText = invite.sharePayloadText()
+        assertTrue(shareText.contains(ChannelShare.APP_STORE_URL))
+        assertTrue(shareText.contains(ChannelShare.PLAY_STORE_URL))
+        assertEquals(invite, FriendInvite.parse(shareText))
+
+        // Surrounded by RTL BiDi isolate marks and punctuation, as messaging apps often paste.
+        val bidiWrapped = "سلام \u2068$fragmentUrl\u2069!"
+        assertEquals(invite, FriendInvite.parse(bidiWrapped))
+    }
+
+    @Test
+    fun `rejects cleartext http, tampered keys, and forged Schnorr or Ed25519 signatures`() {
+        val noiseKey = ByteArray(32) { (it + 3).toByte() }
+        val (edPriv, edPub) = makeEd25519KeyPair(0x33)
+        val nostr = NostrIdentity.generate()
+        val invite = requireNotNull(
+            FriendInvite.makeSigned(
+                nickname = "alice",
+                noisePublicKey = noiseKey,
+                signingPublicKey = edPub,
+                nostrIdentity = nostr,
+                signWithEd25519 = { signEd25519(edPriv, it) }
+            )
+        )
+
+        val fragmentUrl = requireNotNull(invite.universalUrl(useFragment = true))
+        val cleartextUrl = fragmentUrl.replaceFirst("https://", "http://")
+        assertNull(FriendInvite.parse(cleartextUrl))
+
+        val attackerNostr = NostrIdentity.generate()
+        val swappedNpubUrl = fragmentUrl.replace(invite.nostrNpub, attackerNostr.npub)
+        assertNull(FriendInvite.parse(swappedNpubUrl))
+
+        val (_, otherEdPub) = makeEd25519KeyPair(0x55)
+        val swappedEdKeyUrl = fragmentUrl.replace(
+            Base64UrlCoding.encode(edPub),
+            Base64UrlCoding.encode(otherEdPub)
+        )
+        assertNull(FriendInvite.parse(swappedEdKeyUrl))
+    }
+
+    @Test
+    fun `favoriteAcceptancePayload fits 255 bytes without Ed25519 and verifies sender pubkey`() {
+        val noiseKey = ByteArray(32) { (it + 9).toByte() }
+        val (edPriv, edPub) = makeEd25519KeyPair(0x41)
+        val nostr = NostrIdentity.generate()
+        val invite = requireNotNull(
+            FriendInvite.makeSigned(
+                nickname = "bob",
+                noisePublicKey = noiseKey,
+                signingPublicKey = edPub,
+                nostrIdentity = nostr,
+                signWithEd25519 = { signEd25519(edPriv, it) }
+            )
+        )
+
+        val meshPayload = invite.favoriteAcceptancePayload(includeEd25519Binding = false)
+        assertTrue(meshPayload.toByteArray(Charsets.UTF_8).size <= 255)
+        val parsedMesh = requireNotNull(
+            FriendInvite.parseFavoriteAcceptancePayload(meshPayload, nostr.publicKeyHex, "bob")
+        )
+        assertFalse(parsedMesh.hasVerifiedEd25519Binding)
+        assertTrue(parsedMesh.noisePublicKey.contentEquals(noiseKey))
+
+        val nostrPayload = invite.favoriteAcceptancePayload(includeEd25519Binding = true)
+        assertTrue(nostrPayload.toByteArray(Charsets.UTF_8).size > 255)
+        val parsedNostr = requireNotNull(
+            FriendInvite.parseFavoriteAcceptancePayload(nostrPayload, nostr.publicKeyHex, "bob")
+        )
+        assertTrue(parsedNostr.hasVerifiedEd25519Binding)
+
+        // Mismatched expected Nostr sender pubkey or duplicate ed25519= token must fail closed.
+        val impostor = NostrIdentity.generate()
+        assertNull(
+            FriendInvite.parseFavoriteAcceptancePayload(nostrPayload, impostor.publicKeyHex, "bob")
+        )
+        assertNull(
+            FriendInvite.parseFavoriteAcceptancePayload("$nostrPayload:ed25519=AAAA", nostr.publicKeyHex, "bob")
+        )
+    }
+
+    @Test
+    fun `unauthenticated binding policy protects locally known BLE peers against Nostr hijacking`() {
+        val app = RuntimeEnvironment.getApplication()
+        val prefs = app.getSharedPreferences("invite-policy-test", Context.MODE_PRIVATE)
+        prefs.edit().clear().commit()
+        val identityManager = SecureIdentityStateManager(prefs, testOnly = true)
+        FavoritesPersistenceService.initializeForTesting(identityManager)
+        val favorites = FavoritesPersistenceService.shared
+
+        val blePeerNoise = ByteArray(32) { (it + 0x10).toByte() }
+        val (blePeerEdPriv, blePeerEdPub) = makeEd25519KeyPair(0x60)
+        val (_, attackerEdPub) = makeEd25519KeyPair(0x70)
+        val attackerNostr = NostrIdentity.generate()
+        val realNostr = NostrIdentity.generate()
+
+        // Peer is already known over BLE with an authenticated signing key, without an npub yet.
+        val fingerprint = FriendInvite(
+            nickname = "ble-friend",
+            noisePublicKey = blePeerNoise,
+            signingPublicKey = blePeerEdPub,
+            nostrNpub = realNostr.npub,
+            bindingSignature = ByteArray(64)
+        ).noiseFingerprint
+        identityManager.storeAuthenticatedPeerState(
+            fingerprint,
+            AuthenticatedPeerState(PeerCapabilities.NONE, blePeerEdPub)
+        )
+
+        // Attacker signs a valid Schnorr invite pairing blePeerNoise with attackerNostr (no valid Ed25519 proof for blePeerEdPriv).
+        val hijackAttempt = requireNotNull(
+            FriendInvite.makeSigned(
+                nickname = "hijacker",
+                noisePublicKey = blePeerNoise,
+                signingPublicKey = attackerEdPub,
+                nostrIdentity = attackerNostr
+            )
+        )
+        assertFalse(
+            FriendInviteSupport.canBindNostrIdentityFromUnauthenticatedChannel(
+                noiseKey = hijackAttempt.noisePublicKey,
+                signingKey = hijackAttempt.signingPublicKey,
+                nostrNpub = hijackAttempt.nostrNpub,
+                hasVerifiedEd25519Binding = hijackAttempt.hasVerifiedEd25519Binding,
+                favorites = favorites,
+                identityManager = identityManager
+            )
+        )
+
+        // Legitimate co-signed invite from the BLE peer's authenticated Ed25519 key succeeds.
+        val legitimateInvite = requireNotNull(
+            FriendInvite.makeSigned(
+                nickname = "ble-friend",
+                noisePublicKey = blePeerNoise,
+                signingPublicKey = blePeerEdPub,
+                nostrIdentity = realNostr,
+                signWithEd25519 = { signEd25519(blePeerEdPriv, it) }
+            )
+        )
+        assertTrue(
+            FriendInviteSupport.canBindNostrIdentityFromUnauthenticatedChannel(
+                noiseKey = legitimateInvite.noisePublicKey,
+                signingKey = legitimateInvite.signingPublicKey,
+                nostrNpub = legitimateInvite.nostrNpub,
+                hasVerifiedEd25519Binding = legitimateInvite.hasVerifiedEd25519Binding,
+                favorites = favorites,
+                identityManager = identityManager
+            )
+        )
+    }
+
+    @Test
+    fun `matches iOS Swift golden vector byte for byte across URLs and favorite acceptance bundles`() {
+        val expectedNpub = "npub10slsg2tkssm6jsh3sx80zctvvzdh5mv23hfytcteerqg8rnaz6wsvj0ehv"
+        val expectedPubkeyHex = "7c3f0429768437a942f1818ef1616c609b7a6d8a8dd245e179c8c0838e7d169d"
+        val expectedUniversalUrl =
+            "https://bitchat.free/invite#v=1&n=alice%20%26%20bob&k=AQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyA&s=5_FioQvsVZr-oZXk3OhLaVaNXSywlj60RsBoXisX8vA&p=npub10slsg2tkssm6jsh3sx80zctvvzdh5mv23hfytcteerqg8rnaz6wsvj0ehv&b=brS-4XuVdXA0yxhqXyZg__15Sj6NQPfrj8TOU2vfOHR8tBTF6StqyyOXgk-FqddZmfYMuWBf3eXYv77nmQ2IhA&e=qqUxc1hcLEciYiIjRXkFn4_qLPs8TIL2Oa2en6kp4LM5DlVbcSWO4cmECtRvg9AlV1lTZ8M4q81PfVSgz2BRCQ"
+        val expectedLegacyUrl =
+            "https://bitchat.free/invite?v=1&n=alice%20%26%20bob&k=AQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyA&s=5_FioQvsVZr-oZXk3OhLaVaNXSywlj60RsBoXisX8vA&p=npub10slsg2tkssm6jsh3sx80zctvvzdh5mv23hfytcteerqg8rnaz6wsvj0ehv&b=brS-4XuVdXA0yxhqXyZg__15Sj6NQPfrj8TOU2vfOHR8tBTF6StqyyOXgk-FqddZmfYMuWBf3eXYv77nmQ2IhA&e=qqUxc1hcLEciYiIjRXkFn4_qLPs8TIL2Oa2en6kp4LM5DlVbcSWO4cmECtRvg9AlV1lTZ8M4q81PfVSgz2BRCQ"
+        val expectedDeepLinkUrl =
+            "bitchat://invite?v=1&n=alice%20%26%20bob&k=AQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyA&s=5_FioQvsVZr-oZXk3OhLaVaNXSywlj60RsBoXisX8vA&p=npub10slsg2tkssm6jsh3sx80zctvvzdh5mv23hfytcteerqg8rnaz6wsvj0ehv&b=brS-4XuVdXA0yxhqXyZg__15Sj6NQPfrj8TOU2vfOHR8tBTF6StqyyOXgk-FqddZmfYMuWBf3eXYv77nmQ2IhA&e=qqUxc1hcLEciYiIjRXkFn4_qLPs8TIL2Oa2en6kp4LM5DlVbcSWO4cmECtRvg9AlV1lTZ8M4q81PfVSgz2BRCQ"
+        val expectedFullAcceptance =
+            "[FAVORITED]:npub10slsg2tkssm6jsh3sx80zctvvzdh5mv23hfytcteerqg8rnaz6wsvj0ehv:AQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyA:5_FioQvsVZr-oZXk3OhLaVaNXSywlj60RsBoXisX8vA:brS-4XuVdXA0yxhqXyZg__15Sj6NQPfrj8TOU2vfOHR8tBTF6StqyyOXgk-FqddZmfYMuWBf3eXYv77nmQ2IhA:ed25519=qqUxc1hcLEciYiIjRXkFn4_qLPs8TIL2Oa2en6kp4LM5DlVbcSWO4cmECtRvg9AlV1lTZ8M4q81PfVSgz2BRCQ"
+        val expectedMeshAcceptance =
+            "[FAVORITED]:npub10slsg2tkssm6jsh3sx80zctvvzdh5mv23hfytcteerqg8rnaz6wsvj0ehv:AQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyA:5_FioQvsVZr-oZXk3OhLaVaNXSywlj60RsBoXisX8vA:brS-4XuVdXA0yxhqXyZg__15Sj6NQPfrj8TOU2vfOHR8tBTF6StqyyOXgk-FqddZmfYMuWBf3eXYv77nmQ2IhA"
+
+        val parsed = requireNotNull(FriendInvite.parse(expectedUniversalUrl))
+        assertEquals("alice & bob", parsed.nickname)
+        assertEquals(expectedNpub, parsed.nostrNpub)
+        assertEquals(expectedPubkeyHex, parsed.nostrPubkeyHex)
+        assertTrue(parsed.noisePublicKey.contentEquals(ByteArray(32) { (it + 1).toByte() }))
+        assertTrue(parsed.hasVerifiedEd25519Binding)
+
+        val bindingDigestHex = FriendInvite.bindingDigest(parsed.noisePublicKey, parsed.signingPublicKey)
+            .joinToString("") { "%02x".format(it) }
+        val edDigestHex = requireNotNull(
+            FriendInvite.ed25519BindingDigest(parsed.noisePublicKey, parsed.signingPublicKey, parsed.nostrNpub)
+        ).joinToString("") { "%02x".format(it) }
+        assertEquals("e255150552b5e904c2cab083119b5b0951214d19716b2c866da31f53ecc0e399", bindingDigestHex)
+        assertEquals("979be2b504417f6d46083d1902f47062641cbf66f493bb73e07295c81535129f", edDigestHex)
+
+        assertEquals(expectedUniversalUrl, parsed.universalUrl(useFragment = true))
+        assertEquals(expectedLegacyUrl, parsed.universalUrl(useFragment = false))
+        assertEquals(expectedDeepLinkUrl, parsed.deepLinkUrl)
+        assertEquals(expectedFullAcceptance, parsed.favoriteAcceptancePayload(includeEd25519Binding = true))
+        assertEquals(expectedMeshAcceptance, parsed.favoriteAcceptancePayload(includeEd25519Binding = false))
+        assertEquals(parsed, FriendInvite.parse(expectedLegacyUrl))
+        assertEquals(parsed, FriendInvite.parse(expectedDeepLinkUrl))
+        assertEquals(
+            parsed,
+            FriendInvite.parseFavoriteAcceptancePayload(
+                content = expectedFullAcceptance,
+                expectedSenderPubkeyHex = expectedPubkeyHex,
+                nickname = "alice & bob"
+            )
+        )
+    }
+}

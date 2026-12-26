@@ -138,7 +138,15 @@ class UnifiedMeshService(
         } catch (_: Exception) {
             null
         }
-        val content = FavoriteControlMessage.encode(isFavorite, myNpub)
+        val content = if (isFavorite) {
+            com.bitchat.android.invite.FriendInviteSupport.buildMyFavoriteAcceptancePayload(
+                context = context,
+                meshService = this,
+                includeEd25519Binding = false
+            ) ?: FavoriteControlMessage.encode(true, myNpub)
+        } else {
+            FavoriteControlMessage.encode(false, myNpub)
+        }
         val nickname = getPeerNicknames()[peerID] ?: peerID
         if (hasEstablishedSession(peerID)) {
             sendPrivateMessage(content, peerID, nickname, java.util.UUID.randomUUID().toString())

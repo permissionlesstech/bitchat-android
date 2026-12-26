@@ -27,6 +27,8 @@ import com.bitchat.android.groups.GroupIds
 import com.bitchat.android.groups.GroupRuntime
 import com.bitchat.android.groups.WalkiePttPayload
 import com.bitchat.android.identity.SecureIdentityStateManager
+import com.bitchat.android.invite.FriendInvite
+import com.bitchat.android.invite.FriendInviteAcceptResult
 import com.bitchat.android.mesh.BluetoothMeshService
 import com.bitchat.android.mesh.MeshService
 import com.bitchat.android.mesh.PeerInfo
@@ -802,6 +804,9 @@ class ChatViewModel @Inject constructor(
     fun isFavorite(peerID: String): Boolean = chatMeshDelegate.isFavorite(peerID)
     internal fun canFavorite(peerID: String): Boolean = privateChatManager.canFavorite(peerID)
     internal fun canBlock(peerID: String): Boolean = privateChatManager.canBlock(peerID)
+    fun buildMyFriendInvite(): FriendInvite? = contactFavorites.buildMyFriendInvite()
+    fun acceptFriendInvite(rawText: String): FriendInviteAcceptResult =
+        contactFavorites.acceptFriendInvite(rawText)
 
     // MARK: - Notifications & Sheet Visibility
     fun setCurrentPrivateChatPeer(peerID: String?) = notificationManager.setCurrentPrivateChatPeer(peerID)
