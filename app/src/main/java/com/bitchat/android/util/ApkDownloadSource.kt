@@ -254,9 +254,12 @@ internal fun prepareApkTempFileForResponse(tempFile: File, appendResponse: Boole
     if (!appendResponse) FileOutputStream(tempFile, false).use { }
 }
 
+private val CONTENT_RANGE_REGEX = Regex("""bytes\s+(\d+)-(\d+)/(\d+|\*)""", RegexOption.IGNORE_CASE)
+private val UNSATISFIED_CONTENT_RANGE_REGEX = Regex("""bytes\s+\*/(\d+)""", RegexOption.IGNORE_CASE)
+
 internal fun parseContentRange(value: String?): ContentRange? {
     if (value == null) return null
-    val match = Regex("""bytes\s+(\d+)-(\d+)/(\d+|\*)""", RegexOption.IGNORE_CASE)
+    val match = CONTENT_RANGE_REGEX
         .matchEntire(value.trim())
         ?: return null
     val start = match.groupValues[1].toLongOrNull() ?: return null
@@ -315,7 +318,7 @@ internal class ApkResponseByteBudget(private val limit: Long?) {
 
 internal fun parseUnsatisfiedContentRangeTotal(value: String?): Long? {
     if (value == null) return null
-    return Regex("""bytes\s+\*/(\d+)""", RegexOption.IGNORE_CASE)
+    return UNSATISFIED_CONTENT_RANGE_REGEX
         .matchEntire(value.trim())
         ?.groupValues
         ?.get(1)
