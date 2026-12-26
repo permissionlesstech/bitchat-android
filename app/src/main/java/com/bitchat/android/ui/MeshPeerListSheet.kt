@@ -677,7 +677,8 @@ private fun privateReach(
     peerID: String,
     isGroup: Boolean,
     group: BitchatGroup?,
-    person: ConversationPerson
+    person: ConversationPerson,
+    isNostrConnected: Boolean
 ): ComposerReach {
     if (isGroup) {
         return ComposerReach(
@@ -691,7 +692,8 @@ private fun privateReach(
     val kind = personReach(
         isConnected = person.isConnected,
         isReachedOverNostr = person.isReachedOverNostr,
-        hasFailedSession = person.hasFailedSession
+        sessionState = person.sessionState,
+        canFallBackToNostr = person.hasNostrFallback && isNostrConnected
     )
     return rememberSteadyReach(
         conversation = peerID,
@@ -701,6 +703,7 @@ private fun privateReach(
             detail = when (kind) {
                 ReachKind.PersonUnprotected -> stringResource(R.string.cd_handshake_failed)
                 ReachKind.PersonAway -> stringResource(R.string.composer_reach_waiting)
+                ReachKind.PersonOverInternet -> stringResource(R.string.offline_reachable_via_nostr)
                 else -> person.reachability
             }
         )
@@ -770,6 +773,7 @@ fun PrivateChatSheet(
     }
 
     val person = rememberConversationPerson(peerID, viewModel)
+    val isNostrConnected by viewModel.isNostrConnected.collectAsStateWithLifecycle()
     val titleText = when {
         group != null -> group.name
         isGroupConversation -> stringResource(R.string.private_group)
@@ -978,7 +982,7 @@ fun PrivateChatSheet(
                                 nickname = nickname,
                                 colorScheme = colorScheme,
                                 showMediaButtons = acceptsMedia,
-                                reach = privateReach(peerID, isGroupConversation, group, person),
+                                reach = privateReach(peerID, isGroupConversation, group, person, isNostrConnected),
                                 onOpenWalkieTalkie = walkieTarget?.let { target ->
                                     {
                                         focusManager.clearFocus()

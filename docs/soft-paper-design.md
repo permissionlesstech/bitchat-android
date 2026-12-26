@@ -131,9 +131,10 @@ more than one screen there, not here.
   internet: the mesh for the bridge, a globe for a location channel, Place Feed's glyph for a post, an
   arrow for a reply. Grey stays nearby or within the group: a radio tower, `#` for a #channel, a
   megaphone for a notice, people for a private group. A private chat has a padlock, purple while it goes
-  over the internet, and a clock while the person cannot be reached. Red is a failed secure connection
-  (the shackle is open) and an urgent notice. While the bridge is on, the menu of the nearby chat offers
-  the choice between bridge and nearby only.
+  over the internet, and a clock while the person cannot be reached. It is purple for a mutual favorite
+  nearby too, until the secure session with them stands, because Nostr carries the message until then.
+  Red is a failed secure connection (the shackle is open) and an urgent notice. While the bridge is on,
+  the menu of the nearby chat offers the choice between bridge and nearby only.
 - **When that changes**, the disc stays and blends its colour. The old glyph shrinks away and the new one
   springs in after it; a padlock stays and only changes its colour, or opens. The way back from the
   internet to the mesh has to last a second first (`rememberSteadyReach`), so that someone at the edge of

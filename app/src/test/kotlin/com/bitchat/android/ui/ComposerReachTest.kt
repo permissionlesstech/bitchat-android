@@ -52,12 +52,40 @@ class ComposerReachTest {
 
     private fun reach(kind: ReachKind) = ComposerReach(kind, "alice", kind.name)
 
+    private fun personReach(
+        connected: Boolean,
+        session: String? = null,
+        nostrFallback: Boolean = false,
+        overNostr: Boolean = false
+    ) = personReach(
+        isConnected = connected,
+        isReachedOverNostr = overNostr,
+        sessionState = session,
+        canFallBackToNostr = nostrFallback
+    )
+
     @Test
-    fun aFailedSessionComesBeforeEveryRoute() {
-        assertEquals(ReachKind.PersonUnprotected, personReach(true, false, hasFailedSession = true))
-        assertEquals(ReachKind.PersonNearby, personReach(true, false, hasFailedSession = false))
-        assertEquals(ReachKind.PersonOverInternet, personReach(false, true, hasFailedSession = false))
-        assertEquals(ReachKind.PersonAway, personReach(false, false, hasFailedSession = false))
+    fun withoutNostrTheSessionDecides() {
+        assertEquals(ReachKind.PersonNearby, personReach(connected = true, session = "established"))
+        assertEquals(ReachKind.PersonNearby, personReach(connected = true, session = "handshaking"))
+        assertEquals(ReachKind.PersonUnprotected, personReach(connected = true, session = "failed: timeout"))
+        assertEquals(ReachKind.PersonAway, personReach(connected = false))
+    }
+
+    @Test
+    fun nostrCarriesTheMessageUntilTheMeshSessionStands() {
+        for (session in listOf(null, "uninitialized", "handshaking", "failed: timeout")) {
+            assertEquals(
+                "session $session",
+                ReachKind.PersonOverInternet,
+                personReach(connected = true, session = session, nostrFallback = true)
+            )
+        }
+        assertEquals(
+            ReachKind.PersonNearby,
+            personReach(connected = true, session = "established", nostrFallback = true)
+        )
+        assertEquals(ReachKind.PersonOverInternet, personReach(connected = false, overNostr = true))
     }
 
     @Test

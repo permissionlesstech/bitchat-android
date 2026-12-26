@@ -110,14 +110,22 @@ internal data class ComposerReach(
     val detail: String? = null
 )
 
-/** How a private message to one person goes. A failed session comes first, as in the header. */
-internal fun personReach(isConnected: Boolean, isReachedOverNostr: Boolean, hasFailedSession: Boolean): ReachKind =
-    when {
-        hasFailedSession -> ReachKind.PersonUnprotected
-        isReachedOverNostr -> ReachKind.PersonOverInternet
-        isConnected -> ReachKind.PersonNearby
-        else -> ReachKind.PersonAway
-    }
+/**
+ * How a private message to one person goes, as `MessageRouter` routes it: over the mesh only once the
+ * secure session stands, and until then over Nostr if that works right now ([canFallBackToNostr]).
+ */
+internal fun personReach(
+    isConnected: Boolean,
+    isReachedOverNostr: Boolean,
+    sessionState: String?,
+    canFallBackToNostr: Boolean
+): ReachKind = when {
+    isReachedOverNostr -> ReachKind.PersonOverInternet
+    canFallBackToNostr && !(isConnected && isEstablishedSession(sessionState)) -> ReachKind.PersonOverInternet
+    isFailedSession(sessionState) -> ReachKind.PersonUnprotected
+    isConnected -> ReachKind.PersonNearby
+    else -> ReachKind.PersonAway
+}
 
 /**
  * [reach], except that the way back from the internet to the mesh has to last a moment first.
