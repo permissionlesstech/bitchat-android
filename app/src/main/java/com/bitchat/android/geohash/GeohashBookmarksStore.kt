@@ -184,7 +184,6 @@ class GeohashBookmarksStore private constructor(
             try {
                 ensureActive()
                 if (!isBookmarked(gh)) return@launch
-                val geocoderProvider = GeocoderFactory.get(context)
                 val name: String? = if (gh.length <= 2) {
                     // Composite admin name from multiple points
                     val b = Geohash.decodeToBounds(gh)
@@ -199,7 +198,7 @@ class GeohashBookmarksStore private constructor(
                     for (loc in points) {
                         ensureActive()
                         try {
-                            val list = geocoderProvider.getFromLocation(loc.latitude, loc.longitude, 1)
+                            val list = GeocoderFactory.get(context).getFromLocation(loc.latitude, loc.longitude, 1)
                             val a = list.firstOrNull()
                             val admin = a?.adminArea?.takeIf { !it.isNullOrEmpty() }
                             val country = a?.countryName?.takeIf { !it.isNullOrEmpty() }
@@ -217,7 +216,7 @@ class GeohashBookmarksStore private constructor(
                     }
                 } else {
                     val center = Geohash.decodeToCenter(gh)
-                    val list = geocoderProvider.getFromLocation(center.first, center.second, 1)
+                    val list = GeocoderFactory.get(context).getFromLocation(center.first, center.second, 1)
                     val a = list.firstOrNull()
                     pickNameForLength(gh.length, a)
                 }
