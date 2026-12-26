@@ -83,6 +83,25 @@ class ContactDirectoryTest {
     }
 
     @Test
+    fun `an entry in the retired peer ID index routes nobody and is deleted`() {
+        val attackerPeerID = "1122334455667788"
+        val npub = requireNotNull(ContactIdentityResolver.npubFromHex(
+            "f9308a019258c31049344f85f89d5229b531c845836f99b08601f113bce036f9"
+        ))
+        identityManager.storeSecureValue("favorite_peerid_index", """{"$attackerPeerID":"$npub"}""")
+
+        com.bitchat.android.favorites.FavoritesPersistenceService.initializeForTesting(identityManager)
+        try {
+            val favorites = com.bitchat.android.favorites.FavoritesPersistenceService.shared
+            assertNull(favorites.findNostrPubkeyForPeerID(attackerPeerID))
+            assertNull(favorites.findPeerIDForNostrPubkey(npub))
+            assertNull(identityManager.getSecureValue("favorite_peerid_index"))
+        } finally {
+            com.bitchat.android.favorites.FavoritesPersistenceService.resetForTesting()
+        }
+    }
+
+    @Test
     fun `non-favorite Nostr relationship does not canonicalize alias or steal favorited npub`() {
         com.bitchat.android.favorites.FavoritesPersistenceService.initializeForTesting(identityManager)
         val pubHex = "f9308a019258c31049344f85f89d5229b531c845836f99b08601f113bce036f9"

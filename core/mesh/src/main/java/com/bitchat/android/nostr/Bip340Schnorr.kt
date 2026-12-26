@@ -5,6 +5,7 @@ import com.bitchat.android.util.hexEncodedString
 import org.bouncycastle.crypto.ec.CustomNamedCurves
 import org.bouncycastle.crypto.params.ECDomainParameters
 import org.bouncycastle.math.ec.ECPoint
+import org.bouncycastle.util.BigIntegers
 import java.math.BigInteger
 import java.security.MessageDigest
 import java.security.SecureRandom
@@ -96,21 +97,7 @@ object Bip340Schnorr {
         val e = BigInteger(1, eBytes).mod(secp256k1Params.n)
         val s = adjustedK.add(e.multiply(adjustedD)).mod(secp256k1Params.n)
 
-        val rPadded = ByteArray(32)
-        val sPadded = ByteArray(32)
-        System.arraycopy(r, 0, rPadded, 0, minOf(32, r.size))
-
-        val sBytes = s.toByteArray()
-        if (sBytes.size <= 32) {
-            val srcStart = maxOf(0, sBytes.size - 32)
-            val destStart = maxOf(0, 32 - sBytes.size)
-            val length = minOf(sBytes.size, 32)
-            System.arraycopy(sBytes, srcStart, sPadded, destStart, length)
-        } else {
-            System.arraycopy(sBytes, sBytes.size - 32, sPadded, 0, 32)
-        }
-
-        return (rPadded + sPadded).hexEncodedString()
+        return (r + BigIntegers.asUnsignedByteArray(32, s)).hexEncodedString()
     }
 
     /** BIP-340 Schnorr verification for hex-encoded signature and x-only public key. */

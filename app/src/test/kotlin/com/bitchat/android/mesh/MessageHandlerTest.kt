@@ -1282,7 +1282,7 @@ class MessageHandlerTest {
             val malloryStatus = com.bitchat.android.favorites.FavoritesPersistenceService.shared
                 .getFavoriteStatus(malloryPeerID)
             assertFalse(
-                "Mallory's peerID must never inherit Alice's isFavorite=true status via peerIdIndex",
+                "Mallory's peerID must never inherit Alice's isFavorite=true status",
                 malloryStatus?.isFavorite == true
             )
             assertTrue(

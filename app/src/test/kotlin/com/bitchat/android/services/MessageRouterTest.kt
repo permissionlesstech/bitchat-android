@@ -516,7 +516,7 @@ class MessageRouterTest {
     @Test
     fun `mutual favorite with STANDARD_NIP17_PLAINTEXT sends once without retry spam and drops oversized`() {
         val nostrTransport = mock<NostrTransport>()
-        val peerIdentity = setupMutualFavoriteWithNostr(noiseKey, peerID, "peer")
+        val peerIdentity = setupMutualFavoriteWithNostr(noiseKey, "peer")
         NostrPeerInteropStore.shared.recordMode(
             NostrPeerWireMode.STANDARD_NIP17_PLAINTEXT,
             peerIdentity.publicKeyHex
@@ -571,7 +571,7 @@ class MessageRouterTest {
     fun `queued mutual favorite DM transitioning to STANDARD_NIP17_PLAINTEXT flushes once and drops oversized`() {
         val nostrTransport = mock<NostrTransport>()
         var relaysConnected = false
-        val peerIdentity = setupMutualFavoriteWithNostr(noiseKey, peerID, "peer")
+        val peerIdentity = setupMutualFavoriteWithNostr(noiseKey, "peer")
         val transitionRouter = createRouterWithMocks(
             nostrTransport = nostrTransport,
             nostrReady = { relaysConnected }
@@ -640,7 +640,7 @@ class MessageRouterTest {
     fun `offline mutual favorite DM queues with zero attempts, survives 23h59m offline, and flushes on reconnect`() {
         val nostrTransport = mock<NostrTransport>()
         var relaysConnected = false
-        setupMutualFavoriteWithNostr(noiseKey, peerID, "peer")
+        setupMutualFavoriteWithNostr(noiseKey, "peer")
         val offlineRouter = createRouterWithMocks(
             nostrTransport = nostrTransport,
             nostrReady = { relaysConnected }
@@ -703,7 +703,7 @@ class MessageRouterTest {
             sentLatch.countDown()
         }
         val relayConnectedFlow = MutableStateFlow(false)
-        setupMutualFavoriteWithNostr(noiseKey, peerID, "peer")
+        setupMutualFavoriteWithNostr(noiseKey, "peer")
         peerOffline()
 
         MessageRouter.disableSchedulerForTesting = false
@@ -736,7 +736,7 @@ class MessageRouterTest {
     @Test
     fun `online Nostr BitChat DM uses slow store-and-forward cadence and survives offline recipient past 78m`() {
         val nostrTransport = mock<NostrTransport>()
-        setupMutualFavoriteWithNostr(noiseKey, peerID, "peer")
+        setupMutualFavoriteWithNostr(noiseKey, "peer")
         val nostrRouter = createRouterWithMocks(
             nostrTransport = nostrTransport,
             nostrReady = { true }
@@ -969,7 +969,7 @@ class MessageRouterTest {
     @Test
     fun `fast ACK during online Nostr BitChatAcked sendPrivate removes outbox entry cleanly`() {
         val nostrTransport = mock<NostrTransport>()
-        setupMutualFavoriteWithNostr(noiseKey, peerID, "peer")
+        setupMutualFavoriteWithNostr(noiseKey, "peer")
         val nostrRouter = createRouterWithMocks(nostrTransport = nostrTransport, nostrReady = { true })
         peerOffline()
 
@@ -1090,7 +1090,7 @@ class MessageRouterTest {
     @Test
     fun `mesh to Nostr failover updates delivery status from Sending to Sent`() {
         val nostrTransport = mock<NostrTransport>()
-        setupMutualFavoriteWithNostr(noiseKey, peerID, "peer")
+        setupMutualFavoriteWithNostr(noiseKey, "peer")
         val failoverRouter = createRouterWithMocks(nostrTransport = nostrTransport, nostrReady = { true })
 
         val msg = BitchatMessage(
@@ -1137,7 +1137,7 @@ class MessageRouterTest {
     @Test
     fun `BLE handshake retries proceed during Nostr backoff when peer is connected without session`() {
         val nostrTransport = mock<NostrTransport>()
-        setupMutualFavoriteWithNostr(noiseKey, peerID, "peer")
+        setupMutualFavoriteWithNostr(noiseKey, "peer")
         val dualRouter = createRouterWithMocks(nostrTransport = nostrTransport, nostrReady = { true })
 
         // Initially offline on mesh -> sends over Nostr (attempt 1, long 120s Nostr backoff).
@@ -1161,7 +1161,7 @@ class MessageRouterTest {
 
     @Test
     fun `resetForTesting unregisters favoriteListener from FavoritesPersistenceService`() {
-        setupMutualFavoriteWithNostr(noiseKey, peerID, "peer")
+        setupMutualFavoriteWithNostr(noiseKey, "peer")
         val firstMesh = mock<MeshService>()
         whenever(firstMesh.myPeerID).thenReturn(myPeerID)
         whenever(firstMesh.getPeerNicknames()).thenReturn(mapOf(peerID to "peer"))
@@ -1449,7 +1449,7 @@ class MessageRouterTest {
     fun `cancelOutboxFor during multi-message Nostr flush invalidates remaining collected send effects`() {
         val nostrTransport: NostrTransport = mock()
         var nostrOnline = false
-        setupMutualFavoriteWithNostr(noiseKey, peerID, "peer")
+        setupMutualFavoriteWithNostr(noiseKey, "peer")
         peerOffline()
 
         val testRouter = createRouterWithMocks(nostrTransport) { nostrOnline }
@@ -1642,7 +1642,7 @@ class MessageRouterTest {
     @Test
     fun `connected mutual favorite goes over Nostr until the mesh session is established`() {
         val nostrTransport = mock<NostrTransport>()
-        setupMutualFavoriteWithNostr(noiseKey, peerID, "peer")
+        setupMutualFavoriteWithNostr(noiseKey, "peer")
         var nostrOnline = true
         val testRouter = createRouterWithMocks(nostrTransport = nostrTransport, nostrReady = { nostrOnline })
 
@@ -1657,9 +1657,17 @@ class MessageRouterTest {
         assertEquals(MessageRouter.RouteResult.MESH, testRouter.sendPrivate("c", peerID, "peer", "msg-ready"))
     }
 
+    @Test
+    fun `a favorite change goes over the mesh to a peer with a session`() {
+        peerReady()
+
+        router.sendFavoriteNotification(peerID, isFavorite = true)
+
+        verify(mesh).sendFavoriteNotification(peerID, true)
+    }
+
     private fun setupMutualFavoriteWithNostr(
         peerNoiseKey: ByteArray,
-        meshPeerID: String,
         nickname: String
     ): NostrIdentity {
         val favPrefs = context.getSharedPreferences(
@@ -1673,7 +1681,6 @@ class MessageRouterTest {
         FavoritesPersistenceService.shared.updateFavoriteStatus(peerNoiseKey, nickname, true)
         FavoritesPersistenceService.shared.updatePeerFavoritedUs(peerNoiseKey, true)
         FavoritesPersistenceService.shared.updateNostrPublicKey(peerNoiseKey, nostrIdentity.npub)
-        FavoritesPersistenceService.shared.updateNostrPublicKeyForPeerID(meshPeerID, nostrIdentity.npub)
         return nostrIdentity
     }
 

@@ -882,7 +882,6 @@ class NostrNip17InteropSimulationTest {
             FavoritesPersistenceService.shared.updateFavoriteStatus(peerNoiseKey, "MutualDamus", true)
             FavoritesPersistenceService.shared.updatePeerFavoritedUs(peerNoiseKey, true)
             FavoritesPersistenceService.shared.updateNostrPublicKey(peerNoiseKey, mutualPeerNostr.npub)
-            FavoritesPersistenceService.shared.updateNostrPublicKeyForPeerID(peerMeshID, mutualPeerNostr.npub)
 
             val accountOutbound = mutableListOf<NostrEvent>()
             val transport = NostrTransport(

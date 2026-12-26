@@ -874,14 +874,8 @@ class MessageHandler(private val myPeerID: String, private val appContext: andro
                 .updatePeerFavoritedUs(authenticatedNoiseKey, control.isFavorite)
             if (control.isFavorite && control.npub != null) {
                 if (control.verifyMeshBinding(authenticatedNoiseKey, peerInfo?.signingPublicKey)) {
-                    val bound = com.bitchat.android.favorites.FavoritesPersistenceService.shared
+                    com.bitchat.android.favorites.FavoritesPersistenceService.shared
                         .updateNostrPublicKey(authenticatedNoiseKey, control.npub)
-                    if (bound) {
-                        val canonicalPeerID = com.bitchat.android.services.ContactIdentityResolver
-                            .peerIdForNoiseKey(authenticatedNoiseKey)
-                        com.bitchat.android.favorites.FavoritesPersistenceService.shared
-                            .updateNostrPublicKeyForPeerID(canonicalPeerID, control.npub)
-                    }
                 } else {
                     Log.w(TAG, "Ignoring mesh [FAVORITED] npub without valid ownership proof from ${fromPeerID.take(8)}…")
                 }

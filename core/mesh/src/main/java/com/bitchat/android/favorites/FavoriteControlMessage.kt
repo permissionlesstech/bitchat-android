@@ -7,29 +7,14 @@ import java.security.MessageDigest
 import java.util.Base64
 
 /**
- * Cryptographic binding proof carried in mesh `[FAVORITED]:<npub>:<k>:<s>:<b>` controls,
+ * Ownership proof carried in mesh `[FAVORITED]:<npub>:<k>:<s>:<b>` controls,
  * wire-compatible with iOS `FriendInvite.favoriteAcceptancePayload()`.
  */
-data class FavoriteIdentityProof(
+class FavoriteIdentityProof(
     val noisePublicKey: ByteArray,
     val signingPublicKey: ByteArray,
     val signature: ByteArray
-) {
-    override fun equals(other: Any?): Boolean {
-        if (this === other) return true
-        if (other !is FavoriteIdentityProof) return false
-        return noisePublicKey.contentEquals(other.noisePublicKey) &&
-            signingPublicKey.contentEquals(other.signingPublicKey) &&
-            signature.contentEquals(other.signature)
-    }
-
-    override fun hashCode(): Int {
-        var result = noisePublicKey.contentHashCode()
-        result = 31 * result + signingPublicKey.contentHashCode()
-        result = 31 * result + signature.contentHashCode()
-        return result
-    }
-}
+)
 
 data class FavoriteControlMessage(
     val isFavorite: Boolean,
@@ -56,22 +41,18 @@ data class FavoriteControlMessage(
         expectedNoisePublicKey: ByteArray,
         expectedSigningPublicKey: ByteArray? = null
     ): Boolean {
-        if (!isFavorite) return false
         val proof = bindingProof ?: return false
         val claimedNpub = npub ?: return false
-        if (expectedNoisePublicKey.size != KEY_BYTES) return false
         if (!proof.noisePublicKey.contentEquals(expectedNoisePublicKey)) return false
         if (expectedSigningPublicKey != null &&
             !proof.signingPublicKey.contentEquals(expectedSigningPublicKey)
         ) {
             return false
         }
-        val nostrPubkeyBytes = ContactIdentityResolver.nostrPubkeyHex(claimedNpub)
-            ?.dataFromHexString()
-            ?.takeIf { it.size == KEY_BYTES }
+        val nostrPubkey = ContactIdentityResolver.nostrPubkeyHex(claimedNpub)?.dataFromHexString()
             ?: return false
         val digest = bindingDigest(proof.noisePublicKey, proof.signingPublicKey)
-        return Bip340Schnorr.verify(digest, proof.signature, nostrPubkeyBytes)
+        return Bip340Schnorr.verify(digest, proof.signature, nostrPubkey)
     }
 
     companion object {
