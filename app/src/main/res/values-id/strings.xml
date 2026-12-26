@@ -329,6 +329,7 @@
     <string name="mark_unread">Tandai belum dibaca</string>
     <string name="pin_conversation">Sematkan percakapan</string>
     <string name="unpin_conversation">Lepas sematan percakapan</string>
+    <string name="conversation_pinned">Disematkan</string>
     <string name="mute_conversation">Bisukan percakapan</string>
     <string name="unmute_conversation">Bunyikan percakapan</string>
     <string name="conversation_actions">Tindakan percakapan</string>

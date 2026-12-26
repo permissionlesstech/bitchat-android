@@ -356,6 +356,7 @@
     <string name="mark_unread">Oznacz jako nieprzeczytane</string>
     <string name="pin_conversation">Przypnij czat</string>
     <string name="unpin_conversation">Odepnij czat</string>
+    <string name="conversation_pinned">Przypięta</string>
     <string name="mute_conversation">Wycisz czat</string>
     <string name="unmute_conversation">Wyłącz wyciszenie czatu</string>
     <string name="conversation_actions">Działania czatu</string>

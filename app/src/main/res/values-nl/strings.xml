@@ -338,6 +338,7 @@
     <string name="mark_unread">Markeren als ongelezen</string>
     <string name="pin_conversation">Gesprek vastzetten</string>
     <string name="unpin_conversation">Gesprek losmaken</string>
+    <string name="conversation_pinned">Vastgezet</string>
     <string name="mute_conversation">Gesprek dempen</string>
     <string name="unmute_conversation">Gesprek niet meer dempen</string>
     <string name="conversation_actions">Acties voor gesprek</string>

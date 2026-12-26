@@ -329,6 +329,7 @@
     <string name="mark_unread">未読にする</string>
     <string name="pin_conversation">会話をピン留め</string>
     <string name="unpin_conversation">ピン留めを解除</string>
+    <string name="conversation_pinned">ピン留め済み</string>
     <string name="mute_conversation">会話をミュート</string>
     <string name="unmute_conversation">ミュートを解除</string>
     <string name="conversation_actions">会話の操作</string>

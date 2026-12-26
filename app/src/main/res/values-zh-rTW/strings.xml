@@ -329,6 +329,7 @@
     <string name="mark_unread">標示為未讀</string>
     <string name="pin_conversation">釘選對話</string>
     <string name="unpin_conversation">取消釘選對話</string>
+    <string name="conversation_pinned">已釘選</string>
     <string name="mute_conversation">將對話設為靜音</string>
     <string name="unmute_conversation">取消對話靜音</string>
     <string name="conversation_actions">對話動作</string>

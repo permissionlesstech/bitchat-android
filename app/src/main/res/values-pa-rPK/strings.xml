@@ -338,6 +338,7 @@
     <string name="mark_unread">نہ پڑھیا نشان لاؤ</string>
     <string name="pin_conversation">گل بات پن کرو</string>
     <string name="unpin_conversation">گل بات دی پن ہٹاؤ</string>
+    <string name="conversation_pinned">پن کیتا ہویا</string>
     <string name="mute_conversation">گل بات خاموش کرو</string>
     <string name="unmute_conversation">گل بات دی خاموشی ہٹاؤ</string>
     <string name="conversation_actions">گل بات لئی عمل</string>

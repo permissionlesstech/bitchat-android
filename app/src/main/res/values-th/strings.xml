@@ -329,6 +329,7 @@
     <string name="mark_unread">ทำเครื่องหมายว่ายังไม่ได้อ่าน</string>
     <string name="pin_conversation">ปักหมุดแชท</string>
     <string name="unpin_conversation">เลิกปักหมุดแชท</string>
+    <string name="conversation_pinned">ปักหมุดแล้ว</string>
     <string name="mute_conversation">ปิดการแจ้งเตือนแชท</string>
     <string name="unmute_conversation">เปิดการแจ้งเตือนแชท</string>
     <string name="conversation_actions">การทำงานของแชท</string>

@@ -338,6 +338,7 @@
     <string name="mark_unread">অপঠিত হিসেবে চিহ্নিত করুন</string>
     <string name="pin_conversation">কথোপকথন পিন করুন</string>
     <string name="unpin_conversation">কথোপকথন আনপিন করুন</string>
+    <string name="conversation_pinned">পিন করা</string>
     <string name="mute_conversation">কথোপকথন মিউট করুন</string>
     <string name="unmute_conversation">কথোপকথন আনমিউট করুন</string>
     <string name="conversation_actions">কথোপকথনের অ্যাকশন</string>

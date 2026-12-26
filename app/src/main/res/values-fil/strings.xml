@@ -338,6 +338,7 @@
     <string name="mark_unread">Markahan bilang hindi nabasa</string>
     <string name="pin_conversation">I-pin ang usapan</string>
     <string name="unpin_conversation">I-unpin ang usapan</string>
+    <string name="conversation_pinned">Naka-pin</string>
     <string name="mute_conversation">I-mute ang usapan</string>
     <string name="unmute_conversation">I-unmute ang usapan</string>
     <string name="conversation_actions">Mga aksyon sa usapan</string>

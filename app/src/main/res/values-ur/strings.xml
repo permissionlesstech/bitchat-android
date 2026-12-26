@@ -338,6 +338,7 @@
     <string name="mark_unread">نہ پڑھا ہوا نشان زد کریں</string>
     <string name="pin_conversation">گفتگو پن کریں</string>
     <string name="unpin_conversation">گفتگو ان پن کریں</string>
+    <string name="conversation_pinned">پن کی گئی</string>
     <string name="mute_conversation">گفتگو خاموش کریں</string>
     <string name="unmute_conversation">گفتگو کی خاموشی ختم کریں</string>
     <string name="conversation_actions">گفتگو کے ایکشنز</string>

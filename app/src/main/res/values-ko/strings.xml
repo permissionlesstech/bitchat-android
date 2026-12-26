@@ -329,6 +329,7 @@
     <string name="mark_unread">읽지 않음으로 표시</string>
     <string name="pin_conversation">대화 고정</string>
     <string name="unpin_conversation">대화 고정 해제</string>
+    <string name="conversation_pinned">고정됨</string>
     <string name="mute_conversation">대화 알림 끄기</string>
     <string name="unmute_conversation">대화 알림 켜기</string>
     <string name="conversation_actions">대화 작업</string>

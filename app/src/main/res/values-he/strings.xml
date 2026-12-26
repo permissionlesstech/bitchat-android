@@ -347,6 +347,7 @@
     <string name="mark_unread">סימון כלא נקראה</string>
     <string name="pin_conversation">הצמדת השיחה</string>
     <string name="unpin_conversation">ביטול הצמדת השיחה</string>
+    <string name="conversation_pinned">מוצמדת</string>
     <string name="mute_conversation">השתקת השיחה</string>
     <string name="unmute_conversation">ביטול השתקת השיחה</string>
     <string name="conversation_actions">פעולות בשיחה</string>

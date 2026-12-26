@@ -345,6 +345,7 @@
     <string name="mark_unread">Mark as unread</string>
     <string name="pin_conversation">Pin conversation</string>
     <string name="unpin_conversation">Unpin conversation</string>
+    <string name="conversation_pinned">Pinned</string>
     <string name="mute_conversation">Mute conversation</string>
     <string name="unmute_conversation">Unmute conversation</string>
     <string name="conversation_actions">Conversation actions</string>

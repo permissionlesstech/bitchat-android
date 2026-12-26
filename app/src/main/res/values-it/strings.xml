@@ -347,6 +347,7 @@
     <string name="mark_unread">Segna come non letta</string>
     <string name="pin_conversation">Fissa conversazione</string>
     <string name="unpin_conversation">Non fissare più la conversazione</string>
+    <string name="conversation_pinned">Fissata</string>
     <string name="mute_conversation">Silenzia conversazione</string>
     <string name="unmute_conversation">Riattiva notifiche della conversazione</string>
     <string name="conversation_actions">Azioni della conversazione</string>
