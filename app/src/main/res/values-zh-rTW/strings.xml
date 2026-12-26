@@ -106,6 +106,7 @@
     <string name="crew_compass">指南針</string>
     <string name="cd_crew_compass">指南針，讓雷達隨手機轉動</string>
     <string name="crew_radar_one_pin">只有 %1$s 在分享位置。</string>
+    <string name="crew_radar_one_seen">顯示你的位置，即可查看 %1$s 曾在哪裡。</string>
     <string name="crew_radar_center_local">以你為中心 · 未分享</string>
     <string name="crew_radar_center_member">與 %1$s 的距離</string>
     <string name="crew_radar_center_middle">以夥伴們為中心</string>

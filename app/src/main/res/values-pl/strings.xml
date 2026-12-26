@@ -112,6 +112,7 @@
     <string name="crew_compass">Kompas</string>
     <string name="cd_crew_compass">Kompas: obraca radar razem z telefonem</string>
     <string name="crew_radar_one_pin">Lokalizację udostępnia tylko %1$s.</string>
+    <string name="crew_radar_one_seen">Pokaż swoją pozycję, aby zobaczyć, gdzie ostatnio widziano %1$s.</string>
     <string name="crew_radar_center_local">Ty w środku · inni cię nie widzą</string>
     <string name="crew_radar_center_member">W środku: %1$s</string>
     <string name="crew_radar_center_middle">W środku cała ekipa</string>

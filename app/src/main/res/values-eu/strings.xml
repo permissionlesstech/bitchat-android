@@ -108,6 +108,7 @@
     <string name="crew_compass">Norabidea</string>
     <string name="cd_crew_compass">Norabidea, iparrorratzak radarra telefonoarekin batera biratzen du</string>
     <string name="crew_radar_one_pin">%1$s bakarrik ari da partekatzen.</string>
+    <string name="crew_radar_one_seen">Erakutsi zure kokapena %1$s non zegoen ikusteko.</string>
     <string name="crew_radar_center_local">Zu zaude erdian · partekatu gabe</string>
     <string name="crew_radar_center_member">Distantziak %1$s erabiltzailearengandik</string>
     <string name="crew_radar_center_middle">Koadrila erdian</string>

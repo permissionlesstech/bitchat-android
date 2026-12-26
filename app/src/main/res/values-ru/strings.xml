@@ -112,6 +112,7 @@
     <string name="crew_compass">Компас</string>
     <string name="cd_crew_compass">Компас: поворачивает радар вместе с телефоном</string>
     <string name="crew_radar_one_pin">Геопозицией делится только %1$s.</string>
+    <string name="crew_radar_one_seen">Покажите своё место, чтобы увидеть, где был(а) %1$s.</string>
     <string name="crew_radar_center_local">В центре вы · другим не видно</string>
     <string name="crew_radar_center_member">В центре %1$s</string>
     <string name="crew_radar_center_middle">В центре вся группа</string>

@@ -110,6 +110,7 @@
     <string name="crew_compass">Bússola</string>
     <string name="cd_crew_compass">Bússola, gira o radar junto com o celular</string>
     <string name="crew_radar_one_pin">Só %1$s está compartilhando.</string>
+    <string name="crew_radar_one_seen">Mostre sua posição para ver onde %1$s estava.</string>
     <string name="crew_radar_center_local">Centralizado em você · não compartilhado</string>
     <string name="crew_radar_center_member">Distâncias a partir de %1$s</string>
     <string name="crew_radar_center_middle">Centralizado na galera</string>

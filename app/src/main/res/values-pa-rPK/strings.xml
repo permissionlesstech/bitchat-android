@@ -108,6 +108,7 @@
     <string name="crew_compass">قطب نما</string>
     <string name="cd_crew_compass">قطب نما، ریڈار نوں تہاڈے فون دے نال گھماؤندا اے</string>
     <string name="crew_radar_one_pin">صرف %1$s شیئر کر رہے نیں۔</string>
+    <string name="crew_radar_one_seen">%1$s کتھے سن، ویکھن لئی اپنی تھاں وکھاؤ۔</string>
     <string name="crew_radar_center_local">مرکز تُسی او · شیئر نئیں ہو رہی</string>
     <string name="crew_radar_center_member">%1$s توں فاصلے</string>
     <string name="crew_radar_center_middle">مرکز ٹولی دے وچکار</string>

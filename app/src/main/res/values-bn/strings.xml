@@ -108,6 +108,7 @@
     <string name="crew_compass">কম্পাস</string>
     <string name="cd_crew_compass">কম্পাস, ফোন ঘোরালে রাডারও ঘোরে</string>
     <string name="crew_radar_one_pin">শুধু %1$s শেয়ার করছেন।</string>
+    <string name="crew_radar_one_seen">%1$s কোথায় ছিলেন দেখতে নিজের অবস্থান দেখান।</string>
     <string name="crew_radar_center_local">কেন্দ্রে আপনি · শেয়ার করা হচ্ছে না</string>
     <string name="crew_radar_center_member">%1$s থেকে দূরত্ব</string>
     <string name="crew_radar_center_middle">কেন্দ্রে পুরো দল</string>

@@ -108,6 +108,7 @@
     <string name="crew_compass">திசைகாட்டி</string>
     <string name="cd_crew_compass">திசைகாட்டி, மொபைலுடன் சேர்ந்து ரேடாரும் திரும்பும்</string>
     <string name="crew_radar_one_pin">%1$s மட்டுமே பகிர்கிறார்.</string>
+    <string name="crew_radar_one_seen">%1$s எங்கிருந்தார் என்பதைக் காண உங்கள் இடத்தைக் காட்டுங்கள்.</string>
     <string name="crew_radar_center_local">மையத்தில் நீங்கள் · பகிரப்படவில்லை</string>
     <string name="crew_radar_center_member">%1$s-இடமிருந்து தொலைவு</string>
     <string name="crew_radar_center_middle">மையத்தில் முழு அணி</string>

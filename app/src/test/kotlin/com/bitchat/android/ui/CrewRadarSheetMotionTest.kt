@@ -88,6 +88,9 @@ class CrewRadarSheetMotionTest {
                 R.string.crew_findable_title -> "Let my crew find me"
                 R.string.crew_help_find_title -> "Help others be found"
                 R.string.crew_last_seen -> "Last seen"
+                R.string.crew_radar_one_pin -> "Only %1\$s is sharing"
+                R.string.crew_radar_one_seen -> "Show your position to see where %1\$s was"
+                R.string.crew_member_no_pin -> "no pin"
                 else -> "label"
             }
 
@@ -257,7 +260,10 @@ class CrewRadarSheetMotionTest {
         val carol = pin("carol").copy(
             lastSeen = CrewLastSeen(NOW_MS - 600_000, NOW_MS + 600_000, batteryPercent = null, sighting = sighting)
         )
-        show(crewState())
+        show(crewState(carol))
+        // Alone and without us on it there is no radar yet, but nobody is said to share.
+        compose.onNodeWithText("Show your position to see where carol was").assertExists()
+        compose.onNode(hasContentDescription("no pin", substring = true)).assertDoesNotExist()
         val seen = crewState(carol, pin("me", place = place(east = 0)))
         assertGlides(framesOf(footer, seen), atLeast = 300f)
         compose.onNode(hasContentDescription("Last seen", substring = true)).assertExists()

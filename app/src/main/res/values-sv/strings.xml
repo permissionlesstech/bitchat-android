@@ -108,6 +108,7 @@
     <string name="crew_compass">Kompass</string>
     <string name="cd_crew_compass">Kompass, vrider radarn med telefonen</string>
     <string name="crew_radar_one_pin">Bara %1$s delar sin plats.</string>
+    <string name="crew_radar_one_seen">Visa din position för att se var %1$s var.</string>
     <string name="crew_radar_center_local">Du i mitten · delas inte</string>
     <string name="crew_radar_center_member">Avstånd från %1$s</string>
     <string name="crew_radar_center_middle">Crewet i mitten</string>

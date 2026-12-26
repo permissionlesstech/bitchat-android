@@ -106,6 +106,7 @@
     <string name="crew_compass">เข็มทิศ</string>
     <string name="cd_crew_compass">เข็มทิศ หมุนเรดาร์ตามโทรศัพท์ของคุณ</string>
     <string name="crew_radar_one_pin">มีเพียง %1$s ที่แชร์อยู่</string>
+    <string name="crew_radar_one_seen">แสดงตำแหน่งของคุณเพื่อดูว่า %1$s เคยอยู่ที่ไหน</string>
     <string name="crew_radar_center_local">คุณอยู่ตรงกลาง · ไม่ได้แชร์</string>
     <string name="crew_radar_center_member">ระยะห่างจาก %1$s</string>
     <string name="crew_radar_center_middle">กลุ่มเพื่อนอยู่ตรงกลาง</string>

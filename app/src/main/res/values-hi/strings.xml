@@ -108,6 +108,7 @@
     <string name="crew_compass">कंपास</string>
     <string name="cd_crew_compass">कंपास, रडार को आपके फ़ोन के साथ घुमाता है</string>
     <string name="crew_radar_one_pin">केवल %1$s शेयर कर रहे हैं।</string>
+    <string name="crew_radar_one_seen">%1$s कहाँ थे, यह देखने के लिए अपनी जगह दिखाएँ।</string>
     <string name="crew_radar_center_local">केंद्र में आप · शेयर नहीं हो रही</string>
     <string name="crew_radar_center_member">%1$s से दूरी</string>
     <string name="crew_radar_center_middle">केंद्र में पूरी टोली</string>

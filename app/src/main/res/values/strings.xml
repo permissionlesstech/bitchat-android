@@ -112,6 +112,7 @@
     <string name="crew_compass">Compass</string>
     <string name="cd_crew_compass">Compass, turns the radar with your phone</string>
     <string name="crew_radar_one_pin">Only %1$s is sharing.</string>
+    <string name="crew_radar_one_seen">Show your position to see where %1$s was.</string>
     <string name="crew_radar_center_local">Centered on you · not shared</string>
     <string name="crew_radar_center_member">Distances from %1$s</string>
     <string name="crew_radar_center_middle">Centered on the crew</string>

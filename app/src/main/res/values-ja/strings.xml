@@ -106,6 +106,7 @@
     <string name="crew_compass">コンパス</string>
     <string name="cd_crew_compass">コンパス。スマートフォンの向きに合わせてレーダーが回転します</string>
     <string name="crew_radar_one_pin">共有しているのは %1$s だけです。</string>
+    <string name="crew_radar_one_seen">自分の位置を表示すると、%1$s がいた場所が分かります。</string>
     <string name="crew_radar_center_local">自分が中心 · 共有していません</string>
     <string name="crew_radar_center_member">%1$s からの距離</string>
     <string name="crew_radar_center_middle">仲間全体が中心</string>

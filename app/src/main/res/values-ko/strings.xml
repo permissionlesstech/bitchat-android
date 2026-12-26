@@ -106,6 +106,7 @@
     <string name="crew_compass">나침반</string>
     <string name="cd_crew_compass">나침반, 휴대전화 방향에 맞춰 레이더 회전</string>
     <string name="crew_radar_one_pin">%1$s님만 공유 중입니다.</string>
+    <string name="crew_radar_one_seen">내 위치를 표시하면 %1$s님이 있던 곳을 볼 수 있습니다.</string>
     <string name="crew_radar_center_local">내 위치 중심 · 공유 안 됨</string>
     <string name="crew_radar_center_member">%1$s님 기준 거리</string>
     <string name="crew_radar_center_middle">일행의 중간 지점 기준</string>

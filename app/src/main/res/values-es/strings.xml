@@ -110,6 +110,7 @@
     <string name="crew_compass">Brújula</string>
     <string name="cd_crew_compass">Brújula, gira el radar con tu teléfono</string>
     <string name="crew_radar_one_pin">Solo %1$s comparte su ubicación.</string>
+    <string name="crew_radar_one_seen">Muestra tu posición para ver dónde estaba %1$s.</string>
     <string name="crew_radar_center_local">Centrado en ti · sin compartir</string>
     <string name="crew_radar_center_member">Distancias desde %1$s</string>
     <string name="crew_radar_center_middle">Centrado en el grupo</string>

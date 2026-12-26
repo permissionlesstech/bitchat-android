@@ -106,6 +106,7 @@
     <string name="crew_compass">Kompas</string>
     <string name="cd_crew_compass">Kompas, radar berputar mengikuti ponsel</string>
     <string name="crew_radar_one_pin">Hanya %1$s yang berbagi lokasi.</string>
+    <string name="crew_radar_one_seen">Tampilkan posisi Anda untuk melihat di mana %1$s tadi berada.</string>
     <string name="crew_radar_center_local">Berpusat pada Anda · tidak dibagikan</string>
     <string name="crew_radar_center_member">Jarak dari %1$s</string>
     <string name="crew_radar_center_middle">Berpusat pada kru</string>

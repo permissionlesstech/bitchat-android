@@ -990,6 +990,8 @@ private fun NoRadar(center: CrewRadarCenter?) {
         )
         SecondaryText(
             text = when {
+                centerPin?.isPlaceLastSeen == true ->
+                    stringResource(R.string.crew_radar_one_seen, centerPin.nickname)
                 centerPin != null -> stringResource(R.string.crew_radar_one_pin, centerPin.nickname)
                 // Our own position is in, but nobody else's yet.
                 center != null -> stringResource(R.string.crew_radar_no_other_pins)
@@ -1392,7 +1394,9 @@ private fun MemberRow(
         vector != null && isPast -> "~" + formatDistance(vector.distanceMeters)
         vector != null -> formatDistance(vector.distanceMeters)
         isCenter -> stringResource(R.string.crew_member_is_center)
-        location != null && !isPast -> stringResource(R.string.crew_member_no_reference)
+        // The row already says "Last seen", and how far away takes a position of ours.
+        location != null && isPast -> ""
+        location != null -> stringResource(R.string.crew_member_no_reference)
         else -> stringResource(R.string.crew_member_no_pin)
     }
     val description = listOfNotNull(
@@ -1408,7 +1412,7 @@ private fun MemberRow(
                 )
             }
         } ?: pin.nickname,
-        trailing.takeIf { vector == null },
+        trailing.takeIf { vector == null && it.isNotEmpty() },
         status?.let { stringResource(statusLabel(it)) },
         lastSeen.takeIf { isPast && status == null },
         age,
@@ -1866,7 +1870,7 @@ private fun FindControls(state: CrewRadarState, actions: CrewRadarActions) {
 
 /** A [BlockerRow] under a rule while there is something to resolve. */
 @Composable
-private fun RevealedBlocker(blocker: CrewLocationBlocker, onResolve: () -> Unit) {
+internal fun RevealedBlocker(blocker: CrewLocationBlocker, onResolve: () -> Unit) {
     PaperReveal(blocker.takeIf { it != CrewLocationBlocker.NONE }) { shown ->
         Column {
             PaperDivider()

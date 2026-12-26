@@ -50,7 +50,8 @@ more than one screen there, not here.
   answer. Their row says "Last seen" with the age, and puts "~" before the distance. A live position
   always replaces it.
 - "Let my crew find me" has a card of its own below the crew. "Help others be found" opens under it, since
-  it uploads our location and is asked for only when it makes sense.
+  it uploads our location and is asked for only when it makes sense. The same switch is in Settings, for
+  people without a crew.
 - The Compass toggle is solid `action` when on. The dial then turns with the phone, the short way round.
 - An SOS or a call for help shows in the group chat too: the radar icon turns red with a dot, and a
   red bar under the header names who asked and opens the radar. In Messages its group comes first, in

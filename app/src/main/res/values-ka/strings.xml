@@ -108,6 +108,7 @@
     <string name="crew_compass">კომპასი</string>
     <string name="cd_crew_compass">კომპასი, ატრიალებს რადარს თქვენს ტელეფონთან ერთად</string>
     <string name="crew_radar_one_pin">მდებარეობას მხოლოდ %1$s აზიარებს.</string>
+    <string name="crew_radar_one_seen">აჩვენეთ თქვენი მდებარეობა, რომ ნახოთ, სად იყო %1$s.</string>
     <string name="crew_radar_center_local">ცენტრში თქვენ ხართ · არ ზიარდება</string>
     <string name="crew_radar_center_member">მანძილების ათვლის წერტილი: %1$s</string>
     <string name="crew_radar_center_middle">ცენტრში გუნდია</string>

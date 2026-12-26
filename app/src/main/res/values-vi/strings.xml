@@ -106,6 +106,7 @@
     <string name="crew_compass">La bàn</string>
     <string name="cd_crew_compass">La bàn, xoay radar theo điện thoại của bạn</string>
     <string name="crew_radar_one_pin">Chỉ có %1$s đang chia sẻ.</string>
+    <string name="crew_radar_one_seen">Hiện vị trí của bạn để xem %1$s đã ở đâu.</string>
     <string name="crew_radar_center_local">Lấy bạn làm tâm · không chia sẻ</string>
     <string name="crew_radar_center_member">Khoảng cách tính từ %1$s</string>
     <string name="crew_radar_center_middle">Lấy nhóm bạn làm tâm</string>

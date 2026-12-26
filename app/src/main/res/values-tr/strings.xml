@@ -108,6 +108,7 @@
     <string name="crew_compass">Pusula</string>
     <string name="cd_crew_compass">Pusula, radarı telefonunla birlikte döndürür</string>
     <string name="crew_radar_one_pin">Yalnızca %1$s paylaşıyor.</string>
+    <string name="crew_radar_one_seen">%1$s neredeydi görmek için kendi konumunuzu gösterin.</string>
     <string name="crew_radar_center_local">Merkezde sen varsın · paylaşılmıyor</string>
     <string name="crew_radar_center_member">Mesafelerin merkezi: %1$s</string>
     <string name="crew_radar_center_middle">Merkezde ekip var</string>

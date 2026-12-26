@@ -116,6 +116,7 @@
     <string name="crew_compass">البوصلة</string>
     <string name="cd_crew_compass">البوصلة، تدير الرادار مع حركة هاتفك</string>
     <string name="crew_radar_one_pin">لا يشارك موقعه سوى %1$s.</string>
+    <string name="crew_radar_one_seen">أظهر موقعك لترى أين كان %1$s.</string>
     <string name="crew_radar_center_local">أنت في المركز · موقعك غير مُشارَك</string>
     <string name="crew_radar_center_member">المسافات من %1$s</string>
     <string name="crew_radar_center_middle">المركز وسط الرفاق</string>

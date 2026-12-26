@@ -108,6 +108,7 @@
     <string name="crew_compass">Kompas</string>
     <string name="cd_crew_compass">Kompas, draait de radar mee met je telefoon</string>
     <string name="crew_radar_one_pin">Alleen %1$s deelt een locatie.</string>
+    <string name="crew_radar_one_seen">Toon je positie om te zien waar %1$s was.</string>
     <string name="crew_radar_center_local">Jij in het midden · niet gedeeld</string>
     <string name="crew_radar_center_member">Afstanden vanaf %1$s</string>
     <string name="crew_radar_center_middle">Crew in het midden</string>

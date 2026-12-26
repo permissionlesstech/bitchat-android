@@ -108,6 +108,7 @@
     <string name="crew_compass">कम्पास</string>
     <string name="cd_crew_compass">कम्पास, फोन घुमाउँदा रडार पनि घुम्छ</string>
     <string name="crew_radar_one_pin">%1$s ले मात्र सेयर गर्दै हुनुहुन्छ।</string>
+    <string name="crew_radar_one_seen">%1$s कहाँ हुनुहुन्थ्यो हेर्न आफ्नो स्थान देखाउनुहोस्।</string>
     <string name="crew_radar_center_local">केन्द्रमा तपाईं · सेयर गरिएको छैन</string>
     <string name="crew_radar_center_member">%1$s बाट दूरी</string>
     <string name="crew_radar_center_middle">केन्द्रमा पूरै टोली</string>

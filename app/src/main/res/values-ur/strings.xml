@@ -108,6 +108,7 @@
     <string name="crew_compass">قطب نما</string>
     <string name="cd_crew_compass">قطب نما، ریڈار کو آپ کے فون کے ساتھ گھماتا ہے</string>
     <string name="crew_radar_one_pin">صرف %1$s مقام شیئر کر رہے ہیں۔</string>
+    <string name="crew_radar_one_seen">%1$s کہاں تھے، یہ دیکھنے کے لیے اپنا مقام دکھائیں۔</string>
     <string name="crew_radar_center_local">مرکز آپ ہیں · شیئر نہیں ہو رہا</string>
     <string name="crew_radar_center_member">%1$s سے فاصلے</string>
     <string name="crew_radar_center_middle">مرکز ساتھیوں کے درمیان</string>

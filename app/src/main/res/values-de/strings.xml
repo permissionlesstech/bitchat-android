@@ -108,6 +108,7 @@
     <string name="crew_compass">Kompass</string>
     <string name="cd_crew_compass">Kompass, dreht das Radar mit deinem Handy</string>
     <string name="crew_radar_one_pin">Nur %1$s teilt den Standort.</string>
+    <string name="crew_radar_one_seen">Zeig deine Position, um zu sehen, wo %1$s war.</string>
     <string name="crew_radar_center_local">Du in der Mitte · nicht geteilt</string>
     <string name="crew_radar_center_member">Entfernungen von %1$s</string>
     <string name="crew_radar_center_middle">Crew in der Mitte</string>
