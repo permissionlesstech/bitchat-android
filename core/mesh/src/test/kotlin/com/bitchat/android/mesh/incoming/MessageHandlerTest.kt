@@ -8,6 +8,7 @@ import com.bitchat.android.mesh.MeshBridgeTrafficHandler
 import com.bitchat.android.mesh.MeshPacketUtils
 import com.bitchat.android.mesh.graph.MeshGraphService
 import com.bitchat.android.mesh.peer.PeerManager
+import com.bitchat.android.mesh.peer.VerifiedAnnouncement
 import com.bitchat.android.model.AuthenticatedPeerState
 import com.bitchat.android.model.BitchatFilePacket
 import com.bitchat.android.model.IdentityAnnouncement
@@ -382,6 +383,39 @@ class MessageHandlerTest {
     }
 
     @Test
+    fun `an announcement proven on arrival is not checked again`() = runBlocking {
+        val packet = announcePacket(ageMs = 0)
+
+        val result = handler.handleAnnounceWithResult(RoutedPacket(packet, peerID, "direct-link"), proofOf(packet))
+
+        assertEquals(AnnounceHandlingResult.Accepted(isFirst = true), result)
+        verify(delegate, never()).verifyEd25519Signature(any(), any(), any())
+        Unit
+    }
+
+    /** The signature check of the handler fails here, so accepting a packet means trusting the proof. */
+    @Test
+    fun `the proof of another packet is worthless`() = runBlocking {
+        whenever(delegate.verifyEd25519Signature(any(), any(), any())).thenReturn(false)
+        val proven = announcePacket(ageMs = 0)
+        val proof = proofOf(proven)
+        val others = listOf(
+            announcePacket(ageMs = 0),
+            proven.copy(payload = proven.payload.copyOf()),
+            proven.copy(signature = signature.copyOf()),
+            proven.copy(senderID = proven.senderID.copyOf())
+        )
+
+        others.forEach { packet ->
+            val result = handler.handleAnnounceWithResult(RoutedPacket(packet, peerID, "direct-link"), proof)
+            assertEquals(AnnounceHandlingResult.Rejected, result)
+        }
+        assertFalse(proof.covers(proven, "2222333344445555"))
+        verify(delegate, times(others.size)).verifyEd25519Signature(any(), any(), any())
+        Unit
+    }
+
+    @Test
     fun `first self-signed announce cannot claim an ID derived from another Noise key`() = runBlocking {
         val attackerNoiseKey = ByteArray(32) { 0x6B }
         val packet = announcePacket(ageMs = 0, noisePublicKey = attackerNoiseKey)
@@ -721,6 +755,11 @@ class MessageHandlerTest {
             ttl = ttl
         )
     }
+
+    private fun proofOf(packet: BitchatPacket): VerifiedAnnouncement =
+        VerifiedAnnouncement.verify(
+            packet, peerID, nowMs = System.currentTimeMillis(), allowHistorical = false
+        ) { _, _, _ -> true }!!
 
     private fun String.hexToBytes(): ByteArray {
         return chunked(2).map { it.toInt(16).toByte() }.toByteArray()

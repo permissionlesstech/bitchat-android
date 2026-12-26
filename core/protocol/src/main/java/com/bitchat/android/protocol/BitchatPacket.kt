@@ -3,7 +3,6 @@ package com.bitchat.android.protocol
 import android.os.Parcelable
 import kotlinx.parcelize.IgnoredOnParcel
 import kotlinx.parcelize.Parcelize
-import com.bitchat.android.model.IdentityAnnouncement
 
 /**
  * Payload as it arrived on the wire, set by [BinaryProtocol.decode].
@@ -63,22 +62,6 @@ data class BitchatPacket(
     // not part of packet identity.
     @IgnoredOnParcel val isSyncReply: Boolean = false
 ) : Parcelable {
-
-    // Transient per-instance verification cache to avoid redundant Ed25519 verifications
-    // when SecurityManager validates a packet and MessageHandler immediately consumes it.
-    // Validated against exact field references so any copy() or mutation invalidates it.
-    // Public only for :core:mesh. Nobody but SecurityManager may set it.
-    @IgnoredOnParcel
-    @Transient
-    var cachedVerifiedAnnouncement: VerifiedAnnouncementCacheEntry? = null
-
-    class VerifiedAnnouncementCacheEntry(
-        val peerID: String,
-        val payloadRef: ByteArray,
-        val signatureRef: ByteArray?,
-        val senderIDRef: ByteArray,
-        val announcement: IdentityAnnouncement
-    )
 
     constructor(
         type: UByte,

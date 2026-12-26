@@ -3,6 +3,7 @@ package com.bitchat.android.mesh.incoming
 import android.util.Log
 import com.bitchat.android.mesh.MeshBridgeTraffic
 import com.bitchat.android.mesh.peer.AnnouncementIdentityValidator
+import com.bitchat.android.mesh.peer.VerifiedAnnouncement
 import com.bitchat.android.model.PeerNickname
 import com.bitchat.android.model.RoutedPacket
 
@@ -20,7 +21,8 @@ internal class AnnounceHandler(
 ) {
     private val delegate: MessageHandlerDelegate? get() = currentDelegate()
 
-    fun handle(routed: RoutedPacket): AnnounceHandlingResult {
+    /** Checks the signature itself unless [verified] proves that this very packet was checked. */
+    fun handle(routed: RoutedPacket, verified: VerifiedAnnouncement?): AnnounceHandlingResult {
         val packet = routed.packet
         val peerID = routed.peerID ?: "unknown"
 
@@ -49,17 +51,8 @@ internal class AnnounceHandler(
             }
         }
         
-        val cached = packet.cachedVerifiedAnnouncement
-        val announcement = if (
-            cached != null &&
-            cached.peerID == peerID &&
-            cached.payloadRef === packet.payload &&
-            cached.signatureRef === packet.signature &&
-            cached.senderIDRef === packet.senderID
-        ) {
-            cached.announcement
-        } else {
-            AnnouncementIdentityValidator.verify(
+        val announcement = verified?.takeIf { it.covers(packet, peerID) }?.content
+            ?: AnnouncementIdentityValidator.verify(
                 packet = packet,
                 claimedPeerID = peerID,
                 nowMs = now,
@@ -67,7 +60,6 @@ internal class AnnounceHandler(
             ) { signature, data, key ->
                 delegate?.verifyEd25519Signature(signature, data, key) ?: false
             }
-        }
         if (announcement == null) {
             Log.w(TAG, "Rejecting malformed, unbound, or invalidly signed ANNOUNCE from ${peerID.take(8)}")
             return AnnounceHandlingResult.Rejected
@@ -83,7 +75,7 @@ internal class AnnounceHandler(
         val matchesAuthenticatedSigningKey = persistedSigningKey != null &&
             persistedSigningKey.contentEquals(announcement.signingPublicKey)
 
-        var verified = true
+        var keysMatch = true
 
         // Check for existing peer with different noise public key
         // If existing peer has a different noise public key, do not consider this verified
@@ -92,7 +84,7 @@ internal class AnnounceHandler(
         
         if (existingPeer != null && existingPeer.noisePublicKey != null && !existingPeer.noisePublicKey!!.contentEquals(announcement.noisePublicKey)) {
             Log.w(TAG, "Announce key mismatch for ${peerID.take(8)} - keeping unverified")
-            verified = false
+            keysMatch = false
         }
 
         if (
@@ -104,11 +96,11 @@ internal class AnnounceHandler(
                 TAG,
                 "Rejecting signing-key replacement for ${peerID.take(8)} without authenticated peer-state proof"
             )
-            verified = false
+            keysMatch = false
         }
 
         // Require verified announce; ignore otherwise (no backward compatibility)
-        if (!verified) {
+        if (!keysMatch) {
             return AnnounceHandlingResult.Rejected
         }
         

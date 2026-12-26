@@ -1,5 +1,6 @@
 package com.bitchat.android.mesh
 
+import com.bitchat.android.mesh.peer.VerifiedAnnouncement
 import com.bitchat.android.model.RoutedPacket
 import com.bitchat.android.protocol.BitchatPacket
 import com.bitchat.android.protocol.MessageType
@@ -105,7 +106,7 @@ class PacketProcessorAnnounceSideEffectTest {
         val lastSeen = CompletableDeferred<String>()
         @Volatile var relayCount = 0
 
-        override fun validatePacketSecurity(packet: BitchatPacket, peerID: String) = true
+        override fun admit(packet: BitchatPacket, peerID: String) = PacketAdmission.Accepted()
         override fun updatePeerLastSeen(peerID: String) {
             lastSeen.complete(peerID)
         }
@@ -117,7 +118,7 @@ class PacketProcessorAnnounceSideEffectTest {
             return acceptHandshake
         }
         override suspend fun handleNoiseEncrypted(routed: RoutedPacket) = true
-        override suspend fun handleAnnounce(routed: RoutedPacket): Boolean {
+        override suspend fun handleAnnounce(routed: RoutedPacket, verified: VerifiedAnnouncement?): Boolean {
             handled.complete(Unit)
             return acceptAnnounce
         }

@@ -4,17 +4,18 @@ import android.util.Log
 import com.bitchat.android.crypto.EncryptionService
 import com.bitchat.android.mesh.incoming.VideoFrameDeduplicator
 import com.bitchat.android.mesh.peer.AnnouncementIdentityValidator
-import com.bitchat.android.protocol.BitchatPacket
-import com.bitchat.android.protocol.MessageType
+import com.bitchat.android.mesh.peer.VerifiedAnnouncement
 import com.bitchat.android.model.RoutedPacket
 import com.bitchat.android.noise.AuthenticatedNoiseSession
 import com.bitchat.android.noise.NoiseDecryptionResult
+import com.bitchat.android.protocol.BitchatPacket
+import com.bitchat.android.protocol.MessageType
 import com.bitchat.android.protocol.sync.PacketIdUtil
 import com.bitchat.android.util.toHexString
-import kotlinx.coroutines.*
-import kotlinx.coroutines.channels.Channel
 import java.util.*
 import kotlin.collections.mutableSetOf
+import kotlinx.coroutines.*
+import kotlinx.coroutines.channels.Channel
 
 /**
  * Manages security aspects of the mesh network including duplicate detection,
@@ -61,13 +62,11 @@ class SecurityManager(private val encryptionService: EncryptionService, private 
         startPeriodicCleanup()
     }
     
-    /**
-     * Validate packet security (timestamp, replay attacks, duplicates, signatures)
-     */
-    fun validatePacket(packet: BitchatPacket, peerID: String): Boolean {
+    /** Checks the timestamp, replays, duplicates and the signature of an incoming packet. */
+    fun admit(packet: BitchatPacket, peerID: String): PacketAdmission {
         // Skip validation for our own packets
         if (peerID == myPeerID) {
-            return false
+            return PacketAdmission.Rejected
         }
         
         // Replay attack protection (same 5-minute window as iOS)
@@ -94,7 +93,7 @@ class SecurityManager(private val encryptionService: EncryptionService, private 
                 TAG,
                 "Dropping future-dated ${messageType?.name ?: packet.type} from $peerID"
             )
-            return false
+            return PacketAdmission.Rejected
         }
 
         // LEAVE mutates presence immediately and cannot be safely replayed after the in-memory
@@ -109,15 +108,16 @@ class SecurityManager(private val encryptionService: EncryptionService, private 
             }
             if (clockSkew > MESSAGE_TIMEOUT.toULong()) {
                 Log.w(TAG, "Dropping stale or future-dated LEAVE from $peerID")
-                return false
+                return PacketAdmission.Rejected
             }
         }
 
         // Live video skips the 5-minute processedMessages cache.
         if (messageType == MessageType.VIDEO_FRAME && videoFrames.canTrack(packet)) {
-            if (videoFrames.isDuplicate(packet, peerID)) return false
-            if (!verifyPacketSignature(packet, peerID)) return false
-            return videoFrames.markSeen(packet, peerID)
+            val isNew = !videoFrames.isDuplicate(packet, peerID) &&
+                verifyPacketSignature(packet, peerID) &&
+                videoFrames.markSeen(packet, peerID)
+            return if (isNew) PacketAdmission.Accepted() else PacketAdmission.Rejected
         }
 
         // Duplicate detection
@@ -131,13 +131,16 @@ class SecurityManager(private val encryptionService: EncryptionService, private 
                     packet.ttl >= com.bitchat.android.util.AppConstants.MESSAGE_TTL_HOPS
 
             if (!isFreshAnnounce) {
-                return false
+                return PacketAdmission.Rejected
             }
         }
 
         // Enforce mandatory signature verification
-        if (!verifyPacketSignature(packet, peerID)) {
-            return false
+        val announcement = if (messageType == MessageType.ANNOUNCE) {
+            verifyAnnouncement(packet, peerID) ?: return PacketAdmission.Rejected
+        } else {
+            if (!verifyPacketSignature(packet, peerID)) return PacketAdmission.Rejected
+            null
         }
 
         // Record only authenticated packets. Recording an attacker-controlled
@@ -149,7 +152,7 @@ class SecurityManager(private val encryptionService: EncryptionService, private 
         }
         cleanupWakeup.trySend(Unit)
 
-        return true
+        return PacketAdmission.Accepted(announcement)
     }
     
     /**
@@ -279,6 +282,59 @@ class SecurityManager(private val encryptionService: EncryptionService, private 
     }
     
     /**
+     * Checks that an announcement was signed by [peerID] and that its keys do not replace others
+     * already known for that peer. Null when it must be dropped.
+     */
+    private fun verifyAnnouncement(packet: BitchatPacket, peerID: String): VerifiedAnnouncement? {
+        try {
+            val verified = VerifiedAnnouncement.verify(
+                packet = packet,
+                claimedPeerID = peerID,
+                nowMs = clockMs(),
+                allowHistorical = packet.ttl == com.bitchat.android.util.AppConstants.SYNC_TTL_HOPS
+            ) { signature, data, key ->
+                encryptionService.verifyEd25519Signature(signature, data, key)
+            } ?: run {
+                Log.w(TAG, "Rejecting malformed, unbound, or invalidly signed ANNOUNCE from $peerID")
+                return null
+            }
+            val announcement = verified.content
+
+            val persistedSigningKey = delegate?.getAuthenticatedSigningKey(announcement.noisePublicKey)
+            if (persistedSigningKey != null &&
+                !persistedSigningKey.contentEquals(announcement.signingPublicKey)
+            ) {
+                Log.w(TAG, "Rejecting ANNOUNCE Ed key that conflicts with authenticated peer state for $peerID")
+                return null
+            }
+            val matchesAuthenticatedSigningKey = persistedSigningKey != null &&
+                persistedSigningKey.contentEquals(announcement.signingPublicKey)
+
+            val existingPeer = delegate?.getPeerInfo(peerID)
+                ?: delegate?.getHistoricalPeerInfo(peerID)
+            if (
+                existingPeer?.noisePublicKey != null &&
+                !existingPeer.noisePublicKey!!.contentEquals(announcement.noisePublicKey)
+            ) {
+                Log.w(TAG, "Rejecting ANNOUNCE Noise-key replacement for $peerID")
+                return null
+            }
+            if (
+                !matchesAuthenticatedSigningKey &&
+                existingPeer?.signingPublicKey != null &&
+                !existingPeer.signingPublicKey!!.contentEquals(announcement.signingPublicKey)
+            ) {
+                Log.w(TAG, "Rejecting ANNOUNCE signing-key replacement without authenticated peer state for $peerID")
+                return null
+            }
+            return verified
+        } catch (e: Exception) {
+            Log.e(TAG, "Signature verification error for $peerID: ${e.message}")
+            return null
+        }
+    }
+
+    /**
      * Verify packet signature using peer's signing public key
      * Returns true only if signature is present and valid
      */
@@ -292,58 +348,7 @@ class SecurityManager(private val encryptionService: EncryptionService, private 
                 return true
             }
 
-            if (msgType == MessageType.ANNOUNCE) {
-                val allowHistorical = packet.ttl == com.bitchat.android.util.AppConstants.SYNC_TTL_HOPS
-                val announcement = AnnouncementIdentityValidator.verify(
-                    packet = packet,
-                    claimedPeerID = peerID,
-                    nowMs = clockMs(),
-                    allowHistorical = allowHistorical
-                ) { signature, data, key ->
-                    encryptionService.verifyEd25519Signature(signature, data, key)
-                } ?: run {
-                    Log.w(TAG, "Rejecting malformed, unbound, or invalidly signed ANNOUNCE from $peerID")
-                    return false
-                }
-                // Cache verified announcement on this exact packet instance so MessageHandler
-                // avoids repeating TLV decoding + binary re-encoding + Ed25519 verification.
-                packet.cachedVerifiedAnnouncement = BitchatPacket.VerifiedAnnouncementCacheEntry(
-                    peerID = peerID,
-                    payloadRef = packet.payload,
-                    signatureRef = packet.signature,
-                    senderIDRef = packet.senderID,
-                    announcement = announcement
-                )
-
-                val persistedSigningKey = delegate?.getAuthenticatedSigningKey(announcement.noisePublicKey)
-                if (persistedSigningKey != null &&
-                    !persistedSigningKey.contentEquals(announcement.signingPublicKey)
-                ) {
-                    Log.w(TAG, "Rejecting ANNOUNCE Ed key that conflicts with authenticated peer state for $peerID")
-                    return false
-                }
-                val matchesAuthenticatedSigningKey = persistedSigningKey != null &&
-                    persistedSigningKey.contentEquals(announcement.signingPublicKey)
-
-                val existingPeer = delegate?.getPeerInfo(peerID)
-                    ?: delegate?.getHistoricalPeerInfo(peerID)
-                if (
-                    existingPeer?.noisePublicKey != null &&
-                    !existingPeer.noisePublicKey!!.contentEquals(announcement.noisePublicKey)
-                ) {
-                    Log.w(TAG, "Rejecting ANNOUNCE Noise-key replacement for $peerID")
-                    return false
-                }
-                if (
-                    !matchesAuthenticatedSigningKey &&
-                    existingPeer?.signingPublicKey != null &&
-                    !existingPeer.signingPublicKey!!.contentEquals(announcement.signingPublicKey)
-                ) {
-                    Log.w(TAG, "Rejecting ANNOUNCE signing-key replacement without authenticated peer state for $peerID")
-                    return false
-                }
-                return true
-            }
+            if (msgType == MessageType.ANNOUNCE) return verifyAnnouncement(packet, peerID) != null
 
             // 1. Mandatory Signature Check
             if (packet.signature == null) {

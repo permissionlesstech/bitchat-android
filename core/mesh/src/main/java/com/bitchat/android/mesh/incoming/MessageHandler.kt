@@ -2,6 +2,7 @@ package com.bitchat.android.mesh.incoming
 
 import com.bitchat.android.mesh.MeshBridgeTraffic
 import com.bitchat.android.mesh.PacketProcessor
+import com.bitchat.android.mesh.peer.VerifiedAnnouncement
 import com.bitchat.android.model.RoutedPacket
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -59,8 +60,10 @@ class MessageHandler(private val myPeerID: String, appContext: android.content.C
         return (handleAnnounceWithResult(routed) as? AnnounceHandlingResult.Accepted)?.isFirst ?: false
     }
 
-    suspend fun handleAnnounceWithResult(routed: RoutedPacket): AnnounceHandlingResult =
-        announceHandler.handle(routed)
+    suspend fun handleAnnounceWithResult(
+        routed: RoutedPacket,
+        verified: VerifiedAnnouncement? = null
+    ): AnnounceHandlingResult = announceHandler.handle(routed, verified)
 
     /** Validates and dispatches a `NOSTR_CARRIER` (0x28) payload to the bridge/gateway runtime. */
     suspend fun handleNostrCarrier(routed: RoutedPacket, directedToUs: Boolean): Boolean {

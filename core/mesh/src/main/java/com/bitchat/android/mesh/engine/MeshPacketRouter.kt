@@ -3,11 +3,13 @@ package com.bitchat.android.mesh.engine
 import com.bitchat.android.mesh.BroadcastPacketPolicy
 import com.bitchat.android.mesh.FragmentManager
 import com.bitchat.android.mesh.MeshHooks
+import com.bitchat.android.mesh.PacketAdmission
 import com.bitchat.android.mesh.PacketProcessorDelegate
 import com.bitchat.android.mesh.SecurityManager
 import com.bitchat.android.mesh.incoming.AnnounceHandlingResult
 import com.bitchat.android.mesh.incoming.MessageHandler
 import com.bitchat.android.mesh.peer.PeerManager
+import com.bitchat.android.mesh.peer.VerifiedAnnouncement
 import com.bitchat.android.model.RequestSyncPacket
 import com.bitchat.android.model.RoutedPacket
 import com.bitchat.android.protocol.BitchatPacket
@@ -28,8 +30,8 @@ internal class MeshPacketRouter(
     private val recordForGossip: (BitchatPacket) -> Unit
 ) : PacketProcessorDelegate {
 
-    override fun validatePacketSecurity(packet: BitchatPacket, peerID: String): Boolean =
-        securityManager.validatePacket(packet, peerID)
+    override fun admit(packet: BitchatPacket, peerID: String): PacketAdmission =
+        securityManager.admit(packet, peerID)
 
     override fun updatePeerLastSeen(peerID: String) = peerManager.updatePeerLastSeen(peerID)
 
@@ -45,8 +47,8 @@ internal class MeshPacketRouter(
     override suspend fun handleNoiseEncrypted(routed: RoutedPacket): Boolean =
         messageHandler.handleNoiseEncrypted(routed)
 
-    override suspend fun handleAnnounce(routed: RoutedPacket): Boolean =
-        when (val result = messageHandler.handleAnnounceWithResult(routed)) {
+    override suspend fun handleAnnounce(routed: RoutedPacket, verified: VerifiedAnnouncement?): Boolean =
+        when (val result = messageHandler.handleAnnounceWithResult(routed, verified)) {
             AnnounceHandlingResult.Rejected -> false
             AnnounceHandlingResult.HistoricalAccepted -> {
                 // Gossip keeps the keys of a departed peer for later sync, but nobody shows it as
