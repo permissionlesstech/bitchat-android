@@ -767,7 +767,7 @@ private fun GroupScreen(
     content: @Composable (group: BitchatGroup, myFingerprint: String) -> Unit
 ) {
     val group = rememberGroup(conversationID)
-    if (active) OnGroupGone(group, onGone)
+    if (active) OnGroupGone(conversationID, onGone)
     // While leaving, and while the groups load after a restart, there is nothing to show.
     if (group != null) {
         content(group, WearMeshService.peek()?.getIdentityFingerprint().orEmpty())

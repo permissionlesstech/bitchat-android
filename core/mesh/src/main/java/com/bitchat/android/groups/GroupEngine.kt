@@ -14,7 +14,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
@@ -109,6 +111,11 @@ abstract class GroupEngine<E : MeshGroupEnvironment> protected constructor(
     }
 
     val groups: StateFlow<List<BitchatGroup>> get() = store.groups
+
+    private val _areGroupsLoaded = MutableStateFlow(false)
+
+    /** Whether [groups] is complete. Until then a group missing from it may still turn up. */
+    val areGroupsLoaded: StateFlow<Boolean> = _areGroupsLoaded.asStateFlow()
     val unseenGroupIDs: StateFlow<Set<String>> get() = store.unseenGroupIDs
     val groupAddedAtMs: StateFlow<Map<String, Long>> get() = store.groupAddedAtMs
 
@@ -133,6 +140,7 @@ abstract class GroupEngine<E : MeshGroupEnvironment> protected constructor(
         MeshGroupTraffic.handler = meshHandler
         scope.launch {
             while (!coordinator.load()) delay(LOAD_RETRY_MS)
+            _areGroupsLoaded.value = true
             coordinator.flush()
         }
         watchPeers()
