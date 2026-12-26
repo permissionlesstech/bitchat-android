@@ -11,7 +11,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import com.bitchat.android.features.voice.VoiceRecorder
 import com.bitchat.android.features.voice.normalizeAmplitudeSample
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -30,8 +32,11 @@ class VoiceNoteController(
     private val context: Context,
     private val scope: CoroutineScope,
     private val recorderFactory: () -> VoiceRecorder,
-    private val onSendVoice: (String) -> Unit
+    private val onSendVoice: (String) -> Unit,
+    ioDispatcher: CoroutineDispatcher = Dispatchers.IO
 ) {
+    // Not the composition's scope: a discard on disposal has to outlive the screen.
+    private val cleanupScope = CoroutineScope(ioDispatcher)
     private var recorder: VoiceRecorder? = null
 
     var recording by mutableStateOf(false)
@@ -80,11 +85,17 @@ class VoiceNoteController(
         if (send) WearHaptics.click(context)
         pollJob?.cancel()
         pollJob = null
-        val file = recorder?.stop(canceled = !send)
+        val active = recorder
         recorder = null
         isLive = false
+        if (!send) {
+            // Stopping joins the capture and sender threads, so keep it off the main thread.
+            cleanupScope.launch { active?.stop(canceled = true)?.delete() }
+            return
+        }
+        val file = active?.stop(canceled = false)
         val elapsed = System.currentTimeMillis() - startedAt
-        if (send && file != null && elapsed >= MIN_RECORDING_MS) {
+        if (file != null && elapsed >= MIN_RECORDING_MS) {
             onSendVoice(file.absolutePath)
         } else {
             file?.delete()
@@ -99,5 +110,7 @@ fun rememberVoiceNoteController(
 ): VoiceNoteController {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    return remember { VoiceNoteController(context, scope, recorderFactory, onSendVoice) }
+    val controller = remember { VoiceNoteController(context, scope, recorderFactory, onSendVoice) }
+    DiscardVoiceNoteOnLeave(remember(controller) { { controller.stop(send = false) } })
+    return controller
 }
