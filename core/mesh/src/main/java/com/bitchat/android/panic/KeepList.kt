@@ -7,8 +7,17 @@ package com.bitchat.android.panic
  * Anything NOT explicitly listed here (identity keys, conversations, private groups, drafts,
  * favorites, geohash bookmarks, emoji history, remote media caches, attachments, AndroidKeyStore
  * aliases) is deleted unconditionally by [SandboxWipe].
+ *
+ * The one exception to "non-sensitive" is the Cashu wallet: a panic keeps the ecash, which is
+ * money that exists nowhere else. The wallet removes the traces of its use before the wipe.
  */
 object KeepList {
+
+    /** Seals the Cashu wallet's seeds, which are kept with the wallet. */
+    const val CASHU_SEED_KEY_ALIAS = "bitchat_cashu_seed"
+
+    /** AndroidKeyStore aliases preserved across wipe. */
+    val keptKeystoreAliases: Set<String> = setOf(CASHU_SEED_KEY_ALIAS)
 
     /**
      * Non-sensitive SharedPreferences base names (without `.xml`).
@@ -25,6 +34,8 @@ object KeepList {
         "apk_release_metadata",
         "apk_network_cooldowns",
         "hotspot",
+        // The Cashu wallet's mints, cut down to the ones that hold ecash before the wipe.
+        "cashu_wallet",
         "androidx.work.util.id",
         "androidx.work.util.preferences"
     )
@@ -40,6 +51,8 @@ object KeepList {
         "files/nostr_relays_latest.csv",
         "files/profileInstalled",
         "cache/universal_apk",
+        // The Cashu wallet: ecash and its seeds, scrubbed of history before the wipe.
+        "no_backup/cashu",
         "files/${PanicMarker.PENDING_FILE_NAME}",
         "files/${PanicMarker.STALE_SCREENS_FILE_NAME}",
         "files/${PanicOutcome.OUTCOME_FILE_NAME}",

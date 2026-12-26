@@ -258,6 +258,12 @@ class ChatViewModel @Inject constructor(
                 meshAccess = meshAccess,
                 sessionScope = sessionScope
             )
+            val cashuPayments = com.bitchat.android.cashu.CashuPayments(
+                application.applicationContext,
+                sessionScope,
+                meshAccess,
+                messageManager
+            )
             val messageSender = MessageSender(
                 application = application,
                 state = state,
@@ -272,7 +278,8 @@ class ChatViewModel @Inject constructor(
                 mediaSendingManager = mediaSendingManager,
                 conversationListPreferences = conversationListPreferences,
                 meshAccess = meshAccess,
-                sessionScope = sessionScope
+                sessionScope = sessionScope,
+                cashuPayments = cashuPayments
             )
             val chatSessionStartup = ChatSessionStartup(
                 application = application,
@@ -295,7 +302,8 @@ class ChatViewModel @Inject constructor(
             val chatMeshDelegate = ChatMeshDelegate(
                 meshDelegateHandler = meshDelegateHandler,
                 verificationHandler = verificationHandler,
-                mediaSendingManager = mediaSendingManager
+                mediaSendingManager = mediaSendingManager,
+                cashuPayments = cashuPayments
             )
             val panicClear = PanicClear(
                 application = application,

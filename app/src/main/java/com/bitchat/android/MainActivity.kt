@@ -60,6 +60,7 @@ import com.bitchat.android.navigation.WelcomeRoute
 import com.bitchat.android.navigation.LaunchIntentPolicy
 import com.bitchat.android.navigation.NoticesRoute
 import com.bitchat.android.navigation.PlaceFeedRoute
+import com.bitchat.android.navigation.WalletRoute
 import com.bitchat.android.navigation.PrivateChatRoute
 import com.bitchat.android.services.ContactIdentityResolver
 import com.bitchat.android.ui.rememberBlockedPeople
@@ -312,6 +313,11 @@ class MainActivity : OrientationAwareActivity() {
                     liveVideoManager = liveVideoManager
                 )
 
+                // Set by the debug hook only (CashuDebugReceiver): a wallet preview opens the wallet.
+                LaunchedEffect(Unit) {
+                    com.bitchat.android.cashu.CashuPayments.preview.collect { if (it != null) navigator.goTo(WalletRoute) }
+                }
+
                 val started = isActivityStarted.value
                 val startGen = activityStartGeneration.intValue
                 val currentChannel by chatViewModel.currentChannel.collectAsState()
@@ -461,6 +467,7 @@ class MainActivity : OrientationAwareActivity() {
                                 onOpenProfile = { navigator.goTo(ProfileRoute) },
                                 onOpenLocationChannels = { navigator.goTo(LocationChannelsRoute) },
                                 onOpenNotices = { navigator.goTo(NoticesRoute) },
+                                onOpenWallet = { navigator.goTo(WalletRoute) },
                                 onOpenWalkieTalkie = { navigator.goTo(WalkieTalkieRoute()) },
                                 onOpenPerson = { navigator.goTo(ConversationInfoRoute(it)) },
                                 avatarTaps = avatarTaps,
@@ -592,6 +599,12 @@ class MainActivity : OrientationAwareActivity() {
                             PlaceFeedSheetPresenter(
                                 viewModel = chatViewModel,
                                 onDismiss = { navigator.remove(PlaceFeedRoute) }
+                            )
+                        }
+
+                        entry<WalletRoute> {
+                            com.bitchat.android.ui.wallet.WalletScreen(
+                                onDismiss = { navigator.remove(WalletRoute) }
                             )
                         }
 

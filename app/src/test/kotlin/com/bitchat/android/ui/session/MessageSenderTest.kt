@@ -71,7 +71,8 @@ class MessageSenderTest {
             mediaSendingManager = mock(),
             conversationListPreferences = mock(),
             meshAccess = meshAccess,
-            sessionScope = ChatSessionScope.forTest(scope)
+            sessionScope = ChatSessionScope.forTest(scope),
+            cashuPayments = mock()
         )
     }
 

@@ -1,5 +1,6 @@
 package com.bitchat.android.ui.session
 
+import com.bitchat.android.cashu.CashuPayments
 import com.bitchat.android.mesh.BluetoothMeshDelegate
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.ui.MediaSendingManager
@@ -16,7 +17,8 @@ import javax.inject.Inject
 class ChatMeshDelegate @Inject constructor(
     private val meshDelegateHandler: MeshDelegateHandler,
     private val verificationHandler: VerificationHandler,
-    private val mediaSendingManager: MediaSendingManager
+    private val mediaSendingManager: MediaSendingManager,
+    private val cashuPayments: CashuPayments
 ) : BluetoothMeshDelegate {
 
     override fun didReceiveMessage(message: BitchatMessage) {
@@ -24,6 +26,7 @@ class ChatMeshDelegate @Inject constructor(
     }
 
     override fun didUpdatePeerList(peers: List<String>) {
+        cashuPayments.onPeers(peers)
         meshDelegateHandler.didUpdatePeerList(peers)
     }
 
@@ -45,6 +48,19 @@ class ChatMeshDelegate @Inject constructor(
 
     override fun didReceiveVerifyResponse(peerID: String, payload: ByteArray, timestampMs: Long) {
         verificationHandler.didReceiveVerifyResponse(peerID, payload)
+    }
+
+    override fun didReceiveCashu(
+        peerID: String,
+        type: com.bitchat.android.model.NoisePayloadType,
+        body: ByteArray,
+        session: com.bitchat.android.noise.AuthenticatedNoiseSession
+    ) {
+        cashuPayments.onMessage(peerID, type, body, session)
+    }
+
+    override fun didReceiveCashuBroadcast(peerID: String, cancel: Boolean, payload: ByteArray) {
+        cashuPayments.onBroadcast(peerID, cancel, payload)
     }
 
     override fun didResolvePrivateMediaPolicy(peerID: String) {

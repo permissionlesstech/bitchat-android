@@ -46,6 +46,9 @@ class SyncTypeFlagsTest {
 
         assertFalse(SyncTypeFlags.isSyncableFragmentOriginalType(MessageType.NOSTR_CARRIER))
         assertFalse(SyncTypeFlags.isSyncableFragmentOriginalType(MessageType.VOICE_FRAME))
+        assertFalse(SyncTypeFlags.isSyncableFragmentOriginalType(MessageType.CASHU_REQUEST))
+        assertFalse(SyncTypeFlags.isSyncableFragmentOriginalType(MessageType.CASHU_CANCEL))
+        assertTrue(SyncTypeFlags.of(MessageType.CASHU_REQUEST, MessageType.CASHU_CANCEL).encoded() == null)
         assertFalse(SyncTypeFlags.isSyncableFragmentOriginalType(MessageType.FRAGMENT))
         assertFalse(SyncTypeFlags.isSyncableFragmentOriginalType(MessageType.LEAVE))
         assertFalse(SyncTypeFlags.isSyncableFragmentOriginalType(MessageType.REQUEST_SYNC))

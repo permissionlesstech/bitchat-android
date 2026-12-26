@@ -61,6 +61,9 @@ data object PlaceFeedRoute : AppRoute
 data object NoticesRoute : AppRoute
 
 @Serializable
+data object WalletRoute : AppRoute
+
+@Serializable
 data class VerificationRoute(
     val peerID: String? = null,
     /** Opens on the camera instead of on our own code. */
@@ -98,6 +101,7 @@ object AppRouteCodec {
         LocationChannelsRoute -> "location_channels"
         PlaceFeedRoute -> "place_feed"
         NoticesRoute -> "notices"
+        WalletRoute -> "wallet"
         is VerificationRoute -> "verification$SEP${route.peerID.orEmpty()}$SEP${if (route.scans) "scan" else ""}"
         is SecurityVerificationRoute -> "security_verification$SEP${route.conversationID}"
         is WalkieTalkieRoute -> if (route.peerID == null) {
@@ -127,6 +131,7 @@ object AppRouteCodec {
             "location_channels" -> LocationChannelsRoute
             "place_feed" -> PlaceFeedRoute
             "notices" -> NoticesRoute
+            "wallet" -> WalletRoute
             "verification" -> VerificationRoute(
                 peerID = parts.getOrNull(1)?.takeIf(String::isNotEmpty),
                 scans = parts.getOrNull(2) == "scan"

@@ -23,7 +23,9 @@ enum class MessageType(val value: UByte) {
     GROUP_MESSAGE(0x25u), // Opaque private-group ciphertext broadcast
     NOSTR_CARRIER(0x28u), // Signed Nostr event ferried across mesh for gateway/bridge
     VOICE_FRAME(0x29u), // Ephemeral live push-to-talk frame; never added to gossip sync
-    VIDEO_FRAME(0x2Du); // Ephemeral live video packet; never added to gossip sync
+    VIDEO_FRAME(0x2Du), // Ephemeral live video packet; never added to gossip sync
+    CASHU_REQUEST(0x30u), // Signed Cashu payment request broadcast, see docs/cashu-nearby.md
+    CASHU_CANCEL(0x31u); // Signed broadcast that withdraws a Cashu payment request
 
     companion object {
         fun fromValue(value: UByte): MessageType? = when (value) {
@@ -40,6 +42,8 @@ enum class MessageType(val value: UByte) {
             0x28u.toUByte() -> NOSTR_CARRIER
             0x29u.toUByte() -> VOICE_FRAME
             0x2Du.toUByte() -> VIDEO_FRAME
+            0x30u.toUByte() -> CASHU_REQUEST
+            0x31u.toUByte() -> CASHU_CANCEL
             else -> null
         }
     }

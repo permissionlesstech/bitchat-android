@@ -59,8 +59,14 @@ data class PeerCapabilities(val rawValue: Long) : Parcelable {
         /** Reserved by iOS; decode it but do not advertise or act on it. */
         val NON_DESTRUCTIVE_NOISE_REPLACEMENT = PeerCapabilities(1L shl 10)
 
+        /**
+         * Speaks the Cashu nearby payment messages including the direct `SELECT`
+         * (docs/cashu-nearby.md). Bits 20–22 were used by unreleased test builds; do not reassign them.
+         */
+        val CASHU_NEARBY = PeerCapabilities(1L shl 23)
+
         /** Capabilities implemented by this Android build. */
-        val LOCAL_SUPPORTED = PeerCapabilities(PRIVATE_MEDIA.rawValue or GROUPS.rawValue)
+        val LOCAL_SUPPORTED = PeerCapabilities(PRIVATE_MEDIA.rawValue or GROUPS.rawValue or CASHU_NEARBY.rawValue)
 
         /**
          * Dynamic runtime capabilities that a user can toggle on or off while a Noise session

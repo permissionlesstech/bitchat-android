@@ -79,6 +79,7 @@ fun ChatScreen(
     onOpenProfile: () -> Unit = {},
     onOpenLocationChannels: () -> Unit = {},
     onOpenNotices: () -> Unit = {},
+    onOpenWallet: () -> Unit = {},
     onOpenWalkieTalkie: () -> Unit = {},
     /** Opens the profile of whoever wrote a message. */
     onOpenPerson: (conversationID: String) -> Unit = {},
@@ -527,6 +528,10 @@ fun ChatScreen(
                 focusManager.clearFocus()
                 onOpenPeople()
             },
+            onWalletClick = {
+                focusManager.clearFocus()
+                onOpenWallet()
+            },
             bannersHeight = bannersHeight,
             modifier = Modifier.onSizeChanged { headerHeight = with(density) { it.height.toDp() } }
         )
@@ -896,6 +901,7 @@ private fun ChatFloatingHeader(
     avatarTaps: QuickTaps,
     onLocationChannelsClick: () -> Unit,
     onPeopleClick: () -> Unit,
+    onWalletClick: () -> Unit = {},
     /** What stands between the header and the messages. */
     bannersHeight: Dp,
     /** For the header alone, without the status bar above it. */
@@ -927,7 +933,8 @@ private fun ChatFloatingHeader(
             onProfileClick = onProfileClick,
             avatarTaps = avatarTaps,
             onLocationChannelsClick = onLocationChannelsClick,
-            onPeopleClick = onPeopleClick
+            onPeopleClick = onPeopleClick,
+            onWalletClick = onWalletClick
         )
     }
 }

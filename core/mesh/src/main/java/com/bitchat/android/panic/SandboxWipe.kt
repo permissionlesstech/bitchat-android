@@ -14,8 +14,8 @@ data class WipeResult(
 
 /**
  * Fail-closed sandbox eraser: deletes everything inside the app sandbox not explicitly protected
- * by [KeepList], clears every `AndroidKeyStore` alias, and drops shared encrypted-preference
- * caches so no stale handle survives.
+ * by [KeepList], clears every `AndroidKeyStore` alias not on it, and drops shared
+ * encrypted-preference caches so no stale handle survives.
  */
 object SandboxWipe {
     private const val TAG = "SandboxWipe"
@@ -212,7 +212,7 @@ object SandboxWipe {
             return true
         }
         keyStore.load(null)
-        val aliases = keyStore.aliases().toList()
+        val aliases = keyStore.aliases().toList() - KeepList.keptKeystoreAliases
         var allRemoved = true
         for (alias in aliases) {
             try {
@@ -222,6 +222,6 @@ object SandboxWipe {
                 allRemoved = false
             }
         }
-        return allRemoved && !keyStore.aliases().hasMoreElements()
+        return allRemoved && keyStore.aliases().toList().all { it in KeepList.keptKeystoreAliases }
     }
 }

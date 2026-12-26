@@ -704,6 +704,15 @@ class BluetoothMeshService(private val context: Context) : TransportBridgeServic
                 delegate?.didReceiveVerifyResponse(peerID, payload, timestampMs)
             }
 
+            override fun onCashuReceived(
+                peerID: String,
+                type: NoisePayloadType,
+                body: ByteArray,
+                session: com.bitchat.android.noise.AuthenticatedNoiseSession
+            ) {
+                delegate?.didReceiveCashu(peerID, type, body, session)
+            }
+
             override fun onGroupInviteReceived(
                 peerID: String,
                 authenticatedRemoteStaticKey: ByteArray,
@@ -852,6 +861,15 @@ class BluetoothMeshService(private val context: Context) : TransportBridgeServic
             
             override suspend fun handleLeave(routed: RoutedPacket) {
                 messageHandler.handleLeave(routed)
+            }
+
+            override fun handleCashuBroadcast(routed: RoutedPacket) {
+                val peerID = routed.peerID ?: return
+                delegate?.didReceiveCashuBroadcast(
+                    peerID,
+                    routed.packet.type == MessageType.CASHU_CANCEL.value,
+                    routed.packet.payload
+                )
             }
             
             override fun handleFragment(packet: BitchatPacket): BitchatPacket? {
@@ -1556,6 +1574,34 @@ class BluetoothMeshService(private val context: Context) : TransportBridgeServic
             data = tlv
         )
         sendNoisePayloadToPeer(payload, peerID, "verify response")
+    }
+
+    fun sendCashu(peerID: String, type: NoisePayloadType, body: ByteArray) {
+        sendNoisePayloadToPeer(NoisePayload(type, body), peerID, "cashu payment")
+    }
+
+    /** Signed like a public message so the Cashu wallet app verifies it; kept out of gossip sync. */
+    fun broadcastCashu(cancel: Boolean, payload: ByteArray) {
+        serviceScope.launch {
+            val packet = BitchatPacket(
+                version = 1u,
+                type = (if (cancel) MessageType.CASHU_CANCEL else MessageType.CASHU_REQUEST).value,
+                senderID = hexStringToByteArray(myPeerID),
+                recipientID = SpecialRecipients.BROADCAST,
+                timestamp = System.currentTimeMillis().toULong(),
+                payload = payload,
+                signature = null,
+                ttl = MAX_TTL
+            )
+            broadcastRoutedPacket(RoutedPacket(signPacketBeforeBroadcast(packet)))
+        }
+    }
+
+    fun getNoiseSession(peerID: String): com.bitchat.android.noise.AuthenticatedNoiseSession? =
+        encryptionService.getAuthenticatedSession(peerID)
+
+    fun resetNoiseSession(peerID: String) {
+        messageHandler.delegate?.removeNoiseSession(peerID)
     }
 
     fun sendGroupInvite(payload: ByteArray, recipientPeerID: String) {

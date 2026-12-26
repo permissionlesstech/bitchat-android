@@ -152,6 +152,18 @@ class UnifiedMeshService(
         }
     }
 
+    // Cashu nearby payments run over Bluetooth only, like the wallet app they interoperate with.
+    override fun sendCashu(peerID: String, type: com.bitchat.android.model.NoisePayloadType, body: ByteArray) {
+        if (hasEstablishedSessionOnBluetooth(peerID)) bluetooth.sendCashu(peerID, type, body)
+    }
+
+    override fun broadcastCashu(cancel: Boolean, payload: ByteArray) = bluetooth.broadcastCashu(cancel, payload)
+
+    override fun getNoiseSession(peerID: String) = bluetooth.getNoiseSession(peerID)
+
+    override fun resetNoiseSession(peerID: String) = bluetooth.resetNoiseSession(peerID)
+
+
     override fun sendVerifyResponse(peerID: String, noiseKeyHex: String, nonceA: ByteArray) {
         when {
             isBleReady(peerID) -> bluetooth.sendVerifyResponse(peerID, noiseKeyHex, nonceA)
@@ -559,6 +571,19 @@ class UnifiedMeshService(
 
     override fun didReceiveVerifyResponse(peerID: String, payload: ByteArray, timestampMs: Long) {
         delegate?.didReceiveVerifyResponse(peerID, payload, timestampMs)
+    }
+
+    override fun didReceiveCashu(
+        peerID: String,
+        type: com.bitchat.android.model.NoisePayloadType,
+        body: ByteArray,
+        session: com.bitchat.android.noise.AuthenticatedNoiseSession
+    ) {
+        delegate?.didReceiveCashu(peerID, type, body, session)
+    }
+
+    override fun didReceiveCashuBroadcast(peerID: String, cancel: Boolean, payload: ByteArray) {
+        delegate?.didReceiveCashuBroadcast(peerID, cancel, payload)
     }
 
     override fun didResolvePrivateMediaPolicy(peerID: String) {

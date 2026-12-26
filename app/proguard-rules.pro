@@ -51,3 +51,6 @@
 -keep class com.bitchat.android.geohash.OpenStreetMapGeocoderProvider$OsmResponse { *; }
 -keep class com.bitchat.android.geohash.OpenStreetMapGeocoderProvider$OsmAddress { *; }
 -keep class com.bitchat.android.geohash.LocationChannelManager$PersistedChannel { *; }
+
+# cdk-kotlin loads its native library through JNA, which names desktop AWT classes Android lacks.
+-dontwarn java.awt.**

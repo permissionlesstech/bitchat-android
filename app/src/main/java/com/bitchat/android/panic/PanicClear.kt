@@ -1,6 +1,7 @@
 package com.bitchat.android.panic
 
 import com.bitchat.android.ui.session.ConversationDirectory
+import com.bitchat.android.cashu.CashuWallet
 import android.app.Application
 import android.content.Intent
 import android.util.Log
@@ -83,6 +84,7 @@ class PanicClear internal constructor(
     companion object {
         private const val TAG = "PanicClear"
         internal const val CONVERSATION_CLEAR_TIMEOUT_MS = 250L
+        internal const val CASHU_SCRUB_TIMEOUT_MS = 2_000L
     }
 
     private val inProgress = AtomicBoolean(false)
@@ -172,6 +174,10 @@ class PanicClear internal constructor(
             runCatching { MessageRouter.panicClear(application) }
             runCatching { groupRuntime.wipe() }
             runCatching { bridgeRuntime.wipe() }
+            // The ecash outlives the panic; the traces of its use do not. Bounded: a wallet busy with
+            // its mint cannot stall the wipe, and the marker makes the scrub run before its next use.
+            CashuWallet.markScrub(application)
+            withTimeoutOrNull(CASHU_SCRUB_TIMEOUT_MS) { runCatching { CashuWallet.scrub(application) } }
         },
         runSandboxWipe = {
             SecureIdentityStateManager.excludingOtherThreads {

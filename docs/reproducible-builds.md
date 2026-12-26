@@ -37,7 +37,10 @@ randomized input shuffling. The regular R8 ProGuard map remains embedded in each
 AAB. Kotlin 2.4.10's optional Compose group-key mapping augmentation is disabled
 because its duplicate-key selection depends on unspecified class-file iteration
 order across clean builds. Native builds remap source paths and release
-validation rejects host paths in packaged libraries. The container overlays a
+validation rejects host paths in packaged libraries. Two libraries are not built
+here: the Cashu wallet library and JNA come prebuilt from Maven, pinned by
+`gradle/verification-metadata.xml`, and carry the paths of the machines that
+built them; the check lets exactly those two prefixes pass. The container overlays a
 canonical `local.properties`, so an ignored Android Studio file cannot redirect
 Gradle to a host-specific SDK.
 
