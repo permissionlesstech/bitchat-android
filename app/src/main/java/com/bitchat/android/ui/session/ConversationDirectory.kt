@@ -147,11 +147,10 @@ class ConversationDirectory @Inject constructor(
     }
 
     private val baseConversations = combine(
-        state.unreadPrivateMessages,
         state.privateChats,
         conversationLiveIdentityState,
         AppStateStore.unreadPrivateMessageCounts
-    ) { unreadConversationIDs, chats, liveIdentity, unreadCounts ->
+    ) { chats, liveIdentity, unreadCounts ->
         val connectedPeerByIdentity = buildMap {
             liveIdentity.connectedPeerIDs.forEach { peerID ->
                 val identities = runCatching {
@@ -164,16 +163,11 @@ class ConversationDirectory @Inject constructor(
             }
         }
         buildConversationSummaries(
-            unreadConversationIDs = unreadConversationIDs.filterNotTo(mutableSetOf()) {
-                GroupIds.isGroup(it)
-            },
+            unreadConversationIDs = emptySet(),
             privateChats = chats.filterKeys { !GroupIds.isGroup(it) },
             myPeerID = meshAccess.myPeerID,
             canonicalize = ContactDirectory::canonicalConversationId,
-            isMessageRead = { message ->
-                AppStateStore.isPrivateMessageRead(message.id) ||
-                    seenMessageStore.hasBeenReadLocally(message.id)
-            },
+            isMessageRead = { message -> AppStateStore.isPrivateMessageRead(message.id) },
             persistedUnreadCounts = unreadCounts,
             unnamedLabel = unknownPersonLabel(application)
         ).map { summary ->
@@ -237,15 +231,14 @@ class ConversationDirectory @Inject constructor(
             groupRuntime.crewPins,
             ::GroupListState
         ),
-        state.unreadPrivateMessages,
         state.privateChats,
         AppStateStore.unreadPrivateMessageCounts
-    ) { (groups, newGroupIDs, addedAtMs, crewPins), unreadIDs, chats, unreadCounts ->
+    ) { (groups, newGroupIDs, addedAtMs, crewPins), chats, unreadCounts ->
         buildGroupConversationSummaries(
             groups = groups,
             newGroupIDs = newGroupIDs,
             addedAtMs = addedAtMs,
-            unreadConversationIDs = unreadIDs,
+            unreadConversationIDs = emptySet(),
             privateChats = chats,
             myPeerID = meshAccess.myPeerID,
             persistedUnreadCounts = unreadCounts,

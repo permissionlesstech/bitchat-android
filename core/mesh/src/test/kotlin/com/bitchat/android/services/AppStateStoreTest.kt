@@ -552,4 +552,106 @@ class AppStateStoreTest {
             AppStateStore.publicMessages.value.map { it.content }
         )
     }
+
+    @Test
+    fun `selected but not visible conversation counts arrivals as unread until visible`() {
+        val groupID = "group_00112233445566778899aabbccddeeff"
+        val ownerA = Any()
+        val ownerB = Any()
+        AppStateStore.setSelectedPrivateChatPeer(groupID)
+
+        // App is backgrounded or covered by Info: selected is set, visible is null.
+        assertTrue(AppStateStore.addPrivateMessage(groupID, privateMessage("g1")))
+        assertTrue(AppStateStore.addPrivateMessage(groupID, privateMessage("g2")))
+        assertEquals(mapOf(groupID to 2), AppStateStore.unreadPrivateMessageCounts.value)
+
+        // Becoming visible atomically marks all messages read and keeps future arrivals read.
+        AppStateStore.setVisiblePrivateChatPeer(groupID, owner = ownerA, markRead = true)
+        assertTrue(AppStateStore.unreadPrivateMessageCounts.value.isEmpty())
+        assertTrue(AppStateStore.isPrivateMessageRead("g1"))
+        assertTrue(AppStateStore.isPrivateMessageRead("g2"))
+
+        assertTrue(AppStateStore.addPrivateMessage(groupID, privateMessage("g3")))
+        assertTrue(AppStateStore.unreadPrivateMessageCounts.value.isEmpty())
+        assertTrue(AppStateStore.isPrivateMessageRead("g3"))
+
+        // A newer Activity takes ownership; the old Activity's clear must not wipe it.
+        AppStateStore.setVisiblePrivateChatPeer(groupID, owner = ownerB, markRead = true)
+        AppStateStore.clearVisiblePrivateChatPeer(owner = ownerA)
+        assertTrue(AppStateStore.isViewingPrivateConversation(groupID))
+
+        // Once the current owner clears visibility, new arrivals count as unread again.
+        AppStateStore.clearVisiblePrivateChatPeer(owner = ownerB)
+        assertFalse(AppStateStore.isViewingPrivateConversation(groupID))
+        assertTrue(AppStateStore.addPrivateMessage(groupID, privateMessage("g4")))
+        assertEquals(mapOf(groupID to 1), AppStateStore.unreadPrivateMessageCounts.value)
+    }
+
+    @Test
+    fun `upsert replace and remove keep unread counts invariant`() {
+        val groupID = "group_aabbccddeeff00112233445566778899"
+        val live = privateMessage("live-voice-1")
+        AppStateStore.upsertPrivateMessage(groupID, live, forceRead = false)
+        assertEquals(mapOf(groupID to 1), AppStateStore.unreadPrivateMessageCounts.value)
+
+        // Replacing an unread row with a finalized note while still unread keeps count at 1.
+        val finalized = live.copy(id = "final-voice-1", content = "final.m4a")
+        AppStateStore.replacePrivateMessage(groupID, live.id, finalized, forceRead = false)
+        assertEquals(mapOf(groupID to 1), AppStateStore.unreadPrivateMessageCounts.value)
+
+        // Force-reading an existing unread row via upsert clears its unread count.
+        AppStateStore.upsertPrivateMessage(groupID, finalized, forceRead = true)
+        assertTrue(AppStateStore.unreadPrivateMessageCounts.value.isEmpty())
+        assertTrue(AppStateStore.isPrivateMessageRead(finalized.id))
+
+        // Force-reading via replace also clears unread count.
+        val secondLive = privateMessage("live-voice-2")
+        AppStateStore.addPrivateMessage(groupID, secondLive)
+        assertEquals(mapOf(groupID to 1), AppStateStore.unreadPrivateMessageCounts.value)
+        val secondFinal = secondLive.copy(id = "final-voice-2")
+        AppStateStore.replacePrivateMessage(groupID, secondLive.id, secondFinal, forceRead = true)
+        assertTrue(AppStateStore.unreadPrivateMessageCounts.value.isEmpty())
+        assertTrue(AppStateStore.isPrivateMessageRead(secondFinal.id))
+
+        // Removing an unread message decrements the unread count.
+        val third = privateMessage("msg-3")
+        AppStateStore.addPrivateMessage(groupID, third)
+        assertEquals(mapOf(groupID to 1), AppStateStore.unreadPrivateMessageCounts.value)
+        AppStateStore.removePrivateMessage(third.id)
+        assertTrue(AppStateStore.unreadPrivateMessageCounts.value.isEmpty())
+    }
+
+    @Test
+    fun `stale snapshot cannot resurrect unread messages after markPrivateConversationRead`() {
+        val groupA = "group_11111111111111111111111111111111"
+        val groupB = "group_22222222222222222222222222222222"
+        val a1 = privateMessage("a1")
+        val a2 = privateMessage("a2")
+        val b1 = privateMessage("b1")
+        AppStateStore.addPrivateMessage(groupA, a1)
+        AppStateStore.addPrivateMessage(groupA, a2)
+        AppStateStore.addPrivateMessage(groupB, b1)
+        assertEquals(mapOf(groupA to 2, groupB to 1), AppStateStore.unreadPrivateMessageCounts.value)
+
+        // Snapshot taken BEFORE groupA was marked read.
+        val staleSnapshot = PersistedConversationSnapshot(
+            chats = mapOf(groupB to listOf(b1)),
+            readMessageIDs = emptySet(),
+            arrivalOrder = listOf("a1", "a2", "b1"),
+            deletedMessageIDs = emptySet(),
+            unreadMessageIDsByConversation = mapOf(
+                groupA to setOf("a1", "a2"),
+                groupB to setOf("b1")
+            )
+        )
+
+        AppStateStore.markPrivateConversationRead(groupA)
+        assertEquals(mapOf(groupB to 1), AppStateStore.unreadPrivateMessageCounts.value)
+
+        // Applying the stale snapshot must keep groupA at 0 and groupB at 1.
+        AppStateStore.restorePrivateConversations(staleSnapshot)
+        assertEquals(mapOf(groupB to 1), AppStateStore.unreadPrivateMessageCounts.value)
+        assertTrue(AppStateStore.isPrivateMessageRead("a1"))
+        assertTrue(AppStateStore.isPrivateMessageRead("a2"))
+    }
 }

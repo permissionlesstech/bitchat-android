@@ -119,7 +119,11 @@ class MessageManager(private val state: ChatState) {
     
     // MARK: - Private Message Management
 
-    fun addPrivateMessage(peerID: String, message: BitchatMessage) {
+    fun addPrivateMessage(
+        peerID: String,
+        message: BitchatMessage,
+        trackUnreadInUiState: Boolean = true
+    ) {
         val conversationID = ContactDirectory.canonicalConversationId(peerID)
         val accepted = try {
             com.bitchat.android.services.AppStateStore.addPrivateMessage(
@@ -130,7 +134,12 @@ class MessageManager(private val state: ChatState) {
             false
         }
         if (!accepted) return
-        publishAcceptedPrivateMessage(conversationID, message, forceRead = false)
+        publishAcceptedPrivateMessage(
+            conversationID = conversationID,
+            message = message,
+            forceRead = false,
+            trackUnreadInUiState = trackUnreadInUiState
+        )
     }
 
     /**
@@ -142,7 +151,8 @@ class MessageManager(private val state: ChatState) {
     suspend fun addPrivateMessageDurably(
         peerID: String,
         message: BitchatMessage,
-        forceRead: Boolean = false
+        forceRead: Boolean = false,
+        trackUnreadInUiState: Boolean = true
     ): Boolean {
         val conversationID = ContactDirectory.canonicalConversationId(peerID)
         val accepted = try {
@@ -155,14 +165,20 @@ class MessageManager(private val state: ChatState) {
             false
         }
         if (!accepted) return false
-        publishAcceptedPrivateMessage(conversationID, message, forceRead)
+        publishAcceptedPrivateMessage(
+            conversationID = conversationID,
+            message = message,
+            forceRead = forceRead,
+            trackUnreadInUiState = trackUnreadInUiState
+        )
         return true
     }
 
     private fun publishAcceptedPrivateMessage(
         conversationID: String,
         message: BitchatMessage,
-        forceRead: Boolean
+        forceRead: Boolean,
+        trackUnreadInUiState: Boolean = true
     ) {
         val currentPrivateChats = state.getPrivateChatsValue().toMutableMap()
         if (!currentPrivateChats.containsKey(conversationID)) {
@@ -175,12 +191,11 @@ class MessageManager(private val state: ChatState) {
         state.setPrivateChats(ContactDirectory.canonicalizePrivateChats(currentPrivateChats))
         
         // Mark as unread if not currently viewing this chat
-        val selectedConversationID = state.getSelectedPrivateChatPeerValue()
-            ?.let(ContactDirectory::canonicalConversationId)
         if (
+            trackUnreadInUiState &&
             !forceRead &&
             !MessageReactionCodec.isReaction(message) &&
-            selectedConversationID != conversationID &&
+            !com.bitchat.android.services.AppStateStore.isViewingPrivateConversation(conversationID) &&
             message.author == MessageAuthor.Other
         ) {
             val currentUnread = state.getUnreadPrivateMessagesValue().toMutableSet()

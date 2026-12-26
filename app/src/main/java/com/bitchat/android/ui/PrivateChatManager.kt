@@ -83,16 +83,29 @@ class PrivateChatManager(
 
         state.setSelectedPrivateChatPeer(conversationID)
 
-        // Clear unread
-        messageManager.clearPrivateUnreadMessages(conversationID, unreadAliases)
-
         // Initialize chat if needed
         messageManager.initializePrivateChat(conversationID)
 
-        // Send read receipts for all unread messages from this peer
-        sendReadReceiptsForPeer(conversationID, meshPeerID, meshService)
-
         return true
+    }
+
+    /**
+     * Marks [peerID] read in UI state and sends 1:1 mesh read receipts once the thread is
+     * actually visible to the user. Persisted read state is updated atomically by [AppStateStore].
+     */
+    fun onConversationViewed(
+        peerID: String,
+        meshService: MeshService,
+        unreadAliases: Set<String> = emptySet()
+    ) {
+        val conversationID = ContactDirectory.canonicalConversationId(peerID)
+        unreadReceivedMessages.remove(conversationID)
+        messageManager.clearPrivateUnreadMessages(conversationID, unreadAliases)
+        if (GroupIds.isGroup(conversationID)) return
+
+        val route = ContactDirectory.resolve(conversationID)
+        val meshPeerID = route.meshPeerID ?: peerID.takeIf { ContactIdentityResolver.isMeshPeerId(it) }
+        sendReadReceiptsForPeer(conversationID, meshPeerID, meshService)
     }
 
     fun endPrivateChat() {
@@ -425,10 +438,14 @@ class PrivateChatManager(
                 // Nostr messages originate here and must be added explicitly, even after their
                 // sender alias has canonicalized to a contact_* conversation ID.
                 if (origin == PrivateMessageOrigin.NOSTR) {
-                    if (suppressUnread || !trackUnreadMessages) {
+                    if (suppressUnread) {
                         messageManager.addPrivateMessageNoUnread(conversationID, message)
                     } else {
-                        messageManager.addPrivateMessage(conversationID, message)
+                        messageManager.addPrivateMessage(
+                            peerID = conversationID,
+                            message = message,
+                            trackUnreadInUiState = trackUnreadMessages
+                        )
                     }
                 }
 
@@ -436,7 +453,7 @@ class PrivateChatManager(
                 if (trackUnreadMessages &&
                     !suppressUnread &&
                     !MessageReactionCodec.isReaction(message) &&
-                    state.getSelectedPrivateChatPeerValue() != conversationID
+                    !com.bitchat.android.services.AppStateStore.isViewingPrivateConversation(conversationID)
                 ) {
                     val unreadList = unreadReceivedMessages.getOrPut(conversationID) { mutableListOf() }
                     unreadList.add(message)
@@ -499,7 +516,8 @@ class PrivateChatManager(
             val accepted = messageManager.addPrivateMessageDurably(
                 peerID = conversationID,
                 message = message,
-                forceRead = suppressUnread || !trackUnreadMessages
+                forceRead = suppressUnread,
+                trackUnreadInUiState = trackUnreadMessages
             )
             if (!accepted) return false
         }
@@ -509,7 +527,7 @@ class PrivateChatManager(
             trackUnreadMessages &&
             !suppressUnread &&
             !MessageReactionCodec.isReaction(message) &&
-            state.getSelectedPrivateChatPeerValue() != conversationID
+            !com.bitchat.android.services.AppStateStore.isViewingPrivateConversation(conversationID)
         ) {
             val unreadList = unreadReceivedMessages.getOrPut(conversationID) { mutableListOf() }
             unreadList.add(message)

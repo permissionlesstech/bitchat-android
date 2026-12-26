@@ -1,8 +1,10 @@
 package com.bitchat.android.ui.session
 
+import android.app.Application
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.async
+import com.bitchat.android.groups.GroupIds
 import com.bitchat.android.groups.GroupRuntime
 import com.bitchat.android.services.AppStateStore
 import com.bitchat.android.services.ContactDirectory
@@ -26,6 +28,7 @@ import javax.inject.Inject
  */
 @ActivityRetainedScoped
 class PrivateChatSession @Inject constructor(
+    private val application: Application,
     private val state: ChatState,
     private val privateChatManager: PrivateChatManager,
     private val notificationManager: NotificationManager,
@@ -75,6 +78,7 @@ class PrivateChatSession @Inject constructor(
     init {
         closeChatsOfDepartedGroups()
         sessionScope.addOnCleared {
+            AppStateStore.clearVisiblePrivateChatPeer()
             AppStateStore.setSelectedPrivateChatPeer(null)
         }
     }
@@ -284,12 +288,51 @@ class PrivateChatSession @Inject constructor(
             if (state.getPrivateChatSheetPeerValue() == null) {
                 state.setPrivateChatSheetPeer(conversationID)
             }
-            notificationManager.setCurrentPrivateChatPeer(conversationID)
-            notificationManager.clearNotificationsForSender(conversationID)
         } else {
             closeIfShowing(conversationID)
         }
         return success
+    }
+
+    /**
+     * Updates which private or group thread is actively visible to the user in the foreground.
+     * Setting a visible conversation atomically marks it read in [AppStateStore], acknowledges its
+     * notifications, and sends any pending 1:1 mesh read receipts.
+     */
+    fun setVisibleConversation(conversationID: String?, owner: Any) {
+        if (conversationID == null) {
+            if (AppStateStore.clearVisiblePrivateChatPeer(owner = owner)) {
+                notificationManager.setCurrentPrivateChatPeer(null)
+            }
+            return
+        }
+        val canonicalID = ContactDirectory.canonicalConversationId(conversationID)
+        val unreadAliases = matchingUnreadAliases(
+            unreadConversationIDs = state.getUnreadPrivateMessagesValue(),
+            canonicalConversationID = canonicalID,
+            canonicalize = ContactDirectory::canonicalConversationId
+        )
+        AppStateStore.setVisiblePrivateChatPeer(
+            peerID = canonicalID,
+            owner = owner,
+            markRead = true
+        )
+        privateChatManager.onConversationViewed(
+            peerID = canonicalID,
+            meshService = meshAccess.unified,
+            unreadAliases = unreadAliases
+        )
+        notificationManager.setCurrentPrivateChatPeer(canonicalID)
+        notificationManager.clearNotificationsForSender(canonicalID)
+        if (GroupIds.isGroup(canonicalID)) {
+            NotificationManager.acknowledgeConversation(application, canonicalID)
+        }
+    }
+
+    fun clearVisibleConversation(owner: Any) {
+        if (AppStateStore.clearVisiblePrivateChatPeer(owner = owner)) {
+            notificationManager.setCurrentPrivateChatPeer(null)
+        }
     }
 
     /**
@@ -327,6 +370,7 @@ class PrivateChatSession @Inject constructor(
 
         privateChatManager.endPrivateChat()
         if (conversationToRelease != null) {
+            AppStateStore.clearVisiblePrivateChatPeer(expectedPeerID = conversationToRelease)
             forgetLoaded(conversationToRelease)
             AppStateStore.releasePrivateConversationHistory(conversationToRelease)
             state.setPrivateChats(
@@ -373,6 +417,7 @@ class PrivateChatSession @Inject constructor(
         }
 
         privateChatManager.endPrivateChat()
+        AppStateStore.clearVisiblePrivateChatPeer(expectedPeerID = conversationToRelease ?: peerID)
         if (conversationToRelease != null) {
             forgetLoaded(conversationToRelease)
             AppStateStore.releasePrivateConversationHistory(conversationToRelease)

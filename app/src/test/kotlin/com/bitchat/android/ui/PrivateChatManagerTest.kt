@@ -129,6 +129,56 @@ class PrivateChatManagerTest {
 
         assertEquals(listOf(message), AppStateStore.privateMessages.value["nostr_background"])
         assertTrue(state.getUnreadPrivateMessagesValue().isEmpty())
+        assertEquals(
+            mapOf("nostr_background" to 1),
+            AppStateStore.unreadPrivateMessageCounts.value
+        )
+    }
+
+    @Test
+    fun `headless durable Nostr processing counts incoming DM as unread in AppStateStore`() {
+        val headlessManager = PrivateChatManager(
+            state = state,
+            messageManager = MessageManager(state),
+            dataManager = DataManager(RuntimeEnvironment.getApplication()),
+            noiseSessionDelegate = mock(),
+            trackUnreadMessages = false,
+            strings = EnglishStrings
+        )
+        val app = RuntimeEnvironment.getApplication()
+        val dbName = "headless-nostr-${UUID.randomUUID()}.db"
+        val repo = com.bitchat.android.services.ConversationRepository(
+            context = app,
+            databaseName = dbName,
+            storageCipher = InMemoryConversationStorageCipher()
+        )
+        AppStateStore.setConversationRepositoryForTest(repo)
+        try {
+            val message = BitchatMessage(
+                id = "background-nostr-durable",
+                sender = "alice",
+                content = "hello over nostr",
+                timestamp = Date(1),
+                isPrivate = true,
+                senderPeerID = "nostr_background_durable"
+            )
+            val admitted = kotlinx.coroutines.runBlocking {
+                headlessManager.handleIncomingPrivateMessageDurably(
+                    message = message,
+                    suppressUnread = false,
+                    origin = PrivateMessageOrigin.NOSTR
+                )
+            }
+            assertTrue(admitted)
+            assertTrue(state.getUnreadPrivateMessagesValue().isEmpty())
+            assertEquals(
+                mapOf("nostr_background_durable" to 1),
+                AppStateStore.unreadPrivateMessageCounts.value
+            )
+        } finally {
+            AppStateStore.setConversationRepositoryForTest(null)
+            app.deleteDatabase(dbName)
+        }
     }
 
     @Test
@@ -170,7 +220,7 @@ class PrivateChatManagerTest {
     }
 
     @Test
-    fun `opening canonical unread conversation clears all source aliases`() {
+    fun `viewing canonical unread conversation clears all source aliases while pre-open start does not`() {
         val canonicalID = "contact_alice"
         val nostrAlias = "nostr_0123456789abcdef"
         val meshAlias = "0123456789abcdef"
@@ -180,7 +230,20 @@ class PrivateChatManagerTest {
             setOf(canonicalID, nostrAlias, meshAlias, unrelatedConversation)
         )
 
+        // Calling startPrivateChat alone (e.g. /msg or openGroup before screen shows)
+        // must not mark unseen messages read if the navigation is later cancelled.
         manager.startPrivateChat(
+            peerID = canonicalID,
+            meshService = meshService,
+            unreadAliases = setOf(canonicalID, nostrAlias, meshAlias)
+        )
+        assertEquals(
+            setOf(canonicalID, nostrAlias, meshAlias, unrelatedConversation),
+            state.getUnreadPrivateMessagesValue()
+        )
+
+        // Once the thread is actually viewed, all matching aliases clear.
+        manager.onConversationViewed(
             peerID = canonicalID,
             meshService = meshService,
             unreadAliases = setOf(canonicalID, nostrAlias, meshAlias)

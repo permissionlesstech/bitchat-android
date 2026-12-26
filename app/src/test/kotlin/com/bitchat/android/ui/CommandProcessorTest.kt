@@ -297,7 +297,7 @@ class CommandProcessorTest {
   }
 
   @Test
-  fun `msg command persists incoming messages as locally read through shared chat opening`() {
+  fun `msg command defers local read until the opened chat is actually viewed`() {
     val peerID = "0102030405060708"
     val message = BitchatMessage(
       id = "message-opened-by-command",
@@ -311,18 +311,19 @@ class CommandProcessorTest {
     chatState.setPrivateChats(mapOf(peerID to listOf(message)))
     whenever(meshService.getPeerNicknames()).thenReturn(mapOf(peerID to "alice"))
 
+    val privateChatManager = PrivateChatManager(
+      state = chatState,
+      messageManager = messageManager,
+      dataManager = DataManager(context = context),
+      noiseSessionDelegate = mock<NoiseSessionDelegate>(),
+      markMessageReadLocally = locallyRead::add,
+      strings = EnglishStrings
+    )
     commandProcessor = CommandProcessor(
       state = chatState,
       messageManager = messageManager,
       channelManager = channelManager,
-      privateChatManager = PrivateChatManager(
-        state = chatState,
-        messageManager = messageManager,
-        dataManager = DataManager(context = context),
-        noiseSessionDelegate = mock<NoiseSessionDelegate>(),
-        markMessageReadLocally = locallyRead::add,
-        strings = EnglishStrings
-      ),
+      privateChatManager = privateChatManager,
       strings = EnglishStrings
     )
 
@@ -334,6 +335,11 @@ class CommandProcessorTest {
       host = null
     )
 
+    // Pre-open selection must not mark unseen messages read if navigation is cancelled.
+    assertTrue(locallyRead.isEmpty())
+
+    // Once the screen actually becomes visible, incoming messages are marked locally read.
+    privateChatManager.onConversationViewed(peerID, meshService)
     assertTrue(locallyRead.contains(message.id))
   }
 

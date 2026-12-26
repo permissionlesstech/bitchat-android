@@ -622,12 +622,51 @@ class NostrDirectMessageHandlerTest {
         }
 
         assertEquals(listOf("nostr-bg-1"), notified)
+        assertEquals(
+            mapOf(convKey to 1),
+            AppStateStore.unreadPrivateMessageCounts.value
+        )
+    }
+
+    @Test
+    fun `headless nostr DM handler increments AppStateStore unread count`() {
+        val sender = NostrIdentity.generate()
+        val recipient = NostrIdentity.generate()
+        val convKey = "nostr_${sender.publicKeyHex.take(16)}"
+        val state = ChatState(scope).apply { setNickname("recipient") }
+        val handler = handlerWithContactNames(
+            state = state,
+            isAppInBackground = { true },
+            trackUnreadMessages = false
+        ) { "Cedar" }
+        val now = (System.currentTimeMillis() / 1000).toInt()
+        val giftWrap = privateMessageGiftWrap(
+            content = requireNotNull(
+                NostrEmbeddedBitChat.encodePMForNostrNoRecipient(
+                    content = "hello headless nostr",
+                    messageID = "nostr-headless-1"
+                )
+            ),
+            sender = sender,
+            recipient = recipient,
+            rumorCreatedAt = now - 30,
+            giftWrapCreatedAt = now - 5
+        )
+
+        handler.onGiftWrap(giftWrap, "", recipient)
+        waitForMessage(state, "nostr-headless-1")
+
+        assertEquals(
+            mapOf(convKey to 1),
+            AppStateStore.unreadPrivateMessageCounts.value
+        )
     }
 
     private fun handlerWithContactNames(
         state: ChatState,
         isAppInBackground: () -> Boolean = { false },
         onNotifyPrivateMessage: (String, String, com.bitchat.android.model.BitchatMessage) -> Unit = { _, _, _ -> },
+        trackUnreadMessages: Boolean = true,
         contactName: (String) -> String?
     ): NostrDirectMessageHandler {
         val application = RuntimeEnvironment.getApplication()
@@ -643,7 +682,8 @@ class NostrDirectMessageHandlerTest {
                 messageManager = MessageManager(state),
                 dataManager = dataManager,
                 noiseSessionDelegate = mock<NoiseSessionDelegate>(),
-                strings = EnglishStrings
+                strings = EnglishStrings,
+                trackUnreadMessages = trackUnreadMessages
             ),
             updateDeliveryStatus = { _, _ -> },
             scope = scope,

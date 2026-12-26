@@ -510,7 +510,7 @@ class NostrDirectMessageHandler(
                 )
 
                 val isViewing = !isAppInBackground() &&
-                    state.getSelectedPrivateChatPeerValue() == conversationID
+                    com.bitchat.android.services.AppStateStore.isViewingPrivateConversation(conversationID)
                 val suppressUnread = seenStore.hasBeenReadLocally(pm.messageID)
 
                 val admitted = withContext(Dispatchers.Main) {

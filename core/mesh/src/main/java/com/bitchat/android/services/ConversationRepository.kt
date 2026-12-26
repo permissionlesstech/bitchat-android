@@ -11,12 +11,15 @@ import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.BitchatMessageType
 import com.bitchat.android.model.DeliveryStatus
 import com.bitchat.android.model.MessageAuthor
+import com.bitchat.android.model.MessageReactionCodec
 import com.bitchat.android.model.canBecome
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -108,6 +111,9 @@ class ConversationRepository constructor(
     private val _storeState =
         MutableStateFlow<ConversationStoreState>(ConversationStoreState.Loading)
     val storeState: StateFlow<ConversationStoreState> = _storeState.asStateFlow()
+
+    @Volatile
+    internal var onMessagesPruned: ((Set<String>) -> Unit)? = null
 
     fun initialize(onLoaded: (PersistedConversationSnapshot) -> Unit) {
         if (!initialized.compareAndSet(false, true)) return
@@ -217,6 +223,9 @@ class ConversationRepository constructor(
             isRead = isRead
         )
         deleteStoredMedia(result.orphanedMediaPaths)
+        if (result.prunedMessageIDs.isNotEmpty()) {
+            onMessagesPruned?.invoke(result.prunedMessageIDs)
+        }
         _storeState.value = ConversationStoreState.Ready
         result.inserted
     } catch (error: Exception) {
@@ -247,6 +256,9 @@ class ConversationRepository constructor(
             try {
                 val result = database.replaceMessageContent(messageID, content)
                 deleteStoredMedia(result.orphanedMediaPaths)
+                if (result.prunedMessageIDs.isNotEmpty()) {
+                    onMessagesPruned?.invoke(result.prunedMessageIDs)
+                }
                 result.replaced
             } catch (error: Exception) {
                 Log.e(TAG, "Unable to persist message content: ${error.message}")
@@ -264,10 +276,20 @@ class ConversationRepository constructor(
         }
     }
 
-    internal suspend fun setConversationReadAndWait(
+    fun markUnread(messageID: String) {
+        scope.launch {
+            try {
+                database.markUnread(messageID)
+            } catch (error: Exception) {
+                Log.e(TAG, "Unable to persist local unread state: ${error.message}")
+            }
+        }
+    }
+
+    internal fun enqueueSetConversationRead(
         conversationID: String,
         isRead: Boolean
-    ): ConversationReadResult = withContext(dispatcher) {
+    ): Deferred<ConversationReadResult> = scope.async {
         try {
             ConversationReadResult(
                 success = true,
@@ -281,6 +303,11 @@ class ConversationRepository constructor(
             ConversationReadResult(success = false)
         }
     }
+
+    internal suspend fun setConversationReadAndWait(
+        conversationID: String,
+        isRead: Boolean
+    ): ConversationReadResult = enqueueSetConversationRead(conversationID, isRead).await()
 
     fun mergeAliases(targetConversationID: String, aliases: Set<String>) {
         scope.launch {
@@ -404,6 +431,9 @@ class ConversationRepository constructor(
                     oldMessageID, conversationID, aliases, displayName, message, isRead
                 )
                 deleteStoredMedia(result.orphanedMediaPaths)
+                if (result.prunedMessageIDs.isNotEmpty()) {
+                    onMessagesPruned?.invoke(result.prunedMessageIDs)
+                }
                 _storeState.value = ConversationStoreState.Ready
             } catch (error: Exception) {
                 Log.e(TAG, "Unable to replace private message", error)
@@ -570,14 +600,21 @@ internal data class ConversationReadResult(
     val affectedMessageID: String? = null
 )
 
+internal data class ConversationPruneResult(
+    val orphanedMediaPaths: Set<String> = emptySet(),
+    val prunedMessageIDs: Set<String> = emptySet()
+)
+
 internal data class ConversationUpsertResult(
     val inserted: Boolean,
-    val orphanedMediaPaths: Set<String>
+    val orphanedMediaPaths: Set<String>,
+    val prunedMessageIDs: Set<String> = emptySet()
 )
 
 internal data class ConversationContentReplacement(
     val replaced: Boolean,
-    val orphanedMediaPaths: Set<String>
+    val orphanedMediaPaths: Set<String>,
+    val prunedMessageIDs: Set<String> = emptySet()
 )
 
 data class PersistedConversationSnapshot(
@@ -588,7 +625,8 @@ data class PersistedConversationSnapshot(
     val displayNames: Map<String, String> = emptyMap(),
     val unreadCounts: Map<String, Int> = emptyMap(),
     val receivedAtByMessageID: Map<String, Long> = emptyMap(),
-    val arrivalSequenceByMessageID: Map<String, Long> = emptyMap()
+    val arrivalSequenceByMessageID: Map<String, Long> = emptyMap(),
+    val unreadMessageIDsByConversation: Map<String, Set<String>> = emptyMap()
 )
 
 /**
@@ -964,15 +1002,17 @@ internal class ConversationDatabase(
                 if (cursor.boolean("is_read")) readIDs.add(message.id)
             }
         }
+        val unreadByConversation = loadUnreadMessageIDs()
         return PersistedConversationSnapshot(
             chats = chats.mapValues { it.value.toList() },
             readMessageIDs = readIDs,
             arrivalOrder = arrivalOrder,
             deletedMessageIDs = loadDeletedMessageIDs(),
             displayNames = loadConversationDisplayNames(displayNameConversationID),
-            unreadCounts = loadUnreadCounts(),
+            unreadCounts = unreadByConversation.mapValues { it.value.size },
             receivedAtByMessageID = receivedAtByMessageID,
-            arrivalSequenceByMessageID = arrivalSequenceByMessageID
+            arrivalSequenceByMessageID = arrivalSequenceByMessageID,
+            unreadMessageIDsByConversation = unreadByConversation
         )
     }
 
@@ -1030,19 +1070,22 @@ internal class ConversationDatabase(
         }
     }
 
-    private fun loadUnreadCounts(): Map<String, Int> =
+    private fun loadUnreadMessageIDs(): Map<String, Set<String>> =
         readableDatabase.rawQuery(
             """
-            SELECT conversation_id, COUNT(*)
+            SELECT conversation_id, message_id
             FROM private_messages
             WHERE is_read = 0
-            GROUP BY conversation_id
+            ORDER BY arrival_sequence ASC
             """.trimIndent(),
             null
         ).use { cursor ->
-            buildMap {
-                while (cursor.moveToNext()) put(cursor.getString(0), cursor.getInt(1))
+            val unread = linkedMapOf<String, MutableSet<String>>()
+            while (cursor.moveToNext()) {
+                unread.getOrPut(cursor.getString(0)) { linkedSetOf() }
+                    .add(cursor.getString(1))
             }
+            unread.mapValues { it.value.toSet() }
         }
 
     fun upsertMessage(
@@ -1058,6 +1101,7 @@ internal class ConversationDatabase(
         }
         val now = System.currentTimeMillis()
         val orphanedMediaPaths = linkedSetOf<String>()
+        val prunedMessageIDs = linkedSetOf<String>()
         var messageInserted = false
         writableDatabase.inTransaction {
             if (isDeletedMessageLocked(this, message.id)) return@inTransaction
@@ -1115,17 +1159,22 @@ internal class ConversationDatabase(
                 }
             }
             updateConversationMetadataLocked(this, normalizedID, displayName, now)
-            orphanedMediaPaths += pruneConversationLocked(this, normalizedID)
+            val pruned = pruneConversationLocked(this, normalizedID)
+            orphanedMediaPaths += pruned.orphanedMediaPaths
+            prunedMessageIDs += pruned.prunedMessageIDs
         }
 
         writesSinceGlobalPrune += 1
         if (writesSinceGlobalPrune >= PRUNE_INTERVAL) {
             writesSinceGlobalPrune = 0
-            orphanedMediaPaths += pruneToRetentionLimits()
+            val pruned = pruneToRetentionLimitsDetailed()
+            orphanedMediaPaths += pruned.orphanedMediaPaths
+            prunedMessageIDs += pruned.prunedMessageIDs
         }
         return ConversationUpsertResult(
             inserted = messageInserted,
-            orphanedMediaPaths = orphanedMediaPaths
+            orphanedMediaPaths = orphanedMediaPaths,
+            prunedMessageIDs = prunedMessageIDs
         )
     }
 
@@ -1183,9 +1232,11 @@ internal class ConversationDatabase(
             registerAttachmentLocked(this, replacement)
             true
         }
+        val pruned = if (replaced) pruneToRetentionLimitsDetailed() else ConversationPruneResult()
         return ConversationContentReplacement(
             replaced = replaced,
-            orphanedMediaPaths = if (replaced) pruneToRetentionLimits() else emptySet()
+            orphanedMediaPaths = pruned.orphanedMediaPaths,
+            prunedMessageIDs = pruned.prunedMessageIDs
         )
     }
 
@@ -1241,6 +1292,15 @@ internal class ConversationDatabase(
         )
     }
 
+    fun markUnread(messageID: String) {
+        writableDatabase.update(
+            "private_messages",
+            ContentValues().apply { put("is_read", 0) },
+            "message_id = ?",
+            arrayOf(messageID)
+        )
+    }
+
     fun setConversationRead(conversationID: String, isRead: Boolean): String? {
         val resolved = resolveStoredConversationLocked(writableDatabase, conversationID)
         return writableDatabase.inTransaction {
@@ -1253,18 +1313,31 @@ internal class ConversationDatabase(
                 )
                 null
             } else {
-                val latestMessageID = rawQuery(
+                // Prefer the latest incoming non-reaction message so swipe "Mark unread" aligns
+                // with real incoming activity; fall back to the latest row if none exist.
+                var fallbackLatestID: String? = null
+                var targetMessageID: String? = null
+                rawQuery(
                     """
-                    SELECT message_id
+                    SELECT ${MESSAGE_COLUMNS.joinToString(",")}
                     FROM private_messages
                     WHERE conversation_id = ? COLLATE NOCASE
                     ORDER BY arrival_sequence DESC
-                    LIMIT 1
                     """.trimIndent(),
                     arrayOf(resolved)
                 ).use { cursor ->
-                    if (cursor.moveToFirst()) cursor.getString(0) else null
+                    while (cursor.moveToNext()) {
+                        val message = cursor.toMessage()
+                        if (fallbackLatestID == null) fallbackLatestID = message.id
+                        if (message.author == MessageAuthor.Other &&
+                            !MessageReactionCodec.isReaction(message)
+                        ) {
+                            targetMessageID = message.id
+                            break
+                        }
+                    }
                 }
+                val latestMessageID = targetMessageID ?: fallbackLatestID
                 if (latestMessageID != null) {
                     update(
                         "private_messages",
@@ -1570,16 +1643,22 @@ internal class ConversationDatabase(
         applicationContext.deleteDatabase(databaseName)
     }
 
-    fun pruneToRetentionLimits(): Set<String> {
+    fun pruneToRetentionLimits(): Set<String> =
+        pruneToRetentionLimitsDetailed().orphanedMediaPaths
+
+    internal fun pruneToRetentionLimitsDetailed(): ConversationPruneResult {
         val db = writableDatabase
         val orphanedMediaPaths = linkedSetOf<String>()
+        val prunedMessageIDs = linkedSetOf<String>()
         db.inTransaction {
             rawQuery(
                 "SELECT conversation_id FROM conversations",
                 null
             ).use { cursor ->
                 while (cursor.moveToNext()) {
-                    orphanedMediaPaths += pruneConversationLocked(this, cursor.getString(0))
+                    val pruned = pruneConversationLocked(this, cursor.getString(0))
+                    orphanedMediaPaths += pruned.orphanedMediaPaths
+                    prunedMessageIDs += pruned.prunedMessageIDs
                 }
             }
 
@@ -1633,6 +1712,7 @@ internal class ConversationDatabase(
                 candidates.forEach { messageID ->
                     delete("private_messages", "message_id = ?", arrayOf(messageID))
                 }
+                prunedMessageIDs += candidates
                 orphanedMediaPaths +=
                     unreferencedAttachmentPathsLocked(this, attachmentCandidates)
                 deleteEmptyConversationsLocked(this)
@@ -1641,7 +1721,10 @@ internal class ConversationDatabase(
             }
         }
         db.rawQuery("PRAGMA incremental_vacuum(128)", null).use { }
-        return orphanedMediaPaths
+        return ConversationPruneResult(
+            orphanedMediaPaths = orphanedMediaPaths,
+            prunedMessageIDs = prunedMessageIDs
+        )
     }
 
     private fun mergeAliasesLocked(
@@ -1823,13 +1906,13 @@ internal class ConversationDatabase(
     private fun pruneConversationLocked(
         db: SQLiteDatabase,
         conversationID: String
-    ): Set<String> {
+    ): ConversationPruneResult {
         val count = db.longForQuery(
             "SELECT COUNT(*) FROM private_messages WHERE conversation_id = ? COLLATE NOCASE",
             arrayOf(conversationID)
         )
         val excess = (count - maxMessagesPerConversation).coerceAtLeast(0L)
-        if (excess == 0L) return emptySet()
+        if (excess == 0L) return ConversationPruneResult()
         return db.rawQuery(
             """
             SELECT message_id
@@ -1851,7 +1934,10 @@ internal class ConversationDatabase(
             tombstoneMessagesLocked(db, ids)
             ids.forEach { db.delete("private_messages", "message_id = ?", arrayOf(it)) }
             pruneDeletedMessageIDsLocked(db)
-            unreferencedAttachmentPathsLocked(db, attachmentCandidates)
+            ConversationPruneResult(
+                orphanedMediaPaths = unreferencedAttachmentPathsLocked(db, attachmentCandidates),
+                prunedMessageIDs = ids.toSet()
+            )
         }
     }
 
