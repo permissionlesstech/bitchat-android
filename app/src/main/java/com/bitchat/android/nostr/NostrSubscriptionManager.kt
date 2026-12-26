@@ -35,7 +35,8 @@ class NostrSubscriptionManager(
         sinceMs: Long,
         id: String,
         handler: (NostrEvent) -> Unit,
-        liveLocationToken: Long? = null
+        liveLocationToken: Long? = null,
+        relayUrls: List<String> = NostrRelayManager.defaultRelays()
     ) {
         if (!isAllowed(liveLocationToken)) return
         val filter = NostrFilter.giftWrapsFor(pubkey, sinceMs)
@@ -43,6 +44,7 @@ class NostrSubscriptionManager(
             filter = filter,
             id = id,
             handler = handler,
+            targetRelayUrls = relayUrls,
             owner = owner,
             liveLocationToken = liveLocationToken
         )

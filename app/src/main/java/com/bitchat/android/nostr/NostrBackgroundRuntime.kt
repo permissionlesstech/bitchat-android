@@ -7,6 +7,7 @@ import com.bitchat.android.geohash.GeohashNostrPrivacyPolicy
 import com.bitchat.android.geohash.LiveLocationPrivacyGate
 import com.bitchat.android.geohash.LocationChannelManager
 import com.bitchat.android.mesh.PowerManager
+import com.bitchat.android.util.toHexString
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -19,6 +20,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import java.security.MessageDigest
 import java.security.SecureRandom
 import java.util.concurrent.CopyOnWriteArraySet
 import kotlin.random.asKotlinRandom
@@ -36,6 +38,8 @@ object NostrBackgroundRuntime {
 
     private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
     private val random = SecureRandom().asKotlinRandom()
+    /** Keys [subscriptionId]. Replaced on panic, so the next identity never reuses an ID. */
+    @Volatile private var subscriptionIdKey = newSubscriptionIdKey()
     private val lock = Any()
 
     internal val participants = GeohashParticipantStore()
@@ -123,6 +127,7 @@ object NostrBackgroundRuntime {
         activeGeohashLiveToken = null
         conversationGeohash = null
         runCatching { subscriptions.unsubscribeAllOwned() }
+        subscriptionIdKey = newSubscriptionIdKey()
     }
 
     fun ensureConversationDm(geohash: String) {
@@ -133,11 +138,11 @@ object NostrBackgroundRuntime {
                 (selectedLiveToken == null ||
                     LiveLocationPrivacyGate.accepts(selectedLiveToken))
         if (selectedChannelSubscriptionIsUsable) return
-        conversationGeohash?.let { subscriptions.unsubscribe("geo-dm-conversation-$it") }
+        conversationGeohash?.let { subscriptions.unsubscribe(subscriptionId("geo-dm-conversation", it)) }
         conversationGeohash = geohash
         subscribeGeohashDm(
             geohash = geohash,
-            subscriptionId = "geo-dm-conversation-$geohash",
+            subscriptionId = subscriptionId("geo-dm-conversation", geohash),
             liveLocationToken = null
         )
     }
@@ -268,14 +273,18 @@ object NostrBackgroundRuntime {
                 }
 
                 previous?.let {
-                    subscriptions.unsubscribe("geohash-$it")
-                    subscriptions.unsubscribe("geo-dm-$it")
+                    subscriptions.unsubscribe(subscriptionId("geohash", it))
+                    subscriptions.unsubscribe(subscriptionId("geo-dm", it))
                 }
                 activeGeohash = next
                 activeGeohashLiveToken = nextToken
-                if (conversationGeohash == next) {
-                    subscriptions.unsubscribe("geo-dm-conversation-$next")
+                if (next != null && conversationGeohash == next) {
+                    subscriptions.unsubscribe(subscriptionId("geo-dm-conversation", next))
                     conversationGeohash = null
+                }
+                if (next == null) {
+                    // Keeps the default relays and any relay that an open conversation still uses.
+                    NostrRelayManager.getInstance(application).releaseRelays(NostrRelayManager.geohashDmRelays())
                 }
                 next?.let { geohash ->
                     val isLiveDerived =
@@ -288,6 +297,20 @@ object NostrBackgroundRuntime {
         }
     }
 
+    /**
+     * Relays see subscription IDs, and a geohash in one would tie the location persona behind it to
+     * a place. The same geohash keeps its ID until the key changes, so it can be closed by name.
+     */
+    private fun subscriptionId(kind: String, geohash: String): String {
+        val digest = MessageDigest.getInstance("SHA-256").run {
+            update(subscriptionIdKey)
+            digest("$kind:$geohash".toByteArray())
+        }
+        return "$kind-${digest.toHexString(maxBytes = 16)}"
+    }
+
+    private fun newSubscriptionIdKey() = ByteArray(32).also(SecureRandom()::nextBytes)
+
     private fun subscribeSelectedGeohash(
         geohash: String,
         liveLocationToken: Long?
@@ -296,7 +319,7 @@ object NostrBackgroundRuntime {
             geohash = geohash,
             sinceMs = System.currentTimeMillis() - 3_600_000L,
             limit = 200,
-            id = "geohash-$geohash",
+            id = subscriptionId("geohash", geohash),
             handler = { event ->
                 eventProcessor.onGeohashMessage(event, geohash)
                 geohashEventListeners.forEach { listener ->
@@ -305,7 +328,7 @@ object NostrBackgroundRuntime {
             },
             liveLocationToken = liveLocationToken
         )
-        subscribeGeohashDm(geohash, "geo-dm-$geohash", liveLocationToken)
+        subscribeGeohashDm(geohash, subscriptionId("geo-dm", geohash), liveLocationToken)
     }
 
     private fun subscribeGeohashDm(
@@ -314,7 +337,10 @@ object NostrBackgroundRuntime {
         liveLocationToken: Long?
     ) {
         scope.launch {
-            val subscribe = {
+            val subscribe = subscribe@{
+                // The channel may have changed while this waited to run.
+                if (geohash != activeGeohash && geohash != conversationGeohash) return@subscribe
+                NostrRelayManager.getInstance(application).connectToRelays(NostrRelayManager.geohashDmRelays())
                 val identity = NostrIdentityBridge.deriveIdentity(geohash, application)
                 subscriptions.subscribeGiftWraps(
                     pubkey = identity.publicKeyHex,
@@ -323,7 +349,8 @@ object NostrBackgroundRuntime {
                     handler = { event ->
                         eventProcessor.onGeohashDm(event, geohash, identity)
                     },
-                    liveLocationToken = liveLocationToken
+                    liveLocationToken = liveLocationToken,
+                    relayUrls = NostrRelayManager.geohashDmRelays()
                 )
                 GeohashAliasRegistry.put(
                     "nostr_${identity.publicKeyHex.take(16)}",

@@ -65,6 +65,7 @@ class NostrTransport internal constructor(
         NostrRelayManager.registerPendingGiftWrap(event.id)
         NostrRelayManager.getInstance(context).sendEvent(
             event,
+            relayUrls = NostrRelayManager.geohashDmRelays(),
             ttlMs = com.bitchat.android.util.AppConstants.Router.OUTBOX_MESSAGE_TTL_MS
         )
     },
@@ -92,6 +93,15 @@ class NostrTransport internal constructor(
                 INSTANCE ?: NostrTransport(context.applicationContext).also { INSTANCE = it }
             }
         }
+
+        /** Whether receipts, which leave without the user acting, may reach relays this person chose. */
+        private fun mayReceiptsUseInboxRelays(context: Context, recipientHex: String): Boolean = runCatching {
+            com.bitchat.android.favorites.FavoritesPersistenceService.shared.getAllRelationships().any {
+                it.peerNostrPublicKey?.let(ContactIdentityResolver::nostrPubkeyHex) == recipientHex &&
+                    (it.isFavorite || ContactDirectory.identityManagerProvider(context)
+                        .isVerifiedFingerprint(ContactIdentityResolver.fingerprintHex(it.peerNoisePublicKey)))
+            }
+        }.getOrDefault(false)
     }
 
     private data class QueuedRead(
@@ -307,7 +317,7 @@ class NostrTransport internal constructor(
                     preferredFormat = format
                 )
                 if (panicGeneration.get() != generation) return@launch
-                dispatchAccountEvents(giftWraps, recipientHex, lookupRelays = format == NostrProtocol.EnvelopeFormat.NIP44_V2)
+                dispatchAccountReceiptEvents(giftWraps, recipientHex, format)
                 scheduleNextReadAck(generation)
             } catch (e: CancellationException) {
                 throw e
@@ -414,7 +424,7 @@ class NostrTransport internal constructor(
                     senderIdentity = senderIdentity,
                     preferredFormat = format
                 )
-                dispatchAccountEvents(giftWraps, recipientHex, lookupRelays = format == NostrProtocol.EnvelopeFormat.NIP44_V2)
+                dispatchAccountReceiptEvents(giftWraps, recipientHex, format)
             } catch (e: Exception) {
                 Log.e(TAG, "Failed to send delivery ack via Nostr: ${e.message}")
             }
@@ -448,7 +458,7 @@ class NostrTransport internal constructor(
                     senderIdentity = fromIdentity,
                     preferredFormat = format
                 )
-                dispatchAccountEvents(giftWraps, recipientHex, lookupRelays = format == NostrProtocol.EnvelopeFormat.NIP44_V2)
+                dispatchAccountReceiptEvents(giftWraps, recipientHex, format)
             } catch (e: Exception) {
                 Log.e(TAG, "Failed to send account delivery ack: ${e.message}")
             }
@@ -482,7 +492,7 @@ class NostrTransport internal constructor(
                     senderIdentity = fromIdentity,
                     preferredFormat = format
                 )
-                dispatchAccountEvents(giftWraps, recipientHex, lookupRelays = format == NostrProtocol.EnvelopeFormat.NIP44_V2)
+                dispatchAccountReceiptEvents(giftWraps, recipientHex, format)
             } catch (e: Exception) {
                 Log.e(TAG, "Failed to send account read receipt: ${e.message}")
             }
@@ -651,6 +661,18 @@ class NostrTransport internal constructor(
         dispatchAccountEvents(listOf(outgoing.toRecipient), recipientHex, lookupRelays = true)
         // Our own inbox is the default relay set our kind-10050 list advertises.
         accountEventSender(outgoing.selfCopy, emptyList())
+    }
+
+    private fun dispatchAccountReceiptEvents(
+        events: List<NostrEvent>,
+        recipientHex: String,
+        format: NostrProtocol.EnvelopeFormat
+    ) {
+        if (mayReceiptsUseInboxRelays(context, recipientHex)) {
+            dispatchAccountEvents(events, recipientHex, lookupRelays = format == NostrProtocol.EnvelopeFormat.NIP44_V2)
+        } else {
+            events.forEach { accountEventSender(it, emptyList()) }
+        }
     }
 
     private fun dispatchAccountEvents(
