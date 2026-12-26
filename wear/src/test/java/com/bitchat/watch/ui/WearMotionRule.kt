@@ -4,6 +4,7 @@ import android.content.ComponentName
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import android.view.InputDevice
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
@@ -17,6 +18,7 @@ import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.node.RootForTest
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getAllSemanticsNodes
 import androidx.compose.ui.semantics.getOrNull
@@ -104,6 +106,37 @@ class WearMotionRule : ExternalResource() {
         frames(30)
     }
 
+    /** Holds [text] for [holdMs], goes to [moveTo] and leaves the finger there. */
+    fun hold(text: String, holdMs: Long, moveTo: Offset? = null): Offset {
+        val at = checkNotNull(boundsOf(text)) { "$text is not shown" }.center
+        touch(MotionEvent.ACTION_DOWN, at.x, at.y)
+        frames((holdMs / FRAME_MS).toInt())
+        if (moveTo != null) {
+            touch(MotionEvent.ACTION_MOVE, moveTo.x, moveTo.y)
+            frames(4)
+        }
+        return moveTo ?: at
+    }
+
+    fun lift(at: Offset) {
+        touch(MotionEvent.ACTION_UP, at.x, at.y)
+        frames(30)
+    }
+
+    /** The system takes the touch away, as for a palm on the display. */
+    fun loseTouch(at: Offset) {
+        touch(MotionEvent.ACTION_CANCEL, at.x, at.y)
+        frames(30)
+    }
+
+    /** Another finger taps at [other] while the first stays at [held]. */
+    fun tapWithSecondFinger(held: Offset, other: Offset) {
+        touch(MotionEvent.ACTION_POINTER_DOWN or SECOND, listOf(held, other))
+        frames(2)
+        touch(MotionEvent.ACTION_POINTER_UP or SECOND, listOf(held, other))
+        frames(4)
+    }
+
     fun back() {
         controller.get().onBackPressedDispatcher.onBackPressed()
         frames(30)
@@ -139,6 +172,12 @@ class WearMotionRule : ExternalResource() {
         }
         ?.let { Rect(it.positionInRoot, it.size.toSize()) }
 
+    /** What a screen reader stops at: descriptions of what can be clicked, as it sees them. */
+    fun clickable(): List<String> = root.semanticsOwner
+        .getAllSemanticsNodes(mergingEnabled = true)
+        .filter { SemanticsActions.OnClick in it.config }
+        .map { it.config.getOrNull(SemanticsProperties.ContentDescription)?.joinToString().orEmpty() }
+
     /** How often [text] is shown. */
     fun count(text: String): Int = root.semanticsOwner
         .getAllSemanticsNodes(mergingEnabled = false)
@@ -164,7 +203,18 @@ class WearMotionRule : ExternalResource() {
     private fun touch(action: Int, x: Float, y: Float) {
         val now = SystemClock.uptimeMillis()
         if (action == MotionEvent.ACTION_DOWN) downAt = now
-        val event = MotionEvent.obtain(downAt, now, action, x, y, 0)
+        touch(action, listOf(Offset(x, y)))
+    }
+
+    private fun touch(action: Int, at: List<Offset>) {
+        val properties = Array(at.size) { MotionEvent.PointerProperties().apply { id = it } }
+        val coords = Array(at.size) {
+            MotionEvent.PointerCoords().apply { x = at[it].x; y = at[it].y; pressure = 1f; size = 1f }
+        }
+        val event = MotionEvent.obtain(
+            downAt, SystemClock.uptimeMillis(), action, at.size, properties, coords,
+            0, 0, 1f, 1f, 0, 0, InputDevice.SOURCE_TOUCHSCREEN, 0,
+        )
         controller.get().dispatchTouchEvent(event)
         event.recycle()
     }
@@ -177,5 +227,6 @@ class WearMotionRule : ExternalResource() {
 
     private companion object {
         const val FRAME_MS = 16L
+        const val SECOND = 1 shl MotionEvent.ACTION_POINTER_INDEX_SHIFT
     }
 }

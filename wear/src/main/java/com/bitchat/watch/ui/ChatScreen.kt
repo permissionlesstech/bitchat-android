@@ -14,6 +14,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -83,9 +84,7 @@ fun ChatScreen(
                 mesh != null &&
                 com.bitchat.android.features.voice.LiveVoicePreferences.isEnabled(context) &&
                 mesh.getPeerNicknames().isNotEmpty()
-            ) com.bitchat.android.features.voice.LiveVoiceTarget { payload ->
-                mesh.sendVoiceFrame(null, payload)
-            } else null
+            ) TapSafeLiveTarget({ payload -> mesh.sendVoiceFrame(null, payload) }) else null
             com.bitchat.android.features.voice.VoiceRecorder(context, target)
         }
     ) { path -> mesh?.let { sendVoiceNote(it, null, path) } }
@@ -94,6 +93,8 @@ fun ChatScreen(
     // turn them into a page swipe.
     val horizontalGestureActive = voice.isOpen || viewerPath != null
     LaunchedEffect(horizontalGestureActive) { onHorizontalGestureActive(horizontalGestureActive) }
+    // The pager outlives this page and must not stay locked without it.
+    DisposableEffect(Unit) { onDispose { onHorizontalGestureActive(false) } }
 
     ChatScaffold(
         timeline = messages,

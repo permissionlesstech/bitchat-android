@@ -42,6 +42,7 @@ class VoiceRecordFlowTest {
     private val sent = mutableListOf<String>()
     private var micWorks = true
     private var isMicOpen = false
+    private var caughtEnough = true
     private var starts = 0
     private var keyboardOpened = 0
 
@@ -53,7 +54,7 @@ class VoiceRecordFlowTest {
         }
         on { stop(any()) } doAnswer {
             isMicOpen = false
-            note.takeUnless { _ -> it.getArgument(0) }
+            note.takeUnless { _ -> it.getArgument(0) || !caughtEnough }
         }
     }
 
@@ -191,7 +192,79 @@ class VoiceRecordFlowTest {
         assertEquals(label, ui.boundsOf("Tap to send")!!.top, 0.5f)
     }
 
+    @Test
+    fun `sliding up while holding cancels, also when the limit comes first`() {
+        ui.hold(MIC, 800, CENTER_TOP)
+        assertNotNull(ui.boundsOf("Lift to cancel"))
+        ui.lift(CENTER_TOP)
+        assertFalse(voice.isOpen)
+
+        ui.hold(MIC, 800, CENTER_TOP)
+        ui.frames((MAX_VOICE_NOTE_MS / 16).toInt())
+        assertFalse(voice.isOpen)
+        assertFalse(isMicOpen)
+        assertTrue(sent.isEmpty())
+    }
+
+    @Test
+    fun `a touch the system takes away sends nothing`() {
+        ui.loseTouch(ui.hold(MIC, 800))
+        assertFalse(voice.isOpen)
+        assertFalse(isMicOpen)
+        assertTrue(sent.isEmpty())
+    }
+
+    @Test
+    fun `a second finger does not end the hold`() {
+        val held = ui.hold(MIC, 800)
+        ui.tapWithSecondFinger(held, CENTER_TOP)
+        assertTrue(isMicOpen)
+        ui.lift(held)
+        assertEquals(1, sent.size)
+    }
+
+    @Test
+    fun `a recorder that caught too little waits for another start`() {
+        ui.press(MIC)
+        ui.press(START)
+        ui.frames(20)
+        caughtEnough = false
+        ui.press(SEND)
+        assertWaits()
+    }
+
+    @Test
+    fun `a screen reader meets named buttons, and only those on top`() {
+        assertEquals(setOf("Type message", MIC), ui.clickable().toSet())
+        ui.press(MIC)
+        assertEquals(setOf(START, "Cancel"), ui.clickable().toSet())
+        ui.press("Cancel")
+        assertEquals(setOf("Type message", MIC), ui.clickable().toSet())
+    }
+
+    @Test
+    fun `others hear nothing of a tap, and all of a longer recording`() {
+        var now = 0L
+        val heard = mutableListOf<Int>()
+        fun target() = TapSafeLiveTarget({ heard += it[0].toInt() }, { now })
+        val tap = target()
+        tap.send(byteArrayOf(1))
+        now = 120
+        tap.send(byteArrayOf(2))
+        assertTrue(heard.isEmpty())
+
+        val spoken = target()
+        spoken.send(byteArrayOf(3))
+        now += TapSafeLiveTarget.HOLD_BACK_MS
+        spoken.send(byteArrayOf(4))
+        spoken.send(byteArrayOf(5))
+        assertEquals(listOf(3, 4, 5), heard)
+    }
+
     private companion object {
+        /** On the big button, in pixels. */
+        val CENTER_TOP = Offset(192f, 130f)
+
         const val MIC = "Record voice message"
         const val START = "Start recording"
         const val SEND = "Send"

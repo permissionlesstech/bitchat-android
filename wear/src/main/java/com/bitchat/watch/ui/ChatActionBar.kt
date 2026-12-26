@@ -56,8 +56,11 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
@@ -141,7 +144,7 @@ fun ChatActionBar(
                 .pressScale(micPressed)
                 .clip(CircleShape)
                 .background(micContainer)
-                .semantics {
+                .semantics(mergeDescendants = true) {
                     role = Role.Button
                     // Screen readers cannot hold.
                     onClick {
@@ -342,7 +345,8 @@ private fun VoiceRecordPane(
     val discColor by animateColorAsState(
         targetValue = when {
             hoveringCancel -> palette.sunken
-            isReady -> palette.card
+            // Also while hidden, so that opening it does not flash red.
+            isReady || phase == VoiceRecordPhase.CLOSED -> palette.card
             else -> palette.accentRed
         },
         animationSpec = tween(BitchatMotion.QUICK_MS),
@@ -361,7 +365,7 @@ private fun VoiceRecordPane(
     // to amber over the last seconds so the cap never arrives as a surprise.
     // Amplitude polls land every ~80 ms; easing between them keeps the sweep continuous.
     val budget by animateFloatAsState(
-        targetValue = (voice.elapsedMs / MAX_VOICE_NOTE_MS.toFloat()).coerceIn(0f, 1f),
+        targetValue = if (phase == VoiceRecordPhase.CLOSED) 0f else (voice.elapsedMs / MAX_VOICE_NOTE_MS.toFloat()).coerceIn(0f, 1f),
         animationSpec = tween(AMPLITUDE_POLL_EASE_MS, easing = LinearEasing),
         label = "voiceBudget",
     )
@@ -544,7 +548,16 @@ private fun VoiceRecordPane(
                     isTapped -> "Tap to send" to colors.onSurface
                     else -> "Lift to send" to colors.onSurfaceVariant
                 }
-                WearSwap(action, Modifier.fillMaxWidth()) { (text, color) ->
+                WearSwap(
+                    action,
+                    Modifier
+                        .fillMaxWidth()
+                        // One text that changes is read out; two that fade are not.
+                        .clearAndSetSemantics {
+                            contentDescription = action.first
+                            liveRegion = LiveRegionMode.Polite
+                        },
+                ) { (text, color) ->
                     Text(
                         text = text,
                         style = ChatVisualTokens.SystemActionStyle.copy(fontSize = 13.sp),

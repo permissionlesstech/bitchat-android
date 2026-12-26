@@ -34,14 +34,16 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerId
 import androidx.compose.ui.input.pointer.changedToDown
-import androidx.compose.ui.input.pointer.changedToUp
+import androidx.compose.ui.input.pointer.changedToUpIgnoreConsumed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalViewConfiguration
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -51,6 +53,7 @@ import androidx.wear.compose.foundation.lazy.TransformingLazyColumn
 import androidx.wear.compose.foundation.lazy.TransformingLazyColumnState
 import androidx.wear.compose.foundation.lazy.itemsIndexed
 import androidx.wear.compose.foundation.lazy.rememberTransformingLazyColumnState
+import androidx.wear.compose.foundation.rotary.RotaryScrollableDefaults
 import androidx.wear.compose.material3.ScreenScaffold
 import androidx.wear.compose.material3.Text
 import androidx.wear.compose.material3.lazy.rememberTransformationSpec
@@ -396,6 +399,9 @@ private fun ChatBody(
         }
     }
 
+    // Under the open recording view the chat is out of reach for screen readers as well.
+    val covered = if (voice.isOpen) Modifier.clearAndSetSemantics { } else Modifier
+
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -406,40 +412,50 @@ private fun ChatBody(
             // button alone must not own the release.
             .pointerInput(voice) {
                 awaitPointerEventScope {
+                    var finger: PointerId? = null
                     var downAt = Offset.Zero
                     var hasMoved = false
                     while (true) {
                         val event = awaitPointerEvent(PointerEventPass.Initial)
-                        val change = event.changes.firstOrNull() ?: continue
-                        if (change.changedToDown()) {
-                            downAt = change.position
-                            hasMoved = false
-                        } else if ((change.position - downAt).getDistance() > touchSlop) {
-                            hasMoved = true
-                        }
                         if (!voice.isHolding) {
                             fingerActive = false
+                            // The finger that lands now may be the one that starts a recording.
+                            event.changes.firstOrNull { it.changedToDown() }?.let {
+                                finger = it.id
+                                downAt = it.position
+                                hasMoved = false
+                            }
                             continue
                         }
+                        // Only the finger that holds counts, not a palm on the edge.
+                        val change = event.changes.firstOrNull { it.id == finger } ?: continue
+                        if ((change.position - downAt).getDistance() > touchSlop) hasMoved = true
                         fingerPos = change.position
                         fingerActive = true
-                        if (event.changes.any { it.changedToUp() }) {
-                            val cancel = cancelBounds
-                                ?.inflate(CANCEL_HOVER_SLANT_PX)
-                                ?.contains(change.position) == true
+                        val cancel = cancelBounds
+                            ?.inflate(CANCEL_HOVER_SLANT_PX)
+                            ?.contains(change.position) == true
+                        voice.cancelArmed = cancel
+                        if (change.changedToUpIgnoreConsumed()) {
                             fingerActive = false
+                            // Nothing below has seen the event yet: a lift that is already
+                            // consumed means that the system took the touch away.
+                            if (cancel || change.isConsumed) voice.cancel()
                             // A flick through the list that began on the microphone is no tap.
-                            if (cancel) voice.cancel() else voice.release(isTap = !hasMoved)
+                            else voice.release(isTap = !hasMoved)
                         }
                     }
                 }
             }
     ) {
         // The chat header owns the top of the display, so the app-wide TimeText stays hidden.
-        ScreenScaffold(scrollState = columnState, timeText = {}) { scaffoldPadding ->
+        ScreenScaffold(scrollState = columnState, modifier = covered, timeText = {}) { scaffoldPadding ->
             val layoutDirection = LocalLayoutDirection.current
             TransformingLazyColumn(
                 state = columnState,
+                // The crown does not turn what is covered.
+                rotaryScrollableBehavior =
+                    if (voice.isOpen) null else RotaryScrollableDefaults.behavior(columnState),
                 // Keep the list full-screen and geometrically unclipped. Wear's transformation
                 // spec curves rows along the round display; a soft destination-alpha mask then
                 // makes them fully transparent at the physical edges instead of cutting glyphs.
@@ -541,7 +557,7 @@ private fun ChatBody(
         // The header stays put and shrinks to its dense form instead of disappearing;
         // as an overlay its size animation never touches the list's scroll geometry.
         Box(
-            modifier = Modifier
+            modifier = covered
                 .align(Alignment.TopCenter)
                 .fillMaxWidth(),
             contentAlignment = Alignment.TopCenter
@@ -551,7 +567,7 @@ private fun ChatBody(
 
         AnimatedVisibility(
             visible = controlsVisible,
-            modifier = Modifier.align(Alignment.BottomCenter),
+            modifier = covered.align(Alignment.BottomCenter),
             enter = slideInVertically(
                 initialOffsetY = { it },
                 animationSpec = tween(BitchatMotion.STANDARD_MS)
