@@ -1115,6 +1115,8 @@
     <string name="cmd_unknown">פקודה לא מוכרת: %1$s. הקלדת / מציגה את כל הפקודות</string>
     <string name="channel_join_protected">לא ניתן להצטרף אל %1$s: ערוצים עם סיסמה עדיין לא פועלים</string>
     <string name="channel_send_protected">לא נשלח: עדיין אי אפשר לכתוב בערוצים עם סיסמה</string>
+    <string name="composer_channel_protected">עדיין אי אפשר לכתוב בערוצים עם סיסמה</string>
+    <string name="composer_reach_waiting">יישלח כשיהיה אפשר להשיג אותם</string>
     <string name="geohash_not_sent_location">לא נשלח: המיקום שלך כבר לא זמין. כדי לכתוב שם, צריך להפעיל את המיקום או לעבור לשם בטלפורט</string>
     <string name="chat_blocked_person">חסמת את %1$s. כדי לכתוב צריך לבטל את החסימה</string>
     <string name="cmd_blocked">%1$s בחסימה מעכשיו</string>

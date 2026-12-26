@@ -36,7 +36,6 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.wear.compose.material3.Icon
@@ -110,15 +109,27 @@ fun TextInputScreen(
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Text(
-            text = recipient?.let { "To $it" } ?: "To Nearby",
-            style = ChatVisualTokens.SystemActionStyle,
-            color = palette.inkFaint,
-            textAlign = TextAlign.Center,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp)
-        )
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            // The phone's marks for the same two kinds of message: private, or everyone nearby.
+            Icon(
+                imageVector = if (recipient != null) PaperIcons.Lock else PaperIcons.RadioTower,
+                contentDescription = null,
+                tint = palette.inkFaint,
+                modifier = Modifier.size(12.dp)
+            )
+            Text(
+                text = recipient?.let { "To $it" } ?: "To Nearby",
+                style = ChatVisualTokens.SystemActionStyle,
+                color = palette.inkFaint,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false)
+            )
+        }
         CompositionLocalProvider(LocalTextSelectionColors provides HiddenHandleSelectionColors) {
             BasicTextField(
                 value = text,

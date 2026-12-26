@@ -1104,6 +1104,8 @@
     <string name="cmd_unknown">انجان کمانڈ: %1$s۔ ساریاں کمانڈاں ویکھن لئی / لکھو</string>
     <string name="channel_join_protected">%1$s وچ نئیں رل سکے: پاس ورڈ والے چینل اجے کم نئیں کردے</string>
     <string name="channel_send_protected">نئیں گھلیا: پاس ورڈ والے چینلاں وچ اجے لکھیا نئیں جا سکدا</string>
+    <string name="composer_channel_protected">پاس ورڈ والے چینلاں وچ اجے لکھیا نئیں جا سکدا</string>
+    <string name="composer_reach_waiting">پہنچ وچ آن تے گھلیا جاوے گا</string>
     <string name="geohash_not_sent_location">نئیں گھلیا: تہاڈا مقام ہن دستیاب نئیں۔ اوتھے لکھن لئی مقام چالو کرو یا اوس تھاں تے ٹیلی پورٹ کرو</string>
     <string name="chat_blocked_person">تسیں %1$s نوں بلاک کیتا اے۔ لکھن لئی بلاک ہٹاؤ</string>
     <string name="cmd_blocked">%1$s نوں بلاک کر دتا</string>

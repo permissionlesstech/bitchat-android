@@ -1093,6 +1093,8 @@
     <string name="cmd_unknown">不明なコマンド: %1$s。/ を入力するとすべてのコマンドが表示されます</string>
     <string name="channel_join_protected">%1$s に参加できませんでした: パスワード付きチャンネルはまだ使えません</string>
     <string name="channel_send_protected">未送信: パスワード付きチャンネルにはまだ書き込めません</string>
+    <string name="composer_channel_protected">パスワード付きチャンネルにはまだ書き込めません</string>
+    <string name="composer_reach_waiting">相手に届くようになったら送信します</string>
     <string name="geohash_not_sent_location">未送信: 現在地を利用できなくなりました。そこに書き込むには、位置情報をオンにするか、その場所にテレポートしてください</string>
     <string name="chat_blocked_person">%1$s をブロックしています。メッセージを送るにはブロックを解除してください</string>
     <string name="cmd_blocked">%1$s をブロックしました</string>

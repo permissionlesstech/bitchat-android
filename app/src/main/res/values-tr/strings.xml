@@ -1104,6 +1104,8 @@
     <string name="cmd_unknown">bilinmeyen komut: %1$s. tüm komutlar için / yaz</string>
     <string name="channel_join_protected">%1$s kanalına katılınamadı: şifreli kanallar henüz çalışmıyor</string>
     <string name="channel_send_protected">gönderilmedi: şifreli kanallara henüz yazılamıyor</string>
+    <string name="composer_channel_protected">Şifreli kanallara henüz yazılamıyor</string>
+    <string name="composer_reach_waiting">Kişi erişilebilir olunca gönderilir</string>
     <string name="geohash_not_sent_location">gönderilmedi: konumunuz artık kullanılamıyor. orada yazmak için konumu açın veya o yere ışınlanın</string>
     <string name="chat_blocked_person">%1$s kişisini engelledin. yazmak için engeli kaldır</string>
     <string name="cmd_blocked">%1$s engellendi</string>

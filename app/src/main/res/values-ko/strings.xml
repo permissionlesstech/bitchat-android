@@ -1093,6 +1093,8 @@
     <string name="cmd_unknown">알 수 없는 명령어: %1$s. /를 입력하면 모든 명령어가 나옵니다</string>
     <string name="channel_join_protected">%1$s에 참여할 수 없습니다: 비밀번호가 있는 채널은 아직 지원되지 않습니다</string>
     <string name="channel_send_protected">보내지 못함: 비밀번호가 있는 채널에는 아직 쓸 수 없습니다</string>
+    <string name="composer_channel_protected">비밀번호가 있는 채널에는 아직 쓸 수 없습니다</string>
+    <string name="composer_reach_waiting">상대에게 닿을 수 있게 되면 전송됩니다</string>
     <string name="geohash_not_sent_location">보내지 못함: 내 위치를 더 이상 사용할 수 없습니다. 그곳에 쓰려면 위치를 켜거나 그 장소로 텔레포트하세요</string>
     <string name="chat_blocked_person">%1$s님을 차단했습니다. 메시지를 보내려면 차단을 해제하세요</string>
     <string name="cmd_blocked">%1$s님을 차단했습니다</string>

@@ -1104,6 +1104,8 @@
     <string name="cmd_unknown">unbekannter Befehl: %1$s. Tippe /, um alle Befehle zu sehen</string>
     <string name="channel_join_protected">%1$s konnte nicht geöffnet werden: Kanäle mit Passwort funktionieren noch nicht</string>
     <string name="channel_send_protected">nicht gesendet: In Kanälen mit Passwort kannst du noch nicht schreiben</string>
+    <string name="composer_channel_protected">In Kanälen mit Passwort kannst du noch nicht schreiben</string>
+    <string name="composer_reach_waiting">Wird gesendet, sobald die Person erreichbar ist</string>
     <string name="geohash_not_sent_location">nicht gesendet: Dein Standort ist nicht mehr verfügbar. Schalte den Standort ein oder teleportiere dich dorthin, um dort zu schreiben</string>
     <string name="chat_blocked_person">du hast %1$s blockiert. Hebe die Blockierung auf, um zu schreiben</string>
     <string name="cmd_blocked">%1$s blockiert</string>

@@ -2,8 +2,6 @@ package com.bitchat.android.ui
 
 import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.combinedClickable
-import com.bitchat.android.core.ui.component.paper.PaperDropdownMenu
-import com.bitchat.android.core.ui.component.paper.PaperMenuAction
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextDirection
@@ -241,7 +239,7 @@ private val ComposerShape = RoundedCornerShape(ComposerMinHeight / 2)
 private val ComposerButtonSize = 48.dp
 
 /** Between a button's tap target and the pill's edge. */
-private val ComposerButtonInset = 2.dp
+internal val ComposerButtonInset = 2.dp
 
 /** Diameter of the visible disc inside that tap target. */
 private val ComposerButtonDisc = 36.dp
@@ -309,6 +307,8 @@ internal fun ComposerActionSurface(
     isPressed: Boolean = false,
     /** Fill for the active state. Defaults to ink. */
     activeColor: Color = Color.Unspecified,
+    /** Fill at rest. None by default. */
+    restingColor: Color = Color.Unspecified,
     contentDescription: String? = null,
     content: @Composable (tint: Color) -> Unit
 ) {
@@ -316,13 +316,18 @@ internal fun ComposerActionSurface(
     val accent = if (activeColor == Color.Unspecified) palette.action else activeColor
 
     val container by animatePaperColorAsState(
-        targetValue = if (isActive) accent else accent.copy(alpha = 0f),
+        targetValue = when {
+            isActive -> accent
+            restingColor != Color.Unspecified -> restingColor
+            else -> accent.copy(alpha = 0f)
+        },
         animationSpec = tween(BitchatMotion.STANDARD_MS, easing = FastOutSlowInEasing),
         label = "composerButtonContainer"
     )
     val activeTint = when (activeColor) {
         palette.accentRed -> palette.onAccentRed
         palette.accentOrange -> palette.onAccentOrange
+        palette.accentPurple -> palette.onAccentPurple
         else -> palette.onAction
     }
     val tint by animatePaperColorAsState(
@@ -359,7 +364,7 @@ internal fun ComposerActionSurface(
 }
 
 @Composable
-fun MessageInput(
+internal fun MessageInput(
     value: TextFieldValue,
     onValueChange: (TextFieldValue) -> Unit,
     /** Each new non-null value focuses the field and raises the keyboard, as when a reply starts. */
@@ -387,9 +392,10 @@ fun MessageInput(
     recorderFactory: ((String?, String?) -> VoiceRecorder)? = null,
     activePublicTalker: String? = null,
     videoActions: com.bitchat.android.ui.media.VideoComposerActions? = null,
-    showBridgeScopeToggle: Boolean = false,
-    bridgeNearbyOnly: Boolean = false,
-    onBridgeNearbyOnlyChange: (Boolean) -> Unit = {},
+    /** Who gets what is typed here, for the button at the start of the field. */
+    reach: ComposerReach? = null,
+    /** Offers the choice between the bridge and nearby only; null where there is none. */
+    onNearbyOnlyChange: ((Boolean) -> Unit)? = null,
     /** Opens the walkie-talkie when the microphone is tapped; null where there is none. */
     onOpenWalkieTalkie: (() -> Unit)? = null,
     /** The person in this private chat is talking live, which lights up the microphone. */
@@ -504,14 +510,14 @@ fun MessageInput(
         ) {
             // Slides away while recording rather than vanishing, so the field and its waveform
             // do not jump sideways under the user's thumb.
-            val showBridgeToggle = showBridgeScopeToggle && !isRecording
+            val showReach = reach != null && !isRecording
             val fieldStartPadding by animateDpAsState(
-                targetValue = if (showBridgeToggle) 6.dp else 18.dp,
+                targetValue = if (showReach) 6.dp else 18.dp,
                 animationSpec = tween(BitchatMotion.STANDARD_MS, easing = FastOutSlowInEasing),
                 label = "composerFieldStart",
             )
             AnimatedVisibility(
-                visible = showBridgeToggle,
+                visible = showReach,
                 enter = fadeIn(tween(BitchatMotion.STANDARD_MS)) + expandHorizontally(
                     tween(BitchatMotion.STANDARD_MS, easing = FastOutSlowInEasing),
                     expandFrom = Alignment.Start,
@@ -521,11 +527,13 @@ fun MessageInput(
                     shrinkTowards = Alignment.Start,
                 ),
             ) {
-                BridgeScopeButton(
-                    nearbyOnly = bridgeNearbyOnly,
-                    onNearbyOnlyChange = onBridgeNearbyOnlyChange,
-                    modifier = Modifier.padding(start = ComposerButtonInset, bottom = ComposerButtonInset)
-                )
+                reach?.let {
+                    ComposerReachButton(
+                        reach = it,
+                        onNearbyOnlyChange = onNearbyOnlyChange,
+                        modifier = Modifier.padding(start = ComposerButtonInset, bottom = ComposerButtonInset)
+                    )
+                }
             }
             Box(
                 modifier = Modifier
@@ -1066,67 +1074,6 @@ private fun SendButton(
             contentDescription = stringResource(id = R.string.send_message),
             modifier = Modifier.size(ComposerIconSize),
             tint = tint
-        )
-    }
-}
-
-/**
- * How far a message in `#mesh` travels while the mesh bridge is on: the bridge's glyph while it also
- * goes over the internet, a radio tower while it stays in radio range. An icon alone cannot explain
- * that, so a tap names both choices instead of switching at once.
- */
-@Composable
-internal fun BridgeScopeButton(
-    nearbyOnly: Boolean,
-    onNearbyOnlyChange: (Boolean) -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val palette = LocalPaperPalette.current
-    val interactionSource = remember { MutableInteractionSource() }
-    val isPressed by interactionSource.collectIsPressedAsState()
-    var isMenuOpen by remember { mutableStateOf(false) }
-    Box(modifier) {
-        ComposerActionSurface(
-            isActive = !nearbyOnly,
-            isPressed = isPressed,
-            activeColor = palette.accentPurple,
-            contentDescription = stringResource(
-                if (nearbyOnly) R.string.cd_bridge_scope_nearby_only else R.string.cd_bridge_scope_bridged
-            ),
-            modifier = Modifier.clickable(
-                interactionSource = interactionSource,
-                // The disc dips under the finger, like every other button in the composer.
-                indication = null,
-                role = Role.Button
-            ) { isMenuOpen = true }
-        ) { tint ->
-            PaperSwap(nearbyOnly) { shown ->
-                Icon(
-                    imageVector = if (shown) PaperIcons.RadioTower else PaperIcons.Mesh,
-                    contentDescription = null,
-                    tint = tint,
-                    modifier = Modifier.size(ComposerIconSize)
-                )
-            }
-        }
-        PaperDropdownMenu(
-            expanded = isMenuOpen,
-            onDismissRequest = { isMenuOpen = false },
-            actions = listOf(
-                PaperMenuAction(
-                    title = stringResource(R.string.about_mesh_bridge_title),
-                    description = stringResource(R.string.bridge_scope_bridged_hint),
-                    icon = PaperIcons.Mesh,
-                    isSelected = !nearbyOnly,
-                    onClick = { onNearbyOnlyChange(false) }
-                ),
-                PaperMenuAction(
-                    title = stringResource(R.string.bridge_scope_nearby_only),
-                    icon = PaperIcons.RadioTower,
-                    isSelected = nearbyOnly,
-                    onClick = { onNearbyOnlyChange(true) }
-                )
-            )
         )
     }
 }

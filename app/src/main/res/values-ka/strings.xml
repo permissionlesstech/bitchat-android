@@ -1104,6 +1104,8 @@
     <string name="cmd_unknown">უცნობი ბრძანება: %1$s. ყველა ბრძანების სანახავად აკრიფეთ /</string>
     <string name="channel_join_protected">%1$s: შეერთება ვერ მოხერხდა, პაროლიანი არხები ჯერ არ მუშაობს</string>
     <string name="channel_send_protected">არ გაიგზავნა: პაროლიან არხებში წერა ჯერ არ შეიძლება</string>
+    <string name="composer_channel_protected">პაროლიან არხებში წერა ჯერ არ შეიძლება</string>
+    <string name="composer_reach_waiting">გაიგზავნება, როცა ხელმისაწვდომი იქნება</string>
     <string name="geohash_not_sent_location">არ გაიგზავნა: თქვენი მდებარეობა აღარ არის ხელმისაწვდომი. იქ დასაწერად ჩართეთ მდებარეობა ან გადადით იმ ადგილას ტელეპორტით</string>
     <string name="chat_blocked_person">თქვენ დაბლოკეთ %1$s. მისაწერად მოხსენით ბლოკი</string>
     <string name="cmd_blocked">დაბლოკილია: %1$s</string>
