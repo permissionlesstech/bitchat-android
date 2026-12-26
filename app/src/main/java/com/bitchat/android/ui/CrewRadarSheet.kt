@@ -142,6 +142,7 @@ import com.bitchat.android.core.ui.component.sheet.BitchatSheetTopBar
 import com.bitchat.android.geohash.LocationChannelManager
 import com.bitchat.android.groups.BitchatGroup
 import com.bitchat.android.groups.CrewCardinal
+import com.bitchat.android.groups.CrewCheckInOutcome
 import com.bitchat.android.groups.CrewCheckInStatus
 import com.bitchat.android.groups.CrewGeo
 import com.bitchat.android.groups.CrewLocationBeacon

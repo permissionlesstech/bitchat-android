@@ -56,6 +56,16 @@ class WearNotificationPolicyTest {
     }
 
     @Test
+    fun `a call for help breaks through the open chat but not the radar`() {
+        fun notifies(isUrgent: Boolean, chat: Boolean = false, radar: Boolean = false) =
+            WearNotificationPolicy.shouldNotifyCrewCheckIn(isUrgent, chat, radar)
+        assertTrue(notifies(isUrgent = false))
+        assertFalse(notifies(isUrgent = false, chat = true))
+        assertTrue(notifies(isUrgent = true, chat = true))
+        assertFalse(notifies(isUrgent = true, radar = true))
+    }
+
+    @Test
     fun `peer count is distinct`() {
         assertEquals(2, WearNotificationPolicy.activePeerCount(listOf("peer-a", "peer-a", "peer-b")))
     }

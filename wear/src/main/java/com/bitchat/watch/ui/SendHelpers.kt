@@ -7,6 +7,7 @@ import com.bitchat.android.model.MessageAuthor
 import com.bitchat.android.model.DeliveryStatus
 import com.bitchat.android.features.voice.LiveVoiceManager
 import com.bitchat.android.services.AppStateStore
+import com.bitchat.watch.groups.WearGroupRuntime
 import com.bitchat.watch.mesh.WearMeshService
 import java.io.File
 import java.util.Date
@@ -136,5 +137,39 @@ internal fun sendVoiceNote(mesh: WearMeshService, peerID: String?, path: String)
                 DeliveryStatus.Failed("transfer could not be sent")
             )
         }
+    )
+}
+
+/**
+ * Puts a voice message that the group heard live into its chat. Without internet the watch cannot
+ * send a voice note to a group, so one that nobody was there to hear is reported and dropped.
+ */
+internal fun sendGroupVoice(
+    mesh: WearMeshService,
+    runtime: WearGroupRuntime,
+    conversationID: String,
+    path: String,
+    isHeard: Boolean
+) {
+    val file = File(path)
+    if (!isHeard) {
+        file.delete()
+        runtime.reportVoiceNotHeard(conversationID)
+        return
+    }
+    if (!file.isFile || !runtime.isMember(conversationID)) return
+    AppStateStore.addPrivateMessage(
+        conversationID,
+        BitchatMessage(
+            id = java.util.UUID.randomUUID().toString().uppercase(),
+            sender = mesh.nickname,
+            content = path,
+            type = BitchatMessageType.Audio,
+            timestamp = Date(),
+            isPrivate = true,
+            senderPeerID = mesh.myPeerID,
+            deliveryStatus = DeliveryStatus.Sent,
+            author = MessageAuthor.Me
+        )
     )
 }

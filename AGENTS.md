@@ -59,8 +59,9 @@ and media. `wear/` is the Wear OS client. Shared modules live under `core/`:
 `:core:domain` (models & message identities), `:core:designsystem` (palette,
 peer colors, typography), `:core:tor` (Arti Tor & OkHttp), and `:core:mesh`
 (shared protocol, Noise/crypto, identity, sync, favorites, spam, BLE mesh core,
-panic sandbox wipe, and conversation persistence). Shared Gradle conventions
-live in `build-logic/`. Module resources live in `src/main/` and JVM tests in
+private groups and Crew Mode, panic sandbox wipe, and conversation
+persistence). Shared Gradle conventions live in
+`build-logic/`. Module resources live in `src/main/` and JVM tests in
 `src/test/`. Specifications are in `docs/`; tooling is in `tools/`.
 
 Both `:app` and `:wear` depend directly on `:core:domain`, `:core:designsystem`,

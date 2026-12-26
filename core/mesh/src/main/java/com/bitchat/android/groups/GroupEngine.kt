@@ -243,8 +243,24 @@ abstract class GroupEngine<E : MeshGroupEnvironment> protected constructor(
         }
     }
 
+    /**
+     * Checks in right away. While we share with the group it carries our latest fix, if it is
+     * recent; it never waits for a new one.
+     */
+    suspend fun checkIn(conversationID: String, status: CrewCheckInStatus): CrewCheckInOutcome {
+        val nowMs = System.currentTimeMillis()
+        // Like a live pin, the one in a check-in never outlives the share.
+        val beacon = crewRadar.sharing.value[conversationID]?.takeIf { it.isActiveAt(nowMs) }?.let { share ->
+            crewLocator.recentFix()?.toBeacon(
+                CrewPinLocator.batteryPercent(context),
+                CrewPinSharer.pinTtlSeconds(share, nowMs)
+            )
+        }
+        return CrewCheckInOutcome(status, sendCrewCheckIn(conversationID, status, beacon))
+    }
+
     /** Sends a check-in. A [location] is dropped unless sharing and location access still hold. */
-    suspend fun sendCrewCheckIn(
+    private suspend fun sendCrewCheckIn(
         conversationID: String,
         status: CrewCheckInStatus,
         location: CrewLocationBeacon?

@@ -5,6 +5,7 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
+import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
@@ -14,6 +15,8 @@ import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import androidx.wear.ongoing.OngoingActivity
 import androidx.wear.ongoing.Status
+import com.bitchat.android.groups.CrewSharingNotificationState
+import com.bitchat.android.groups.hasPreciseLocationPermission
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.MessageReactionCodec
 import com.bitchat.android.services.ReactionNotificationPolicy
@@ -21,6 +24,7 @@ import com.bitchat.android.service.notifications.NotificationTextUtils
 import com.bitchat.android.services.AppStateStore
 import com.bitchat.watch.MainActivity
 import com.bitchat.watch.R
+import com.bitchat.watch.groups.WearGroupRuntime
 import com.bitchat.watch.mesh.WearMeshService
 import com.bitchat.watch.notification.WearNotificationCoordinator
 import com.bitchat.watch.notification.WearNotificationPolicy
@@ -31,6 +35,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -45,6 +50,13 @@ class WearMeshForegroundService : Service() {
     companion object {
         const val CHANNEL_ID = "bitchat_mesh"
         const val NOTIFICATION_ID = 1
+
+        /** Starts the service from the app in front, or lets it take up what has changed. */
+        fun start(context: Context) {
+            runCatching {
+                context.startForegroundService(Intent(context, WearMeshForegroundService::class.java))
+            }
+        }
     }
 
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -62,19 +74,21 @@ class WearMeshForegroundService : Service() {
         startForeground(WearNotificationPolicy.activePeerCount(AppStateStore.peers.value))
         observePeerCount()
         mesh.onPrivateMessage = ::handlePrivateMessage
+        WearGroupRuntime.getInstance(applicationContext).start()
         mesh.startServices()
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        updateForegroundNotification(
-            WearNotificationPolicy.activePeerCount(AppStateStore.peers.value)
-        )
+        // Again each time: only with the location type does sharing go on in the background.
+        startForeground(WearNotificationPolicy.activePeerCount(AppStateStore.peers.value))
         return START_STICKY
     }
 
     override fun onDestroy() {
         peerCountJob?.cancel()
         peerCountJob = null
+        // Without the mesh nobody hears of our location, so it is not read either.
+        WearGroupRuntime.peek()?.stopAllCrewSharing()
         if (::mesh.isInitialized) {
             mesh.onPrivateMessage = null
             mesh.stopServices()
@@ -100,19 +114,35 @@ class WearMeshForegroundService : Service() {
 
     private fun startForeground(activePeers: Int) {
         val notification = buildNotification(activePeers)
-        startForeground(
-            NOTIFICATION_ID,
-            notification,
-            ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE
-        )
+        val connectedDevice = ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE
+        if (CrewSharingNotificationState.snapshot.value.isSharing && hasPreciseLocationPermission(this)) {
+            try {
+                startForeground(
+                    NOTIFICATION_ID,
+                    notification,
+                    connectedDevice or ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION
+                )
+                return
+            } catch (_: SecurityException) {
+                // The app is not in front, so the system refuses the type. The mesh goes on.
+            }
+        }
+        startForeground(NOTIFICATION_ID, notification, connectedDevice)
     }
 
     private fun observePeerCount() {
         peerCountJob = serviceScope.launch {
-            AppStateStore.peers
-                .map(WearNotificationPolicy::activePeerCount)
-                .distinctUntilChanged()
-                .collect(::updateForegroundNotification)
+            var wasSharing = false
+            combine(
+                AppStateStore.peers.map(WearNotificationPolicy::activePeerCount),
+                CrewSharingNotificationState.snapshot,
+                ::Pair
+            ).distinctUntilChanged().collect { (activePeers, sharing) ->
+                // The end of sharing also ends the location type.
+                if (wasSharing && !sharing.isSharing) startForeground(activePeers)
+                else updateForegroundNotification(activePeers)
+                wasSharing = sharing.isSharing
+            }
         }
     }
 
@@ -172,12 +202,16 @@ class WearMeshForegroundService : Service() {
         return notificationBuilder.build()
     }
 
-    private fun meshStatusText(activePeers: Int): String =
-        if (activePeers == 0) {
-            getString(R.string.mesh_notification_no_peers)
-        } else {
-            resources.getQuantityString(R.plurals.mesh_notification_text, activePeers, activePeers)
+    private fun meshStatusText(activePeers: Int): String {
+        val sharing = CrewSharingNotificationState.snapshot.value
+        return when {
+            sharing.isSharing && sharing.groupNames.size == 1 ->
+                getString(R.string.crew_service_sharing_one, sharing.groupNames.single())
+            sharing.isSharing -> getString(R.string.crew_service_sharing_many, sharing.activeCount)
+            activePeers == 0 -> getString(R.string.mesh_notification_no_peers)
+            else -> resources.getQuantityString(R.plurals.mesh_notification_text, activePeers, activePeers)
         }
+    }
 
     private fun canPostNotifications(): Boolean {
         return Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||

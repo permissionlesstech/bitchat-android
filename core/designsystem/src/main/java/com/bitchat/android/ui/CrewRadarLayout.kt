@@ -7,6 +7,7 @@ import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sin
+import kotlin.math.sqrt
 
 /** Something round on the radar that labels keep clear of. */
 class RadarObstacle(val center: Offset, val radius: Float)
@@ -25,20 +26,26 @@ object CrewRadarLayout {
     /**
      * Puts each label, in order, on the side of its marker that covers the least of
      * [obstacles], of labels placed before it and of what lies outside [bounds]. [previous]
-     * wins a tie, so that labels stay put while the radar turns.
+     * wins a tie, so that labels stay put while the radar turns. Labels keep clear of [taken] too,
+     * and on an [isRound] radar they stay within the circle inside [bounds].
      */
     fun placeLabels(
         labels: List<RadarLabel>,
         obstacles: List<RadarObstacle>,
         bounds: Rect,
         gap: Float,
-        previous: List<RadarLabelSlot?> = emptyList()
+        previous: List<RadarLabelSlot?> = emptyList(),
+        taken: List<Rect> = emptyList(),
+        isRound: Boolean = false
     ): List<Pair<RadarLabelSlot, Rect>> {
-        val placed = mutableListOf<Rect>()
+        val placed = taken.toMutableList()
         return labels.mapIndexed { index, label ->
             val order = listOfNotNull(previous.getOrNull(index)) + RadarLabelSlot.entries
             order
-                .map { slot -> slot to labelRect(label, slot, gap, bounds) }
+                .map { slot ->
+                    val rect = labelRect(label, slot, gap, bounds)
+                    slot to if (isRound) intoCircle(rect, bounds.center, bounds.minDimension / 2) else rect
+                }
                 .minBy { (_, rect) -> cost(rect, obstacles, placed, bounds) }
                 .also { placed += it.second }
         }
@@ -65,6 +72,21 @@ object CrewRadarLayout {
         val y = center.y - (cos(radians) * distance).toFloat()
         val left = if (sin(radians) >= 0) x + gap else x - gap - size.width
         return Rect(Offset(left, y - size.height / 2), size)
+    }
+
+    /** [rect] moved, sideways if that will do, until all of it lies in the circle around [center]. */
+    fun intoCircle(rect: Rect, center: Offset, radius: Float): Rect {
+        fun halfChord(distance: Float) = sqrt(max(0f, radius * radius - distance * distance))
+        val halfHeight = halfChord(rect.width / 2)
+        val top = rect.top.coerceIn(
+            center.y - halfHeight, max(center.y - halfHeight, center.y + halfHeight - rect.height)
+        )
+        val farthest = max(center.y - top, top + rect.height - center.y)
+        val halfWidth = halfChord(farthest)
+        val left = rect.left.coerceIn(
+            center.x - halfWidth, max(center.x - halfWidth, center.x + halfWidth - rect.width)
+        )
+        return Rect(Offset(left, top), rect.size)
     }
 
     private fun labelRect(label: RadarLabel, slot: RadarLabelSlot, gap: Float, bounds: Rect): Rect {

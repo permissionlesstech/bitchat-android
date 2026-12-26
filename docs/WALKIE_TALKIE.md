@@ -196,11 +196,15 @@ watch-specific.
 | --- | --- | --- |
 | Public `#mesh` | Swipe left from the chat (the page after the menu pages) | `#mesh` broadcast |
 | 1:1 private chat | Tap the DM header to open the peer's details, then **Walkie-talkie** | Noise-encrypted DM |
+| Private group | Tap the group's name in its chat, then **Walkie-talkie** | Group members on the mesh, live only |
 
 - **Round layout.** A channel line at the top (`#mesh · N` or `@name`, with a dot
   that pulses while a live link is up) sits above a centred pad. The talker's
   name replaces the prompt under the pad while someone is talking. The status lines go
   below it, and the 60 s clock is drawn as an arc along the bezel.
+- **Groups.** The number beside the name is how many members can hear you now. With nobody in range,
+  or with Live talk turned off, a press gives a reject buzz and does not go on air: the watch has no
+  internet to send a voice note to a group with.
 - **Gestures.** The pad consumes the whole hold, so a slide to cancel never
   turns into a page swipe or swipe-to-dismiss. The pager and the dismiss gesture
   are not switched off mid-hold, because doing so restarts the pointer stream

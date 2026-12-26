@@ -44,7 +44,9 @@ data class CrewRadarStyle(
     val ringTextSize: TextUnit = 9.sp,
     val initialSize: TextUnit = 12.sp,
     /** Names are cut to this many characters. */
-    val nameLength: Int = 12
+    val nameLength: Int = 12,
+    /** On a round display, whose edge would cut labels in the corners. */
+    val isRound: Boolean = false
 )
 
 internal fun DrawScope.crewRadarRadius(style: CrewRadarStyle): Float =
@@ -67,7 +69,9 @@ fun RadarCanvas(
     ringLabels: List<String>,
     heading: () -> Float,
     style: CrewRadarStyle,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    /** Where something else stands over the radar, for names to keep clear of. */
+    taken: () -> Rect? = { null }
 ) {
     val palette = LocalPaperPalette.current
     val radarAccent = palette.instrument
@@ -174,7 +178,9 @@ fun RadarCanvas(
             obstacles = obstacles,
             bounds = bounds,
             gap = gap,
-            previous = labelOrder.map { motion.labelSlot(markers[it].member.id) }
+            previous = labelOrder.map { motion.labelSlot(markers[it].member.id) },
+            taken = listOfNotNull(taken()),
+            isRound = style.isRound
         )
 
         fun ringTexts(labels: List<String>) = labels.map {
@@ -184,20 +190,21 @@ fun RadarCanvas(
             )
         }
         fun ringRects(texts: List<TextLayoutResult>, angle: Float) = texts.mapIndexed { index, text ->
-            CrewRadarLayout.ringLabelRect(
+            val rect = CrewRadarLayout.ringLabelRect(
                 center,
                 radius * (index + 1) / RADAR_RINGS,
                 angle,
                 Size(text.size.width.toFloat(), text.size.height.toFloat()),
                 gap
             )
+            if (style.isRound) CrewRadarLayout.intoCircle(rect, center, size.minDimension / 2 - gap) else rect
         }
         // Fixed to the screen, on the diagonal that is clearest of members.
         val currentRingTexts = ringTexts(ringLabels)
         val ringAngle = CrewRadarLayout.ringLabelAngle(
             { ringRects(currentRingTexts, it) },
             obstacles,
-            placements.map { it.second },
+            placements.map { it.second } + listOfNotNull(taken()),
             bounds,
             motion.ringAngle
         )
