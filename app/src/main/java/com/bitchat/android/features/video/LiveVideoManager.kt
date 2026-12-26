@@ -743,6 +743,7 @@ class LiveVideoManager private constructor(private val context: Context) : LiveV
                     clock = stream.assembler.clock,
                     nowMs = ::monoMs,
                     onPcm = recorder?.let { active -> { chunk -> runCatching { active.write(chunk) } } },
+                    onQuiet = recorder?.let { active -> { runCatching { active.rest() } } },
                     onPlayed = stream.trace?.let { trace ->
                         { ptsMs, heardNs -> trace.add(trace.audioPlayed, ptsMs, heardNs) }
                     },

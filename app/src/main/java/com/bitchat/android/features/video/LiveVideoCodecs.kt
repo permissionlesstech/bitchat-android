@@ -6,6 +6,7 @@ import android.media.MediaCodecList
 import android.media.MediaFormat
 import android.media.MediaMuxer
 import android.os.Bundle
+import android.os.SystemClock
 import android.util.Log
 import java.io.File
 import java.nio.ByteBuffer
@@ -388,6 +389,60 @@ class AacEncoder(bitrate: Int) {
 }
 
 /**
+ * Fills the holes in a recording's AAC track with silent frames.
+ *
+ * Players take the sound for their clock and play a track's frames back to back, so where frames
+ * are missing they skip the pictures ahead to the next sound. A sender leaves out sound that
+ * nobody would hear, and sound gets lost on the way, so a live stream is full of such holes.
+ *
+ * Time stamps are the sender's word, and a false one must not cost storage. So a recording is
+ * filled no further than time went by here, plus [MAX_AHEAD_MS]. Sound beyond that has no place.
+ */
+internal class AacSilence(
+    private val nowMs: () -> Long = SystemClock::elapsedRealtime,
+    private val write: (frame: ByteArray, ptsUs: Long) -> Unit
+) {
+    companion object {
+        const val FRAME_US = AacEncoder.SAMPLES_PER_FRAME * 1_000_000L / AacEncoder.SAMPLE_RATE
+        /** How far a stream may run ahead of this clock, as when its first packets came late. */
+        const val MAX_AHEAD_MS = 30_000L
+        /** One AAC-LC mono frame without any sound: a zero spectrum, the same at every bitrate. */
+        private val FRAME = byteArrayOf(0x00, 0xC8.toByte(), 0x00, 0x80.toByte(), 0x23, 0x80.toByte())
+    }
+
+    private var startUs = 0L
+    private var startedMs = -1L
+    private var endUs = 0L
+
+    /** The recording begins at [ptsUs], with or without sound. Only the first call counts. */
+    fun begin(ptsUs: Long) {
+        if (startedMs >= 0) return
+        startedMs = nowMs()
+        startUs = ptsUs
+        endUs = ptsUs
+    }
+
+    /**
+     * Fills up to [ptsUs], to the nearest frame. False when sound at [ptsUs] has no place in the
+     * recording: it is from before the first picture, or from a time that cannot have come yet.
+     */
+    fun fillTo(ptsUs: Long): Boolean {
+        if (startedMs < 0 || ptsUs < startUs) return false
+        if (ptsUs - startUs > (nowMs() - startedMs + MAX_AHEAD_MS) * 1_000L) return false
+        while (ptsUs - endUs >= FRAME_US / 2) {
+            write(FRAME, endUs)
+            endUs += FRAME_US
+        }
+        return true
+    }
+
+    /** A frame of the stream's own sound was written at [ptsUs]. */
+    fun onSound(ptsUs: Long) {
+        endUs = maxOf(endUs, ptsUs + FRAME_US)
+    }
+}
+
+/**
  * MediaMuxer wrapper that tolerates samples arriving before the video format is known, enforces
  * monotonic timestamps per track, and never throws.
  */
@@ -487,8 +542,18 @@ class Mp4Writer(private val file: File, private val includeAudio: Boolean) {
 /**
  * Non-blocking wrapper around [Mp4Writer] that moves MediaMuxer disk I/O off the mesh packet
  * worker onto a dedicated writer thread. [finish] drains queued samples synchronously.
+ * With [includeAudio] the sound lasts as long as the pictures; see [AacSilence].
  */
 class AsyncMp4Writer(file: File, includeAudio: Boolean) {
+    private companion object {
+        /**
+         * Sound this far behind the pictures is not coming any more. Silence follows them at this
+         * distance, so that a long quiet stretch is not left to be filled all at once. Longer
+         * than [LiveAudioPlayout] waits before it lets the recorder rest.
+         */
+        const val SOUND_WAIT_US = 10_000_000L
+    }
+
     private sealed interface Op {
         class Format(val format: MediaFormat) : Op
         class Video(val data: ByteArray, val ptsUs: Long, val keyframe: Boolean) : Op
@@ -497,6 +562,7 @@ class AsyncMp4Writer(file: File, includeAudio: Boolean) {
     }
 
     private val delegate = Mp4Writer(file, includeAudio)
+    private val silence = if (includeAudio) AacSilence(write = delegate::writeAudio) else null
     private val queue = java.util.concurrent.LinkedBlockingQueue<Op>(512)
     private val closed = java.util.concurrent.atomic.AtomicBoolean(false)
     @Volatile private var finishResult = false
@@ -529,14 +595,22 @@ class AsyncMp4Writer(file: File, includeAudio: Boolean) {
             while (true) {
                 when (val op = queue.take()) {
                     is Op.Format -> delegate.setVideoFormat(op.format)
-                    is Op.Video -> delegate.writeVideo(op.data, op.ptsUs, op.keyframe)
-                    is Op.Audio -> delegate.writeAudio(op.data, op.ptsUs)
+                    is Op.Video -> {
+                        silence?.begin(op.ptsUs)
+                        silence?.fillTo(op.ptsUs - SOUND_WAIT_US)
+                        delegate.writeVideo(op.data, op.ptsUs, op.keyframe)
+                    }
+                    is Op.Audio -> if (silence?.fillTo(op.ptsUs) == true) {
+                        delegate.writeAudio(op.data, op.ptsUs)
+                        silence.onSound(op.ptsUs)
+                    }
                     Op.Finish -> break
                 }
             }
         } catch (_: InterruptedException) {
             Thread.currentThread().interrupt()
         } finally {
+            silence?.fillTo(delegate.lastPtsUs)
             finishResult = delegate.finish()
         }
     }
