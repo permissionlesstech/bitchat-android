@@ -262,17 +262,16 @@ class VerificationHandler(
     fun getPeerFingerprintForDisplay(peerID: String): String? {
         val fromMap = state.getPeerFingerprintsValue()[peerID]
         if (fromMap != null) return fromMap
-        val hexRegex = Regex("^[0-9a-fA-F]+$")
         return try {
             when {
                 ContactIdentityResolver.isContactConversationId(peerID) -> {
                     ContactIdentityResolver.fingerprintFromContactConversationId(peerID)
                 }
-                peerID.length == 64 && peerID.matches(hexRegex) -> {
+                peerID.length == 64 && peerID.matches(HEX_REGEX) -> {
                     identityManager.getCachedNoiseFingerprint(peerID)?.let { return it }
                     fingerprintFromNoiseHex(peerID)?.also { identityManager.cacheNoiseFingerprint(peerID, it) }
                 }
-                peerID.length == 16 && peerID.matches(hexRegex) -> {
+                peerID.length == 16 && peerID.matches(HEX_REGEX) -> {
                     val meshFp = meshService.getPeerFingerprint(peerID)
                     if (meshFp != null) return meshFp
                     identityManager.getCachedPeerFingerprint(peerID)?.let { return it }
@@ -468,5 +467,9 @@ class VerificationHandler(
             result = 31 * result + nonceA.contentHashCode()
             return result
         }
+    }
+
+    private companion object {
+        val HEX_REGEX = Regex("^[0-9a-fA-F]+$")
     }
 }
