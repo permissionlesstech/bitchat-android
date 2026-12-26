@@ -380,12 +380,21 @@ class BluetoothGattServerManager(
      * Advertise until the stack refuses or the caller is cancelled. Returns whether to try again.
      */
     private suspend fun advertiseUntilFailure(mode: PowerManager.PowerMode): Boolean {
-        // While Bluetooth is not ready, Android also says that advertising is not supported.
-        if (bluetoothAdapter == null || (bluetoothAdapter.isEnabled && !bluetoothAdapter.isMultipleAdvertisementSupported)) {
+        if (bluetoothAdapter == null) {
             Log.w(TAG, "Not advertising: not available on this device")
             return false
         }
-        val advertiser = bluetoothAdapter.bluetoothLeAdvertiser ?: return true
+        // We only need one advertising instance; the multiple-advertisement flag is not
+        // a reason to reject a usable advertiser on single-slot hardware.
+        val advertiser = bluetoothAdapter.bluetoothLeAdvertiser
+        if (advertiser == null) {
+            // While Bluetooth is not ready, Android also says advertising is not supported.
+            if (bluetoothAdapter.isEnabled && !bluetoothAdapter.isMultipleAdvertisementSupported) {
+                Log.w(TAG, "Not advertising: not available on this device")
+                return false
+            }
+            return true
+        }
 
         val data = AdvertiseData.Builder()
             .addServiceUuid(ParcelUuid(AppConstants.Mesh.Gatt.SERVICE_UUID))
