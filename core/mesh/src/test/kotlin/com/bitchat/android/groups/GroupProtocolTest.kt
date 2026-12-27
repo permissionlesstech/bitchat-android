@@ -76,6 +76,28 @@ class GroupProtocolTest {
     }
 
     @Test
+    fun `minimal removal notices decode, verify, and keep stable wire bytes`() {
+        val removalGroup = plainGroup.copy(
+            epoch = 8,
+            members = listOf(founder.member()),
+            adminFingerprints = listOf(founder.fingerprint),
+            crewModeEnabled = false
+        )
+        val payload = GroupStatePayload.makeSigned(
+            removalGroup,
+            GroupKeyDelivery.REMOVAL_NOTICE_KEY.bytes,
+            founder.fingerprint,
+            founder::sign
+        )!!.encode()!!
+        val decoded = GroupStatePayload.decode(payload)!!
+        assertEquals(removalGroup, decoded.group)
+        assertArrayEquals(GroupKeyDelivery.REMOVAL_NOTICE_KEY.bytes, decoded.key)
+        assertTrue(decoded.verify(existing = plainGroup))
+        assertFalse(decoded.group.isMember(author.fingerprint))
+        assertDigest("00e6843dffac44bf31533627774634c5803b21e0ba3a47300546b7639b81aa3a", payload)
+    }
+
+    @Test
     fun `a state signed with anything but the current signature is rejected`() {
         val valid = state(adminGroup, author)
         assertNotNull(GroupStatePayload.decode(valid))
@@ -164,6 +186,11 @@ class GroupProtocolTest {
         assertNull(
             GroupStatePayload.decode(state(plainGroup.copy(members = listOf(author.member())), founder))
         )
+        // An all-zero group key is rejected.
+        val zeroKeyPayload = GroupStatePayload.makeSigned(
+            plainGroup, ByteArray(BitchatGroup.KEY_LENGTH), founder.fingerprint, founder::sign
+        )!!.encode()!!
+        assertNull(GroupStatePayload.decode(zeroKeyPayload))
     }
 
     @Test
