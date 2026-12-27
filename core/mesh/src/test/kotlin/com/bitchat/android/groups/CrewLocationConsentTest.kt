@@ -211,6 +211,24 @@ class CrewLocationConsentTest {
     }
 
     @Test
+    fun `the radar leaves the pace to a share, and takes it back once that ends`() = runTest {
+        advanceTimeBy(1_000_000)
+        isSharing = true
+        showsPosition = true
+        val consent = consent()
+        consent.sync()
+        locator!!.startUpdates(CrewPinSharer.STILL_INTERVAL_MS)
+        val viewing = launch { consent.ownPosition(isWanted = { showsPosition }) { locator!! }.toList() }
+        advanceTimeBy(5_000)
+        assertEquals(CrewPinSharer.STILL_INTERVAL_MS, provider.intervalMs)
+
+        isSharing = false
+        advanceTimeBy(5_000)
+        assertEquals(CrewPinSharer.UPDATE_INTERVAL_MS, provider.intervalMs)
+        viewing.cancel()
+    }
+
+    @Test
     fun `nothing is read after a panic wipe`() = runTest {
         advanceTimeBy(1_000_000)
         isSharing = true
@@ -239,6 +257,7 @@ class CrewLocationConsentTest {
 
     private class FakeLocationProvider : LocationProvider {
         var updateRequests = 0
+        var intervalMs = 0L
         var cancels = 0
 
         /** What a request for the location answers; none leaves it open. */
@@ -263,6 +282,7 @@ class CrewLocationConsentTest {
             callback: (Location) -> Unit
         ) {
             updateRequests += 1
+            this.intervalMs = intervalMs
             updates = callback
         }
 

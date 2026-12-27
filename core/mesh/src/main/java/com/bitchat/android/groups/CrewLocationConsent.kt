@@ -66,8 +66,10 @@ class CrewLocationConsent(
         try {
             while (true) {
                 sync()
-                // A share that runs sets the pace itself.
-                if (allowsReading && !current.isUpdating) current.startUpdates(CrewPinSharer.UPDATE_INTERVAL_MS)
+                // A share that runs sets the pace itself. Without one, this one does.
+                if (allowsReading && !(isSharing() && current.isUpdating)) {
+                    current.startUpdates(CrewPinSharer.UPDATE_INTERVAL_MS)
+                }
                 emit(current.recentFix(MAX_FIX_AGE_MS))
                 delay(POLL_MS)
             }
