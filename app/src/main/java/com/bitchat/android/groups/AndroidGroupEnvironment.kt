@@ -311,6 +311,16 @@ class AndroidGroupEnvironment internal constructor(
         notifications.showPrivateMessageNotification(conversationID, title, text)
     }
 
+    override fun notifyGroupMessage(
+        conversationID: String,
+        groupName: String,
+        senderNickname: String,
+        text: String
+    ) {
+        syncNotificationContext()
+        notifications.showGroupMessageNotification(conversationID, groupName, senderNickname, text)
+    }
+
     override fun notifyGroupInvite(conversationID: String, groupName: String, notice: String) {
         syncNotificationContext()
         notifications.showGroupInviteNotification(conversationID, groupName, notice)
