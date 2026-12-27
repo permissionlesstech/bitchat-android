@@ -102,7 +102,8 @@ object FideRatingCalculator {
     }
 
     fun expectedScore(playerRating: Int, opponentRating: Int): Double {
-        val clamped = min(MAX_RATING_DIFF, max(-MAX_RATING_DIFF, opponentRating - playerRating)).toDouble()
+        val rawDiff = opponentRating.toDouble() - playerRating.toDouble()
+        val clamped = min(MAX_RATING_DIFF.toDouble(), max(-MAX_RATING_DIFF.toDouble(), rawDiff))
         return 1.0 / (1.0 + 10.0.pow(clamped / 400.0))
     }
 

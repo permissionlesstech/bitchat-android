@@ -1,6 +1,7 @@
 package com.bitchat.android.chess
 
 import com.google.gson.Gson
+import com.google.gson.annotations.SerializedName
 
 enum class ChessColorPreference(val code: String, val displayName: String) {
     WHITE("w", "White"),
@@ -31,19 +32,19 @@ enum class ChessWireKind(val code: String) {
 }
 
 private data class ChessWireDto(
-    val t: String? = null,
-    val g: String? = null,
-    val tc: Int? = null,
-    val inc: Int? = null,
-    val col: String? = null,
-    val elo: Int? = null,
-    val gms: Int? = null,
-    val pk: Int? = null,
-    val ply: Int? = null,
-    val u: String? = null,
-    val ms: Int? = null,
-    val loser: String? = null,
-    val ng: String? = null
+    @SerializedName("t") val t: String? = null,
+    @SerializedName("g") val g: String? = null,
+    @SerializedName("tc") val tc: Int? = null,
+    @SerializedName("inc") val inc: Int? = null,
+    @SerializedName("col") val col: String? = null,
+    @SerializedName("elo") val elo: Int? = null,
+    @SerializedName("gms") val gms: Int? = null,
+    @SerializedName("pk") val pk: Int? = null,
+    @SerializedName("ply") val ply: Int? = null,
+    @SerializedName("u") val u: String? = null,
+    @SerializedName("ms") val ms: Int? = null,
+    @SerializedName("loser") val loser: String? = null,
+    @SerializedName("ng") val ng: String? = null
 )
 
 /**

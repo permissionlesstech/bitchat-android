@@ -195,7 +195,6 @@ class ChessSessionManager(context: Context? = null) {
             state = nextState,
             lastClockTickMs = now,
             incomingDrawOfferPly = null,
-            outgoingDrawOfferPly = null,
             updatedAtMs = now
         )
         if (nextState.outcome.isFinished) {
@@ -277,6 +276,7 @@ class ChessSessionManager(context: Context? = null) {
         val now = System.currentTimeMillis()
         when (wire.t) {
             ChessWireKind.INVITE -> {
+                if (_matches.value.containsKey(wire.g)) return true
                 val tc = ChessTimeControl(wire.tc ?: 600, wire.inc ?: 0)
                 val pref = ChessColorPreference.fromCode(wire.col)
                 val challengerColor = ChessWireMessage.resolveChallengerColor(pref, wire.g)
@@ -285,7 +285,7 @@ class ChessSessionManager(context: Context? = null) {
                     id = wire.g,
                     peerKey = peerKey,
                     opponentName = senderName,
-                    opponentRating = wire.elo ?: FideRatingCalculator.INITIAL_RATING,
+                    opponentRating = clampRating(wire.elo),
                     localColor = challengerColor.opposite,
                     timeControl = tc,
                     isComputerGame = false,
@@ -303,7 +303,7 @@ class ChessSessionManager(context: Context? = null) {
                 val cur = _matches.value[wire.g] ?: return true
                 if (cur.peerKey != peerKey || cur.status != ChessMatchStatus.AWAITING_ACCEPT) return true
                 val next = cur.copy(
-                    opponentRating = wire.elo ?: cur.opponentRating,
+                    opponentRating = wire.elo?.let { clampRating(it) } ?: cur.opponentRating,
                     status = ChessMatchStatus.ACTIVE,
                     lastClockTickMs = now,
                     updatedAtMs = now
@@ -313,7 +313,7 @@ class ChessSessionManager(context: Context? = null) {
             }
             ChessWireKind.DECLINE -> {
                 val cur = _matches.value[wire.g] ?: return true
-                if (cur.peerKey != peerKey) return true
+                if (cur.peerKey != peerKey || cur.status != ChessMatchStatus.AWAITING_ACCEPT) return true
                 _matches.update { it + (wire.g to cur.copy(status = ChessMatchStatus.DECLINED, updatedAtMs = now)) }
             }
             ChessWireKind.MOVE -> {
@@ -327,8 +327,9 @@ class ChessSessionManager(context: Context? = null) {
                 var wMs = cur.whiteRemainingMs
                 var bMs = cur.blackRemainingMs
                 if (wire.ms != null && !cur.timeControl.isUnlimited) {
-                    if (cur.localColor == ChessColor.WHITE) bMs = maxOf(0, wire.ms)
-                    else wMs = maxOf(0, wire.ms)
+                    val safeMs = clampClockMs(wire.ms)
+                    if (cur.localColor == ChessColor.WHITE) bMs = safeMs
+                    else wMs = safeMs
                 }
                 var next = cur.copy(
                     status = ChessMatchStatus.ACTIVE,
@@ -336,7 +337,6 @@ class ChessSessionManager(context: Context? = null) {
                     whiteRemainingMs = wMs,
                     blackRemainingMs = bMs,
                     lastClockTickMs = now,
-                    incomingDrawOfferPly = null,
                     outgoingDrawOfferPly = null,
                     updatedAtMs = now
                 )
@@ -351,13 +351,15 @@ class ChessSessionManager(context: Context? = null) {
             }
             ChessWireKind.DRAW_ACCEPT -> {
                 val cur = _matches.value[wire.g] ?: return true
+                val offeredPly = cur.outgoingDrawOfferPly ?: return true
                 if (cur.peerKey != peerKey || cur.status != ChessMatchStatus.ACTIVE) return true
+                if (wire.ply != null && wire.ply < offeredPly) return true
                 val next = finalizeSession(cur.copy(state = cur.state.agreedDraw(), incomingDrawOfferPly = null, outgoingDrawOfferPly = null))
                 _matches.update { it + (wire.g to next) }
             }
             ChessWireKind.DRAW_DECLINE -> {
                 val cur = _matches.value[wire.g] ?: return true
-                if (cur.peerKey != peerKey) return true
+                if (cur.peerKey != peerKey || cur.status != ChessMatchStatus.ACTIVE) return true
                 _matches.update { it + (wire.g to cur.copy(outgoingDrawOfferPly = null, updatedAtMs = now)) }
             }
             ChessWireKind.RESIGN -> {
@@ -369,7 +371,8 @@ class ChessSessionManager(context: Context? = null) {
             ChessWireKind.TIMEOUT -> {
                 val cur = _matches.value[wire.g] ?: return true
                 if (cur.peerKey != peerKey || cur.status != ChessMatchStatus.ACTIVE) return true
-                val loser = ChessColor.fromCode(wire.loser) ?: cur.state.activeColor
+                val loser = ChessColor.fromCode(wire.loser) ?: return true
+                if (loser != cur.localColor.opposite) return true
                 val next = finalizeSession(cur.copy(state = cur.state.timedOut(loser)))
                 _matches.update { it + (wire.g to next) }
             }
@@ -377,13 +380,15 @@ class ChessSessionManager(context: Context? = null) {
                 val prev = _matches.value[wire.g]
                 if (prev != null && prev.peerKey != peerKey) return true
                 val newId = wire.ng ?: UUID.randomUUID().toString().take(8).lowercase()
+                if (_matches.value.containsKey(newId)) return true
+                val tc = ChessTimeControl(wire.tc ?: 600, wire.inc ?: 0)
                 val localColor = (prev?.localColor ?: ChessColor.WHITE).opposite
                 val initialMs = tc.initialSeconds * 1000
                 val session = ChessMatchSession(
                     id = newId,
                     peerKey = peerKey,
                     opponentName = senderName,
-                    opponentRating = wire.elo ?: FideRatingCalculator.INITIAL_RATING,
+                    opponentRating = clampRating(wire.elo),
                     localColor = localColor,
                     timeControl = tc,
                     isComputerGame = false,
@@ -514,6 +519,15 @@ class ChessSessionManager(context: Context? = null) {
     }
 
     companion object {
+        private const val MIN_VALID_RATING = 100
+        private const val MAX_VALID_RATING = 4_000
+        private const val MAX_VALID_CLOCK_MS = ChessTimeControl.MAX_INITIAL_SECONDS * 1000
+
+        private fun clampRating(raw: Int?): Int =
+            (raw ?: FideRatingCalculator.INITIAL_RATING).coerceIn(MIN_VALID_RATING, MAX_VALID_RATING)
+
+        private fun clampClockMs(raw: Int): Int = raw.coerceIn(0, MAX_VALID_CLOCK_MS)
+
         val shared: ChessSessionManager by lazy { ChessSessionManager() }
     }
 }

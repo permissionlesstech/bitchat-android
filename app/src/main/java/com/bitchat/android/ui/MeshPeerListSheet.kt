@@ -48,6 +48,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.bitchat.android.core.ui.component.button.BackButton
 import com.bitchat.android.core.ui.component.button.CloseButton
@@ -1144,8 +1145,8 @@ fun PrivateChatSheet(
                                 ConversationHeaderAction(
                                     onClick = {
                                         focusManager.clearFocus()
-                                        ChessSessionManager.shared.onSendWireMessage = { payload, _ ->
-                                            viewModel.sendMessage(payload)
+                                        ChessSessionManager.shared.onSendWireMessage = { payload, targetPeerKey ->
+                                            viewModel.sendPrivateMessageToPeer(targetPeerKey, payload)
                                         }
                                         showChessDialog = true
                                     },
