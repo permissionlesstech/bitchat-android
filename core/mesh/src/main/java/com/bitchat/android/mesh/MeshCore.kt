@@ -386,10 +386,6 @@ class MeshCore(
                 gossipSyncManager.removeGroupMessagesFrom(peerID)
             }
 
-            override fun updatePeerNickname(peerID: String, nickname: String) {
-                peerManager.addOrUpdatePeer(peerID, nickname)
-            }
-
             override fun getPeerNickname(peerID: String): String? {
                 return peerManager.getPeerNickname(peerID)
             }
@@ -484,6 +480,9 @@ class MeshCore(
 
             override fun getAuthenticatedSigningKey(noisePublicKey: ByteArray): ByteArray? =
                 authenticatedPeerState.persistedSigningKeyFor(noisePublicKey)
+
+            override fun isPrivateMediaPinned(noisePublicKey: ByteArray): Boolean =
+                authenticatedPeerState.isPrivateMediaPinned(noisePublicKey)
 
             override fun hasNoiseSession(peerID: String): Boolean {
                 return encryptionService.hasEstablishedSession(peerID)
@@ -638,9 +637,9 @@ class MeshCore(
                 }
             }
 
-            override suspend fun handleMessage(routed: RoutedPacket) {
+            override suspend fun handleMessage(routed: RoutedPacket): Boolean {
                 val accepted = messageHandler.handleMessage(routed)
-                if (!accepted) return
+                if (!accepted) return false
                 try {
                     val pkt = routed.packet
                     val isBroadcast = BroadcastPacketPolicy.isBroadcast(pkt)
@@ -648,6 +647,7 @@ class MeshCore(
                         recordPublicPacketForGossip(pkt)
                     }
                 } catch (_: Exception) { }
+                return true
             }
 
             override suspend fun handleGroupMessage(routed: RoutedPacket): Boolean {

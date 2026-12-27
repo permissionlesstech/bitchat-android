@@ -64,6 +64,41 @@ class PacketProcessorAnnounceSideEffectTest {
         assertEquals(PEER_ID, withTimeout(1_000) { delegate.lastSeen.await() })
     }
 
+    @Test
+    fun `rejected directed message does not update last seen or relay`() = runBlocking {
+        val delegate = RecordingDelegate(acceptAnnounce = true, acceptMessage = false)
+        val processor = processor(delegate)
+
+        processor.processPacket(directedFileTransfer())
+        withTimeout(1_000) { delegate.messageHandled.await() }
+
+        assertNull(withTimeoutOrNull(250) { delegate.lastSeen.await() })
+        assertEquals(0, delegate.relayCount)
+    }
+
+    @Test
+    fun `accepted directed message updates last seen`() = runBlocking {
+        val delegate = RecordingDelegate(acceptAnnounce = true, acceptMessage = true)
+        val processor = processor(delegate)
+
+        processor.processPacket(directedFileTransfer())
+
+        assertEquals(PEER_ID, withTimeout(1_000) { delegate.lastSeen.await() })
+    }
+
+    @Test
+    fun `broadcast message still forwards and updates last seen when local handler returns false`() = runBlocking {
+        val delegate = RecordingDelegate(acceptAnnounce = true, acceptMessage = false)
+        val processor = processor(delegate)
+
+        processor.processPacket(broadcastMessage())
+        withTimeout(1_000) { delegate.messageHandled.await() }
+
+        assertEquals(PEER_ID, withTimeout(1_000) { delegate.lastSeen.await() })
+        withTimeout(1_000) { delegate.relayed.await() }
+        assertEquals(1, delegate.relayCount)
+    }
+
     private fun processor(delegate: RecordingDelegate): PacketProcessor =
         PacketProcessor(MY_PEER_ID).also {
             it.delegate = delegate
@@ -96,12 +131,41 @@ class PacketProcessorAnnounceSideEffectTest {
         return RoutedPacket(packet, PEER_ID, "direct-link")
     }
 
+    private fun directedFileTransfer(): RoutedPacket {
+        val packet = BitchatPacket(
+            version = 2u,
+            type = MessageType.FILE_TRANSFER.value,
+            senderID = PEER_ID.hexToBytes(),
+            recipientID = MY_PEER_ID.hexToBytes(),
+            timestamp = System.currentTimeMillis().toULong(),
+            payload = byteArrayOf(0x01),
+            ttl = 7u
+        )
+        return RoutedPacket(packet, PEER_ID, "direct-link")
+    }
+
+    private fun broadcastMessage(): RoutedPacket {
+        val packet = BitchatPacket(
+            version = 1u,
+            type = MessageType.MESSAGE.value,
+            senderID = PEER_ID.hexToBytes(),
+            recipientID = SpecialRecipients.BROADCAST,
+            timestamp = System.currentTimeMillis().toULong(),
+            payload = byteArrayOf(0x01),
+            ttl = 7u
+        )
+        return RoutedPacket(packet, PEER_ID, "direct-link")
+    }
+
     private class RecordingDelegate(
         private val acceptAnnounce: Boolean,
-        private val acceptHandshake: Boolean = false
+        private val acceptHandshake: Boolean = false,
+        private val acceptMessage: Boolean = true
     ) : PacketProcessorDelegate {
         val handled = CompletableDeferred<Unit>()
         val handshakeHandled = CompletableDeferred<Unit>()
+        val messageHandled = CompletableDeferred<Unit>()
+        val relayed = CompletableDeferred<Unit>()
         val lastSeen = CompletableDeferred<String>()
         @Volatile var relayCount = 0
 
@@ -121,13 +185,17 @@ class PacketProcessorAnnounceSideEffectTest {
             handled.complete(Unit)
             return acceptAnnounce
         }
-        override suspend fun handleMessage(routed: RoutedPacket) = Unit
+        override suspend fun handleMessage(routed: RoutedPacket): Boolean {
+            messageHandled.complete(Unit)
+            return acceptMessage
+        }
         override suspend fun handleLeave(routed: RoutedPacket) = Unit
         override fun handleFragment(packet: BitchatPacket): BitchatPacket? = null
         override fun handleRequestSync(routed: RoutedPacket) = Unit
         override fun sendAnnouncementToPeer(peerID: String) = Unit
         override fun relayPacket(routed: RoutedPacket) {
             relayCount += 1
+            relayed.complete(Unit)
         }
         override fun sendToPeer(peerID: String, routed: RoutedPacket) = false
     }

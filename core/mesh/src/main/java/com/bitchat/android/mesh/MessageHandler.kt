@@ -550,22 +550,15 @@ class MessageHandler(private val myPeerID: String, private val appContext: andro
         val packet = routed.packet
         val peerID = routed.peerID ?: "unknown"
         if (peerID == myPeerID) return false
-        val activePeer = delegate?.getPeerInfo(peerID)
-        val senderNickname = activePeer?.nickname ?: delegate?.getPeerNickname(peerID)
-        if (activePeer != null && senderNickname != null) {
-            Log.d(TAG, "Received message from $senderNickname")
-            delegate?.updatePeerNickname(peerID, senderNickname)
-        }
-        
+
         val recipientID = packet.recipientID?.takeIf { !it.contentEquals(delegate?.getBroadcastRecipient()) }
-        
+
         return if (recipientID == null) {
             // BROADCAST MESSAGE
             handleBroadcastMessage(routed)
         } else if (recipientID.toHexString() == myPeerID) {
             // PRIVATE MESSAGE FOR US
-            handlePrivateMessage(packet, peerID)
-            true
+            handlePrivateMessage(packet, peerID, delegate?.getPeerInfo(peerID))
         } else {
             true
         }
@@ -726,66 +719,83 @@ class MessageHandler(private val myPeerID: String, private val appContext: andro
     }
     
     /**
-     * Handle (decrypted) private message addressed to us
+     * Handle legacy unencrypted directed private media addressed to us.
+     *
+     * Only signed, fresh `FILE_TRANSFER` (`0x22`) packets from unpinned peers are accepted during
+     * the pre-0x20 migration window. Directed `MESSAGE` (`0x02`) packets and malformed file
+     * payloads are rejected fail-closed so they cannot bypass HSTS pins or enter `#mesh`.
      */
-    private suspend fun handlePrivateMessage(packet: BitchatPacket, peerID: String) {
-        try {
-            val isFileTransfer = com.bitchat.android.protocol.MessageType.fromValue(packet.type) ==
-                com.bitchat.android.protocol.MessageType.FILE_TRANSFER
+    private suspend fun handlePrivateMessage(
+        packet: BitchatPacket,
+        peerID: String,
+        peerInfo: PeerInfo?
+    ): Boolean {
+        return try {
+            val activeDelegate = delegate ?: return false
+            val isFileTransfer = MessageType.fromValue(packet.type) == MessageType.FILE_TRANSFER
+            if (!isFileTransfer) {
+                Log.w(TAG, "Dropping unencrypted directed packet type=${packet.type} from ${peerID.take(8)}")
+                return false
+            }
+            if (packet.timestamp > Long.MAX_VALUE.toULong()) {
+                Log.w(TAG, "Dropping invalid-timestamp directed FILE_TRANSFER from ${peerID.take(8)}")
+                return false
+            }
+            val nowMs = clockMs()
+            val packetTs = packet.timestamp.toLong()
+            if (packetTs < nowMs - BroadcastPacketPolicy.SHORT_PACKET_MAX_AGE_MS ||
+                packetTs > nowMs + AnnouncementIdentityValidator.MAX_CLOCK_SKEW_MS
+            ) {
+                Log.w(TAG, "Dropping stale or future-dated directed FILE_TRANSFER from ${peerID.take(8)}")
+                return false
+            }
             val signatureIsValid = packet.signature != null &&
-                delegate?.verifySignature(packet, peerID) == true
-
-            // Migration fallback is visible to relays, so sender authenticity
-            // is mandatory. Never accept an unsigned directed raw file.
-            if (isFileTransfer && !signatureIsValid) {
+                activeDelegate.verifySignature(packet, peerID)
+            if (!signatureIsValid) {
                 Log.w(TAG, "Unsigned or invalid signed private file from $peerID")
-                return
+                return false
+            }
+            val noisePublicKey = peerInfo?.noisePublicKey
+            if (noisePublicKey == null ||
+                !com.bitchat.android.noise.NoisePeerIdentity.matchesClaimedPeerID(peerID, noisePublicKey)
+            ) {
+                Log.w(TAG, "Dropping directed FILE_TRANSFER without bound Noise key for ${peerID.take(8)}")
+                return false
+            }
+            if (activeDelegate.isPrivateMediaPinned(noisePublicKey)) {
+                Log.w(TAG, "Dropping directed raw FILE_TRANSFER from HSTS-pinned peer ${peerID.take(8)}")
+                return false
             }
 
-            // Preserve prior behavior for other directed packet types: verify
-            // a signature whenever one is present.
-            if (!isFileTransfer && packet.signature != null && !signatureIsValid) {
-                Log.w(TAG, "Invalid signature for private message from $peerID")
-                return
-            }
-
-            // Try file packet first (voice, image, etc.) and log outcome for FILE_TRANSFER
             val file = com.bitchat.android.model.BitchatFilePacket.decode(packet.payload)
-            if (file != null) {
-
-                val savedPath = com.bitchat.android.features.file.FileUtils.saveIncomingFile(appContext, file)
-                val message = BitchatMessage(
-                    id = java.util.UUID.randomUUID().toString().uppercase(),
-                    sender = delegate?.getPeerNickname(peerID) ?: "unknown",
-                    content = savedPath,
-                    type = com.bitchat.android.features.file.FileUtils.messageTypeForMime(file.mimeType),
-                    senderPeerID = peerID,
-                    timestamp = Date(packet.timestamp.toLong()),
-                    isPrivate = true,
-                    recipientNickname = delegate?.getMyNickname()
-                )
-                Log.d(TAG, "📄 Saved incoming file to $savedPath")
-                if (!LiveVoiceManager.getInstance(appContext).absorbFinalizedVoiceNote(message) &&
-                    LiveVideoIngress.sink?.absorbFinalizedVideo(message) != true
-                ) {
-                    delegate?.onMessageReceived(message)
-                }
-                return
-            } else if (isFileTransfer) {
-                Log.w(TAG, "⚠️ FILE_TRANSFER decode failed (private) from ${peerID.take(8)} payloadSize=${packet.payload.size}")
+            if (file == null) {
+                Log.w(TAG, "FILE_TRANSFER decode failed (private) from ${peerID.take(8)} payloadSize=${packet.payload.size}")
+                return false
             }
 
-            // Fallback: plain text
+            val savedPath = com.bitchat.android.features.file.FileUtils.saveIncomingFile(appContext, file)
             val message = BitchatMessage(
-                sender = delegate?.getPeerNickname(peerID) ?: "unknown",
-                content = String(packet.payload, Charsets.UTF_8),
+                id = java.util.UUID.randomUUID().toString().uppercase(),
+                sender = activeDelegate.getPeerNickname(peerID) ?: "unknown",
+                content = savedPath,
+                type = com.bitchat.android.features.file.FileUtils.messageTypeForMime(file.mimeType),
                 senderPeerID = peerID,
-                timestamp = Date(packet.timestamp.toLong())
+                timestamp = Date(packetTs),
+                isPrivate = true,
+                recipientNickname = activeDelegate.getMyNickname()
             )
-            delegate?.onMessageReceived(message)
-
+            Log.d(TAG, "Saved incoming file to $savedPath")
+            if (!LiveVoiceManager.getInstance(appContext).absorbFinalizedVoiceNote(message) &&
+                LiveVideoIngress.sink?.absorbFinalizedVideo(message) != true
+            ) {
+                activeDelegate.onMessageReceived(message)
+            }
+            true
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (e: Exception) {
             Log.e(TAG, "Failed to process private message from $peerID: ${e.message}")
+            false
         }
     }
 
@@ -908,7 +918,6 @@ interface MessageHandlerDelegate {
     // Peer management
     fun addOrUpdatePeer(peerID: String, nickname: String): Boolean
     fun removePeer(peerID: String)
-    fun updatePeerNickname(peerID: String, nickname: String)
     fun getPeerNickname(peerID: String): String?
     fun getNetworkSize(): Int
     fun getMyNickname(): String?
@@ -947,6 +956,7 @@ interface MessageHandlerDelegate {
     ): com.bitchat.android.noise.NoiseDecryptionResult?
     fun verifyEd25519Signature(signature: ByteArray, data: ByteArray, publicKey: ByteArray): Boolean
     fun getAuthenticatedSigningKey(noisePublicKey: ByteArray): ByteArray? = null
+    fun isPrivateMediaPinned(noisePublicKey: ByteArray): Boolean
     
     // Noise protocol operations
     fun hasNoiseSession(peerID: String): Boolean

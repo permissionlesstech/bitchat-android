@@ -220,6 +220,11 @@ class AuthenticatedPeerStateCoordinator(
         return store.load(fingerprint(noisePublicKey))?.signingPublicKey?.copyOf()
     }
 
+    fun isPrivateMediaPinned(noisePublicKey: ByteArray): Boolean {
+        if (noisePublicKey.size != 32) return true
+        return store.isPrivateMediaPinned(fingerprint(noisePublicKey))
+    }
+
     fun isPrivateMediaPinned(peerID: String): Boolean {
         val authenticatedSession = authenticatedSessionProvider(peerID) ?: return false
         return store.isPrivateMediaPinned(fingerprint(authenticatedSession.remoteStaticKey))

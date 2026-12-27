@@ -65,6 +65,7 @@ class MessageHandlerTest {
 
         whenever(delegate.getPeerInfo(peerID)).thenReturn(null)
         whenever(delegate.verifyEd25519Signature(any(), any(), any())).thenReturn(true)
+        whenever(delegate.isPrivateMediaPinned(any())).thenReturn(false)
         whenever(
             delegate.updatePeerInfoFromVerifiedAnnouncement(
                 any(), any(), any(), any(), any(), anyOrNull(), anyOrNull(), any()
@@ -177,8 +178,12 @@ class MessageHandlerTest {
     @Test
     fun `directed raw private media requires a valid signature`() {
         runBlocking {
+            val nowMs = 1_700_000_000_000L
+            handler.clockMs = { nowMs }
             whenever(delegate.getBroadcastRecipient()).thenReturn(SpecialRecipients.BROADCAST)
+            whenever(delegate.getPeerInfo(peerID)).thenReturn(verifiedPeerInfo())
             whenever(delegate.getPeerNickname(peerID)).thenReturn(nickname)
+            whenever(delegate.isPrivateMediaPinned(noiseKey)).thenReturn(false)
             whenever(delegate.verifySignature(any(), eq(peerID))).thenReturn(false)
             val file = BitchatFilePacket(
                 fileName = "legacy.jpg",
@@ -191,15 +196,17 @@ class MessageHandlerTest {
                 type = MessageType.FILE_TRANSFER.value,
                 senderID = peerID.hexToBytes(),
                 recipientID = myPeerID.hexToBytes(),
-                timestamp = System.currentTimeMillis().toULong(),
+                timestamp = nowMs.toULong(),
                 payload = file.encode()!!,
                 signature = null,
                 ttl = 7u
             )
 
-            handler.handleMessage(RoutedPacket(unsigned, peerID, "direct-link"))
-            handler.handleMessage(
-                RoutedPacket(unsigned.copy(signature = ByteArray(64) { 1 }), peerID, "direct-link")
+            assertFalse(handler.handleMessage(RoutedPacket(unsigned, peerID, "direct-link")))
+            assertFalse(
+                handler.handleMessage(
+                    RoutedPacket(unsigned.copy(signature = ByteArray(64) { 1 }), peerID, "direct-link")
+                )
             )
 
             verify(delegate, never()).onMessageReceived(any())
@@ -209,9 +216,13 @@ class MessageHandlerTest {
     @Test
     fun `valid signed directed raw private media remains interoperable`() {
         runBlocking {
+            val nowMs = 1_700_000_000_000L
+            handler.clockMs = { nowMs }
             whenever(delegate.getBroadcastRecipient()).thenReturn(SpecialRecipients.BROADCAST)
+            whenever(delegate.getPeerInfo(peerID)).thenReturn(verifiedPeerInfo())
             whenever(delegate.getPeerNickname(peerID)).thenReturn(nickname)
             whenever(delegate.verifySignature(any(), eq(peerID))).thenReturn(true)
+            whenever(delegate.isPrivateMediaPinned(noiseKey)).thenReturn(false)
             val file = BitchatFilePacket(
                 fileName = "legacy-valid.jpg",
                 fileSize = 3,
@@ -223,17 +234,361 @@ class MessageHandlerTest {
                 type = MessageType.FILE_TRANSFER.value,
                 senderID = peerID.hexToBytes(),
                 recipientID = myPeerID.hexToBytes(),
-                timestamp = System.currentTimeMillis().toULong(),
+                timestamp = nowMs.toULong(),
                 payload = file.encode()!!,
                 signature = signature,
                 ttl = 7u
             )
 
-            handler.handleMessage(RoutedPacket(packet, peerID, "direct-link"))
+            assertTrue(handler.handleMessage(RoutedPacket(packet, peerID, "direct-link")))
 
             verify(delegate).verifySignature(packet, peerID)
-            verify(delegate).onMessageReceived(any())
+            verify(delegate).isPrivateMediaPinned(noiseKey)
+            val captor = argumentCaptor<com.bitchat.android.model.BitchatMessage>()
+            verify(delegate).onMessageReceived(captor.capture())
+            assertTrue(captor.firstValue.isPrivate)
+            verify(delegate, never()).addOrUpdatePeer(any(), any())
         }
+    }
+
+    @Test
+    fun `directed raw FILE_TRANSFER from HSTS-pinned peer is rejected without noise session`() = runBlocking {
+        val nowMs = 1_700_000_000_000L
+        handler.clockMs = { nowMs }
+        whenever(delegate.getBroadcastRecipient()).thenReturn(SpecialRecipients.BROADCAST)
+        whenever(delegate.getPeerInfo(peerID)).thenReturn(verifiedPeerInfo())
+        whenever(delegate.getPeerNickname(peerID)).thenReturn(nickname)
+        whenever(delegate.verifySignature(any(), eq(peerID))).thenReturn(true)
+        whenever(delegate.hasNoiseSession(peerID)).thenReturn(false)
+        whenever(delegate.isPrivateMediaPinned(noiseKey)).thenReturn(true)
+        val file = BitchatFilePacket(
+            fileName = "downgrade.jpg",
+            fileSize = 3,
+            mimeType = "image/jpeg",
+            content = byteArrayOf(1, 2, 3)
+        )
+        val packet = BitchatPacket(
+            version = 2u,
+            type = MessageType.FILE_TRANSFER.value,
+            senderID = peerID.hexToBytes(),
+            recipientID = myPeerID.hexToBytes(),
+            timestamp = nowMs.toULong(),
+            payload = file.encode()!!,
+            signature = signature,
+            ttl = 7u
+        )
+
+        assertFalse(handler.handleMessage(RoutedPacket(packet, peerID, "direct-link")))
+        verify(delegate).isPrivateMediaPinned(noiseKey)
+        verify(delegate, never()).onMessageReceived(any())
+        verify(delegate, never()).addOrUpdatePeer(any(), any())
+        Unit
+    }
+
+    @Test
+    fun `directed MESSAGE carrying file TLV is rejected when unpinned and pinned`() = runBlocking {
+        val nowMs = 1_700_000_000_000L
+        handler.clockMs = { nowMs }
+        whenever(delegate.getBroadcastRecipient()).thenReturn(SpecialRecipients.BROADCAST)
+        whenever(delegate.getPeerInfo(peerID)).thenReturn(verifiedPeerInfo())
+        whenever(delegate.getPeerNickname(peerID)).thenReturn(nickname)
+        whenever(delegate.verifySignature(any(), eq(peerID))).thenReturn(true)
+        val file = BitchatFilePacket(
+            fileName = "disguised.jpg",
+            fileSize = 3,
+            mimeType = "image/jpeg",
+            content = byteArrayOf(1, 2, 3)
+        )
+        val packet = BitchatPacket(
+            version = 2u,
+            type = MessageType.MESSAGE.value,
+            senderID = peerID.hexToBytes(),
+            recipientID = myPeerID.hexToBytes(),
+            timestamp = nowMs.toULong(),
+            payload = file.encode()!!,
+            signature = signature,
+            ttl = 7u
+        )
+
+        whenever(delegate.isPrivateMediaPinned(noiseKey)).thenReturn(false)
+        assertFalse(handler.handleMessage(RoutedPacket(packet, peerID, "direct-link")))
+        whenever(delegate.isPrivateMediaPinned(noiseKey)).thenReturn(true)
+        assertFalse(handler.handleMessage(RoutedPacket(packet, peerID, "direct-link")))
+        verify(delegate, never()).onMessageReceived(any())
+        verify(delegate, never()).addOrUpdatePeer(any(), any())
+        Unit
+    }
+
+    @Test
+    fun `directed plaintext MESSAGE and malformed FILE_TRANSFER never fall back to public mesh`() = runBlocking {
+        val nowMs = 1_700_000_000_000L
+        handler.clockMs = { nowMs }
+        whenever(delegate.getBroadcastRecipient()).thenReturn(SpecialRecipients.BROADCAST)
+        whenever(delegate.getPeerInfo(peerID)).thenReturn(verifiedPeerInfo())
+        whenever(delegate.getPeerNickname(peerID)).thenReturn(nickname)
+        whenever(delegate.verifySignature(any(), eq(peerID))).thenReturn(true)
+        whenever(delegate.isPrivateMediaPinned(noiseKey)).thenReturn(false)
+
+        val directedText = BitchatPacket(
+            version = 1u,
+            type = MessageType.MESSAGE.value,
+            senderID = peerID.hexToBytes(),
+            recipientID = myPeerID.hexToBytes(),
+            timestamp = nowMs.toULong(),
+            payload = "spoofed mesh line".toByteArray(Charsets.UTF_8),
+            signature = signature,
+            ttl = 7u
+        )
+        val malformedFile = BitchatPacket(
+            version = 2u,
+            type = MessageType.FILE_TRANSFER.value,
+            senderID = peerID.hexToBytes(),
+            recipientID = myPeerID.hexToBytes(),
+            timestamp = nowMs.toULong(),
+            payload = byteArrayOf(0x01, 0x05),
+            signature = signature,
+            ttl = 7u
+        )
+
+        assertFalse(handler.handleMessage(RoutedPacket(directedText, peerID, "direct-link")))
+        assertFalse(handler.handleMessage(RoutedPacket(malformedFile, peerID, "direct-link")))
+        verify(delegate, never()).onMessageReceived(any())
+        verify(delegate, never()).addOrUpdatePeer(any(), any())
+        Unit
+    }
+
+    @Test
+    fun `directed raw FILE_TRANSFER enforces 15m past and 10m future freshness bounds`() = runBlocking {
+        val nowMs = 1_700_000_000_000L
+        handler.clockMs = { nowMs }
+        whenever(delegate.getBroadcastRecipient()).thenReturn(SpecialRecipients.BROADCAST)
+        whenever(delegate.getPeerInfo(peerID)).thenReturn(verifiedPeerInfo())
+        whenever(delegate.getPeerNickname(peerID)).thenReturn(nickname)
+        whenever(delegate.verifySignature(any(), eq(peerID))).thenReturn(true)
+        whenever(delegate.isPrivateMediaPinned(noiseKey)).thenReturn(false)
+        val filePayload = BitchatFilePacket(
+            fileName = "legacy-bounds.jpg",
+            fileSize = 3,
+            mimeType = "image/jpeg",
+            content = byteArrayOf(1, 2, 3)
+        ).encode()!!
+        fun packetAt(ts: ULong) = RoutedPacket(
+            BitchatPacket(
+                version = 2u,
+                type = MessageType.FILE_TRANSFER.value,
+                senderID = peerID.hexToBytes(),
+                recipientID = myPeerID.hexToBytes(),
+                timestamp = ts,
+                payload = filePayload,
+                signature = signature,
+                ttl = 7u
+            ),
+            peerID,
+            "direct-link"
+        )
+
+        val tooOld = (nowMs - BroadcastPacketPolicy.SHORT_PACKET_MAX_AGE_MS - 1L).toULong()
+        val tooFuture = (nowMs + AnnouncementIdentityValidator.MAX_CLOCK_SKEW_MS + 1L).toULong()
+        assertFalse(handler.handleMessage(packetAt(tooOld)))
+        assertFalse(handler.handleMessage(packetAt(tooFuture)))
+        assertFalse(handler.handleMessage(packetAt(ULong.MAX_VALUE)))
+        verify(delegate, never()).onMessageReceived(any())
+
+        val oldestAllowed = (nowMs - BroadcastPacketPolicy.SHORT_PACKET_MAX_AGE_MS).toULong()
+        val newestAllowed = (nowMs + AnnouncementIdentityValidator.MAX_CLOCK_SKEW_MS).toULong()
+        assertTrue(handler.handleMessage(packetAt(oldestAllowed)))
+        assertTrue(handler.handleMessage(packetAt(newestAllowed)))
+        verify(delegate, times(2)).onMessageReceived(any())
+    }
+
+    @Test
+    fun `directed raw FILE_TRANSFER fails closed without bound noise key or delegate`() = runBlocking {
+        val nowMs = 1_700_000_000_000L
+        handler.clockMs = { nowMs }
+        whenever(delegate.getBroadcastRecipient()).thenReturn(SpecialRecipients.BROADCAST)
+        whenever(delegate.getPeerNickname(peerID)).thenReturn(nickname)
+        whenever(delegate.verifySignature(any(), eq(peerID))).thenReturn(true)
+        whenever(delegate.isPrivateMediaPinned(any())).thenReturn(false)
+        val packet = BitchatPacket(
+            version = 2u,
+            type = MessageType.FILE_TRANSFER.value,
+            senderID = peerID.hexToBytes(),
+            recipientID = myPeerID.hexToBytes(),
+            timestamp = nowMs.toULong(),
+            payload = BitchatFilePacket(
+                fileName = "unbound.jpg",
+                fileSize = 3,
+                mimeType = "image/jpeg",
+                content = byteArrayOf(1, 2, 3)
+            ).encode()!!,
+            signature = signature,
+            ttl = 7u
+        )
+
+        // Missing PeerInfo
+        whenever(delegate.getPeerInfo(peerID)).thenReturn(null)
+        assertFalse(handler.handleMessage(RoutedPacket(packet, peerID, "direct-link")))
+
+        // Missing noisePublicKey
+        whenever(delegate.getPeerInfo(peerID)).thenReturn(verifiedPeerInfo().copy(noisePublicKey = null))
+        assertFalse(handler.handleMessage(RoutedPacket(packet, peerID, "direct-link")))
+
+        // Mismatched noisePublicKey for peerID
+        whenever(delegate.getPeerInfo(peerID)).thenReturn(
+            verifiedPeerInfo().copy(noisePublicKey = ByteArray(32) { 0x7E })
+        )
+        assertFalse(handler.handleMessage(RoutedPacket(packet, peerID, "direct-link")))
+
+        // Missing delegate
+        handler.delegate = null
+        assertFalse(handler.handleMessage(RoutedPacket(packet, peerID, "direct-link")))
+        verify(delegate, never()).onMessageReceived(any())
+    }
+
+    @Test
+    fun `directed raw FILE_TRANSFER fails closed when pin lookup throws`() = runBlocking {
+        val nowMs = 1_700_000_000_000L
+        handler.clockMs = { nowMs }
+        whenever(delegate.getBroadcastRecipient()).thenReturn(SpecialRecipients.BROADCAST)
+        whenever(delegate.getPeerInfo(peerID)).thenReturn(verifiedPeerInfo())
+        whenever(delegate.getPeerNickname(peerID)).thenReturn(nickname)
+        whenever(delegate.verifySignature(any(), eq(peerID))).thenReturn(true)
+        whenever(delegate.isPrivateMediaPinned(noiseKey)).thenThrow(IllegalStateException("pin read failed"))
+        val packet = BitchatPacket(
+            version = 2u,
+            type = MessageType.FILE_TRANSFER.value,
+            senderID = peerID.hexToBytes(),
+            recipientID = myPeerID.hexToBytes(),
+            timestamp = nowMs.toULong(),
+            payload = BitchatFilePacket(
+                fileName = "pin-error.jpg",
+                fileSize = 3,
+                mimeType = "image/jpeg",
+                content = byteArrayOf(1, 2, 3)
+            ).encode()!!,
+            signature = signature,
+            ttl = 7u
+        )
+
+        assertFalse(handler.handleMessage(RoutedPacket(packet, peerID, "direct-link")))
+        verify(delegate, never()).onMessageReceived(any())
+        verify(delegate, never()).addOrUpdatePeer(any(), any())
+        Unit
+    }
+
+    @Test
+    fun `directed raw FILE_TRANSFER propagates coroutine CancellationException`() = runBlocking {
+        val nowMs = 1_700_000_000_000L
+        handler.clockMs = { nowMs }
+        whenever(delegate.getBroadcastRecipient()).thenReturn(SpecialRecipients.BROADCAST)
+        whenever(delegate.getPeerInfo(peerID)).thenReturn(verifiedPeerInfo())
+        whenever(delegate.getPeerNickname(peerID)).thenReturn(nickname)
+        whenever(delegate.verifySignature(any(), eq(peerID))).thenReturn(true)
+        whenever(delegate.isPrivateMediaPinned(noiseKey)).thenThrow(
+            kotlinx.coroutines.CancellationException("cancelled")
+        )
+        val packet = BitchatPacket(
+            version = 2u,
+            type = MessageType.FILE_TRANSFER.value,
+            senderID = peerID.hexToBytes(),
+            recipientID = myPeerID.hexToBytes(),
+            timestamp = nowMs.toULong(),
+            payload = BitchatFilePacket(
+                fileName = "cancel.jpg",
+                fileSize = 3,
+                mimeType = "image/jpeg",
+                content = byteArrayOf(1, 2, 3)
+            ).encode()!!,
+            signature = signature,
+            ttl = 7u
+        )
+
+        var cancelled = false
+        try {
+            handler.handleMessage(RoutedPacket(packet, peerID, "direct-link"))
+        } catch (_: kotlinx.coroutines.CancellationException) {
+            cancelled = true
+        }
+        assertTrue(cancelled)
+        verify(delegate, never()).onMessageReceived(any())
+    }
+
+    @Test
+    fun `removing peer during directed delivery does not recreate it`() = runBlocking {
+        val nowMs = 1_700_000_000_000L
+        val pm = PeerManager().apply { clockMs = { nowMs } }
+        try {
+            pm.updatePeerInfoFromVerifiedAnnouncement(
+                peerID = peerID,
+                nickname = nickname,
+                noisePublicKey = noiseKey,
+                signingPublicKey = signingKey,
+                isVerified = true,
+                capabilities = null
+            )
+            handler.clockMs = { nowMs }
+            whenever(delegate.getBroadcastRecipient()).thenReturn(SpecialRecipients.BROADCAST)
+            whenever(delegate.getPeerInfo(peerID)).thenAnswer { pm.getPeerInfo(peerID) }
+            whenever(delegate.getPeerNickname(peerID)).thenAnswer { pm.getPeerNickname(peerID) }
+            whenever(delegate.verifySignature(any(), eq(peerID))).thenReturn(true)
+            whenever(delegate.isPrivateMediaPinned(noiseKey)).thenReturn(false)
+            whenever(delegate.onMessageReceived(any())).thenAnswer { pm.removePeer(peerID) }
+
+            val packet = BitchatPacket(
+                version = 2u,
+                type = MessageType.FILE_TRANSFER.value,
+                senderID = peerID.hexToBytes(),
+                recipientID = myPeerID.hexToBytes(),
+                timestamp = nowMs.toULong(),
+                payload = BitchatFilePacket(
+                    fileName = "depart.jpg",
+                    fileSize = 3,
+                    mimeType = "image/jpeg",
+                    content = byteArrayOf(1, 2, 3)
+                ).encode()!!,
+                signature = signature,
+                ttl = 7u
+            )
+
+            assertTrue(handler.handleMessage(RoutedPacket(packet, peerID, "direct-link")))
+            assertNull(pm.getPeerInfo(peerID))
+            pm.updatePeerLastSeen(peerID)
+            assertNull(pm.getPeerInfo(peerID))
+        } finally {
+            pm.shutdown()
+        }
+    }
+
+    @Test
+    fun `directed raw FILE_TRANSFER enforces policy on literal TLV vector`() = runBlocking {
+        val nowMs = 1_700_000_000_000L
+        handler.clockMs = { nowMs }
+        whenever(delegate.getBroadcastRecipient()).thenReturn(SpecialRecipients.BROADCAST)
+        whenever(delegate.getPeerInfo(peerID)).thenReturn(verifiedPeerInfo())
+        whenever(delegate.getPeerNickname(peerID)).thenReturn(nickname)
+        whenever(delegate.verifySignature(any(), eq(peerID))).thenReturn(true)
+        val vectorPayload = "01000161020004000000020300016d0400000002dead".hexToBytes()
+        val packet = BitchatPacket(
+            version = 2u,
+            type = MessageType.FILE_TRANSFER.value,
+            senderID = peerID.hexToBytes(),
+            recipientID = myPeerID.hexToBytes(),
+            timestamp = nowMs.toULong(),
+            payload = vectorPayload,
+            signature = signature,
+            ttl = 7u
+        )
+
+        whenever(delegate.isPrivateMediaPinned(noiseKey)).thenReturn(false)
+        assertTrue(handler.handleMessage(RoutedPacket(packet, peerID, "direct-link")))
+        val captor = argumentCaptor<com.bitchat.android.model.BitchatMessage>()
+        verify(delegate).onMessageReceived(captor.capture())
+        assertTrue(captor.firstValue.isPrivate)
+        assertTrue(java.io.File(captor.firstValue.content).readBytes().contentEquals("dead".hexToBytes()))
+
+        whenever(delegate.isPrivateMediaPinned(noiseKey)).thenReturn(true)
+        assertFalse(handler.handleMessage(RoutedPacket(packet, peerID, "direct-link")))
+        verify(delegate, times(1)).onMessageReceived(any())
     }
 
     @Test
@@ -1067,7 +1422,8 @@ class MessageHandlerTest {
             assertEquals(nickname, firstValue.sender)
             assertEquals("from-departed-peer", firstValue.content)
         }
-        verify(delegate, never()).updatePeerNickname(any(), any())
+        verify(delegate, never()).addOrUpdatePeer(any(), any())
+        Unit
     }
 
     @Test
