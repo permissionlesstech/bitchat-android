@@ -89,7 +89,7 @@ Encode/Decode implementation: `com.bitchat.android.model.RequestSyncPacket` and 
 - For `ANNOUNCE` packets (when `requestedTypes` includes `ANNOUNCE`):
   - Include missing fresh live announcements (`<= STALE_PEER_TIMEOUT_MS`) that either fall within `request.sinceTimestamp` (`sinceTimestamp == null || timestamp >= sinceTimestamp`) or belong to a sender with a missing `MESSAGE` being served in this response.
   - Include missing historical key-bearing announcements (`> STALE_PEER_TIMEOUT_MS`, up to 6 hours + 3 minutes grace) **only** when at least one `MESSAGE` from that sender is missing and being served in this response.
-- Send missing `ANNOUNCE` packets before non-announce packets, ordered chronologically (ascending timestamp, packet ID breaks ties), with `TTL = 0` directly to the requester.
+- Send missing `ANNOUNCE` packets before non-announce packets, ordered chronologically (ascending timestamp, packet ID breaks ties), with `TTL = 0` directly to the requester. Android sets header flag `0x10` (`isSyncReply`, iOS `isRSR`) on `MESSAGE`, `GROUP_MESSAGE`, `FILE_TRANSFER`, `BOARD_POST`, and cached fragments of eligible non-`ANNOUNCE` types. Live and historical `ANNOUNCE` replies and their fragments remain unmarked (flag `0x10` clear) so they retain the ordinary timestamp checks on iOS. Invalid fragments are rejected before caching.
 - On the receiver, a `TTL = 0` `ANNOUNCE` older than `STALE_PEER_TIMEOUT_MS` (up to 6 hours + 3 minutes grace) undergoes full Ed25519 signature, Noise-key-to-peerID, and key-conflict validation and records the sender's verified key and nickname only in an offline historical key store (never marking the departed peer online, never updating the active peer roster, and never re-broadcasting).
 - Pace response packets at least 20 ms apart, and no faster than the link to the requester carries them, so that a response never fills the send queue that live traffic (handshakes, DMs) shares. Over BLE that means 100 ms of air time per frame and no response packet while the link has a backlog. Serve one response batch at a time per requesting peer, so a slow link delays only its own responses; cancel active response work on `stop()` or `clear()`.
 
@@ -142,6 +142,7 @@ Items requiring cross-client consensus:
 - GCS hashing function and mapping to `[1, M)` with MSB-first Golomb-Rice bitstream (`P in 1..32`).
 - Payload TLV layout (16-bit big-endian lengths): `0x01 = P (uint8)`, `0x02 = M (uint32 BE)`, `0x03 = data`, `0x04 = types (LE bitfield)`, `0x05 = sinceTimestamp (uint64 BE)`, skipping unknown TLVs (`0x06`, etc.).
 - Packet type and scope: `REQUEST_SYNC = 0x21`; local-only (`TTL = 0`, never relayed).
+- Sync-reply header flag: bit 4 (`0x10`, `isSyncReply` / iOS `isRSR`). Each newly generated outer fragment inherits the original packet's sync-reply flag. The flag is unsigned, excluded from packet identity, and ignored by Android on receive.
 
 Requester-defined / local policy:
 

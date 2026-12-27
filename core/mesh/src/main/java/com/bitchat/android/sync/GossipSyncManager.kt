@@ -866,12 +866,28 @@ class GossipSyncManager(
                     next.peerID,
                     packet.copy(
                         ttl = AppConstants.SYNC_TTL_HOPS,
-                        isSyncReply = packet.type == MessageType.BOARD_POST.value
+                        isSyncReply = shouldMarkSyncReply(packet)
                     )
                 )
             }
         }
     }
+
+    private fun shouldMarkSyncReply(packet: BitchatPacket): Boolean =
+        when (MessageType.fromValue(packet.type)) {
+            MessageType.MESSAGE,
+            MessageType.GROUP_MESSAGE,
+            MessageType.FILE_TRANSFER,
+            MessageType.BOARD_POST -> true
+            MessageType.FRAGMENT -> {
+                val fragment = FragmentPayload.decode(packet.payload)
+                fragment != null &&
+                    fragment.isValid() &&
+                    fragment.originalType != MessageType.ANNOUNCE.value &&
+                    SyncTypeFlags.isSyncableFragmentOriginalType(fragment.originalType)
+            }
+            else -> false
+        }
 
     private fun tryConsumeUnannouncedMessageSend(
         requesterKey: String,
