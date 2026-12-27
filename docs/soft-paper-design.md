@@ -89,15 +89,16 @@ more than one screen there, not here.
   asks for leads to the system settings.
 - In a private chat the avatar and name are one target, which reaches to the actions on the right.
   It opens the overview, a page of its own: a large avatar, the name and one line of state
-  (`OverviewHero`), then round buttons for what to do now (`OverviewActions`): Message and
-  Walkie-talkie (a person only) and Mute, which is filled with `action` while on. The chat stays open behind
-  it. Actions that cannot work are left out and the rest stay centred: Walkie-talkie needs someone
+  (`OverviewHero`). The chat stays open behind it. A person then has round buttons for what to do
+  now (`OverviewActions`): Message, Walkie-talkie and Mute, which is filled with `action` while on.
+  Actions that cannot work are left out and the rest stay centred: Walkie-talkie needs someone
   on the mesh, Favorite needs more than a Nostr key.
 - A group's chat has the walkie-talkie and the crew radar at the end of its header, joined on an
   island (`GroupHeaderIsland`). Both are there whoever is in range, since both also work over the
   internet.
 - **A person** goes on with Verify and Favorite, Shared, the groups in common and Block. **A group**
-  goes on with Crew radar and Walkie-talkie in one card, Shared, its members and Leave. Members lead to their profile, whose
+  goes on with Crew radar and Walkie-talkie in one card, Shared, its members, and Mute above Leave in the
+  last card. Members lead to their profile, whose
   Message opens a chat; admins also get the ⋮ menu to manage them. Going back retraces the pages.
 - **Shared** is one line of the latest photos, videos and files (`SharedMediaStrip`). When there are
   more, its label leads to all of them: photos and videos as a grid, files as a list. A video tile
