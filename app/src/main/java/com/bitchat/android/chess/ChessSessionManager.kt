@@ -368,7 +368,9 @@ class ChessSessionManager(context: Context? = null) {
             }
             ChessWireKind.DRAW_DECLINE -> {
                 val cur = _matches.value[wire.g] ?: return true
+                val offeredPly = cur.outgoingDrawOfferPly ?: return true
                 if (!matchesPeer(cur.peerKey, peerKey) || cur.status != ChessMatchStatus.ACTIVE) return true
+                if (wire.ply != null && wire.ply != offeredPly) return true
                 _matches.update { it + (wire.g to cur.copy(outgoingDrawOfferPly = null, updatedAtMs = now)) }
             }
             ChessWireKind.RESIGN -> {

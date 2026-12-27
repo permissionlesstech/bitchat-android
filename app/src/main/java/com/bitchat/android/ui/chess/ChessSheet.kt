@@ -429,6 +429,7 @@ private fun ChessMatchScreen(
     var isBoardFlipped by remember(session.id) { mutableStateOf(false) }
     var viewingPly by remember(session.id) { mutableStateOf<Int?>(null) }
     var showOptionsMenu by remember(session.id) { mutableStateOf(false) }
+    var showResignConfirm by remember(session.id) { mutableStateOf(false) }
 
     val perspective = if (isBoardFlipped) session.localColor.opposite else session.localColor
     val isViewingLive = viewingPly == null || viewingPly == session.state.moveHistory.size
@@ -662,9 +663,26 @@ private fun ChessMatchScreen(
                     DropdownMenuItem(text = { Text("Flip Board") }, onClick = { isBoardFlipped = !isBoardFlipped; showOptionsMenu = false })
                     if (session.status == ChessMatchStatus.ACTIVE && !session.state.outcome.isFinished) {
                         DropdownMenuItem(text = { Text("Offer Draw") }, onClick = { manager.offerDraw(session.id); showOptionsMenu = false })
-                        DropdownMenuItem(text = { Text("Resign") }, onClick = { manager.resign(session.id); showOptionsMenu = false })
+                        DropdownMenuItem(text = { Text("Resign") }, onClick = { showResignConfirm = true; showOptionsMenu = false })
                     }
                 }
+            }
+            if (showResignConfirm) {
+                AlertDialog(
+                    onDismissRequest = { showResignConfirm = false },
+                    title = { Text("Resign Match?") },
+                    text = { Text("This will immediately end the match and update your FIDE rating.") },
+                    confirmButton = {
+                        TextButton(onClick = { showResignConfirm = false; manager.resign(session.id) }) {
+                            Text("Resign", color = Color(0xFFE53935))
+                        }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = { showResignConfirm = false }) {
+                            Text("Cancel")
+                        }
+                    }
+                )
             }
             Text(
                 "💬 Chat",

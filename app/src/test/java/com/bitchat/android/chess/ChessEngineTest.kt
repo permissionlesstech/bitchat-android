@@ -113,8 +113,21 @@ class ChessEngineTest {
         assertTrue(encoded.startsWith(ChessWireMessage.PREFIX))
         assertEquals(msg, ChessWireMessage.decode(encoded))
 
-        val c1 = ChessWireMessage.resolveChallengerColor(ChessColorPreference.RANDOM, "abc12345")
-        val c2 = ChessWireMessage.resolveChallengerColor(ChessColorPreference.RANDOM, "abc12345")
-        assertEquals(c1, c2)
+        // Cross-client golden v1 vectors (shared with iOS ChessProtocol.swift)
+        val goldenInvite = """[BCCHESS:v1]{"t":"invite","g":"abc12345","tc":600,"inc":0,"col":"r","elo":1520,"gms":12,"pk":1540}"""
+        assertEquals(msg, ChessWireMessage.decode(goldenInvite))
+
+        val goldenMove = """[BCCHESS:v1]{"t":"move","g":"abc12345","u":"e2e4","ply":1,"ms":595000}"""
+        val decodedMove = ChessWireMessage.decode(goldenMove)
+        assertNotNull(decodedMove)
+        assertEquals(ChessWireKind.MOVE, decodedMove!!.t)
+        assertEquals("e2e4", decodedMove.u)
+        assertEquals(1, decodedMove.ply)
+        assertEquals(595000, decodedMove.ms)
+
+        // Deterministic FNV-1a 32-bit color resolution ("abc12345" -> 0xcc1e83a2 -> WHITE on both iOS and Android)
+        assertEquals(ChessColor.WHITE, ChessWireMessage.resolveChallengerColor(ChessColorPreference.WHITE, "abc12345"))
+        assertEquals(ChessColor.BLACK, ChessWireMessage.resolveChallengerColor(ChessColorPreference.BLACK, "abc12345"))
+        assertEquals(ChessColor.WHITE, ChessWireMessage.resolveChallengerColor(ChessColorPreference.RANDOM, "abc12345"))
     }
 }
