@@ -727,16 +727,7 @@ class ChatViewModel @Inject constructor(
         messageSender.sendMessage(content, onAccepted)
 
     fun sendPrivateMessageToPeer(peerKey: String, content: String) {
-        val currentNickname = state.getNicknameValue() ?: "anon"
-        privateChatManager.sendPrivateMessage(
-            content = content,
-            peerID = peerKey,
-            recipientNickname = null,
-            senderNickname = currentNickname,
-            myPeerID = meshService.myPeerID
-        ) { msgContent, targetPeer, recipientNick, messageID ->
-            messageRouter.sendPrivate(msgContent, targetPeer, recipientNick, messageID)
-        }
+        messageSender.sendPrivateChatSheetMessage(peerKey, content)
     }
 
     fun startReply(composer: String, target: ReplyTarget) = messageSender.startReply(composer, target)
