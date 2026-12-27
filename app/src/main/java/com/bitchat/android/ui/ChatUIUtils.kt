@@ -15,12 +15,12 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import com.bitchat.android.model.BitchatMessage
+import com.bitchat.android.model.PeerNickname
 import com.bitchat.android.util.RtlBidiHelper
 import com.bitchat.android.ui.theme.PaperPalette
 import com.bitchat.android.ui.theme.ChatVisualTokens
 import com.bitchat.android.ui.theme.colorForPeer
 import java.text.SimpleDateFormat
-import java.text.Normalizer
 import java.util.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -166,19 +166,7 @@ fun formatTextMessageBody(
 /**
  * Split a name into base and a '#abcd' suffix if present (matches iOS splitSuffix exactly)
  */
-fun splitSuffix(name: String): Pair<String, String> {
-    if (name.length < 5) return Pair(name, "")
-    
-    val suffix = name.takeLast(5)
-    if (suffix.startsWith("#") && suffix.drop(1).all { 
-        it.isDigit() || it.lowercaseChar() in 'a'..'f' 
-    }) {
-        val base = name.dropLast(5)
-        return Pair(base, suffix)
-    }
-    
-    return Pair(name, "")
-}
+fun splitSuffix(name: String): Pair<String, String> = PeerNickname.splitSuffix(name)
 
 /**
  * Resolve a typed nickname to a mesh peer ID.
@@ -193,10 +181,7 @@ internal sealed class NicknameResolution {
     data object Ambiguous : NicknameResolution()
 }
 
-private fun canonicalNickname(name: String): String = Normalizer.normalize(
-    Normalizer.normalize(name.trim(), Normalizer.Form.NFC).lowercase(Locale.ROOT),
-    Normalizer.Form.NFC
-)
+private fun canonicalNickname(name: String): String = PeerNickname.canonical(name)
 
 internal fun resolvePeerIDForNickname(
     query: String,
@@ -237,7 +222,7 @@ internal fun uniquePeerIDForNickname(
 /** First four hex characters of a mesh peer ID, matching mention coloring. */
 internal fun meshPeerSuffix(peerID: String): String = "#${peerID.take(4)}"
 
-internal fun canonicalNicknameBase(name: String): String = canonicalNickname(splitSuffix(name.trim()).first)
+internal fun canonicalNicknameBase(name: String): String = PeerNickname.canonicalBase(name)
 
 internal fun duplicateMeshBaseNames(nicknames: Map<String, String>): Set<String> =
     nicknames.values
