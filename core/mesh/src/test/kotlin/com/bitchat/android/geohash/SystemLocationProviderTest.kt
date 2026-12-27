@@ -186,6 +186,31 @@ class SystemLocationProviderTest {
     }
 
     @Test
+    @Config(sdk = [34], application = Application::class)
+    fun `updates that save power leave the GPS alone where something else is on`() {
+        val app = RuntimeEnvironment.getApplication()
+        shadowOf(app).grantPermissions(
+            Manifest.permission.ACCESS_FINE_LOCATION,
+            Manifest.permission.ACCESS_COARSE_LOCATION
+        )
+        val shadowLm = shadowOf(app.getSystemService(Context.LOCATION_SERVICE) as LocationManager)
+        shadowLm.setProviderEnabled(LocationManager.GPS_PROVIDER, true)
+        shadowLm.setProviderEnabled(LocationManager.NETWORK_PROVIDER, true)
+        val provider = SystemLocationProvider(app, isAllowed = { true })
+        val callback: (Location) -> Unit = {}
+
+        provider.requestLocationUpdates(60_000L, 0f, savePower = true, callback)
+        assertTrue(shadowLm.getLegacyLocationRequests(LocationManager.GPS_PROVIDER).isEmpty())
+        assertEquals(1, shadowLm.getLegacyLocationRequests(LocationManager.NETWORK_PROVIDER).size)
+        provider.removeLocationUpdates(callback)
+        assertTrue(shadowLm.getLegacyLocationRequests(LocationManager.NETWORK_PROVIDER).isEmpty())
+
+        shadowLm.setProviderEnabled(LocationManager.NETWORK_PROVIDER, false)
+        provider.requestLocationUpdates(60_000L, 0f, savePower = true, callback)
+        assertEquals(1, shadowLm.getLegacyLocationRequests(LocationManager.GPS_PROVIDER).size)
+    }
+
+    @Test
     fun `requestFreshLocation does not register second provider if first completes during registration`() {
         val app = RuntimeEnvironment.getApplication()
         shadowOf(app).grantPermissions(

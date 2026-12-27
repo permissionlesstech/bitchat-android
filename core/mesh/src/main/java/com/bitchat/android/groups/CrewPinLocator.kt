@@ -75,13 +75,29 @@ class CrewPinLocator(
 
     private var updatesIntervalMs = 0L
 
+    @Volatile
+    private var updatesSavePower = false
+
+    /**
+     * The latest update while [isSavingPower]. It is only good enough to tell whether we are still
+     * where the last fix says; see [confirmPlace].
+     */
+    @Volatile
+    var roughFix: CrewFix? = null
+        private set
+
     /** Keeps each update as the last fix, unless consent or hardware access was revoked. */
     private val onUpdate: (Location) -> Unit = { location ->
         val token = updatesToken
         val fix = location.toFix()
         if (token != null && fix != null && hasHardwareAccess()) {
             access.runIfAllowed(token) {
-                if (shouldAcceptFix(lastFix, fix)) {
+                if (updatesSavePower) {
+                    if (fix.accuracyMeters <= MAX_ROUGH_ACCURACY_METERS) {
+                        roughFix = fix
+                        _fixUpdates.tryEmit(fix)
+                    }
+                } else if (shouldAcceptFix(lastFix, fix)) {
                     lastFix = fix
                     _fixUpdates.tryEmit(fix)
                 }
@@ -90,6 +106,9 @@ class CrewPinLocator(
     }
 
     val isUpdating: Boolean get() = updatesToken != null
+
+    /** Whether the running updates are rough ones that spare the GPS. */
+    val isSavingPower: Boolean get() = isUpdating && updatesSavePower
 
     val isAllowed: Boolean get() = access.isEnabled
 
@@ -105,6 +124,7 @@ class CrewPinLocator(
         access.update(allowed)
         if (!allowed) {
             lastFix = null
+            roughFix = null
             stopUpdates()
             // Also cancels pending one-shot requests.
             provider.cancel()
@@ -112,18 +132,21 @@ class CrewPinLocator(
     }
 
     /**
-     * Asks for a fix every [intervalMs] and keeps the latest. Does nothing while they run at that
-     * pace, or while reading is not allowed; call again once it is.
+     * Asks for a fix every [intervalMs] and keeps the latest, or with [savePower] for a [roughFix],
+     * which leaves the last fix as it is. Does nothing while they run like that, or while reading
+     * is not allowed; call again once it is.
      */
     @Synchronized
-    fun startUpdates(intervalMs: Long) {
-        if (updatesToken != null && updatesIntervalMs == intervalMs) return
+    fun startUpdates(intervalMs: Long, savePower: Boolean = false) {
+        if (updatesToken != null && updatesIntervalMs == intervalMs && updatesSavePower == savePower) return
         val token = access.captureToken() ?: return
         if (!hasHardwareAccess()) return
         stopUpdates()
         updatesToken = token
         updatesIntervalMs = intervalMs
-        provider.requestLocationUpdates(intervalMs, 0f, onUpdate)
+        updatesSavePower = savePower
+        roughFix = null
+        provider.requestLocationUpdates(intervalMs, 0f, savePower, onUpdate)
     }
 
     @Synchronized
@@ -131,6 +154,17 @@ class CrewPinLocator(
         if (updatesToken == null) return
         updatesToken = null
         provider.removeLocationUpdates(onUpdate)
+    }
+
+    /** Takes [rough] as proof that we are still where the last fix says, which counts as new again. */
+    fun confirmPlace(rough: CrewFix) {
+        val token = updatesToken ?: return
+        access.runIfAllowed(token) {
+            lastFix = lastFix?.let {
+                if (rough.elapsedRealtimeMs <= it.elapsedRealtimeMs) it
+                else CrewFix(it.latitude, it.longitude, it.accuracyMeters, rough.elapsedRealtimeMs)
+            }
+        }
     }
 
     /** The last fix, if it is at most [maxAgeMs] old and reading is still allowed. */
@@ -195,6 +229,8 @@ class CrewPinLocator(
         const val MAX_FIX_AGE_MS = 120_000L
         /** How long the first fix of a share may take. */
         const val FIX_TIMEOUT_MS = 30_000L
+        /** A rough fix vaguer than this cannot tell whether we are still in the same place. */
+        const val MAX_ROUGH_ACCURACY_METERS = 100f
         /** Age after which a coarser provider (e.g. indoor network) may replace a finer GPS fix. */
         internal const val COARSE_SUPERSEDE_AGE_MS = 15_000L
         /** Minimum elapsed time before a modestly noisier fix replaces the current one. */

@@ -25,6 +25,7 @@ class CrewPinSharerTest {
     private var hasPermission = true
     private var groupTakesPins = true
     private var relaysTakePins = true
+    private var isRadarShown = false
     private val sent = mutableListOf<Sent>()
 
     private class Sent(val conversationID: String, val pin: CrewLocationBeacon, val viaRelays: Boolean, val atMs: Long)
@@ -57,15 +58,16 @@ class CrewPinSharerTest {
                 )
             },
             clock = wallClock,
-            monotonicClock = monoClock
+            monotonicClock = monoClock,
+            needsPrecision = { isRadarShown }
         )
         return Crew(radar, locator, sharer)
     }
 
-    private fun TestScope.fixNow(lat: Double = 0.0001) = Location("synthetic").apply {
+    private fun TestScope.fixNow(lat: Double = 0.0001, accuracyMeters: Float = 5f) = Location("synthetic").apply {
         latitude = lat
         longitude = -0.0002
-        accuracy = 5f
+        accuracy = accuracyMeters
         elapsedRealtimeNanos = testScheduler.currentTime * 1_000_000
     }
 
@@ -126,14 +128,91 @@ class CrewPinSharerTest {
         assertTrue("the relays get each of them", still.drop(1).all { it.viaRelays })
         assertEquals(CrewShareHealth.LIVE, crew.sharer.health.value)
 
-        // About 110 meters on, reported before the next one is due.
-        advanceTimeBy(5_000)
+        // About 110 meters on, reported before the next one is due. The pin waits for the GPS.
+        advanceTimeBy(20_000)
         val before = sent.size
+        provider.update(fixNow(lat = 0.0010, accuracyMeters = 40f))
+        runCurrent()
+        assertFalse(provider.savePower)
+        assertEquals(before, sent.size)
+        advanceTimeBy(5_000)
         provider.update(fixNow(lat = 0.0011))
         runCurrent()
         assertEquals(before + 1, sent.size)
         assertEquals(0.0011, sent.last().pin.latitude, 1e-9)
         assertEquals(CrewPinSharer.UPDATE_INTERVAL_MS, provider.intervalMs)
+    }
+
+    /** Shares until we count as staying in one place. */
+    private fun TestScope.settle(crew: Crew) {
+        start(crew, group, duration = CrewShareDuration.UNTIL_STOPPED)
+        walk(CrewStillness.STILL_AFTER_MS + CrewPinSharer.UPDATE_INTERVAL_MS)
+    }
+
+    @Test
+    fun `whoever stays put is not located by GPS, and their pin stays where it was`() = runTest {
+        val crew = crew()
+        start(crew, group, duration = CrewShareDuration.UNTIL_STOPPED)
+        walk(CrewStillness.STILL_AFTER_MS)
+        assertFalse(provider.savePower)
+        walk(CrewPinSharer.UPDATE_INTERVAL_MS)
+        assertTrue(provider.savePower)
+
+        val settled = sent.size
+        repeat(10) {
+            advanceTimeBy(CrewPinSharer.STILL_INTERVAL_MS)
+            provider.update(fixNow(lat = 0.0004, accuracyMeters = 50f))
+            runCurrent()
+        }
+        assertTrue(provider.savePower)
+        assertTrue(sent.size >= settled + 9)
+        assertTrue(sent.all { it.pin.latitude == sent.first().pin.latitude && it.pin.accuracyMeters == 5 })
+        assertTrue(sent.zipWithNext().all { (a, b) -> b.atMs - a.atMs <= CrewPinSharer.STILL_INTERVAL_MS })
+        assertEquals(CrewShareHealth.LIVE, crew.sharer.health.value)
+    }
+
+    @Test
+    fun `without usable rough fixes the GPS takes over again, until we have moved`() = runTest {
+        val crew = crew()
+        settle(crew)
+        assertTrue(provider.savePower)
+
+        // One from a far cell tower tells nothing. The last precise one is 30 seconds old by now.
+        advanceTimeBy(CrewPinSharer.STILL_INTERVAL_MS - 5_000)
+        provider.update(fixNow(lat = 0.01, accuracyMeters = 1_500f))
+        runCurrent()
+        assertTrue(provider.savePower)
+        advanceTimeBy(5_000)
+        runCurrent()
+        assertFalse(provider.savePower)
+        assertEquals(CrewPinSharer.STILL_INTERVAL_MS, provider.intervalMs)
+
+        val before = sent.size
+        provider.update(fixNow())
+        runCurrent()
+        assertEquals(before + 1, sent.size)
+        repeat(5) {
+            advanceTimeBy(CrewPinSharer.STILL_INTERVAL_MS)
+            provider.update(fixNow())
+            runCurrent()
+        }
+        assertFalse(provider.savePower)
+        assertEquals(CrewShareHealth.LIVE, crew.sharer.health.value)
+    }
+
+    @Test
+    fun `the GPS stays on while a radar needs our position`() = runTest {
+        isRadarShown = true
+        val crew = crew()
+        settle(crew)
+        assertEquals(CrewPinSharer.STILL_INTERVAL_MS, provider.intervalMs)
+        assertFalse(provider.savePower)
+
+        isRadarShown = false
+        advanceTimeBy(CrewPinSharer.STILL_INTERVAL_MS)
+        provider.update(fixNow())
+        runCurrent()
+        assertTrue(provider.savePower)
     }
 
     @Test
@@ -354,6 +433,7 @@ class CrewPinSharerTest {
         var updateRequests = 0
         var updateRemovals = 0
         var intervalMs = 0L
+        var savePower = false
         var isAllowed: () -> Boolean = { false }
         private var pending: ((Location?) -> Unit)? = null
         private var updates: ((Location) -> Unit)? = null
@@ -378,10 +458,12 @@ class CrewPinSharerTest {
         override fun requestLocationUpdates(
             intervalMs: Long,
             minDistanceMeters: Float,
+            savePower: Boolean,
             callback: (Location) -> Unit
         ) {
             updateRequests += 1
             this.intervalMs = intervalMs
+            this.savePower = savePower
             updates = callback
         }
 

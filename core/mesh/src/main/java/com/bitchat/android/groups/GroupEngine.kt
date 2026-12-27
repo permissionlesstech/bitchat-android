@@ -115,6 +115,7 @@ abstract class GroupEngine<E : MeshGroupEnvironment> protected constructor(
             radar = crewRadar,
             locator = { crewLocator },
             prepareAccess = ::syncCrewLocationAccess,
+            needsPrecision = { crewConsent.isShownOnRadar },
             batteryPercent = { CrewPinLocator.batteryPercent(context) },
             send = ::sendCrewLocation
         )

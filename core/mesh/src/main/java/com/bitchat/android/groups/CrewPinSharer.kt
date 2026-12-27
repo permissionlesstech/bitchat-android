@@ -9,6 +9,7 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onSubscription
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
@@ -36,6 +37,10 @@ enum class CrewShareHealth {
  * group, which keeps relay traffic within limits. Each pin is shown for [PIN_TTL_SECONDS] at most,
  * so that it disappears soon after sharing stops.
  *
+ * Whoever stays in one place is not located by GPS meanwhile, but by Wi-Fi and cell towers. That
+ * only tells whether they are still there: their pin keeps the last precise position. Once they set
+ * off, or if nothing tells for [MAX_PIN_FIX_AGE_MS], the GPS is back.
+ *
  * Wakes directly on location callbacks from [CrewPinLocator.fixUpdates] and measures intervals
  * on [monotonicClock] (`elapsedRealtime`), so screen-off CPU sleep or wall-clock NTP adjustments
  * never stall pin transmission.
@@ -49,7 +54,9 @@ class CrewPinSharer(
     private val batteryPercent: () -> Int?,
     private val send: suspend (conversationID: String, pin: CrewLocationBeacon, viaRelays: Boolean) -> CrewPinDispatch,
     private val clock: () -> Long = System::currentTimeMillis,
-    private val monotonicClock: () -> Long = SystemClock::elapsedRealtime
+    private val monotonicClock: () -> Long = SystemClock::elapsedRealtime,
+    /** Whether something else needs our precise position too, even while we stay in one place. */
+    private val needsPrecision: () -> Boolean = { false }
 ) {
     private val _health = MutableStateFlow(CrewShareHealth.IDLE)
     val health: StateFlow<CrewShareHealth> = _health.asStateFlow()
@@ -71,39 +78,66 @@ class CrewPinSharer(
         val startedMonoMs = monotonicClock()
         val lastRelayMonoMs = HashMap<String, Long>()
         val stillness = CrewStillness()
-        var lastSendMonoMs: Long? = null
+        // Null sends the next fix at once.
+        var nextSendMonoMs: Long? = null
+        var canSavePower = true
+        var leftAtMonoMs = Long.MIN_VALUE
         _health.value = CrewShareHealth.LOCATING
         try {
             // The first pin goes out as soon as there is a fix, reusing one already fresh.
             if (locator.recentFix(MAX_FIRST_FIX_AGE_MS) == null) locator.freshFix()
             while (true) {
+                if (locator.isSavingPower && locator.canRead) {
+                    val rough = locator.roughFix
+                    val hasLeft = rough != null && !stillness.update(rough)
+                    if (rough != null && !hasLeft) locator.confirmPlace(rough)
+                    if (hasLeft || locator.recentFix(MAX_PIN_FIX_AGE_MS - 1) == null) {
+                        if (hasLeft) leftAtMonoMs = rough.elapsedRealtimeMs else canSavePower = false
+                        nextSendMonoMs = null
+                        val intervalMs = if (hasLeft) UPDATE_INTERVAL_MS else STILL_INTERVAL_MS
+                        withTimeoutOrNull(nextTickDelay(radar.sharing.value, CrewPinLocator.FIX_TIMEOUT_MS)) {
+                            locator.fixUpdates.onSubscription { locator.startUpdates(intervalMs) }.first()
+                        }
+                    }
+                }
                 radar.endExpiredShares()
                 val shares = radar.sharing.value
                 if (shares.isEmpty()) return
                 prepareAccess()
-                val fix = locator.recentFix(MAX_PIN_FIX_AGE_MS)
+                val fix = locator.recentFix(MAX_PIN_FIX_AGE_MS)?.takeIf { it.elapsedRealtimeMs > leftAtMonoMs }
                 fix?.let(stillness::update)
                 val intervalMs = if (stillness.isStill) STILL_INTERVAL_MS else UPDATE_INTERVAL_MS
-                locator.startUpdates(intervalMs)
+                if (!stillness.isStill) canSavePower = true
+                locator.startUpdates(
+                    intervalMs,
+                    savePower = stillness.isStill && fix != null && canSavePower && !needsPrecision()
+                )
                 val nowMonoMs = monotonicClock()
+                val isDue = nextSendMonoMs?.let { nowMonoMs >= it - FIX_WAKE_JITTER_MS } ?: true
                 _health.value = when {
+                    fix != null && !isDue -> _health.value
                     fix != null -> {
-                        lastSendMonoMs = nowMonoMs
+                        nextSendMonoMs = nowMonoMs + intervalMs
                         sendAll(fix, shares, lastRelayMonoMs, nowMonoMs)
                     }
                     !locator.canRead -> CrewShareHealth.UNAVAILABLE
                     nowMonoMs - startedMonoMs < CrewPinLocator.FIX_TIMEOUT_MS -> CrewShareHealth.LOCATING
                     else -> CrewShareHealth.NO_FIX
                 }
-                val waitMs = nextTickDelay(shares, intervalMs)
+                val untilSendMs = if (fix != null) nextSendMonoMs?.minus(nowMonoMs) else null
+                // By then the GPS must take over, unless a rough fix has confirmed our place.
+                val untilStaleMs = fix?.takeIf { locator.isSavingPower }
+                    ?.let { it.elapsedRealtimeMs + MAX_PIN_FIX_AGE_MS - nowMonoMs }
+                val waitMs = nextTickDelay(shares, minOf(untilSendMs ?: intervalMs, untilStaleMs ?: Long.MAX_VALUE))
                 if (waitMs > 0) {
                     withTimeoutOrNull(waitMs) {
                         locator.fixUpdates.first { update ->
                             // Whoever sets off is followed at the usual pace again at once.
-                            if (stillness.isStill && !stillness.update(update)) return@first true
-                            val currentMono = monotonicClock()
-                            val prev = lastSendMonoMs
-                            prev == null || currentMono - prev >= intervalMs - FIX_WAKE_JITTER_MS
+                            if (stillness.isStill && !stillness.update(update)) {
+                                nextSendMonoMs = null
+                                return@first true
+                            }
+                            nextSendMonoMs?.let { monotonicClock() >= it - FIX_WAKE_JITTER_MS } ?: true
                         }
                     }
                 }
