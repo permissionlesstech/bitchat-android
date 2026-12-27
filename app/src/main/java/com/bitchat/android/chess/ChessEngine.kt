@@ -188,7 +188,7 @@ data class ChessGameState(
 ) {
     fun pieceAt(square: ChessSquare): ChessPiece? = board[square.index]
 
-    fun repetitionKey(): String {
+    fun fenBoardAndState(): String {
         val rows = (7 downTo 0).map { r ->
             buildString {
                 var empty = 0
@@ -208,7 +208,42 @@ data class ChessGameState(
         return "${rows.joinToString("/")} ${activeColor.code} ${castlingRights.fenString} $ep"
     }
 
-    fun toFEN(): String = "${repetitionKey()} $halfMoveClock $fullMoveNumber"
+    fun repetitionKey(): String {
+        val rows = (7 downTo 0).map { r ->
+            buildString {
+                var empty = 0
+                for (f in 0..7) {
+                    val p = board[r * 8 + f]
+                    if (p != null) {
+                        if (empty > 0) { append(empty); empty = 0 }
+                        append(p.fenChar)
+                    } else {
+                        empty++
+                    }
+                }
+                if (empty > 0) append(empty)
+            }
+        }
+        val ep = enPassantTarget?.takeIf { hasLegalEnPassantCapture(it) }?.algebraic ?: "-"
+        return "${rows.joinToString("/")} ${activeColor.code} ${castlingRights.fenString} $ep"
+    }
+
+    private fun hasLegalEnPassantCapture(target: ChessSquare): Boolean {
+        val pawnRank = if (activeColor == ChessColor.WHITE) target.rank - 1 else target.rank + 1
+        if (pawnRank !in 0..7) return false
+        for (df in intArrayOf(-1, 1)) {
+            val pf = target.file + df
+            if (pf !in 0..7) continue
+            val from = ChessSquare(pf, pawnRank)
+            val p = pieceAt(from)
+            if (p != null && p.color == activeColor && p.type == ChessPieceType.PAWN) {
+                if (!leavesKingInCheck(ChessMove(from, target), activeColor)) return true
+            }
+        }
+        return false
+    }
+
+    fun toFEN(): String = "${fenBoardAndState()} $halfMoveClock $fullMoveNumber"
 
     fun kingSquare(color: ChessColor): ChessSquare? {
         for (idx in 0 until 64) {
@@ -590,15 +625,38 @@ data class ChessGameState(
         return false
     }
 
-    fun hasMatingMaterial(color: ChessColor): Boolean {
-        var minorCount = 0
-        for (p in board) {
-            if (p == null || p.color != color || p.type == ChessPieceType.KING) continue
-            if (p.type == ChessPieceType.PAWN || p.type == ChessPieceType.ROOK || p.type == ChessPieceType.QUEEN) return true
-            minorCount++
-            if (minorCount >= 2) return true
+    fun hasMatingMaterial(winner: ChessColor): Boolean {
+        val loser = winner.opposite
+        val winnerBishops = mutableListOf<Boolean>()
+        var winnerKnights = 0
+        var loserHasAnyNonKing = false
+        val loserBishops = mutableListOf<Boolean>()
+        var loserHasNonBishop = false
+
+        for (idx in 0 until 64) {
+            val p = board[idx] ?: continue
+            if (p.type == ChessPieceType.KING) continue
+            val isLight = ChessSquare(idx % 8, idx / 8).isLightSquare
+            if (p.color == winner) {
+                when (p.type) {
+                    ChessPieceType.PAWN, ChessPieceType.ROOK, ChessPieceType.QUEEN -> return true
+                    ChessPieceType.BISHOP -> winnerBishops.add(isLight)
+                    ChessPieceType.KNIGHT -> winnerKnights++
+                    ChessPieceType.KING -> Unit
+                }
+            } else if (p.color == loser) {
+                loserHasAnyNonKing = true
+                if (p.type == ChessPieceType.BISHOP) loserBishops.add(isLight)
+                else loserHasNonBishop = true
+            }
         }
-        return false
+        if (winnerKnights + winnerBishops.size == 0) return false
+        if (winnerKnights >= 2 || (winnerKnights >= 1 && winnerBishops.isNotEmpty())) return true
+        if (winnerBishops.size >= 2 && winnerBishops.toSet().size >= 2) return true
+        if (winnerKnights == 1) return loserHasAnyNonKing
+        val bishopColor = winnerBishops.firstOrNull() ?: return false
+        if (loserHasNonBishop) return true
+        return loserBishops.any { it != bishopColor }
     }
 
     fun resignedBy(loser: ChessColor): ChessGameState =

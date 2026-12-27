@@ -15,9 +15,11 @@ enum class ChessRatingCategory(val key: String, val displayName: String) {
 }
 
 data class ChessTimeControl(
-    val initialSeconds: Int,
-    val incrementSeconds: Int
+    val rawInitialSeconds: Int,
+    val rawIncrementSeconds: Int
 ) {
+    val initialSeconds: Int = min(MAX_INITIAL_SECONDS, max(0, rawInitialSeconds))
+    val incrementSeconds: Int = min(MAX_INCREMENT_SECONDS, max(0, rawIncrementSeconds))
     val isUnlimited: Boolean get() = initialSeconds == 0
 
     val category: ChessRatingCategory
@@ -40,6 +42,8 @@ data class ChessTimeControl(
         }
 
     companion object {
+        const val MAX_INITIAL_SECONDS = 86_400
+        const val MAX_INCREMENT_SECONDS = 3_600
         val DEFAULT_RAPID = ChessTimeControl(600, 0)
         val PRESETS = listOf(
             ChessTimeControl(60, 0),

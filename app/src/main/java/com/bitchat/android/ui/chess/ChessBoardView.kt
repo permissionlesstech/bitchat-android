@@ -24,6 +24,8 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
@@ -39,7 +41,7 @@ object ChessThemeColors {
     val Background = Color(0xFF1E1D1B)
     val Surface = Color(0xFF2A2825)
     val SurfaceElevated = Color(0xFF363431)
-    val PrimaryGreen = Color(0xFF81B64C)
+    val PrimaryGreen = Color(0xFF2E7D32) // >= 5.1:1 contrast with white text
     val LightSquare = Color(0xFFEEEED2)
     val DarkSquare = Color(0xFF769656)
     val LastMoveLight = Color(0xFFF5F682)
@@ -91,10 +93,25 @@ fun ChessBoardView(
                         }
                         val coordColor = if (sq.isLightSquare) ChessThemeColors.DarkSquare else ChessThemeColors.LightSquare
 
+                        val squareDescription = buildString {
+                            append(sq.algebraic)
+                            if (piece != null) {
+                                append(", ")
+                                append(if (piece.color == ChessColor.WHITE) "white " else "black ")
+                                append(piece.type.name.lowercase())
+                            } else {
+                                append(", empty")
+                            }
+                            if (isSelected) append(", selected")
+                            if (isLegalTarget) append(if (piece != null) ", legal capture" else ", legal move")
+                            if (isCheck) append(", in check")
+                        }
+
                         Box(
                             modifier = Modifier
                                 .size(cellSize)
                                 .background(bg)
+                                .semantics { contentDescription = squareDescription }
                                 .then(
                                     if (isInteractive) Modifier.clickable { onTapSquare(sq) } else Modifier
                                 ),

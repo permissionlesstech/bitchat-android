@@ -29,6 +29,8 @@ import com.bitchat.android.core.ui.component.paper.withStrokeScale
 import com.bitchat.android.ui.reactions.ReactionPickerHost
 import com.bitchat.android.ui.reactions.rememberReactionPickerState
 import com.bitchat.android.R
+import com.bitchat.android.chess.ChessSessionManager
+import com.bitchat.android.ui.chess.ChessDialog
 import com.bitchat.android.util.RtlBidiHelper
 import com.bitchat.android.groups.BitchatGroup
 import androidx.compose.animation.core.animateFloatAsState
@@ -1137,6 +1139,34 @@ fun PrivateChatSheet(
                         ) {
                             // The close button of a sheet follows.
                             val gap = Modifier.padding(end = if (isPage) 0.dp else 2.dp)
+                            var showChessDialog by remember { mutableStateOf(false) }
+                            if (!isGroupConversation) {
+                                ConversationHeaderAction(
+                                    onClick = {
+                                        focusManager.clearFocus()
+                                        ChessSessionManager.shared.onSendWireMessage = { payload, _ ->
+                                            viewModel.sendMessage(payload)
+                                        }
+                                        showChessDialog = true
+                                    },
+                                    contentDescription = "Play Chess",
+                                    modifier = gap
+                                ) {
+                                    Text(
+                                        text = "♟",
+                                        color = palette.ink,
+                                        fontSize = 19.sp
+                                    )
+                                }
+                            }
+                            if (showChessDialog && !isGroupConversation) {
+                                ChessDialog(
+                                    peerKey = peerID,
+                                    opponentName = titleText,
+                                    localNickname = nickname,
+                                    onDismiss = { showChessDialog = false }
+                                )
+                            }
                             PaperReveal(visible = group != null, style = PaperRevealStyle.Inline) {
                                 ConversationHeaderAction(
                                     onClick = { showCrewRadar = true },

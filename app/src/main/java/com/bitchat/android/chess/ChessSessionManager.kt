@@ -176,9 +176,13 @@ class ChessSessionManager(context: Context? = null) {
     fun makeLocalMove(move: ChessMove, gameId: String): Boolean {
         val current = _matches.value[gameId] ?: return false
         if (!current.isLocalTurn) return false
-        val nextState = current.state.applying(move) ?: return false
         val now = System.currentTimeMillis()
         var session = applyElapsedClock(current, now)
+        if (session.state.outcome.isFinished) {
+            _matches.update { it + (gameId to session) }
+            return false
+        }
+        val nextState = session.state.applying(move) ?: return false
         if (!session.timeControl.isUnlimited) {
             val incMs = session.timeControl.incrementSeconds * 1000
             session = if (session.localColor == ChessColor.WHITE) {
@@ -297,7 +301,7 @@ class ChessSessionManager(context: Context? = null) {
             }
             ChessWireKind.ACCEPT -> {
                 val cur = _matches.value[wire.g] ?: return true
-                if (cur.status != ChessMatchStatus.AWAITING_ACCEPT) return true
+                if (cur.peerKey != peerKey || cur.status != ChessMatchStatus.AWAITING_ACCEPT) return true
                 val next = cur.copy(
                     opponentRating = wire.elo ?: cur.opponentRating,
                     status = ChessMatchStatus.ACTIVE,
@@ -309,10 +313,12 @@ class ChessSessionManager(context: Context? = null) {
             }
             ChessWireKind.DECLINE -> {
                 val cur = _matches.value[wire.g] ?: return true
+                if (cur.peerKey != peerKey) return true
                 _matches.update { it + (wire.g to cur.copy(status = ChessMatchStatus.DECLINED, updatedAtMs = now)) }
             }
             ChessWireKind.MOVE -> {
                 val cur = _matches.value[wire.g] ?: return true
+                if (cur.peerKey != peerKey || cur.status != ChessMatchStatus.ACTIVE) return true
                 val move = wire.u?.let { ChessMove.fromUci(it) } ?: return true
                 val expectedPly = cur.state.moveHistory.size + 1
                 if (wire.ply != null && wire.ply != expectedPly) return true
@@ -340,36 +346,37 @@ class ChessSessionManager(context: Context? = null) {
             }
             ChessWireKind.DRAW_OFFER -> {
                 val cur = _matches.value[wire.g] ?: return true
-                if (cur.status != ChessMatchStatus.ACTIVE) return true
+                if (cur.peerKey != peerKey || cur.status != ChessMatchStatus.ACTIVE) return true
                 _matches.update { it + (wire.g to cur.copy(incomingDrawOfferPly = wire.ply ?: cur.state.moveHistory.size, updatedAtMs = now)) }
             }
             ChessWireKind.DRAW_ACCEPT -> {
                 val cur = _matches.value[wire.g] ?: return true
-                if (cur.status != ChessMatchStatus.ACTIVE) return true
+                if (cur.peerKey != peerKey || cur.status != ChessMatchStatus.ACTIVE) return true
                 val next = finalizeSession(cur.copy(state = cur.state.agreedDraw(), incomingDrawOfferPly = null, outgoingDrawOfferPly = null))
                 _matches.update { it + (wire.g to next) }
             }
             ChessWireKind.DRAW_DECLINE -> {
                 val cur = _matches.value[wire.g] ?: return true
+                if (cur.peerKey != peerKey) return true
                 _matches.update { it + (wire.g to cur.copy(outgoingDrawOfferPly = null, updatedAtMs = now)) }
             }
             ChessWireKind.RESIGN -> {
                 val cur = _matches.value[wire.g] ?: return true
-                if (cur.status != ChessMatchStatus.ACTIVE) return true
+                if (cur.peerKey != peerKey || cur.status != ChessMatchStatus.ACTIVE) return true
                 val next = finalizeSession(cur.copy(state = cur.state.resignedBy(cur.localColor.opposite)))
                 _matches.update { it + (wire.g to next) }
             }
             ChessWireKind.TIMEOUT -> {
                 val cur = _matches.value[wire.g] ?: return true
-                if (cur.status != ChessMatchStatus.ACTIVE) return true
+                if (cur.peerKey != peerKey || cur.status != ChessMatchStatus.ACTIVE) return true
                 val loser = ChessColor.fromCode(wire.loser) ?: cur.state.activeColor
                 val next = finalizeSession(cur.copy(state = cur.state.timedOut(loser)))
                 _matches.update { it + (wire.g to next) }
             }
             ChessWireKind.REMATCH -> {
-                val newId = wire.ng ?: UUID.randomUUID().toString().take(8).lowercase()
-                val tc = ChessTimeControl(wire.tc ?: 600, wire.inc ?: 0)
                 val prev = _matches.value[wire.g]
+                if (prev != null && prev.peerKey != peerKey) return true
+                val newId = wire.ng ?: UUID.randomUUID().toString().take(8).lowercase()
                 val localColor = (prev?.localColor ?: ChessColor.WHITE).opposite
                 val initialMs = tc.initialSeconds * 1000
                 val session = ChessMatchSession(
@@ -422,10 +429,11 @@ class ChessSessionManager(context: Context? = null) {
         }
         val last = session.lastClockTickMs ?: return session
         val elapsed = maxOf(0L, nowMs - last).toInt()
+        val isAuthoritativeTurn = session.isComputerGame || session.state.activeColor == session.localColor
         return if (session.state.activeColor == ChessColor.WHITE) {
             val rem = maxOf(0, session.whiteRemainingMs - elapsed)
             var next = session.copy(whiteRemainingMs = rem, lastClockTickMs = nowMs)
-            if (rem == 0) {
+            if (rem == 0 && isAuthoritativeTurn) {
                 next = finalizeSession(next.copy(state = next.state.timedOut(ChessColor.WHITE)))
                 if (!next.isComputerGame) {
                     onSendWireMessage?.invoke(ChessWireMessage(t = ChessWireKind.TIMEOUT, g = next.id, loser = "w").encode(), next.peerKey)
@@ -435,7 +443,7 @@ class ChessSessionManager(context: Context? = null) {
         } else {
             val rem = maxOf(0, session.blackRemainingMs - elapsed)
             var next = session.copy(blackRemainingMs = rem, lastClockTickMs = nowMs)
-            if (rem == 0) {
+            if (rem == 0 && isAuthoritativeTurn) {
                 next = finalizeSession(next.copy(state = next.state.timedOut(ChessColor.BLACK)))
                 if (!next.isComputerGame) {
                     onSendWireMessage?.invoke(ChessWireMessage(t = ChessWireKind.TIMEOUT, g = next.id, loser = "b").encode(), next.peerKey)
@@ -473,14 +481,33 @@ class ChessSessionManager(context: Context? = null) {
     private fun scheduleComputerMove(gameId: String) {
         scope.launch {
             delay(450)
+            val initial = _matches.value[gameId] ?: return@launch
+            if (!initial.isComputerGame || initial.status != ChessMatchStatus.ACTIVE || initial.state.outcome.isFinished) return@launch
+            if (initial.state.activeColor == initial.localColor) return@launch
+            val diff = initial.aiDifficulty ?: return@launch
+            val expectedPly = initial.state.moveHistory.size
+            val move = withContext(Dispatchers.Default) { ChessAI.bestMove(initial.state, diff) } ?: return@launch
+            // Reload current session after AI search to avoid resurrecting resigned/drawn games
             val cur = _matches.value[gameId] ?: return@launch
             if (!cur.isComputerGame || cur.status != ChessMatchStatus.ACTIVE || cur.state.outcome.isFinished) return@launch
-            if (cur.state.activeColor == cur.localColor) return@launch
-            val diff = cur.aiDifficulty ?: return@launch
-            val move = withContext(Dispatchers.Default) { ChessAI.bestMove(cur.state, diff) } ?: return@launch
-            val nextState = cur.state.applying(move) ?: return@launch
+            if (cur.state.moveHistory.size != expectedPly || cur.state.activeColor == cur.localColor) return@launch
             val now = System.currentTimeMillis()
-            var next = applyElapsedClock(cur, now).copy(state = nextState, lastClockTickMs = now, updatedAtMs = now)
+            var next = applyElapsedClock(cur, now)
+            if (next.state.outcome.isFinished) {
+                _matches.update { it + (gameId to next) }
+                return@launch
+            }
+            val nextState = next.state.applying(move) ?: return@launch
+            if (!next.timeControl.isUnlimited) {
+                val incMs = next.timeControl.incrementSeconds * 1000
+                val cpuColor = next.localColor.opposite
+                next = if (cpuColor == ChessColor.WHITE) {
+                    next.copy(whiteRemainingMs = next.whiteRemainingMs + incMs)
+                } else {
+                    next.copy(blackRemainingMs = next.blackRemainingMs + incMs)
+                }
+            }
+            next = next.copy(state = nextState, lastClockTickMs = now, updatedAtMs = now)
             if (nextState.outcome.isFinished) next = finalizeSession(next)
             _matches.update { it + (gameId to next) }
         }

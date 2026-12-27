@@ -35,6 +35,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -89,6 +90,10 @@ fun ChessSheetContent(
     manager: ChessSessionManager,
     onDismiss: () -> Unit
 ) {
+    val context = LocalContext.current
+    LaunchedEffect(context) {
+        manager.attachContext(context)
+    }
     val matches by manager.matches.collectAsState()
     val ratingProfile by manager.ratingProfile.collectAsState()
     var openMatchId by remember { mutableStateOf<String?>(null) }
@@ -112,6 +117,7 @@ fun ChessSheetContent(
                 localNickname = localNickname,
                 ratingProfile = ratingProfile,
                 manager = manager,
+                onOpenMatch = { openMatchId = it },
                 onBackToLobby = { openMatchId = null },
                 onBackToChat = onDismiss
             )
@@ -414,6 +420,7 @@ private fun ChessMatchScreen(
     localNickname: String,
     ratingProfile: FideRatingProfile,
     manager: ChessSessionManager,
+    onOpenMatch: (String) -> Unit,
     onBackToLobby: () -> Unit,
     onBackToChat: () -> Unit
 ) {
@@ -623,7 +630,11 @@ private fun ChessMatchScreen(
                     Text("Challenge sent over bitchat", color = ChessThemeColors.TextSecondary, fontSize = 13.sp)
                 }
             } else if (session.status == ChessMatchStatus.FINISHED) {
-                GameOverCard(session, onRematch = { manager.requestRematch(session.id) }, onLobby = onBackToLobby)
+                GameOverCard(
+                    session = session,
+                    onRematch = { manager.requestRematch(session.id)?.let { onOpenMatch(it.id) } },
+                    onLobby = onBackToLobby
+                )
             }
         }
 

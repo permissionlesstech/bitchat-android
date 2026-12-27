@@ -492,14 +492,23 @@ class PrivateChatManager(
         messageManager.initializePrivateChat(conversationID)
 
         val shouldPersistHere = origin == PrivateMessageOrigin.NOSTR || senderPeerID == null
-        if (shouldPersistHere) {
-            return messageManager.addPrivateMessageDurably(
+        val admitted = if (shouldPersistHere) {
+            messageManager.addPrivateMessageDurably(
                 peerID = conversationID,
                 message = message,
                 forceRead = suppressUnread
             )
+        } else {
+            true
         }
-        return true
+        if (admitted && ChessWireMessage.isChessWireMessage(message.content)) {
+            ChessSessionManager.shared.handleIncomingMessage(
+                raw = message.content,
+                peerKey = conversationID,
+                senderName = message.sender
+            )
+        }
+        return admitted
     }
 
     /**
