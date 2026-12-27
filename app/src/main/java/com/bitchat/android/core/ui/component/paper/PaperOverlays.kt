@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Box
@@ -46,7 +47,7 @@ data class PaperMenuAction(
     val isSelected: Boolean? = null,
     /** What choosing it means, in a second, quieter line. */
     val description: String? = null,
-    /** A short value at the end of the line, such as a time. */
+    /** A short value at the end of the line, such as a time; below the title where both do not fit. */
     val trailing: String? = null,
     val onClick: () -> Unit,
 )
@@ -118,12 +119,27 @@ fun PaperMenuItems(
                 Spacer(Modifier.width(MenuIconGap))
             }
             Column(Modifier.weight(1f)) {
-                Text(
-                    text = action.title,
-                    style = MaterialTheme.typography.bodyLarge,
-                    fontWeight = if (action.isSelected == true) FontWeight.SemiBold else null,
-                    color = color,
-                )
+                // With large text the value goes below the title rather than taking its room.
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    itemVerticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = action.title,
+                        style = MaterialTheme.typography.bodyLarge,
+                        fontWeight = if (action.isSelected == true) FontWeight.SemiBold else null,
+                        color = color,
+                        modifier = Modifier.padding(end = if (action.trailing != null) MenuIconGap else 0.dp),
+                    )
+                    action.trailing?.let { trailing ->
+                        Text(
+                            text = trailing,
+                            style = PaperType.monoValue.copy(textDirection = TextDirection.Content),
+                            color = palette.inkMuted,
+                        )
+                    }
+                }
                 action.description?.let { description ->
                     Text(
                         text = description,
@@ -131,14 +147,6 @@ fun PaperMenuItems(
                         color = palette.inkMuted,
                     )
                 }
-            }
-            action.trailing?.let { trailing ->
-                Spacer(Modifier.width(MenuIconGap))
-                Text(
-                    text = trailing,
-                    style = PaperType.monoValue.copy(textDirection = TextDirection.Content),
-                    color = palette.inkMuted,
-                )
             }
             if (action.isSelected != null) {
                 Spacer(Modifier.width(MenuIconGap))
