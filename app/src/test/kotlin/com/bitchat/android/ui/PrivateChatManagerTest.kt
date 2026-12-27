@@ -359,6 +359,29 @@ class PrivateChatManagerTest {
     }
 
     @Test
+    fun `blocking the Nostr chat of someone we have not favorited also blocks them on mesh`() {
+        val app = RuntimeEnvironment.getApplication()
+        FavoritesPersistenceService.initializeForTesting(
+            SecureIdentityStateManager(
+                app.getSharedPreferences("block-nostr-chat", Context.MODE_PRIVATE),
+                testOnly = true
+            )
+        )
+        val noiseKey = ByteArray(32) { 0x51 }
+        val nostrPubkey = NostrIdentity.generate().publicKeyHex
+        FavoritesPersistenceService.shared.updateNostrPublicKey(noiseKey, nostrPubkey)
+        val conversationID = "nostr_${nostrPubkey.take(16)}"
+        GeohashAliasRegistry.put(conversationID, nostrPubkey)
+        val fingerprint = ContactIdentityResolver.fingerprintHex(noiseKey)
+
+        assertTrue(manager.blockPeer(conversationID, mock()))
+        assertTrue(dataManager.isUserBlocked(fingerprint))
+
+        assertTrue(manager.unblockPeer(conversationID, mock()))
+        assertFalse(dataManager.isUserBlocked(fingerprint))
+    }
+
+    @Test
     fun `blocking from a screen leaves no notice in the chat`() {
         val contactID = ContactIdentityResolver.contactConversationIdForNoiseKey(ByteArray(32) { 0x46 })
         val meshService = mock<MeshService>()
