@@ -341,16 +341,12 @@ class GroupMessageDelivery(
         val others = group.members.map { it.fingerprint }.filter { it != ownFingerprint }
         val updated = store.update(conversationID) { it.copy(isUnsolicited = false) }
         if (updated == null && record.isUnsolicited && !record.wasProtectedAtJoin) {
-            if (crew?.checkIn?.status?.isUrgent == true) {
-                store.markPendingProtection(conversationID)
-            } else {
-                if (reportsFailure) {
-                    environment.addGroupSystemMessage(
-                        conversationID, environment.text(GroupText.MESSAGE_NOT_DELIVERED)
-                    )
-                }
-                return null
+            if (reportsFailure) {
+                environment.addGroupSystemMessage(
+                    conversationID, environment.text(GroupText.MESSAGE_NOT_DELIVERED)
+                )
             }
+            return null
         }
         return SealedMessage(
             updated ?: record,

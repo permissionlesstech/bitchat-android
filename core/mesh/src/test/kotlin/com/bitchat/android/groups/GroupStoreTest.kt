@@ -270,50 +270,6 @@ class GroupStoreTest {
     }
 
     @Test
-    fun `wipe and removal clear pending protection without leaking into later membership`() {
-        val store = open()
-        val key = GroupKey(ByteArray(32) { 0x08 })
-        val group = BitchatGroup(
-            ByteArray(16) { 0x79 }, "Pending", 1,
-            listOf(founder.member(), member.member()), founder.fingerprint
-        )
-
-        // Wipe clears pending protection before the same group is joined again.
-        assertNotNull(store.accept(group, key))
-        store.markPendingProtection(group.peerID)
-        assertTrue(store.wipe())
-        assertNotNull(store.accept(group, key))
-        assertTrue(store.remove(group.peerID, 2, isRemoteRemoval = true))
-        var snapshot = GroupStorageCoding.decodeGroups(vault.bytes!!)
-        assertFalse(group.peerID in snapshot.departedEpochs)
-        assertEquals(2L, snapshot.unsolicitedDepartedEpochs[group.peerID])
-
-        // Removal clears pending protection so a later membership after protected eviction stays evictable.
-        assertNotNull(store.accept(group.copy(epoch = 3), key))
-        store.markPendingProtection(group.peerID)
-        assertTrue(store.remove(group.peerID, 4, isRemoteRemoval = true))
-        snapshot = GroupStorageCoding.decodeGroups(vault.bytes!!)
-        assertEquals(4L, snapshot.departedEpochs[group.peerID])
-
-        repeat(GroupStore.MAX_DEPARTED) { idx ->
-            val other = BitchatGroup(
-                ByteArray(16).also { it[0] = 0x66; it[1] = (idx shr 8).toByte(); it[2] = idx.toByte() },
-                "Other $idx", 1, listOf(founder.member(), member.member()), founder.fingerprint
-            )
-            assertNotNull(store.accept(other, key))
-            assertTrue(store.remove(other.peerID, 1, isRemoteRemoval = false))
-        }
-        assertNull(store.departedEpoch(group.peerID))
-
-        assertNotNull(store.accept(group.copy(epoch = 5), key))
-        assertFalse(store.record(group.peerID)!!.wasProtectedAtJoin)
-        assertTrue(store.remove(group.peerID, 6, isRemoteRemoval = true))
-        snapshot = GroupStorageCoding.decodeGroups(vault.bytes!!)
-        assertFalse(group.peerID in snapshot.departedEpochs)
-        assertEquals(6L, snapshot.unsolicitedDepartedEpochs[group.peerID])
-    }
-
-    @Test
     fun `an unavailable key store is retried instead of overwritten`() {
         val id = open().create("Trip", founder.member())!!.group.peerID
         vault.isAvailable = false

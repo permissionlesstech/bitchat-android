@@ -631,21 +631,27 @@ class GroupCoordinatorTest {
     }
 
     @Test
-    fun `urgent check-ins deliver during vault write failure while non-urgent sends stay blocked`() {
+    fun `urgent check-ins in an unprotected group fail closed on vault write failure and succeed on retry`() {
         val group = trip(bob)
-        val preRemovalGroup = bob.group
-        val preRemovalKey = bob.record.key
         assertTrue(bob.record.isUnsolicited && !bob.record.wasProtectedAtJoin)
         val pin = CrewLocationBeacon.of(0.0001, -0.0002, accuracyMeters = 8, batteryPercent = 70)!!
 
         bob.groupVault.failsWrites = true
-        assertFalse(bob.coordinator.send("ordinary", group))
-        assertFalse(bob.coordinator.sendCrewCheckIn(group, CrewCheckInStatus.SAFE, location = null))
-        assertFalse(bob.coordinator.sendCrewLocation(group, pin))
+        assertFalse(bob.coordinator.sendCrewCheckIn(group, CrewCheckInStatus.SOS, location = null))
+        assertFalse(bob.coordinator.sendCrewCheckIn(group, CrewCheckInStatus.NEED_HELP, location = null))
+        assertFalse(bob.coordinator.sendCrewCheckIn(group, CrewCheckInStatus.SOS, location = pin))
+        assertFalse(bob.coordinator.sendCrewCheckIn(group, CrewCheckInStatus.NEED_HELP, location = pin))
         network.run()
+
+        assertTrue(bob.record.isUnsolicited)
         assertTrue(alice.texts(group).isEmpty())
         assertTrue(alice.environment.crewCheckInNotifications.isEmpty())
+        assertEquals(
+            List(4) { text(GroupText.MESSAGE_NOT_DELIVERED) },
+            bob.environment.messages[group]?.map { it.content }
+        )
 
+        bob.groupVault.failsWrites = false
         network.nowMs += 1
         assertTrue(bob.coordinator.sendCrewCheckIn(group, CrewCheckInStatus.SOS, location = null))
         network.nowMs += 1
@@ -656,6 +662,7 @@ class GroupCoordinatorTest {
         assertTrue(bob.coordinator.sendCrewCheckIn(group, CrewCheckInStatus.NEED_HELP, location = pin))
         network.run()
 
+        assertFalse(bob.record.isUnsolicited)
         assertEquals(
             listOf(
                 CrewCheckInStatus.SOS to false,
@@ -666,52 +673,9 @@ class GroupCoordinatorTest {
             alice.environment.crewCheckInNotifications.map { it.checkIn.status to it.hasLocation }
         )
         assertEquals(pin, alice.crewRadar.activePins(group).single().location?.value)
-        assertTrue(bob.record.isUnsolicited)
 
-        // Subsequent ordinary text while writes still fail remains blocked.
-        assertFalse(bob.coordinator.send("blocked-after-sos", group))
-        network.run()
-        assertFalse("blocked-after-sos" in alice.texts(group))
-
-        // Once writes recover, immediate remote removal enters protected history and resists churn.
-        bob.groupVault.failsWrites = false
         assertTrue(alice.coordinator.remove(group, bob.fingerprint).success)
         network.run()
-        assertNull(bob.store.group(group))
-
-        val churner = TestPhone(network, TestPerson(60))
-        repeat(GroupStore.MAX_DEPARTED + 1) { idx ->
-            val churn = churnGroup(churner, bob, idx, tag = 0x71)
-            receive(bob, churn, churner, PendingState.INVITE)
-            receive(bob, churn.copy(epoch = 2, members = listOf(churner.person.member())), churner)
-        }
-        val snapshot = GroupStorageCoding.decodeGroups(bob.groupVault.bytes!!)
-        assertEquals(alice.group.epoch, snapshot.departedEpochs[group])
-        assertFalse(group in snapshot.unsolicitedDepartedEpochs)
-        receive(bob, preRemovalGroup, alice, PendingState.INVITE, preRemovalKey)
-        receive(bob, preRemovalGroup, alice, PendingState.KEY_UPDATE, preRemovalKey)
-        assertNull(bob.store.group(group))
-    }
-
-    @Test
-    fun `unrelated snapshot write persists pending emergency protection across restart`() {
-        val group = trip(bob)
-        assertTrue(bob.record.isUnsolicited && !bob.record.wasProtectedAtJoin)
-
-        bob.groupVault.failsWrites = true
-        assertTrue(bob.coordinator.sendCrewCheckIn(group, CrewCheckInStatus.SOS, location = null))
-        assertTrue(bob.record.isUnsolicited)
-
-        bob.groupVault.failsWrites = false
-        assertTrue(bob.coordinator.createGroup("Unrelated").success)
-        assertFalse(bob.store.record(group)!!.isUnsolicited)
-
-        bob.restart()
-        assertFalse(bob.store.record(group)!!.isUnsolicited)
-        assertTrue(alice.coordinator.remove(group, bob.fingerprint).success)
-        network.run()
-        assertNull(bob.store.group(group))
-
         val snapshot = GroupStorageCoding.decodeGroups(bob.groupVault.bytes!!)
         assertEquals(alice.group.epoch, snapshot.departedEpochs[group])
         assertFalse(group in snapshot.unsolicitedDepartedEpochs)

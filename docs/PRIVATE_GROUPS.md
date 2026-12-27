@@ -375,10 +375,7 @@ entries. Each map drops its oldest entry when it exceeds 128 entries. When we re
 a group, its active record inherits any protection from the stored departure and the
 group is removed from both maps. Records saved before this flag existed default to
 protected on upgrade. If recording the first send in a newly joined, unprotected group
-fails, ordinary sends are blocked. SOS and Need help check-ins can still use the usual
-delivery paths. The device remembers the group's departure protection in memory until it
-successfully writes a group snapshot. Restarting before that write loses the pending
-protection.
+fails, the send is blocked until storage recovers.
 
 A panic wipe destroys the Keystore key and both files, also if they could never be
 opened, and discards all queued work. Android has no Stealth mode yet.
