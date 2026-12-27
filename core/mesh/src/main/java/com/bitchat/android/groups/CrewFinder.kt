@@ -115,7 +115,16 @@ class CrewFinder internal constructor(
         newLinks.tryReceive()
         while (true) {
             newLinks.receive()
-            sentAtMs?.let { delay((it + MIN_BEACON_GAP_MS - clock()).coerceIn(0, MIN_BEACON_GAP_MS)) }
+            var isServed = false
+            while (!isServed) {
+                val lastMs = sentAtMs
+                val waitMs = lastMs?.let { (it + MIN_BEACON_GAP_MS - clock()).coerceIn(0, MIN_BEACON_GAP_MS) } ?: 0
+                if (waitMs == 0L) break
+                delay(waitMs)
+                // A regular beacon went out meanwhile, unless someone came who may have missed it.
+                isServed = sentAtMs != lastMs && newLinks.tryReceive().isFailure
+            }
+            if (isServed) continue
             // Whoever came while this waited hears the same one.
             newLinks.tryReceive()
             sendBeacons(crews)

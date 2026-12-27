@@ -121,6 +121,31 @@ class CrewFinderTest {
     }
 
     @Test
+    fun `a regular beacon counts for the gap, and for whoever waits for one`() = runTest {
+        val phone = Phone(this, ada).apply { beFound(); finder.start() }
+        // The regular ones go out at 0 and 60 seconds.
+        advanceTimeBy(52_000)
+        phone.finder.onLinkReady()
+        advanceTimeBy(2_000)
+        assertEquals(2, phone.sent.size)
+        phone.finder.onLinkReady()
+        advanceTimeBy(26_000)
+        assertEquals("the regular one served them", 3, phone.sent.size)
+
+        // As before, but someone else comes right after the regular one.
+        advanceTimeBy(32_000)
+        phone.finder.onLinkReady()
+        advanceTimeBy(1_000)
+        phone.finder.onLinkReady()
+        advanceTimeBy(8_000)
+        phone.finder.onLinkReady()
+        advanceTimeBy(8_000)
+        assertEquals("not within 10 seconds of the regular one", 5, phone.sent.size)
+        advanceTimeBy(2_000)
+        assertEquals(6, phone.sent.size)
+    }
+
+    @Test
     fun `someone who comes near does not wait for a location`() = runTest {
         val phone = Phone(this, ada).apply {
             next = KnownPosition(CrewFindPosition(1, 1, 9), 0)
