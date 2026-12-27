@@ -267,6 +267,15 @@ class GroupCoordinator(
         if (store.isReady) store.update(conversationID) { it.copy(isUnseen = false) }
     }
 
+    /** Opens sessions with members in range, unless the group is still unsolicited. */
+    fun prepareLiveVoice(conversationID: String) {
+        val record = store.record(conversationID)?.takeUnless { it.isUnsolicited } ?: return
+        val ownFingerprint = environment.myFingerprint()
+        record.group.members
+            .filter { it.fingerprint != ownFingerprint }
+            .forEach { environment.requestSession(it.fingerprint) }
+    }
+
     // Events
 
     fun onMessage(payload: ByteArray, viaNostr: Boolean) = whenLoaded {

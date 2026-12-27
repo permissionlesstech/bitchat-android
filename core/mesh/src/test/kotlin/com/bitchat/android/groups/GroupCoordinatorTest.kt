@@ -536,6 +536,31 @@ class GroupCoordinatorTest {
         assertEquals(listOf("concurrent ble"), carol.texts(group))
     }
 
+    @Test
+    fun `prepareLiveVoice does not request sessions for an unsolicited group`() {
+        network.link(bob, alice)
+        val groupID = ByteArray(16) { 0x34 }
+        val unsolicited = BitchatGroup(
+            groupID,
+            "Voice",
+            1,
+            listOf(bob.person.member(), alice.person.member(), carol.person.member()),
+            bob.fingerprint
+        )
+        receive(alice, unsolicited, bob, PendingState.INVITE)
+
+        alice.coordinator.prepareLiveVoice(unsolicited.peerID)
+        assertTrue(alice.environment.requestedSessions.isEmpty())
+
+        send(alice, "joining")
+        alice.environment.requestedSessions.clear()
+        alice.coordinator.prepareLiveVoice(unsolicited.peerID)
+        assertEquals(
+            setOf(bob.fingerprint, carol.fingerprint),
+            alice.environment.requestedSessions.toSet()
+        )
+    }
+
     // Delivery of states
 
     @Test
