@@ -43,7 +43,7 @@ The following diagram illustrates the structural differences between a standard 
 +-------------------+----------+-------------+-----------------------+------------------+-------------+
 ```
 
-**(*) Note:** A `Route` can be attached to **any** packet type that has a `RecipientID` (flag `HAS_RECIPIENT` set).
+**(*) Note:** A `Route` can be attached to **any** packet type that has a `RecipientID` (flag `HAS_RECIPIENT` set) and `TTL > 0`.
 
 ### Fixed Header Differences
 
@@ -74,6 +74,12 @@ Topology: `Alice (Sender) -> Bob -> Charlie -> Dave (Recipient)`
 *   Packet `SenderID`: Alice
 *   Packet `RecipientID`: Dave
 *   Packet `Route`: `[Bob, Charlie]` (Count = 2)
+
+### Hop Limit & TTL Bound
+When originating a packet, the sender caps the planned source route to `min(packet.ttl, MESSAGE_TTL_HOPS)` intermediate hops (`MESSAGE_TTL_HOPS = 7`, so at most 7 intermediate relays / 8 links).
+*   **Zero-TTL Packets (`TTL = 0`):** Neighbor-only packets such as `REQUEST_SYNC` MUST NOT attach a source route; any pre-set route is cleared before sending.
+*   **Positive-TTL Packets (`TTL > 0`):** If the shortest confirmed path requires more than `min(packet.ttl, 7)` intermediate hops (`route.size > min(ttl, 7)`), no source route is attached (`route = null`).
+*   **In-Transit & Signing Compatibility:** Each relay decrements `TTL` by 1 while the signed `Route` remains immutable (`PacketRelayManager` drops packets arriving with `TTL = 0`). The final intermediate relay of a 7-relay packet decrements `TTL` from `1` to `0` and forwards directly to `RecipientID`; any 8th relay receives `TTL = 0` and drops it. Because `TTL` decrements in transit and signatures serialize with `TTL = 0`, wire decoding still accepts routed packets whose `route.size > ttl`.
 
 ---
 

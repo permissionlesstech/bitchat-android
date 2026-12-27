@@ -142,6 +142,105 @@ class MeshPacketPipelineTest {
     }
 
     @Test
+    fun `source-routed v2 golden wire vector pins TTL-bounded acceptance and rejection`() {
+        val senderHex = "0102030405060708"
+        val hop1Hex = "1112131415161718"
+        val hop2Hex = "2122232425262728"
+        val recipientHex = "090a0b0c0d0e0f10"
+        val timestamp = 0x0000018B_00000001uL
+        val payload = byteArrayOf(0x41, 0x42, 0x43, 0x44) // "ABCD"
+
+        MeshGraphService.resetForTesting()
+        try {
+            val graph = MeshGraphService.getInstance()
+            graph.updateFromAnnouncement(senderHex, "S", listOf(hop1Hex), 100uL)
+            graph.updateFromAnnouncement(hop1Hex, "H1", listOf(senderHex, hop2Hex), 100uL)
+            graph.updateFromAnnouncement(hop2Hex, "H2", listOf(hop1Hex, recipientHex), 100uL)
+            graph.updateFromAnnouncement(recipientHex, "R", listOf(hop2Hex), 100uL)
+
+            // Acceptance when route.size <= ttl (2 intermediate relays with TTL = 2)
+            val acceptedPath = RoutePlanner.shortestPath(senderHex, recipientHex, maxRelays = 2)
+            assertEquals(listOf(senderHex, hop1Hex, hop2Hex, recipientHex), acceptedPath)
+            val acceptedPacket = BitchatPacket(
+                version = 2u,
+                type = MessageType.MESSAGE.value, // 0x02
+                senderID = MeshPacketUtils.hexStringToByteArray(senderHex),
+                recipientID = MeshPacketUtils.hexStringToByteArray(recipientHex),
+                timestamp = timestamp,
+                payload = payload,
+                signature = null,
+                ttl = 2u,
+                route = acceptedPath!!.subList(1, acceptedPath.size - 1)
+                    .map(MeshPacketUtils::hexStringToByteArray)
+            )
+            val expectedRoutedWire = byteArrayOf(
+                // version=2, type=0x02, ttl=2
+                0x02, 0x02, 0x02,
+                // timestamp big-endian 0x0000018B00000001
+                0x00, 0x00, 0x01, 0x8B.toByte(), 0x00, 0x00, 0x00, 0x01,
+                // flags=0x09 (HAS_RECIPIENT | HAS_ROUTE)
+                0x09,
+                // v2 4-byte payload length = 4
+                0x00, 0x00, 0x00, 0x04,
+                // senderID
+                0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08,
+                // recipientID
+                0x09, 0x0A, 0x0B, 0x0C, 0x0D, 0x0E, 0x0F, 0x10,
+                // route count = 2, followed by 2 intermediate 8-byte hop IDs
+                0x02,
+                0x11, 0x12, 0x13, 0x14, 0x15, 0x16, 0x17, 0x18,
+                0x21, 0x22, 0x23, 0x24, 0x25, 0x26, 0x27, 0x28,
+                // payload "ABCD"
+                0x41, 0x42, 0x43, 0x44
+            )
+            val encodedRouted = BinaryProtocol.encode(acceptedPacket, padding = false)
+            assertNotNull(encodedRouted)
+            assertArrayEquals(expectedRoutedWire, encodedRouted)
+            assertEquals(acceptedPacket, BinaryProtocol.decode(expectedRoutedWire))
+
+            // In-transit / signing-preimage frames have decremented TTL (route.size > ttl) and must still decode
+            val inTransitTtl0Wire = expectedRoutedWire.copyOf().also { it[2] = 0x00 }
+            assertEquals(acceptedPacket.copy(ttl = 0u), BinaryProtocol.decode(inTransitTtl0Wire))
+
+            // Rejection when route.size > ttl (2 intermediate relays needed, but TTL = 1)
+            assertNull(RoutePlanner.shortestPath(senderHex, recipientHex, maxRelays = 1))
+            val unroutedPacket = BitchatPacket(
+                version = 1u,
+                type = MessageType.MESSAGE.value,
+                senderID = MeshPacketUtils.hexStringToByteArray(senderHex),
+                recipientID = MeshPacketUtils.hexStringToByteArray(recipientHex),
+                timestamp = timestamp,
+                payload = payload,
+                signature = null,
+                ttl = 1u,
+                route = null
+            )
+            val expectedUnroutedWire = byteArrayOf(
+                // version=1, type=0x02, ttl=1
+                0x01, 0x02, 0x01,
+                // timestamp big-endian 0x0000018B00000001
+                0x00, 0x00, 0x01, 0x8B.toByte(), 0x00, 0x00, 0x00, 0x01,
+                // flags=0x01 (HAS_RECIPIENT only; HAS_ROUTE clear)
+                0x01,
+                // v1 2-byte payload length = 4
+                0x00, 0x04,
+                // senderID
+                0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08,
+                // recipientID
+                0x09, 0x0A, 0x0B, 0x0C, 0x0D, 0x0E, 0x0F, 0x10,
+                // payload "ABCD"
+                0x41, 0x42, 0x43, 0x44
+            )
+            val encodedUnrouted = BinaryProtocol.encode(unroutedPacket, padding = false)
+            assertNotNull(encodedUnrouted)
+            assertArrayEquals(expectedUnroutedWire, encodedUnrouted)
+            assertEquals(unroutedPacket, BinaryProtocol.decode(expectedUnroutedWire))
+        } finally {
+            MeshGraphService.resetForTesting()
+        }
+    }
+
+    @Test
     fun `PeerManager startup cleanup does not crash under immediately executing dispatcher`() {
         val peerManager = PeerManager(cleanupDispatcher = Dispatchers.Unconfined)
         try {
