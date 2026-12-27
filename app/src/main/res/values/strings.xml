@@ -101,9 +101,6 @@
     </plurals>
     <string name="crew_alert_sos">%1$s sent SOS</string>
     <string name="crew_alert_need_help">%1$s needs help</string>
-    <string name="crew_alert_show_position">Show my position to see the way</string>
-    <string name="crew_show_position">Show my position</string>
-    <string name="crew_show_position_note">On this phone only. Not shared.</string>
     <string name="crew_offer_share_title">Share your location?</string>
     <string name="crew_offer_share_text">So #%1$s can find you. You can stop at any time.</string>
     <string name="crew_offer_share_confirm">Share</string>

@@ -97,9 +97,6 @@
     </plurals>
     <string name="crew_alert_sos">%1$s აგზავნის SOS-ს</string>
     <string name="crew_alert_need_help">%1$s ითხოვს დახმარებას</string>
-    <string name="crew_alert_show_position">ჩემი მდებარეობის ჩვენება გზის სანახავად</string>
-    <string name="crew_show_position">ჩემი მდებარეობის ჩვენება</string>
-    <string name="crew_show_position_note">მხოლოდ ამ ტელეფონზე. არ ზიარდება.</string>
     <string name="crew_offer_share_title">გავაზიაროთ თქვენი მდებარეობა?</string>
     <string name="crew_offer_share_text">რომ #%1$s-მა შეძლოს თქვენი პოვნა. შეწყვეტა ნებისმიერ დროს შეგიძლიათ.</string>
     <string name="crew_offer_share_confirm">გაზიარება</string>

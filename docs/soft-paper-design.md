@@ -41,6 +41,8 @@ more than one screen there, not here.
   with animations off. TalkBack asks for a confirmation instead of a hold.
 - When the radar is centered on someone else, "Distances from linus" says so once, under the dial, and
   its middle is a cross.
+- While someone else shares, the radar centers on us by itself, without a switch. Only when the location
+  may not be used is there a line under the dial that says so, with the button to allow it.
 - The three rings stand at round distances, such as 200, 400 and 600 m (`radarScaleMeters`).
 - Whoever the beam passes answers with two rings. Someone urgent has red halos. Our own dot is hollow
   while our position stays on the phone.

@@ -97,9 +97,6 @@
     </plurals>
     <string name="crew_alert_sos">Nandefa SOS i %1$s</string>
     <string name="crew_alert_need_help">Mila vonjy i %1$s</string>
-    <string name="crew_alert_show_position">Asehoy ny toerana misy ahy hijerena ny lalana</string>
-    <string name="crew_show_position">Asehoy ny toerana misy ahy</string>
-    <string name="crew_show_position_note">Amin\'ity finday ity ihany. Tsy zaraina.</string>
     <string name="crew_offer_share_title">Hizara ny toerana misy anao?</string>
     <string name="crew_offer_share_text">Mba hahitan\'i #%1$s anao. Azonao ajanona amin\'ny fotoana rehetra.</string>
     <string name="crew_offer_share_confirm">Hizara</string>

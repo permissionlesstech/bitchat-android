@@ -97,9 +97,6 @@
     </plurals>
     <string name="crew_alert_sos">%1$s ने SOS भेजा</string>
     <string name="crew_alert_need_help">%1$s को मदद चाहिए</string>
-    <string name="crew_alert_show_position">रास्ता देखने के लिए मेरी स्थिति दिखाएँ</string>
-    <string name="crew_show_position">मेरी स्थिति दिखाएँ</string>
-    <string name="crew_show_position_note">सिर्फ़ इसी फ़ोन पर। शेयर नहीं होती।</string>
     <string name="crew_offer_share_title">अपनी लोकेशन शेयर करें?</string>
     <string name="crew_offer_share_text">ताकि #%1$s आपको ढूँढ सके। आप कभी भी रोक सकते हैं।</string>
     <string name="crew_offer_share_confirm">शेयर करें</string>

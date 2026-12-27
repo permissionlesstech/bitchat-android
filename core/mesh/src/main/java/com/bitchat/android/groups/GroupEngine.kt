@@ -11,6 +11,7 @@ import com.bitchat.android.services.AppStateStore
 import com.bitchat.android.services.ContactIdentityResolver
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -19,6 +20,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -57,7 +60,6 @@ abstract class GroupEngine<E : MeshGroupEnvironment> protected constructor(
     private val crewConsent: CrewLocationConsent = CrewLocationConsent(
         locator = { if (crewLocatorDelegate.isInitialized()) crewLocator else null },
         isSharing = { crewRadar.sharing.value.isNotEmpty() },
-        showsPosition = { crewPosition.isOn.value },
         isSuspended = { isSuspended },
         canUseDeviceLocation = { hasPreciseLocationPermission(context) && isSystemLocationEnabled(context) }
     )
@@ -230,7 +232,16 @@ abstract class GroupEngine<E : MeshGroupEnvironment> protected constructor(
      * Our own position for the radar while collected, read on this device only and never sent:
      * while we share with some group, or while [crewShowsPosition].
      */
-    fun crewOwnPosition(): Flow<CrewFix?> = crewConsent.ownPosition { crewLocator }
+    fun crewOwnPosition(): Flow<CrewFix?> =
+        crewConsent.ownPosition(isWanted = { crewPosition.isOn.value }) { crewLocator }
+
+    /** The same, but while someone else shares their location with [conversationID], unasked. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun crewOwnPositionAmongOthers(conversationID: String): Flow<CrewFix?> = crewPins
+        .map { CrewRadarStore.isSomeoneElseLocated(it[conversationID], environment.myFingerprint()) }
+        .distinctUntilChanged()
+        .flowOn(dispatcher)
+        .flatMapLatest { othersShare -> crewConsent.ownPosition(isWanted = { othersShare }) { crewLocator } }
 
     private fun syncCrewLocationAccess() = crewConsent.sync()
 

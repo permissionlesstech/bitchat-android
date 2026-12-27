@@ -99,9 +99,6 @@
     </plurals>
     <string name="crew_alert_sos">%1$s a envoyé un SOS</string>
     <string name="crew_alert_need_help">%1$s a besoin d\'aide</string>
-    <string name="crew_alert_show_position">Afficher ma position pour voir la direction</string>
-    <string name="crew_show_position">Afficher ma position</string>
-    <string name="crew_show_position_note">Sur ce téléphone uniquement. Non partagée.</string>
     <string name="crew_offer_share_title">Partager ta position ?</string>
     <string name="crew_offer_share_text">Pour que #%1$s puisse te trouver. Tu peux arrêter à tout moment.</string>
     <string name="crew_offer_share_confirm">Partager</string>

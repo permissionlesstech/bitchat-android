@@ -97,9 +97,6 @@
     </plurals>
     <string name="crew_alert_sos">Nagpadala ng SOS si %1$s</string>
     <string name="crew_alert_need_help">Kailangan ni %1$s ng tulong</string>
-    <string name="crew_alert_show_position">Ipakita ang posisyon ko para makita ang daan</string>
-    <string name="crew_show_position">Ipakita ang posisyon ko</string>
-    <string name="crew_show_position_note">Sa teleponong ito lang. Hindi ibinabahagi.</string>
     <string name="crew_offer_share_title">Ibahagi ang lokasyon mo?</string>
     <string name="crew_offer_share_text">Para mahanap ka ng #%1$s. Puwede mo itong ihinto anumang oras.</string>
     <string name="crew_offer_share_confirm">Ibahagi</string>

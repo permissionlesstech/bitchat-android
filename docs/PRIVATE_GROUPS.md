@@ -201,10 +201,11 @@ still shown.
 - **Consent.** Sending needs the location permission, device location and the per-group
   *Share live location* switch; Crew Mode neither uses nor changes the app's location
   channels setting. The location is readable on the device in two cases: while at least
-  one group shares, and while a crew radar is shown and its *Show my position* switch is
-  on, to center the radar on us. That switch is off by default and counts for every
-  group. A position read for the radar is never sent: only a share sends pins. As soon as
-  neither case holds (the last share ends, the radar closes, the switch is turned off, or
+  one group shares, and, to center the radar on us, while a crew radar is shown and someone
+  else in its group shares their location. The second case needs no switch on the phone. The
+  watch has *Show me* for it instead, off by default and for every group. A position read for
+  the radar is never sent: only a share sends pins. As soon as
+  neither case holds (the last share ends, the radar closes, nobody else shares any more, or
   the permission or device location goes away) and on a panic wipe, updates and a
   pending request are cancelled, a fix that arrives later is refused and the last fix is
   forgotten.
@@ -229,7 +230,7 @@ still shown.
 - **Radar.** The sheet shows anyone who sent *SOS* or *Need help* first, then our own
   sharing: a card with the switch and the duration while off, and one row with the
   time left and the switch while on. The radar follows, centered on our own last pin, or,
-  while we do not share, on our position read on the device if *Show my position* is on.
+  while we do not share, on our position read on the device as soon as someone else shares.
   Both need precise location: Android refreshes an approximate one every few minutes at
   best, so the sheet asks for precise access first. Without a position of ours it still shows the crew around one
   another, centered on whoever asked for help (an *SOS* before *Need help*, then the
@@ -419,7 +420,7 @@ supports groups. Invites are offered only to people with that bit.
 - `CrewPinLocatorTest`: the first fix, its age limit and timeout, regular updates, and
   revocation when sharing stops.
 - `CrewLocationConsentTest`: when the radar may read our position, and that it is
-  forgotten when the radar closes, *Show my position* is turned off or access is
+  forgotten when the radar closes, nobody else shares any more or access is
   cut, and after a panic wipe.
 - `CrewRadarCenterTest`: what the radar is centered on with and without our position.
 - `CrewPinSharerTest`: a pin every 10 seconds, relays every 30, share durations and

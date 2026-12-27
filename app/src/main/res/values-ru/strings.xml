@@ -101,9 +101,6 @@
     </plurals>
     <string name="crew_alert_sos">SOS от %1$s</string>
     <string name="crew_alert_need_help">%1$s: нужна помощь</string>
-    <string name="crew_alert_show_position">Показать моё местоположение, чтобы увидеть направление</string>
-    <string name="crew_show_position">Показывать моё местоположение</string>
-    <string name="crew_show_position_note">Только на этом телефоне. Никому не видно.</string>
     <string name="crew_offer_share_title">Поделиться геопозицией?</string>
     <string name="crew_offer_share_text">Чтобы #%1$s могли вас найти. Остановить можно в любой момент.</string>
     <string name="crew_offer_share_confirm">Поделиться</string>

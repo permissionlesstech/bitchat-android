@@ -41,7 +41,6 @@ class CrewLocationConsentTest {
         return CrewLocationConsent(
             locator = { locator },
             isSharing = { isSharing },
-            showsPosition = { showsPosition },
             isSuspended = { isSuspended },
             canUseDeviceLocation = { canUseDeviceLocation }
         )
@@ -59,7 +58,7 @@ class CrewLocationConsentTest {
         advanceTimeBy(1_000_000)
         val consent = consent()
         val seen = mutableListOf<CrewFix?>()
-        val viewing = launch { consent.ownPosition { locator!! }.toList(seen) }
+        val viewing = launch { consent.ownPosition(isWanted = { showsPosition }) { locator!! }.toList(seen) }
         advanceTimeBy(10_000)
 
         assertFalse(consent.allowsReading)
@@ -75,7 +74,7 @@ class CrewLocationConsentTest {
         showsPosition = true
         val consent = consent()
         val seen = mutableListOf<CrewFix?>()
-        val viewing = launch { consent.ownPosition { locator!! }.toList(seen) }
+        val viewing = launch { consent.ownPosition(isWanted = { showsPosition }) { locator!! }.toList(seen) }
         runCurrent()
         assertTrue(locator!!.isAllowed)
         assertEquals(1, provider.updateRequests)
@@ -96,7 +95,7 @@ class CrewLocationConsentTest {
         advanceTimeBy(1_000_000)
         showsPosition = true
         val consent = consent()
-        val viewing = launch { consent.ownPosition { locator!! }.collect { } }
+        val viewing = launch { consent.ownPosition(isWanted = { showsPosition }) { locator!! }.collect { } }
         runCurrent()
         provider.update(fix())
         assertTrue(locator!!.recentFix() != null)
@@ -112,11 +111,27 @@ class CrewLocationConsentTest {
     }
 
     @Test
+    fun `one radar that wants our position is enough, and only while it is shown`() = runTest {
+        advanceTimeBy(1_000_000)
+        val consent = consent()
+        val quiet = launch { consent.ownPosition(isWanted = { false }) { locator!! }.collect { } }
+        val wanting = launch { consent.ownPosition(isWanted = { true }) { locator!! }.collect { } }
+        runCurrent()
+        assertTrue(consent.allowsReading)
+
+        wanting.cancel()
+        runCurrent()
+        assertFalse(consent.allowsReading)
+        assertFalse(locator!!.isAllowed)
+        quiet.cancel()
+    }
+
+    @Test
     fun `losing the permission or device location revokes reading even while it stays on`() = runTest {
         advanceTimeBy(1_000_000)
         showsPosition = true
         val consent = consent()
-        val viewing = launch { consent.ownPosition { locator!! }.collect { } }
+        val viewing = launch { consent.ownPosition(isWanted = { showsPosition }) { locator!! }.collect { } }
         runCurrent()
         provider.update(fix())
         assertTrue(locator!!.recentFix() != null)

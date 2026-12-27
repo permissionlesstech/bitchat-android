@@ -40,7 +40,7 @@ internal class CrewLocationAccess(
  * Location access for Crew Mode: the runtime permission, for precise location (or app settings
  * once it is permanently denied), then device location.
  *
- * Sending needs the per-group share switch, and showing us on the radar its own (see
+ * Sending needs the per-group share switch. The radar shows us while someone else shares (see
  * [com.bitchat.android.groups.CrewLocationConsent]). This never turns on the app's location
  * channels and never reads the location itself. State is re-synced on every resume, so
  * returning from Settings picks up what changed there.

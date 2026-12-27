@@ -95,9 +95,6 @@
     </plurals>
     <string name="crew_alert_sos">%1$s 发出了 SOS</string>
     <string name="crew_alert_need_help">%1$s 需要帮助</string>
-    <string name="crew_alert_show_position">显示我的位置以查看方向</string>
-    <string name="crew_show_position">显示我的位置</string>
-    <string name="crew_show_position_note">仅在此手机上显示，不会共享。</string>
     <string name="crew_offer_share_title">共享你的位置？</string>
     <string name="crew_offer_share_text">以便 #%1$s 找到你。你可以随时停止。</string>
     <string name="crew_offer_share_confirm">共享</string>
