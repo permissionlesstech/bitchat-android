@@ -4,12 +4,14 @@ import com.bitchat.android.model.FragmentPayload
 import com.bitchat.android.model.RequestSyncPacket
 import com.bitchat.android.protocol.BinaryProtocol
 import com.bitchat.android.protocol.BitchatPacket
+import com.bitchat.android.protocol.MessagePadding
 import com.bitchat.android.protocol.MessageType
 import com.bitchat.android.protocol.SpecialRecipients
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -143,6 +145,59 @@ class GossipSyncReplyFlagTest {
                 assertFalse("Expected wire flag 0x10 clear for type ${packet.type}", packet.hasSyncReplyWireFlag())
             }
         }
+    }
+
+    @Test
+    fun `sync replies match canonical unpadded wire vectors`() {
+        val manager = manager()
+        val announce = BitchatPacket(
+            type = MessageType.ANNOUNCE.value,
+            senderID = hex(LIVE_SENDER),
+            timestamp = (NOW_MS - 150_000L).toULong(),
+            payload = hex("dead"),
+            ttl = 7u
+        )
+        val message = BitchatPacket(
+            type = MessageType.MESSAGE.value,
+            senderID = hex(DEPARTED_SENDER),
+            recipientID = SpecialRecipients.BROADCAST,
+            timestamp = (NOW_MS - 3 * 60 * 60 * 1_000L).toULong(),
+            payload = hex("aabbcc"),
+            ttl = 7u
+        )
+
+        manager.onPublicPacketSeen(announce)
+        manager.onPublicPacketSeen(message)
+        manager.handleRequestSync(REQUESTER_ID, emptyRequest(SyncTypeFlags.PUBLIC_MESSAGES))
+        scope.advanceUntilIdle()
+
+        val announceReply = sent.single { it.type == MessageType.ANNOUNCE.value }
+        val messageReply = sent.single { it.type == MessageType.MESSAGE.value }
+
+        val messageWire = requireNotNull(BinaryProtocol.encode(messageReply, padding = false))
+        assertArrayEquals(
+            hex("0102000000018bcf409c80110003333435363738393affffffffffffffffaabbcc"),
+            messageWire
+        )
+        val decodedMessage = requireNotNull(BinaryProtocol.decode(messageWire))
+        assertEquals(messageReply, decodedMessage)
+        assertFalse(decodedMessage.isSyncReply)
+
+        val signingPreimage = MessagePadding.unpad(requireNotNull(messageReply.toBinaryDataForSigning()))
+        assertArrayEquals(
+            hex("0102000000018bcf409c80010003333435363738393affffffffffffffffaabbcc"),
+            signingPreimage
+        )
+        assertArrayEquals(message.toBinaryDataForSigning(), messageReply.toBinaryDataForSigning())
+
+        val announceWire = requireNotNull(BinaryProtocol.encode(announceReply, padding = false))
+        assertArrayEquals(
+            hex("0101000000018bcfe31e100000022223242526272829dead"),
+            announceWire
+        )
+        val decodedAnnounce = requireNotNull(BinaryProtocol.decode(announceWire))
+        assertEquals(announceReply, decodedAnnounce)
+        assertFalse(decodedAnnounce.isSyncReply)
     }
 
     private fun fragment(
