@@ -1,6 +1,7 @@
 package com.bitchat.android.services.meshgraph
 
 import android.util.Log
+import com.bitchat.android.util.AppConstants
 import java.util.ArrayDeque
 
 /**
@@ -11,10 +12,17 @@ object RoutePlanner {
     private const val TAG = "RoutePlanner"
 
     /**
-     * Return full path [src, ..., dst] if reachable, else null.
+     * Return full path [src, ..., dst] if reachable within at most [maxRelays]
+     * intermediate relay nodes (at most maxRelays + 1 links), else null.
      */
-    fun shortestPath(src: String, dst: String): List<String>? {
+    fun shortestPath(
+        src: String,
+        dst: String,
+        maxRelays: Int = AppConstants.MESSAGE_TTL_HOPS.toInt()
+    ): List<String>? {
+        if (maxRelays < 0) return null
         if (src == dst) return listOf(src)
+        val maxEdges = maxRelays.toLong() + 1L
         val snapshot = MeshGraphService.getInstance().graphState.value
         val neighbors = HashMap<String, MutableList<String>>(snapshot.nodes.size.coerceAtLeast(4))
 
@@ -33,19 +41,29 @@ object RoutePlanner {
         queue.addLast(src)
 
         var found = false
-        while (queue.isNotEmpty()) {
-            val u = queue.removeFirst()
-            val adj = neighbors[u] ?: continue
-            for (v in adj) {
-                if (!prev.containsKey(v)) {
-                    prev[v] = u
-                    if (v == dst) {
-                        found = true
-                        break
+        var edges = 0L
+        while (queue.isNotEmpty() && edges < maxEdges) {
+            val nextEdges = edges + 1L
+            val expandNextLevel = nextEdges < maxEdges
+            val levelSize = queue.size
+            for (i in 0 until levelSize) {
+                val u = queue.removeFirst()
+                val adj = neighbors[u] ?: continue
+                for (v in adj) {
+                    if (!prev.containsKey(v)) {
+                        prev[v] = u
+                        if (v == dst) {
+                            found = true
+                            break
+                        }
+                        if (expandNextLevel) {
+                            queue.addLast(v)
+                        }
                     }
-                    queue.addLast(v)
                 }
+                if (found) break
             }
+            edges = nextEdges
             if (found) break
         }
 

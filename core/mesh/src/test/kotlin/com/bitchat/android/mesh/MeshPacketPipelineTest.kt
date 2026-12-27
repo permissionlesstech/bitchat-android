@@ -214,6 +214,68 @@ class MeshPacketPipelineTest {
     }
 
     @Test
+    fun `RoutePlanner enforces maxRelays boundaries and avoids Int overflow`() {
+        MeshGraphService.resetForTesting()
+        try {
+            val chain = (0..9).map { "n$it" }
+            val graph = MeshGraphService.getInstance()
+            chain.forEachIndexed { idx, id ->
+                val neighbors = buildList {
+                    if (idx > 0) add(chain[idx - 1])
+                    if (idx < chain.lastIndex) add(chain[idx + 1])
+                }
+                graph.updateFromAnnouncement(id, id, neighbors, 100uL)
+            }
+
+            // Default maxRelays is 7 intermediates (8 links, 9 nodes)
+            assertEquals(chain.subList(0, 9), RoutePlanner.shortestPath("n0", "n8"))
+            assertNull(RoutePlanner.shortestPath("n0", "n9"))
+            assertEquals(chain, RoutePlanner.shortestPath("n0", "n9", maxRelays = 8))
+
+            // maxRelays = 0 allows self and direct neighbor only
+            assertEquals(listOf("n0"), RoutePlanner.shortestPath("n0", "n0", maxRelays = 0))
+            assertEquals(listOf("n0", "n1"), RoutePlanner.shortestPath("n0", "n1", maxRelays = 0))
+            assertNull(RoutePlanner.shortestPath("n0", "n2", maxRelays = 0))
+
+            // Negative maxRelays rejects even identical endpoints
+            assertNull(RoutePlanner.shortestPath("n0", "n0", maxRelays = -1))
+            assertNull(RoutePlanner.shortestPath("n0", "n1", maxRelays = -1))
+            assertNull(RoutePlanner.shortestPath("n0", "n0", maxRelays = Int.MIN_VALUE))
+
+            // Int.MAX_VALUE must not overflow when adding 1 link
+            assertEquals(chain, RoutePlanner.shortestPath("n0", "n9", maxRelays = Int.MAX_VALUE))
+        } finally {
+            MeshGraphService.resetForTesting()
+        }
+    }
+
+    @Test
+    fun `RoutePlanner BFS ignores unconfirmed shortcuts handles cycles and stops on disconnected graphs`() {
+        MeshGraphService.resetForTesting()
+        try {
+            val graph = MeshGraphService.getInstance()
+            // Unconfirmed shortcut s -> t (t does not announce s), cycles s-x-a-s and a-b-c-a,
+            // confirmed shortest path s -> a -> b -> t (2 intermediates), plus disconnected d1-d2.
+            graph.updateFromAnnouncement("s", "s", listOf("a", "x", "t"), 100uL)
+            graph.updateFromAnnouncement("x", "x", listOf("s", "a"), 100uL)
+            graph.updateFromAnnouncement("a", "a", listOf("s", "x", "b", "c"), 100uL)
+            graph.updateFromAnnouncement("c", "c", listOf("a", "b"), 100uL)
+            graph.updateFromAnnouncement("b", "b", listOf("a", "c", "t"), 100uL)
+            graph.updateFromAnnouncement("t", "t", listOf("b"), 100uL)
+            graph.updateFromAnnouncement("d1", "d1", listOf("d2"), 100uL)
+            graph.updateFromAnnouncement("d2", "d2", listOf("d1"), 100uL)
+
+            assertNull(RoutePlanner.shortestPath("s", "t", maxRelays = 0))
+            assertNull(RoutePlanner.shortestPath("s", "t", maxRelays = 1))
+            assertEquals(listOf("s", "a", "b", "t"), RoutePlanner.shortestPath("s", "t", maxRelays = 2))
+            assertNull(RoutePlanner.shortestPath("s", "d1", maxRelays = 7))
+            assertEquals(listOf("d1", "d2"), RoutePlanner.shortestPath("d1", "d2", maxRelays = 0))
+        } finally {
+            MeshGraphService.resetForTesting()
+        }
+    }
+
+    @Test
     fun `DebugSettingsManager records atomic totals and rolling 1m and 15m rates while sheet is hidden`() {
         val dbg = DebugSettingsManager.getInstance()
         dbg.setDebugSheetVisible(false)

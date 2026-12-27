@@ -1992,14 +1992,22 @@ class BluetoothMeshService(private val context: Context) : TransportBridgeServic
     /**
      * Sign packet before broadcasting using our signing private key
      */
-    private fun applyRouteIfAvailable(packet: BitchatPacket): BitchatPacket {
+    internal fun applyRouteIfAvailable(packet: BitchatPacket): BitchatPacket {
         return try {
             val recipient = packet.recipientID
             if (recipient != null && !recipient.contentEquals(SpecialRecipients.BROADCAST)) {
+                if (packet.ttl == 0u.toUByte()) {
+                    return if (packet.route != null) packet.copy(route = null) else packet
+                }
                 val destination = recipient.toHexString()
+                val maxRelays = minOf(
+                    packet.ttl.toInt(),
+                    com.bitchat.android.util.AppConstants.MESSAGE_TTL_HOPS.toInt()
+                )
                 val path = com.bitchat.android.services.meshgraph.RoutePlanner.shortestPath(
                     myPeerID,
-                    destination
+                    destination,
+                    maxRelays = maxRelays
                 )
                 if (path != null && path.size >= 3) {
                     val intermediates = path.subList(1, path.size - 1)

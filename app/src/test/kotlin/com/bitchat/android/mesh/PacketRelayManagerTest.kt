@@ -158,6 +158,60 @@ class PacketRelayManagerTest {
         verify(delegate, never()).sendToPeer(any(), any())
     }
 
+    @Test
+    fun `source-routed packet with TTL 7 forwards to the destination through 7 relays at TTL 0 and drops at relay 8`() = runTest {
+        val relays = (1..8).map { "a00000000000000$it" }
+        val destination = "b000000000000000"
+
+        // 7 intermediates: relay 7 decrements TTL from 1 to 0 and forwards to destination
+        var current = BitchatPacket(
+            version = 2u,
+            type = MessageType.MESSAGE.value,
+            senderID = hexStringToPeerBytes(otherPeerID),
+            recipientID = hexStringToPeerBytes(destination),
+            timestamp = 1_700_000_000_000uL,
+            payload = "hello".toByteArray(),
+            ttl = 7u,
+            route = relays.take(7).map(::hexStringToPeerBytes)
+        )
+        var prevHop = otherPeerID
+        for (idx in 0 until 7) {
+            val hopDelegate: PacketRelayManagerDelegate = mock()
+            whenever(hopDelegate.getNetworkSize()).thenReturn(10)
+            whenever(hopDelegate.getBroadcastRecipient()).thenReturn(byteArrayOf(0, 0, 0, 0, 0, 0, 0, 0))
+            whenever(hopDelegate.sendToPeer(any(), any())).thenReturn(true)
+            val relay = PacketRelayManager(relays[idx]).also { it.delegate = hopDelegate }
+            try {
+                relay.handlePacketRelay(RoutedPacket(current, prevHop))
+                val captor = argumentCaptor<RoutedPacket>()
+                val expectedNext = if (idx < 6) relays[idx + 1] else destination
+                verify(hopDelegate).sendToPeer(org.mockito.kotlin.eq(expectedNext), captor.capture())
+                verify(hopDelegate, never()).broadcastPacket(any())
+                current = captor.firstValue.packet
+                assertEquals((6 - idx).toUByte(), current.ttl)
+                prevHop = relays[idx]
+            } finally {
+                relay.shutdown()
+            }
+        }
+        assertEquals(0u.toUByte(), current.ttl)
+
+        // 8th intermediate receives TTL 0 and drops without forwarding
+        val eighthDelegate: PacketRelayManagerDelegate = mock()
+        whenever(eighthDelegate.getNetworkSize()).thenReturn(10)
+        whenever(eighthDelegate.getBroadcastRecipient()).thenReturn(byteArrayOf(0, 0, 0, 0, 0, 0, 0, 0))
+        whenever(eighthDelegate.sendToPeer(any(), any())).thenReturn(true)
+        val eighthRelay = PacketRelayManager(relays[7]).also { it.delegate = eighthDelegate }
+        try {
+            val eightHopPacket = current.copy(route = relays.map(::hexStringToPeerBytes))
+            eighthRelay.handlePacketRelay(RoutedPacket(eightHopPacket, relays[6]))
+            verify(eighthDelegate, never()).sendToPeer(any(), any())
+            verify(eighthDelegate, never()).broadcastPacket(any())
+        } finally {
+            eighthRelay.shutdown()
+        }
+    }
+
     private fun hexStringToPeerBytes(hex: String): ByteArray {
         val result = ByteArray(8)
         var idx = 0
