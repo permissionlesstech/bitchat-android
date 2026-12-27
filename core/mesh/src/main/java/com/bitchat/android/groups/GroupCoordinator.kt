@@ -277,7 +277,7 @@ class GroupCoordinator(
         val request = if (kind == PendingState.KEY_UPDATE) GroupKeySyncRequest.decode(payload)
         else null
         if (request != null) {
-            resolveSender(sender, store.group(GroupIds.peerID(request.groupID)))
+            resolveSender(sender, store.record(GroupIds.peerID(request.groupID)))
                 ?.let { keys.onKeySyncRequest(request, it) }
         } else {
             applyState(sender, kind, payload)
@@ -335,7 +335,7 @@ class GroupCoordinator(
         val conversationID = state.group.peerID
         val existing = store.record(conversationID)
 
-        val senderFingerprint = resolveSender(sender, existing?.group) ?: return
+        val senderFingerprint = resolveSender(sender, existing) ?: return
         if (senderFingerprint != state.signerFingerprint) return
         if (environment.isBlocked(senderFingerprint)) return
         if (!state.verify(existing?.group)) return
@@ -374,7 +374,11 @@ class GroupCoordinator(
 
         val candidate = state.group.copy(
             name = state.group.name.trim(),
-            members = environment.withKnownRoutes(state.group.members, existing)
+            members = environment.withKnownRoutes(
+                state.group.members,
+                existing,
+                includeLocalRoutes = existing != null && !existing.isUnsolicited
+            )
         )
         // Admins repeat the state on every new session. A repeat needs no write.
         val accepted = if (existing?.group == candidate && existing.key == key) existing
@@ -411,7 +415,7 @@ class GroupCoordinator(
         crewRadar.retainMembers(
             conversationID, accepted.group.members.mapTo(HashSet()) { it.fingerprint }
         )
-        inbox.onStateAccepted(conversationID)
+        inbox.onStateAccepted(conversationID, viaNostr = sender.nostrPubkeyHex != null)
         keys.flush(conversationID)
         messages.flush()
     }
@@ -425,12 +429,13 @@ class GroupCoordinator(
 
     /**
      * Fingerprint of whoever sent a state or key request. A Nostr sender who is not a favorite is
-     * recognized only as a member of a group we already have, by their Nostr key in its roster.
+     * recognized only as a member of a group we have participated in, by their Nostr key in its roster.
      */
-    private fun resolveSender(sender: GroupStateSender, group: BitchatGroup?): String? =
-        sender.fingerprint ?: sender.nostrPubkeyHex?.let { pubkeyHex ->
-            group?.members?.firstOrNull { it.nostrPubkeyHex == pubkeyHex }?.fingerprint
-        }
+    private fun resolveSender(sender: GroupStateSender, record: GroupRecord?): String? =
+        sender.fingerprint ?: sender.nostrPubkeyHex?.takeIf { record?.isUnsolicited == false }
+            ?.let { pubkeyHex ->
+                record?.group?.members?.firstOrNull { it.nostrPubkeyHex == pubkeyHex }?.fingerprint
+            }
 
     private fun rotate(
         record: GroupRecord,

@@ -552,6 +552,11 @@ class WalkiePttProtocolTest {
         assertTrue(delivered.viaNostr)
         assertTrue(delivered.isUnsolicitedGroup)
 
+        // Opt Bob into the group before the awaitingKey sub-case; unsolicited Nostr entries for
+        // future epochs are dropped in waitForKey until the user participates.
+        assertTrue(bob.coordinator.send("hi", group))
+        network.run()
+
         // Now rotate epoch (invite Carol) and deliver epoch+1 walkie message over Nostr before key update.
         val carol = network.phone(3)
         alice.knows(carol)
