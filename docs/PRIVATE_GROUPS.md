@@ -75,7 +75,9 @@ A receiver accepts a state only if all of this holds:
    author any rights.
 4. The founder is unchanged.
 5. The epoch is not older than the stored one and not more than 1,024 ahead.
-6. After leaving or being removed, only an invite with a higher epoch counts.
+6. After leaving or being removed, only an invite with a higher epoch counts while that
+   departure remains recorded in the device's bounded 128-entry departure histories (see
+   [Storage and wipe](#storage-and-wipe)).
 
 If the receiver is not in the new roster, they have been removed, and the group and
 its messages are deleted. The notice to a removed member contains a random key that

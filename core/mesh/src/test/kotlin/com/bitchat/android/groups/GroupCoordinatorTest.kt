@@ -544,6 +544,92 @@ class GroupCoordinatorTest {
         assertEquals(listOf("valid-early"), victim.texts(upcoming.peerID))
     }
 
+    @Test
+    fun `sending in an unsolicited group fails closed on vault write failure and protects on retry`() {
+        val victim = TestPhone(network, TestPerson(54))
+        val founder = TestPhone(network, TestPerson(55))
+        val group = churnGroup(founder, victim, 0x01, tag = 0x70)
+
+        receive(victim, group, founder, PendingState.INVITE)
+        assertTrue(victim.store.record(group.peerID)!!.isUnsolicited)
+
+        victim.groupVault.failsWrites = true
+        assertFalse(victim.coordinator.send("first", group.peerID))
+        assertTrue(victim.store.record(group.peerID)!!.isUnsolicited)
+        assertTrue(victim.texts(group.peerID).isEmpty())
+        assertTrue(victim.environment.broadcasts.isEmpty())
+        assertTrue(victim.outbox.messages.isEmpty())
+        assertEquals(
+            text(GroupText.MESSAGE_NOT_DELIVERED),
+            victim.environment.messages[group.peerID]?.single()?.content
+        )
+
+        victim.groupVault.failsWrites = false
+        assertTrue(victim.coordinator.send("first", group.peerID))
+        assertFalse(victim.store.record(group.peerID)!!.isUnsolicited)
+        assertEquals(listOf("first"), victim.texts(group.peerID))
+
+        receive(victim, group.copy(epoch = 2, members = listOf(founder.person.member())), founder)
+        val snapshot = GroupStorageCoding.decodeGroups(victim.groupVault.bytes!!)
+        assertEquals(2L, snapshot.departedEpochs[group.peerID])
+        assertFalse(group.peerID in snapshot.unsolicitedDepartedEpochs)
+    }
+
+    @Test
+    fun `protected rejoin still sends SOS during vault write failure and stays protected on removal`() {
+        val group = trip(bob)
+        assertTrue(bob.coordinator.leave(group).success)
+        assertTrue(alice.coordinator.remove(group, bob.fingerprint).success)
+        assertTrue(alice.coordinator.invite(group, listOf(bob.fingerprint)).success)
+        network.run()
+        bob.restart()
+
+        val rejoined = requireNotNull(bob.store.record(group))
+        assertTrue(rejoined.isUnsolicited && rejoined.wasProtectedAtJoin)
+
+        bob.groupVault.failsWrites = true
+        assertTrue(bob.coordinator.sendCrewCheckIn(group, CrewCheckInStatus.SOS, location = null))
+        network.run()
+        assertEquals(
+            listOf(CrewCheckInStatus.SOS),
+            alice.environment.crewCheckInNotifications.map { it.checkIn.status }
+        )
+        assertEquals(listOf(CrewCheckInStatus.SOS.fallbackText(null)), alice.texts(group))
+
+        bob.groupVault.failsWrites = false
+        assertTrue(alice.coordinator.remove(group, bob.fingerprint).success)
+        network.run()
+        assertNull(bob.store.group(group))
+        bob.restart()
+        val snapshot = GroupStorageCoding.decodeGroups(bob.groupVault.bytes!!)
+        assertEquals(alice.group.epoch, snapshot.departedEpochs[group])
+        assertFalse(group in snapshot.unsolicitedDepartedEpochs)
+        assertEquals(alice.group.epoch, bob.store.departedEpoch(group))
+    }
+
+    @Test
+    fun `established group sends SOS without extra group vault write when writes fail`() {
+        val group = trip(bob)
+        send(bob, "ready")
+        assertFalse(bob.store.record(group)!!.isUnsolicited)
+        val writesBefore = bob.groupVault.writes
+
+        network.nowMs += 1
+        assertTrue(bob.coordinator.sendCrewCheckIn(group, CrewCheckInStatus.SOS, location = null))
+        network.run()
+        assertEquals(writesBefore, bob.groupVault.writes)
+
+        bob.groupVault.failsWrites = true
+        network.nowMs += 1
+        assertTrue(bob.coordinator.sendCrewCheckIn(group, CrewCheckInStatus.SOS, location = null))
+        network.run()
+        assertEquals(writesBefore, bob.groupVault.writes)
+        assertEquals(
+            listOf(CrewCheckInStatus.SOS, CrewCheckInStatus.SOS),
+            alice.environment.crewCheckInNotifications.map { it.checkIn.status }
+        )
+    }
+
     private fun churnGroup(
         founder: TestPhone,
         victim: TestPhone,

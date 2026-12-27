@@ -339,9 +339,17 @@ class GroupMessageDelivery(
             return null
         }
         val others = group.members.map { it.fingerprint }.filter { it != ownFingerprint }
-        store.update(conversationID) { it.copy(isUnsolicited = false) }
+        val updated = store.update(conversationID) { it.copy(isUnsolicited = false) }
+        if (updated == null && record.isUnsolicited && !record.wasProtectedAtJoin) {
+            if (reportsFailure) {
+                environment.addGroupSystemMessage(
+                    conversationID, environment.text(GroupText.MESSAGE_NOT_DELIVERED)
+                )
+            }
+            return null
+        }
         return SealedMessage(
-            record,
+            updated ?: record,
             messageID,
             nowMs,
             payload,
