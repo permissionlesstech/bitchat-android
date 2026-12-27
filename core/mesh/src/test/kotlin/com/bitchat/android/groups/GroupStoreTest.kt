@@ -93,21 +93,76 @@ class GroupStoreTest {
     }
 
     @Test
-    fun `legacy departed entries stay protected on upgrade`() {
-        val legacyId = GroupIds.peerID(ByteArray(16) { 0x11 })
-        val group = BitchatGroup(
+    fun `legacy departed entries and active unsolicited groups stay protected on upgrade`() {
+        val network = TestNetwork()
+        val victim = network.phone(10)
+        val legacyFounder = TestPerson(11)
+        val churnFounder = TestPerson(12)
+        val legacyDepartedId = GroupIds.peerID(ByteArray(16) { 0x11 })
+        val key = GroupKey(ByteArray(32) { 0x01 })
+        val legacyGroup = BitchatGroup(
             ByteArray(16) { 0x35 }, "Legacy", 1,
-            listOf(founder.member(), member.member()), founder.fingerprint
+            listOf(legacyFounder.member(), victim.person.member()), legacyFounder.fingerprint
         )
-        open().accept(group, GroupKey(ByteArray(32) { 0x01 }))
-        val legacyJson = String(vault.bytes!!)
-            .replace(""""departed":{}""", """"departed":{"$legacyId":5}""")
-        val upgraded = GroupStorageCoding.decodeGroups(legacyJson.toByteArray())
-        assertEquals(mapOf(legacyId to 5L), upgraded.departedEpochs)
-        assertTrue(upgraded.unsolicitedDepartedEpochs.isEmpty())
-        assertFalse(upgraded.records.getValue(group.peerID).wasProtectedAtJoin)
-        vault.bytes = legacyJson.toByteArray()
-        assertEquals(5L, open().departedEpoch(legacyId))
+        fun deliver(group: BitchatGroup, kind: PendingState) {
+            val payload = GroupStatePayload.makeSigned(
+                group, key.bytes, legacyFounder.fingerprint, legacyFounder::sign
+            )!!.encode()!!
+            victim.coordinator.onState(GroupStateSender(legacyFounder.fingerprint), kind, payload)
+        }
+
+        // Persist a fresh unsolicited invite and confirm explicit false serialization.
+        deliver(legacyGroup, PendingState.INVITE)
+        val encoded = String(victim.groupVault.bytes!!)
+        assertTrue(encoded.contains(""""wasProtectedAtJoin":false"""))
+        victim.restart()
+        assertFalse(victim.store.record(legacyGroup.peerID)!!.wasProtectedAtJoin)
+
+        // Rewrite as a legacy vault with no wasProtectedAtJoin field and a legacy departed entry.
+        val legacyJson = encoded
+            .replace(""","wasProtectedAtJoin":false""", "")
+            .replace(""""departed":{}""", """"departed":{"$legacyDepartedId":5}""")
+        assertFalse(legacyJson.contains("wasProtectedAtJoin"))
+        victim.groupVault.bytes = legacyJson.toByteArray()
+        victim.restart()
+
+        assertEquals(5L, victim.store.departedEpoch(legacyDepartedId))
+        val upgraded = requireNotNull(victim.store.record(legacyGroup.peerID))
+        assertTrue(upgraded.isUnsolicited)
+        assertTrue(upgraded.wasProtectedAtJoin)
+
+        // Remote removal enters protected history and survives 129 unsolicited churn cycles.
+        val removed = legacyGroup.copy(epoch = 2, members = listOf(legacyFounder.member()))
+        deliver(removed, PendingState.KEY_UPDATE)
+        assertNull(victim.store.group(legacyGroup.peerID))
+        repeat(GroupStore.MAX_DEPARTED + 1) { idx ->
+            val churn = BitchatGroup(
+                ByteArray(16).also { it[0] = 0x55; it[1] = (idx shr 8).toByte(); it[2] = idx.toByte() },
+                "Churn $idx", 1, listOf(churnFounder.member(), victim.person.member()),
+                churnFounder.fingerprint
+            )
+            assertNotNull(victim.store.accept(churn, key))
+            assertTrue(victim.store.remove(churn.peerID, 2, isRemoteRemoval = true))
+        }
+        val snapshot = GroupStorageCoding.decodeGroups(victim.groupVault.bytes!!)
+        assertEquals(2L, snapshot.departedEpochs[legacyGroup.peerID])
+        assertFalse(legacyGroup.peerID in snapshot.unsolicitedDepartedEpochs)
+
+        // Stale pre-departure states remain blocked.
+        deliver(legacyGroup, PendingState.INVITE)
+        deliver(legacyGroup, PendingState.KEY_UPDATE)
+        deliver(legacyGroup.copy(epoch = 2), PendingState.INVITE)
+        assertNull(victim.store.group(legacyGroup.peerID))
+
+        // A newly persisted unsolicited group still decodes with wasProtectedAtJoin = false.
+        val fresh = BitchatGroup(
+            ByteArray(16) { 0x36 }, "Fresh", 1,
+            listOf(churnFounder.member(), victim.person.member()), churnFounder.fingerprint
+        )
+        assertNotNull(victim.store.accept(fresh, key))
+        assertTrue(String(victim.groupVault.bytes!!).contains(""""wasProtectedAtJoin":false"""))
+        victim.restart()
+        assertFalse(victim.store.record(fresh.peerID)!!.wasProtectedAtJoin)
     }
 
     @Test
@@ -161,7 +216,7 @@ class GroupStoreTest {
         )
 
         assertNotNull(store.accept(group, key))
-        assertFalse(String(vault.bytes!!).contains("wasProtectedAtJoin"))
+        assertTrue(String(vault.bytes!!).contains(""""wasProtectedAtJoin":false"""))
         assertTrue(store.remove(group.peerID, 2, isRemoteRemoval = true))
         assertNotNull(store.accept(group.copy(epoch = 3), key))
         assertFalse(open().record(group.peerID)!!.wasProtectedAtJoin)
@@ -212,6 +267,50 @@ class GroupStoreTest {
         assertEquals(before, GroupStorageCoding.decodeGroups(vault.bytes!!))
         vault.failsWrites = false
         assertEquals(active, open().group(active.peerID))
+    }
+
+    @Test
+    fun `wipe and removal clear pending protection without leaking into later membership`() {
+        val store = open()
+        val key = GroupKey(ByteArray(32) { 0x08 })
+        val group = BitchatGroup(
+            ByteArray(16) { 0x79 }, "Pending", 1,
+            listOf(founder.member(), member.member()), founder.fingerprint
+        )
+
+        // Wipe clears pending protection before the same group is joined again.
+        assertNotNull(store.accept(group, key))
+        store.markPendingProtection(group.peerID)
+        assertTrue(store.wipe())
+        assertNotNull(store.accept(group, key))
+        assertTrue(store.remove(group.peerID, 2, isRemoteRemoval = true))
+        var snapshot = GroupStorageCoding.decodeGroups(vault.bytes!!)
+        assertFalse(group.peerID in snapshot.departedEpochs)
+        assertEquals(2L, snapshot.unsolicitedDepartedEpochs[group.peerID])
+
+        // Removal clears pending protection so a later membership after protected eviction stays evictable.
+        assertNotNull(store.accept(group.copy(epoch = 3), key))
+        store.markPendingProtection(group.peerID)
+        assertTrue(store.remove(group.peerID, 4, isRemoteRemoval = true))
+        snapshot = GroupStorageCoding.decodeGroups(vault.bytes!!)
+        assertEquals(4L, snapshot.departedEpochs[group.peerID])
+
+        repeat(GroupStore.MAX_DEPARTED) { idx ->
+            val other = BitchatGroup(
+                ByteArray(16).also { it[0] = 0x66; it[1] = (idx shr 8).toByte(); it[2] = idx.toByte() },
+                "Other $idx", 1, listOf(founder.member(), member.member()), founder.fingerprint
+            )
+            assertNotNull(store.accept(other, key))
+            assertTrue(store.remove(other.peerID, 1, isRemoteRemoval = false))
+        }
+        assertNull(store.departedEpoch(group.peerID))
+
+        assertNotNull(store.accept(group.copy(epoch = 5), key))
+        assertFalse(store.record(group.peerID)!!.wasProtectedAtJoin)
+        assertTrue(store.remove(group.peerID, 6, isRemoteRemoval = true))
+        snapshot = GroupStorageCoding.decodeGroups(vault.bytes!!)
+        assertFalse(group.peerID in snapshot.departedEpochs)
+        assertEquals(6L, snapshot.unsolicitedDepartedEpochs[group.peerID])
     }
 
     @Test

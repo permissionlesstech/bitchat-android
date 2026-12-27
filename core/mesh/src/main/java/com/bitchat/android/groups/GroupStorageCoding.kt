@@ -75,7 +75,7 @@ object GroupStorageCoding {
         addProperty("unsolicited", record.isUnsolicited)
         addProperty("unseen", record.isUnseen)
         addProperty("addedAt", record.addedAtMs)
-        if (record.wasProtectedAtJoin) addProperty("wasProtectedAtJoin", true)
+        addProperty("wasProtectedAtJoin", record.wasProtectedAtJoin)
     }
 
     private fun decodeRecord(json: JsonObject): GroupRecord? {
@@ -113,7 +113,7 @@ object GroupStorageCoding {
             pending,
             routes,
             json["addedAt"]?.asLong ?: 0,
-            json["wasProtectedAtJoin"]?.asBoolean ?: false
+            json["wasProtectedAtJoin"]?.asBoolean ?: true
         )
     }
 

@@ -69,6 +69,8 @@ class GroupStore internal constructor(
     private val nowMs: () -> Long = System::currentTimeMillis
 ) {
     private val random = SecureRandom()
+    /** Unsolicited groups with an urgent send whose engagement could not yet be persisted. */
+    private val pendingProtection = mutableSetOf<String>()
 
     @Volatile
     private var snapshot = GroupSnapshot()
@@ -179,7 +181,7 @@ class GroupStore internal constructor(
                 addedAtMs = nowMs(),
                 wasProtectedAtJoin = group.peerID in snapshot.departedEpochs
             )
-        return accepted.takeIf(::save)
+        return if (save(accepted)) record(group.peerID) else null
     }
 
     internal fun update(
@@ -188,7 +190,17 @@ class GroupStore internal constructor(
     ): GroupRecord? {
         val current = record(conversationID) ?: return null
         val updated = transform(current)
-        return if (updated == current || save(updated)) updated else null
+        return when {
+            updated == current -> updated
+            save(updated) -> record(conversationID)
+            else -> null
+        }
+    }
+
+    internal fun markPendingProtection(conversationID: String) {
+        if (snapshot.records[conversationID]?.isUnsolicited == true) {
+            pendingProtection += conversationID
+        }
     }
 
     internal fun remove(
@@ -204,6 +216,7 @@ class GroupStore internal constructor(
             current == null ||
             !current.isUnsolicited ||
             current.wasProtectedAtJoin ||
+            conversationID in pendingProtection ||
             protectedEpoch != null
 
         val departed: Map<String, Long>
@@ -267,6 +280,7 @@ class GroupStore internal constructor(
 
     /** Erases everything, whether or not the store could ever be opened. */
     fun wipe(): Boolean {
+        pendingProtection.clear()
         publish(GroupSnapshot())
         val wiped = vault.wipe()
         isReady = true
@@ -314,9 +328,24 @@ class GroupStore internal constructor(
     }
 
     private fun commit(next: GroupSnapshot): Boolean {
-        if (!isReady || !vault.save(GroupStorageCoding.encodeGroups(next))) return false
-        publish(next)
+        val resolved = applyPendingProtection(next)
+        if (!isReady || !vault.save(GroupStorageCoding.encodeGroups(resolved))) return false
+        pendingProtection.clear()
+        publish(resolved)
         return true
+    }
+
+    private fun applyPendingProtection(next: GroupSnapshot): GroupSnapshot {
+        if (pendingProtection.isEmpty()) return next
+        var updated: MutableMap<String, GroupRecord>? = null
+        pendingProtection.forEach { id ->
+            val record = next.records[id]
+            if (record != null && record.isUnsolicited) {
+                val map = updated ?: LinkedHashMap(next.records).also { updated = it }
+                map[id] = record.copy(isUnsolicited = false)
+            }
+        }
+        return updated?.let { next.copy(records = it) } ?: next
     }
 
     private fun publish(next: GroupSnapshot) {
