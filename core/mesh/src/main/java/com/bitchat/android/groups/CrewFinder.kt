@@ -5,6 +5,7 @@ import java.security.SecureRandom
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.async
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
@@ -69,6 +70,10 @@ class CrewFinder internal constructor(
     private val reported = HashMap<String, Reported>()
     private var saved = CrewLastSeenSnapshot()
 
+    /** Holds something once somebody new can hear us. */
+    private val newLinks = Channel<Unit>(Channel.CONFLATED)
+    private var sentAtMs: Long? = null
+
     /** Starts once the groups are loaded. */
     @OptIn(FlowPreview::class)
     fun start() {
@@ -80,9 +85,12 @@ class CrewFinder internal constructor(
                 val crews = findable + sharing
                 forgetEndedShares(findable, sharing)
                 if (crews.isEmpty()) return@collectLatest
-                while (true) {
-                    sendWithNewPosition(crews)
-                    delay(BEACON_INTERVAL_MS)
+                coroutineScope {
+                    launch { sendToNewLinks(crews) }
+                    while (true) {
+                        sendWithNewPosition(crews)
+                        delay(BEACON_INTERVAL_MS)
+                    }
                 }
             }
         }
@@ -91,6 +99,26 @@ class CrewFinder internal constructor(
                 .distinctUntilChanged()
                 .debounce(SAVE_DELAY_MS)
                 .collect(::save)
+        }
+    }
+
+    /** Someone nearby can hear us from now on. Safe to call from any thread. */
+    fun onLinkReady() {
+        newLinks.trySend(Unit)
+    }
+
+    /**
+     * Someone who passes by may be gone before the next beacon is due, so they get one at once. It has
+     * the position we know, and leaves reading the location to the regular ones.
+     */
+    private suspend fun sendToNewLinks(crews: Set<String>) {
+        newLinks.tryReceive()
+        while (true) {
+            newLinks.receive()
+            sentAtMs?.let { delay((it + MIN_BEACON_GAP_MS - clock()).coerceIn(0, MIN_BEACON_GAP_MS)) }
+            // Whoever came while this waited hears the same one.
+            newLinks.tryReceive()
+            sendBeacons(crews)
         }
     }
 
@@ -115,8 +143,10 @@ class CrewFinder internal constructor(
         sharesTold += sharing
     }
 
-    internal fun sendBeacons(crews: Set<String>) =
+    internal fun sendBeacons(crews: Set<String>) {
+        sentAtMs = clock()
         crews.forEach { sendBeacon(it, CrewFindBeacon.MAX_KEEP_MINUTES) }
+    }
 
     /** Tells the crew to forget where we have been, when we no longer want to be found. */
     fun askToForget(conversationID: String) {
@@ -274,6 +304,9 @@ class CrewFinder internal constructor(
 
     companion object {
         const val BEACON_INTERVAL_MS = 60_000L
+
+        /** However many people come near, there are no more beacons for them than this. */
+        const val MIN_BEACON_GAP_MS = 10_000L
 
         /** How often we report ourselves while we share, as often as a helper would. */
         const val REPORT_INTERVAL_MS = 5 * 60_000L

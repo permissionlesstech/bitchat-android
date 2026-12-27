@@ -94,6 +94,50 @@ class CrewFinderTest {
     }
 
     @Test
+    fun `whoever comes near gets a beacon at once, and a crowd not one each`() = runTest {
+        val phone = Phone(this, ada).apply { known = KnownPosition(CrewFindPosition(1, 1, 9), 0) }
+        phone.finder.start()
+        phone.finder.onLinkReady()
+        advanceTimeBy(1_000)
+        assertTrue("nothing while nobody may find us", phone.sent.isEmpty())
+
+        phone.beFound()
+        advanceTimeBy(30_000)
+        assertEquals("nor for a link from before", 1, phone.sent.size)
+        phone.finder.onLinkReady()
+        runCurrent()
+        assertEquals(2, phone.sent.size)
+
+        repeat(10) {
+            advanceTimeBy(500)
+            phone.finder.onLinkReady()
+        }
+        advanceTimeBy(CrewFinder.MIN_BEACON_GAP_MS)
+        assertEquals("one for all of them", 3, phone.sent.size)
+
+        // A minute after the first one, which went out in the first second.
+        advanceTimeBy(1_000 + CrewFinder.BEACON_INTERVAL_MS - phone.clock() + START_MS + 1)
+        assertEquals("the regular one is still on time", 4, phone.sent.size)
+    }
+
+    @Test
+    fun `someone who comes near does not wait for a location`() = runTest {
+        val phone = Phone(this, ada).apply {
+            next = KnownPosition(CrewFindPosition(1, 1, 9), 0)
+            readingTakesMs = 8_000
+            beFound()
+            finder.start()
+        }
+        advanceTimeBy(1_000)
+        assertTrue(phone.sent.isEmpty())
+        phone.finder.onLinkReady()
+        runCurrent()
+        assertEquals(1, phone.sent.size)
+        advanceTimeBy(8_000)
+        assertNotEquals("its position is not taken for the same beacon", phone.sent[0].second, phone.sent[1].second)
+    }
+
+    @Test
     fun `a stranger's phone adds the place that a lost one does not know`() = runTest {
         val lost = Phone(this, ada).apply { beFound(); finder.start() }
         runCurrent()

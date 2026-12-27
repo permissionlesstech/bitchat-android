@@ -469,6 +469,8 @@ abstract class GroupEngine<E : MeshGroupEnvironment> protected constructor(
             onCrewBeaconHeard(beacon)
         }
 
+        override fun onLinkReady() = crewFinder.onLinkReady()
+
         override fun groupVoiceRoute(
             remoteStaticKey: ByteArray,
             groupID: ByteArray

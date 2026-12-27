@@ -22,7 +22,8 @@ A ── CREW_BEACON (mesh, at most 2 relays) ──▶ B ── kind 1059 event
 
 - B cannot tell who A is, which crew A is in, or what the beacon says. It cannot read its own report
   again either.
-- The relays cannot tell who A, B or C are, or that the event is about a location.
+- The relays cannot tell who A, B or C are, or read where anyone is. They may guess that an event is
+  such a report, see [below](#what-it-protects-and-what-it-does-not).
 - Only the crew can read a beacon, and only A can have made it.
 - If A knows its location, it is inside the beacon. If not, B's is used. If B does not know its own
   either, the crew still learns that A was heard, and when.
@@ -122,6 +123,11 @@ beacon. When the location is switched off or no longer permitted, it forgets the
 sends beacons without one. It reads its location for this at most every 5 minutes, or every minute
 while it shares. The beacon that is due then waits up to 10 seconds for it. If the position takes
 longer, another beacon follows as soon as it is there.
+
+**When someone comes near**, the device does not wait for the next minute, since they may only pass by.
+As soon as a new link can carry packets, it sends a beacon with the position it knows, without reading
+the location for it. Between this beacon and the one before are at least 10 seconds, and one beacon
+serves everyone who connected meanwhile. The regular ones go on every 60 seconds.
 
 The first beacon with a position after one without gets a **new sender ID**. Otherwise a helper that
 just reported this device would skip it. While the member shares, a position older than a minute counts
@@ -264,13 +270,20 @@ still there after a restart. Leaving the crew or a panic wipe deletes them.
   report it from there. Only the member's own position is signed. Clients should not present a nearby
   place as certain.
 - **Relays** see the helper's IP address when it reports, and that of a member who looks. They can
-  tell that whoever asks for these keys belongs together. Tor hides the addresses, not that.
+  tell that whoever asks for these keys belongs together. Tor hides the addresses, not that. A report
+  looks like a gift wrap at a glance only: its `expiration` tag, its true `created_at` and its size,
+  which is always the same, give it away to a relay that knows this format.
 - **Members** can read all beacons of their crew, and can make the hourly private keys. They cannot
   forge a beacon of someone else.
 - **A removed member** knows the old keys. They can still read the beacons of a member who has not
   received the new key yet.
 - **Flooding:** anyone can send beacons that no crew can open. The rate limits bound what this costs,
   but someone near can use them up and so keep real beacons out while they stay.
+- **A crowd of helpers.** Every helper near a device reports it, up to 288 times a day, and nobody knows
+  of the others. A member who looks reads at most 40 pages of each relay, which is 20,000 reports where
+  a relay sends 500 at once. With roughly 70 helpers around the same crew all day, the oldest reports are
+  out of reach. The newest are still found. Helpers cannot simply report less in a crowd, because they do
+  not know how many of the devices nearby help as well.
 - **A share that broke off cannot be told from a dead phone.** An app that is closed by force or crashes
   asks nobody to forget. Turning a share or "Let my crew find me" on and off again does.
 - **No stalking alert.** A device cannot tell that somebody else's beacons travel along with it. Only

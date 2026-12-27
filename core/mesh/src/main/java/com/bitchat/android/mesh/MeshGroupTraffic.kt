@@ -15,6 +15,9 @@ interface MeshGroupTrafficHandler {
     /** Someone nearby, of any crew, wants to be found; see [MeshCrewBeacons]. */
     fun onCrewBeacon(beacon: HeardCrewBeacon) = Unit
 
+    /** A new link to someone nearby can carry packets now. Who it is may not be known yet. */
+    fun onLinkReady() = Unit
+
     /**
      * Where a live voice frame that names [groupID] belongs, or null if it must be dropped: we are
      * not in that group, or the sender is not, or they are blocked. Asked for every frame, so that
