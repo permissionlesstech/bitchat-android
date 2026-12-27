@@ -73,6 +73,8 @@ class CrewPinLocator(
     @Volatile
     private var updatesToken: Long? = null
 
+    private var updatesIntervalMs = 0L
+
     /** Keeps each update as the last fix, unless consent or hardware access was revoked. */
     private val onUpdate: (Location) -> Unit = { location ->
         val token = updatesToken
@@ -86,6 +88,8 @@ class CrewPinLocator(
             }
         }
     }
+
+    val isUpdating: Boolean get() = updatesToken != null
 
     val isAllowed: Boolean get() = access.isEnabled
 
@@ -108,15 +112,17 @@ class CrewPinLocator(
     }
 
     /**
-     * Asks for a fix every [intervalMs] and keeps the latest. Does nothing while they run, or
-     * while reading is not allowed; call again once it is.
+     * Asks for a fix every [intervalMs] and keeps the latest. Does nothing while they run at that
+     * pace, or while reading is not allowed; call again once it is.
      */
     @Synchronized
     fun startUpdates(intervalMs: Long) {
-        if (updatesToken != null) return
+        if (updatesToken != null && updatesIntervalMs == intervalMs) return
         val token = access.captureToken() ?: return
         if (!hasHardwareAccess()) return
+        stopUpdates()
         updatesToken = token
+        updatesIntervalMs = intervalMs
         provider.requestLocationUpdates(intervalMs, 0f, onUpdate)
     }
 

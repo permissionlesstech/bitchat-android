@@ -62,8 +62,8 @@ class CrewPinSharerTest {
         return Crew(radar, locator, sharer)
     }
 
-    private fun TestScope.fixNow() = Location("synthetic").apply {
-        latitude = 0.0001
+    private fun TestScope.fixNow(lat: Double = 0.0001) = Location("synthetic").apply {
+        latitude = lat
         longitude = -0.0002
         accuracy = 5f
         elapsedRealtimeNanos = testScheduler.currentTime * 1_000_000
@@ -77,7 +77,7 @@ class CrewPinSharerTest {
         runCurrent()
     }
 
-    /** Moves on [ms] while the device reports a fix every ten seconds. */
+    /** Moves on [ms] while the device reports a fix as often as it does on the way. */
     private fun TestScope.walk(ms: Long) {
         var left = ms
         while (left > 0) {
@@ -90,14 +90,14 @@ class CrewPinSharerTest {
     }
 
     @Test
-    fun `a share sends a pin at once, then every ten seconds, and over the relays every thirty`() = runTest {
+    fun `a share sends a pin at once, then every thirty seconds, and over the relays every sixty`() = runTest {
         val crew = crew()
         start(crew, group, duration = CrewShareDuration.ONE_HOUR)
-        walk(60_000)
+        walk(120_000)
 
-        assertEquals((0..6).map { it * 10_000L }, sent.map { it.atMs })
+        assertEquals((0..4).map { it * 30_000L }, sent.map { it.atMs })
         assertEquals(
-            listOf(true, false, false, true, false, false, true),
+            listOf(true, false, true, false, true),
             sent.map { it.viaRelays }
         )
         assertEquals(CrewShareHealth.LIVE, crew.sharer.health.value)
@@ -107,10 +107,40 @@ class CrewPinSharerTest {
     }
 
     @Test
+    fun `whoever stays put is read and sent less often, and follows at once when they set off`() = runTest {
+        val crew = crew()
+        start(crew, group, duration = CrewShareDuration.ONE_HOUR)
+        walk(CrewStillness.STILL_AFTER_MS)
+        assertEquals(CrewPinSharer.UPDATE_INTERVAL_MS, provider.intervalMs)
+
+        walk(CrewPinSharer.UPDATE_INTERVAL_MS)
+        assertEquals(CrewPinSharer.STILL_INTERVAL_MS, provider.intervalMs)
+        val stillFrom = sent.size
+        repeat(4) {
+            advanceTimeBy(CrewPinSharer.STILL_INTERVAL_MS)
+            provider.update(fixNow())
+            runCurrent()
+        }
+        val still = sent.drop(stillFrom - 1)
+        assertTrue(still.zipWithNext().all { (a, b) -> b.atMs - a.atMs == CrewPinSharer.STILL_INTERVAL_MS })
+        assertTrue("the relays get each of them", still.drop(1).all { it.viaRelays })
+        assertEquals(CrewShareHealth.LIVE, crew.sharer.health.value)
+
+        // About 110 meters on, reported before the next one is due.
+        advanceTimeBy(5_000)
+        val before = sent.size
+        provider.update(fixNow(lat = 0.0011))
+        runCurrent()
+        assertEquals(before + 1, sent.size)
+        assertEquals(0.0011, sent.last().pin.latitude, 1e-9)
+        assertEquals(CrewPinSharer.UPDATE_INTERVAL_MS, provider.intervalMs)
+    }
+
+    @Test
     fun `every sharing group gets each pin`() = runTest {
         val crew = crew()
         start(crew, group, otherGroup, duration = CrewShareDuration.ONE_HOUR)
-        walk(10_000)
+        walk(30_000)
 
         assertEquals(listOf(group, otherGroup, group, otherGroup), sent.map { it.conversationID })
     }
@@ -135,8 +165,9 @@ class CrewPinSharerTest {
         val crew = crew()
         start(crew, group, duration = CrewShareDuration.UNTIL_STOPPED)
         advanceTimeBy(9 * 60 * 60_000L)
-        walk(10_000)
-        assertEquals(9 * 60 * 60_000L + 10_000L, sent.last().atMs)
+        // Still in the same place, so the next one takes longer.
+        walk(CrewPinSharer.STILL_INTERVAL_MS)
+        assertEquals(9 * 60 * 60_000L + CrewPinSharer.STILL_INTERVAL_MS, sent.last().atMs)
 
         crew.radar.stopSharing(group)
         val count = sent.size
@@ -157,7 +188,7 @@ class CrewPinSharerTest {
         assertTrue(sent.isEmpty())
         assertEquals(CrewShareHealth.NO_FIX, crew.sharer.health.value)
 
-        // One update is sent while it is recent, but not once it is older than half a minute.
+        // One update is sent while it is recent, but not once it is older than a minute and a half.
         val fixAtMs = testScheduler.currentTime
         provider.update(fixNow())
         advanceTimeBy(CrewPinSharer.MAX_PIN_FIX_AGE_MS + 2 * CrewPinSharer.UPDATE_INTERVAL_MS)
@@ -206,31 +237,30 @@ class CrewPinSharerTest {
     }
 
     @Test
-    fun `a pin lives two minutes at most, never past its share, and at least one minute`() {
+    fun `a pin lives three minutes at most, never past its share, and at least one minute`() {
         val nowMs = 1_000_000L
-        assertEquals(120, CrewPinSharer.pinTtlSeconds(CrewShare(CrewShareDuration.UNTIL_STOPPED, null), nowMs))
-        assertEquals(120, CrewPinSharer.pinTtlSeconds(CrewShare(CrewShareDuration.ONE_HOUR, nowMs + 3_600_000), nowMs))
+        assertEquals(180, CrewPinSharer.pinTtlSeconds(CrewShare(CrewShareDuration.UNTIL_STOPPED, null), nowMs))
+        assertEquals(180, CrewPinSharer.pinTtlSeconds(CrewShare(CrewShareDuration.ONE_HOUR, nowMs + 3_600_000), nowMs))
         assertEquals(90, CrewPinSharer.pinTtlSeconds(CrewShare(CrewShareDuration.ONE_HOUR, nowMs + 89_001), nowMs))
         assertEquals(60, CrewPinSharer.pinTtlSeconds(CrewShare(CrewShareDuration.ONE_HOUR, nowMs + 10_000), nowMs))
         assertFalse(CrewShare(CrewShareDuration.ONE_HOUR, nowMs).isActiveAt(nowMs))
     }
 
     @Test
-    fun `offline relays do not burn the thirty-second relay cooldown`() = runTest {
+    fun `offline relays do not burn the relay cooldown`() = runTest {
         relaysTakePins = false
         val crew = crew()
         start(crew, group, duration = CrewShareDuration.ONE_HOUR)
         assertEquals(listOf(true), sent.map { it.viaRelays })
 
-        // Relays reconnect before the next 10s tick: sharer must retry viaRelays immediately
-        // instead of waiting 30s.
+        // Relays reconnect before the next update, which must go to them instead of waiting 60s.
         relaysTakePins = true
-        walk(10_000)
+        walk(30_000)
         assertEquals(listOf(true, true), sent.map { it.viaRelays })
 
-        // Once relays accepted at t=10s, the 30s cooldown applies (t=20s, 30s skip relays; t=40s sends).
-        walk(30_000)
-        assertEquals(listOf(true, true, false, false, true), sent.map { it.viaRelays })
+        // They accepted at t=30s, so t=60s skips them and t=90s does not.
+        walk(60_000)
+        assertEquals(listOf(true, true, false, true), sent.map { it.viaRelays })
     }
 
     @Test
@@ -243,11 +273,11 @@ class CrewPinSharerTest {
         start(crew, group, duration = CrewShareDuration.ONE_HOUR)
         assertEquals(listOf(true), sent.map { it.viaRelays })
 
-        // Simulate NTP pulling wall clock backward by 5 minutes while monotonic clock advances 30s.
+        // Simulate NTP pulling wall clock backward by 5 minutes while monotonic clock advances 60s.
         wallOffsetMs -= 5 * 60_000L
-        walk(30_000)
+        walk(60_000)
 
-        assertEquals(listOf(true, false, false, true), sent.map { it.viaRelays })
+        assertEquals(listOf(true, false, true), sent.map { it.viaRelays })
     }
 
     @Test
@@ -260,9 +290,9 @@ class CrewPinSharerTest {
         start(crew, group, duration = CrewShareDuration.ONE_HOUR)
         assertEquals(1, sent.size)
 
-        // Simulate 15 seconds of CPU deep sleep: coroutine delay clock (testScheduler) barely
-        // moved (+1s), while elapsedRealtime advanced by 15s and GPS delivered a wakeup fix.
-        monoOffsetMs += 15_000L
+        // Simulate 35 seconds of CPU deep sleep: coroutine delay clock (testScheduler) barely
+        // moved (+1s), while elapsedRealtime advanced by 35s and GPS delivered a wakeup fix.
+        monoOffsetMs += 35_000L
         advanceTimeBy(1_000L)
         val wokeFix = Location("synthetic").apply {
             latitude = 0.0002
@@ -323,6 +353,7 @@ class CrewPinSharerTest {
         var requests = 0
         var updateRequests = 0
         var updateRemovals = 0
+        var intervalMs = 0L
         var isAllowed: () -> Boolean = { false }
         private var pending: ((Location?) -> Unit)? = null
         private var updates: ((Location) -> Unit)? = null
@@ -350,6 +381,7 @@ class CrewPinSharerTest {
             callback: (Location) -> Unit
         ) {
             updateRequests += 1
+            this.intervalMs = intervalMs
             updates = callback
         }
 

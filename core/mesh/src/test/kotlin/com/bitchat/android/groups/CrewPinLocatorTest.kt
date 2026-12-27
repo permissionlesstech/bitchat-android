@@ -138,6 +138,20 @@ class CrewPinLocatorTest {
     }
 
     @Test
+    fun `another pace replaces the running updates`() = runTest {
+        val locator = locator().apply { setAllowed(true) }
+        locator.startUpdates(30_000)
+        locator.startUpdates(30_000)
+        assertEquals(1, provider.updateRequests)
+        locator.startUpdates(60_000)
+        assertEquals(2, provider.updateRequests)
+        assertTrue(locator.isUpdating)
+
+        provider.update(fixTakenAgo(0))
+        assertTrue(locator.recentFix() != null)
+    }
+
+    @Test
     fun `a fix that arrives after sharing stopped is refused and not kept`() = runTest {
         advanceTimeBy(1_000_000)
         val locator = locator().apply { setAllowed(true) }

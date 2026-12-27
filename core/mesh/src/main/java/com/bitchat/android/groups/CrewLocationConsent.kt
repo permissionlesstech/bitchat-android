@@ -66,7 +66,8 @@ class CrewLocationConsent(
         try {
             while (true) {
                 sync()
-                if (allowsReading) current.startUpdates(CrewPinSharer.UPDATE_INTERVAL_MS)
+                // A share that runs sets the pace itself.
+                if (allowsReading && !current.isUpdating) current.startUpdates(CrewPinSharer.UPDATE_INTERVAL_MS)
                 emit(current.recentFix(MAX_FIX_AGE_MS))
                 delay(POLL_MS)
             }
@@ -78,7 +79,7 @@ class CrewLocationConsent(
 
     companion object {
         /** An older fix no longer says where we are. */
-        const val MAX_FIX_AGE_MS = 60_000L
+        const val MAX_FIX_AGE_MS = 90_000L
         private const val POLL_MS = 2_000L
     }
 }

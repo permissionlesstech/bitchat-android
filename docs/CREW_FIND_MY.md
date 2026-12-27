@@ -120,8 +120,8 @@ A device sends beacons for a crew in two cases:
 
 Neither needs a location. If the device has one that is at most 15 minutes old, it goes into the
 beacon. When the location is switched off or no longer permitted, it forgets the position at once and
-sends beacons without one. It reads its location for this at most every 5 minutes, or every minute
-while it shares. The beacon that is due then waits up to 10 seconds for it. If the position takes
+sends beacons without one. It reads its location for this at most every 5 minutes, or every 2 minutes
+while it shares, unless the share has just read it. The beacon that is due then waits up to 10 seconds for it. If the position takes
 longer, another beacon follows as soon as it is there.
 
 **When someone comes near**, the device does not wait for the next minute, since they may only pass by.
@@ -130,7 +130,7 @@ the location for it. Between this beacon and the one before are at least 10 seco
 serves everyone who connected meanwhile. The regular ones go on every 60 seconds.
 
 The first beacon with a position after one without gets a **new sender ID**. Otherwise a helper that
-just reported this device would skip it. While the member shares, a position older than a minute counts
+just reported this device would skip it. While the member shares, a position older than 2 minutes counts
 as none here and below, or the crew would be left with where they were before the share.
 
 While it shares, a device with internet of its own also **reports itself** at most every 5 minutes, and
