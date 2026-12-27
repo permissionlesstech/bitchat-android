@@ -367,13 +367,33 @@ were received are stored with the other private conversations.
 A panic wipe destroys the Keystore key and both files, also if they could never be
 opened, and discards all queued work. Android has no Stealth mode yet.
 
+## Wear OS
+
+The watch takes part in groups with the same engine as the phone (`GroupEngine` in `:core:mesh`,
+connected by `WearGroupRuntime`). It is a member with an identity of its own, so it is invited like
+any other person.
+
+- **Bluetooth only.** The watch has no internet permission. It reaches the members on the mesh; the
+  outbox keeps text for those who come into range within 24 hours.
+- **Joining.** The watch joins the groups it is added to, shows their chat and members, and can leave.
+  Creating a group and changing its members need a phone.
+- **Voice** is live only, because the voice note that a phone sends along travels over the internet.
+  A recording that nobody was there to hear is deleted, and the chat says so. The walkie-talkie does
+  not go on air for a group with no one in range.
+- **Photos and voice notes** from others show as a line that says to open them on the phone.
+- **Crew Mode** is complete: the radar around the watch's own position or, without one, around the
+  others, turning with the watch's compass; sharing the live location; all check-ins and SOS. The
+  location comes from the watch's system (fused, GPS or network) and needs no Play services. It is
+  asked for only when someone turns on their own position or shares it. While it is shared, the mesh
+  service runs with the `location` type, and its notification says so and has a button to stop. Quitting
+  the app ends sharing too.
+- **Notifications.** A check-in opens the radar. Need help and SOS break through the open chat too.
+
 ## Not supported on Android
 
-- Crew invite links (`bitchat://crew`), Crew Mode on Wear OS, ultra-wideband ranging,
+- Crew invite links (`bitchat://crew`), ultra-wideband ranging,
   and Stealth mode, which on iOS turns Crew Mode pins off.
 - Files other than photos and voice notes in groups.
-- Wear OS does not take part in groups and does not advertise them. Watches still
-  relay group messages.
 
 Capability bit 3 in the announcement (see `ANNOUNCEMENT_GOSSIP.md`) says that a device
 supports groups. Invites are offered only to people with that bit.

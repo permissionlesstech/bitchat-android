@@ -1,8 +1,9 @@
 package com.bitchat.android.favorites
 
-import com.bitchat.android.nostr.Bip340Schnorr
+import com.bitchat.android.nostr.NostrCrypto
 import com.bitchat.android.services.ContactIdentityResolver
 import com.bitchat.android.util.dataFromHexString
+import com.bitchat.android.util.hexEncodedString
 import java.security.MessageDigest
 import java.util.Base64
 
@@ -49,10 +50,9 @@ data class FavoriteControlMessage(
         ) {
             return false
         }
-        val nostrPubkey = ContactIdentityResolver.nostrPubkeyHex(claimedNpub)?.dataFromHexString()
-            ?: return false
+        val nostrPubkey = ContactIdentityResolver.nostrPubkeyHex(claimedNpub) ?: return false
         val digest = bindingDigest(proof.noisePublicKey, proof.signingPublicKey)
-        return Bip340Schnorr.verify(digest, proof.signature, nostrPubkey)
+        return NostrCrypto.schnorrVerify(digest, proof.signature.hexEncodedString(), nostrPubkey)
     }
 
     companion object {
@@ -120,7 +120,7 @@ data class FavoriteControlMessage(
                 signingPublicKey != null && signingPublicKey.size == KEY_BYTES
             ) {
                 val signature = runCatching {
-                    Bip340Schnorr.sign(bindingDigest(noisePublicKey, signingPublicKey), privateKeyHex)
+                    NostrCrypto.schnorrSign(bindingDigest(noisePublicKey, signingPublicKey), privateKeyHex)
                         .dataFromHexString()
                 }.getOrNull()
                 if (signature != null && signature.size == SIGNATURE_BYTES) {

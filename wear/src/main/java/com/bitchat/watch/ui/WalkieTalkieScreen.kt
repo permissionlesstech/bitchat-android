@@ -44,6 +44,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -102,6 +103,7 @@ import com.bitchat.android.ui.walkie.WalkieTarget
 import com.bitchat.android.ui.walkie.WalkieTransmitState
 import com.bitchat.android.ui.walkie.WalkieTransmitter
 import com.bitchat.android.ui.walkie.asWalkieRecorder
+import com.bitchat.watch.groups.WearGroupRuntime
 import com.bitchat.watch.mesh.WearMeshService
 import com.bitchat.watch.notification.WearNotificationCoordinator
 import com.bitchat.watch.ui.theme.ChatVisualTokens
@@ -179,11 +181,24 @@ fun WalkieTalkieScreen(
             }
         }
     }
+    val runtime = remember(context) { WearGroupRuntime.getInstance(context) }
+    var groupListeners by remember(target.peerIDOrNull) {
+        mutableIntStateOf((target as? WalkieTarget.Group)?.let { runtime.liveListenerCount(it.conversationID) } ?: 0)
+    }
+    if (target is WalkieTarget.Group) {
+        LaunchedEffect(target.conversationID, active) {
+            if (!active) return@LaunchedEffect
+            runtime.prepareLiveVoice(target.conversationID)
+            while (isActive) {
+                groupListeners = runtime.liveListenerCount(target.conversationID)
+                delay(1_000)
+            }
+        }
+    }
     val canStreamLive = when (target) {
         WalkieTarget.PublicMesh -> mesh != null && peers.isNotEmpty()
         is WalkieTarget.Direct -> mesh != null && sessionEstablished
-        // The watch is in no groups, so it never opens on one.
-        is WalkieTarget.Group -> false
+        is WalkieTarget.Group -> groupListeners > 0
     }
     val readiness = WalkieTalkieRules.readiness(liveEnabled, canStreamLive)
     val talker = WalkieTalkieRules.talkerFor(target, talkers)
@@ -197,6 +212,13 @@ fun WalkieTalkieScreen(
         WalkieTransmitter(
             scope = scope,
             recorderFactory = {
+                if (target is WalkieTarget.Group) {
+                    // Checked on press: without a listener the hold does not start.
+                    return@WalkieTransmitter VoiceRecorder(
+                        context,
+                        checkNotNull(runtime.liveVoiceTarget(target.conversationID)) { "No one in range" }
+                    ).asWalkieRecorder()
+                }
                 val currentMesh = WearMeshService.peek()
                 val canLiveNow = canStreamWalkieLive(
                     peerIDOrNull = peerIDOrNull,
@@ -215,7 +237,11 @@ fun WalkieTalkieScreen(
             onSend = { path ->
                 WearMeshService.peek()?.let { currentMesh ->
                     currentMesh.serviceScope.launch(Dispatchers.IO) {
-                        sendVoiceNote(currentMesh, peerIDOrNull, path)
+                        if (target is WalkieTarget.Group) {
+                            sendGroupVoice(currentMesh, runtime, target.conversationID, path, isHeard = true)
+                        } else {
+                            sendVoiceNote(currentMesh, peerIDOrNull, path)
+                        }
                     }
                 }
             },
@@ -247,6 +273,14 @@ fun WalkieTalkieScreen(
         // A DM's radio claims its conversation so its incoming voice auto-plays here and
         // incoming notes from this peer do not raise unread counts or notifications over the
         // radio. The mesh radio shares the home screen's claim instead (see WearScreenContent).
+        if (target is WalkieTarget.Group) {
+            DisposableEffect(target.conversationID) {
+                liveVoice.showGroup(target.conversationID)
+                WearChatState.openDm(target.conversationID)
+                WearNotificationCoordinator.getInstance(context).clearConversation(target.conversationID)
+                onDispose { releaseDirectWalkieConversation(liveVoice) }
+            }
+        }
         if (target is WalkieTarget.Direct) {
             DisposableEffect(target.peerID) {
                 claimDirectWalkieConversation(
@@ -365,7 +399,11 @@ fun WalkieTalkieScreen(
         // Top: where the voice goes, or the one gesture that is not obvious while holding.
         ChannelLine(
             target = target,
-            peerCount = peers.size,
+            count = when (target) {
+                WalkieTarget.PublicMesh -> peers.size
+                is WalkieTarget.Group -> groupListeners
+                is WalkieTarget.Direct -> null
+            },
             live = readiness == WalkieReadiness.LIVE,
             active = active,
             showCancelHint = mode == WalkieMode.ON_AIR,
@@ -388,6 +426,11 @@ fun WalkieTalkieScreen(
                     ) == PackageManager.PERMISSION_GRANTED
                     if (!granted) {
                         permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                        false
+                    } else if (target is WalkieTarget.Group && !canTalkToGroup(context, runtime, target)) {
+                        // Without internet there is no voice note to fall back on.
+                        WearHaptics.reject(context)
+                        runtime.prepareLiveVoice(target.conversationID)
                         false
                     } else {
                         cancelArmed = false
@@ -414,6 +457,7 @@ fun WalkieTalkieScreen(
             mode = mode,
             isLive = isLive,
             readiness = readiness,
+            isGroup = target is WalkieTarget.Group,
             talkerLabel = talkerLabel,
             talkerColor = talkerColor,
             outcome = outcome,
@@ -430,7 +474,8 @@ fun WalkieTalkieScreen(
 @Composable
 private fun ChannelLine(
     target: WalkieTarget,
-    peerCount: Int,
+    /** How many would hear us, where that is not just one person. */
+    count: Int?,
     live: Boolean,
     active: Boolean,
     showCancelHint: Boolean,
@@ -492,9 +537,9 @@ private fun ChannelLine(
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.padding(start = 5.dp).weight(1f, fill = false),
                 )
-                if (target == WalkieTarget.PublicMesh) {
+                if (count != null) {
                     Text(
-                        text = "$peerCount",
+                        text = "$count",
                         style = ChatVisualTokens.MonoValueStyle,
                         color = palette.inkFaint,
                         maxLines = 1,
@@ -725,6 +770,8 @@ private fun WalkieStatus(
     mode: WalkieMode,
     isLive: Boolean,
     readiness: WalkieReadiness,
+    /** A group is only ever heard live. */
+    isGroup: Boolean,
     talkerLabel: String?,
     talkerColor: Color?,
     outcome: WalkieOutcome?,
@@ -756,8 +803,8 @@ private fun WalkieStatus(
         else -> when (readiness) {
             WalkieReadiness.LIVE -> "Live"
             WalkieReadiness.INTERNET -> "Online"
-            WalkieReadiness.VOICE_NOTE -> "No live link · note"
-            WalkieReadiness.LIVE_OFF -> "Live off · note"
+            WalkieReadiness.VOICE_NOTE -> if (isGroup) "No one in range" else "No live link · note"
+            WalkieReadiness.LIVE_OFF -> if (isGroup) "Turn on Live talk" else "Live off · note"
         }
     }
 
@@ -824,6 +871,12 @@ private fun OnAirDot(visible: Boolean, color: Color) {
  */
 internal fun canArmWalkieCancel(state: WalkieTransmitState): Boolean =
     state is WalkieTransmitState.Starting || state is WalkieTransmitState.OnAir
+
+private fun canTalkToGroup(
+    context: android.content.Context,
+    runtime: WearGroupRuntime,
+    target: WalkieTarget.Group
+): Boolean = LiveVoicePreferences.isEnabled(context) && runtime.liveListenerCount(target.conversationID) > 0
 
 internal fun canStreamWalkieLive(
     peerIDOrNull: String?,

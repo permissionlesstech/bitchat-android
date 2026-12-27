@@ -492,6 +492,9 @@ shows, since the scene itself is silent for TalkBack. Skipping is always possibl
   `ic_notification`.
 - **Large areas stay dark at rest.** The walkie-talkie's key is a `card` disc, not a bright one, because
   its screen stays on. Red fills it, and the microphone of a voice note, only while on air.
+- **The microphone works held or tapped.** Held, it records until the finger lifts. A tap opens the same
+  view with the microphone off: a dark disc and "Tap to record". The next tap starts, and the one after
+  sends. A cross closes it, as Back does. Too short to send never ends in nothing: it waits there again.
 - **Canceling takes the red away**: the disc empties around a large cross and the rest turns grey.
 - The same meaning of colours, the same people's hues and the same motion rule. Use `WearReveal`,
   `WearSwap` and `wearTween`, which respect the watch's reduced motion.

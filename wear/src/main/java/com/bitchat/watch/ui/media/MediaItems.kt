@@ -317,7 +317,10 @@ private fun WaveformCanvas(
  * Compact chip for non-media files.
  */
 @Composable
-fun FileMessageChip(name: String, sizeBytes: Long) {
+fun FileMessageChip(name: String, sizeBytes: Long) = FileMessageChip(name, formatSize(sizeBytes))
+
+@Composable
+fun FileMessageChip(name: String, detail: String) {
     val palette = LocalPaperPalette.current
     Row(
         modifier = Modifier
@@ -336,7 +339,7 @@ fun FileMessageChip(name: String, sizeBytes: Long) {
                 overflow = TextOverflow.Ellipsis
             )
             Text(
-                text = formatSize(sizeBytes),
+                text = detail,
                 style = ChatVisualTokens.TimestampStyle,
                 color = palette.inkFaint
             )

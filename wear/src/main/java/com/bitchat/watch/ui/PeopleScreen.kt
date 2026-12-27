@@ -1,8 +1,10 @@
 package com.bitchat.watch.ui
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -13,10 +15,12 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -41,11 +45,15 @@ import androidx.wear.compose.material3.lazy.rememberTransformationSpec
 import androidx.wear.compose.material3.lazy.transformedHeight
 import com.bitchat.android.core.ui.component.paper.PaperIcons
 import com.bitchat.android.core.ui.component.paper.PaperRevealStyle
+import com.bitchat.android.groups.BitchatGroup
+import com.bitchat.android.groups.CrewRadarStore
 import com.bitchat.android.services.AppStateStore
 import com.bitchat.android.ui.PeerIdentity
 import com.bitchat.android.ui.theme.BitchatMotion
 import com.bitchat.android.ui.theme.LocalPaperPalette
+import com.bitchat.android.ui.theme.avatarWash
 import com.bitchat.android.ui.theme.colorForPeer
+import com.bitchat.watch.groups.WearGroupRuntime
 import com.bitchat.watch.mesh.WearMeshService
 import com.bitchat.watch.ui.theme.ChatVisualTokens
 
@@ -54,6 +62,17 @@ fun PeopleScreen(onOpenDm: (String) -> Unit, onEditNickname: () -> Unit) {
     val peers by AppStateStore.peers.collectAsState()
     val unread by WearChatState.unreadDms.collectAsState()
     val mesh = WearMeshService.peek()
+    val context = LocalContext.current
+    val runtime = remember(context) { WearGroupRuntime.getInstance(context) }
+    val groups by runtime.groups.collectAsState()
+    val unseenGroups by runtime.unseenGroupIDs.collectAsState()
+    val crewPins by runtime.crewPins.collectAsState()
+    val sortedGroups = remember(groups, unread, unseenGroups) {
+        groups.sortedWith(
+            compareByDescending<BitchatGroup> { (unread[it.peerID] ?: 0) > 0 || it.peerID in unseenGroups }
+                .thenBy { it.name.lowercase() }
+        )
+    }
     val listState = rememberTransformingLazyColumnState(initialAnchorItemIndex = 1)
     val transformationSpec = rememberTransformationSpec()
     val reduceMotion = LocalReduceMotion.current
@@ -128,6 +147,22 @@ fun PeopleScreen(onOpenDm: (String) -> Unit, onEditNickname: () -> Unit) {
                 SelfRow(
                     nickname = mesh?.nickname ?: "me",
                     onClick = onEditNickname,
+                    modifier = Modifier
+                        .animateItem(fadeSpec, placementSpec, fadeSpec)
+                        .transformedHeight(this, transformationSpec),
+                    transformation = SurfaceTransformation(transformationSpec)
+                )
+            }
+            items(sortedGroups, key = { it.peerID }) { group ->
+                GroupRow(
+                    name = group.name,
+                    memberCount = group.members.size,
+                    unreadCount = unread[group.peerID] ?: 0,
+                    isUnseen = group.peerID in unseenGroups,
+                    needsHelp = CrewRadarStore.urgent(
+                        crewPins[group.peerID].orEmpty().values, mesh?.getIdentityFingerprint().orEmpty()
+                    ).isNotEmpty(),
+                    onClick = { onOpenDm(group.peerID) },
                     modifier = Modifier
                         .animateItem(fadeSpec, placementSpec, fadeSpec)
                         .transformedHeight(this, transformationSpec),
@@ -273,6 +308,69 @@ private fun PersonRow(
                 style = PaperRevealStyle.Inline
             ) { count ->
                 UnreadPill(count = count, modifier = Modifier.padding(start = 6.dp))
+            }
+        }
+    }
+}
+
+/** A private group: how many are in it, and a red mark while one of them asks for help. */
+@Composable
+internal fun GroupRow(
+    name: String,
+    memberCount: Int,
+    unreadCount: Int,
+    isUnseen: Boolean,
+    needsHelp: Boolean,
+    onClick: () -> Unit,
+    transformation: SurfaceTransformation,
+    modifier: Modifier = Modifier
+) {
+    val palette = LocalPaperPalette.current
+    val markTint by animateColorAsState(
+        if (needsHelp) palette.accentRed else palette.ink,
+        wearTween(BitchatMotion.STANDARD_MS),
+        label = "groupMark"
+    )
+    FilledTonalButton(
+        onClick = onClick,
+        modifier = modifier.fillMaxWidth(),
+        contentPadding = RowPadding,
+        transformation = transformation
+    ) {
+        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                modifier = Modifier.size(32.dp).background(avatarWash(markTint, palette), CircleShape),
+                contentAlignment = Alignment.Center
+            ) {
+                WearSwap(needsHelp) { isUrgent ->
+                    Icon(
+                        imageVector = if (isUrgent) PaperIcons.Siren else PaperIcons.Users,
+                        contentDescription = if (isUrgent) "Needs help" else "Group",
+                        tint = markTint,
+                        modifier = Modifier.size(17.dp)
+                    )
+                }
+            }
+            Text(
+                text = name,
+                style = ChatVisualTokens.RowTitleStyle,
+                color = palette.ink,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(start = 9.dp).weight(1f)
+            )
+            when {
+                unreadCount > 0 -> UnreadPill(count = unreadCount, modifier = Modifier.padding(start = 6.dp))
+                isUnseen -> Box(
+                    Modifier.padding(start = 6.dp).size(9.dp).background(palette.accentOrange, CircleShape)
+                        .semantics { contentDescription = "New group" }
+                )
+                else -> Text(
+                    text = "$memberCount",
+                    style = ChatVisualTokens.MonoValueStyle,
+                    color = palette.inkFaint,
+                    modifier = Modifier.padding(start = 6.dp)
+                )
             }
         }
     }

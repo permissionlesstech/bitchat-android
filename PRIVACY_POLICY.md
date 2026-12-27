@@ -133,6 +133,7 @@ bitchat asks for location only when you use a feature that needs it, and never f
 - **How we use it:** There are two separate switches, both off by default:
   - **Show my position** reads your location only while the radar is open. It stays on your device and is never sent.
   - **Share live location** sends your precise position to the members of that group for the time you choose. It keeps running with the app closed, a notification shows it, and you can stop it there at any time.
+- **On a watch:** The same two switches use the watch's own location, and it is sent over Bluetooth only.
 - **Privacy protection:** Shared positions are end-to-end encrypted, kept in memory only, and disappear within two minutes after you stop sharing.
 
 **We do not collect, store, or share your location history.** Location data is processed locally on your device to enable these specific features.

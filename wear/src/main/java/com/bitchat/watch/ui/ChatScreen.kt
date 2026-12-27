@@ -14,6 +14,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -43,7 +44,9 @@ import androidx.wear.compose.material3.Text
 import com.bitchat.android.core.ui.component.paper.PaperRevealStyle
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.BitchatMessageType
+import com.bitchat.android.model.DeliveryStatus
 import com.bitchat.android.model.MessageReaction
+import com.bitchat.android.model.remoteMedia
 import com.bitchat.android.services.AppStateStore
 import com.bitchat.android.ui.peerIdentityForMessage
 import com.bitchat.android.ui.theme.BitchatMotion
@@ -83,17 +86,17 @@ fun ChatScreen(
                 mesh != null &&
                 com.bitchat.android.features.voice.LiveVoicePreferences.isEnabled(context) &&
                 mesh.getPeerNicknames().isNotEmpty()
-            ) com.bitchat.android.features.voice.LiveVoiceTarget { payload ->
-                mesh.sendVoiceFrame(null, payload)
-            } else null
+            ) TapSafeLiveTarget({ payload -> mesh.sendVoiceFrame(null, payload) }) else null
             com.bitchat.android.features.voice.VoiceRecorder(context, target)
         }
     ) { path -> mesh?.let { sendVoiceNote(it, null, path) } }
 
-    // Push-to-talk drags and the image viewer own the whole screen; the home pager must not
+    // The recording view and the image viewer own the whole screen; the home pager must not
     // turn them into a page swipe.
-    val horizontalGestureActive = voice.recording || viewerPath != null
+    val horizontalGestureActive = voice.isOpen || viewerPath != null
     LaunchedEffect(horizontalGestureActive) { onHorizontalGestureActive(horizontalGestureActive) }
+    // The pager outlives this page and must not stay locked without it.
+    DisposableEffect(Unit) { onDispose { onHorizontalGestureActive(false) } }
 
     ChatScaffold(
         timeline = messages,
@@ -219,6 +222,16 @@ fun MessageItem(
     reactions: List<MessageReaction> = emptyList()
 ) {
     val palette = LocalPaperPalette.current
+    if (message.isAppNotice) {
+        Text(
+            text = message.content,
+            style = ChatVisualTokens.HintStyle,
+            color = palette.inkFaint,
+            textAlign = TextAlign.Center,
+            modifier = modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 6.dp)
+        )
+        return
+    }
     val isSelf = message.isFromSelf(myPeerID)
     val senderColor = when {
         isSelf -> palette.accentOrange
@@ -270,7 +283,11 @@ fun MessageItem(
                 )
             }
         }
-        when (message.type) {
+        val remote = message.remoteMedia
+        if (remote != null) {
+            // Its file is on the internet, where the watch never goes.
+            FileMessageChip(name = remoteMediaLabel(message.type), detail = "Open on phone")
+        } else when (message.type) {
             BitchatMessageType.Image -> ImageMessageItem(
                 path = message.content.trim(),
                 onOpen = onOpenImage
@@ -293,6 +310,14 @@ fun MessageItem(
                 modifier = Modifier.padding(top = 1.dp)
             )
         }
+        WearReveal(isSelf && message.deliveryStatus is DeliveryStatus.Failed) {
+            Text(
+                text = "Not delivered",
+                style = ChatVisualTokens.TimestampStyle,
+                color = palette.accentRed,
+                modifier = Modifier.padding(top = 2.dp)
+            )
+        }
         WearReveal(reactions.takeIf { it.isNotEmpty() }) {
             Text(
                 text = reactionLine(it),
@@ -302,6 +327,13 @@ fun MessageItem(
             )
         }
     }
+}
+
+private fun remoteMediaLabel(type: BitchatMessageType): String = when (type) {
+    BitchatMessageType.Image -> "Photo"
+    BitchatMessageType.Audio -> "Voice message"
+    BitchatMessageType.Video -> "Video"
+    else -> "File"
 }
 
 /** Air above the first message of a run. */

@@ -52,6 +52,23 @@ more than one screen there, not here.
   red with a siren and what was asked, and the header's Messages button carries a red `!`. All of
   this lasts until it ends, also in a muted group. Our own call shows none of it.
 
+### On the watch
+
+- The radar is the whole round display, black behind it, with the compass letters at its edge. Its one
+  line of text stands inside the outer ring and says how we stand on it: Live with the time left, Not
+  shared, Finding you…, or what is in the way. Before we show ourselves it is the button Show me.
+- Names, ring distances and that line keep clear of one another and of the round edge.
+- A call for help is a red pill over the top of the radar, with an arrow and the distance once we are on
+  it. The arrow turns with the watch. The same pill stands under the title of the group's chat.
+- Below the radar come the check-ins two by two, SOS, sharing with its duration, Show me, Compass and
+  the crew from nearest to farthest. With nobody on the radar it offers Share location instead.
+- **The wrist feels it:** a tick when the watch turns to point at someone, once until it has clearly
+  turned away; a tick for each third of the SOS hold and a knock when it goes out; a click for a
+  check-in that was sent and a buzz for one that was not; and an alarm for a new call for help.
+- The display stays on for up to 3 minutes while the radar is in front.
+- In People, groups come first after ourselves, with unread or new ones on top. A group's disc turns
+  red with a siren while someone in it asks for help.
+
 ## Header and profiles
 
 - The main header has your avatar (your profile), the current channel with an arrow (Channels) and
@@ -331,3 +348,5 @@ more than one screen there, not here.
 - The watch's photo viewer eases in. Whether it eases out depends on the system.
 - The QR scanner's picture should come out from under a black cover once the camera delivers.
 - Dragging the map was only tried on an emulator.
+- The watch's crew radar: how far the compass can be trusted, how soon a position is found outdoors and on
+  the wrist, and what sharing for hours costs its battery.
