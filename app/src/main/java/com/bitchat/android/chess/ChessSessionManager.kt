@@ -61,19 +61,30 @@ class ChessSessionManager(context: Context? = null) {
     @Volatile
     var onSendWireMessage: ((payload: String, peerKey: String) -> Unit)? = null
 
+    @Volatile
+    var peerKeyResolver: ((String) -> String)? = null
+
+    private val pendingEarlyMoves = mutableMapOf<String, ChessWireMessage>()
+
+    private fun matchesPeer(storedPeerKey: String, incomingPeerKey: String): Boolean {
+        if (storedPeerKey == incomingPeerKey) return true
+        val resolver = peerKeyResolver ?: return false
+        return resolver(storedPeerKey) == resolver(incomingPeerKey)
+    }
+
     fun attachContext(context: Context) {
         ratingStore = FideRatingStore(context.applicationContext)
         _ratingProfile.value = ratingStore.load()
     }
 
     fun matchesForPeer(peerKey: String): List<ChessMatchSession> =
-        _matches.value.values.filter { it.peerKey == peerKey }.sortedByDescending { it.updatedAtMs }
+        _matches.value.values.filter { matchesPeer(it.peerKey, peerKey) }.sortedByDescending { it.updatedAtMs }
 
     fun allMatchesSorted(): List<ChessMatchSession> =
         _matches.value.values.sortedByDescending { it.updatedAtMs }
 
     fun pendingInviteCount(peerKey: String): Int =
-        _matches.value.values.count { it.peerKey == peerKey && it.status == ChessMatchStatus.INCOMING_INVITE }
+        _matches.value.values.count { matchesPeer(it.peerKey, peerKey) && it.status == ChessMatchStatus.INCOMING_INVITE }
 
     fun sendChallenge(
         peerKey: String,
@@ -301,8 +312,9 @@ class ChessSessionManager(context: Context? = null) {
             }
             ChessWireKind.ACCEPT -> {
                 val cur = _matches.value[wire.g] ?: return true
-                if (cur.peerKey != peerKey || cur.status != ChessMatchStatus.AWAITING_ACCEPT) return true
+                if (!matchesPeer(cur.peerKey, peerKey) || cur.status != ChessMatchStatus.AWAITING_ACCEPT) return true
                 val next = cur.copy(
+                    peerKey = peerKey,
                     opponentRating = wire.elo?.let { clampRating(it) } ?: cur.opponentRating,
                     status = ChessMatchStatus.ACTIVE,
                     lastClockTickMs = now,
@@ -310,67 +322,64 @@ class ChessSessionManager(context: Context? = null) {
                 )
                 _matches.update { it + (wire.g to next) }
                 ensureClockRunning()
+                val buffered = pendingEarlyMoves.remove(wire.g)
+                if (buffered != null) {
+                    applyInboundMove(buffered, peerKey, now)
+                }
             }
             ChessWireKind.DECLINE -> {
                 val cur = _matches.value[wire.g] ?: return true
-                if (cur.peerKey != peerKey || cur.status != ChessMatchStatus.AWAITING_ACCEPT) return true
+                if (!matchesPeer(cur.peerKey, peerKey) || cur.status != ChessMatchStatus.AWAITING_ACCEPT) return true
+                pendingEarlyMoves.remove(wire.g)
                 _matches.update { it + (wire.g to cur.copy(status = ChessMatchStatus.DECLINED, updatedAtMs = now)) }
             }
             ChessWireKind.MOVE -> {
                 val cur = _matches.value[wire.g] ?: return true
-                if (cur.peerKey != peerKey || cur.status != ChessMatchStatus.ACTIVE) return true
-                val move = wire.u?.let { ChessMove.fromUci(it) } ?: return true
-                val expectedPly = cur.state.moveHistory.size + 1
-                if (wire.ply != null && wire.ply != expectedPly) return true
-                if (cur.state.activeColor == cur.localColor) return true
-                val nextState = cur.state.applying(move) ?: return true
-                var wMs = cur.whiteRemainingMs
-                var bMs = cur.blackRemainingMs
-                if (wire.ms != null && !cur.timeControl.isUnlimited) {
-                    val safeMs = clampClockMs(wire.ms)
-                    if (cur.localColor == ChessColor.WHITE) bMs = safeMs
-                    else wMs = safeMs
+                if (!matchesPeer(cur.peerKey, peerKey)) return true
+                if (cur.status == ChessMatchStatus.AWAITING_ACCEPT &&
+                    cur.localColor == ChessColor.BLACK &&
+                    wire.ply == 1
+                ) {
+                    pendingEarlyMoves[wire.g] = wire
+                    return true
                 }
-                var next = cur.copy(
-                    status = ChessMatchStatus.ACTIVE,
-                    state = nextState,
-                    whiteRemainingMs = wMs,
-                    blackRemainingMs = bMs,
-                    lastClockTickMs = now,
-                    outgoingDrawOfferPly = null,
-                    updatedAtMs = now
-                )
-                if (nextState.outcome.isFinished) next = finalizeSession(next)
-                _matches.update { it + (wire.g to next) }
-                ensureClockRunning()
+                applyInboundMove(wire, peerKey, now)
             }
             ChessWireKind.DRAW_OFFER -> {
                 val cur = _matches.value[wire.g] ?: return true
-                if (cur.peerKey != peerKey || cur.status != ChessMatchStatus.ACTIVE) return true
-                _matches.update { it + (wire.g to cur.copy(incomingDrawOfferPly = wire.ply ?: cur.state.moveHistory.size, updatedAtMs = now)) }
+                if (!matchesPeer(cur.peerKey, peerKey) || cur.status != ChessMatchStatus.ACTIVE) return true
+                val currentPly = cur.state.moveHistory.size
+                val offerPly = wire.ply ?: currentPly
+                if (offerPly < 0 || offerPly > currentPly) return true
+                val recipientMoved = (offerPly until currentPly).any { ply ->
+                    val mover = if (ply % 2 == 0) ChessColor.WHITE else ChessColor.BLACK
+                    mover == cur.localColor
+                }
+                if (recipientMoved) return true
+                _matches.update { it + (wire.g to cur.copy(incomingDrawOfferPly = offerPly, updatedAtMs = now)) }
             }
             ChessWireKind.DRAW_ACCEPT -> {
                 val cur = _matches.value[wire.g] ?: return true
                 val offeredPly = cur.outgoingDrawOfferPly ?: return true
-                if (cur.peerKey != peerKey || cur.status != ChessMatchStatus.ACTIVE) return true
+                if (!matchesPeer(cur.peerKey, peerKey) || cur.status != ChessMatchStatus.ACTIVE) return true
                 if (wire.ply != null && wire.ply < offeredPly) return true
                 val next = finalizeSession(cur.copy(state = cur.state.agreedDraw(), incomingDrawOfferPly = null, outgoingDrawOfferPly = null))
                 _matches.update { it + (wire.g to next) }
             }
             ChessWireKind.DRAW_DECLINE -> {
                 val cur = _matches.value[wire.g] ?: return true
-                if (cur.peerKey != peerKey || cur.status != ChessMatchStatus.ACTIVE) return true
+                if (!matchesPeer(cur.peerKey, peerKey) || cur.status != ChessMatchStatus.ACTIVE) return true
                 _matches.update { it + (wire.g to cur.copy(outgoingDrawOfferPly = null, updatedAtMs = now)) }
             }
             ChessWireKind.RESIGN -> {
                 val cur = _matches.value[wire.g] ?: return true
-                if (cur.peerKey != peerKey || cur.status != ChessMatchStatus.ACTIVE) return true
+                if (!matchesPeer(cur.peerKey, peerKey) || cur.status != ChessMatchStatus.ACTIVE) return true
                 val next = finalizeSession(cur.copy(state = cur.state.resignedBy(cur.localColor.opposite)))
                 _matches.update { it + (wire.g to next) }
             }
             ChessWireKind.TIMEOUT -> {
                 val cur = _matches.value[wire.g] ?: return true
-                if (cur.peerKey != peerKey || cur.status != ChessMatchStatus.ACTIVE) return true
+                if (!matchesPeer(cur.peerKey, peerKey) || cur.status != ChessMatchStatus.ACTIVE) return true
                 val loser = ChessColor.fromCode(wire.loser) ?: return true
                 if (loser != cur.localColor.opposite) return true
                 val next = finalizeSession(cur.copy(state = cur.state.timedOut(loser)))
@@ -378,7 +387,7 @@ class ChessSessionManager(context: Context? = null) {
             }
             ChessWireKind.REMATCH -> {
                 val prev = _matches.value[wire.g]
-                if (prev != null && prev.peerKey != peerKey) return true
+                if (prev != null && !matchesPeer(prev.peerKey, peerKey)) return true
                 val newId = wire.ng ?: UUID.randomUUID().toString().take(8).lowercase()
                 if (_matches.value.containsKey(newId)) return true
                 val tc = ChessTimeControl(wire.tc ?: 600, wire.inc ?: 0)
@@ -404,6 +413,36 @@ class ChessSessionManager(context: Context? = null) {
             }
         }
         return true
+    }
+
+    private fun applyInboundMove(wire: ChessWireMessage, peerKey: String, now: Long) {
+        val cur = _matches.value[wire.g] ?: return
+        if (!matchesPeer(cur.peerKey, peerKey) || cur.status != ChessMatchStatus.ACTIVE) return
+        val move = wire.u?.let { ChessMove.fromUci(it) } ?: return
+        val expectedPly = cur.state.moveHistory.size + 1
+        if (wire.ply != null && wire.ply != expectedPly) return
+        if (cur.state.activeColor == cur.localColor) return
+        val nextState = cur.state.applying(move) ?: return
+        var wMs = cur.whiteRemainingMs
+        var bMs = cur.blackRemainingMs
+        if (wire.ms != null && !cur.timeControl.isUnlimited) {
+            val safeMs = clampClockMs(wire.ms)
+            if (cur.localColor == ChessColor.WHITE) bMs = safeMs
+            else wMs = safeMs
+        }
+        var next = cur.copy(
+            peerKey = peerKey,
+            status = ChessMatchStatus.ACTIVE,
+            state = nextState,
+            whiteRemainingMs = wMs,
+            blackRemainingMs = bMs,
+            lastClockTickMs = now,
+            outgoingDrawOfferPly = null,
+            updatedAtMs = now
+        )
+        if (nextState.outcome.isFinished) next = finalizeSession(next)
+        _matches.update { it + (wire.g to next) }
+        ensureClockRunning()
     }
 
     private fun finalizeSession(session: ChessMatchSession): ChessMatchSession {

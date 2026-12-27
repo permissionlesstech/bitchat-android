@@ -629,9 +629,9 @@ data class ChessGameState(
         val loser = winner.opposite
         val winnerBishops = mutableListOf<Boolean>()
         var winnerKnights = 0
-        var loserHasAnyNonKing = false
+        var loserHasKnightSupport = false // pawn, knight, bishop, or rook (not queen)
+        var loserHasBishopSupport = false // pawn or knight (not rook or queen)
         val loserBishops = mutableListOf<Boolean>()
-        var loserHasNonBishop = false
 
         for (idx in 0 until 64) {
             val p = board[idx] ?: continue
@@ -645,22 +645,41 @@ data class ChessGameState(
                     ChessPieceType.KING -> Unit
                 }
             } else if (p.color == loser) {
-                loserHasAnyNonKing = true
-                if (p.type == ChessPieceType.BISHOP) loserBishops.add(isLight)
-                else loserHasNonBishop = true
+                when (p.type) {
+                    ChessPieceType.PAWN, ChessPieceType.KNIGHT -> {
+                        loserHasKnightSupport = true
+                        loserHasBishopSupport = true
+                    }
+                    ChessPieceType.BISHOP -> {
+                        loserHasKnightSupport = true
+                        loserBishops.add(isLight)
+                    }
+                    ChessPieceType.ROOK -> {
+                        loserHasKnightSupport = true
+                    }
+                    ChessPieceType.QUEEN, ChessPieceType.KING -> Unit
+                }
             }
         }
         if (winnerKnights + winnerBishops.size == 0) return false
         if (winnerKnights >= 2 || (winnerKnights >= 1 && winnerBishops.isNotEmpty())) return true
         if (winnerBishops.size >= 2 && winnerBishops.toSet().size >= 2) return true
-        if (winnerKnights == 1) return loserHasAnyNonKing
+        if (winnerKnights == 1) return loserHasKnightSupport
         val bishopColor = winnerBishops.firstOrNull() ?: return false
-        if (loserHasNonBishop) return true
+        if (loserHasBishopSupport) return true
         return loserBishops.any { it != bishopColor }
     }
 
-    fun resignedBy(loser: ChessColor): ChessGameState =
-        if (outcome.isFinished) this else copy(outcome = ChessGameOutcome.Win(loser.opposite, ChessTerminationReason.RESIGNATION))
+    fun resignedBy(loser: ChessColor): ChessGameState {
+        if (outcome.isFinished) return this
+        val winner = loser.opposite
+        val nextOutcome = if (hasMatingMaterial(winner)) {
+            ChessGameOutcome.Win(winner, ChessTerminationReason.RESIGNATION)
+        } else {
+            ChessGameOutcome.Draw(ChessTerminationReason.INSUFFICIENT_MATERIAL)
+        }
+        return copy(outcome = nextOutcome)
+    }
 
     fun agreedDraw(): ChessGameState =
         if (outcome.isFinished) this else copy(outcome = ChessGameOutcome.Draw(ChessTerminationReason.DRAW_AGREEMENT))

@@ -424,11 +424,11 @@ private fun ChessMatchScreen(
     onBackToLobby: () -> Unit,
     onBackToChat: () -> Unit
 ) {
-    var selectedSquare by remember { mutableStateOf<ChessSquare?>(null) }
-    var pendingPromotion by remember { mutableStateOf<Pair<ChessSquare, ChessSquare>?>(null) }
-    var isBoardFlipped by remember { mutableStateOf(false) }
-    var viewingPly by remember { mutableStateOf<Int?>(null) }
-    var showOptionsMenu by remember { mutableStateOf(false) }
+    var selectedSquare by remember(session.id) { mutableStateOf<ChessSquare?>(null) }
+    var pendingPromotion by remember(session.id) { mutableStateOf<Pair<ChessSquare, ChessSquare>?>(null) }
+    var isBoardFlipped by remember(session.id) { mutableStateOf(false) }
+    var viewingPly by remember(session.id) { mutableStateOf<Int?>(null) }
+    var showOptionsMenu by remember(session.id) { mutableStateOf(false) }
 
     val perspective = if (isBoardFlipped) session.localColor.opposite else session.localColor
     val isViewingLive = viewingPly == null || viewingPly == session.state.moveHistory.size
