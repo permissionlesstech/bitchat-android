@@ -197,7 +197,6 @@
     <string name="cd_messages_unread">訊息，有未讀</string>
     <string name="profile_title">個人檔案</string>
     <string name="person_mute">靜音</string>
-    <string name="person_muted">已靜音</string>
     <string name="person_message">傳訊息</string>
     <string name="person_groups_in_common">共同群組</string>
     <string name="shared_media_title">分享內容</string>

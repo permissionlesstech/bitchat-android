@@ -205,7 +205,6 @@
     <string name="cd_messages_unread">सन्देशहरू, नपढिएका छन्</string>
     <string name="profile_title">प्रोफाइल</string>
     <string name="person_mute">म्युट गर्नुहोस्</string>
-    <string name="person_muted">म्युट गरिएको</string>
     <string name="person_message">सन्देश</string>
     <string name="person_groups_in_common">साझा समूहहरू</string>
     <string name="shared_media_title">सेयर गरिएका</string>

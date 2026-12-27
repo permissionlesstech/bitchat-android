@@ -205,7 +205,6 @@
     <string name="cd_messages_unread">Mesajlar, okunmamış</string>
     <string name="profile_title">Profil</string>
     <string name="person_mute">Sessize al</string>
-    <string name="person_muted">Sessizde</string>
     <string name="person_message">Mesaj</string>
     <string name="person_groups_in_common">Ortak gruplar</string>
     <string name="shared_media_title">Paylaşılanlar</string>

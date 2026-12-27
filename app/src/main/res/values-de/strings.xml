@@ -205,7 +205,6 @@
     <string name="cd_messages_unread">Nachrichten, ungelesen</string>
     <string name="profile_title">Profil</string>
     <string name="person_mute">Stummschalten</string>
-    <string name="person_muted">Stumm</string>
     <string name="person_message">Nachricht</string>
     <string name="person_groups_in_common">Gemeinsame Gruppen</string>
     <string name="shared_media_title">Geteilt</string>

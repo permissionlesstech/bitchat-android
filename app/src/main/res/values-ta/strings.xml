@@ -205,7 +205,6 @@
     <string name="cd_messages_unread">செய்திகள், படிக்காதவை உள்ளன</string>
     <string name="profile_title">சுயவிவரம்</string>
     <string name="person_mute">ஒலியடக்கு</string>
-    <string name="person_muted">ஒலியடக்கப்பட்டது</string>
     <string name="person_message">செய்தி</string>
     <string name="person_groups_in_common">பொதுவான குழுக்கள்</string>
     <string name="shared_media_title">பகிரப்பட்டவை</string>

@@ -205,7 +205,6 @@
     <string name="cd_messages_unread">Meddelanden, olästa</string>
     <string name="profile_title">Profil</string>
     <string name="person_mute">Tysta</string>
-    <string name="person_muted">Tystad</string>
     <string name="person_message">Meddelande</string>
     <string name="person_groups_in_common">Gemensamma grupper</string>
     <string name="shared_media_title">Delat</string>

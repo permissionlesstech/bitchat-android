@@ -205,7 +205,6 @@
     <string name="cd_messages_unread">შეტყობინებები, არის წაუკითხავი</string>
     <string name="profile_title">პროფილი</string>
     <string name="person_mute">დადუმება</string>
-    <string name="person_muted">დადუმებულია</string>
     <string name="person_message">შეტყობინება</string>
     <string name="person_groups_in_common">საერთო ჯგუფები</string>
     <string name="shared_media_title">გაზიარებული</string>

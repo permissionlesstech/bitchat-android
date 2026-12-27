@@ -213,7 +213,6 @@
     <string name="cd_messages_unread">Messages, non lus</string>
     <string name="profile_title">Profil</string>
     <string name="person_mute">Mettre en sourdine</string>
-    <string name="person_muted">En sourdine</string>
     <string name="person_message">Message</string>
     <string name="person_groups_in_common">Groupes en commun</string>
     <string name="shared_media_title">Partagés</string>

@@ -90,7 +90,6 @@ import com.bitchat.android.core.ui.component.paper.PaperSectionHeader
 import com.bitchat.android.core.ui.component.paper.PaperShapes
 import com.bitchat.android.core.ui.component.paper.PaperSpacing
 import com.bitchat.android.core.ui.component.paper.PaperSwap
-import com.bitchat.android.core.ui.component.paper.PaperToggleRow
 import com.bitchat.android.core.ui.component.paper.easedTextHeight
 import com.bitchat.android.core.ui.component.paper.paperTextFieldColors
 import com.bitchat.android.core.ui.component.sheet.BitchatBottomSheet
@@ -405,12 +404,7 @@ internal fun GroupInfoPage(
         }
         overviewSection("leave") {
             PaperCard(modifier = Modifier.fillMaxWidth()) {
-                PaperToggleRow(
-                    title = stringResource(R.string.person_mute),
-                    icon = if (isMuted) PaperIcons.BellOff else PaperIcons.Bell,
-                    checked = isMuted,
-                    onCheckedChange = { viewModel.toggleConversationMuted(group.peerID) }
-                )
+                MuteRow(isMuted, onToggle = { viewModel.toggleConversationMuted(group.peerID) })
                 PaperDivider(startInset = PaperRowIconInset)
                 PaperRow(
                     title = stringResource(R.string.group_leave),

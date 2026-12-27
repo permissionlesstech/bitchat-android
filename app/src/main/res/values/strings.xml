@@ -212,7 +212,6 @@
     <string name="cd_messages_unread">Messages, unread</string>
     <string name="profile_title">Profile</string>
     <string name="person_mute">Mute</string>
-    <string name="person_muted">Muted</string>
     <string name="person_message">Message</string>
     <string name="person_groups_in_common">Groups in common</string>
     <string name="shared_media_title">Shared</string>

@@ -205,7 +205,6 @@
     <string name="cd_messages_unread">বার্তা, অপঠিত আছে</string>
     <string name="profile_title">প্রোফাইল</string>
     <string name="person_mute">মিউট করুন</string>
-    <string name="person_muted">মিউট করা</string>
     <string name="person_message">বার্তা</string>
     <string name="person_groups_in_common">একই গ্রুপ</string>
     <string name="shared_media_title">শেয়ার করা</string>

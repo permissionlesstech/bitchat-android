@@ -205,7 +205,6 @@
     <string name="cd_messages_unread">संदेश, कुछ बिना पढ़े</string>
     <string name="profile_title">प्रोफ़ाइल</string>
     <string name="person_mute">म्यूट करें</string>
-    <string name="person_muted">म्यूट है</string>
     <string name="person_message">संदेश</string>
     <string name="person_groups_in_common">साझा ग्रुप</string>
     <string name="shared_media_title">शेयर किया गया</string>

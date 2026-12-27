@@ -221,7 +221,6 @@
     <string name="cd_messages_unread">Повідомлення, є непрочитані</string>
     <string name="profile_title">Профіль</string>
     <string name="person_mute">Без звуку</string>
-    <string name="person_muted">Без звуку</string>
     <string name="person_message">Написати</string>
     <string name="person_groups_in_common">Спільні групи</string>
     <string name="shared_media_title">Фото та файли</string>
