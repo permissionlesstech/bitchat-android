@@ -14,7 +14,7 @@ object MeshMessageIdentity {
     private const val ID_LENGTH = 32
 
     fun stableID(senderIDHex: String, timestampMs: Long, content: String): String {
-        val input = senderIDHex.lowercase() + "|" + timestampMs.toString() + "|" + SwiftText.trimWhitespaceAndNewlines(content)
+        val input = senderIDHex.lowercaseAscii() + "|" + timestampMs.toString() + "|" + SwiftText.trimWhitespaceAndNewlines(content)
         return MessageDigest.getInstance("SHA-256")
             .digest(input.toByteArray(Charsets.UTF_8))
             .toHexString()

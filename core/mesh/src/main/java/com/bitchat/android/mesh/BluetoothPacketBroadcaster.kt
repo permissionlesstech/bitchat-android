@@ -480,6 +480,7 @@ class BluetoothPacketBroadcaster(
                 broadcasterActor.send(request)
             } catch (e: Exception) {
                 pendingActorRequests.decrementAndGet()
+                if (e is kotlinx.coroutines.CancellationException) throw e
                 Log.w(TAG, "Failed to send broadcast request to actor: ${e.message}")
                 // Fallback to direct processing if actor fails
                 broadcastSinglePacketInternal(routed, gattServer, characteristic)
@@ -586,8 +587,9 @@ class BluetoothPacketBroadcaster(
         val deadline = if (liveMedia) System.nanoTime() + LIVE_SEND_DEADLINE_NS else 0L
         val livePriority = livePriorityOf(routed)
 
-        if (packet.recipientID != SpecialRecipients.BROADCAST) {
-            val recipientID = packet.recipientID?.toHexString() ?: ""
+        val recipient = packet.recipientID
+        if (recipient != null && !recipient.contentEquals(SpecialRecipients.BROADCAST)) {
+            val recipientID = recipient.toHexString()
             if (sendDirectToPeer(
                     recipientID,
                     data,
@@ -794,7 +796,8 @@ class BluetoothPacketBroadcaster(
         state.pending.forEachIndexed { index, queued ->
             if (!queued.isLive || (index == 0 && state.inFlight)) return@forEachIndexed
             if (queued.livePriority > incoming.livePriority) return@forEachIndexed
-            if (victim == null || queued.livePriority < victim!!.livePriority) victim = queued
+            val currentVictim = victim
+            if (currentVictim == null || queued.livePriority < currentVictim.livePriority) victim = queued
         }
         val dropped = victim ?: return false
         state.pending.remove(dropped)

@@ -5,7 +5,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import java.security.MessageDigest
-import kotlin.random.Random
+import java.security.SecureRandom
 
 /**
  * Nostr Proof of Work (PoW) implementation following NIP-13
@@ -96,41 +96,42 @@ object NostrProofOfWork {
         if (targetDifficulty <= 0) return@withContext event
         
         Log.d(TAG, "Starting PoW mining for difficulty $targetDifficulty...")
-        val startTime = System.currentTimeMillis()
-        
-        var nonce = Random.nextLong(0, 1_000_000).toString()
+        val startNs = System.nanoTime()
+        val secureRandom = SecureRandom()
+
+        var nonce = secureRandom.nextInt(1_000_000).toString()
         var iterations = 0
-        
+
         while (iterations < maxIterations) {
             // Stop promptly when the caller is cancelled (e.g. panic wipe or leaving the place).
             if (iterations and 0x3FF == 0) ensureActive()
             // Create a copy of the event with the nonce tag
             val eventWithNonce = addNonceTag(event, nonce, targetDifficulty)
-            
+
             // Calculate the event ID
             val eventId = eventWithNonce.computeEventIdHex()
             val actualDifficulty = calculateDifficulty(eventId)
-            
+
             if (actualDifficulty >= targetDifficulty) {
-                val timeElapsed = System.currentTimeMillis() - startTime
+                val timeElapsed = (System.nanoTime() - startNs) / 1_000_000L
                 Log.i(TAG, "✅ PoW mining successful! Difficulty: $actualDifficulty, iterations: $iterations, time: ${timeElapsed}ms")
-                
+
                 // Return the event with the computed ID
                 return@withContext eventWithNonce.copy(id = eventId)
             }
-            
+
             // Increment nonce and try again
-            nonce = (nonce.toLongOrNull()?.plus(1) ?: Random.nextLong()).toString()
+            nonce = (nonce.toLongOrNull()?.plus(1) ?: secureRandom.nextLong()).toString()
             iterations++
-            
+
             // Log progress every 100,000 iterations
             if (iterations % 100_000 == 0) {
-                val timeElapsed = System.currentTimeMillis() - startTime
+                val timeElapsed = (System.nanoTime() - startNs) / 1_000_000L
                 Log.d(TAG, "PoW mining progress: $iterations iterations, ${timeElapsed}ms elapsed")
             }
         }
-        
-        val timeElapsed = System.currentTimeMillis() - startTime
+
+        val timeElapsed = (System.nanoTime() - startNs) / 1_000_000L
         Log.w(TAG, "❌ PoW mining failed after $maxIterations iterations (${timeElapsed}ms)")
         return@withContext null
     }

@@ -93,8 +93,8 @@ data class BitchatFilePacket(
         buf.put(content)
 
         val result = buf.array()
-            android.util.Log.d("BitchatFilePacket", "✅ Encoded successfully: ${result.size} bytes total")
-            return result
+        android.util.Log.d("BitchatFilePacket", "✅ Encoded successfully: ${result.size} bytes total")
+        return result
         } catch (e: Exception) {
             android.util.Log.e("BitchatFilePacket", "❌ Encoding failed: ${e.message}", e)
             return null

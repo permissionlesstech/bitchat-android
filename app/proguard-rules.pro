@@ -48,6 +48,9 @@
 }
 
 # Gson reads and writes these classes reflectively by field name.
+-keepclassmembers class * {
+    @com.google.gson.annotations.SerializedName <fields>;
+}
 -keep class com.bitchat.android.geohash.OpenStreetMapGeocoderProvider$OsmResponse { *; }
 -keep class com.bitchat.android.geohash.OpenStreetMapGeocoderProvider$OsmAddress { *; }
 -keep class com.bitchat.android.geohash.LocationChannelManager$PersistedChannel { *; }

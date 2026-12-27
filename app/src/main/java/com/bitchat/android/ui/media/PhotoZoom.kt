@@ -149,5 +149,3 @@ internal fun Modifier.zoomable(zoom: PhotoZoom): Modifier = this
         translationX = zoom.offset.x
         translationY = zoom.offset.y
     }
-
-private fun Offset.isValid(): Boolean = this != Offset.Unspecified

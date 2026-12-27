@@ -4,6 +4,7 @@ import android.util.Log
 import com.bitchat.android.identity.SecureIdentityStateManager
 import com.google.gson.Gson
 import com.google.gson.JsonParseException
+import com.google.gson.annotations.SerializedName
 import dagger.hilt.android.scopes.ActivityRetainedScoped
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -29,10 +30,10 @@ class NoticeMemory internal constructor(
 
     data class Contents(
         /** Notice ID to when the notice expires, and can be forgotten. */
-        val seen: Map<String, Long> = emptyMap(),
-        val hidden: Map<String, Long> = emptyMap(),
+        @SerializedName("seen") val seen: Map<String, Long> = emptyMap(),
+        @SerializedName("hidden") val hidden: Map<String, Long> = emptyMap(),
         /** Signing key to fingerprint. Still tells who wrote a notice once they are out of range. */
-        val authors: Map<String, String> = emptyMap()
+        @SerializedName("authors") val authors: Map<String, String> = emptyMap()
     )
 
     private val _contents by lazy { MutableStateFlow(read()) }
@@ -73,9 +74,9 @@ class NoticeMemory internal constructor(
     }
 
     private class Saved(
-        val seen: Map<String, Long>?,
-        val hidden: Map<String, Long>?,
-        val authors: Map<String, String>?
+        @SerializedName("seen") val seen: Map<String, Long>?,
+        @SerializedName("hidden") val hidden: Map<String, Long>?,
+        @SerializedName("authors") val authors: Map<String, String>?
     )
 
     private companion object {

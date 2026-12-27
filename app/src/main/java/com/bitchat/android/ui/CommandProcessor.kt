@@ -315,7 +315,7 @@ class CommandProcessor(
     ) {
         if (parts.size > 1) {
             val targetName = parts[1].removePrefix("@")
-            val actionMessage = "* ${state.getNicknameValue() ?: "someone"} $verb $targetName $object_ *"
+            val actionMessage = "* ${state.getNicknameValue()} $verb $targetName $object_ *"
 
             // If we're in a geohash location channel, don't add a local echo here.
             // GeohashSession.sendGeohashMessage() will add the local echo with proper metadata.
@@ -345,7 +345,7 @@ class CommandProcessor(
                     }
                 }
                 val message = BitchatMessage(
-                    sender = state.getNicknameValue() ?: myPeerID,
+                    sender = state.getNicknameValue(),
                     content = actionMessage,
                     timestamp = Date(),
                     isRelay = false,
@@ -438,7 +438,7 @@ class CommandProcessor(
                     }
                 }
                 val message = BitchatMessage(
-                    sender = state.getNicknameValue() ?: myPeerID,
+                    sender = state.getNicknameValue(),
                     content = token,
                     timestamp = sentAt,
                     isRelay = false,

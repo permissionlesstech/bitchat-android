@@ -104,8 +104,10 @@ class DataManager(private val context: Context) {
         // Load channel creators
         val creatorsJson = prefs.getString("channel_creators", "{}")
         try {
-            val creatorsMap = gson.fromJson(creatorsJson, Map::class.java) as? Map<String, String>
-            creatorsMap?.let { _channelCreators.putAll(it) }
+            val rawMap: Map<*, *>? = gson.fromJson(creatorsJson, Map::class.java)
+            rawMap?.forEach { (k, v) ->
+                if (k is String && v is String) _channelCreators[k] = v
+            }
         } catch (e: Exception) {
             // Ignore parsing errors
         }

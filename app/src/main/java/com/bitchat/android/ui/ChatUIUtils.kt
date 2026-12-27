@@ -44,7 +44,7 @@ internal fun messageTimePattern(locale: Locale, is24Hour: Boolean): String =
 /** Formats message times the way the phone's clock does. */
 @Composable
 internal fun rememberMessageTimeFormatter(): SimpleDateFormat {
-    val locale = LocalConfiguration.current.locales[0] ?: Locale.getDefault()
+    val locale = LocalConfiguration.current.locales.takeUnless { it.isEmpty }?.get(0) ?: Locale.ROOT
     val is24Hour = android.text.format.DateFormat.is24HourFormat(LocalContext.current)
     return remember(locale, is24Hour) {
         SimpleDateFormat(messageTimePattern(locale, is24Hour), locale)

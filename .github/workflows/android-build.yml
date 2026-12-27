@@ -15,11 +15,27 @@ env:
 
 jobs:
   release-tooling:
-    name: Release verification regression tests
+    name: Guardrails and tooling tests
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-      - run: python3 -m unittest discover -s tools/reproducible-builds/tests -v
+        with:
+          fetch-depth: 0
+      - name: Run static and structural CI guardrails
+        run: python3 tools/ci/check_guardrails.py
+      - name: Verify core logic PR changes include tests
+        if: github.event_name == 'pull_request'
+        run: python3 tools/ci/check_pr_tests.py --base "${{ github.event.pull_request.base.sha }}" --head HEAD
+      - name: Run CI guardrail tests
+        run: python3 -m unittest discover -s tools/ci -v
+      - name: Run release verification tests
+        run: python3 -m unittest discover -s tools/reproducible-builds/tests -v
+      - name: Run coverage tool tests
+        run: python3 -m unittest discover -s tools/coverage -v
+      - name: Run composer regression tool tests
+        run: python3 -m unittest discover -s tools/composer -v
+      - name: Run release gate tool tests
+        run: python3 -m unittest discover -s tools/release_gate -v
 
   verify:
     name: Test and lint
@@ -40,6 +56,9 @@ jobs:
 
       - name: Verify native library inputs
         run: tools/arti-build/verify-checksums.sh
+
+      - name: Run static and structural guardrails
+        run: ./gradlew checkGuardrails
 
       - name: Run unit tests
         run: ./gradlew testDebugUnitTest

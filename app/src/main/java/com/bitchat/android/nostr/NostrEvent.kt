@@ -30,12 +30,17 @@ data class NostrEvent(
          */
         fun fromJson(json: Map<String, Any>): NostrEvent? {
             return try {
+                val rawTags = json["tags"] as? List<*> ?: return null
+                val parsedTags = rawTags.map { row ->
+                    val list = row as? List<*> ?: return null
+                    list.map { elem -> elem as? String ?: return null }
+                }
                 NostrEvent(
                     id = json["id"] as? String ?: "",
                     pubkey = json["pubkey"] as? String ?: return null,
                     createdAt = (json["created_at"] as? Number)?.toInt() ?: return null,
                     kind = (json["kind"] as? Number)?.toInt() ?: return null,
-                    tags = (json["tags"] as? List<List<String>>) ?: return null,
+                    tags = parsedTags,
                     content = json["content"] as? String ?: return null,
                     sig = json["sig"] as? String?
                 )

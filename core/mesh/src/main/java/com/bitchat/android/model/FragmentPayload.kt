@@ -74,7 +74,7 @@ data class FragmentPayload(
          */
         fun generateFragmentID(): ByteArray {
             val fragmentID = ByteArray(FRAGMENT_ID_SIZE)
-            kotlin.random.Random.nextBytes(fragmentID)
+            java.security.SecureRandom().nextBytes(fragmentID)
             return fragmentID
         }
     }

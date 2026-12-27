@@ -110,7 +110,7 @@ object ReactionTargets {
     }
 
     internal fun shortKey(id: String): String =
-        id.take(MessageReactionCodec.SENT_TARGET_LENGTH).lowercase()
+        id.take(MessageReactionCodec.SENT_TARGET_LENGTH).lowercaseAscii()
 
     /** Local echoes in location channels carry this instead of the per-geohash public key. */
     internal const val OWN_GEOHASH_SENDER_PREFIX = "geohash:"
@@ -138,7 +138,7 @@ internal sealed interface Reactor {
             isOwn(message) -> Me
             message.isPrivate && !isGroup -> OtherPerson
             else -> Key(
-                (message.senderNostrPubkey ?: message.senderPeerID)?.lowercase()
+                (message.senderNostrPubkey ?: message.senderPeerID)?.lowercaseAscii()
                     ?: "name:${message.sender}"
             )
         }

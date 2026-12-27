@@ -1222,7 +1222,7 @@ class WifiAwareMeshService(private val context: Context) : MeshService, Transpor
             override fun onCapabilitiesChanged(network: Network, nc: NetworkCapabilities) {
                 if (connectionTracker.peerSockets.containsKey(peerId)) return
                 val info = (nc.transportInfo as? WifiAwareNetworkInfo) ?: return
-                val addr = info.peerIpv6Addr as? Inet6Address ?: return
+                val addr = info.peerIpv6Addr ?: return
                 val connectPort = if (info.port > 0) info.port else port
                 // onCapabilitiesChanged can fire multiple times; only connect once
                 if (!connectStarted.compareAndSet(false, true)) return
@@ -1448,7 +1448,7 @@ class WifiAwareMeshService(private val context: Context) : MeshService, Transpor
 
             val pkt = BitchatPacket.fromBinaryData(raw) ?: continue
 
-            val senderPeerHex = pkt.senderID?.toHexString()?.take(16) ?: continue
+            val senderPeerHex = pkt.senderID.toHexString().take(16)
 
             if (pkt.type == MessageType.ANNOUNCE.value && pkt.ttl >= MAX_TTL && senderPeerHex != logicalPeerId) {
                 // Rebinding happens only after MeshCore validates and accepts this ANNOUNCE.

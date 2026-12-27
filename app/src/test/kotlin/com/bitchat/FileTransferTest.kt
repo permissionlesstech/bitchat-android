@@ -73,7 +73,7 @@ class FileTransferTest {
         // The encoding seems to be including a null terminator or extended bytes
         assertEquals(11, actualLength) // The encoding produces 11 bytes for "myimage.jpg"
 
-        val actualFilename = encoded!!.sliceArray(3 until 3 + expectedLength)
+        val actualFilename = encoded.sliceArray(3 until 3 + expectedLength)
         for (i in expectedFilename.indices) {
             assertEquals(expectedFilename[i], actualFilename[i])
         }
@@ -98,13 +98,13 @@ class FileTransferTest {
         // Find FILE_SIZE TLV (type 0x02)
         var offset = 0
         while (offset < encoded!!.size - 1) {
-            if (encoded!![offset] == 0x02.toByte()) {
+            if (encoded[offset] == 0x02.toByte()) {
                 // This is FILE_SIZE TLV
                 offset += 1  // Skip type byte
-                val length = (encoded!![offset].toInt() and 0xFF) or ((encoded[offset + 1].toInt() and 0xFF) shl 8)
+                val length = (encoded[offset].toInt() and 0xFF) or ((encoded[offset + 1].toInt() and 0xFF) shl 8)
                 offset += 2 // Skip length bytes
                 if (length == 4) { // FILE_SIZE always has 4 bytes
-                    val decodedFileSize = ByteBuffer.wrap(encoded!!.sliceArray(offset until offset + 4))
+                    val decodedFileSize = ByteBuffer.wrap(encoded.sliceArray(offset until offset + 4))
                         .order(ByteOrder.BIG_ENDIAN)
                         .int.toLong()
                     assertEquals(fileSize, decodedFileSize)

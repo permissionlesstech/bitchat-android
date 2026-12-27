@@ -259,7 +259,7 @@ class MessageSender @Inject constructor(
         }
 
         val message = BitchatMessage(
-            sender = state.getNicknameValue() ?: mesh.myPeerID,
+            sender = state.getNicknameValue(),
             content = content,
             timestamp = Date(),
             isRelay = false,

@@ -163,6 +163,9 @@ internal class WalkieHaptics(private val view: View) {
         fun touchAttributes(): VibrationAttributes =
             VibrationAttributes.createForUsage(VibrationAttributes.USAGE_TOUCH)
 
+        // Every element added to `all` is a VibrationEffect.Composition.PRIMITIVE_* constant;
+        // IntArray erases the @IntDef annotation before spreading into arePrimitivesSupported.
+        @android.annotation.SuppressLint("WrongConstant")
         fun supportedPrimitives(vibrator: Vibrator?): Set<Int> {
             if (vibrator == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return emptySet()
             if (!vibrator.hasVibrator()) return emptySet()

@@ -150,7 +150,7 @@ fun BitchatTheme(
         }
     }
 
-    val language = (LocalConfiguration.current.locales[0] ?: Locale.getDefault()).language
+    val language = (LocalConfiguration.current.locales.takeUnless { it.isEmpty }?.get(0) ?: Locale.ROOT).language
 
     CompositionLocalProvider(
         LocalPaperPalette provides paperPalette,

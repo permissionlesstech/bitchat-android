@@ -1025,9 +1025,10 @@ class MediaSendingManagerMigrationTest {
             assertNotNull(options)
             assertEquals(false, options!!.streamedLiveOverMesh)
             assertNotNull(options.walkiePtt)
-            assertEquals(burstHex, options.walkiePtt!!.burstIDHex)
-            assertEquals(false, options.walkiePtt!!.isAutoplayPtt)
-            assertEquals(true, options.walkiePtt!!.isFinal)
+            val walkiePtt = options.walkiePtt!!
+            assertEquals(burstHex, walkiePtt.burstIDHex)
+            assertEquals(false, walkiePtt.isAutoplayPtt)
+            assertEquals(true, walkiePtt.isFinal)
         } finally {
             voiceFile.parentFile?.deleteRecursively()
         }

@@ -234,7 +234,7 @@ class GeohashRepository(
             .map { (pubkeyHex, lastSeen) ->
             // Use our actual nickname for self; otherwise use cached nickname or anon
             val base = if (myHex != null && myHex.equals(pubkeyHex, true)) {
-                state.getNicknameValue() ?: "anon"
+                state.getNicknameValue()
             } else {
                 getCachedNickname(pubkeyHex) ?: "anon"
             }
@@ -292,7 +292,7 @@ class GeohashRepository(
             if (current != null) {
                 val my = NostrIdentityBridge.deriveIdentity(current, application)
                 if (my.publicKeyHex.equals(lower, true)) {
-                    state.getNicknameValue() ?: "anon"
+                    state.getNicknameValue()
                 } else geoNicknames[lower] ?: "anon"
             } else geoNicknames[lower] ?: "anon"
         } catch (_: Exception) { geoNicknames[lower] ?: "anon" }

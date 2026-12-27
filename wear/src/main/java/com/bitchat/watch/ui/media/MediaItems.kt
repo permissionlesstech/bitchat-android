@@ -69,27 +69,38 @@ import com.bitchat.watch.ui.roundFitSize
 import com.bitchat.watch.ui.theme.ChatVisualTokens
 import com.bitchat.watch.ui.wearTween
 import java.io.File
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 
 /**
  * Compact inline image thumbnail; tap opens the full-screen viewer.
  */
 @Composable
 fun ImageMessageItem(path: String, onOpen: (String) -> Unit) {
-    val bitmap = remember(path) { BitmapFactory.decodeFile(path) }
-    if (bitmap == null) {
-        FileMessageChip(name = File(path).name, sizeBytes = File(path).length())
+    val bitmap by androidx.compose.runtime.produceState<android.graphics.Bitmap?>(initialValue = null, path) {
+        value = withContext(Dispatchers.IO) { BitmapFactory.decodeFile(path) }
+    }
+    val decoded = bitmap
+    if (decoded == null) {
+        val fileInfo by androidx.compose.runtime.produceState<Pair<String, Long>?>(initialValue = null, path) {
+            value = withContext(Dispatchers.IO) {
+                val f = File(path)
+                f.name to f.length()
+            }
+        }
+        FileMessageChip(name = fileInfo?.first ?: File(path).name, sizeBytes = fileInfo?.second ?: 0L)
         return
     }
     Image(
-        painter = BitmapPainter(bitmap.asImageBitmap()),
+        painter = BitmapPainter(decoded.asImageBitmap()),
         contentDescription = "image",
         contentScale = ContentScale.Crop,
         modifier = Modifier
             .padding(top = 2.dp)
             .widthIn(max = 120.dp)
             .aspectRatio(
-                (bitmap.width.toFloat() / bitmap.height.toFloat()).coerceIn(0.6f, 1.8f)
+                (decoded.width.toFloat() / decoded.height.toFloat()).coerceIn(0.6f, 1.8f)
             )
             .clip(RoundedCornerShape(10.dp))
             .clickable { onOpen(path) }
@@ -119,9 +130,12 @@ fun FullScreenImageViewer(path: String, onClose: () -> Unit) {
                 .clickable(onClickLabel = "Close") { onClose() },
             contentAlignment = Alignment.Center
         ) {
-            val bitmap = remember(path) { BitmapFactory.decodeFile(path) }
-            if (bitmap != null) {
-                val aspect = bitmap.width.toFloat() / bitmap.height.toFloat()
+            val bitmap by androidx.compose.runtime.produceState<android.graphics.Bitmap?>(initialValue = null, path) {
+                value = withContext(Dispatchers.IO) { BitmapFactory.decodeFile(path) }
+            }
+            val decoded = bitmap
+            if (decoded != null) {
+                val aspect = decoded.width.toFloat() / decoded.height.toFloat()
                 // On a round display, the largest rectangle of the image's own shape that fits
                 // the circle: landscape photos use the full width instead of a centered square.
                 val imageModifier = if (LocalConfiguration.current.isScreenRound) {
@@ -131,7 +145,7 @@ fun FullScreenImageViewer(path: String, onClose: () -> Unit) {
                     Modifier.fillMaxSize()
                 }
                 Image(
-                    painter = BitmapPainter(bitmap.asImageBitmap()),
+                    painter = BitmapPainter(decoded.asImageBitmap()),
                     contentDescription = "Image",
                     contentScale = ContentScale.Fit,
                     modifier = imageModifier

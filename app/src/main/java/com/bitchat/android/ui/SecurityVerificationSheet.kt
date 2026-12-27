@@ -101,7 +101,7 @@ fun SecurityVerificationSheet(
                 modifier = Modifier.padding(top = 24.dp),
             )
         } else {
-            val selectedPeerID = peerID!!
+            val selectedPeerID = peerID
             var removing by remember { mutableStateOf<String?>(null) }
             val displayName = viewModel.resolvePeerDisplayNameForFingerprint(selectedPeerID)
             val fingerprint = viewModel.getPeerFingerprintForDisplay(selectedPeerID)

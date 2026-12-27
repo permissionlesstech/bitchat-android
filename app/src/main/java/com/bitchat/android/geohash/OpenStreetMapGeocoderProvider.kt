@@ -50,7 +50,7 @@ class OpenStreetMapGeocoderProvider : GeocoderProvider {
                             return@use emptyList()
                         }
 
-                        val body = it.body?.string()
+                        val body = it.body.string()
                         if (body.isNullOrEmpty()) return@use emptyList()
 
                         runCatching {

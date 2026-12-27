@@ -159,6 +159,7 @@ class GeohashMessageHandler(
                 addChannelMessage("geo:$subscribedGeohash", msg)
                 onChannelMessageAccepted(subscribedGeohash, msg, my.publicKeyHex)
             } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
                 Log.e(TAG, "onEvent error: ${e.message}")
             }
         }

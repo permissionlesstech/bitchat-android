@@ -176,7 +176,7 @@ class GeohashBookmarksStore private constructor(
         if (!resolveNames) return
         val gh = normalize(geohash)
         if (gh.isEmpty()) return
-        if (_bookmarkNames.value?.containsKey(gh) == true) return
+        if (_bookmarkNames.value.containsKey(gh)) return
         if (resolving.contains(gh)) return
 
         resolving.add(gh)

@@ -429,7 +429,10 @@ fun MessagesList(
     VoiceNotesStayInConversation(conversationKey, messages)
 
     val rowKeys = remember(conversationKey) { MessageRowKeys() }
-    remember(rowKeys, messages) { rowKeys.update(messages) }
+    remember(rowKeys, messages) {
+        rowKeys.update(messages)
+        rowKeys
+    }
 
     val resolvedMentionPeerIdentities = mentionPeerIdentities
         ?: rememberMentionPeerIdentities(messages, conversationKey = conversationKey)
@@ -705,7 +708,7 @@ fun MessagesList(
                 !MessageGrouping.shouldGroup(message, next)
 
             // The time label moves on to an arrival by the same sender, as part of its movement.
-            val handsOnTime = !endsRun && risesInPlace && placementArmed && next?.id in enteringIds
+            val handsOnTime = !endsRun && risesInPlace && placementArmed && next.id in enteringIds
 
             // Decided once per item instance, so an item recycling back into view during a scroll
             // never re-animates. Items that are not arriving skip the animation machinery

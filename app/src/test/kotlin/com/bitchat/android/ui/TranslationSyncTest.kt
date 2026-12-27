@@ -29,6 +29,19 @@ class TranslationSyncTest {
     }
 
     @Test
+    fun `every shipped locale translates every translatable English text`() {
+        val translatableEnglish = File(resources, "values/strings.xml").translatableKeys()
+        assertTrue(translatableEnglish.isNotEmpty())
+        translations.forEach { (language, texts) ->
+            assertEquals(
+                "$language is missing English translations",
+                emptySet<String>(),
+                translatableEnglish - texts.keys,
+            )
+        }
+    }
+
+    @Test
     fun `translations use the placeholders of the English text`() {
         val problems = translations.flatMap { (language, texts) ->
             texts.flatMap { (name, forms) ->
@@ -69,6 +82,16 @@ class TranslationSyncTest {
                         .associate { it.getAttribute("quantity") to it.textContent }
                 }
             }
+    }
+
+    private fun File.translatableKeys(): Set<String> {
+        val root = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(this).documentElement
+        val nodes = root.childNodes
+        return (0 until nodes.length)
+            .mapNotNull { nodes.item(it) as? Element }
+            .filter { it.getAttribute("translatable") != "false" }
+            .map { it.getAttribute("name") }
+            .toSet()
     }
 
     private fun String.placeholders(): List<String> =

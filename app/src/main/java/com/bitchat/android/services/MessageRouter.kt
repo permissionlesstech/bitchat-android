@@ -540,7 +540,7 @@ class MessageRouter private constructor(
                                     ),
                                     effects
                                 )
-                                if (hasMesh && meshTarget != null) {
+                                if (hasMesh) {
                                     kickHandshakeLocked(conversationID, meshTarget, currentMesh, immediate = true, nowMs = now, effects = effects)
                                 }
                                 RouteResult.QUEUED
@@ -580,7 +580,7 @@ class MessageRouter private constructor(
                                     ),
                                     effects
                                 )
-                                if (hasMesh && meshTarget != null) {
+                                if (hasMesh) {
                                     kickHandshakeLocked(conversationID, meshTarget, currentMesh, immediate = true, nowMs = now, effects = effects)
                                 }
                                 RouteResult.QUEUED
@@ -607,7 +607,7 @@ class MessageRouter private constructor(
                                     ),
                                     effects
                                 )
-                                if (hasMesh && meshTarget != null) {
+                                if (hasMesh) {
                                     kickHandshakeLocked(conversationID, meshTarget, currentMesh, immediate = true, nowMs = now, effects = effects)
                                 }
                                 RouteResult.QUEUED
@@ -629,7 +629,7 @@ class MessageRouter private constructor(
                                 effects
                             )
                             Log.d(TAG, "Initiating noise handshake after queueing PM for ${conversationID.take(16)}…")
-                            if (hasMesh && meshTarget != null) {
+                            if (hasMesh) {
                                 kickHandshakeLocked(conversationID, meshTarget, currentMesh, immediate = true, nowMs = now, effects = effects)
                             }
                             RouteResult.QUEUED
@@ -853,7 +853,7 @@ class MessageRouter private constructor(
             val nostrTarget = resolution.noiseKeyHex ?: bucketKey
             val meshReady = meshTarget != null && isReady(currentMesh, meshTarget)
 
-            if (meshReady && meshTarget != null) {
+            if (meshReady) {
                 val guard = captureDispatchGuardLocked(bucketKey, meshTarget)
                 var sentCount = 0
                 for (i in queued.indices) {

@@ -357,7 +357,7 @@ class MediaSendingManager(
     private fun addLocalVideoMessage(toPeerIDOrNull: String?, channelOrNull: String?, filePath: String) {
         val message = BitchatMessage(
             id = UUID.randomUUID().toString().uppercase(),
-            sender = state.getNicknameValue() ?: meshService.myPeerID,
+            sender = state.getNicknameValue(),
             content = filePath,
             type = BitchatMessageType.Video,
             timestamp = Date(),
@@ -662,6 +662,7 @@ class MediaSendingManager(
                     )
                 }
             } catch (error: Exception) {
+                if (error is kotlinx.coroutines.CancellationException) throw error
                 PrivateMediaPreparation.Rejected(
                     error.message ?: "Secure private-media preparation failed"
                 )
@@ -988,7 +989,7 @@ class MediaSendingManager(
 
         val message = BitchatMessage(
             id = java.util.UUID.randomUUID().toString().uppercase(), // Generate unique ID for each message
-            sender = state.getNicknameValue() ?: meshService.myPeerID,
+            sender = state.getNicknameValue(),
             content = filePath,
             type = messageType,
             timestamp = Date(),

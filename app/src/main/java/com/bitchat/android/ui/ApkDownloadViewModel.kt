@@ -270,6 +270,7 @@ class ApkDownloadViewModel internal constructor(
                     )
                 )
             } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
                 Log.e(TAG, "Error preparing APK share", e)
                 sendToast(getString(R.string.share_apk_error))
             }

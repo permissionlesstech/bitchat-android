@@ -97,7 +97,7 @@ private val DeliveryStatus?.rank: Int
  */
 @Parcelize
 data class BitchatMessage(
-    val id: String = UUID.randomUUID().toString().uppercase(),
+    val id: String = UUID.randomUUID().toString().uppercaseAscii(),
     val sender: String,
     val content: String,
     val type: BitchatMessageType = BitchatMessageType.Message,

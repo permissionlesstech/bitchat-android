@@ -6,7 +6,7 @@ import com.bitchat.android.model.RoutedPacket
 import com.bitchat.android.protocol.BitchatPacket
 import com.bitchat.android.util.toHexString
 import kotlinx.coroutines.*
-import kotlin.random.Random
+import java.security.SecureRandom
 
 /**
  * Centralized packet relay management
@@ -19,6 +19,7 @@ class PacketRelayManager(private val myPeerID: String) {
     
     companion object {
         private const val TAG = "PacketRelayManager"
+        private val secureRandom = SecureRandom()
     }
     
     private fun isRelayEnabled(): Boolean = try {
@@ -80,7 +81,7 @@ class PacketRelayManager(private val myPeerID: String) {
             // per-peer worker: sleeping there would cap a live stream at ~50 packets/s per hop
             // and queue every later packet from that peer behind the sleep.
             relayScope.launch {
-                delay(Random.nextLong(8L, 26L))
+                delay(8L + secureRandom.nextInt(18).toLong())
                 forward(routed, relayPacket, peerID, networkSize)
             }
             return
@@ -179,7 +180,7 @@ class PacketRelayManager(private val myPeerID: String) {
             else -> 0.4                 // Lowest probability for very large networks
         }
         
-        val shouldRelay = Random.nextDouble() < relayProb
+        val shouldRelay = secureRandom.nextDouble() < relayProb
         Log.d(TAG, "Network size: ${networkSize}, Relay probability: ${relayProb}, Decision: ${shouldRelay}")
         
         return shouldRelay

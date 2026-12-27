@@ -117,6 +117,7 @@ class ConversationNotificationReceiver : BroadcastReceiver() {
                     NotificationManager.acknowledgeConversation(context, conversationID)
                 }
             } catch (error: Exception) {
+                if (error is kotlinx.coroutines.CancellationException) throw error
                 Log.e(TAG, "Notification action failed", error)
             } finally {
                 unsentReply?.takeUnless { isWiped() }?.let {

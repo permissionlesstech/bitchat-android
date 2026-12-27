@@ -68,6 +68,7 @@ class ApkDownloadWorker(
         try {
             setForeground(createForegroundInfo(apkManager.getPartialDownloadProgress() ?: 0))
         } catch (e: Exception) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
             Log.w(TAG, "Could not promote download to foreground work", e)
         }
 
