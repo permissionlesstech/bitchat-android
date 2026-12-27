@@ -186,47 +186,106 @@ def is_allowed(raw_lines: list[str], line_no: int, rule_id: str) -> bool:
     return False
 
 
-def find_matching_brace(text: str, open_idx: int) -> int:
+def find_matching_delim(text: str, open_idx: int, open_ch: str, close_ch: str) -> int:
     depth = 0
     i = open_idx
     n = len(text)
     while i < n:
         ch = text[i]
-        if ch == "{":
+        if ch == open_ch:
             depth += 1
-        elif ch == "}":
+        elif ch == close_ch:
             depth -= 1
             if depth == 0:
                 return i
         i += 1
     return n - 1
+
+
+def find_matching_brace(text: str, open_idx: int) -> int:
+    return find_matching_delim(text, open_idx, "{", "}")
 
 
 def find_matching_paren(text: str, open_idx: int) -> int:
-    depth = 0
-    i = open_idx
-    n = len(text)
-    while i < n:
-        ch = text[i]
-        if ch == "(":
-            depth += 1
-        elif ch == ")":
-            depth -= 1
-            if depth == 0:
-                return i
+    return find_matching_delim(text, open_idx, "(", ")")
+
+
+def find_matching_angle(text: str, open_idx: int) -> int:
+    return find_matching_delim(text, open_idx, "<", ">")
+
+
+def find_function_block_body(code: str, fun_kw_start: int) -> tuple[int, int] | None:
+    """Given the index of `fun`, return (open_brace, close_brace) if it has a block body.
+
+    Properly skips generic type parameters `<...>`, balanced parameter lists `(...)` (including
+    default argument values containing `=`), return types, and `where` clauses, and returns
+    `None` for bodiless interface/abstract declarations or expression-body `= ...` functions.
+    """
+    n = len(code)
+    i = fun_kw_start + 3  # after "fun"
+    # Skip whitespace
+    while i < n and code[i].isspace():
         i += 1
-    return n - 1
+    # Optional generic type parameters: fun <T : Foo> ...
+    if i < n and code[i] == "<":
+        i = find_matching_angle(code, i) + 1
+    # Scan receiver/function name up to opening '(' of parameter list
+    while i < n and code[i] not in "({=\n":
+        if code[i] == "<":
+            i = find_matching_angle(code, i) + 1
+        else:
+            i += 1
+    if i >= n or code[i] != "(":
+        return None
+    # Skip full parameter list including default values with `=` or nested parens
+    i = find_matching_paren(code, i) + 1
+    # Scan return type / where clause to find `{`, `=`, or end of bodiless declaration
+    while i < n:
+        ch = code[i]
+        if ch == "{":
+            return (i, find_matching_brace(code, i))
+        if ch == "=":
+            return None
+        if ch == "(":
+            i = find_matching_paren(code, i) + 1
+            continue
+        if ch == "<":
+            i = find_matching_angle(code, i) + 1
+            continue
+        if ch == "\n":
+            # Look ahead to see if next non-blank line continues signature (where / : / {) or starts a new declaration
+            j = i + 1
+            while j < n and code[j] in " \t\r":
+                j += 1
+            if j >= n:
+                return None
+            rest = code[j:]
+            if rest.startswith(("{", ":", "where ", "where\n")):
+                i = j
+                continue
+            if rest.startswith("=") or rest.startswith(("fun ", "val ", "var ", "override ", "private ", "internal ", "public ", "protected ", "suspend ", "class ", "interface ", "object ", "@", "}")):
+                return None
+        i += 1
+    return None
 
 
 def strip_nested_coroutine_builders(text: str) -> str:
-    """Remove bodies of nested launch/async lambdas so outer non-suspending try blocks don't false-positive."""
+    """Remove bodies of nested launch/async lambdas (handling nested parens in args)."""
     out = list(text)
-    for m in re.finditer(r"\b(?:launch|async)\s*(?:\([^)]*\))?\s*\{", text):
-        open_b = m.end() - 1
-        close_b = find_matching_brace(text, open_b)
-        for idx in range(open_b + 1, close_b):
-            if out[idx] != "\n":
-                out[idx] = " "
+    n = len(text)
+    for m in re.finditer(r"\b(?:launch|async)\b", text):
+        i = m.end()
+        while i < n and text[i].isspace():
+            i += 1
+        if i < n and text[i] == "(":
+            i = find_matching_paren(text, i) + 1
+            while i < n and text[i].isspace():
+                i += 1
+        if i < n and text[i] == "{":
+            close_b = find_matching_brace(text, i)
+            for idx in range(i + 1, close_b):
+                if out[idx] != "\n":
+                    out[idx] = " "
     return "".join(out)
 
 
@@ -238,44 +297,48 @@ def line_number_at(text: str, offset: int) -> int:
 # Kotlin Source Guardrails
 # ---------------------------------------------------------------------------
 
-# Unambiguous suspending primitives that actually suspend (excludes non-suspending ensureActive/Thread.join/CountDownLatch.await(t, u))
+# Unambiguous suspending primitives that actually suspend:
+# - Excludes non-suspending ensureActive/Thread.join
+# - Requires 0-arg await() / receive() to exclude CountDownLatch.await(t, u) & DatagramSocket.receive(p)
 SUSPEND_BLOCKING_RE = re.compile(
     r"\b(?:delay|withContext|setForeground|collect|collectLatest|emit|"
-    r"receive|yield|suspendCancellableCoroutine|withTimeout|withTimeoutOrNull)\s*[({]"
-    r"|\bawait\s*\(\s*\)"
+    r"yield|suspendCancellableCoroutine|withTimeout|withTimeoutOrNull)\s*[({]"
+    r"|\b(?:await|receive)\s*\(\s*\)"
     r"|(?:Actor|Channel|effect|_effect|events|queue)\.send\s*\("
 )
 
-LOCALE_SAFE_PROTOCOL_PATHS = (
-    "core/domain/src/main/java/com/bitchat/android/model/",
-    "core/mesh/src/main/java/com/bitchat/android/protocol/",
-    "core/mesh/src/main/java/com/bitchat/android/crypto/",
-    "core/mesh/src/main/java/com/bitchat/android/noise/",
-)
-
-BARE_CASE_FOLD_RE = re.compile(r"\.(?:lowercase|uppercase)\s*\(\s*\)")
-
-CATCH_BROAD_RE = re.compile(r"\bcatch\s*\(\s*(\w+)\s*:\s*(?:Exception|Throwable)\s*\)\s*\{")
 TRY_BLOCK_RE = re.compile(r"\btry\s*\{")
 
 DIRECT_NET_RE = re.compile(
-    r"\b(?:OkHttpClient(?:\.Builder)?\s*\(\s*\)|HttpURLConnection\b|"
-    r"\.openConnection\s*\(|java\.net\.Socket\s*\()"
+    r"(?:\bOkHttpClient(?:\.Builder)?\s*\(\s*\)"
+    r"|\bHttps?URLConnection\b"
+    r"|\.openConnection\s*\("
+    r"|\.openStream\s*\("
+    r"|\bjava\.net\.Socket\s*\("
+    r"|\bimport\s+java\.net\.Socket\b)"
 )
+
+JAVA_NET_IMPORT_RE = re.compile(r"\bimport\s+java\.net\.(?:\*|Socket)\b")
+BARE_SOCKET_CTOR_RE = re.compile(r"(?<![A-Za-z0-9_.])Socket\s*\(")
 
 SPOOFABLE_SYSTEM_RE = re.compile(
     r"\.sender\s*(?:==|!=)\s*\"system\"|\.sender\.equals\(\s*\"system\""
 )
 
-SENSITIVE_LOG_RE = re.compile(
-    r"\bLog\.[dviwe]\s*\([^)\n]*"
-    r"(?:\$\{?\s*(?:privateKey|secretKey|nsec|sharedSecret|sessionKey|passphrase|mnemonic|"
-    r"staticPrivateKey|localStaticPrivateKey|subscriptionId)\b(?![.\w]*\.(?:size|length|isEmpty|isNotEmpty|take\())"
-    r"|\+\s*(?:privateKey|secretKey|nsec|sharedSecret|sessionKey|passphrase|mnemonic|"
-    r"staticPrivateKey|localStaticPrivateKey|subscriptionId)\b(?![.\w]*\.(?:size|length|isEmpty|isNotEmpty|take\()))"
+LOG_CALL_START_RE = re.compile(r"\bLog\.[dviwe]\s*\(")
+SENSITIVE_VAR_IN_LOG_RE = re.compile(
+    r"(?:\$\{?\s*|\+\s*)"
+    r"(?:privateKey|secretKey|nsec|sharedSecret|sessionKey|passphrase|mnemonic|"
+    r"staticPrivateKey|localStaticPrivateKey|subscriptionId)\b"
+    r"(?![.\w]*\.(?:size|length|isEmpty|isNotEmpty|take\())"
 )
 
-NON_CRYPTO_RANDOM_RE = re.compile(r"\b(?:kotlin\.random\.Random|java\.util\.Random)\b")
+NON_CRYPTO_RANDOM_RE = re.compile(
+    r"\b(?:kotlin\.random\.Random|java\.util\.Random)\b|\bMath\.random\s*\("
+)
+JAVA_UTIL_WILDCARD_RE = re.compile(r"\bimport\s+java\.util\.\*")
+BARE_RANDOM_CTOR_RE = re.compile(r"(?<![A-Za-z0-9_.])Random\s*\(")
+
 CSPRNG_PATHS = (
     "/crypto/",
     "/noise/",
@@ -287,17 +350,16 @@ CSPRNG_PATHS = (
     "/model/FragmentPayload.kt",
 )
 
-PLAIN_SECRET_PREFS_RE = re.compile(
-    r"\bgetSharedPreferences\s*\(\s*\"[^\"]*(?:key|secret|private|nsec|seed|identity|crypto)[^\"]*\"",
-    re.IGNORECASE,
-)
+# Match getSharedPreferences("<name>", ...) and check segment tokens in Python (linear-time, no backtracking).
+SHARED_PREFS_NAME_RE = re.compile(r'\bgetSharedPreferences\s*\(\s*"([^"]+)"')
+SECRET_PREF_SEGMENTS = {"key", "keys", "secret", "private", "nsec", "seed", "identity", "crypto"}
 
 WEBVIEW_RE = re.compile(r"\b(?:android\.webkit\.)?WebView\b")
 
 SIGNED_BYTE_TO_INT_RE = re.compile(
     r"(?:\b(?:byte|b|tag|typeByte|lenByte|lengthByte|flagsByte|headerByte)\b"
     r"|\b(?:bytes|data|payload|buf|buffer|frame|tlv|packet)\s*\[[^\]\n]+\])"
-    r"\.toInt\(\)(?!\s*(?:and\s+0x[0-9a-fA-F]+|==\s*[01]\b|!=\s*[01]\b))"
+    r"\.toInt\(\)(?!\s*(?:and\s+(?:0x[0-9a-fA-F]+|255|[A-Z][A-Z0-9_]*)\b|==\s*[01]\b|!=\s*[01]\b))"
 )
 BINARY_DECODER_PATHS = (
     "/protocol/",
@@ -309,6 +371,15 @@ BINARY_DECODER_PATHS = (
     "/features/video/",
     "/features/voice/",
 )
+
+LOCALE_SAFE_PROTOCOL_PATHS = (
+    "core/domain/src/main/java/com/bitchat/android/model/",
+    "core/mesh/src/main/java/com/bitchat/android/protocol/",
+    "core/mesh/src/main/java/com/bitchat/android/crypto/",
+    "core/mesh/src/main/java/com/bitchat/android/noise/",
+)
+
+BARE_CASE_FOLD_RE = re.compile(r"\.(?:lowercase|uppercase)\s*\(\s*\)")
 
 PENDING_INTENT_CALL_RE = re.compile(
     r"\bPendingIntent\.(?:getActivity|getBroadcast|getService|getForegroundService)\s*\("
@@ -332,6 +403,33 @@ START_FOREGROUND_RE = re.compile(r"(?<!fun\s)\bstartForeground\s*\(")
 BARE_IGNORE_RE = re.compile(r"@Ignore\b(?!\s*\(\s*\"[^\"]+\"\s*\))")
 
 
+def split_top_level_args(args_text: str) -> list[str]:
+    """Split a comma-separated argument list at top-level parenthesis/brace/bracket depth."""
+    args: list[str] = []
+    depth_p = depth_b = depth_k = 0
+    start = 0
+    for idx, ch in enumerate(args_text):
+        if ch == "(":
+            depth_p += 1
+        elif ch == ")":
+            depth_p -= 1
+        elif ch == "{":
+            depth_b += 1
+        elif ch == "}":
+            depth_b -= 1
+        elif ch == "[":
+            depth_k += 1
+        elif ch == "]":
+            depth_k -= 1
+        elif ch == "," and depth_p == 0 and depth_b == 0 and depth_k == 0:
+            args.append(args_text[start:idx].strip())
+            start = idx + 1
+    tail = args_text[start:].strip()
+    if tail:
+        args.append(tail)
+    return args
+
+
 def check_kotlin_prod_file(rel_path: str, source: str) -> list[Violation]:
     violations: list[Violation] = []
     raw_lines = source.splitlines()
@@ -342,19 +440,21 @@ def check_kotlin_prod_file(rel_path: str, source: str) -> list[Violation]:
         if not is_allowed(raw_lines, line_no, rule_id):
             violations.append(Violation(rule_id, rel_path, line_no, message))
 
-    # BC-COROUTINE-001: Swallowed CancellationException when catching Exception/Throwable around suspend calls
+    # Precompute all `try { ... }` brace spans for accurate nesting checks
+    try_spans: list[tuple[int, int]] = []
     for try_m in TRY_BLOCK_RE.finditer(code_only):
         try_open = try_m.end() - 1
         try_close = find_matching_brace(code_only, try_open)
+        try_spans.append((try_open, try_close))
+
+        # BC-COROUTINE-001: Swallowed CancellationException when catching Exception/Throwable around suspend calls
         try_body = strip_nested_coroutine_builders(code_only[try_open : try_close + 1])
         if not SUSPEND_BLOCKING_RE.search(try_body):
             continue
-        # Scan consecutive catch clauses right after this try block
         cursor = try_close + 1
         saw_cancellation_catch = False
         while cursor < len(code_only):
-            rest = code_only[cursor:]
-            ws_m = re.match(r"\s*", rest)
+            ws_m = re.match(r"\s*", code_only[cursor:])
             cursor += ws_m.end() if ws_m else 0
             if not code_only[cursor:].startswith("catch"):
                 break
@@ -365,7 +465,7 @@ def check_kotlin_prod_file(rel_path: str, source: str) -> list[Violation]:
             c_open = cursor + c_head.end() - 1
             c_close = find_matching_brace(code_only, c_open)
             c_body = code_only[c_open : c_close + 1]
-            if "CancellationException" in c_type:
+            if "CancellationException" in c_type and "TimeoutCancellationException" not in c_type:
                 saw_cancellation_catch = True
             elif c_type in ("Exception", "Throwable", "java.lang.Exception", "java.lang.Throwable"):
                 if not saw_cancellation_catch:
@@ -374,7 +474,7 @@ def check_kotlin_prod_file(rel_path: str, source: str) -> list[Violation]:
                             "BC-COROUTINE-001",
                             line_number_at(code_only, cursor),
                             "Catching Exception/Throwable around suspending calls swallows CancellationException; "
-                            "rethrow CancellationException (e.g. `if (e is CancellationException) throw e`).",
+                            "rethrow CancellationException (catch TimeoutCancellationException first if using withTimeout).",
                         )
             cursor = c_close + 1
 
@@ -385,7 +485,6 @@ def check_kotlin_prod_file(rel_path: str, source: str) -> list[Violation]:
         rc_body = strip_nested_coroutine_builders(code_only[rc_open : rc_close + 1])
         if not SUSPEND_BLOCKING_RE.search(rc_body):
             continue
-        # Exclude `runCatching { runBlocking { ... } }` (intentional blocking bridge)
         if "runBlocking" in rc_body:
             continue
         after = code_only[rc_close : rc_close + 200]
@@ -397,19 +496,28 @@ def check_kotlin_prod_file(rel_path: str, source: str) -> list[Violation]:
             )
 
     # BC-CONCURRENCY-001: No suspending calls inside synchronized(...) and no Thread.sleep inside suspend fun
-    for syn_m in re.finditer(r"\bsynchronized\s*\([^)]*\)\s*\{", code_only):
-        syn_open = syn_m.end() - 1
-        syn_close = find_matching_brace(code_only, syn_open)
-        syn_body = strip_nested_coroutine_builders(code_only[syn_open : syn_close + 1])
+    for syn_m in re.finditer(r"\bsynchronized\s*\(", code_only):
+        close_p = find_matching_paren(code_only, syn_m.end() - 1)
+        j = close_p + 1
+        while j < len(code_only) and code_only[j].isspace():
+            j += 1
+        if j >= len(code_only) or code_only[j] != "{":
+            continue
+        syn_close = find_matching_brace(code_only, j)
+        syn_body = strip_nested_coroutine_builders(code_only[j : syn_close + 1])
         if SUSPEND_BLOCKING_RE.search(syn_body):
             report(
                 "BC-CONCURRENCY-001",
                 line_number_at(code_only, syn_m.start()),
                 "Do not invoke suspending calls while holding a synchronized monitor lock (deadlock risk); use Mutex or release lock first.",
             )
-    for sf_m in re.finditer(r"\bsuspend\s+fun\b[^{=]*\{", code_only):
-        sf_open = sf_m.end() - 1
-        sf_close = find_matching_brace(code_only, sf_open)
+
+    for sf_m in re.finditer(r"\bsuspend\s+fun\b", code_only):
+        fun_idx = sf_m.end() - 3
+        span = find_function_block_body(code_only, fun_idx)
+        if span is None:
+            continue
+        sf_open, sf_close = span
         sf_body = code_only[sf_open : sf_close + 1]
         for sleep_m in re.finditer(r"\bThread\.sleep\s*\(", sf_body):
             report(
@@ -445,7 +553,10 @@ def check_kotlin_prod_file(rel_path: str, source: str) -> list[Violation]:
             )
 
     # BC-TOR-001: No direct network clients bypassing OkHttpProvider / Tor
-    is_tor_owner = rel_path.endswith("core/tor/src/main/java/com/bitchat/android/net/OkHttpProvider.kt")
+    is_tor_owner = rel_path.endswith((
+        "core/tor/src/main/java/com/bitchat/android/net/OkHttpProvider.kt",
+        "core/tor/src/main/java/com/bitchat/android/net/ArtiTorManager.kt",
+    ))
     is_local_lan = "/wifiaware/" in rel_path or "/hotspot/" in rel_path
     if not is_tor_owner and not is_local_lan:
         for m in DIRECT_NET_RE.finditer(code_only):
@@ -454,6 +565,13 @@ def check_kotlin_prod_file(rel_path: str, source: str) -> list[Violation]:
                 line_number_at(code_only, m.start()),
                 "Direct HTTP/Socket client bypasses Tor routing; use OkHttpProvider instead.",
             )
+        if JAVA_NET_IMPORT_RE.search(code_only):
+            for m in BARE_SOCKET_CTOR_RE.finditer(code_only):
+                report(
+                    "BC-TOR-001",
+                    line_number_at(code_only, m.start()),
+                    "Direct java.net.Socket bypasses Tor routing; use OkHttpProvider instead.",
+                )
 
     # BC-IDENTITY-001: No spoofable string-based identity checks
     for m in SPOOFABLE_SYSTEM_RE.finditer(code_with_strings):
@@ -463,13 +581,17 @@ def check_kotlin_prod_file(rel_path: str, source: str) -> list[Violation]:
             'Do not identify system notices by sender == "system"; use MessageAuthor / isAppNotice.',
         )
 
-    # BC-SEC-001: No logging sensitive cryptographic variables
-    for m in SENSITIVE_LOG_RE.finditer(code_with_strings):
-        report(
-            "BC-SEC-001",
-            line_number_at(code_with_strings, m.start()),
-            "Potential secret/key/subscriptionId logged directly; redact or omit sensitive material.",
-        )
+    # BC-SEC-001: No logging sensitive cryptographic variables (balanced across full Log.*(...) call)
+    for m in LOG_CALL_START_RE.finditer(code_with_strings):
+        open_p = m.end() - 1
+        close_p = find_matching_paren(code_with_strings, open_p)
+        log_expr = code_with_strings[open_p : close_p + 1]
+        if SENSITIVE_VAR_IN_LOG_RE.search(log_expr):
+            report(
+                "BC-SEC-001",
+                line_number_at(code_with_strings, m.start()),
+                "Potential secret/key/subscriptionId logged directly; redact or omit sensitive material.",
+            )
 
     # BC-SEC-002: Use SecureRandom (CSPRNG) in crypto/protocol/mesh/nostr/bridge
     if any(seg in rel_path for seg in CSPRNG_PATHS):
@@ -479,6 +601,13 @@ def check_kotlin_prod_file(rel_path: str, source: str) -> list[Violation]:
                 line_number_at(code_only, m.start()),
                 "Use java.security.SecureRandom instead of non-cryptographic Random in protocol/mesh/nostr/crypto code.",
             )
+        if JAVA_UTIL_WILDCARD_RE.search(code_only):
+            for m in BARE_RANDOM_CTOR_RE.finditer(code_only):
+                report(
+                    "BC-SEC-002",
+                    line_number_at(code_only, m.start()),
+                    "Use java.security.SecureRandom instead of java.util.Random in protocol/mesh/nostr/crypto code.",
+                )
 
     # BC-SEC-003: No WebView and no plain SharedPreferences for key/secret/identity storage
     for m in WEBVIEW_RE.finditer(code_only):
@@ -487,19 +616,26 @@ def check_kotlin_prod_file(rel_path: str, source: str) -> list[Violation]:
             line_number_at(code_only, m.start()),
             "WebView is disallowed without security hardening review; use native Compose components.",
         )
-    for m in PLAIN_SECRET_PREFS_RE.finditer(code_with_strings):
-        report(
-            "BC-SEC-003",
-            line_number_at(code_with_strings, m.start()),
-            "Do not store keys/secrets/identities in plain SharedPreferences; use EncryptedSharedPreferences.",
-        )
+    for m in SHARED_PREFS_NAME_RE.finditer(code_with_strings):
+        pref_name = m.group(1)
+        segments = {seg.lower() for seg in re.split(r"[^A-Za-z0-9]+", pref_name) if seg}
+        if segments & SECRET_PREF_SEGMENTS:
+            report(
+                "BC-SEC-003",
+                line_number_at(code_with_strings, m.start()),
+                "Do not store keys/secrets/identities in plain SharedPreferences; use EncryptedSharedPreferences.",
+            )
 
     # BC-PROTO-001: Unsigned byte sign-extension check in binary/TLV/protocol parsers
     if any(seg in rel_path for seg in BINARY_DECODER_PATHS):
         for m in SIGNED_BYTE_TO_INT_RE.finditer(code_only):
             line_no = line_number_at(code_only, m.start())
             line_text = code_only.splitlines()[line_no - 1]
-            # Flag when used in arithmetic, shifts, comparisons, or length/type/size assignments
+            # Allow explicit sign checks like `b.toInt() < 0` or `b.toInt() >= 0` outside length/shift math
+            if re.search(r"\.toInt\(\)\s*(?:<|>=)\s*0\b", line_text) and not re.search(
+                r"(?:shl|shr|ushr|\bor\b|\b(?:len|length|type|tag|size|offset|count)\s*=)", line_text
+            ):
+                continue
             if re.search(r"(?:shl|shr|ushr|\bor\b|[+\-*<>]=?|\b(?:len|length|type|tag|size|offset|count)\s*=)", line_text):
                 report(
                     "BC-PROTO-001",
@@ -512,20 +648,37 @@ def check_kotlin_prod_file(rel_path: str, source: str) -> list[Violation]:
         open_p = m.end() - 1
         close_p = find_matching_paren(code_only, open_p)
         call_expr = code_only[m.start() : close_p + 1]
-        if not PENDING_INTENT_FLAG_RE.search(call_expr):
-            report(
-                "BC-ANDROID-001",
-                line_number_at(code_only, m.start()),
-                "PendingIntent must explicitly specify FLAG_IMMUTABLE or FLAG_MUTABLE.",
+        if PENDING_INTENT_FLAG_RE.search(call_expr):
+            continue
+        # If the flags argument is a variable/expression defined elsewhere in the file, verify it includes a mutability flag
+        args = split_top_level_args(code_only[open_p + 1 : close_p])
+        flags_arg = args[3] if len(args) >= 4 else ""
+        if flags_arg and re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", flags_arg):
+            var_def = re.search(
+                rf"\b(?:val|var)\s+{re.escape(flags_arg)}\b[^;\n]*=([^\n]+)",
+                code_only[: m.start()],
             )
+            if var_def and PENDING_INTENT_FLAG_RE.search(var_def.group(1)):
+                continue
+        report(
+            "BC-ANDROID-001",
+            line_number_at(code_only, m.start()),
+            "PendingIntent must explicitly specify FLAG_IMMUTABLE or FLAG_MUTABLE.",
+        )
 
-    # Check BitmapFactory.decode* / .readBytes() directly inside @Composable functions (outside Dispatchers.IO/Default)
+    # Check BitmapFactory.decode* / .readBytes() directly inside @Composable functions (handles default args)
     for comp_m in re.finditer(r"@Composable\b", code_only):
-        fun_m = re.search(r"\bfun\s+[^{=]*\{", code_only[comp_m.end() : comp_m.end() + 400])
+        fun_m = re.search(r"\bfun\b", code_only[comp_m.end() : comp_m.end() + 250])
         if not fun_m:
             continue
-        f_open = comp_m.end() + fun_m.end() - 1
-        f_close = find_matching_brace(code_only, f_open)
+        # Skip @Composable lambda parameter types like `content: @Composable () -> Unit`
+        between = code_only[comp_m.end() : comp_m.end() + fun_m.start()]
+        if any(tok in between for tok in ("(", ")", "{", "}", ";", ",")):
+            continue
+        span = find_function_block_body(code_only, comp_m.end() + fun_m.start())
+        if span is None:
+            continue
+        f_open, f_close = span
         f_body = code_only[f_open : f_close + 1]
         for io_m in MAIN_THREAD_IO_IN_COMPOSE_RE.finditer(f_body):
             prefix = f_body[max(0, io_m.start() - 250) : io_m.start()]
@@ -537,21 +690,20 @@ def check_kotlin_prod_file(rel_path: str, source: str) -> list[Violation]:
                 "Blocking BitmapFactory.decode*/readBytes() inside @Composable stalls the main thread; move to Dispatchers.IO/Default.",
             )
 
-    # Check Service.startForeground(id, notification, ...) calls (2+ args) are inside a try block
+    # Check Service.startForeground(id, notification, ...) calls (2+ args) are inside an actual try { ... } block
     if rel_path.endswith("Service.kt"):
         for sf_m in START_FOREGROUND_RE.finditer(code_only):
             open_p = sf_m.end() - 1
             close_p = find_matching_paren(code_only, open_p)
-            args_text = code_only[open_p + 1 : close_p]
-            if "," not in args_text:
-                # 1-arg internal wrapper method (e.g., startForeground(activePeers))
+            args = split_top_level_args(code_only[open_p + 1 : close_p])
+            if len(args) < 2:
                 continue
-            window = code_only[max(0, sf_m.start() - 900) : sf_m.start()]
-            if "try" not in window:
+            pos = sf_m.start()
+            if not any(t_open < pos < t_close for t_open, t_close in try_spans):
                 report(
                     "BC-ANDROID-001",
-                    line_number_at(code_only, sf_m.start()),
-                    "startForeground() must be guarded in a try/catch block for ForegroundServiceStartNotAllowedException/SecurityException.",
+                    line_number_at(code_only, pos),
+                    "startForeground() must be guarded inside a try/catch block for ForegroundServiceStartNotAllowedException/SecurityException.",
                 )
 
     # BC-UI-001: No raw non-filled Material Icons (use PaperIcons / WearGlyphs)
@@ -604,8 +756,15 @@ def check_kotlin_test_file(rel_path: str, source: str) -> list[Violation]:
 # Repository-Wide Structural Guardrails (R8/Gson, Build, Repro, Manifest)
 # ---------------------------------------------------------------------------
 
-GSON_CLASS_REF_RE = re.compile(r"\bgson\.fromJson\s*\([^,\n]+,\s*([A-Za-z0-9_.]+)::class\.java")
-STD_GSON_TYPES = {"Map", "List", "Set", "String", "Any", "JsonElement", "JsonObject", "JsonArray"}
+GSON_CLASS_REF_RE = re.compile(
+    r"(?:\b[A-Za-z0-9_]*[Gg]son|\bGson\s*\(\s*\))\s*\.fromJson\s*\([^,\n]+,\s*([A-Za-z0-9_.]+)::class\.java"
+)
+GSON_TYPE_TOKEN_RE = re.compile(r"\bTypeToken\s*<\s*([^>\n]+)\s*>")
+STD_GSON_TYPES = {
+    "Map", "MutableMap", "List", "MutableList", "Set", "MutableSet", "Collection",
+    "String", "Any", "Int", "Long", "Double", "Float", "Boolean", "Number",
+    "JsonElement", "JsonObject", "JsonArray", "JsonPrimitive",
+}
 
 
 def check_r8_gson_rules(repo_root: pathlib.Path, prod_files: list[tuple[str, str]]) -> list[Violation]:
@@ -617,7 +776,6 @@ def check_r8_gson_rules(repo_root: pathlib.Path, prod_files: list[tuple[str, str
     ]
     proguard_text = "\n".join(p.read_text(encoding="utf-8") for p in proguard_files if p.is_file())
 
-    # 1. Critical R8 rules must stay present in app/proguard-rules.pro
     app_pro = (repo_root / "app/proguard-rules.pro").read_text(encoding="utf-8")
     required_app_rules = [
         ("@com.google.gson.annotations.SerializedName", "Keep @SerializedName fields for Gson reflection under R8"),
@@ -630,7 +788,6 @@ def check_r8_gson_rules(repo_root: pathlib.Path, prod_files: list[tuple[str, str
         if needle not in app_pro:
             violations.append(Violation("BC-R8-001", "app/proguard-rules.pro", 1, f"Missing required R8 rule ({desc}): `{needle}`"))
 
-    # 2. Every class passed to gson.fromJson(..., Foo::class.java) must be kept via ProGuard or @SerializedName
     kept_packages = [
         m.group(1)
         for m in re.finditer(r"-keep\s+class\s+([A-Za-z0-9_.]+)\.\*\*", proguard_text)
@@ -639,50 +796,69 @@ def check_r8_gson_rules(repo_root: pathlib.Path, prod_files: list[tuple[str, str
         re.findall(r"-keep\s+class\s+([A-Za-z0-9_.$]+)", proguard_text)
     )
 
+    def check_model_ref(rel_path: str, source: str, code: str, raw_lines: list[str], pkg: str, cls_ref: str, line_no: int) -> None:
+        simple = cls_ref.split(".")[-1].rstrip("?")
+        if not simple or simple in STD_GSON_TYPES or not simple[0].isupper():
+            return
+        if is_allowed(raw_lines, line_no, "BC-R8-001"):
+            return
+        in_kept_pkg = any(pkg == kp or pkg.startswith(kp + ".") for kp in kept_packages)
+        in_kept_cls = any(
+            kc.endswith("." + simple) or kc.endswith("$" + simple) or (kc.endswith("$*") and pkg in kc)
+            for kc in kept_classes
+        )
+        has_serialized_name = "@SerializedName" in source and re.search(rf"\bclass\s+{re.escape(simple)}\b", code) is not None
+        if not (in_kept_pkg or in_kept_cls or has_serialized_name):
+            violations.append(
+                Violation(
+                    "BC-R8-001",
+                    rel_path,
+                    line_no,
+                    f"Gson reflection target `{cls_ref}` has neither @SerializedName annotations nor a ProGuard -keep rule; "
+                    "R8 release builds will obfuscate its field names and break JSON persistence/wire compatibility.",
+                )
+            )
+
     for rel_path, source in prod_files:
         raw_lines = source.splitlines()
         code = strip_kotlin_comments_and_strings(source)
         pkg_m = re.search(r"^\s*package\s+([A-Za-z0-9_.]+)", code, re.MULTILINE)
         pkg = pkg_m.group(1) if pkg_m else ""
         for m in GSON_CLASS_REF_RE.finditer(code):
-            cls_ref = m.group(1)
-            simple = cls_ref.split(".")[-1]
-            if simple in STD_GSON_TYPES:
-                continue
+            check_model_ref(rel_path, source, code, raw_lines, pkg, m.group(1), line_number_at(code, m.start()))
+        for m in GSON_TYPE_TOKEN_RE.finditer(code):
             line_no = line_number_at(code, m.start())
-            if is_allowed(raw_lines, line_no, "BC-R8-001"):
-                continue
-            # Check if package is wildcard-kept or class is explicitly kept
-            in_kept_pkg = any(pkg == kp or pkg.startswith(kp + ".") for kp in kept_packages)
-            in_kept_cls = any(kc.endswith("." + simple) or kc.endswith("$" + simple) or kc.endswith("$*") and pkg in kc for kc in kept_classes)
-            # Or if the class declaration in the same file uses @SerializedName
-            has_serialized_name = "@SerializedName" in source and re.search(rf"\bclass\s+{re.escape(simple)}\b", code) is not None
-            if not (in_kept_pkg or in_kept_cls or has_serialized_name):
-                violations.append(
-                    Violation(
-                        "BC-R8-001",
-                        rel_path,
-                        line_no,
-                        f"Gson reflection target `{cls_ref}` has neither @SerializedName annotations nor a ProGuard -keep rule; "
-                        "R8 release builds will obfuscate its field names and break JSON persistence/wire compatibility.",
-                    )
-                )
+            for token in re.findall(r"[A-Za-z0-9_.]+", m.group(1)):
+                check_model_ref(rel_path, source, code, raw_lines, pkg, token, line_no)
     return violations
+
+
+def parse_heap_mb(raw_text: str) -> int | None:
+    m = re.search(r'maxHeapSize\s*=\s*"(\d+)([gGmM])"', raw_text)
+    if not m:
+        return None
+    amount = int(m.group(1))
+    unit = m.group(2).lower()
+    return amount * 1024 if unit == "g" else amount
 
 
 def check_build_and_manifest_invariants(repo_root: pathlib.Path) -> list[Violation]:
     violations: list[Violation] = []
 
-    def check_contains(rel: str, needle: str, msg: str, rule_id: str = "BC-BUILD-001") -> None:
+    def read_code(rel: str, strip_comments: bool = True) -> str | None:
         p = repo_root / rel
         if not p.is_file():
-            violations.append(Violation(rule_id, rel, 1, f"Expected file missing: {msg}"))
-            return
+            violations.append(Violation("BC-BUILD-001", rel, 1, f"Expected file missing: {rel}"))
+            return None
         text = p.read_text(encoding="utf-8")
-        if needle not in text:
+        return strip_kotlin_comments_only(text) if strip_comments else text
+
+    def check_contains(rel: str, needle: str, msg: str, rule_id: str = "BC-BUILD-001", strip_comments: bool = True) -> None:
+        text = read_code(rel, strip_comments=strip_comments)
+        if text is not None and needle not in text:
             violations.append(Violation(rule_id, rel, 1, msg))
 
-    # Lint abortOnError = true across every module (prevents silently neutering lint again)
+    # Lint abortOnError = true across every module (comment-stripped so commented-out lines cannot pass)
     for rel in (
         "app/build.gradle.kts",
         "wear/build.gradle.kts",
@@ -717,9 +893,15 @@ def check_build_and_manifest_invariants(repo_root: pathlib.Path) -> list[Violati
         check_contains(rel, "include = false", "release vcsInfo.include must stay false for reproducible builds.")
 
     # Root build.gradle.kts: strict dependency locking, ArtProfile disabled, targetSdk >= 36 guard
-    check_contains("build.gradle.kts", "LockMode.STRICT", "Root build must keep strict Gradle dependency locking (`LockMode.STRICT`).")
-    check_contains("build.gradle.kts", 'name.contains("ArtProfile")', "ArtProfile tasks must remain disabled for reproducible builds.")
-    check_contains("build.gradle.kts", "targetSdk ?: 0) >= 36", "Root build must keep Google Play targetSdk >= 36 guard.")
+    root_build = read_code("build.gradle.kts")
+    if root_build is not None:
+        if "LockMode.STRICT" not in root_build:
+            violations.append(Violation("BC-BUILD-001", "build.gradle.kts", 1, "Root build must keep strict Gradle dependency locking (`LockMode.STRICT`)."))
+        if 'name.contains("ArtProfile")' not in root_build:
+            violations.append(Violation("BC-BUILD-001", "build.gradle.kts", 1, "ArtProfile tasks must remain disabled for reproducible builds."))
+        target_guard = re.search(r"targetSdk\s*\?:\s*0\)\s*>=\s*(\d+)", root_build)
+        if not target_guard or int(target_guard.group(1)) < 36:
+            violations.append(Violation("BC-BUILD-001", "build.gradle.kts", 1, "Root build must enforce targetSdk >= 36 for Google Play compliance."))
 
     # Every Gradle module must maintain a gradle.lockfile
     for mod in ("app", "wear", "core/domain", "core/designsystem", "core/tor", "core/mesh"):
@@ -728,17 +910,26 @@ def check_build_and_manifest_invariants(repo_root: pathlib.Path) -> list[Violati
             violations.append(Violation("BC-BUILD-001", f"{mod}/gradle.lockfile", 1, "Missing Gradle dependency lockfile."))
 
     # Wear module invariants (API 33+ Bluetooth permissions without location; shared shipped app ID)
-    check_contains("wear/build.gradle.kts", 'applicationId = "com.bitchat.droid"', "Wear must keep shipped applicationId `com.bitchat.droid`.")
-    check_contains("wear/build.gradle.kts", "minSdk = 33", "Wear minSdk must stay >= 33 so BLE scanning never requires location.")
+    wear_build = read_code("wear/build.gradle.kts")
+    if wear_build is not None:
+        if 'applicationId = "com.bitchat.droid"' not in wear_build:
+            violations.append(Violation("BC-BUILD-001", "wear/build.gradle.kts", 1, "Wear must keep shipped applicationId `com.bitchat.droid`."))
+        min_sdk_m = re.search(r"\bminSdk\s*=\s*(\d+)", wear_build)
+        if not min_sdk_m or int(min_sdk_m.group(1)) < 33:
+            violations.append(Violation("BC-BUILD-001", "wear/build.gradle.kts", 1, "Wear minSdk must remain >= 33 so BLE scanning never requires location."))
 
-    # App unit test heap guard (prevents Robolectric OOM)
-    check_contains("app/build.gradle.kts", 'maxHeapSize = "2g"', "App unit tests need >= 2g heap for multi-SDK Robolectric sandboxes.")
+    # App unit test heap guard (prevents Robolectric OOM; accepts >= 2g or >= 2048m)
+    app_build = read_code("app/build.gradle.kts")
+    if app_build is not None:
+        heap_mb = parse_heap_mb(app_build)
+        if heap_mb is None or heap_mb < 2048:
+            violations.append(Violation("BC-BUILD-001", "app/build.gradle.kts", 1, "App unit tests need maxHeapSize >= 2g for multi-SDK Robolectric sandboxes."))
 
     # Manifest RTL & security invariants
-    check_contains("app/src/main/AndroidManifest.xml", 'android:supportsRtl="true"', "App manifest must keep `android:supportsRtl=\"true\"`.", rule_id="BC-UI-001")
+    check_contains("app/src/main/AndroidManifest.xml", 'android:supportsRtl="true"', "App manifest must keep `android:supportsRtl=\"true\"`.", rule_id="BC-UI-001", strip_comments=False)
     check_contains("app/src/main/java/com/bitchat/android/ui/AnimatedCount.kt", "softWrap = false", "AnimatedCount must keep `softWrap = false` so header counts never wrap vertically.", rule_id="BC-UI-002")
-    check_contains("app/src/main/AndroidManifest.xml", 'android:allowBackup="false"', "App manifest must keep `android:allowBackup=\"false\"`.", rule_id="BC-SEC-003")
-    check_contains("wear/src/main/AndroidManifest.xml", 'android:allowBackup="false"', "Wear manifest must keep `android:allowBackup=\"false\"`.", rule_id="BC-SEC-003")
+    check_contains("app/src/main/AndroidManifest.xml", 'android:allowBackup="false"', "App manifest must keep `android:allowBackup=\"false\"`.", rule_id="BC-SEC-003", strip_comments=False)
+    check_contains("wear/src/main/AndroidManifest.xml", 'android:allowBackup="false"', "Wear manifest must keep `android:allowBackup=\"false\"`.", rule_id="BC-SEC-003", strip_comments=False)
 
     # MainActivity recents screenshot protection and history-launch guard
     check_contains("app/src/main/java/com/bitchat/android/MainActivity.kt", "setRecentsScreenshotEnabled(false)", "MainActivity must keep recents screenshot protection.", rule_id="BC-SEC-003")

@@ -21,6 +21,19 @@ class BuildAndSecurityContractTest {
         return file.readText()
     }
 
+    private fun readCode(relativePath: String): String =
+        read(relativePath)
+            .replace(Regex("""/\*.*?\*/""", RegexOption.DOT_MATCHES_ALL), "")
+            .lineSequence()
+            .map { it.substringBefore("//") }
+            .joinToString("\n")
+
+    private fun parseHeapMb(gradleCode: String): Int? {
+        val match = Regex("""maxHeapSize\s*=\s*"(\d+)([gGmM])"""").find(gradleCode) ?: return null
+        val amount = match.groupValues[1].toInt()
+        return if (match.groupValues[2].equals("g", ignoreCase = true)) amount * 1024 else amount
+    }
+
     @Test
     fun `android lint fails the build on errors across every module`() {
         assertTrue("Shared lint.xml must exist at repo root", File(root, "lint.xml").isFile)
@@ -29,7 +42,7 @@ class BuildAndSecurityContractTest {
             "wear/build.gradle.kts",
             "build-logic/convention/src/main/kotlin/AndroidLibraryConventionPlugin.kt",
         ).forEach { path ->
-            val content = read(path)
+            val content = readCode(path)
             assertTrue("$path must set abortOnError = true", content.contains("abortOnError = true"))
             assertFalse("$path must not silently ignore lint errors", content.contains("abortOnError = false"))
             assertTrue("$path must use shared lint.xml", content.contains("lint.xml"))
@@ -38,24 +51,28 @@ class BuildAndSecurityContractTest {
 
     @Test
     fun `reproducible release and 16 KB alignment settings stay intact`() {
-        val rootBuild = read("build.gradle.kts")
+        val rootBuild = readCode("build.gradle.kts")
         assertTrue("Strict dependency locking must stay enabled", rootBuild.contains("LockMode.STRICT"))
         assertTrue("ArtProfile tasks must stay disabled", rootBuild.contains("ArtProfile"))
+        val targetGuard = Regex("""targetSdk\s*\?:\s*0\)\s*>=\s*(\d+)""").find(rootBuild)?.groupValues?.get(1)?.toInt()
+        assertTrue("Root build must enforce targetSdk >= 36", (targetGuard ?: 0) >= 36)
 
-        val appBuild = read("app/build.gradle.kts")
+        val appBuild = readCode("app/build.gradle.kts")
         assertTrue("16 KB alignment requires useLegacyPackaging = false", appBuild.contains("useLegacyPackaging = false"))
         assertTrue("Compose group mapping must stay disabled", appBuild.contains("includeComposeMappingFile.set(false)"))
         assertTrue("dependenciesInfo.includeInApk must stay false", appBuild.contains("includeInApk = false"))
         assertTrue("dependenciesInfo.includeInBundle must stay false", appBuild.contains("includeInBundle = false"))
         assertTrue("vcsInfo.include must stay false", appBuild.contains("include = false"))
-        assertTrue("App unit tests must keep >= 2g Robolectric heap", appBuild.contains("maxHeapSize = \"2g\""))
+        val appHeapMb = parseHeapMb(appBuild)
+        assertTrue("App unit tests must keep >= 2g Robolectric heap", (appHeapMb ?: 0) >= 2048)
 
-        val wearBuild = read("wear/build.gradle.kts")
+        val wearBuild = readCode("wear/build.gradle.kts")
         assertTrue("Wear must keep Compose mapping disabled", wearBuild.contains("includeComposeMappingFile.set(false)"))
         assertTrue("Wear must keep shipped applicationId", wearBuild.contains("applicationId = \"com.bitchat.droid\""))
-        assertTrue("Wear minSdk must remain 33+ for location-free BLE", wearBuild.contains("minSdk = 33"))
+        val wearMinSdk = Regex("""\bminSdk\s*=\s*(\d+)""").find(wearBuild)?.groupValues?.get(1)?.toInt()
+        assertTrue("Wear minSdk must remain >= 33 for location-free BLE", (wearMinSdk ?: 0) >= 33)
 
-        val composeConvention = read(
+        val composeConvention = readCode(
             "build-logic/convention/src/main/kotlin/AndroidLibraryComposeConventionPlugin.kt"
         )
         assertTrue(

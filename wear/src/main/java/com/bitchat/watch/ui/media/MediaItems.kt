@@ -1,6 +1,8 @@
 package com.bitchat.watch.ui.media
 
+import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.util.LruCache
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.FiniteAnimationSpec
@@ -48,6 +50,7 @@ import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
@@ -73,38 +76,141 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
+private const val DEFAULT_WATCH_IMAGE_ASPECT = 4f / 3f
+private const val MIN_WATCH_IMAGE_ASPECT = 0.6f
+private const val MAX_WATCH_IMAGE_ASPECT = 1.8f
+private val WATCH_THUMBNAIL_MAX_WIDTH = 120.dp
+
+internal fun clampWatchImageAspect(width: Int, height: Int): Float =
+    if (width > 0 && height > 0) {
+        (width.toFloat() / height.toFloat()).coerceIn(MIN_WATCH_IMAGE_ASPECT, MAX_WATCH_IMAGE_ASPECT)
+    } else {
+        DEFAULT_WATCH_IMAGE_ASPECT
+    }
+
+private sealed interface WatchImageState {
+    data class Loading(val aspect: Float) : WatchImageState
+    data class Loaded(val bitmap: Bitmap, val aspect: Float) : WatchImageState
+    data class Failed(val fileName: String, val sizeBytes: Long) : WatchImageState
+}
+
+private object WatchImageCache {
+    // Cap thumbnail cache at 2 MiB so Wear scroll-back stays instant without memory pressure.
+    private val bitmaps = object : LruCache<String, Bitmap>(2 * 1024 * 1024) {
+        override fun sizeOf(key: String, value: Bitmap): Int = value.byteCount.coerceAtLeast(1)
+    }
+    private val aspects = LruCache<String, Float>(256)
+
+    fun getBitmap(path: String): Bitmap? = bitmaps.get(path)
+    fun getAspect(path: String): Float? = aspects.get(path)
+
+    fun readAspect(path: String): Float? {
+        aspects.get(path)?.let { return it }
+        val opts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(path, opts)
+        if (opts.outWidth <= 0 || opts.outHeight <= 0) return null
+        val aspect = clampWatchImageAspect(opts.outWidth, opts.outHeight)
+        aspects.put(path, aspect)
+        return aspect
+    }
+
+    fun decodeThumbnail(path: String, targetMaxPx: Int): Bitmap? {
+        bitmaps.get(path)?.let { return it }
+        return try {
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeFile(path, bounds)
+            val width = bounds.outWidth
+            val height = bounds.outHeight
+            if (width <= 0 || height <= 0) return null
+            aspects.put(path, clampWatchImageAspect(width, height))
+
+            var sampleSize = 1
+            val maxDim = maxOf(width, height)
+            val limit = targetMaxPx.coerceAtLeast(1)
+            while (maxDim / (sampleSize * 2) >= limit) {
+                sampleSize *= 2
+            }
+            val decodeOpts = BitmapFactory.Options().apply { inSampleSize = sampleSize }
+            BitmapFactory.decodeFile(path, decodeOpts)?.also { decoded ->
+                bitmaps.put(path, decoded)
+            }
+        } catch (_: OutOfMemoryError) {
+            null
+        }
+    }
+}
+
 /**
  * Compact inline image thumbnail; tap opens the full-screen viewer.
+ *
+ * Reserves stable image proportions while decoding off the main thread so scroll geometry never
+ * jumps, and falls back to [FileMessageChip] only when decoding fails.
  */
 @Composable
 fun ImageMessageItem(path: String, onOpen: (String) -> Unit) {
-    val bitmap by androidx.compose.runtime.produceState<android.graphics.Bitmap?>(initialValue = null, path) {
-        value = withContext(Dispatchers.IO) { BitmapFactory.decodeFile(path) }
-    }
-    val decoded = bitmap
-    if (decoded == null) {
-        val fileInfo by androidx.compose.runtime.produceState<Pair<String, Long>?>(initialValue = null, path) {
-            value = withContext(Dispatchers.IO) {
-                val f = File(path)
-                f.name to f.length()
+    val palette = LocalPaperPalette.current
+    val targetMaxPx = with(LocalDensity.current) { WATCH_THUMBNAIL_MAX_WIDTH.roundToPx() }
+    var state by remember(path) {
+        val cachedBitmap = WatchImageCache.getBitmap(path)
+        val cachedAspect = WatchImageCache.getAspect(path)
+        mutableStateOf<WatchImageState>(
+            if (cachedBitmap != null) {
+                WatchImageState.Loaded(
+                    bitmap = cachedBitmap,
+                    aspect = cachedAspect ?: clampWatchImageAspect(cachedBitmap.width, cachedBitmap.height)
+                )
+            } else {
+                WatchImageState.Loading(cachedAspect ?: DEFAULT_WATCH_IMAGE_ASPECT)
             }
-        }
-        FileMessageChip(name = fileInfo?.first ?: File(path).name, sizeBytes = fileInfo?.second ?: 0L)
-        return
+        )
     }
-    Image(
-        painter = BitmapPainter(decoded.asImageBitmap()),
-        contentDescription = "image",
-        contentScale = ContentScale.Crop,
-        modifier = Modifier
-            .padding(top = 2.dp)
-            .widthIn(max = 120.dp)
-            .aspectRatio(
-                (decoded.width.toFloat() / decoded.height.toFloat()).coerceIn(0.6f, 1.8f)
+
+    LaunchedEffect(path, targetMaxPx) {
+        if (state is WatchImageState.Loaded) return@LaunchedEffect
+        val aspectFromBounds = withContext(Dispatchers.IO) { WatchImageCache.readAspect(path) }
+        if (aspectFromBounds != null && state is WatchImageState.Loading) {
+            state = WatchImageState.Loading(aspectFromBounds)
+        }
+        val decoded = withContext(Dispatchers.IO) { WatchImageCache.decodeThumbnail(path, targetMaxPx) }
+        state = if (decoded != null) {
+            WatchImageState.Loaded(
+                bitmap = decoded,
+                aspect = WatchImageCache.getAspect(path)
+                    ?: clampWatchImageAspect(decoded.width, decoded.height)
             )
-            .clip(RoundedCornerShape(10.dp))
-            .clickable { onOpen(path) }
-    )
+        } else {
+            val (name, sizeBytes) = withContext(Dispatchers.IO) {
+                val file = File(path)
+                file.name to file.length()
+            }
+            WatchImageState.Failed(name, sizeBytes)
+        }
+    }
+
+    when (val current = state) {
+        is WatchImageState.Loading -> Box(
+            modifier = Modifier
+                .padding(top = 2.dp)
+                .widthIn(max = WATCH_THUMBNAIL_MAX_WIDTH)
+                .fillMaxWidth()
+                .aspectRatio(current.aspect)
+                .clip(RoundedCornerShape(10.dp))
+                .background(palette.card)
+        )
+        is WatchImageState.Loaded -> Image(
+            painter = BitmapPainter(current.bitmap.asImageBitmap()),
+            contentDescription = "image",
+            contentScale = ContentScale.Crop,
+            modifier = Modifier
+                .padding(top = 2.dp)
+                .widthIn(max = WATCH_THUMBNAIL_MAX_WIDTH)
+                .fillMaxWidth()
+                .aspectRatio(current.aspect)
+                .clip(RoundedCornerShape(10.dp))
+                .clickable { onOpen(path) }
+        )
+        is WatchImageState.Failed -> FileMessageChip(name = current.fileName, sizeBytes = current.sizeBytes)
+    }
 }
 
 /**
@@ -130,12 +236,19 @@ fun FullScreenImageViewer(path: String, onClose: () -> Unit) {
                 .clickable(onClickLabel = "Close") { onClose() },
             contentAlignment = Alignment.Center
         ) {
-            val bitmap by androidx.compose.runtime.produceState<android.graphics.Bitmap?>(initialValue = null, path) {
-                value = withContext(Dispatchers.IO) { BitmapFactory.decodeFile(path) }
+            var decoded by remember(path) { mutableStateOf(WatchImageCache.getBitmap(path)) }
+            LaunchedEffect(path) {
+                decoded = withContext(Dispatchers.IO) {
+                    try {
+                        BitmapFactory.decodeFile(path)
+                    } catch (_: OutOfMemoryError) {
+                        WatchImageCache.getBitmap(path)
+                    }
+                }
             }
-            val decoded = bitmap
-            if (decoded != null) {
-                val aspect = decoded.width.toFloat() / decoded.height.toFloat()
+            val bitmap = decoded
+            if (bitmap != null) {
+                val aspect = bitmap.width.toFloat() / bitmap.height.toFloat()
                 // On a round display, the largest rectangle of the image's own shape that fits
                 // the circle: landscape photos use the full width instead of a centered square.
                 val imageModifier = if (LocalConfiguration.current.isScreenRound) {
@@ -145,7 +258,7 @@ fun FullScreenImageViewer(path: String, onClose: () -> Unit) {
                     Modifier.fillMaxSize()
                 }
                 Image(
-                    painter = BitmapPainter(decoded.asImageBitmap()),
+                    painter = BitmapPainter(bitmap.asImageBitmap()),
                     contentDescription = "Image",
                     contentScale = ContentScale.Fit,
                     modifier = imageModifier

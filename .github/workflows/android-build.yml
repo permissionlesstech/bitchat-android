@@ -25,7 +25,12 @@ jobs:
         run: python3 tools/ci/check_guardrails.py
       - name: Verify core logic PR changes include tests
         if: github.event_name == 'pull_request'
-        run: python3 tools/ci/check_pr_tests.py --base "${{ github.event.pull_request.base.sha }}" --head HEAD
+        run: |
+          if git rev-parse --verify -q HEAD^2 >/dev/null; then
+            python3 tools/ci/check_pr_tests.py --base auto --head HEAD
+          else
+            python3 tools/ci/check_pr_tests.py --base "${{ github.event.pull_request.base.sha }}" --head HEAD
+          fi
       - name: Run CI guardrail tests
         run: python3 -m unittest discover -s tools/ci -v
       - name: Run release verification tests
@@ -56,9 +61,6 @@ jobs:
 
       - name: Verify native library inputs
         run: tools/arti-build/verify-checksums.sh
-
-      - name: Run static and structural guardrails
-        run: ./gradlew checkGuardrails
 
       - name: Run unit tests
         run: ./gradlew testDebugUnitTest
