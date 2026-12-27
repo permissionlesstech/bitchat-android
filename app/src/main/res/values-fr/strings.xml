@@ -99,9 +99,6 @@
     </plurals>
     <string name="crew_alert_sos">%1$s a envoyé un SOS</string>
     <string name="crew_alert_need_help">%1$s a besoin d\'aide</string>
-    <string name="crew_alert_show_position">Afficher ma position pour voir la direction</string>
-    <string name="crew_show_position">Afficher ma position</string>
-    <string name="crew_show_position_note">Sur ce téléphone uniquement. Non partagée.</string>
     <string name="crew_offer_share_title">Partager ta position ?</string>
     <string name="crew_offer_share_text">Pour que #%1$s puisse te trouver. Tu peux arrêter à tout moment.</string>
     <string name="crew_offer_share_confirm">Partager</string>
@@ -213,7 +210,6 @@
     <string name="cd_messages_unread">Messages, non lus</string>
     <string name="profile_title">Profil</string>
     <string name="person_mute">Mettre en sourdine</string>
-    <string name="person_muted">En sourdine</string>
     <string name="person_message">Message</string>
     <string name="person_groups_in_common">Groupes en commun</string>
     <string name="shared_media_title">Partagés</string>

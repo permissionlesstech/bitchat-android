@@ -95,9 +95,6 @@
     </plurals>
     <string name="crew_alert_sos">%1$s 發出了 SOS</string>
     <string name="crew_alert_need_help">%1$s 需要幫忙</string>
-    <string name="crew_alert_show_position">顯示我的位置以查看方向</string>
-    <string name="crew_show_position">顯示我的位置</string>
-    <string name="crew_show_position_note">只在這支手機上顯示，不會分享。</string>
     <string name="crew_offer_share_title">要分享你的位置嗎？</string>
     <string name="crew_offer_share_text">讓 #%1$s 能找到你。你隨時可以停止。</string>
     <string name="crew_offer_share_confirm">分享</string>
@@ -197,7 +194,6 @@
     <string name="cd_messages_unread">訊息，有未讀</string>
     <string name="profile_title">個人檔案</string>
     <string name="person_mute">靜音</string>
-    <string name="person_muted">已靜音</string>
     <string name="person_message">傳訊息</string>
     <string name="person_groups_in_common">共同群組</string>
     <string name="shared_media_title">分享內容</string>

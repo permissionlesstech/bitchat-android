@@ -97,9 +97,6 @@
     </plurals>
     <string name="crew_alert_sos">%1$s درخواست SOS فرستاد</string>
     <string name="crew_alert_need_help">%1$s کمک لازم دارد</string>
-    <string name="crew_alert_show_position">نمایش موقعیت من برای دیدن مسیر</string>
-    <string name="crew_show_position">نمایش موقعیت من</string>
-    <string name="crew_show_position_note">فقط روی همین گوشی. به اشتراک گذاشته نمی‌شود.</string>
     <string name="crew_offer_share_title">موقعیت خود را به اشتراک می‌گذارید؟</string>
     <string name="crew_offer_share_text">تا #%1$s بتواند شما را پیدا کند. هر زمان بخواهید می‌توانید متوقفش کنید.</string>
     <string name="crew_offer_share_confirm">اشتراک‌گذاری</string>
@@ -205,7 +202,6 @@
     <string name="cd_messages_unread">پیام‌ها، خوانده‌نشده دارید</string>
     <string name="profile_title">نمایه</string>
     <string name="person_mute">بی‌صدا کردن</string>
-    <string name="person_muted">بی‌صدا</string>
     <string name="person_message">پیام</string>
     <string name="person_groups_in_common">گروه‌های مشترک</string>
     <string name="shared_media_title">هم‌رسانی‌شده</string>

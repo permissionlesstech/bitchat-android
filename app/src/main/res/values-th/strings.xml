@@ -95,9 +95,6 @@
     </plurals>
     <string name="crew_alert_sos">%1$s ส่ง SOS</string>
     <string name="crew_alert_need_help">%1$s ต้องการความช่วยเหลือ</string>
-    <string name="crew_alert_show_position">แสดงตำแหน่งของฉันเพื่อดูเส้นทาง</string>
-    <string name="crew_show_position">แสดงตำแหน่งของฉัน</string>
-    <string name="crew_show_position_note">แสดงบนโทรศัพท์เครื่องนี้เท่านั้น ไม่ได้แชร์</string>
     <string name="crew_offer_share_title">แชร์ตำแหน่งของคุณไหม</string>
     <string name="crew_offer_share_text">เพื่อให้ #%1$s หาคุณเจอ คุณหยุดได้ทุกเมื่อ</string>
     <string name="crew_offer_share_confirm">แชร์</string>
@@ -197,7 +194,6 @@
     <string name="cd_messages_unread">ข้อความ มีที่ยังไม่ได้อ่าน</string>
     <string name="profile_title">โปรไฟล์</string>
     <string name="person_mute">ปิดการแจ้งเตือน</string>
-    <string name="person_muted">ปิดแจ้งเตือนแล้ว</string>
     <string name="person_message">ส่งข้อความ</string>
     <string name="person_groups_in_common">กลุ่มที่อยู่ด้วยกัน</string>
     <string name="shared_media_title">ที่แชร์</string>

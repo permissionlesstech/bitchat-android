@@ -97,9 +97,6 @@
     </plurals>
     <string name="crew_alert_sos">%1$s ले SOS पठाउनुभयो</string>
     <string name="crew_alert_need_help">%1$s लाई मद्दत चाहियो</string>
-    <string name="crew_alert_show_position">बाटो हेर्न मेरो स्थान देखाउनुहोस्</string>
-    <string name="crew_show_position">मेरो स्थान देखाउनुहोस्</string>
-    <string name="crew_show_position_note">यही फोनमा मात्र। सेयर गरिँदैन।</string>
     <string name="crew_offer_share_title">आफ्नो लोकेसन सेयर गर्ने?</string>
     <string name="crew_offer_share_text">ताकि #%1$s ले तपाईंलाई भेट्टाउन सकोस्। जुनसुकै बेला रोक्न सक्नुहुन्छ।</string>
     <string name="crew_offer_share_confirm">सेयर गर्नुहोस्</string>
@@ -205,7 +202,6 @@
     <string name="cd_messages_unread">सन्देशहरू, नपढिएका छन्</string>
     <string name="profile_title">प्रोफाइल</string>
     <string name="person_mute">म्युट गर्नुहोस्</string>
-    <string name="person_muted">म्युट गरिएको</string>
     <string name="person_message">सन्देश</string>
     <string name="person_groups_in_common">साझा समूहहरू</string>
     <string name="shared_media_title">सेयर गरिएका</string>

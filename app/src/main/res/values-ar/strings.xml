@@ -105,9 +105,6 @@
     </plurals>
     <string name="crew_alert_sos">أرسل %1$s نداء SOS</string>
     <string name="crew_alert_need_help">يحتاج %1$s إلى مساعدة</string>
-    <string name="crew_alert_show_position">اعرض موقعي لمعرفة الطريق</string>
-    <string name="crew_show_position">اعرض موقعي</string>
-    <string name="crew_show_position_note">على هذا الهاتف فقط. لا تتم مشاركته.</string>
     <string name="crew_offer_share_title">مشاركة موقعك؟</string>
     <string name="crew_offer_share_text">ليتمكن #%1$s من العثور عليك. يمكنك الإيقاف في أي وقت.</string>
     <string name="crew_offer_share_confirm">مشاركة</string>
@@ -237,7 +234,6 @@
     <string name="cd_messages_unread">الرسائل، توجد رسائل غير مقروءة</string>
     <string name="profile_title">الملف الشخصي</string>
     <string name="person_mute">كتم</string>
-    <string name="person_muted">مكتوم</string>
     <string name="person_message">مراسلة</string>
     <string name="person_groups_in_common">المجموعات المشتركة</string>
     <string name="shared_media_title">الوسائط المشتركة</string>

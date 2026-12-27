@@ -97,9 +97,6 @@
     </plurals>
     <string name="crew_alert_sos">%1$s نے SOS بھیجیا اے</string>
     <string name="crew_alert_need_help">%1$s نوں مدد چاہیدی اے</string>
-    <string name="crew_alert_show_position">راہ ویکھن لئی میری جگہ وکھاؤ</string>
-    <string name="crew_show_position">میری جگہ وکھاؤ</string>
-    <string name="crew_show_position_note">صرف ایس فون تے۔ شیئر نئیں ہوندی۔</string>
     <string name="crew_offer_share_title">اپنی لوکیشن شیئر کرنی اے؟</string>
     <string name="crew_offer_share_text">تاں جے #%1$s تہانوں لبھ سکے۔ تُسی کدی وی روک سکدے او۔</string>
     <string name="crew_offer_share_confirm">شیئر کرو</string>
@@ -205,7 +202,6 @@
     <string name="cd_messages_unread">سنیہے، کجھ نئیں پڑھے گئے</string>
     <string name="profile_title">پروفائل</string>
     <string name="person_mute">خاموش کرو</string>
-    <string name="person_muted">خاموش اے</string>
     <string name="person_message">سنیہا</string>
     <string name="person_groups_in_common">سانجھے گروپ</string>
     <string name="shared_media_title">سانجھا کیتا</string>

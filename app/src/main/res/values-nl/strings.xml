@@ -97,9 +97,6 @@
     </plurals>
     <string name="crew_alert_sos">%1$s heeft een SOS gestuurd</string>
     <string name="crew_alert_need_help">%1$s heeft hulp nodig</string>
-    <string name="crew_alert_show_position">Mijn positie tonen om de weg te zien</string>
-    <string name="crew_show_position">Mijn positie tonen</string>
-    <string name="crew_show_position_note">Alleen op deze telefoon. Niet gedeeld.</string>
     <string name="crew_offer_share_title">Je locatie delen?</string>
     <string name="crew_offer_share_text">Zodat #%1$s je kan vinden. Je kunt op elk moment stoppen.</string>
     <string name="crew_offer_share_confirm">Delen</string>
@@ -205,7 +202,6 @@
     <string name="cd_messages_unread">Berichten, ongelezen</string>
     <string name="profile_title">Profiel</string>
     <string name="person_mute">Dempen</string>
-    <string name="person_muted">Gedempt</string>
     <string name="person_message">Bericht</string>
     <string name="person_groups_in_common">Gemeenschappelijke groepen</string>
     <string name="shared_media_title">Gedeeld</string>

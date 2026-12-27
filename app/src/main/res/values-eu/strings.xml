@@ -97,9 +97,6 @@
     </plurals>
     <string name="crew_alert_sos">%1$s erabiltzaileak SOS bidali du</string>
     <string name="crew_alert_need_help">%1$s erabiltzaileak laguntza behar du</string>
-    <string name="crew_alert_show_position">Erakutsi nire kokapena bidea ikusteko</string>
-    <string name="crew_show_position">Erakutsi nire kokapena</string>
-    <string name="crew_show_position_note">Telefono honetan bakarrik. Ez da partekatzen.</string>
     <string name="crew_offer_share_title">Zure kokapena partekatu?</string>
     <string name="crew_offer_share_text">#%1$s taldeak aurki zaitzan. Edonoiz utz diezaiokezu.</string>
     <string name="crew_offer_share_confirm">Partekatu</string>
@@ -205,7 +202,6 @@
     <string name="cd_messages_unread">Mezuak, irakurri gabeak</string>
     <string name="profile_title">Profila</string>
     <string name="person_mute">Isilarazi</string>
-    <string name="person_muted">Isilarazita</string>
     <string name="person_message">Mezua</string>
     <string name="person_groups_in_common">Talde komunak</string>
     <string name="shared_media_title">Partekatutakoa</string>

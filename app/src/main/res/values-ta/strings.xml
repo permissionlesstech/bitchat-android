@@ -97,9 +97,6 @@
     </plurals>
     <string name="crew_alert_sos">%1$s SOS அனுப்பினார்</string>
     <string name="crew_alert_need_help">%1$s-க்கு உதவி தேவை</string>
-    <string name="crew_alert_show_position">வழியைப் பார்க்க என் இருப்பிடத்தைக் காட்டு</string>
-    <string name="crew_show_position">என் இருப்பிடத்தைக் காட்டு</string>
-    <string name="crew_show_position_note">இந்த ஃபோனில் மட்டும். பகிரப்படாது.</string>
     <string name="crew_offer_share_title">உங்கள் இருப்பிடத்தைப் பகிரவா?</string>
     <string name="crew_offer_share_text">#%1$s உங்களைக் கண்டுபிடிக்க. எப்போது வேண்டுமானாலும் நிறுத்தலாம்.</string>
     <string name="crew_offer_share_confirm">பகிர்</string>
@@ -205,7 +202,6 @@
     <string name="cd_messages_unread">செய்திகள், படிக்காதவை உள்ளன</string>
     <string name="profile_title">சுயவிவரம்</string>
     <string name="person_mute">ஒலியடக்கு</string>
-    <string name="person_muted">ஒலியடக்கப்பட்டது</string>
     <string name="person_message">செய்தி</string>
     <string name="person_groups_in_common">பொதுவான குழுக்கள்</string>
     <string name="shared_media_title">பகிரப்பட்டவை</string>

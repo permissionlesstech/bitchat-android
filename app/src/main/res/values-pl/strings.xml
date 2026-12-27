@@ -101,9 +101,6 @@
     </plurals>
     <string name="crew_alert_sos">SOS od: %1$s</string>
     <string name="crew_alert_need_help">%1$s potrzebuje pomocy</string>
-    <string name="crew_alert_show_position">Pokaż moją pozycję, aby zobaczyć drogę</string>
-    <string name="crew_show_position">Pokaż moją pozycję</string>
-    <string name="crew_show_position_note">Tylko na tym telefonie. Nie jest udostępniana.</string>
     <string name="crew_offer_share_title">Udostępnić lokalizację?</string>
     <string name="crew_offer_share_text">Aby #%1$s mogła cię znaleźć. Możesz przestać w każdej chwili.</string>
     <string name="crew_offer_share_confirm">Udostępnij</string>
@@ -221,7 +218,6 @@
     <string name="cd_messages_unread">Wiadomości, są nieprzeczytane</string>
     <string name="profile_title">Profil</string>
     <string name="person_mute">Wycisz</string>
-    <string name="person_muted">Wyciszono</string>
     <string name="person_message">Wiadomość</string>
     <string name="person_groups_in_common">Wspólne grupy</string>
     <string name="shared_media_title">Udostępnione</string>

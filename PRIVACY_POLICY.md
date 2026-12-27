@@ -130,10 +130,10 @@ bitchat asks for location only when you use a feature that needs it, and never f
 
 ### 3. Crew Radar in Private Groups
 - **Why we need it:** To show how far away, and in which direction, members of your group are.
-- **How we use it:** There are two separate switches, both off by default:
-  - **Show my position** reads your location only while the radar is open. It stays on your device and is never sent.
-  - **Share live location** sends your precise position to the members of that group for the time you choose. It keeps running with the app closed, a notification shows it, and you can stop it there at any time.
-- **On a watch:** The same two switches use the watch's own location, and it is sent over Bluetooth only.
+- **How we use it:**
+  - **Showing you on the radar** reads your location only while the radar is open and someone else in the group shares theirs, and only if you allowed the app to use your location. It stays on your device and is never sent.
+  - **Share live location** is a switch that is off by default. It sends your precise position to the members of that group for the time you choose. It keeps running with the app closed, a notification shows it, and you can stop it there at any time.
+- **On a watch:** Showing you on the radar has its own switch, off by default. Both use the watch's own location, and it is sent over Bluetooth only.
 - **Privacy protection:** Shared positions are end-to-end encrypted, kept in memory only, and disappear within two minutes after you stop sharing.
 
 **We do not collect, store, or share your location history.** Location data is processed locally on your device to enable these specific features.

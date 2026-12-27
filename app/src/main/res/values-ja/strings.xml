@@ -95,9 +95,6 @@
     </plurals>
     <string name="crew_alert_sos">%1$s が SOS を発信しました</string>
     <string name="crew_alert_need_help">%1$s が助けを求めています</string>
-    <string name="crew_alert_show_position">自分の位置を表示して方向を確認</string>
-    <string name="crew_show_position">自分の位置を表示</string>
-    <string name="crew_show_position_note">この端末だけに表示され、共有されません。</string>
     <string name="crew_offer_share_title">位置情報を共有しますか？</string>
     <string name="crew_offer_share_text">#%1$s があなたを見つけられるようにします。いつでも停止できます。</string>
     <string name="crew_offer_share_confirm">共有</string>
@@ -197,7 +194,6 @@
     <string name="cd_messages_unread">メッセージ、未読あり</string>
     <string name="profile_title">プロフィール</string>
     <string name="person_mute">ミュート</string>
-    <string name="person_muted">ミュート中</string>
     <string name="person_message">メッセージ</string>
     <string name="person_groups_in_common">共通のグループ</string>
     <string name="shared_media_title">共有した項目</string>
