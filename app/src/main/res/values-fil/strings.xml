@@ -117,22 +117,22 @@
     <string name="cd_crew_radar_summary">Radar ng barkada. %1$s</string>
     <string name="cd_crew_radar_member">%1$s, %2$s sa gawing %3$s</string>
     <string name="crew_share_title">Ibahagi ang live na lokasyon</string>
-    <string name="crew_share_off_hint">Nag-a-update kada %1$s</string>
     <string name="crew_share_live">Ibinabahagi nang live</string>
     <string name="cd_crew_share_duration">%1$s. Baguhin kung gaano katagal ibabahagi</string>
     <string name="crew_share_locating">Hinahanap ang lokasyon mo…</string>
     <string name="crew_share_no_fix">Walang GPS signal. Subukan sa labas.</string>
     <string name="crew_share_unavailable">Hindi available ang lokasyon</string>
     <string name="crew_share_not_sent">Hindi naipadala ang lokasyon</string>
-    <string name="crew_share_duration_1_h">1 oras</string>
-    <string name="crew_share_duration_3_h">3 oras</string>
-    <string name="crew_share_duration_8_h">8 oras</string>
     <string name="crew_share_duration_until_stopped">Hanggang itigil</string>
-    <plurals name="cd_crew_share_duration_hours">
+    <plurals name="crew_share_duration_hours">
         <item quantity="one">%d oras</item>
         <item quantity="other">%d oras</item>
     </plurals>
-    <string name="crew_share_note">Para sa grupo lang. Mawawala %1$s pagkatapos mong tumigil.</string>
+    <plurals name="crew_share_for_hours">
+        <item quantity="one">Sa loob ng %d oras</item>
+        <item quantity="other">Sa loob ng %d oras</item>
+    </plurals>
+    <string name="crew_share_until">hanggang %1$s</string>
     <string name="crew_just_now">ngayon lang</string>
     <plurals name="crew_minutes_left">
         <item quantity="one">%d min na lang</item>
@@ -141,14 +141,6 @@
     <plurals name="crew_hours_left">
         <item quantity="one">%d oras na lang</item>
         <item quantity="other">%d oras na lang</item>
-    </plurals>
-    <plurals name="crew_duration_minutes">
-        <item quantity="one">%d min</item>
-        <item quantity="other">%d min</item>
-    </plurals>
-    <plurals name="crew_duration_seconds">
-        <item quantity="one">%d segundo</item>
-        <item quantity="other">%d segundo</item>
     </plurals>
     <string name="crew_location_needed">Kailangan ng pahintulot sa lokasyon.</string>
     <string name="crew_location_permission_blocked">Hindi pinayagan ang lokasyon.</string>

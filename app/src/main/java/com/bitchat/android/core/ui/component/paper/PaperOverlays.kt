@@ -4,6 +4,7 @@ import androidx.compose.runtime.remember
 import android.view.WindowManager
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.Role
@@ -45,6 +46,8 @@ data class PaperMenuAction(
     val isSelected: Boolean? = null,
     /** What choosing it means, in a second, quieter line. */
     val description: String? = null,
+    /** A short value at the end of the line, such as a time. */
+    val trailing: String? = null,
     val onClick: () -> Unit,
 )
 
@@ -128,6 +131,14 @@ fun PaperMenuItems(
                         color = palette.inkMuted,
                     )
                 }
+            }
+            action.trailing?.let { trailing ->
+                Spacer(Modifier.width(MenuIconGap))
+                Text(
+                    text = trailing,
+                    style = PaperType.monoValue.copy(textDirection = TextDirection.Content),
+                    color = palette.inkMuted,
+                )
             }
             if (action.isSelected != null) {
                 Spacer(Modifier.width(MenuIconGap))

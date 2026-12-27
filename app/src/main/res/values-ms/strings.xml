@@ -114,33 +114,26 @@
     <string name="cd_crew_radar_summary">Radar krew. %1$s</string>
     <string name="cd_crew_radar_member">%1$s, %2$s ke arah %3$s</string>
     <string name="crew_share_title">Kongsi lokasi langsung</string>
-    <string name="crew_share_off_hint">Dikemas kini setiap %1$s</string>
     <string name="crew_share_live">Sedang dikongsi</string>
     <string name="cd_crew_share_duration">%1$s. Tukar tempoh perkongsian</string>
     <string name="crew_share_locating">Mencari lokasi anda…</string>
     <string name="crew_share_no_fix">Tiada isyarat GPS. Cuba di luar.</string>
     <string name="crew_share_unavailable">Lokasi tidak tersedia</string>
     <string name="crew_share_not_sent">Lokasi tidak dihantar</string>
-    <string name="crew_share_duration_1_h">1 jam</string>
-    <string name="crew_share_duration_3_h">3 jam</string>
-    <string name="crew_share_duration_8_h">8 jam</string>
     <string name="crew_share_duration_until_stopped">Sampai berhenti</string>
-    <plurals name="cd_crew_share_duration_hours">
+    <plurals name="crew_share_duration_hours">
         <item quantity="other">%d jam</item>
     </plurals>
-    <string name="crew_share_note">Kumpulan sahaja. Hilang %1$s selepas anda berhenti.</string>
+    <plurals name="crew_share_for_hours">
+        <item quantity="other">Selama %d jam</item>
+    </plurals>
+    <string name="crew_share_until">hingga %1$s</string>
     <string name="crew_just_now">baru sahaja</string>
     <plurals name="crew_minutes_left">
         <item quantity="other">%d min lagi</item>
     </plurals>
     <plurals name="crew_hours_left">
         <item quantity="other">%d jam lagi</item>
-    </plurals>
-    <plurals name="crew_duration_minutes">
-        <item quantity="other">%d min</item>
-    </plurals>
-    <plurals name="crew_duration_seconds">
-        <item quantity="other">%d saat</item>
     </plurals>
     <string name="crew_location_needed">Memerlukan kebenaran lokasi.</string>
     <string name="crew_location_permission_blocked">Kebenaran lokasi ditolak.</string>

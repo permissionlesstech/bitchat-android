@@ -120,23 +120,24 @@
     <string name="cd_crew_radar_summary">Radar da galera. %1$s</string>
     <string name="cd_crew_radar_member">%1$s, %2$s, direção %3$s</string>
     <string name="crew_share_title">Compartilhar localização em tempo real</string>
-    <string name="crew_share_off_hint">Atualiza a cada %1$s</string>
     <string name="crew_share_live">Compartilhando em tempo real</string>
     <string name="cd_crew_share_duration">%1$s. Mudar o tempo de compartilhamento</string>
     <string name="crew_share_locating">Buscando sua localização…</string>
     <string name="crew_share_no_fix">Sem sinal de GPS. Tente ao ar livre.</string>
     <string name="crew_share_unavailable">Localização indisponível</string>
     <string name="crew_share_not_sent">Localização não enviada</string>
-    <string name="crew_share_duration_1_h">1 h</string>
-    <string name="crew_share_duration_3_h">3 h</string>
-    <string name="crew_share_duration_8_h">8 h</string>
     <string name="crew_share_duration_until_stopped">Até eu parar</string>
-    <plurals name="cd_crew_share_duration_hours">
+    <plurals name="crew_share_duration_hours">
         <item quantity="one">%d hora</item>
         <item quantity="many">%d horas</item>
         <item quantity="other">%d horas</item>
     </plurals>
-    <string name="crew_share_note">Só para o grupo. Some %1$s depois que você parar.</string>
+    <plurals name="crew_share_for_hours">
+        <item quantity="one">Por %d hora</item>
+        <item quantity="many">Por %d horas</item>
+        <item quantity="other">Por %d horas</item>
+    </plurals>
+    <string name="crew_share_until">até %1$s</string>
     <string name="crew_just_now">agora mesmo</string>
     <plurals name="crew_minutes_left">
         <item quantity="one">resta %d min</item>
@@ -147,16 +148,6 @@
         <item quantity="one">resta %d h</item>
         <item quantity="many">restam %d h</item>
         <item quantity="other">restam %d h</item>
-    </plurals>
-    <plurals name="crew_duration_minutes">
-        <item quantity="one">%d min</item>
-        <item quantity="many">%d min</item>
-        <item quantity="other">%d min</item>
-    </plurals>
-    <plurals name="crew_duration_seconds">
-        <item quantity="one">%d segundo</item>
-        <item quantity="many">%d segundos</item>
-        <item quantity="other">%d segundos</item>
     </plurals>
     <string name="crew_location_needed">Precisa da permissão de localização.</string>
     <string name="crew_location_permission_blocked">Localização negada.</string>

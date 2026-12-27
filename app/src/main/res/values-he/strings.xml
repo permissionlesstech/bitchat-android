@@ -120,23 +120,24 @@
     <string name="cd_crew_radar_summary">רדאר החבורה. %1$s</string>
     <string name="cd_crew_radar_member">%1$s, במרחק %2$s לכיוון %3$s</string>
     <string name="crew_share_title">שיתוף מיקום בזמן אמת</string>
-    <string name="crew_share_off_hint">מתעדכן כל %1$s</string>
     <string name="crew_share_live">משותף בזמן אמת</string>
     <string name="cd_crew_share_duration">%1$s. שינוי משך השיתוף</string>
     <string name="crew_share_locating">מאתר את המיקום שלך…</string>
     <string name="crew_share_no_fix">המיקום לא נמצא. כדאי לנסות בחוץ.</string>
     <string name="crew_share_unavailable">המיקום לא זמין</string>
     <string name="crew_share_not_sent">המיקום לא נשלח</string>
-    <string name="crew_share_duration_1_h">שעה</string>
-    <string name="crew_share_duration_3_h">3 שעות</string>
-    <string name="crew_share_duration_8_h">8 שעות</string>
     <string name="crew_share_duration_until_stopped">עד שאפסיק</string>
-    <plurals name="cd_crew_share_duration_hours">
+    <plurals name="crew_share_duration_hours">
         <item quantity="one">שעה אחת</item>
         <item quantity="two">שעתיים</item>
         <item quantity="other">%d שעות</item>
     </plurals>
-    <string name="crew_share_note">רק לקבוצה. נעלם %1$s אחרי הפסקת השיתוף.</string>
+    <plurals name="crew_share_for_hours">
+        <item quantity="one">למשך שעה אחת</item>
+        <item quantity="two">למשך שעתיים</item>
+        <item quantity="other">למשך %d שעות</item>
+    </plurals>
+    <string name="crew_share_until">עד %1$s</string>
     <string name="crew_just_now">ממש עכשיו</string>
     <plurals name="crew_minutes_left">
         <item quantity="one">נותרה דקה</item>
@@ -147,16 +148,6 @@
         <item quantity="one">נותרה שעה</item>
         <item quantity="two">נותרו שעתיים</item>
         <item quantity="other">נותרו %d שעות</item>
-    </plurals>
-    <plurals name="crew_duration_minutes">
-        <item quantity="one">דקה</item>
-        <item quantity="two">2 דקות</item>
-        <item quantity="other">%d דקות</item>
-    </plurals>
-    <plurals name="crew_duration_seconds">
-        <item quantity="one">שנייה</item>
-        <item quantity="two">2 שניות</item>
-        <item quantity="other">%d שניות</item>
     </plurals>
     <string name="crew_location_needed">נדרשת הרשאת מיקום.</string>
     <string name="crew_location_permission_blocked">הגישה למיקום נדחתה.</string>

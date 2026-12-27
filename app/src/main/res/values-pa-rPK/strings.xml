@@ -117,22 +117,22 @@
     <string name="cd_crew_radar_summary">ٹولی ریڈار۔ %1$s</string>
     <string name="cd_crew_radar_member">%1$s، %2$s دور، %3$s ول</string>
     <string name="crew_share_title">لائیو لوکیشن شیئر کرو</string>
-    <string name="crew_share_off_hint">ہر %1$s بعد اپ ڈیٹ</string>
     <string name="crew_share_live">لائیو شیئر ہو رہی اے</string>
     <string name="cd_crew_share_duration">%1$s۔ شیئر کرن دا وقت بدلو</string>
     <string name="crew_share_locating">تہاڈی لوکیشن لبھ رہی اے…</string>
     <string name="crew_share_no_fix">لوکیشن نئیں ملی۔ کھلی تھاں تے کوشش کرو۔</string>
     <string name="crew_share_unavailable">لوکیشن دستیاب نئیں</string>
     <string name="crew_share_not_sent">لوکیشن نئیں بھیجی گئی</string>
-    <string name="crew_share_duration_1_h">1 گھنٹہ</string>
-    <string name="crew_share_duration_3_h">3 گھنٹے</string>
-    <string name="crew_share_duration_8_h">8 گھنٹے</string>
     <string name="crew_share_duration_until_stopped">روکن تک</string>
-    <plurals name="cd_crew_share_duration_hours">
+    <plurals name="crew_share_duration_hours">
         <item quantity="one">%d گھنٹہ</item>
         <item quantity="other">%d گھنٹے</item>
     </plurals>
-    <string name="crew_share_note">صرف گروپ لئی۔ روکن توں %1$s بعد غائب۔</string>
+    <plurals name="crew_share_for_hours">
+        <item quantity="one">%d گھنٹے لئی</item>
+        <item quantity="other">%d گھنٹیاں لئی</item>
+    </plurals>
+    <string name="crew_share_until">%1$s تک</string>
     <string name="crew_just_now">ہُنے ہُنے</string>
     <plurals name="crew_minutes_left">
         <item quantity="one">%d منٹ باقی</item>
@@ -141,14 +141,6 @@
     <plurals name="crew_hours_left">
         <item quantity="one">%d گھنٹہ باقی</item>
         <item quantity="other">%d گھنٹے باقی</item>
-    </plurals>
-    <plurals name="crew_duration_minutes">
-        <item quantity="one">%d منٹ</item>
-        <item quantity="other">%d منٹ</item>
-    </plurals>
-    <plurals name="crew_duration_seconds">
-        <item quantity="one">%d سیکنڈ</item>
-        <item quantity="other">%d سیکنڈ</item>
     </plurals>
     <string name="crew_location_needed">لوکیشن دی اجازت چاہیدی اے۔</string>
     <string name="crew_location_permission_blocked">لوکیشن دی اجازت نئیں دتی گئی۔</string>

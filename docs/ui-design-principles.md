@@ -232,7 +232,7 @@ same thing a second time, put it in the kit.
 | Short facts | `MonoLabel`, `PaperBadge`, `PaperDot` (8), `PaperRuleLabel`, `PaperSectionHeader` |
 | Advice, a problem | `PaperCallout`: sunken, with its action inside |
 | Nothing here, loading | `PaperEmptyState`: glyph, title, one line, one action. The spinner takes the glyph's box |
-| Menu | `PaperDropdownMenu` of `PaperMenuAction`: glyph and label, at most 300 wide, red for what destroys, a check for the chosen one. It keeps the keyboard open. Its shadow is at most 8, all that a popup has room for |
+| Menu | `PaperDropdownMenu` of `PaperMenuAction`: glyph and label, a short value at the end if it has one, at most 300 wide, red for what destroys, a check for the chosen one. It keeps the keyboard open. Its shadow is at most 8, all that a popup has room for |
 | Question | `PaperAlertDialog`: title, text, buttons, all from the start edge, no icon |
 | Card spread over lazy items | `PaperCardSlice` |
 | A person, or a chat's composer | `PeerAvatar` (40 in a 44 slot); `ChatInputSection` in every chat |

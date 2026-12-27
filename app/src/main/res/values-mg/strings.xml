@@ -117,22 +117,22 @@
     <string name="cd_crew_radar_summary">Radaran\'ny ekipa. %1$s</string>
     <string name="cd_crew_radar_member">%1$s, %2$s, %3$s</string>
     <string name="crew_share_title">Hizara toerana mivantana</string>
-    <string name="crew_share_off_hint">Havaozina isaky ny %1$s</string>
     <string name="crew_share_live">Mizara mivantana</string>
     <string name="cd_crew_share_duration">%1$s. Hanova ny faharetan\'ny fizarana</string>
     <string name="crew_share_locating">Mitady ny toerana misy anao…</string>
     <string name="crew_share_no_fix">Tsy hita ny toerana. Andramo eny ivelany.</string>
     <string name="crew_share_unavailable">Tsy fantatra ny toerana</string>
     <string name="crew_share_not_sent">Tsy lasa ny toerana</string>
-    <string name="crew_share_duration_1_h">1 h</string>
-    <string name="crew_share_duration_3_h">3 h</string>
-    <string name="crew_share_duration_8_h">8 h</string>
     <string name="crew_share_duration_until_stopped">Mandra-pijanona</string>
-    <plurals name="cd_crew_share_duration_hours">
+    <plurals name="crew_share_duration_hours">
         <item quantity="one">ora %d</item>
         <item quantity="other">ora %d</item>
     </plurals>
-    <string name="crew_share_note">Ho an\'ny vondrona ihany. Fafana %1$s aorian\'ny fijanonanao.</string>
+    <plurals name="crew_share_for_hours">
+        <item quantity="one">Mandritra ny ora %d</item>
+        <item quantity="other">Mandritra ny ora %d</item>
+    </plurals>
+    <string name="crew_share_until">hatramin\'ny %1$s</string>
     <string name="crew_just_now">vao teo</string>
     <plurals name="crew_minutes_left">
         <item quantity="one">%d min sisa</item>
@@ -141,14 +141,6 @@
     <plurals name="crew_hours_left">
         <item quantity="one">%d h sisa</item>
         <item quantity="other">%d h sisa</item>
-    </plurals>
-    <plurals name="crew_duration_minutes">
-        <item quantity="one">%d min</item>
-        <item quantity="other">%d min</item>
-    </plurals>
-    <plurals name="crew_duration_seconds">
-        <item quantity="one">segondra %d</item>
-        <item quantity="other">segondra %d</item>
     </plurals>
     <string name="crew_location_needed">Mila alalana momba ny toerana.</string>
     <string name="crew_location_permission_blocked">Nolavina ny alalana momba ny toerana.</string>

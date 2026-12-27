@@ -123,24 +123,26 @@
     <string name="cd_crew_radar_summary">Radar ekipy. %1$s</string>
     <string name="cd_crew_radar_member">%1$s, %2$s na %3$s</string>
     <string name="crew_share_title">Udostępniaj lokalizację na żywo</string>
-    <string name="crew_share_off_hint">Aktualizacja co %1$s</string>
     <string name="crew_share_live">Udostępniasz na żywo</string>
     <string name="cd_crew_share_duration">%1$s. Zmień czas udostępniania</string>
     <string name="crew_share_locating">Ustalamy twoją lokalizację…</string>
     <string name="crew_share_no_fix">Brak sygnału. Spróbuj na zewnątrz.</string>
     <string name="crew_share_unavailable">Lokalizacja niedostępna</string>
     <string name="crew_share_not_sent">Nie wysłano lokalizacji</string>
-    <string name="crew_share_duration_1_h">1 godz.</string>
-    <string name="crew_share_duration_3_h">3 godz.</string>
-    <string name="crew_share_duration_8_h">8 godz.</string>
     <string name="crew_share_duration_until_stopped">Do wyłączenia</string>
-    <plurals name="cd_crew_share_duration_hours">
+    <plurals name="crew_share_duration_hours">
         <item quantity="one">%d godzina</item>
         <item quantity="few">%d godziny</item>
         <item quantity="many">%d godzin</item>
         <item quantity="other">%d godziny</item>
     </plurals>
-    <string name="crew_share_note">Tylko dla grupy. Zniknie %1$s po zatrzymaniu.</string>
+    <plurals name="crew_share_for_hours">
+        <item quantity="one">Przez %d godzinę</item>
+        <item quantity="few">Przez %d godziny</item>
+        <item quantity="many">Przez %d godzin</item>
+        <item quantity="other">Przez %d godziny</item>
+    </plurals>
+    <string name="crew_share_until">do %1$s</string>
     <string name="crew_just_now">przed chwilą</string>
     <plurals name="crew_minutes_left">
         <item quantity="one">jeszcze %d min</item>
@@ -153,18 +155,6 @@
         <item quantity="few">jeszcze %d godz.</item>
         <item quantity="many">jeszcze %d godz.</item>
         <item quantity="other">jeszcze %d godz.</item>
-    </plurals>
-    <plurals name="crew_duration_minutes">
-        <item quantity="one">%d min</item>
-        <item quantity="few">%d min</item>
-        <item quantity="many">%d min</item>
-        <item quantity="other">%d min</item>
-    </plurals>
-    <plurals name="crew_duration_seconds">
-        <item quantity="one">%d sekundę</item>
-        <item quantity="few">%d sekundy</item>
-        <item quantity="many">%d sekund</item>
-        <item quantity="other">%d sekundy</item>
     </plurals>
     <string name="crew_location_needed">Potrzebny dostęp do lokalizacji.</string>
     <string name="crew_location_permission_blocked">Brak zgody na lokalizację.</string>

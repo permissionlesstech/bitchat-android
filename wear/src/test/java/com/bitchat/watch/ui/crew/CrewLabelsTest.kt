@@ -16,8 +16,8 @@ class CrewLabelsTest {
 
     @Test
     fun `time left is rounded so that a new share does not look shorter`() {
-        fun left(minutes: Long) = timeLeftLabel(CrewShare(CrewShareDuration.THREE_HOURS, now + minutes * 60_000), now)
-        assertEquals("3 h", left(179))
+        fun left(minutes: Long) = timeLeftLabel(CrewShare(CrewShareDuration.FOUR_HOURS, now + minutes * 60_000), now)
+        assertEquals("4 h", left(239))
         assertEquals("119 min", left(119))
         assertEquals("1 min", left(0))
         assertEquals(null, timeLeftLabel(CrewShare(CrewShareDuration.UNTIL_STOPPED, null), now))

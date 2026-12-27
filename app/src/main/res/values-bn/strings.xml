@@ -117,22 +117,22 @@
     <string name="cd_crew_radar_summary">দলের রাডার। %1$s</string>
     <string name="cd_crew_radar_member">%1$s, %3$s দিকে %2$s দূরে</string>
     <string name="crew_share_title">লাইভ লোকেশন শেয়ার করুন</string>
-    <string name="crew_share_off_hint">%1$s পর পর আপডেট হয়</string>
     <string name="crew_share_live">লাইভ শেয়ার হচ্ছে</string>
     <string name="cd_crew_share_duration">%1$s। কতক্ষণ শেয়ার করবেন তা বদলান</string>
     <string name="crew_share_locating">আপনার লোকেশন খোঁজা হচ্ছে…</string>
     <string name="crew_share_no_fix">লোকেশন মেলেনি। খোলা জায়গায় চেষ্টা করুন।</string>
     <string name="crew_share_unavailable">লোকেশন পাওয়া যাচ্ছে না</string>
     <string name="crew_share_not_sent">লোকেশন পাঠানো যায়নি</string>
-    <string name="crew_share_duration_1_h">১ ঘণ্টা</string>
-    <string name="crew_share_duration_3_h">৩ ঘণ্টা</string>
-    <string name="crew_share_duration_8_h">৮ ঘণ্টা</string>
     <string name="crew_share_duration_until_stopped">থামানো পর্যন্ত</string>
-    <plurals name="cd_crew_share_duration_hours">
+    <plurals name="crew_share_duration_hours">
         <item quantity="one">%d ঘণ্টা</item>
         <item quantity="other">%d ঘণ্টা</item>
     </plurals>
-    <string name="crew_share_note">শুধু গ্রুপ দেখতে পায়। বন্ধ করার %1$s পরে মুছে যায়।</string>
+    <plurals name="crew_share_for_hours">
+        <item quantity="one">%d ঘণ্টার জন্য</item>
+        <item quantity="other">%d ঘণ্টার জন্য</item>
+    </plurals>
+    <string name="crew_share_until">%1$s পর্যন্ত</string>
     <string name="crew_just_now">এইমাত্র</string>
     <plurals name="crew_minutes_left">
         <item quantity="one">%d মিনিট বাকি</item>
@@ -141,14 +141,6 @@
     <plurals name="crew_hours_left">
         <item quantity="one">%d ঘণ্টা বাকি</item>
         <item quantity="other">%d ঘণ্টা বাকি</item>
-    </plurals>
-    <plurals name="crew_duration_minutes">
-        <item quantity="one">%d মিনিট</item>
-        <item quantity="other">%d মিনিট</item>
-    </plurals>
-    <plurals name="crew_duration_seconds">
-        <item quantity="one">%d সেকেন্ড</item>
-        <item quantity="other">%d সেকেন্ড</item>
     </plurals>
     <string name="crew_location_needed">লোকেশনের অনুমতি দরকার।</string>
     <string name="crew_location_permission_blocked">লোকেশনের অনুমতি দেওয়া হয়নি।</string>

@@ -117,22 +117,22 @@
     <string name="cd_crew_radar_summary">Ekip radarı. %1$s</string>
     <string name="cd_crew_radar_member">%1$s, %3$s yönünde %2$s</string>
     <string name="crew_share_title">Canlı konum paylaş</string>
-    <string name="crew_share_off_hint">%1$s arayla güncellenir</string>
     <string name="crew_share_live">Canlı paylaşılıyor</string>
     <string name="cd_crew_share_duration">%1$s. Paylaşım süresini değiştir</string>
     <string name="crew_share_locating">Konumun bulunuyor…</string>
     <string name="crew_share_no_fix">Konum bulunamadı. Açık havada dene.</string>
     <string name="crew_share_unavailable">Konum kullanılamıyor</string>
     <string name="crew_share_not_sent">Konum gönderilemedi</string>
-    <string name="crew_share_duration_1_h">1 sa</string>
-    <string name="crew_share_duration_3_h">3 sa</string>
-    <string name="crew_share_duration_8_h">8 sa</string>
     <string name="crew_share_duration_until_stopped">Durdurana dek</string>
-    <plurals name="cd_crew_share_duration_hours">
+    <plurals name="crew_share_duration_hours">
         <item quantity="one">%d saat</item>
         <item quantity="other">%d saat</item>
     </plurals>
-    <string name="crew_share_note">Yalnızca grup görür. Durdurduktan %1$s sonra silinir.</string>
+    <plurals name="crew_share_for_hours">
+        <item quantity="one">%d saat boyunca</item>
+        <item quantity="other">%d saat boyunca</item>
+    </plurals>
+    <string name="crew_share_until">bitiş: %1$s</string>
     <string name="crew_just_now">az önce</string>
     <plurals name="crew_minutes_left">
         <item quantity="one">%d dk kaldı</item>
@@ -141,14 +141,6 @@
     <plurals name="crew_hours_left">
         <item quantity="one">%d sa kaldı</item>
         <item quantity="other">%d sa kaldı</item>
-    </plurals>
-    <plurals name="crew_duration_minutes">
-        <item quantity="one">%d dk</item>
-        <item quantity="other">%d dk</item>
-    </plurals>
-    <plurals name="crew_duration_seconds">
-        <item quantity="one">%d saniye</item>
-        <item quantity="other">%d saniye</item>
     </plurals>
     <string name="crew_location_needed">Konum izni gerekiyor.</string>
     <string name="crew_location_permission_blocked">Konum izni reddedildi.</string>

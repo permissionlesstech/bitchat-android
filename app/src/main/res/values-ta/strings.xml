@@ -117,22 +117,22 @@
     <string name="cd_crew_radar_summary">அணி ரேடார். %1$s</string>
     <string name="cd_crew_radar_member">%1$s, %3$s திசையில் %2$s தொலைவில்</string>
     <string name="crew_share_title">நேரலை இருப்பிடத்தைப் பகிர்</string>
-    <string name="crew_share_off_hint">புதுப்பிக்கும் இடைவெளி: %1$s</string>
     <string name="crew_share_live">நேரலையில் பகிரப்படுகிறது</string>
     <string name="cd_crew_share_duration">%1$s. எவ்வளவு நேரம் பகிர்வது என்பதை மாற்று</string>
     <string name="crew_share_locating">உங்கள் இருப்பிடத்தைக் கண்டறிகிறது…</string>
     <string name="crew_share_no_fix">இருப்பிடம் தெரியவில்லை. திறந்தவெளியில் முயலவும்.</string>
     <string name="crew_share_unavailable">இருப்பிடம் கிடைக்கவில்லை</string>
     <string name="crew_share_not_sent">இருப்பிடம் அனுப்பப்படவில்லை</string>
-    <string name="crew_share_duration_1_h">1 மணிநேரம்</string>
-    <string name="crew_share_duration_3_h">3 மணிநேரம்</string>
-    <string name="crew_share_duration_8_h">8 மணிநேரம்</string>
     <string name="crew_share_duration_until_stopped">நிறுத்தும் வரை</string>
-    <plurals name="cd_crew_share_duration_hours">
+    <plurals name="crew_share_duration_hours">
         <item quantity="one">%d மணிநேரம்</item>
         <item quantity="other">%d மணிநேரம்</item>
     </plurals>
-    <string name="crew_share_note">குழுவுக்கு மட்டுமே தெரியும். நீங்கள் நிறுத்தி %1$s கழித்து மறையும்.</string>
+    <plurals name="crew_share_for_hours">
+        <item quantity="one">%d மணிநேரத்திற்கு</item>
+        <item quantity="other">%d மணிநேரத்திற்கு</item>
+    </plurals>
+    <string name="crew_share_until">%1$s வரை</string>
     <string name="crew_just_now">இப்போதுதான்</string>
     <plurals name="crew_minutes_left">
         <item quantity="one">%d நிமிடம் மீதம்</item>
@@ -141,14 +141,6 @@
     <plurals name="crew_hours_left">
         <item quantity="one">%d மணிநேரம் மீதம்</item>
         <item quantity="other">%d மணிநேரம் மீதம்</item>
-    </plurals>
-    <plurals name="crew_duration_minutes">
-        <item quantity="one">%d நிமிடம்</item>
-        <item quantity="other">%d நிமிடங்கள்</item>
-    </plurals>
-    <plurals name="crew_duration_seconds">
-        <item quantity="one">%d வினாடி</item>
-        <item quantity="other">%d வினாடிகள்</item>
     </plurals>
     <string name="crew_location_needed">இருப்பிட அனுமதி தேவை.</string>
     <string name="crew_location_permission_blocked">இருப்பிட அனுமதி மறுக்கப்பட்டது.</string>

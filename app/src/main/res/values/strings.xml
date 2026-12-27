@@ -121,22 +121,22 @@
     <string name="cd_crew_radar_summary">Crew radar. %1$s</string>
     <string name="cd_crew_radar_member">%1$s, %2$s to the %3$s</string>
     <string name="crew_share_title">Share live location</string>
-    <string name="crew_share_off_hint">Updates every %1$s</string>
     <string name="crew_share_live">Sharing live</string>
     <string name="cd_crew_share_duration">%1$s. Change how long to share</string>
     <string name="crew_share_locating">Finding your location…</string>
     <string name="crew_share_no_fix">No fix. Try outdoors.</string>
     <string name="crew_share_unavailable">Location unavailable</string>
     <string name="crew_share_not_sent">Location not sent</string>
-    <string name="crew_share_duration_1_h">1 h</string>
-    <string name="crew_share_duration_3_h">3 h</string>
-    <string name="crew_share_duration_8_h">8 h</string>
     <string name="crew_share_duration_until_stopped">Until I stop</string>
-    <plurals name="cd_crew_share_duration_hours">
+    <plurals name="crew_share_duration_hours">
         <item quantity="one">%d hour</item>
         <item quantity="other">%d hours</item>
     </plurals>
-    <string name="crew_share_note">Group only. Gone %1$s after you stop.</string>
+    <plurals name="crew_share_for_hours">
+        <item quantity="one">For %d hour</item>
+        <item quantity="other">For %d hours</item>
+    </plurals>
+    <string name="crew_share_until">until %1$s</string>
     <string name="crew_just_now">just now</string>
     <plurals name="crew_minutes_left">
         <item quantity="one">%d min left</item>
@@ -145,14 +145,6 @@
     <plurals name="crew_hours_left">
         <item quantity="one">%d h left</item>
         <item quantity="other">%d h left</item>
-    </plurals>
-    <plurals name="crew_duration_minutes">
-        <item quantity="one">%d min</item>
-        <item quantity="other">%d min</item>
-    </plurals>
-    <plurals name="crew_duration_seconds">
-        <item quantity="one">%d second</item>
-        <item quantity="other">%d seconds</item>
     </plurals>
     <string name="crew_location_needed">Needs location permission.</string>
     <string name="crew_location_permission_blocked">Location denied.</string>

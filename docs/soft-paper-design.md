@@ -34,8 +34,12 @@ more than one screen there, not here.
   hairline in its accent (red or green); everything else is a plain `card`.
 - The beam and rings use `instrument` and the compass `action`, so in Paper the only colours on the
   dial are people: their own hue, `accentRed` when urgent, `accentOrange` for ourselves.
-- Share durations and the four check-ins (Safe, Moving, Meetup, Need help) are segmented tracks. In
-  large type the check-ins stand two by two, so no word breaks apart.
+- **Sharing is one line, as high on as off**, so the radar below never moves. How long it goes on
+  stands under the title with two small arrows (`For 4 hours`, then `4 h left`), and a tap on it opens
+  the durations in a menu, each with the time it would end. Picking one while sharing starts again from
+  now. Only what keeps sharing from working, such as a missing permission, adds a line.
+- The four check-ins (Safe, Moving, Meetup, Need help) are a segmented track. In large type they stand
+  two by two, so no word breaks apart.
 - **SOS** is one solid red button. It sends after a hold of 1.5 seconds, which fills it; a tap does
   nothing. The hold is real time: it ignores the system's animation speed, so a touch does not send
   with animations off. TalkBack asks for a confirmation instead of a hold.

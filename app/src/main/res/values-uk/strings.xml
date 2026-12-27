@@ -123,24 +123,26 @@
     <string name="cd_crew_radar_summary">Радар групи. %1$s</string>
     <string name="cd_crew_radar_member">%1$s, %2$s на %3$s</string>
     <string name="crew_share_title">Транслювати геопозицію</string>
-    <string name="crew_share_off_hint">Оновлюється раз на %1$s</string>
     <string name="crew_share_live">Трансляція триває</string>
     <string name="cd_crew_share_duration">%1$s. Змінити тривалість трансляції</string>
     <string name="crew_share_locating">Визначаємо геопозицію…</string>
     <string name="crew_share_no_fix">Немає сигналу. Спробуйте надворі.</string>
     <string name="crew_share_unavailable">Геопозиція недоступна</string>
     <string name="crew_share_not_sent">Геопозицію не надіслано</string>
-    <string name="crew_share_duration_1_h">1 год</string>
-    <string name="crew_share_duration_3_h">3 год</string>
-    <string name="crew_share_duration_8_h">8 год</string>
     <string name="crew_share_duration_until_stopped">Поки не вимкну</string>
-    <plurals name="cd_crew_share_duration_hours">
+    <plurals name="crew_share_duration_hours">
         <item quantity="one">%d година</item>
         <item quantity="few">%d години</item>
         <item quantity="many">%d годин</item>
         <item quantity="other">%d години</item>
     </plurals>
-    <string name="crew_share_note">Бачить лише група. Зникне через %1$s після зупинки.</string>
+    <plurals name="crew_share_for_hours">
+        <item quantity="one">На %d годину</item>
+        <item quantity="few">На %d години</item>
+        <item quantity="many">На %d годин</item>
+        <item quantity="other">На %d години</item>
+    </plurals>
+    <string name="crew_share_until">до %1$s</string>
     <string name="crew_just_now">щойно</string>
     <plurals name="crew_minutes_left">
         <item quantity="one">ще %d хв</item>
@@ -153,18 +155,6 @@
         <item quantity="few">ще %d год</item>
         <item quantity="many">ще %d год</item>
         <item quantity="other">ще %d год</item>
-    </plurals>
-    <plurals name="crew_duration_minutes">
-        <item quantity="one">%d хв</item>
-        <item quantity="few">%d хв</item>
-        <item quantity="many">%d хв</item>
-        <item quantity="other">%d хв</item>
-    </plurals>
-    <plurals name="crew_duration_seconds">
-        <item quantity="one">%d секунду</item>
-        <item quantity="few">%d секунди</item>
-        <item quantity="many">%d секунд</item>
-        <item quantity="other">%d секунди</item>
     </plurals>
     <string name="crew_location_needed">Потрібен доступ до геопозиції.</string>
     <string name="crew_location_permission_blocked">Доступ до геопозиції заборонено.</string>

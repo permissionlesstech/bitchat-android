@@ -494,29 +494,38 @@ private fun DurationRow(
     modifier: Modifier = Modifier
 ) {
     val palette = LocalPaperPalette.current
-    Row(
-        modifier = modifier.fillMaxWidth().clip(CircleShape).background(palette.segmentedTrack).padding(3.dp),
-        horizontalArrangement = Arrangement.spacedBy(2.dp)
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(27.dp))
+            .background(palette.segmentedTrack)
+            .padding(3.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp)
     ) {
-        CrewShareDuration.entries.forEach { duration ->
-            val isSelected = duration == current
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .heightIn(min = 48.dp)
-                    .clip(CircleShape)
-                    .background(if (isSelected) palette.action else palette.segmentedTrack)
-                    .selectable(isSelected, role = Role.RadioButton) { onChange(duration) }
-                    .semantics { contentDescription = "Share ${duration.spoken}" },
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = duration.label,
-                    style = ChatVisualTokens.SystemActionStyle,
-                    color = if (isSelected) palette.onAction else palette.inkMuted,
-                    maxLines = 1,
-                    modifier = Modifier.clearAndSetSemantics { }
-                )
+        // Five in one line would be too narrow to hit on a small watch.
+        CrewShareDuration.entries.chunked(3).forEach { durations ->
+            Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                durations.forEach { duration ->
+                    val isSelected = duration == current
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = 48.dp)
+                            .clip(CircleShape)
+                            .background(if (isSelected) palette.action else palette.segmentedTrack)
+                            .selectable(isSelected, role = Role.RadioButton) { onChange(duration) }
+                            .semantics { contentDescription = "Share ${duration.spoken}" },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = duration.label,
+                            style = ChatVisualTokens.SystemActionStyle,
+                            color = if (isSelected) palette.onAction else palette.inkMuted,
+                            maxLines = 1,
+                            modifier = Modifier.clearAndSetSemantics { }
+                        )
+                    }
+                }
             }
         }
     }

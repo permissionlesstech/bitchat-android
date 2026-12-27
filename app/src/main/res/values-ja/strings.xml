@@ -114,33 +114,26 @@
     <string name="cd_crew_radar_summary">仲間レーダー。%1$s</string>
     <string name="cd_crew_radar_member">%1$s、%3$sに %2$s</string>
     <string name="crew_share_title">現在地をライブ共有</string>
-    <string name="crew_share_off_hint">%1$sごとに更新</string>
     <string name="crew_share_live">ライブ共有中</string>
     <string name="cd_crew_share_duration">%1$s。共有時間を変更</string>
     <string name="crew_share_locating">現在地を確認しています…</string>
     <string name="crew_share_no_fix">測位できません。屋外でお試しください。</string>
     <string name="crew_share_unavailable">位置情報を取得できません</string>
     <string name="crew_share_not_sent">位置情報を送信できませんでした</string>
-    <string name="crew_share_duration_1_h">1 時間</string>
-    <string name="crew_share_duration_3_h">3 時間</string>
-    <string name="crew_share_duration_8_h">8 時間</string>
     <string name="crew_share_duration_until_stopped">停止するまで</string>
-    <plurals name="cd_crew_share_duration_hours">
+    <plurals name="crew_share_duration_hours">
         <item quantity="other">%d 時間</item>
     </plurals>
-    <string name="crew_share_note">グループ内のみ。停止後 %1$sで消えます。</string>
+    <plurals name="crew_share_for_hours">
+        <item quantity="other">%d 時間</item>
+    </plurals>
+    <string name="crew_share_until">%1$s まで</string>
     <string name="crew_just_now">たった今</string>
     <plurals name="crew_minutes_left">
         <item quantity="other">残り %d 分</item>
     </plurals>
     <plurals name="crew_hours_left">
         <item quantity="other">残り %d 時間</item>
-    </plurals>
-    <plurals name="crew_duration_minutes">
-        <item quantity="other">%d 分</item>
-    </plurals>
-    <plurals name="crew_duration_seconds">
-        <item quantity="other">%d 秒</item>
     </plurals>
     <string name="crew_location_needed">位置情報の権限が必要です。</string>
     <string name="crew_location_permission_blocked">位置情報が許可されていません。</string>
