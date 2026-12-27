@@ -1,6 +1,8 @@
 package com.bitchat.android.ui
 
 import com.bitchat.android.R
+import com.bitchat.android.chess.ChessSessionManager
+import com.bitchat.android.chess.ChessWireMessage
 import com.bitchat.android.favorites.FavoritesPersistenceService
 import com.bitchat.android.groups.GroupIds
 import com.bitchat.android.model.BitchatMessage
@@ -421,6 +423,14 @@ class PrivateChatManager(
             if (!isPeerBlocked(senderPeerID)) {
                 // Ensure chat exists
                 messageManager.initializePrivateChat(conversationID)
+
+                if (ChessWireMessage.isChessWireMessage(message.content)) {
+                    ChessSessionManager.shared.handleIncomingMessage(
+                        raw = message.content,
+                        peerKey = conversationID,
+                        senderName = message.sender
+                    )
+                }
 
                 // Mesh messages are already reflected through AppStateStore by the mesh service.
                 // Nostr messages originate here and must be added explicitly, even after their
