@@ -93,6 +93,128 @@ class GroupStoreTest {
     }
 
     @Test
+    fun `legacy departed entries stay protected on upgrade`() {
+        val legacyId = GroupIds.peerID(ByteArray(16) { 0x11 })
+        val group = BitchatGroup(
+            ByteArray(16) { 0x35 }, "Legacy", 1,
+            listOf(founder.member(), member.member()), founder.fingerprint
+        )
+        open().accept(group, GroupKey(ByteArray(32) { 0x01 }))
+        val legacyJson = String(vault.bytes!!)
+            .replace(""""departed":{}""", """"departed":{"$legacyId":5}""")
+        val upgraded = GroupStorageCoding.decodeGroups(legacyJson.toByteArray())
+        assertEquals(mapOf(legacyId to 5L), upgraded.departedEpochs)
+        assertTrue(upgraded.unsolicitedDepartedEpochs.isEmpty())
+        assertFalse(upgraded.records.getValue(group.peerID).wasProtectedAtJoin)
+        vault.bytes = legacyJson.toByteArray()
+        assertEquals(5L, open().departedEpoch(legacyId))
+    }
+
+    @Test
+    fun `rejoining frees a protected history slot at full 128 capacity across leave restart and removal`() {
+        val store = open()
+        val key = GroupKey(ByteArray(32) { 0x05 })
+        fun testGroup(index: Int, epoch: Long) = BitchatGroup(
+            ByteArray(16).also { it[0] = (index shr 8).toByte(); it[1] = index.toByte() },
+            "G$index", epoch, listOf(founder.member(), member.member()), founder.fingerprint
+        )
+
+        repeat(GroupStore.MAX_DEPARTED) { idx ->
+            val g = testGroup(idx, 1)
+            assertNotNull(store.accept(g, key))
+            assertTrue(store.remove(g.peerID, 1, isRemoteRemoval = false))
+        }
+        val first = testGroup(0, 1).peerID
+        val second = testGroup(1, 1).peerID
+        val extra = testGroup(GroupStore.MAX_DEPARTED, 1)
+
+        assertNotNull(store.accept(testGroup(0, 2), key))
+        assertTrue(store.record(first)!!.wasProtectedAtJoin)
+        var snapshot = GroupStorageCoding.decodeGroups(vault.bytes!!)
+        assertEquals(GroupStore.MAX_DEPARTED - 1, snapshot.departedEpochs.size)
+        assertFalse(first in snapshot.departedEpochs)
+
+        assertNotNull(store.accept(extra, key))
+        assertTrue(store.remove(extra.peerID, 1, isRemoteRemoval = false))
+        snapshot = GroupStorageCoding.decodeGroups(vault.bytes!!)
+        assertEquals(GroupStore.MAX_DEPARTED, snapshot.departedEpochs.size)
+        assertTrue(second in snapshot.departedEpochs)
+
+        val reloaded = open()
+        assertTrue(reloaded.record(first)!!.wasProtectedAtJoin)
+        assertTrue(reloaded.remove(first, 3, isRemoteRemoval = true))
+        snapshot = GroupStorageCoding.decodeGroups(vault.bytes!!)
+        assertEquals(GroupStore.MAX_DEPARTED, snapshot.departedEpochs.size)
+        assertEquals(3L, snapshot.departedEpochs[first])
+        assertFalse(first in snapshot.unsolicitedDepartedEpochs)
+        assertFalse(second in snapshot.departedEpochs)
+        assertEquals(1L, snapshot.departedEpochs[extra.peerID])
+    }
+
+    @Test
+    fun `departure classification and promotion persist across reload`() {
+        val store = open()
+        val key = GroupKey(ByteArray(32) { 0x06 })
+        val group = BitchatGroup(
+            ByteArray(16) { 0x77 }, "Unsol", 1,
+            listOf(founder.member(), member.member()), founder.fingerprint
+        )
+
+        assertNotNull(store.accept(group, key))
+        assertFalse(String(vault.bytes!!).contains("wasProtectedAtJoin"))
+        assertTrue(store.remove(group.peerID, 2, isRemoteRemoval = true))
+        assertNotNull(store.accept(group.copy(epoch = 3), key))
+        assertFalse(open().record(group.peerID)!!.wasProtectedAtJoin)
+        assertTrue(store.remove(group.peerID, 4, isRemoteRemoval = true))
+        var snapshot = GroupStorageCoding.decodeGroups(vault.bytes!!)
+        assertFalse(group.peerID in snapshot.departedEpochs)
+        assertEquals(4L, snapshot.unsolicitedDepartedEpochs[group.peerID])
+
+        // Explicit promotion with a lower throughEpoch preserves the higher unsolicited epoch.
+        assertTrue(store.remove(group.peerID, 2, isRemoteRemoval = false))
+        snapshot = GroupStorageCoding.decodeGroups(vault.bytes!!)
+        assertEquals(4L, snapshot.departedEpochs[group.peerID])
+        assertFalse(group.peerID in snapshot.unsolicitedDepartedEpochs)
+
+        assertNotNull(store.accept(group.copy(epoch = 5), key))
+        assertTrue(String(vault.bytes!!).contains("\"wasProtectedAtJoin\":true"))
+        assertTrue(open().record(group.peerID)!!.wasProtectedAtJoin)
+        assertTrue(GroupStorageCoding.decodeGroups(vault.bytes!!).departedEpochs.isEmpty())
+    }
+
+    @Test
+    fun `failed vault writes preserve previous records and departure histories`() {
+        val store = open()
+        val key = GroupKey(ByteArray(32) { 0x07 })
+        fun g(b: Int, name: String, epoch: Long) = BitchatGroup(
+            ByteArray(16) { b.toByte() }, name, epoch,
+            listOf(founder.member(), member.member()), founder.fingerprint
+        )
+        val active = g(0x81, "Active", 1)
+        val protectedGroup = g(0x82, "Protected", 2)
+        val unsolicitedGroup = g(0x83, "Unsolicited", 2)
+        assertNotNull(store.accept(active, key))
+        assertNotNull(store.accept(protectedGroup, key))
+        assertTrue(store.remove(protectedGroup.peerID, 2, isRemoteRemoval = false))
+        assertNotNull(store.accept(unsolicitedGroup, key))
+        assertTrue(store.remove(unsolicitedGroup.peerID, 2, isRemoteRemoval = true))
+        val before = GroupStorageCoding.decodeGroups(vault.bytes!!)
+
+        vault.failsWrites = true
+        assertNull(store.accept(protectedGroup.copy(epoch = 3), key))
+        assertFalse(store.remove(active.peerID, 1, isRemoteRemoval = false))
+        assertFalse(store.remove(active.peerID, 2, isRemoteRemoval = true))
+        assertFalse(store.remove(unsolicitedGroup.peerID, 3, isRemoteRemoval = false))
+
+        assertEquals(active, store.group(active.peerID))
+        assertEquals(2L, store.departedEpoch(protectedGroup.peerID))
+        assertEquals(2L, store.departedEpoch(unsolicitedGroup.peerID))
+        assertEquals(before, GroupStorageCoding.decodeGroups(vault.bytes!!))
+        vault.failsWrites = false
+        assertEquals(active, open().group(active.peerID))
+    }
+
+    @Test
     fun `an unavailable key store is retried instead of overwritten`() {
         val id = open().create("Trip", founder.member())!!.group.peerID
         vault.isAvailable = false

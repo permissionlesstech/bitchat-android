@@ -373,6 +373,195 @@ class GroupCoordinatorTest {
     }
 
     @Test
+    fun `unsolicited invite-then-remove churn cannot evict protected departed groups`() {
+        val victim = TestPhone(network, TestPerson(10))
+        val friend = TestPhone(network, TestPerson(11))
+        val leftFounder = TestPhone(network, TestPerson(12))
+        val rejoinFounder = TestPhone(network, TestPerson(13))
+        val churner = TestPhone(network, TestPerson(14))
+
+        // Engaged group removed remotely stays protected.
+        val engaged = churnGroup(friend, victim, 0x01, tag = 0x10)
+        val engagedKey = GroupKey(ByteArray(32) { 0x11 })
+        receive(victim, engaged, friend, PendingState.INVITE, engagedKey)
+        assertTrue(victim.coordinator.send("hi", engaged.peerID))
+        val engagedRemoved = engaged.copy(epoch = 2, members = listOf(friend.person.member()))
+        receive(victim, engagedRemoved, friend, PendingState.KEY_UPDATE, engagedKey)
+        assertNull(victim.store.group(engaged.peerID))
+
+        // Explicitly left unsolicited group stays protected.
+        val leftUnsol = churnGroup(leftFounder, victim, 0x02, tag = 0x10)
+        receive(victim, leftUnsol, leftFounder, PendingState.INVITE)
+        assertTrue(victim.coordinator.leave(leftUnsol.peerID).success)
+
+        // Previously protected group rejoined and remotely removed before writing stays protected.
+        val rejoined = churnGroup(rejoinFounder, victim, 0x03, tag = 0x10)
+        receive(victim, rejoined, rejoinFounder, PendingState.INVITE)
+        assertTrue(victim.coordinator.leave(rejoined.peerID).success)
+        val rejoinEpoch2 = rejoined.copy(epoch = 2)
+        receive(victim, rejoinEpoch2, rejoinFounder, PendingState.INVITE)
+        assertNotNull(victim.store.group(rejoined.peerID))
+        val rejoinRemoved = rejoined.copy(epoch = 3, members = listOf(rejoinFounder.person.member()))
+        receive(victim, rejoinRemoved, rejoinFounder, PendingState.KEY_UPDATE)
+        assertNull(victim.store.group(rejoined.peerID))
+
+        // 129 invite-then-remove cycles from one founder succeed each time and churn only the
+        // evictable unsolicited history.
+        val cycles = GroupStore.MAX_DEPARTED + 1
+        repeat(cycles) { idx ->
+            val churn = churnGroup(churner, victim, idx)
+            receive(victim, churn, churner, PendingState.INVITE)
+            assertNotNull(victim.store.group(churn.peerID))
+            receive(
+                victim,
+                churn.copy(epoch = 2, members = listOf(churner.person.member())),
+                churner,
+                PendingState.KEY_UPDATE
+            )
+            assertNull(victim.store.group(churn.peerID))
+            assertEquals(2L, victim.store.departedEpoch(churn.peerID))
+        }
+
+        victim.restart()
+        val snapshot = GroupStorageCoding.decodeGroups(victim.groupVault.bytes!!)
+        assertEquals(2L, snapshot.departedEpochs[engaged.peerID])
+        assertEquals(1L, snapshot.departedEpochs[leftUnsol.peerID])
+        assertEquals(3L, snapshot.departedEpochs[rejoined.peerID])
+        assertEquals(2L, victim.store.departedEpoch(engaged.peerID))
+        assertEquals(1L, victim.store.departedEpoch(leftUnsol.peerID))
+        assertEquals(3L, victim.store.departedEpoch(rejoined.peerID))
+        assertEquals(GroupStore.MAX_DEPARTED, snapshot.unsolicitedDepartedEpochs.size)
+        val oldestChurn = churnGroup(churner, victim, 0)
+        val newestChurn = churnGroup(churner, victim, cycles - 1)
+        assertFalse(oldestChurn.peerID in snapshot.unsolicitedDepartedEpochs)
+        assertEquals(2L, snapshot.unsolicitedDepartedEpochs[newestChurn.peerID])
+
+        // Stale states are rejected against both protected and retained unsolicited histories.
+        receive(victim, engaged, friend, PendingState.INVITE, engagedKey)
+        receive(victim, engaged, friend, PendingState.KEY_UPDATE, engagedKey)
+        receive(victim, leftUnsol, leftFounder, PendingState.INVITE)
+        receive(victim, rejoinEpoch2, rejoinFounder, PendingState.INVITE)
+        receive(victim, newestChurn.copy(epoch = 2), churner, PendingState.INVITE)
+        receive(victim, newestChurn.copy(epoch = 2), churner, PendingState.KEY_UPDATE)
+        assertTrue(victim.store.groups.value.isEmpty())
+    }
+
+    @Test
+    fun `previously protected rejoin stays protected after restart and remote removal`() {
+        val victim = TestPhone(network, TestPerson(20))
+        val founder = TestPhone(network, TestPerson(21))
+        val group = churnGroup(founder, victim, 0x10, tag = 0x20)
+
+        receive(victim, group, founder, PendingState.INVITE)
+        assertTrue(victim.coordinator.leave(group.peerID).success)
+        receive(victim, group.copy(epoch = 2), founder, PendingState.INVITE)
+        victim.restart()
+        assertTrue(victim.store.record(group.peerID)!!.wasProtectedAtJoin)
+        receive(victim, group.copy(epoch = 3, members = listOf(founder.person.member())), founder)
+
+        val snapshot = GroupStorageCoding.decodeGroups(victim.groupVault.bytes!!)
+        assertEquals(3L, snapshot.departedEpochs[group.peerID])
+        assertFalse(group.peerID in snapshot.unsolicitedDepartedEpochs)
+        receive(victim, group.copy(epoch = 3), founder, PendingState.INVITE)
+        receive(victim, group.copy(epoch = 3), founder, PendingState.KEY_UPDATE)
+        assertTrue(victim.store.groups.value.isEmpty())
+    }
+
+    @Test
+    fun `repeated remote removal of an unengaged unsolicited group stays evictable`() {
+        val victim = TestPhone(network, TestPerson(30))
+        val churner = TestPhone(network, TestPerson(31))
+        val target = churnGroup(churner, victim, 0x01, tag = 0x30)
+
+        receive(victim, target, churner, PendingState.INVITE)
+        receive(victim, target.copy(epoch = 2, members = listOf(churner.person.member())), churner)
+        receive(victim, target.copy(epoch = 3), churner, PendingState.INVITE)
+        receive(victim, target.copy(epoch = 4, members = listOf(churner.person.member())), churner)
+        val snapshot = GroupStorageCoding.decodeGroups(victim.groupVault.bytes!!)
+        assertFalse(target.peerID in snapshot.departedEpochs)
+        assertEquals(4L, snapshot.unsolicitedDepartedEpochs[target.peerID])
+        receive(victim, target.copy(epoch = 4), churner, PendingState.INVITE)
+        receive(victim, target.copy(epoch = 4), churner, PendingState.KEY_UPDATE)
+        assertTrue(victim.store.groups.value.isEmpty())
+    }
+
+    @Test
+    fun `leaving a rejoined unsolicited group records a protected departure`() {
+        val victim = TestPhone(network, TestPerson(40))
+        val churner = TestPhone(network, TestPerson(41))
+        val target = churnGroup(churner, victim, 0x01, tag = 0x40)
+
+        receive(victim, target, churner, PendingState.INVITE)
+        receive(victim, target.copy(epoch = 2, members = listOf(churner.person.member())), churner)
+        receive(victim, target.copy(epoch = 3), churner, PendingState.INVITE)
+        assertTrue(victim.coordinator.leave(target.peerID).success)
+
+        val snapshot = GroupStorageCoding.decodeGroups(victim.groupVault.bytes!!)
+        assertEquals(3L, snapshot.departedEpochs[target.peerID])
+        assertFalse(target.peerID in snapshot.unsolicitedDepartedEpochs)
+        receive(victim, target.copy(epoch = 3), churner, PendingState.INVITE)
+        receive(victim, target.copy(epoch = 3), churner, PendingState.KEY_UPDATE)
+        assertTrue(victim.store.groups.value.isEmpty())
+    }
+
+    @Test
+    fun `stale Nostr messages for departed groups do not displace waiting messages`() {
+        val victim = TestPhone(network, TestPerson(50))
+        val protectedFounder = TestPhone(network, TestPerson(51))
+        val unsolFounder = TestPhone(network, TestPerson(52))
+        val upcomingFounder = TestPhone(network, TestPerson(53))
+        val key = GroupKey(ByteArray(32) { 0x22 })
+
+        val protectedGroup = churnGroup(protectedFounder, victim, 0x01, tag = 0x60).copy(epoch = 2)
+        receive(victim, protectedGroup, protectedFounder, PendingState.INVITE, key)
+        assertTrue(victim.coordinator.leave(protectedGroup.peerID).success)
+
+        val unsolGroup = churnGroup(unsolFounder, victim, 0x02, tag = 0x60).copy(epoch = 2)
+        receive(victim, unsolGroup.copy(epoch = 1), unsolFounder, PendingState.INVITE, key)
+        receive(
+            victim,
+            unsolGroup.copy(members = listOf(unsolFounder.person.member())),
+            unsolFounder,
+            PendingState.KEY_UPDATE,
+            key
+        )
+
+        val upcoming = churnGroup(upcomingFounder, victim, 0x03, tag = 0x60)
+        victim.coordinator.onMessage(
+            message(upcoming, key, upcomingFounder.person, "valid-early"), viaNostr = true
+        )
+        repeat(GroupInbox.MAX_WAITING) { idx ->
+            victim.coordinator.onMessage(
+                message(protectedGroup, key, protectedFounder.person, "prot-stale-$idx"),
+                viaNostr = true
+            )
+            victim.coordinator.onMessage(
+                message(unsolGroup, key, unsolFounder.person, "unsol-stale-$idx"),
+                viaNostr = true
+            )
+        }
+        receive(victim, upcoming, upcomingFounder, PendingState.INVITE, key)
+        assertEquals(listOf("valid-early"), victim.texts(upcoming.peerID))
+    }
+
+    private fun churnGroup(
+        founder: TestPhone,
+        victim: TestPhone,
+        index: Int,
+        tag: Byte = 0x50
+    ) = BitchatGroup(
+        ByteArray(16).also {
+            it[0] = tag
+            it[1] = (index shr 8).toByte()
+            it[2] = index.toByte()
+        },
+        "Group $tag-$index",
+        1,
+        listOf(founder.person.member(), victim.person.member()),
+        founder.fingerprint
+    )
+
+    @Test
     fun `blocked people cannot add us or write to us`() {
         val group = trip(bob, carol)
         network.link(bob, carol)

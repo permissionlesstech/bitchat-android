@@ -365,6 +365,14 @@ Nothing about a group is written in clear, and backups do not include it. If the
 store is unavailable, nothing is overwritten and opening is retried. Messages that
 were received are stored with the other private conversations.
 
+Departed groups are tracked in two independent 128-entry maps inside the sealed `groups`
+file. Explicit leaves go into the protected map. Remote removals also go there if the
+group is not marked unsolicited or its active record carries protection from a previous
+departure. Other remote removals go into the separate map and cannot evict protected
+entries. Each map drops its oldest entry when it exceeds 128 entries. When we rejoin
+a group, its active record inherits any protection from the stored departure and the
+group is removed from both maps.
+
 A panic wipe destroys the Keystore key and both files, also if they could never be
 opened, and discards all queued work. Android has no Stealth mode yet.
 
