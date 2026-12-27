@@ -189,13 +189,11 @@ internal data class CrewRadarState(
     val hasCompass: Boolean,
     /** Whether the radar turns with the phone rather than keeping north up. */
     val followsPhone: Boolean,
-    /** Whether the user shows their own position on the radar without sharing it. */
-    val showsPosition: Boolean = false,
-    /** What keeps [showsPosition] from working. */
+    /** What keeps us off the radar while someone else is on it and we do not share. */
     val positionBlocker: CrewLocationBlocker = CrewLocationBlocker.NONE,
     /**
-     * Our position read on this device only, while [showsPosition]. Never sent; centers the
-     * radar on us while we do not share.
+     * Our position read on this device only, while someone else is on the radar. Never sent; centers
+     * the radar on us while we do not share.
      */
     val localPosition: CrewLocationBeacon? = null,
     /** Whether this crew may find us through the phones of others. */
@@ -217,7 +215,6 @@ internal class CrewRadarActions(
     val onSharingChange: (Boolean) -> Unit,
     /** While sharing, picking a duration starts it again from now. */
     val onDurationChange: (CrewShareDuration) -> Unit,
-    val onShowsPositionChange: (Boolean) -> Unit,
     val onResolveShareBlocker: () -> Unit,
     val onResolvePositionBlocker: () -> Unit,
     /** Urgent statuses are confirmed by the caller before they are sent. */
@@ -232,8 +229,8 @@ internal class CrewRadarActions(
 /**
  * Crew Mode for a private group: anyone who asked for help first, our own live location, a radar
  * of the members' live locations that turns with the phone, the crew and check-ins. Works
- * offline; distances are measured from our own last pin, so the screen never reads the location
- * by itself.
+ * offline. While someone else is on the radar, live or last seen, our own position is read on this
+ * device to centre the radar on us, if the location may be used. It is only sent while we share.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -261,7 +258,6 @@ internal fun CrewRadarSheet(
     val shareHealth by crew.shareHealth.collectAsStateWithLifecycle()
     val lastCheckIn by crew.lastCheckIn.collectAsStateWithLifecycle()
     val ownPosition by crew.ownPosition.collectAsStateWithLifecycle()
-    val showsPosition by crew.showsPosition.collectAsStateWithLifecycle()
     val isFindable by crew.isFindable.collectAsStateWithLifecycle()
     val helpsFind by crew.helpsFind.collectAsStateWithLifecycle()
     val nowMs = rememberClock()
@@ -302,8 +298,9 @@ internal fun CrewRadarSheet(
         duration = share?.duration ?: pickedDuration,
         lastCheckIn = lastCheckIn?.takeIf { it.isLiveAt(nowMs) },
         blocker = access.blocker.takeIf { share != null || wantsSharing } ?: CrewLocationBlocker.NONE,
-        showsPosition = showsPosition,
-        positionBlocker = access.blocker.takeIf { showsPosition } ?: CrewLocationBlocker.NONE,
+        positionBlocker = access.blocker.takeIf {
+            share == null && pins.any { it.fingerprint != myFingerprint && it.place != null }
+        } ?: CrewLocationBlocker.NONE,
         hasCompass = hasCompass,
         followsPhone = followsPhone,
         localPosition = ownPosition,
@@ -330,14 +327,9 @@ internal fun CrewRadarSheet(
             pickedDuration = duration
             if (share != null) crew.startSharing(duration)
         },
-        onShowsPositionChange = { shows ->
-            // Location allowed for this must not start a share that was left waiting for it.
-            wantsSharing = false
-            crew.setShowsPosition(shows)
-            if (shows && access.blocker != CrewLocationBlocker.NONE) access.request()
-        },
         onResolveShareBlocker = access.request,
         onResolvePositionBlocker = {
+            // Location allowed for this must not start a share that was left waiting for it.
             wantsSharing = false
             access.request()
         },
@@ -508,9 +500,6 @@ internal fun LazyListScope.crewRadarItems(
                     reference,
                     state.nowMs,
                     heading,
-                    onShowPosition = { actions.onShowsPositionChange(true) }.takeUnless {
-                        state.isSharing || state.showsPosition
-                    },
                     blocker = if (state.isSharing) state.blocker else state.positionBlocker,
                     onResolveBlocker =
                         if (state.isSharing) actions.onResolveShareBlocker else actions.onResolvePositionBlocker
@@ -525,12 +514,7 @@ internal fun LazyListScope.crewRadarItems(
     item(key = "radar") {
         PaperCard(modifier = Modifier.padding(top = CrewItemGap).fillMaxWidth()) {
             RadarSection(state, center, others, actions, heading)
-            // Sharing shows us as well, and without anyone else there is nothing to measure to.
-            PaperReveal(
-                state.takeIf { !it.isSharing && (it.showsPosition || others.any { pin -> pin.place != null }) }
-            ) { shown ->
-                PositionControl(shown, actions)
-            }
+            RevealedBlocker(state.positionBlocker, actions.onResolvePositionBlocker)
         }
     }
     item(key = "crew") {
@@ -800,8 +784,6 @@ private fun AlertCard(
     reference: CrewLocationBeacon?,
     nowMs: Long,
     heading: () -> Float,
-    /** Null once we show or share our position, and only wait for it or for [blocker]. */
-    onShowPosition: (() -> Unit)?,
     blocker: CrewLocationBlocker,
     onResolveBlocker: () -> Unit
 ) {
@@ -891,8 +873,7 @@ private fun AlertCard(
         val missing = when {
             vector != null || location == null -> null
             blocker != CrewLocationBlocker.NONE -> AlertMissing.Access(blocker)
-            onShowPosition == null -> AlertMissing.Fix
-            else -> AlertMissing.Position(onShowPosition)
+            else -> AlertMissing.Fix
         }
         PaperReveal(missing) { needed ->
             PaperSwap(needed, modifier = Modifier.fillMaxWidth(), contentKey = { it::class }) { shown ->
@@ -908,13 +889,6 @@ private fun AlertCard(
                                 end = PaperSpacing.Card,
                                 bottom = 14.dp
                             )
-                        )
-                        is AlertMissing.Position -> PaperButton(
-                            text = stringResource(R.string.crew_alert_show_position),
-                            onClick = shown.onShow,
-                            style = PaperButtonStyle.Tonal,
-                            compact = true,
-                            modifier = Modifier.padding(start = PaperSpacing.Card, bottom = 10.dp)
                         )
                     }
                 }
@@ -932,7 +906,6 @@ private data class AlertWay(val vector: CrewRelativeVector, val distance: String
 private sealed interface AlertMissing {
     class Access(val blocker: CrewLocationBlocker) : AlertMissing
     data object Fix : AlertMissing
-    class Position(val onShow: () -> Unit) : AlertMissing
 }
 
 // Radar
@@ -1127,29 +1100,6 @@ private fun radarMember(pin: CrewMemberPin, vector: CrewRelativeVector?): RadarM
         isCenter = vector == null,
         isPast = pin.isPlaceLastSeen
     )
-}
-
-/** Puts us on the radar without telling anyone. */
-@Composable
-private fun PositionControl(state: CrewRadarState, actions: CrewRadarActions) {
-    Column {
-        PaperDivider()
-        SwitchRow(
-            title = stringResource(R.string.crew_show_position),
-            subtitle = stringResource(
-                if (state.showsPosition && state.positionBlocker == CrewLocationBlocker.NONE &&
-                    state.localPosition == null
-                ) {
-                    R.string.crew_share_locating
-                } else {
-                    R.string.crew_show_position_note
-                }
-            ),
-            isOn = state.showsPosition,
-            onChange = actions.onShowsPositionChange
-        )
-        RevealedBlocker(state.positionBlocker, actions.onResolvePositionBlocker)
-    }
 }
 
 @Composable

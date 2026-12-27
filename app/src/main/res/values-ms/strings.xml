@@ -95,9 +95,6 @@
     </plurals>
     <string name="crew_alert_sos">%1$s menghantar SOS</string>
     <string name="crew_alert_need_help">%1$s memerlukan bantuan</string>
-    <string name="crew_alert_show_position">Tunjukkan kedudukan saya untuk melihat arahnya</string>
-    <string name="crew_show_position">Tunjukkan kedudukan saya</string>
-    <string name="crew_show_position_note">Pada telefon ini sahaja. Tidak dikongsi.</string>
     <string name="crew_offer_share_title">Kongsi lokasi anda?</string>
     <string name="crew_offer_share_text">Supaya #%1$s boleh mencari anda. Anda boleh berhenti pada bila-bila masa.</string>
     <string name="crew_offer_share_confirm">Kongsi</string>
@@ -203,7 +200,6 @@
     <string name="cd_messages_unread">Mesej, ada yang belum dibaca</string>
     <string name="profile_title">Profil</string>
     <string name="person_mute">Senyapkan</string>
-    <string name="person_muted">Disenyapkan</string>
     <string name="person_message">Mesej</string>
     <string name="person_groups_in_common">Kumpulan yang sama</string>
     <string name="shared_media_title">Dikongsi</string>

@@ -349,6 +349,12 @@ class CrewRadarStore(
         fun byRecency(group: CrewGroupPins?): List<CrewMemberPin> =
             group.orEmpty().values.sortedByDescending { it.updatedAtMs }
 
+        /** Whether the radar shows anyone but us, live or where they were last seen. */
+        fun isSomeoneElseLocated(group: CrewGroupPins?, myFingerprint: String?): Boolean =
+            group.orEmpty().values.any {
+                it.place != null && !it.fingerprint.equals(myFingerprint, ignoreCase = true)
+            }
+
         /** Everyone of [pins] but us who asked for help and still does, the latest first. */
         fun urgent(pins: Collection<CrewMemberPin>, myFingerprint: String): List<CrewMemberPin> =
             pins.filter {

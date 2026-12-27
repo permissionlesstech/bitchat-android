@@ -61,14 +61,12 @@ class CrewRadarViewModel(
 
     /**
      * Our own position while the radar is shown, read on this device only and never sent: while
-     * we share with some group, or while [showsPosition]. Reading stops as soon as the radar is
-     * no longer shown.
+     * someone else in this group shares theirs or was last seen, or we share with some group.
+     * Reading stops as soon as the radar is no longer shown.
      */
-    val ownPosition: StateFlow<CrewLocationBeacon?> = runtime.crewOwnPosition()
+    val ownPosition: StateFlow<CrewLocationBeacon?> = runtime.crewOwnPositionAmongOthers(conversationID)
         .map { it?.toBeacon(batteryPercent = null) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(), null)
-
-    val showsPosition: StateFlow<Boolean> = runtime.crewShowsPosition
 
     /** Whether this crew may find us, also without a connection or location of our own. */
     val isFindable: StateFlow<Boolean> = runtime.crewFindable
@@ -87,8 +85,6 @@ class CrewRadarViewModel(
     fun startSharing(duration: CrewShareDuration) = runtime.startCrewSharing(conversationID, duration)
 
     fun stopSharing() = runtime.stopCrewSharing(conversationID)
-
-    fun setShowsPosition(on: Boolean) = runtime.setCrewShowsPosition(on)
 
     fun setFindable(on: Boolean) = runtime.setCrewFindable(conversationID, on)
 

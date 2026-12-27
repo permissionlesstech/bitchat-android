@@ -70,9 +70,11 @@ import com.bitchat.android.R
 import com.bitchat.android.core.ui.component.button.BackButton
 import com.bitchat.android.core.ui.component.button.QuickTapSlop
 import com.bitchat.android.core.ui.component.button.QuickTaps
+import com.bitchat.android.core.ui.component.paper.PaperDot
 import com.bitchat.android.core.ui.component.paper.PaperElevation
 import com.bitchat.android.core.ui.component.paper.IslandTarget
 import com.bitchat.android.core.ui.component.paper.PaperIsland
+import com.bitchat.android.core.ui.component.paper.PaperIslandAction
 import com.bitchat.android.core.ui.component.paper.PaperReveal
 import com.bitchat.android.core.ui.component.paper.PaperRevealStyle
 import com.bitchat.android.core.ui.component.paper.PaperSwap
@@ -624,6 +626,58 @@ internal fun HeaderIsland(
     PaperIsland {
         PeopleAction(people = people, onClick = onPeopleClick)
         MessagesAction(mark = mark, onClick = onMessagesClick)
+    }
+}
+
+/** The walkie-talkie and the crew radar of a group, side by side on one surface. */
+@Composable
+internal fun GroupHeaderIsland(
+    /** Someone in the group asks for help. */
+    isAlerting: Boolean,
+    onWalkieTalkieClick: () -> Unit,
+    onCrewRadarClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    PaperIsland(modifier) {
+        PaperIslandAction(
+            icon = PaperIcons.Radio,
+            contentDescription = stringResource(R.string.cd_open_walkie),
+            onClick = onWalkieTalkieClick
+        )
+        CrewRadarAction(isAlerting = isAlerting, onClick = onCrewRadarClick)
+    }
+}
+
+/** Red with a dot while someone asks for help. */
+@Composable
+private fun CrewRadarAction(isAlerting: Boolean, onClick: () -> Unit) {
+    val palette = LocalPaperPalette.current
+    val description = stringResource(R.string.cd_crew_radar)
+    val tint by animatePaperColorAsState(
+        if (isAlerting) palette.accentRed else palette.ink,
+        tween(BitchatMotion.STANDARD_MS),
+        "crewRadarTint"
+    )
+    Box(
+        modifier = Modifier
+            .size(IslandTarget)
+            .pressScaleClickable(onClick = onClick, role = Role.Button)
+            .semantics { contentDescription = description },
+        contentAlignment = Alignment.Center
+    ) {
+        Box {
+            Icon(
+                imageVector = PaperIcons.Radar,
+                contentDescription = null,
+                modifier = Modifier.size(HeaderIconSize),
+                tint = tint
+            )
+            PaperReveal(
+                visible = isAlerting,
+                modifier = Modifier.align(Alignment.TopEnd).offset(x = 3.dp, y = (-3).dp),
+                style = PaperRevealStyle.Overlay
+            ) { PaperDot(color = palette.accentRed, size = 7.dp) }
+        }
     }
 }
 

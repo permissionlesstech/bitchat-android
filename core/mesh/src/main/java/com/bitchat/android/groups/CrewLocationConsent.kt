@@ -1,5 +1,6 @@
 package com.bitchat.android.groups
 
+import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -11,8 +12,9 @@ import kotlinx.coroutines.flow.flow
  * - while we share our live location with some group, Crew Mode's own consent; or
  * - for a moment, to say in a beacon where we are, or where we were when we heard one, after the
  *   user turned that on; see [readOnce]; or
- * - while a crew radar is shown and the user chose to show their position on it, to centre the
- *   radar on us. What is read for this is never sent.
+ * - while a crew radar is shown that wants our position, to centre it on us: on the phone while
+ *   someone else in the group is on it, on the watch while the user chose to show it. What is
+ *   read for this is never sent.
  *
  * Neither depends on the app's location channels.
  *
@@ -23,19 +25,18 @@ class CrewLocationConsent(
     /** The locator, if it was created. */
     private val locator: () -> CrewPinLocator?,
     private val isSharing: () -> Boolean,
-    /** Whether the user shows their own position on the radar; see [CrewPositionSetting]. */
-    private val showsPosition: () -> Boolean,
     private val isSuspended: () -> Boolean,
     /** Whether runtime permission and device location are both currently enabled. */
     private val canUseDeviceLocation: () -> Boolean = { true }
 ) {
-    private val viewers = AtomicInteger(0)
+    /** For each radar shown, whether it wants our position right now. */
+    private val viewers = CopyOnWriteArrayList<() -> Boolean>()
     private val readers = AtomicInteger(0)
 
     val allowsReading: Boolean
         get() = !isSuspended() &&
             canUseDeviceLocation() &&
-            (isSharing() || readers.get() > 0 || (viewers.get() > 0 && showsPosition()))
+            (isSharing() || readers.get() > 0 || viewers.any { it() })
 
     /** Allows or revokes reading to match the consent; revoking forgets what was read. */
     fun sync() {
@@ -57,11 +58,11 @@ class CrewLocationConsent(
     /**
      * Our own position for the radar while collected: the latest fix at most [MAX_FIX_AGE_MS]
      * old, or null. Reads only while [allowsReading], and stops when the last collector is
-     * gone, unless some group shares.
+     * gone, unless some group shares. [isWanted] says whether this radar shows us.
      */
-    fun ownPosition(create: () -> CrewPinLocator): Flow<CrewFix?> = flow {
+    fun ownPosition(isWanted: () -> Boolean, create: () -> CrewPinLocator): Flow<CrewFix?> = flow {
         val current = create()
-        viewers.incrementAndGet()
+        viewers += isWanted
         try {
             while (true) {
                 sync()
@@ -70,7 +71,7 @@ class CrewLocationConsent(
                 delay(POLL_MS)
             }
         } finally {
-            viewers.decrementAndGet()
+            viewers -= isWanted
             sync()
         }
     }.distinctUntilChanged()

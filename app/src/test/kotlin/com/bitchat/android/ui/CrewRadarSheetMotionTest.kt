@@ -106,7 +106,7 @@ class CrewRadarSheetMotionTest {
     private fun show(
         initial: CrewRadarState,
         height: Dp = 1_900.dp,
-        actions: CrewRadarActions = CrewRadarActions({}, {}, {}, {}, {}, {}, {}, {})
+        actions: CrewRadarActions = CrewRadarActions({}, {}, {}, {}, {}, {}, {})
     ) {
         state = initial
         compose.setContent {
@@ -220,7 +220,7 @@ class CrewRadarSheetMotionTest {
         // The line under the radar goes and the members travel around us instead.
         val shared = crewState(*pins, pin("me", place = place(east = 0)))
         assertGlides(framesOf(footer, shared), atLeast = 15f)
-        val blocked = crewState(*pins).copy(showsPosition = true, positionBlocker = CrewLocationBlocker.SYSTEM_OFF)
+        val blocked = crewState(*pins).copy(positionBlocker = CrewLocationBlocker.SYSTEM_OFF)
         assertGlides(framesOf(footer, blocked), atLeast = 60f)
         compose.waitForIdle()
     }
@@ -242,7 +242,7 @@ class CrewRadarSheetMotionTest {
         show(
             crewState(),
             actions = CrewRadarActions(
-                {}, {}, {}, {}, {}, {}, {}, {},
+                {}, {}, {}, {}, {}, {}, {},
                 onFindableChange = { changes += "findable $it" },
                 onHelpsFindChange = { changes += "helps $it" }
             )

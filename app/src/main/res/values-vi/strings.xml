@@ -95,9 +95,6 @@
     </plurals>
     <string name="crew_alert_sos">%1$s đã gửi SOS</string>
     <string name="crew_alert_need_help">%1$s cần giúp đỡ</string>
-    <string name="crew_alert_show_position">Hiện vị trí của tôi để xem đường đi</string>
-    <string name="crew_show_position">Hiện vị trí của tôi</string>
-    <string name="crew_show_position_note">Chỉ trên điện thoại này. Không chia sẻ.</string>
     <string name="crew_offer_share_title">Chia sẻ vị trí của bạn?</string>
     <string name="crew_offer_share_text">Để #%1$s có thể tìm thấy bạn. Bạn có thể dừng bất cứ lúc nào.</string>
     <string name="crew_offer_share_confirm">Chia sẻ</string>
@@ -203,7 +200,6 @@
     <string name="cd_messages_unread">Tin nhắn, chưa đọc</string>
     <string name="profile_title">Hồ sơ</string>
     <string name="person_mute">Tắt thông báo</string>
-    <string name="person_muted">Đã tắt thông báo</string>
     <string name="person_message">Nhắn tin</string>
     <string name="person_groups_in_common">Nhóm chung</string>
     <string name="shared_media_title">Đã chia sẻ</string>

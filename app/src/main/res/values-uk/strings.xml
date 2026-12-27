@@ -101,9 +101,6 @@
     </plurals>
     <string name="crew_alert_sos">SOS від %1$s</string>
     <string name="crew_alert_need_help">%1$s: потрібна допомога</string>
-    <string name="crew_alert_show_position">Показати моє місцезнаходження, щоб побачити напрямок</string>
-    <string name="crew_show_position">Показувати моє місцезнаходження</string>
-    <string name="crew_show_position_note">Лише на цьому телефоні. Нікому не видно.</string>
     <string name="crew_offer_share_title">Поділитися геопозицією?</string>
     <string name="crew_offer_share_text">Щоб #%1$s могли вас знайти. Зупинити можна будь-коли.</string>
     <string name="crew_offer_share_confirm">Поділитися</string>
@@ -227,7 +224,6 @@
     <string name="cd_messages_unread">Повідомлення, є непрочитані</string>
     <string name="profile_title">Профіль</string>
     <string name="person_mute">Без звуку</string>
-    <string name="person_muted">Без звуку</string>
     <string name="person_message">Написати</string>
     <string name="person_groups_in_common">Спільні групи</string>
     <string name="shared_media_title">Фото та файли</string>

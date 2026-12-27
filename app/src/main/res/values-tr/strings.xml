@@ -97,9 +97,6 @@
     </plurals>
     <string name="crew_alert_sos">%1$s SOS gönderdi</string>
     <string name="crew_alert_need_help">%1$s yardım istiyor</string>
-    <string name="crew_alert_show_position">Yolu görmek için konumumu göster</string>
-    <string name="crew_show_position">Konumumu göster</string>
-    <string name="crew_show_position_note">Yalnızca bu telefonda. Paylaşılmaz.</string>
     <string name="crew_offer_share_title">Konumun paylaşılsın mı?</string>
     <string name="crew_offer_share_text">Böylece #%1$s seni bulabilir. İstediğin zaman durdurabilirsin.</string>
     <string name="crew_offer_share_confirm">Paylaş</string>
@@ -211,7 +208,6 @@
     <string name="cd_messages_unread">Mesajlar, okunmamış</string>
     <string name="profile_title">Profil</string>
     <string name="person_mute">Sessize al</string>
-    <string name="person_muted">Sessizde</string>
     <string name="person_message">Mesaj</string>
     <string name="person_groups_in_common">Ortak gruplar</string>
     <string name="shared_media_title">Paylaşılanlar</string>

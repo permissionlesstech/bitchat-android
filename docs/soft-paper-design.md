@@ -41,6 +41,8 @@ more than one screen there, not here.
   with animations off. TalkBack asks for a confirmation instead of a hold.
 - When the radar is centered on someone else, "Distances from linus" says so once, under the dial, and
   its middle is a cross.
+- While someone else is on it, live or last seen, the radar centers on us by itself, without a switch. Only when the location
+  may not be used is there a line under the dial that says so, with the button to allow it.
 - The three rings stand at round distances, such as 200, 400 and 600 m (`radarScaleMeters`).
 - Whoever the beam passes answers with two rings. Someone urgent has red halos. Our own dot is hollow
   while our position stays on the phone.
@@ -95,13 +97,15 @@ more than one screen there, not here.
   asks for leads to the system settings.
 - In a private chat the avatar and name are one target, which reaches to the actions on the right.
   It opens the overview, a page of its own: a large avatar, the name and one line of state
-  (`OverviewHero`), then round buttons for what to do now (`OverviewActions`): Message (a person
-  only), Walkie-talkie and Mute, which is filled with `action` while on. The chat stays open behind
-  it. Actions that cannot work are left out and the rest stay centred: Walkie-talkie needs someone
-  on the mesh, Favorite needs more than a Nostr key.
-- **A person** goes on with Verify and Favorite, Shared, the groups in common and Block. **A group**
-  goes on with Crew radar, Shared, its members and Leave. Members lead to their profile, whose
-  Message opens a chat; admins also get the ⋮ menu to manage them. Going back retraces the pages.
+  (`OverviewHero`). The chat stays open behind it. Everything to do there is a row in a card, and
+  rows that cannot work are left out: Walkie-talkie needs a person on the mesh, Favorite needs more
+  than a Nostr key.
+- A group's chat has the walkie-talkie and the crew radar at the end of its header, joined on an
+  island (`GroupHeaderIsland`). Both are there whoever is in range, since both also work over the
+  internet.
+- **A person** goes on with Message and Walkie-talkie, Verify and Favorite, Shared, the groups in
+  common, and Mute above Block. **A group** goes on with Crew radar and Walkie-talkie, Shared, its
+  members, and Mute above Leave. Members lead to their profile, whose Message opens a chat; admins also get the ⋮ menu to manage them. Going back retraces the pages.
 - **Shared** is one line of the latest photos, videos and files (`SharedMediaStrip`). When there are
   more, its label leads to all of them: photos and videos as a grid, files as a list. A video tile
   carries its length. Sections with nothing in them
