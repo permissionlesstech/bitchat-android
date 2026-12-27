@@ -85,6 +85,7 @@ import com.bitchat.android.core.ui.component.paper.PaperIconButton
 import com.bitchat.android.core.ui.component.paper.PaperIcons
 import com.bitchat.android.core.ui.component.paper.PaperRow
 import com.bitchat.android.core.ui.component.paper.PaperRowIcon
+import com.bitchat.android.core.ui.component.paper.PaperRowIconInset
 import com.bitchat.android.core.ui.component.paper.PaperSectionHeader
 import com.bitchat.android.core.ui.component.paper.PaperShapes
 import com.bitchat.android.core.ui.component.paper.PaperSpacing
@@ -281,7 +282,6 @@ internal fun GroupInfoPage(
 ) {
     val palette = LocalPaperPalette.current
     val isMuted = rememberIsMuted(group.peerID, viewModel)
-    val isLiveVoiceEnabled = rememberIsLiveVoiceEnabled()
     val media = rememberSharedMedia(group.peerID, viewModel).orEmpty()
     var showsRadar by rememberSaveable { mutableStateOf(false) }
     val myFingerprint = remember { viewModel.getMyFingerprint().lowercase() }
@@ -344,23 +344,19 @@ internal fun GroupInfoPage(
         }
         overviewSection("actions") {
             OverviewActions {
-                key(hasRoutes) {
-                    OverviewAction(
-                        label = stringResource(R.string.walkie_title),
-                        icon = PaperIcons.Radio,
-                        onClick = { onOpenWalkieTalkie(WalkieTarget.Group(group.peerID, group.name)) },
-                        // Live voice reaches only members with a session on the mesh.
-                        isVisible = isLiveVoiceEnabled && routes.any { (member, route) ->
-                            route == MemberRoute.MESH && member != myFingerprint
-                        }
-                    )
-                }
                 MuteAction(isMuted, onToggle = { viewModel.toggleConversationMuted(group.peerID) })
             }
         }
         overviewSection("radar") {
             PaperCard(modifier = Modifier.fillMaxWidth()) {
                 CrewRadarRow(group, myFingerprint, onOpen = { showsRadar = true })
+                PaperDivider(startInset = PaperRowIconInset)
+                PaperRow(
+                    title = stringResource(R.string.walkie_title),
+                    leading = { PaperRowIcon(icon = PaperIcons.Radio) },
+                    trailing = { RowChevron() },
+                    onClick = { onOpenWalkieTalkie(WalkieTarget.Group(group.peerID, group.name)) }
+                )
             }
         }
         overviewSection("media", media.takeIf { it.isNotEmpty() }) { shown ->
