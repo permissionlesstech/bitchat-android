@@ -58,13 +58,16 @@ class GuardrailChecksTest(unittest.TestCase):
         self.assertEqual([v.rule_id for v in cg.check_kotlin_prod_file("app/src/main/java/A.kt", bad_sync)], ["BC-CONCURRENCY-001"])
         self.assertEqual([v.rule_id for v in cg.check_kotlin_prod_file("app/src/main/java/A.kt", bad_sleep)], ["BC-CONCURRENCY-001"])
 
-        # Bodiless interface suspend fun must NOT bleed into the next ordinary class
+        # Bodiless interface suspend fun must NOT bleed into any following declaration
         interface_then_worker = """
         interface Fetcher {
             suspend fun load(id: String = "x"): String
+            suspend fun refresh()
         }
-        class Worker {
-            fun runOnThread() { Thread.sleep(10) }
+        sealed class Worker {
+            companion object {
+                fun runOnThread() { Thread.sleep(10) }
+            }
         }
         """
         self.assertEqual(cg.check_kotlin_prod_file("app/src/main/java/A.kt", interface_then_worker), [])
@@ -116,6 +119,8 @@ class GuardrailChecksTest(unittest.TestCase):
             "val client = OkHttpClient.Builder().build()",
             'val conn = URL("https://example.invalid").openConnection() as HttpsURLConnection',
             'val stream = java.net.URL("https://example.invalid").openStream()',
+            'val body = URL("https://example.invalid").readText()',
+            "val ch = SocketChannel.open()",
             'import java.net.Socket\nval s = Socket("example.invalid", 80)',
             'val s = java.net.Socket("example.invalid", 80)',
         ]
@@ -157,10 +162,15 @@ class GuardrailChecksTest(unittest.TestCase):
     def test_sensitive_logging_caught_even_after_nested_parens(self) -> None:
         bad_simple = 'Log.d(TAG, "key=$privateKey")'
         bad_after_paren = 'Log.d(TAG, "peer=${peer.take(8)} key=$privateKey")'
+        bad_paren_in_string = 'Log.d(TAG, "step 1) key=$privateKey")'
         good = 'Log.d(TAG, "keyLen=${privateKey.size}")'
+        # Unclosed paren inside a log string must NOT bleed into subsequent functions
+        good_open_paren_in_string = 'fun a() { Log.d(TAG, "hello (") }\nfun b(privateKey: String) { val x = "$privateKey" }'
         self.assertEqual([v.rule_id for v in cg.check_kotlin_prod_file("app/src/main/java/Foo.kt", bad_simple)], ["BC-SEC-001"])
         self.assertEqual([v.rule_id for v in cg.check_kotlin_prod_file("app/src/main/java/Foo.kt", bad_after_paren)], ["BC-SEC-001"])
+        self.assertEqual([v.rule_id for v in cg.check_kotlin_prod_file("app/src/main/java/Foo.kt", bad_paren_in_string)], ["BC-SEC-001"])
         self.assertEqual(cg.check_kotlin_prod_file("app/src/main/java/Foo.kt", good), [])
+        self.assertEqual(cg.check_kotlin_prod_file("app/src/main/java/Foo.kt", good_open_paren_in_string), [])
 
     def test_non_crypto_random_forms_are_flagged_in_protocol_paths(self) -> None:
         proto = "core/mesh/src/main/java/com/bitchat/android/mesh/Relay.kt"
@@ -204,10 +214,14 @@ class GuardrailChecksTest(unittest.TestCase):
     def test_pending_intent_compose_default_args_and_start_foreground_nesting(self) -> None:
         bad_pi = "val pi = PendingIntent.getActivity(ctx, 0, intent, PendingIntent.FLAG_UPDATE_CURRENT)"
         good_pi = "val pi = PendingIntent.getActivity(ctx, 0, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)"
-        good_pi_var = "val flags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE\nval pi = PendingIntent.getActivity(ctx, 0, intent, flags)"
+        good_pi_var = "fun f() {\nval flags = PendingIntent.FLAG_UPDATE_CURRENT or\n    PendingIntent.FLAG_IMMUTABLE\nval pi = PendingIntent.getActivity(ctx, 0, intent, flags = flags)\n}"
+        good_pi_expr = "fun f() {\nval im = PendingIntent.FLAG_IMMUTABLE\nval pi = PendingIntent.getActivity(ctx, 0, intent, PendingIntent.FLAG_UPDATE_CURRENT or im)\n}"
+        bad_pi_other_fn = "fun safe() { val fl = PendingIntent.FLAG_IMMUTABLE }\nfun unsafe() { val fl = PendingIntent.FLAG_UPDATE_CURRENT\nPendingIntent.getActivity(ctx, 0, intent, fl) }"
         self.assertEqual([v.rule_id for v in cg.check_kotlin_prod_file("app/src/main/java/A.kt", bad_pi)], ["BC-ANDROID-001"])
         self.assertEqual(cg.check_kotlin_prod_file("app/src/main/java/A.kt", good_pi), [])
         self.assertEqual(cg.check_kotlin_prod_file("app/src/main/java/A.kt", good_pi_var), [])
+        self.assertEqual(cg.check_kotlin_prod_file("app/src/main/java/A.kt", good_pi_expr), [])
+        self.assertEqual([v.rule_id for v in cg.check_kotlin_prod_file("app/src/main/java/A.kt", bad_pi_other_fn)], ["BC-ANDROID-001"])
 
         # Composable with default argument `=` must still be scanned
         bad_bmp = "@Composable fun Photo(p: String, size: Int = 120) { val b = BitmapFactory.decodeFile(p) }"

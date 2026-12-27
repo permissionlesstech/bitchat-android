@@ -263,7 +263,14 @@ def find_function_block_body(code: str, fun_kw_start: int) -> tuple[int, int] | 
             if rest.startswith(("{", ":", "where ", "where\n")):
                 i = j
                 continue
-            if rest.startswith("=") or rest.startswith(("fun ", "val ", "var ", "override ", "private ", "internal ", "public ", "protected ", "suspend ", "class ", "interface ", "object ", "@", "}")):
+            if rest.startswith("=") or rest.startswith((
+                "fun ", "val ", "var ", "override ", "private ", "internal ", "public ",
+                "protected ", "suspend ", "class ", "interface ", "object ", "abstract ",
+                "open ", "data ", "companion ", "operator ", "inline ", "sealed ", "enum ",
+                "value ", "inner ", "annotation ", "tailrec ", "external ", "expect ",
+                "actual ", "final ", "const ", "typealias ", "lateinit ", "import ",
+                "package ", "@", "}",
+            )):
                 return None
         i += 1
     return None
@@ -314,6 +321,8 @@ DIRECT_NET_RE = re.compile(
     r"|\bHttps?URLConnection\b"
     r"|\.openConnection\s*\("
     r"|\.openStream\s*\("
+    r"|\bURL\s*\([^)]*\)\s*\.readText\s*\("
+    r"|\bSocketChannel\.open\s*\("
     r"|\bjava\.net\.Socket\s*\("
     r"|\bimport\s+java\.net\.Socket\b)"
 )
@@ -581,15 +590,17 @@ def check_kotlin_prod_file(rel_path: str, source: str) -> list[Violation]:
             'Do not identify system notices by sender == "system"; use MessageAuthor / isAppNotice.',
         )
 
-    # BC-SEC-001: No logging sensitive cryptographic variables (balanced across full Log.*(...) call)
-    for m in LOG_CALL_START_RE.finditer(code_with_strings):
+    # BC-SEC-001: No logging sensitive cryptographic variables
+    # Match balanced parentheses on string-stripped `code_only` (identical offsets) so parens
+    # inside string literals (e.g. `"step 1) key=$privateKey"` or `"hello ("`) never confuse bounds.
+    for m in LOG_CALL_START_RE.finditer(code_only):
         open_p = m.end() - 1
-        close_p = find_matching_paren(code_with_strings, open_p)
+        close_p = find_matching_paren(code_only, open_p)
         log_expr = code_with_strings[open_p : close_p + 1]
         if SENSITIVE_VAR_IN_LOG_RE.search(log_expr):
             report(
                 "BC-SEC-001",
-                line_number_at(code_with_strings, m.start()),
+                line_number_at(code_only, m.start()),
                 "Potential secret/key/subscriptionId logged directly; redact or omit sensitive material.",
             )
 
@@ -650,16 +661,34 @@ def check_kotlin_prod_file(rel_path: str, source: str) -> list[Violation]:
         call_expr = code_only[m.start() : close_p + 1]
         if PENDING_INTENT_FLAG_RE.search(call_expr):
             continue
-        # If the flags argument is a variable/expression defined elsewhere in the file, verify it includes a mutability flag
+        # Resolve flags argument (positional 4th arg or named `flags = ...`) against definitions
+        # inside the enclosing function (never leaking across unrelated earlier functions).
         args = split_top_level_args(code_only[open_p + 1 : close_p])
-        flags_arg = args[3] if len(args) >= 4 else ""
-        if flags_arg and re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", flags_arg):
+        flags_arg = ""
+        for arg in args:
+            if re.match(r"flags\s*=", arg):
+                flags_arg = arg.split("=", 1)[1].strip()
+                break
+        if not flags_arg and len(args) >= 4:
+            flags_arg = args[3]
+        ident_tokens = [
+            tok for tok in re.findall(r"\b[A-Za-z_][A-Za-z0-9_]*\b", flags_arg)
+            if tok not in {"or", "and", "PendingIntent"} and not tok.startswith("FLAG_")
+        ]
+        # Narrow scope to the enclosing function body (last `fun ` before this call)
+        last_fun = code_only.rfind("fun ", 0, m.start())
+        scope_text = code_only[last_fun if last_fun != -1 else 0 : m.start()]
+        resolved = False
+        for ident in ident_tokens:
             var_def = re.search(
-                rf"\b(?:val|var)\s+{re.escape(flags_arg)}\b[^;\n]*=([^\n]+)",
-                code_only[: m.start()],
+                rf"\b(?:val|var)\s+{re.escape(ident)}\b[^=]*=([\s\S]{{0,240}}?)(?:\n\s*(?:val|var|fun|return|if|when|for|while|PendingIntent\.(?:getActivity|getBroadcast|getService|getForegroundService))\b|$)",
+                scope_text,
             )
             if var_def and PENDING_INTENT_FLAG_RE.search(var_def.group(1)):
-                continue
+                resolved = True
+                break
+        if resolved:
+            continue
         report(
             "BC-ANDROID-001",
             line_number_at(code_only, m.start()),

@@ -51,7 +51,7 @@ JVM_TEST_PATH_RE = re.compile(
     r"(?:^|/)src/(?:test|androidTest|composerAndroidTest|testFixtures)/.*\.(?:kt|java)$"
 )
 
-SKIP_TRAILER_RE = re.compile(r"^\s*Skip-Test-Check:\s*\S+", re.MULTILINE | re.IGNORECASE)
+SKIP_TRAILER_RE = re.compile(r"^[ \t]*Skip-Test-Check:[ \t]*\S+", re.MULTILINE | re.IGNORECASE)
 
 
 def is_core_logic_file(path: str) -> bool:
@@ -69,6 +69,8 @@ def is_code_line(line: str) -> bool:
     if not s:
         return False
     if s.startswith(("//", "/*", "*", "*/", "import ", "package ")):
+        return False
+    if re.fullmatch(r"[{}()\[\];,]+", s):
         return False
     return True
 

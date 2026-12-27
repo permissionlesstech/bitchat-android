@@ -65,10 +65,13 @@ class PrTestsGateTest(unittest.TestCase):
             "-@Test fun old() {}\n"
         )
         py_comment_diff = self._make_diff("tools/ci/test_check_guardrails.py", ["# comment"])
+        brace_only_test = self._make_diff("app/src/test/kotlin/FooTest.kt", ["}"])
         ok1, _ = cpt.evaluate(core_diff + del_test_diff, min_lines=10)
         ok2, _ = cpt.evaluate(core_diff + py_comment_diff, min_lines=10)
+        ok3, _ = cpt.evaluate(core_diff + brace_only_test, min_lines=10)
         self.assertFalse(ok1)
         self.assertFalse(ok2)
+        self.assertFalse(ok3)
 
     def test_comment_and_import_only_edits_do_not_trigger(self) -> None:
         diff = self._make_diff(
@@ -78,13 +81,18 @@ class PrTestsGateTest(unittest.TestCase):
         ok, _ = cpt.evaluate(diff, min_lines=10)
         self.assertTrue(ok)
 
-    def test_skip_trailer_allows_explicitly_justified_pr(self) -> None:
+    def test_skip_trailer_requires_reason_on_same_line(self) -> None:
         diff = self._make_diff(
             "app/src/main/java/com/bitchat/android/nostr/NostrRelayManager.kt",
             [f"val x{i} = {i}" for i in range(15)],
         )
-        ok, _ = cpt.evaluate(diff, commit_messages="chore: refactor\n\nSkip-Test-Check: pure rename")
-        self.assertTrue(ok)
+        ok_valid, _ = cpt.evaluate(diff, commit_messages="chore: refactor\n\nSkip-Test-Check: pure rename")
+        ok_empty_newline, _ = cpt.evaluate(
+            diff,
+            commit_messages="chore: refactor\n\nSkip-Test-Check:\nSigned-off-by: Someone",
+        )
+        self.assertTrue(ok_valid)
+        self.assertFalse(ok_empty_newline)
 
     def test_stale_base_merge_commit_ignores_main_commits_for_both_pass_and_fail(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

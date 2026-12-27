@@ -88,51 +88,82 @@ internal fun clampWatchImageAspect(width: Int, height: Int): Float =
         DEFAULT_WATCH_IMAGE_ASPECT
     }
 
+/**
+ * Computes a power-of-two [BitmapFactory.Options.inSampleSize] that never undersamples either
+ * drawn dimension of the thumbnail.
+ */
+internal fun computeWatchSampleSize(
+    srcWidth: Int,
+    srcHeight: Int,
+    reqWidthPx: Int,
+    reqHeightPx: Int
+): Int {
+    if (srcWidth <= 0 || srcHeight <= 0) return 1
+    val targetW = reqWidthPx.coerceAtLeast(1)
+    val targetH = reqHeightPx.coerceAtLeast(1)
+    var sampleSize = 1
+    while (srcWidth / (sampleSize * 2) >= targetW && srcHeight / (sampleSize * 2) >= targetH) {
+        sampleSize *= 2
+    }
+    return sampleSize
+}
+
 private sealed interface WatchImageState {
     data class Loading(val aspect: Float) : WatchImageState
     data class Loaded(val bitmap: Bitmap, val aspect: Float) : WatchImageState
     data class Failed(val fileName: String, val sizeBytes: Long) : WatchImageState
 }
 
-private object WatchImageCache {
+internal object WatchImageCache {
     // Cap thumbnail cache at 2 MiB so Wear scroll-back stays instant without memory pressure.
     private val bitmaps = object : LruCache<String, Bitmap>(2 * 1024 * 1024) {
         override fun sizeOf(key: String, value: Bitmap): Int = value.byteCount.coerceAtLeast(1)
     }
     private val aspects = LruCache<String, Float>(256)
 
-    fun getBitmap(path: String): Bitmap? = bitmaps.get(path)
-    fun getAspect(path: String): Float? = aspects.get(path)
+    fun clearForTesting() {
+        bitmaps.evictAll()
+        aspects.evictAll()
+    }
 
-    fun readAspect(path: String): Float? {
-        aspects.get(path)?.let { return it }
+    fun cacheKey(path: String): String {
+        val file = File(path)
+        return "$path|${file.lastModified()}|${file.length()}"
+    }
+
+    fun getBitmap(key: String): Bitmap? = bitmaps.get(key)
+
+    /**
+     * Header-only bounds read (`inJustDecodeBounds = true`, zero pixel allocation) so the very
+     * first Compose layout reserves the photo's exact final aspect ratio and height.
+     */
+    fun readAspect(path: String, key: String): Float? {
+        aspects.get(key)?.let { return it }
         val opts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeFile(path, opts)
         if (opts.outWidth <= 0 || opts.outHeight <= 0) return null
         val aspect = clampWatchImageAspect(opts.outWidth, opts.outHeight)
-        aspects.put(path, aspect)
+        aspects.put(key, aspect)
         return aspect
     }
 
-    fun decodeThumbnail(path: String, targetMaxPx: Int): Bitmap? {
-        bitmaps.get(path)?.let { return it }
+    fun decodeThumbnail(path: String, key: String, targetWidthPx: Int): Bitmap? {
+        bitmaps.get(key)?.let { return it }
         return try {
             val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
             BitmapFactory.decodeFile(path, bounds)
             val width = bounds.outWidth
             val height = bounds.outHeight
             if (width <= 0 || height <= 0) return null
-            aspects.put(path, clampWatchImageAspect(width, height))
+            val aspect = clampWatchImageAspect(width, height)
+            aspects.put(key, aspect)
 
-            var sampleSize = 1
-            val maxDim = maxOf(width, height)
-            val limit = targetMaxPx.coerceAtLeast(1)
-            while (maxDim / (sampleSize * 2) >= limit) {
-                sampleSize *= 2
-            }
+            val reqWidthPx = targetWidthPx.coerceAtLeast(1)
+            val reqHeightPx = (reqWidthPx / aspect).toInt().coerceAtLeast(1)
+            val sampleSize = computeWatchSampleSize(width, height, reqWidthPx, reqHeightPx)
             val decodeOpts = BitmapFactory.Options().apply { inSampleSize = sampleSize }
             BitmapFactory.decodeFile(path, decodeOpts)?.also { decoded ->
-                bitmaps.put(path, decoded)
+                bitmaps.put(key, decoded)
             }
         } catch (_: OutOfMemoryError) {
             null
@@ -143,39 +174,39 @@ private object WatchImageCache {
 /**
  * Compact inline image thumbnail; tap opens the full-screen viewer.
  *
- * Reserves stable image proportions while decoding off the main thread so scroll geometry never
- * jumps, and falls back to [FileMessageChip] only when decoding fails.
+ * Reads header-only bounds synchronously so the first frame reserves the exact final height
+ * (preventing portrait scroll cutoffs), decodes pixels off the main thread, and falls back to
+ * [FileMessageChip] only when decoding fails.
  */
 @Composable
 fun ImageMessageItem(path: String, onOpen: (String) -> Unit) {
     val palette = LocalPaperPalette.current
-    val targetMaxPx = with(LocalDensity.current) { WATCH_THUMBNAIL_MAX_WIDTH.roundToPx() }
-    var state by remember(path) {
-        val cachedBitmap = WatchImageCache.getBitmap(path)
-        val cachedAspect = WatchImageCache.getAspect(path)
+    val targetWidthPx = with(LocalDensity.current) { WATCH_THUMBNAIL_MAX_WIDTH.roundToPx() }
+    val cacheKey = remember(path) { WatchImageCache.cacheKey(path) }
+    var state by remember(cacheKey) {
+        val cachedBitmap = WatchImageCache.getBitmap(cacheKey)
+        val initialAspect = WatchImageCache.readAspect(path, cacheKey)
         mutableStateOf<WatchImageState>(
             if (cachedBitmap != null) {
                 WatchImageState.Loaded(
                     bitmap = cachedBitmap,
-                    aspect = cachedAspect ?: clampWatchImageAspect(cachedBitmap.width, cachedBitmap.height)
+                    aspect = initialAspect ?: clampWatchImageAspect(cachedBitmap.width, cachedBitmap.height)
                 )
             } else {
-                WatchImageState.Loading(cachedAspect ?: DEFAULT_WATCH_IMAGE_ASPECT)
+                WatchImageState.Loading(initialAspect ?: DEFAULT_WATCH_IMAGE_ASPECT)
             }
         )
     }
 
-    LaunchedEffect(path, targetMaxPx) {
+    LaunchedEffect(cacheKey, targetWidthPx) {
         if (state is WatchImageState.Loaded) return@LaunchedEffect
-        val aspectFromBounds = withContext(Dispatchers.IO) { WatchImageCache.readAspect(path) }
-        if (aspectFromBounds != null && state is WatchImageState.Loading) {
-            state = WatchImageState.Loading(aspectFromBounds)
+        val decoded = withContext(Dispatchers.IO) {
+            WatchImageCache.decodeThumbnail(path, cacheKey, targetWidthPx)
         }
-        val decoded = withContext(Dispatchers.IO) { WatchImageCache.decodeThumbnail(path, targetMaxPx) }
         state = if (decoded != null) {
             WatchImageState.Loaded(
                 bitmap = decoded,
-                aspect = WatchImageCache.getAspect(path)
+                aspect = WatchImageCache.readAspect(path, cacheKey)
                     ?: clampWatchImageAspect(decoded.width, decoded.height)
             )
         } else {
@@ -236,13 +267,14 @@ fun FullScreenImageViewer(path: String, onClose: () -> Unit) {
                 .clickable(onClickLabel = "Close") { onClose() },
             contentAlignment = Alignment.Center
         ) {
-            var decoded by remember(path) { mutableStateOf(WatchImageCache.getBitmap(path)) }
-            LaunchedEffect(path) {
+            val cacheKey = remember(path) { WatchImageCache.cacheKey(path) }
+            var decoded by remember(cacheKey) { mutableStateOf(WatchImageCache.getBitmap(cacheKey)) }
+            LaunchedEffect(cacheKey) {
                 decoded = withContext(Dispatchers.IO) {
                     try {
                         BitmapFactory.decodeFile(path)
                     } catch (_: OutOfMemoryError) {
-                        WatchImageCache.getBitmap(path)
+                        WatchImageCache.getBitmap(cacheKey)
                     }
                 }
             }
