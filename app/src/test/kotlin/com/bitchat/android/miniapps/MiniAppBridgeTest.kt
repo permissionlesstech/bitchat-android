@@ -1,0 +1,125 @@
+package com.bitchat.android.miniapps
+
+import com.bitchat.android.groups.GroupEnvironment
+import com.bitchat.android.miniapps.MiniAppCoordinator.Companion.directConversation
+import com.google.gson.JsonObject
+import com.google.gson.JsonParser
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** The page's side of the conversation, as raw JSON. */
+class MiniAppBridgeTest {
+    private val me = "a1".repeat(32)
+    private val peer = "b2".repeat(32)
+    private val conversation = directConversation(peer)
+    private val invite = requireNotNull(MiniAppPackage.ofHtml("<!doctype html><title>Test</title>".toByteArray())).invite(ByteArray(16))
+    private var nowMs = 1_700_000_000_000L
+    private val sent = mutableListOf<MiniAppFrame>()
+    private val answers = mutableListOf<JsonObject>()
+    private val haptics = mutableListOf<String>()
+
+    private val environment = object : MiniAppEnvironment {
+        override val nowMs: Long get() = this@MiniAppBridgeTest.nowMs
+        override fun myFingerprint() = me
+        override fun people(conversationID: String) = listOf(MiniAppPerson(me, "maya"), MiniAppPerson(peer, "noah"))
+        override fun send(conversationID: String, frame: ByteArray, onlyTo: String?, live: Boolean): Boolean {
+            sent += requireNotNull(MiniAppFrame.decode(frame))
+            return true
+        }
+
+        override fun isNearby(fingerprint: String) = true
+        override fun schedule(delayMs: Long, action: () -> Unit) = GroupEnvironment.Cancellable { }
+        override fun app(hashHex: String): ByteArray? = null
+    }
+    private val coordinator = MiniAppCoordinator(environment, MemoryFiles()) { _, _ -> }
+    private val hostID = MiniAppPlayers.id(invite.sessionID, me)
+    private val bridge = MiniAppBridge(
+        coordinator, conversation, hostID, isGroup = false,
+        surroundings = MiniAppSurroundings("en", isDark = false, colors = mapOf("page" to "#fff")),
+        nowMs = { nowMs }, onPlayers = {}, haptic = haptics::add
+    ) { answers += JsonParser.parseString(it).asJsonObject }.also { assertTrue(it.open(invite)) }
+
+    private fun call(name: String, json: String? = null, id: Int = 1): JsonObject? {
+        answers.clear()
+        bridge.onPageMessage(JsonObject().apply {
+            addProperty("id", id)
+            addProperty("call", name)
+            json?.let { addProperty("json", it) }
+        }.toString())
+        return answers.firstOrNull { it.has("reply") }
+    }
+
+    private fun error(answer: JsonObject?) = answer?.get("error")?.asString
+
+    @Test
+    fun `an app learns who is there when it starts`() {
+        val value = requireNotNull(call("start")).getAsJsonObject("value")
+        assertEquals(hostID, value.get("me").asString)
+        assertEquals(hostID, value.get("host").asString)
+        assertEquals("direct", value.get("kind").asString)
+        assertEquals(listOf("maya", "noah"), value.getAsJsonArray("players").map { it.asJsonObject.get("name").asString }.sorted())
+        assertEquals("", value.get("saved").asString)
+    }
+
+    @Test
+    fun `an app cannot see a fingerprint`() {
+        val text = call("start").toString()
+        assertTrue(me !in text && peer !in text && me.take(16) !in text && peer.take(16) !in text)
+    }
+
+    @Test
+    fun `nothing is sent before the start`() {
+        assertEquals("call start() first", error(call("send", "1")))
+        assertTrue(sent.none { it.body is MiniAppFrame.Body.Data })
+    }
+
+    @Test
+    fun `what an app sends goes out and comes back to it`() {
+        call("start")
+        val answer = call("send", """{"t":"move"}""")
+        assertNull(error(answer))
+        val message = answers.first { it.has("event") }.getAsJsonArray("messages").single().asJsonObject
+        assertEquals("""{"t":"move"}""", message.get("json").asString)
+        assertEquals(hostID, message.get("from").asString)
+        assertTrue(sent.any { it.body is MiniAppFrame.Body.Data })
+    }
+
+    @Test
+    fun `an app that sends too much is slowed down`() {
+        call("start")
+        assertEquals(30, (1..100).count { error(call("send", "1")) == null })
+        assertEquals("too fast", error(call("send", "1")))
+        nowMs += 1_000
+        assertEquals(8, (1..100).count { error(call("send", "1")) == null })
+    }
+
+    @Test
+    fun `a message has a largest size in bytes`() {
+        call("start")
+        assertNull(error(call("send", "\"" + "x".repeat(MiniAppFrame.MAX_PAYLOAD_BYTES - 2) + "\"")))
+        assertEquals("longer than 4096 bytes", error(call("send", "\"" + "é".repeat(2_048) + "\"")))
+        assertEquals("not a JSON value", error(call("send")))
+    }
+
+    @Test
+    fun `what an app saves is there when it starts again, and nobody gets it`() {
+        call("start")
+        sent.clear()
+        assertNull(error(call("save", """{"ships":[1]}""")))
+        assertEquals("""{"ships":[1]}""", requireNotNull(call("start")).getAsJsonObject("value").get("saved").asString)
+        assertTrue(sent.none { it.body is MiniAppFrame.Body.Data || it.body is MiniAppFrame.Body.Live })
+    }
+
+    @Test
+    fun `nonsense from the page is ignored`() {
+        call("start")
+        answers.clear()
+        listOf("", "null", "[]", "{", "{}", """{"id":"x","call":"send"}""", """{"id":1}""", """{"id":1,"call":"format"}""",
+            """{"id":1,"call":["send"]}""", "x".repeat(200_000)).forEach(bridge::onPageMessage)
+        assertTrue(answers.isEmpty())
+        repeat(50) { bridge.onPageMessage("""{"id":0,"call":"haptic","kind":"tap"}""") }
+        assertEquals(5, haptics.size)
+    }
+}

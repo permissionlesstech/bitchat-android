@@ -629,16 +629,22 @@ internal fun HeaderIsland(
     }
 }
 
-/** The walkie-talkie and the crew radar of a group, side by side on one surface. */
+/** The mini apps, the walkie-talkie and the crew radar of a group, side by side on one surface. */
 @Composable
 internal fun GroupHeaderIsland(
     /** Someone in the group asks for help. */
     isAlerting: Boolean,
+    onMiniAppsClick: () -> Unit,
     onWalkieTalkieClick: () -> Unit,
     onCrewRadarClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     PaperIsland(modifier) {
+        PaperIslandAction(
+            icon = PaperIcons.Gamepad,
+            contentDescription = stringResource(R.string.cd_open_mini_apps),
+            onClick = onMiniAppsClick
+        )
         PaperIslandAction(
             icon = PaperIcons.Radio,
             contentDescription = stringResource(R.string.cd_open_walkie),

@@ -1187,4 +1187,42 @@
     <string name="photo_capture_failed">Tsy afaka naka ny sary</string>
     <string name="cd_shutter">Maka sary na mandrakitra horonan-tsary</string>
     <string name="cd_stop_recording">Atsaharo ny fandraiketana</string>
+
+    <!-- Mini apps -->
+    <string name="mini_app">Fampiharana kely</string>
+    <string name="mini_apps_title">Fampiharana</string>
+    <string name="mini_apps_explanation">Misafidiana fampiharana hosokafana miaraka. Mijanona ato amin\'ity resaka ity izay alefany.</string>
+    <string name="mini_apps_added">Nampiana</string>
+    <string name="mini_app_add">Hampiditra fampiharana</string>
+    <string name="mini_app_add_hint">Rakitra HTML misy ny zava-drehetra, hatramin\'ny 512 KB</string>
+    <string name="mini_app_not_an_app">Tsy rakitra HTML hatramin\'ny 512 KB ity</string>
+    <string name="mini_app_no_space">Tsy misy toerana intsony. Esory aloha ny iray.</string>
+    <string name="mini_app_remove">Hanaisotra ny fampiharana</string>
+    <string name="mini_app_preview">Fampiharana kely: %1$s</string>
+    <string name="mini_app_open">Sokafy</string>
+    <string name="mini_app_reload">Avereno alaina ny fampiharana</string>
+    <string name="mini_app_news">Misy vaovao</string>
+    <string name="mini_app_alone">Mbola tsy misy olon-kafa eto</string>
+    <string name="mini_app_loading">Maka ny fampiharana</string>
+    <string name="mini_app_loading_hint">Avy amin\'ny olona ato amin\'ity resaka ity izy. Tsy afaka miditra amin\'ny aterineto na ny resakao hafa.</string>
+    <string name="mini_app_unavailable">Tsy azo ny fampiharana</string>
+    <string name="mini_app_unavailable_hint">Mila eo akaiky na an-tserasera ny olona manana azy.</string>
+    <string name="mini_app_needs_update">Mila BitChat vaovao kokoa</string>
+    <string name="mini_app_needs_update_hint">Havaozy ny BitChat hanokafana ity fampiharana ity.</string>
+    <string name="mini_app_old_engine">Efa antitra loatra ny Android System WebView</string>
+    <string name="mini_app_old_engine_hint">Havaozy izy hanokafana fampiharana. Tsy afaka manalavitra azy ireo amin\'ny aterineto ity kinova ity.</string>
+    <string name="mini_app_left">Tsy afaka manokatra ity fampiharana ity ianao</string>
+    <string name="mini_app_left_hint">Ny olona ato amin\'ny resaka ihany no afaka.</string>
+    <string name="mini_app_stopped">Nijanona ny fampiharana</string>
+    <string name="mini_app_stopped_hint">Voatahiry izay efa nalefa.</string>
+    <string name="cd_open_mini_apps">Hanokatra fampiharana</string>
+    <string name="cd_app_options">Safidin\'ny fampiharana</string>
+    <plurals name="mini_app_joined">
+        <item quantity="one">Olona %d no niditra</item>
+        <item quantity="other">Olona %d no niditra</item>
+    </plurals>
+    <plurals name="mini_app_here">
+        <item quantity="one">Olona %d no eto</item>
+        <item quantity="other">Olona %d no eto</item>
+    </plurals>
 </resources>

@@ -380,6 +380,7 @@ class ConversationDirectory @Inject constructor(
     internal fun dismissDeletionNotice(notice: ConversationDeletionNotice) {
         if (!takeDeletionNotice(notice)) return
         if (notice is ConversationDeletionNotice.Deleted) {
+            groupRuntime.miniApps.forgetConversation(notice.deletion.conversationID)
             AppStateStore.finishConversationDeletion(notice.deletion)
         }
     }

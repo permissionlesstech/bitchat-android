@@ -1,0 +1,73 @@
+package com.bitchat.android.miniapps
+
+import java.util.concurrent.ConcurrentHashMap
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+
+/** An app that we have and can share. */
+data class LibraryApp(val hashHex: String, val manifest: MiniAppManifest, val isBuiltIn: Boolean)
+
+/** The apps that come with BitChat, those we added and those we got from others. */
+class MiniAppLibrary(
+    /** Reads one of [BUILT_IN]. */
+    private val shipped: (name: String) -> ByteArray?,
+    private val files: MiniAppFiles
+) {
+    private val builtIn = ConcurrentHashMap<String, String>()
+    private val _apps = MutableStateFlow<List<LibraryApp>>(emptyList())
+    val apps: StateFlow<List<LibraryApp>> = _apps.asStateFlow()
+
+    fun load() {
+        val builtInApps = BUILT_IN.mapNotNull { name ->
+            val app = shipped(name)?.let { MiniAppPackage.ofHtml(it) } ?: return@mapNotNull null
+            builtIn[app.hashHex] = name
+            LibraryApp(app.hashHex, app.manifest, isBuiltIn = true)
+        }
+        val added = files.names().filter { !builtIn.containsKey(it) }.mapNotNull { hash ->
+            val content = files.load(hash) ?: return@mapNotNull null
+            val app = MiniAppPackage.ofHtml(content, FALLBACK_NAME)?.takeIf { it.hashHex == hash }
+            if (app == null) files.delete(hash)
+            app?.let { LibraryApp(hash, it.manifest, isBuiltIn = false) }
+        }
+        _apps.value = builtInApps + added.sortedBy { it.manifest.name.lowercase() }
+    }
+
+    fun content(hashHex: String): ByteArray? {
+        builtIn[hashHex]?.let { return shipped(it) }
+        if (_apps.value.none { it.hashHex == hashHex }) return null
+        return files.load(hashHex)?.takeIf { it.isNotEmpty() }
+    }
+
+    fun find(hashHex: String): LibraryApp? = _apps.value.firstOrNull { it.hashHex == hashHex }
+
+    /** Keeps [app]. Returns null if there is no room for it. */
+    fun add(app: MiniAppPackage): LibraryApp? {
+        find(app.hashHex)?.let { return it }
+        if (_apps.value.count { !it.isBuiltIn } >= MAX_ADDED) return null
+        if (!files.save(app.hashHex, app.content)) return null
+        val added = LibraryApp(app.hashHex, app.manifest, isBuiltIn = false)
+        _apps.value = _apps.value.filter { it.isBuiltIn } +
+            (_apps.value.filterNot { it.isBuiltIn } + added).sortedBy { it.manifest.name.lowercase() }
+        return added
+    }
+
+    fun remove(hashHex: String) {
+        if (find(hashHex)?.isBuiltIn != false) return
+        files.delete(hashHex)
+        _apps.value = _apps.value.filterNot { it.hashHex == hashHex }
+    }
+
+    fun wipe() {
+        _apps.value.filterNot { it.isBuiltIn }.forEach { files.delete(it.hashHex) }
+        _apps.value = _apps.value.filter { it.isBuiltIn }
+    }
+
+    companion object {
+        const val ASSETS = "mini_apps"
+        val BUILT_IN = listOf("chess.html", "four-in-a-row.html", "sea-battle.html", "doodle-wall.html")
+        private const val MAX_ADDED = 60
+        /** Only for a file without a title that was named after itself when it was added. */
+        private const val FALLBACK_NAME = "App"
+    }
+}

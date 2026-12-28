@@ -1187,4 +1187,42 @@
     <string name="photo_capture_failed">ছবি তোলা যায়নি</string>
     <string name="cd_shutter">ছবি তুলুন বা ভিডিও রেকর্ড করুন</string>
     <string name="cd_stop_recording">রেকর্ডিং বন্ধ করুন</string>
+
+    <!-- Mini apps -->
+    <string name="mini_app">মিনি অ্যাপ</string>
+    <string name="mini_apps_title">অ্যাপ</string>
+    <string name="mini_apps_explanation">একসঙ্গে খোলার জন্য একটি অ্যাপ বেছে নিন। এটি যা পাঠায় তা এই চ্যাটেই থাকে।</string>
+    <string name="mini_apps_added">যোগ করা হয়েছে</string>
+    <string name="mini_app_add">অ্যাপ যোগ করুন</string>
+    <string name="mini_app_add_hint">সবকিছু সহ একটি HTML ফাইল, সর্বোচ্চ 512 KB</string>
+    <string name="mini_app_not_an_app">এটি সর্বোচ্চ 512 KB-এর HTML ফাইল নয়</string>
+    <string name="mini_app_no_space">আরও অ্যাপের জায়গা নেই। আগে একটি সরান।</string>
+    <string name="mini_app_remove">অ্যাপ সরান</string>
+    <string name="mini_app_preview">মিনি অ্যাপ: %1$s</string>
+    <string name="mini_app_open">খুলুন</string>
+    <string name="mini_app_reload">অ্যাপ আবার লোড করুন</string>
+    <string name="mini_app_news">নতুন কিছু</string>
+    <string name="mini_app_alone">এখানে এখনও আর কেউ নেই</string>
+    <string name="mini_app_loading">অ্যাপ আনা হচ্ছে</string>
+    <string name="mini_app_loading_hint">এটি এই চ্যাটের কারও কাছ থেকে আসছে। এটি ইন্টারনেট বা আপনার অন্য চ্যাটে পৌঁছাতে পারে না।</string>
+    <string name="mini_app_unavailable">অ্যাপটি আনা যায়নি</string>
+    <string name="mini_app_unavailable_hint">যার কাছে এটি আছে তাকে সীমার মধ্যে বা অনলাইনে থাকতে হবে।</string>
+    <string name="mini_app_needs_update">নতুন BitChat প্রয়োজন</string>
+    <string name="mini_app_needs_update_hint">এই অ্যাপ খুলতে BitChat আপডেট করুন।</string>
+    <string name="mini_app_old_engine">Android System WebView খুব পুরোনো</string>
+    <string name="mini_app_old_engine_hint">অ্যাপ খুলতে এটি আপডেট করুন। এই সংস্করণ অ্যাপকে ইন্টারনেট থেকে দূরে রাখতে পারে না।</string>
+    <string name="mini_app_left">আপনি এই অ্যাপ খুলতে পারবেন না</string>
+    <string name="mini_app_left_hint">শুধু চ্যাটের লোকেরা পারেন।</string>
+    <string name="mini_app_stopped">অ্যাপটি থেমে গেছে</string>
+    <string name="mini_app_stopped_hint">যা পাঠানো হয়েছে তা রাখা আছে।</string>
+    <string name="cd_open_mini_apps">অ্যাপের তালিকা খুলুন</string>
+    <string name="cd_app_options">অ্যাপের বিকল্প</string>
+    <plurals name="mini_app_joined">
+        <item quantity="one">%d জন যোগ দিয়েছেন</item>
+        <item quantity="other">%d জন যোগ দিয়েছেন</item>
+    </plurals>
+    <plurals name="mini_app_here">
+        <item quantity="one">%d জন এখানে</item>
+        <item quantity="other">%d জন এখানে</item>
+    </plurals>
 </resources>

@@ -1560,6 +1560,10 @@ class WifiAwareMeshService(private val context: Context) : MeshService, Transpor
         meshCore.sendGroupKeyUpdate(payload, recipientPeerID)
     }
 
+    override fun sendMiniAppFrame(frame: ByteArray, recipientPeerID: String) {
+        meshCore.sendMiniAppFrame(frame, recipientPeerID)
+    }
+
     override fun broadcastGroupMessage(payload: ByteArray, recordForGossip: Boolean) {
         meshCore.broadcastGroupMessage(payload, recordForGossip)
     }

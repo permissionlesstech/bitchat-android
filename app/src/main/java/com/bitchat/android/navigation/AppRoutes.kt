@@ -42,6 +42,20 @@ data class ConversationInfoRoute(override val conversationID: String) : Conversa
 @Serializable
 data class SharedMediaRoute(override val conversationID: String) : ConversationRoute
 
+/** The mini apps that can be opened in a private chat. */
+@Serializable
+data class MiniAppsRoute(override val conversationID: String) : ConversationRoute
+
+/** A mini app that someone in the chat has shared. */
+@Serializable
+data class MiniAppRoute(
+    override val conversationID: String,
+    /** The text of the invite, see [com.bitchat.android.model.MiniAppInvite]. */
+    val invite: String,
+    /** Sender ID of whoever sent the invite, or null if we did. */
+    val host: String? = null
+) : ConversationRoute
+
 @Serializable
 data object ProfileRoute : AppRoute
 
@@ -92,6 +106,8 @@ object AppRouteCodec {
         is PrivateChatRoute -> "private_chat$SEP${route.conversationID}"
         is ConversationInfoRoute -> "conversation_info$SEP${route.conversationID}"
         is SharedMediaRoute -> "shared_media$SEP${route.conversationID}"
+        is MiniAppsRoute -> "mini_apps$SEP${route.conversationID}"
+        is MiniAppRoute -> "mini_app$SEP${route.conversationID}$SEP${route.invite}$SEP${route.host.orEmpty()}"
         ProfileRoute -> "profile"
         AboutRoute -> "about"
         DebugSettingsRoute -> "debug_settings"
@@ -121,6 +137,13 @@ object AppRouteCodec {
                 parts.getOrNull(1)?.takeIf(String::isNotEmpty)?.let(::ConversationInfoRoute)
             "shared_media" ->
                 parts.getOrNull(1)?.takeIf(String::isNotEmpty)?.let(::SharedMediaRoute)
+            "mini_apps" -> parts.getOrNull(1)?.takeIf(String::isNotEmpty)?.let(::MiniAppsRoute)
+            "mini_app" -> {
+                val conversationID = parts.getOrNull(1)?.takeIf(String::isNotEmpty)
+                val invite = parts.getOrNull(2)?.takeIf(String::isNotEmpty)
+                if (conversationID == null || invite == null) null
+                else MiniAppRoute(conversationID, invite, parts.getOrNull(3)?.takeIf(String::isNotEmpty))
+            }
             "profile" -> ProfileRoute
             "about" -> AboutRoute
             "debug_settings" -> DebugSettingsRoute

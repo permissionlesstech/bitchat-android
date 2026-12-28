@@ -1199,4 +1199,44 @@
     <string name="photo_capture_failed">Não foi possível tirar a foto</string>
     <string name="cd_shutter">Tirar uma foto ou gravar vídeo</string>
     <string name="cd_stop_recording">Parar gravação</string>
+
+    <!-- Mini apps -->
+    <string name="mini_app">Miniapp</string>
+    <string name="mini_apps_title">Apps</string>
+    <string name="mini_apps_explanation">Escolha um app para abrir junto. O que ele envia fica nesta conversa.</string>
+    <string name="mini_apps_added">Adicionados</string>
+    <string name="mini_app_add">Adicionar um app</string>
+    <string name="mini_app_add_hint">Um arquivo HTML com tudo incluído, de até 512 KB</string>
+    <string name="mini_app_not_an_app">Isto não é um arquivo HTML de até 512 KB</string>
+    <string name="mini_app_no_space">Não há espaço para mais apps. Remova um primeiro.</string>
+    <string name="mini_app_remove">Remover app</string>
+    <string name="mini_app_preview">Miniapp: %1$s</string>
+    <string name="mini_app_open">Abrir</string>
+    <string name="mini_app_reload">Recarregar app</string>
+    <string name="mini_app_news">Novidades</string>
+    <string name="mini_app_alone">Ainda não há mais ninguém aqui</string>
+    <string name="mini_app_loading">Obtendo o app</string>
+    <string name="mini_app_loading_hint">Ele vem de alguém nesta conversa. Não tem acesso à internet nem às suas outras conversas.</string>
+    <string name="mini_app_unavailable">Não foi possível obter o app</string>
+    <string name="mini_app_unavailable_hint">Alguém que o tenha precisa estar ao alcance ou online.</string>
+    <string name="mini_app_needs_update">Precisa de um BitChat mais recente</string>
+    <string name="mini_app_needs_update_hint">Atualize o BitChat para abrir este app.</string>
+    <string name="mini_app_old_engine">O Android System WebView é muito antigo</string>
+    <string name="mini_app_old_engine_hint">Atualize-o para abrir apps. Esta versão não consegue mantê-los longe da internet.</string>
+    <string name="mini_app_left">Você não pode abrir este app</string>
+    <string name="mini_app_left_hint">Só as pessoas da conversa podem.</string>
+    <string name="mini_app_stopped">O app parou</string>
+    <string name="mini_app_stopped_hint">O que foi enviado fica guardado.</string>
+    <string name="cd_open_mini_apps">Abrir apps</string>
+    <string name="cd_app_options">Opções do app</string>
+    <plurals name="mini_app_joined">
+        <item quantity="one">%d pessoa entrou</item>
+        <item quantity="many">%d de pessoas entraram</item>
+        <item quantity="other">%d pessoas entraram</item>
+    </plurals>
+    <plurals name="mini_app_here">
+        <item quantity="one">%d pessoa aqui</item>
+        <item quantity="many">%d de pessoas aqui</item>
+        <item quantity="other">%d pessoas aqui</item>
+    </plurals>
 </resources>

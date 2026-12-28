@@ -63,6 +63,9 @@ import com.bitchat.android.groups.GroupMember
 import com.bitchat.android.ui.media.FullScreenPhotoViewer
 import com.bitchat.android.ui.media.ViewerPhoto
 import com.bitchat.android.ui.media.viewerPhotosOf
+import com.bitchat.android.ui.miniapps.LocalMiniAppInvites
+import com.bitchat.android.ui.miniapps.miniAppConversationOf
+import com.bitchat.android.ui.miniapps.rememberMiniAppInvites
 import com.bitchat.android.ui.theme.LocalPaperPalette
 import com.bitchat.android.onboarding.AccessPrompt
 import com.bitchat.android.onboarding.AccessPromptsViewModel
@@ -764,7 +767,11 @@ fun PrivateChatSheet(
     /** Opens the profile of a group member. */
     onOpenMember: (GroupMember) -> Unit = {},
     onShowSecurityVerification: (String) -> Unit = { viewModel.showSecurityVerificationSheet() },
-    onOpenWalkieTalkie: (com.bitchat.android.ui.walkie.WalkieTarget) -> Unit = {}
+    onOpenWalkieTalkie: (com.bitchat.android.ui.walkie.WalkieTarget) -> Unit = {},
+    /** Opens the mini apps of this chat. */
+    onOpenMiniApps: () -> Unit = {},
+    /** Opens the mini app of an invite, sent by the given sender or, if null, by us. */
+    onOpenMiniApp: (invite: String, host: String?) -> Unit = { _, _ -> }
 ) {
     val colorScheme = MaterialTheme.colorScheme
     val palette = LocalPaperPalette.current
@@ -878,7 +885,10 @@ fun PrivateChatSheet(
         com.bitchat.android.features.voice.LiveVoiceManager.getInstance(context).activeTalkers
     }.collectAsStateWithLifecycle()
 
-    if (isPresented) {
+    val miniAppConversation = miniAppConversationOf(peerID, person)
+    val miniAppInvites = rememberMiniAppInvites(miniAppConversation, viewModel, onOpenMiniApp)
+
+    if (isPresented) CompositionLocalProvider(LocalMiniAppInvites provides miniAppInvites) {
         BitchatScreenContainer(
             modifier = Modifier.imePadding()
         ) {
@@ -1139,10 +1149,34 @@ fun PrivateChatSheet(
                             PaperReveal(visible = group != null, style = PaperRevealStyle.Inline) {
                                 GroupHeaderIsland(
                                     isAlerting = crewAlerts.isNotEmpty(),
+                                    onMiniAppsClick = {
+                                        focusManager.clearFocus()
+                                        onOpenMiniApps()
+                                    },
                                     onWalkieTalkieClick = { openWalkieTalkie?.invoke() },
                                     onCrewRadarClick = { showCrewRadar = true },
                                     modifier = gap
                                 )
+                            }
+                            PaperReveal(
+                                visible = !isGroupConversation && miniAppConversation != null,
+                                style = PaperRevealStyle.Inline
+                            ) {
+                                ConversationHeaderAction(
+                                    onClick = {
+                                        focusManager.clearFocus()
+                                        onOpenMiniApps()
+                                    },
+                                    contentDescription = stringResource(R.string.cd_open_mini_apps),
+                                    modifier = gap
+                                ) {
+                                    Icon(
+                                        imageVector = PaperIcons.Gamepad,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(HeaderIconSize),
+                                        tint = palette.ink
+                                    )
+                                }
                             }
                             // A chat is encrypted unless this says otherwise.
                             PaperReveal(

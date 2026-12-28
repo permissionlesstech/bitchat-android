@@ -1235,4 +1235,50 @@
     <string name="photo_capture_failed">تعذّر التقاط الصورة</string>
     <string name="cd_shutter">التقط صورة أو سجّل فيديو</string>
     <string name="cd_stop_recording">إيقاف التسجيل</string>
+
+    <!-- Mini apps -->
+    <string name="mini_app">تطبيق مصغّر</string>
+    <string name="mini_apps_title">التطبيقات</string>
+    <string name="mini_apps_explanation">اختر تطبيقًا لفتحه معًا. ما يرسله يبقى في هذه المحادثة.</string>
+    <string name="mini_apps_added">المضافة</string>
+    <string name="mini_app_add">إضافة تطبيق</string>
+    <string name="mini_app_add_hint">ملف HTML يحتوي على كل شيء، حتى 512 كيلوبايت</string>
+    <string name="mini_app_not_an_app">هذا ليس ملف HTML بحجم لا يتجاوز 512 كيلوبايت</string>
+    <string name="mini_app_no_space">لا يوجد مكان لمزيد من التطبيقات. أزل واحدًا أولًا.</string>
+    <string name="mini_app_remove">إزالة التطبيق</string>
+    <string name="mini_app_preview">تطبيق مصغّر: %1$s</string>
+    <string name="mini_app_open">فتح</string>
+    <string name="mini_app_reload">إعادة تحميل التطبيق</string>
+    <string name="mini_app_news">شيء جديد</string>
+    <string name="mini_app_alone">لا أحد غيرك هنا بعد</string>
+    <string name="mini_app_loading">جارٍ جلب التطبيق</string>
+    <string name="mini_app_loading_hint">يأتي من شخص في هذه المحادثة. لا يمكنه الوصول إلى الإنترنت أو إلى محادثاتك الأخرى.</string>
+    <string name="mini_app_unavailable">تعذّر جلب التطبيق</string>
+    <string name="mini_app_unavailable_hint">يجب أن يكون شخص لديه التطبيق ضمن النطاق أو متصلًا.</string>
+    <string name="mini_app_needs_update">يتطلب إصدارًا أحدث من BitChat</string>
+    <string name="mini_app_needs_update_hint">حدّث BitChat لفتح هذا التطبيق.</string>
+    <string name="mini_app_old_engine">Android System WebView قديم جدًا</string>
+    <string name="mini_app_old_engine_hint">حدّثه لفتح التطبيقات. لا يستطيع هذا الإصدار إبعادها عن الإنترنت.</string>
+    <string name="mini_app_left">لا يمكنك فتح هذا التطبيق</string>
+    <string name="mini_app_left_hint">يمكن ذلك للموجودين في المحادثة فقط.</string>
+    <string name="mini_app_stopped">توقف التطبيق</string>
+    <string name="mini_app_stopped_hint">ما أُرسل محفوظ.</string>
+    <string name="cd_open_mini_apps">فتح التطبيقات</string>
+    <string name="cd_app_options">خيارات التطبيق</string>
+    <plurals name="mini_app_joined">
+        <item quantity="zero">لم ينضم أحد</item>
+        <item quantity="one">انضم شخص واحد</item>
+        <item quantity="two">انضم شخصان</item>
+        <item quantity="few">انضم %d أشخاص</item>
+        <item quantity="many">انضم %d شخصًا</item>
+        <item quantity="other">انضم %d شخص</item>
+    </plurals>
+    <plurals name="mini_app_here">
+        <item quantity="zero">لا أحد هنا</item>
+        <item quantity="one">شخص واحد هنا</item>
+        <item quantity="two">شخصان هنا</item>
+        <item quantity="few">%d أشخاص هنا</item>
+        <item quantity="many">%d شخصًا هنا</item>
+        <item quantity="other">%d شخص هنا</item>
+    </plurals>
 </resources>

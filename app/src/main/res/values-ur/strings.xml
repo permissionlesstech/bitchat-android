@@ -1187,4 +1187,42 @@
     <string name="photo_capture_failed">تصویر نہیں لی جا سکی</string>
     <string name="cd_shutter">تصویر لیں یا ویڈیو ریکارڈ کریں</string>
     <string name="cd_stop_recording">ریکارڈنگ بند کریں</string>
+
+    <!-- Mini apps -->
+    <string name="mini_app">منی ایپ</string>
+    <string name="mini_apps_title">ایپس</string>
+    <string name="mini_apps_explanation">ساتھ کھولنے کے لیے کوئی ایپ چنیں۔ یہ جو بھیجتی ہے وہ اسی چیٹ میں رہتا ہے۔</string>
+    <string name="mini_apps_added">شامل کردہ</string>
+    <string name="mini_app_add">ایپ شامل کریں</string>
+    <string name="mini_app_add_hint">ایک HTML فائل جس میں سب کچھ ہو، 512 KB تک</string>
+    <string name="mini_app_not_an_app">یہ 512 KB تک کی HTML فائل نہیں ہے</string>
+    <string name="mini_app_no_space">مزید ایپس کی جگہ نہیں ہے۔ پہلے ایک ہٹائیں۔</string>
+    <string name="mini_app_remove">ایپ ہٹائیں</string>
+    <string name="mini_app_preview">منی ایپ: %1$s</string>
+    <string name="mini_app_open">کھولیں</string>
+    <string name="mini_app_reload">ایپ دوبارہ لوڈ کریں</string>
+    <string name="mini_app_news">کچھ نیا</string>
+    <string name="mini_app_alone">ابھی یہاں کوئی اور نہیں ہے</string>
+    <string name="mini_app_loading">ایپ لائی جا رہی ہے</string>
+    <string name="mini_app_loading_hint">یہ اسی چیٹ کے کسی فرد کی طرف سے ہے۔ یہ انٹرنیٹ یا آپ کی دوسری چیٹس تک نہیں پہنچ سکتی۔</string>
+    <string name="mini_app_unavailable">ایپ نہیں مل سکی</string>
+    <string name="mini_app_unavailable_hint">جس کے پاس یہ ہے اس کا حد میں یا آن لائن ہونا ضروری ہے۔</string>
+    <string name="mini_app_needs_update">نیا BitChat درکار ہے</string>
+    <string name="mini_app_needs_update_hint">یہ ایپ کھولنے کے لیے BitChat اپ ڈیٹ کریں۔</string>
+    <string name="mini_app_old_engine">Android System WebView بہت پرانا ہے</string>
+    <string name="mini_app_old_engine_hint">ایپس کھولنے کے لیے اسے اپ ڈیٹ کریں۔ یہ ورژن انہیں انٹرنیٹ سے دور نہیں رکھ سکتا۔</string>
+    <string name="mini_app_left">آپ یہ ایپ نہیں کھول سکتے</string>
+    <string name="mini_app_left_hint">صرف چیٹ میں موجود لوگ کھول سکتے ہیں۔</string>
+    <string name="mini_app_stopped">ایپ رک گئی</string>
+    <string name="mini_app_stopped_hint">جو بھیجا گیا وہ محفوظ ہے۔</string>
+    <string name="cd_open_mini_apps">ایپس کھولیں</string>
+    <string name="cd_app_options">ایپ کے اختیارات</string>
+    <plurals name="mini_app_joined">
+        <item quantity="one">%d فرد شامل ہوا</item>
+        <item quantity="other">%d افراد شامل ہوئے</item>
+    </plurals>
+    <plurals name="mini_app_here">
+        <item quantity="one">%d فرد یہاں ہے</item>
+        <item quantity="other">%d افراد یہاں ہیں</item>
+    </plurals>
 </resources>

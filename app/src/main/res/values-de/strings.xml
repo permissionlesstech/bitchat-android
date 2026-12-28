@@ -1187,4 +1187,42 @@
     <string name="photo_capture_failed">Foto konnte nicht aufgenommen werden</string>
     <string name="cd_shutter">Foto aufnehmen oder Video aufzeichnen</string>
     <string name="cd_stop_recording">Aufnahme beenden</string>
+
+    <!-- Mini apps -->
+    <string name="mini_app">Mini-App</string>
+    <string name="mini_apps_title">Apps</string>
+    <string name="mini_apps_explanation">Wähle eine App, um sie gemeinsam zu öffnen. Was sie sendet, bleibt in diesem Chat.</string>
+    <string name="mini_apps_added">Hinzugefügt</string>
+    <string name="mini_app_add">App hinzufügen</string>
+    <string name="mini_app_add_hint">Eine HTML-Datei, die alles enthält, bis 512 KB</string>
+    <string name="mini_app_not_an_app">Das ist keine HTML-Datei bis 512 KB</string>
+    <string name="mini_app_no_space">Kein Platz für weitere Apps. Entferne zuerst eine.</string>
+    <string name="mini_app_remove">App entfernen</string>
+    <string name="mini_app_preview">Mini-App: %1$s</string>
+    <string name="mini_app_open">Öffnen</string>
+    <string name="mini_app_reload">App neu laden</string>
+    <string name="mini_app_news">Etwas Neues</string>
+    <string name="mini_app_alone">Noch ist niemand sonst hier</string>
+    <string name="mini_app_loading">App wird geholt</string>
+    <string name="mini_app_loading_hint">Sie kommt von jemandem aus diesem Chat. Sie hat keinen Zugriff auf das Internet oder deine anderen Chats.</string>
+    <string name="mini_app_unavailable">App konnte nicht geholt werden</string>
+    <string name="mini_app_unavailable_hint">Jemand, der sie hat, muss in Reichweite oder online sein.</string>
+    <string name="mini_app_needs_update">Braucht ein neueres BitChat</string>
+    <string name="mini_app_needs_update_hint">Aktualisiere BitChat, um diese App zu öffnen.</string>
+    <string name="mini_app_old_engine">Android System WebView ist zu alt</string>
+    <string name="mini_app_old_engine_hint">Aktualisiere es, um Apps zu öffnen. Diese Version kann sie nicht vom Internet fernhalten.</string>
+    <string name="mini_app_left">Du kannst diese App nicht öffnen</string>
+    <string name="mini_app_left_hint">Das können nur Personen im Chat.</string>
+    <string name="mini_app_stopped">Die App wurde beendet</string>
+    <string name="mini_app_stopped_hint">Was gesendet wurde, bleibt erhalten.</string>
+    <string name="cd_open_mini_apps">Apps öffnen</string>
+    <string name="cd_app_options">App-Optionen</string>
+    <plurals name="mini_app_joined">
+        <item quantity="one">%d Person ist beigetreten</item>
+        <item quantity="other">%d Personen sind beigetreten</item>
+    </plurals>
+    <plurals name="mini_app_here">
+        <item quantity="one">%d Person hier</item>
+        <item quantity="other">%d Personen hier</item>
+    </plurals>
 </resources>

@@ -162,6 +162,18 @@ object NostrEmbeddedBitChat {
         }
     }
     
+    /** Wraps what a mini app says in the private chat with the person who owns [recipientPubkeyHex]. */
+    fun encodeMiniAppFrameForNostr(
+        frame: ByteArray,
+        recipientPubkeyHex: String,
+        senderPeerID: String
+    ): String? = encodeGroupPacket(
+        MessageType.NOISE_ENCRYPTED,
+        byteArrayOf(NoisePayloadType.MINI_APP.value.toByte()) + frame,
+        recipientPubkeyHex,
+        senderPeerID
+    )
+
     /** Wraps a signed private-group state or key request for the member who owns [recipientPubkeyHex]. */
     fun encodeGroupStateForNostr(
         type: NoisePayloadType,

@@ -1175,4 +1175,40 @@
     <string name="photo_capture_failed">Tidak dapat mengambil foto</string>
     <string name="cd_shutter">Ambil foto atau rekam video</string>
     <string name="cd_stop_recording">Hentikan rekaman</string>
+
+    <!-- Mini apps -->
+    <string name="mini_app">Aplikasi mini</string>
+    <string name="mini_apps_title">Aplikasi</string>
+    <string name="mini_apps_explanation">Pilih aplikasi untuk dibuka bersama. Yang dikirimnya tetap di obrolan ini.</string>
+    <string name="mini_apps_added">Ditambahkan</string>
+    <string name="mini_app_add">Tambah aplikasi</string>
+    <string name="mini_app_add_hint">Satu file HTML berisi semuanya, maksimal 512 KB</string>
+    <string name="mini_app_not_an_app">Ini bukan file HTML berukuran maksimal 512 KB</string>
+    <string name="mini_app_no_space">Tidak ada ruang untuk aplikasi lain. Hapus satu terlebih dahulu.</string>
+    <string name="mini_app_remove">Hapus aplikasi</string>
+    <string name="mini_app_preview">Aplikasi mini: %1$s</string>
+    <string name="mini_app_open">Buka</string>
+    <string name="mini_app_reload">Muat ulang aplikasi</string>
+    <string name="mini_app_news">Ada yang baru</string>
+    <string name="mini_app_alone">Belum ada orang lain di sini</string>
+    <string name="mini_app_loading">Mengambil aplikasi</string>
+    <string name="mini_app_loading_hint">Aplikasi ini berasal dari seseorang di obrolan ini. Aplikasi tidak dapat mengakses internet atau obrolan Anda yang lain.</string>
+    <string name="mini_app_unavailable">Tidak dapat mengambil aplikasi</string>
+    <string name="mini_app_unavailable_hint">Orang yang memilikinya harus berada dalam jangkauan atau online.</string>
+    <string name="mini_app_needs_update">Butuh BitChat yang lebih baru</string>
+    <string name="mini_app_needs_update_hint">Perbarui BitChat untuk membuka aplikasi ini.</string>
+    <string name="mini_app_old_engine">Android System WebView terlalu lama</string>
+    <string name="mini_app_old_engine_hint">Perbarui untuk membuka aplikasi. Versi ini tidak dapat menjauhkan aplikasi dari internet.</string>
+    <string name="mini_app_left">Anda tidak dapat membuka aplikasi ini</string>
+    <string name="mini_app_left_hint">Hanya orang di obrolan ini yang bisa.</string>
+    <string name="mini_app_stopped">Aplikasi berhenti</string>
+    <string name="mini_app_stopped_hint">Yang sudah dikirim tetap tersimpan.</string>
+    <string name="cd_open_mini_apps">Buka aplikasi</string>
+    <string name="cd_app_options">Opsi aplikasi</string>
+    <plurals name="mini_app_joined">
+        <item quantity="other">%d orang bergabung</item>
+    </plurals>
+    <plurals name="mini_app_here">
+        <item quantity="other">%d orang di sini</item>
+    </plurals>
 </resources>

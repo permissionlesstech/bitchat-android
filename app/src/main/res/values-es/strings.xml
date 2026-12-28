@@ -1199,4 +1199,44 @@
     <string name="photo_capture_failed">No se pudo tomar la foto</string>
     <string name="cd_shutter">Tomar una foto o grabar vídeo</string>
     <string name="cd_stop_recording">Detener grabación</string>
+
+    <!-- Mini apps -->
+    <string name="mini_app">Miniaplicación</string>
+    <string name="mini_apps_title">Aplicaciones</string>
+    <string name="mini_apps_explanation">Elige una aplicación para abrirla juntos. Lo que envía se queda en este chat.</string>
+    <string name="mini_apps_added">Añadidas</string>
+    <string name="mini_app_add">Añadir una aplicación</string>
+    <string name="mini_app_add_hint">Un archivo HTML con todo incluido, de hasta 512 KB</string>
+    <string name="mini_app_not_an_app">Esto no es un archivo HTML de hasta 512 KB</string>
+    <string name="mini_app_no_space">No hay espacio para más aplicaciones. Elimina una primero.</string>
+    <string name="mini_app_remove">Eliminar aplicación</string>
+    <string name="mini_app_preview">Miniaplicación: %1$s</string>
+    <string name="mini_app_open">Abrir</string>
+    <string name="mini_app_reload">Recargar aplicación</string>
+    <string name="mini_app_news">Novedades</string>
+    <string name="mini_app_alone">Aún no hay nadie más aquí</string>
+    <string name="mini_app_loading">Obteniendo la aplicación</string>
+    <string name="mini_app_loading_hint">Viene de alguien de este chat. No puede acceder a internet ni a tus otros chats.</string>
+    <string name="mini_app_unavailable">No se pudo obtener la aplicación</string>
+    <string name="mini_app_unavailable_hint">Alguien que la tenga debe estar cerca o en línea.</string>
+    <string name="mini_app_needs_update">Necesita un BitChat más reciente</string>
+    <string name="mini_app_needs_update_hint">Actualiza BitChat para abrir esta aplicación.</string>
+    <string name="mini_app_old_engine">Android System WebView es demasiado antiguo</string>
+    <string name="mini_app_old_engine_hint">Actualízalo para abrir aplicaciones. Esta versión no puede mantenerlas alejadas de internet.</string>
+    <string name="mini_app_left">No puedes abrir esta aplicación</string>
+    <string name="mini_app_left_hint">Solo pueden las personas del chat.</string>
+    <string name="mini_app_stopped">La aplicación se detuvo</string>
+    <string name="mini_app_stopped_hint">Lo enviado se conserva.</string>
+    <string name="cd_open_mini_apps">Abrir aplicaciones</string>
+    <string name="cd_app_options">Opciones de la aplicación</string>
+    <plurals name="mini_app_joined">
+        <item quantity="one">%d persona se unió</item>
+        <item quantity="many">%d de personas se unieron</item>
+        <item quantity="other">%d personas se unieron</item>
+    </plurals>
+    <plurals name="mini_app_here">
+        <item quantity="one">%d persona aquí</item>
+        <item quantity="many">%d de personas aquí</item>
+        <item quantity="other">%d personas aquí</item>
+    </plurals>
 </resources>

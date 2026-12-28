@@ -1187,4 +1187,42 @@
     <string name="photo_capture_failed">گرفتن عکس ممکن نشد</string>
     <string name="cd_shutter">عکس بگیرید یا ویدیو ضبط کنید</string>
     <string name="cd_stop_recording">توقف ضبط</string>
+
+    <!-- Mini apps -->
+    <string name="mini_app">برنامک</string>
+    <string name="mini_apps_title">برنامه‌ها</string>
+    <string name="mini_apps_explanation">برنامه‌ای را برای باز کردن با هم انتخاب کنید. هرچه می‌فرستد در همین گفتگو می‌ماند.</string>
+    <string name="mini_apps_added">افزوده‌شده</string>
+    <string name="mini_app_add">افزودن برنامه</string>
+    <string name="mini_app_add_hint">یک فایل HTML با همه چیز در آن، تا ۵۱۲ کیلوبایت</string>
+    <string name="mini_app_not_an_app">این یک فایل HTML تا ۵۱۲ کیلوبایت نیست</string>
+    <string name="mini_app_no_space">جایی برای برنامه‌های بیشتر نیست. ابتدا یکی را حذف کنید.</string>
+    <string name="mini_app_remove">حذف برنامه</string>
+    <string name="mini_app_preview">برنامک: %1$s</string>
+    <string name="mini_app_open">باز کردن</string>
+    <string name="mini_app_reload">بارگذاری دوباره برنامه</string>
+    <string name="mini_app_news">چیز تازه</string>
+    <string name="mini_app_alone">هنوز کس دیگری اینجا نیست</string>
+    <string name="mini_app_loading">در حال دریافت برنامه</string>
+    <string name="mini_app_loading_hint">از کسی در همین گفتگو می‌آید. به اینترنت یا گفتگوهای دیگر شما دسترسی ندارد.</string>
+    <string name="mini_app_unavailable">دریافت برنامه ممکن نشد</string>
+    <string name="mini_app_unavailable_hint">کسی که آن را دارد باید در محدوده یا آنلاین باشد.</string>
+    <string name="mini_app_needs_update">به BitChat جدیدتری نیاز دارد</string>
+    <string name="mini_app_needs_update_hint">برای باز کردن این برنامه BitChat را به‌روز کنید.</string>
+    <string name="mini_app_old_engine">Android System WebView خیلی قدیمی است</string>
+    <string name="mini_app_old_engine_hint">برای باز کردن برنامه‌ها آن را به‌روز کنید. این نسخه نمی‌تواند آن‌ها را از اینترنت دور نگه دارد.</string>
+    <string name="mini_app_left">نمی‌توانید این برنامه را باز کنید</string>
+    <string name="mini_app_left_hint">فقط افراد حاضر در گفتگو می‌توانند.</string>
+    <string name="mini_app_stopped">برنامه متوقف شد</string>
+    <string name="mini_app_stopped_hint">آنچه فرستاده شده حفظ شده است.</string>
+    <string name="cd_open_mini_apps">باز کردن برنامه‌ها</string>
+    <string name="cd_app_options">گزینه‌های برنامه</string>
+    <plurals name="mini_app_joined">
+        <item quantity="one">%d نفر پیوست</item>
+        <item quantity="other">%d نفر پیوستند</item>
+    </plurals>
+    <plurals name="mini_app_here">
+        <item quantity="one">%d نفر اینجاست</item>
+        <item quantity="other">%d نفر اینجا هستند</item>
+    </plurals>
 </resources>

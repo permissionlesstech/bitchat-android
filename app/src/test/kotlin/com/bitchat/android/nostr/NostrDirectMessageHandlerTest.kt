@@ -205,12 +205,13 @@ class NostrDirectMessageHandlerTest {
     }
 
     @Test
-    fun `group traffic reaches groups only through the account identity`() {
+    fun `group and mini app traffic is taken only through the account identity`() {
         val application = RuntimeEnvironment.getApplication()
         val state = ChatState(scope).apply { setNickname("recipient") }
         val dataManager = DataManager(application)
         val messages = mutableListOf<List<Byte>>()
         val states = mutableListOf<Triple<NoisePayloadType, List<Byte>, String>>()
+        val frames = mutableListOf<Pair<List<Byte>, String>>()
         val handler = NostrDirectMessageHandler(
             application = application,
             state = state,
@@ -227,6 +228,7 @@ class NostrDirectMessageHandlerTest {
             dataManager = dataManager,
             seenStoreProvider = { mock<SeenMessageStore>() },
             onGroupMessage = { messages += it.toList() },
+            onMiniAppFrame = { frame, sender -> frames += frame.toList() to sender },
             onGroupState = { type, payload, sender ->
                 states += Triple(type, payload.toList(), sender)
             }
@@ -246,12 +248,18 @@ class NostrDirectMessageHandlerTest {
         fun invite(value: Byte) = NostrEmbeddedBitChat.encodeGroupStateForNostr(
             NoisePayloadType.GROUP_INVITE, byteArrayOf(value), recipient.publicKeyHex, peerID
         )
+        fun miniApp(value: Byte) = NostrEmbeddedBitChat.encodeMiniAppFrameForNostr(
+            byteArrayOf(value), recipient.publicKeyHex, peerID
+        )
 
+        receive(miniApp(5), geohash = "zzzzzz")
+        receive(miniApp(6), geohash = "")
         receive(message(1), geohash = "zzzzzz")
         receive(invite(2), geohash = "zzzzzz")
         receive(message(3), geohash = "")
         receive(invite(4), geohash = "")
 
+        assertEquals(listOf(listOf<Byte>(6) to sender.publicKeyHex), frames)
         assertEquals(listOf(listOf<Byte>(3)), messages)
         assertEquals(
             listOf(

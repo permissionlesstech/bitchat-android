@@ -7,6 +7,7 @@ import com.bitchat.android.groups.BitchatGroup
 import com.bitchat.android.groups.GroupCommandResult
 import com.bitchat.android.groups.GroupIds
 import com.bitchat.android.groups.GroupRuntime
+import com.bitchat.android.miniapps.MiniApps
 import com.bitchat.android.ui.ChatState
 import dagger.hilt.android.scopes.ActivityRetainedScoped
 import kotlinx.coroutines.flow.StateFlow
@@ -24,6 +25,7 @@ class GroupChatSession @Inject constructor(
     private val sessionScope: ChatSessionScope
 ) {
     val groups: StateFlow<List<BitchatGroup>> = groupRuntime.groups
+    val miniApps: MiniApps get() = groupRuntime.miniApps
 
     /** [onAccepted] gets false when the message was refused; the chat then says why. */
     fun sendGroupMessage(

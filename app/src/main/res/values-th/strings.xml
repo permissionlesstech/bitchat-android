@@ -1175,4 +1175,40 @@
     <string name="photo_capture_failed">ไม่สามารถถ่ายรูปได้</string>
     <string name="cd_shutter">ถ่ายรูปหรือบันทึกวิดีโอ</string>
     <string name="cd_stop_recording">หยุดบันทึกวิดีโอ</string>
+
+    <!-- Mini apps -->
+    <string name="mini_app">มินิแอป</string>
+    <string name="mini_apps_title">แอป</string>
+    <string name="mini_apps_explanation">เลือกแอปเพื่อเปิดด้วยกัน สิ่งที่แอปส่งจะอยู่ในแชทนี้เท่านั้น</string>
+    <string name="mini_apps_added">ที่เพิ่มไว้</string>
+    <string name="mini_app_add">เพิ่มแอป</string>
+    <string name="mini_app_add_hint">ไฟล์ HTML ที่มีทุกอย่างครบในตัว ไม่เกิน 512 KB</string>
+    <string name="mini_app_not_an_app">นี่ไม่ใช่ไฟล์ HTML ขนาดไม่เกิน 512 KB</string>
+    <string name="mini_app_no_space">ไม่มีที่ว่างสำหรับแอปเพิ่ม โปรดลบออกหนึ่งแอปก่อน</string>
+    <string name="mini_app_remove">ลบแอป</string>
+    <string name="mini_app_preview">มินิแอป: %1$s</string>
+    <string name="mini_app_open">เปิด</string>
+    <string name="mini_app_reload">โหลดแอปใหม่</string>
+    <string name="mini_app_news">มีสิ่งใหม่</string>
+    <string name="mini_app_alone">ยังไม่มีใครอยู่ที่นี่</string>
+    <string name="mini_app_loading">กำลังรับแอป</string>
+    <string name="mini_app_loading_hint">แอปนี้มาจากคนในแชทนี้ และเข้าถึงอินเทอร์เน็ตหรือแชทอื่นของคุณไม่ได้</string>
+    <string name="mini_app_unavailable">รับแอปไม่สำเร็จ</string>
+    <string name="mini_app_unavailable_hint">คนที่มีแอปนี้ต้องอยู่ในระยะหรือออนไลน์อยู่</string>
+    <string name="mini_app_needs_update">ต้องใช้ BitChat เวอร์ชันใหม่กว่า</string>
+    <string name="mini_app_needs_update_hint">อัปเดต BitChat เพื่อเปิดแอปนี้</string>
+    <string name="mini_app_old_engine">Android System WebView เก่าเกินไป</string>
+    <string name="mini_app_old_engine_hint">อัปเดตเพื่อเปิดแอป เวอร์ชันนี้กันแอปออกจากอินเทอร์เน็ตไม่ได้</string>
+    <string name="mini_app_left">คุณเปิดแอปนี้ไม่ได้</string>
+    <string name="mini_app_left_hint">เปิดได้เฉพาะคนในแชทเท่านั้น</string>
+    <string name="mini_app_stopped">แอปหยุดทำงาน</string>
+    <string name="mini_app_stopped_hint">สิ่งที่ส่งไปแล้วยังอยู่</string>
+    <string name="cd_open_mini_apps">เปิดรายการแอป</string>
+    <string name="cd_app_options">ตัวเลือกแอป</string>
+    <plurals name="mini_app_joined">
+        <item quantity="other">เข้าร่วมแล้ว %d คน</item>
+    </plurals>
+    <plurals name="mini_app_here">
+        <item quantity="other">อยู่ที่นี่ %d คน</item>
+    </plurals>
 </resources>

@@ -1187,4 +1187,42 @@
     <string name="photo_capture_failed">ფოტოს გადაღება ვერ მოხერხდა</string>
     <string name="cd_shutter">გადაიღეთ ფოტო ან ჩაწერეთ ვიდეო</string>
     <string name="cd_stop_recording">ჩაწერის შეწყვეტა</string>
+
+    <!-- Mini apps -->
+    <string name="mini_app">მინი აპი</string>
+    <string name="mini_apps_title">აპები</string>
+    <string name="mini_apps_explanation">აირჩიეთ აპი ერთად გასახსნელად. რასაც ის აგზავნის, ამ ჩატში რჩება.</string>
+    <string name="mini_apps_added">დამატებული</string>
+    <string name="mini_app_add">აპის დამატება</string>
+    <string name="mini_app_add_hint">HTML ფაილი, რომელშიც ყველაფერია, 512 კბ-მდე</string>
+    <string name="mini_app_not_an_app">ეს არ არის 512 კბ-მდე ზომის HTML ფაილი</string>
+    <string name="mini_app_no_space">მეტი აპისთვის ადგილი არ არის. ჯერ ერთი წაშალეთ.</string>
+    <string name="mini_app_remove">აპის წაშლა</string>
+    <string name="mini_app_preview">მინი აპი: %1$s</string>
+    <string name="mini_app_open">გახსნა</string>
+    <string name="mini_app_reload">აპის ხელახლა ჩატვირთვა</string>
+    <string name="mini_app_news">რაღაც ახალი</string>
+    <string name="mini_app_alone">აქ ჯერ სხვა არავინ არის</string>
+    <string name="mini_app_loading">აპის მიღება</string>
+    <string name="mini_app_loading_hint">ის ამ ჩატის წევრისგან მოდის. მას არ აქვს წვდომა ინტერნეტზე ან თქვენს სხვა ჩატებზე.</string>
+    <string name="mini_app_unavailable">აპის მიღება ვერ მოხერხდა</string>
+    <string name="mini_app_unavailable_hint">ვისაც ის აქვს, ახლოს ან ონლაინ უნდა იყოს.</string>
+    <string name="mini_app_needs_update">საჭიროა უფრო ახალი BitChat</string>
+    <string name="mini_app_needs_update_hint">განაახლეთ BitChat ამ აპის გასახსნელად.</string>
+    <string name="mini_app_old_engine">Android System WebView ძალიან ძველია</string>
+    <string name="mini_app_old_engine_hint">განაახლეთ ის აპების გასახსნელად. ეს ვერსია მათ ინტერნეტისგან ვერ იზოლირებს.</string>
+    <string name="mini_app_left">ამ აპს ვერ გახსნით</string>
+    <string name="mini_app_left_hint">ეს მხოლოდ ჩატის წევრებს შეუძლიათ.</string>
+    <string name="mini_app_stopped">აპი შეჩერდა</string>
+    <string name="mini_app_stopped_hint">გაგზავნილი შენახულია.</string>
+    <string name="cd_open_mini_apps">აპების გახსნა</string>
+    <string name="cd_app_options">აპის პარამეტრები</string>
+    <plurals name="mini_app_joined">
+        <item quantity="one">შემოუერთდა %d ადამიანი</item>
+        <item quantity="other">შემოუერთდა %d ადამიანი</item>
+    </plurals>
+    <plurals name="mini_app_here">
+        <item quantity="one">აქ არის %d ადამიანი</item>
+        <item quantity="other">აქ არის %d ადამიანი</item>
+    </plurals>
 </resources>

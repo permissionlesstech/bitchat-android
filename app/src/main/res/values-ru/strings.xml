@@ -1211,4 +1211,46 @@
     <string name="photo_capture_failed">Не удалось сделать фото</string>
     <string name="cd_shutter">Сделать фото или записать видео</string>
     <string name="cd_stop_recording">Остановить запись</string>
+
+    <!-- Mini apps -->
+    <string name="mini_app">Мини-приложение</string>
+    <string name="mini_apps_title">Приложения</string>
+    <string name="mini_apps_explanation">Выберите приложение, чтобы открыть его вместе. Всё, что оно отправляет, остаётся в этом чате.</string>
+    <string name="mini_apps_added">Добавленные</string>
+    <string name="mini_app_add">Добавить приложение</string>
+    <string name="mini_app_add_hint">HTML-файл, в котором есть всё нужное, до 512 КБ</string>
+    <string name="mini_app_not_an_app">Это не HTML-файл размером до 512 КБ</string>
+    <string name="mini_app_no_space">Для новых приложений нет места. Сначала удалите одно.</string>
+    <string name="mini_app_remove">Удалить приложение</string>
+    <string name="mini_app_preview">Мини-приложение: %1$s</string>
+    <string name="mini_app_open">Открыть</string>
+    <string name="mini_app_reload">Перезагрузить приложение</string>
+    <string name="mini_app_news">Есть новое</string>
+    <string name="mini_app_alone">Пока здесь больше никого нет</string>
+    <string name="mini_app_loading">Получение приложения</string>
+    <string name="mini_app_loading_hint">Его прислал кто-то из этого чата. У него нет доступа к интернету и другим вашим чатам.</string>
+    <string name="mini_app_unavailable">Не удалось получить приложение</string>
+    <string name="mini_app_unavailable_hint">Тот, у кого оно есть, должен быть рядом или в сети.</string>
+    <string name="mini_app_needs_update">Нужна более новая версия BitChat</string>
+    <string name="mini_app_needs_update_hint">Обновите BitChat, чтобы открыть это приложение.</string>
+    <string name="mini_app_old_engine">Android System WebView устарел</string>
+    <string name="mini_app_old_engine_hint">Обновите его, чтобы открывать приложения. Эта версия не может отрезать их от интернета.</string>
+    <string name="mini_app_left">Вы не можете открыть это приложение</string>
+    <string name="mini_app_left_hint">Это могут только участники чата.</string>
+    <string name="mini_app_stopped">Приложение остановилось</string>
+    <string name="mini_app_stopped_hint">Всё отправленное сохранено.</string>
+    <string name="cd_open_mini_apps">Открыть приложения</string>
+    <string name="cd_app_options">Параметры приложения</string>
+    <plurals name="mini_app_joined">
+        <item quantity="one">Присоединился %d человек</item>
+        <item quantity="few">Присоединились %d человека</item>
+        <item quantity="many">Присоединились %d человек</item>
+        <item quantity="other">Присоединились %d человека</item>
+    </plurals>
+    <plurals name="mini_app_here">
+        <item quantity="one">Здесь %d человек</item>
+        <item quantity="few">Здесь %d человека</item>
+        <item quantity="many">Здесь %d человек</item>
+        <item quantity="other">Здесь %d человека</item>
+    </plurals>
 </resources>

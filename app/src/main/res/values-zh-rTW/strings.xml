@@ -1175,4 +1175,40 @@
     <string name="photo_capture_failed">無法拍攝照片</string>
     <string name="cd_shutter">拍照或錄影</string>
     <string name="cd_stop_recording">停止錄影</string>
+
+    <!-- Mini apps -->
+    <string name="mini_app">小程式</string>
+    <string name="mini_apps_title">應用程式</string>
+    <string name="mini_apps_explanation">選擇一個應用程式一起開啟。它傳送的內容只會留在此聊天中。</string>
+    <string name="mini_apps_added">已新增</string>
+    <string name="mini_app_add">新增應用程式</string>
+    <string name="mini_app_add_hint">包含所有內容的 HTML 檔案，最大 512 KB</string>
+    <string name="mini_app_not_an_app">這不是 512 KB 以內的 HTML 檔案</string>
+    <string name="mini_app_no_space">沒有空間新增更多應用程式。請先移除一個。</string>
+    <string name="mini_app_remove">移除應用程式</string>
+    <string name="mini_app_preview">小程式：%1$s</string>
+    <string name="mini_app_open">開啟</string>
+    <string name="mini_app_reload">重新載入應用程式</string>
+    <string name="mini_app_news">有新內容</string>
+    <string name="mini_app_alone">還沒有其他人</string>
+    <string name="mini_app_loading">正在取得應用程式</string>
+    <string name="mini_app_loading_hint">它來自此聊天中的某個人，無法存取網際網路或你的其他聊天。</string>
+    <string name="mini_app_unavailable">無法取得應用程式</string>
+    <string name="mini_app_unavailable_hint">擁有它的人需要在範圍內或在線上。</string>
+    <string name="mini_app_needs_update">需要較新版本的 BitChat</string>
+    <string name="mini_app_needs_update_hint">更新 BitChat 以開啟此應用程式。</string>
+    <string name="mini_app_old_engine">Android System WebView 版本過舊</string>
+    <string name="mini_app_old_engine_hint">更新後才能開啟應用程式。此版本無法將應用程式與網際網路隔離。</string>
+    <string name="mini_app_left">你無法開啟此應用程式</string>
+    <string name="mini_app_left_hint">只有聊天中的人可以開啟。</string>
+    <string name="mini_app_stopped">應用程式已停止</string>
+    <string name="mini_app_stopped_hint">已傳送的內容會保留。</string>
+    <string name="cd_open_mini_apps">開啟應用程式</string>
+    <string name="cd_app_options">應用程式選項</string>
+    <plurals name="mini_app_joined">
+        <item quantity="other">%d 人已加入</item>
+    </plurals>
+    <plurals name="mini_app_here">
+        <item quantity="other">%d 人在此</item>
+    </plurals>
 </resources>

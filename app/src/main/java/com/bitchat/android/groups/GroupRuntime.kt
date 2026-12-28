@@ -4,6 +4,8 @@ import android.content.Context
 import com.bitchat.android.favorites.FavoritesChangeListener
 import com.bitchat.android.favorites.FavoritesPersistenceService
 import com.bitchat.android.geohash.createLocationProvider
+import com.bitchat.android.miniapps.MiniAppCoordinator
+import com.bitchat.android.miniapps.MiniApps
 import com.bitchat.android.model.NoisePayloadType
 import com.bitchat.android.nostr.NostrRelayManager
 import com.bitchat.android.service.MeshForegroundService
@@ -21,7 +23,20 @@ class GroupRuntime private constructor(context: Context) :
         makeEnvironment = { host -> AndroidGroupEnvironment(context, host) }
     ) {
 
+    /** The mini apps of all private chats and groups. They run on the thread that owns the groups. */
+    val miniApps = MiniApps(
+        context = context,
+        environment = environment,
+        sendToGroup = { id, frame, onlyTo, live -> coordinator.sendAppFrame(id, frame, onlyTo, live) },
+        groupOf = ::currentGroup,
+        scope = scope,
+        post = ::post
+    )
+
     override fun onStarted() {
+        environment.miniAppFrames = miniApps::onFrame
+        environment.onConversationDeleted = miniApps::forgetConversation
+        miniApps.start()
         watchRelays()
         runCatching { FavoritesPersistenceService.shared.addListener(favoritesListener) }
     }
@@ -71,6 +86,19 @@ class GroupRuntime private constructor(context: Context) :
 
     fun onNostrMessage(payload: ByteArray) = post { coordinator.onMessage(payload, viaNostr = true) }
 
+    fun onNostrMiniAppFrame(frame: ByteArray, senderPubkeyHex: String) = post {
+        FavoritesPersistenceService.shared.findNoiseKey(senderPubkeyHex)?.let {
+            onDirectMiniAppFrame(ContactIdentityResolver.fingerprintHex(it), frame)
+        }
+    }
+
+    override fun onDirectMiniAppFrame(fingerprint: String, frame: ByteArray) =
+        miniApps.onFrame(MiniAppCoordinator.directConversation(fingerprint), fingerprint, frame)
+
+    override fun onPeerConnected(fingerprint: String) = miniApps.onPeerConnected(fingerprint)
+
+    override fun onWipe() = miniApps.wipe()
+
     fun onNostrState(type: NoisePayloadType, payload: ByteArray, senderPubkeyHex: String) = post {
         val favorite = FavoritesPersistenceService.shared.findNoiseKey(senderPubkeyHex)
         coordinator.onState(
@@ -98,7 +126,12 @@ class GroupRuntime private constructor(context: Context) :
                 .distinctUntilChanged()
                 .collect { isConnected ->
                     if (isSuspended) return@collect
-                    if (isConnected) coordinator.flush() else coordinator.onRelaysDisconnected()
+                    if (isConnected) {
+                        coordinator.flush()
+                        miniApps.onRelaysConnected()
+                    } else {
+                        coordinator.onRelaysDisconnected()
+                    }
                 }
         }
     }

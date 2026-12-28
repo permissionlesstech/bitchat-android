@@ -94,9 +94,9 @@ more than one screen there, not here.
   (`OverviewHero`). The chat stays open behind it. Everything to do there is a row in a card, and
   rows that cannot work are left out: Walkie-talkie needs a person on the mesh, Favorite needs more
   than a Nostr key.
-- A group's chat has the walkie-talkie and the crew radar at the end of its header, joined on an
-  island (`GroupHeaderIsland`). Both are there whoever is in range, since both also work over the
-  internet.
+- A group's chat has the mini apps, the walkie-talkie and the crew radar at the end of its header,
+  joined on an island (`GroupHeaderIsland`). They are there whoever is in range, since they also
+  work over the internet. A private chat has the gamepad of the mini apps alone.
 - **A person** goes on with Message and Walkie-talkie, Verify and Favorite, Shared, the groups in
   common, and Mute above Block. **A group** goes on with Crew radar and Walkie-talkie, Shared, its
   members, and Mute above Leave. Members lead to their profile, whose Message opens a chat; admins also get the ⋮ menu to manage them. Going back retraces the pages.
@@ -168,6 +168,18 @@ more than one screen there, not here.
   the field stays, because commands still work.
 - **Press.** Round buttons dip under the finger instead of showing a ripple. A ripple is always
   clipped to the shape it is in, never a bare rectangle.
+
+## Mini apps
+
+- The gamepad in the header of a private chat or group opens Apps: one card with those that come with
+  BitChat, one with those added, and a row to add an HTML file. A tap invites the chat and opens the app.
+- An invite is a raised ticket in the chat with the app's own emoji, its name and one line: how many have
+  joined, "Something new", or what is missing. All of it is one target. The button says Join until we have been in.
+- An app fills the page under our header, which always names the app and says who is here. The header is
+  never covered, so what an app shows cannot pass for BitChat.
+- Getting an app says where it comes from and what it cannot reach. When nobody who has it is around, the page says so and offers
+  to try again.
+- Apps get the paper colours as CSS variables (`MINI_APPS_V1.md`), and change with the theme.
 
 ## Channels
 
@@ -351,6 +363,7 @@ more than one screen there, not here.
   That was only confirmed in the libraries.
 - The watch's photo viewer eases in. Whether it eases out depends on the system.
 - The QR scanner's picture should come out from under a black cover once the camera delivers.
+- Mini apps ran in Chromium with the app's own page script and policy, not yet on a phone.
 - Dragging the map was only tried on an emulator.
 - The watch's crew radar: how far the compass can be trusted, how soon a position is found outdoors and on
   the wrist, and what sharing for hours costs its battery.

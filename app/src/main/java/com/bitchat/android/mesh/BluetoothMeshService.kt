@@ -1574,6 +1574,14 @@ class BluetoothMeshService(private val context: Context) : TransportBridgeServic
         )
     }
 
+    fun sendMiniAppFrame(frame: ByteArray, recipientPeerID: String) {
+        sendNoisePayloadToPeer(
+            NoisePayload(NoisePayloadType.MINI_APP, frame),
+            recipientPeerID,
+            "mini app frame"
+        )
+    }
+
     fun sendBoardPayload(payload: ByteArray): Boolean {
         val packet = signPacketBeforeBroadcast(
             MeshBoardTraffic.createPacket(payload, hexStringToByteArray(myPeerID), MAX_TTL)

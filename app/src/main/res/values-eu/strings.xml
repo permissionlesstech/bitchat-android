@@ -1187,4 +1187,42 @@
     <string name="photo_capture_failed">Ezin izan da argazkia atera</string>
     <string name="cd_shutter">Atera argazki bat edo grabatu bideoa</string>
     <string name="cd_stop_recording">Gelditu grabaketa</string>
+
+    <!-- Mini apps -->
+    <string name="mini_app">Miniaplikazioa</string>
+    <string name="mini_apps_title">Aplikazioak</string>
+    <string name="mini_apps_explanation">Aukeratu elkarrekin irekitzeko aplikazio bat. Bidaltzen duena txat honetan geratzen da.</string>
+    <string name="mini_apps_added">Gehituta</string>
+    <string name="mini_app_add">Gehitu aplikazio bat</string>
+    <string name="mini_app_add_hint">Dena barruan duen HTML fitxategi bat, gehienez 512 KB</string>
+    <string name="mini_app_not_an_app">Hau ez da gehienez 512 KB-ko HTML fitxategi bat</string>
+    <string name="mini_app_no_space">Ez dago aplikazio gehiagorentzako lekurik. Kendu bat lehenik.</string>
+    <string name="mini_app_remove">Kendu aplikazioa</string>
+    <string name="mini_app_preview">Miniaplikazioa: %1$s</string>
+    <string name="mini_app_open">Ireki</string>
+    <string name="mini_app_reload">Kargatu berriro aplikazioa</string>
+    <string name="mini_app_news">Zerbait berria</string>
+    <string name="mini_app_alone">Oraindik ez dago beste inor hemen</string>
+    <string name="mini_app_loading">Aplikazioa eskuratzen</string>
+    <string name="mini_app_loading_hint">Txat honetako norbaitengandik dator. Ezin da Internetera edo zure beste txatetara sartu.</string>
+    <string name="mini_app_unavailable">Ezin izan da aplikazioa eskuratu</string>
+    <string name="mini_app_unavailable_hint">Aplikazioa duen norbaitek inguruan edo linean egon behar du.</string>
+    <string name="mini_app_needs_update">BitChat berriagoa behar du</string>
+    <string name="mini_app_needs_update_hint">Eguneratu BitChat aplikazio hau irekitzeko.</string>
+    <string name="mini_app_old_engine">Android System WebView zaharregia da</string>
+    <string name="mini_app_old_engine_hint">Eguneratu aplikazioak irekitzeko. Bertsio honek ezin ditu Internetetik urrun eduki.</string>
+    <string name="mini_app_left">Ezin duzu aplikazio hau ireki</string>
+    <string name="mini_app_left_hint">Txateko pertsonek bakarrik ireki dezakete.</string>
+    <string name="mini_app_stopped">Aplikazioa gelditu da</string>
+    <string name="mini_app_stopped_hint">Bidalitakoa gordeta dago.</string>
+    <string name="cd_open_mini_apps">Ireki aplikazioak</string>
+    <string name="cd_app_options">Aplikazioaren aukerak</string>
+    <plurals name="mini_app_joined">
+        <item quantity="one">Pertsona %d batu da</item>
+        <item quantity="other">%d pertsona batu dira</item>
+    </plurals>
+    <plurals name="mini_app_here">
+        <item quantity="one">Pertsona %d hemen</item>
+        <item quantity="other">%d pertsona hemen</item>
+    </plurals>
 </resources>

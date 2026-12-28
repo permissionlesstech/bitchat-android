@@ -87,6 +87,9 @@ internal class NostrBackgroundEventProcessor(
         dataManager = dataManager,
         decryptionDispatcher = directMessageDecryptionDispatcher,
         onGroupMessage = { GroupRuntime.getInstance(application).onNostrMessage(it) },
+        onMiniAppFrame = { frame, senderPubkeyHex ->
+            GroupRuntime.getInstance(application).onNostrMiniAppFrame(frame, senderPubkeyHex)
+        },
         onGroupState = { type, payload, senderPubkeyHex ->
             GroupRuntime.getInstance(application).onNostrState(type, payload, senderPubkeyHex)
         },

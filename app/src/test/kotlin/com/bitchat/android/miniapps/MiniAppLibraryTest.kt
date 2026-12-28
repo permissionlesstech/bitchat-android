@@ -1,0 +1,78 @@
+package com.bitchat.android.miniapps
+
+import com.bitchat.android.model.MiniAppInvite
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.File
+
+class MiniAppLibraryTest {
+    private val files = MemoryFiles()
+    private val assets = listOf(File("src/main/assets/mini_apps"), File("app/src/main/assets/mini_apps")).first(File::isDirectory)
+    private fun library() = MiniAppLibrary({ File(assets, it).readBytes() }, files).also { it.load() }
+    private val note = requireNotNull(MiniAppPackage.ofHtml("<!doctype html><title>Notes</title>".toByteArray()))
+
+    @Test
+    fun `every app that comes with BitChat can be shared`() {
+        val apps = library().apps.value
+        assertEquals(listOf("Chess", "Four in a row", "Sea battle", "Doodle wall"), apps.map { it.manifest.name })
+        assertEquals(listOf(2, 2, 2, 0), apps.map { it.manifest.maxPlayers })
+        apps.forEach { app ->
+            val content = requireNotNull(library().content(app.hashHex))
+            assertTrue(app.manifest.icon.isNotEmpty() && app.manifest.description.isNotEmpty())
+            val invite = requireNotNull(MiniAppPackage.ofHtml(content)).invite(ByteArray(16))
+            assertEquals(invite, MiniAppInvite.parse(invite.encode()))
+        }
+    }
+
+    @Test
+    fun `the apps that come with BitChat load nothing from elsewhere`() {
+        library().apps.value.forEach { app ->
+            val html = requireNotNull(library().content(app.hashHex)).decodeToString()
+            assertFalse(app.manifest.name, Regex("https?://|\\bsrc=|@import|url\\(").containsMatchIn(html))
+        }
+    }
+
+    @Test
+    fun `an added app is there after a restart until it is removed`() {
+        assertNotNull(library().add(note))
+        val library = library()
+        assertArrayEquals(note.content, library.content(note.hashHex))
+        library.remove(note.hashHex)
+        assertNull(library().find(note.hashHex))
+    }
+
+    @Test
+    fun `a file whose content has changed is not opened under its old name`() {
+        library().add(note)
+        files.save(note.hashHex, "<!doctype html><title>Else</title>".toByteArray())
+        assertNull(library().content(note.hashHex))
+    }
+
+    @Test
+    fun `a wipe leaves only what comes with BitChat`() {
+        val library = library()
+        library.add(note)
+        library.wipe()
+        assertTrue(library.apps.value.all { it.isBuiltIn })
+        assertTrue(files.names().isEmpty())
+    }
+}
+
+internal class MemoryFiles : MiniAppFiles {
+    private val files = mutableMapOf<String, ByteArray>()
+    override fun names() = files.keys.toList()
+    override fun load(name: String) = files[name]
+    override fun save(name: String, bytes: ByteArray): Boolean {
+        files[name] = bytes
+        return true
+    }
+
+    override fun delete(name: String) {
+        files -= name
+    }
+}

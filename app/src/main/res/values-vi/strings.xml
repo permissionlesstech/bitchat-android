@@ -1175,4 +1175,40 @@
     <string name="photo_capture_failed">Không thể chụp ảnh</string>
     <string name="cd_shutter">Chụp ảnh hoặc quay video</string>
     <string name="cd_stop_recording">Dừng quay</string>
+
+    <!-- Mini apps -->
+    <string name="mini_app">Ứng dụng mini</string>
+    <string name="mini_apps_title">Ứng dụng</string>
+    <string name="mini_apps_explanation">Chọn một ứng dụng để cùng mở. Những gì ứng dụng gửi chỉ ở lại trong cuộc trò chuyện này.</string>
+    <string name="mini_apps_added">Đã thêm</string>
+    <string name="mini_app_add">Thêm ứng dụng</string>
+    <string name="mini_app_add_hint">Một tệp HTML chứa đủ mọi thứ, tối đa 512 KB</string>
+    <string name="mini_app_not_an_app">Đây không phải là tệp HTML tối đa 512 KB</string>
+    <string name="mini_app_no_space">Không còn chỗ cho ứng dụng khác. Hãy xóa bớt một ứng dụng trước.</string>
+    <string name="mini_app_remove">Xóa ứng dụng</string>
+    <string name="mini_app_preview">Ứng dụng mini: %1$s</string>
+    <string name="mini_app_open">Mở</string>
+    <string name="mini_app_reload">Tải lại ứng dụng</string>
+    <string name="mini_app_news">Có điều mới</string>
+    <string name="mini_app_alone">Chưa có ai khác ở đây</string>
+    <string name="mini_app_loading">Đang lấy ứng dụng</string>
+    <string name="mini_app_loading_hint">Ứng dụng này đến từ một người trong cuộc trò chuyện. Nó không thể truy cập internet hay các cuộc trò chuyện khác của bạn.</string>
+    <string name="mini_app_unavailable">Không lấy được ứng dụng</string>
+    <string name="mini_app_unavailable_hint">Người có ứng dụng này cần ở trong phạm vi hoặc trực tuyến.</string>
+    <string name="mini_app_needs_update">Cần BitChat mới hơn</string>
+    <string name="mini_app_needs_update_hint">Cập nhật BitChat để mở ứng dụng này.</string>
+    <string name="mini_app_old_engine">Android System WebView quá cũ</string>
+    <string name="mini_app_old_engine_hint">Hãy cập nhật để mở ứng dụng. Phiên bản này không thể ngăn ứng dụng truy cập internet.</string>
+    <string name="mini_app_left">Bạn không thể mở ứng dụng này</string>
+    <string name="mini_app_left_hint">Chỉ những người trong cuộc trò chuyện mới có thể.</string>
+    <string name="mini_app_stopped">Ứng dụng đã dừng</string>
+    <string name="mini_app_stopped_hint">Những gì đã gửi vẫn được giữ lại.</string>
+    <string name="cd_open_mini_apps">Mở danh sách ứng dụng</string>
+    <string name="cd_app_options">Tùy chọn ứng dụng</string>
+    <plurals name="mini_app_joined">
+        <item quantity="other">%d người đã tham gia</item>
+    </plurals>
+    <plurals name="mini_app_here">
+        <item quantity="other">%d người ở đây</item>
+    </plurals>
 </resources>
