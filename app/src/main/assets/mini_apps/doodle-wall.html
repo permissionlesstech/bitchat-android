@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <title>Doodle wall</title>
-<meta name="description" content="One wall for the whole group. Everyone draws at the same time.">
+<meta name="description" content="For everyone here. Draw together at the same time.">
 <meta name="bitchat-icon" content="🎨">
 <meta name="bitchat-players" content="0">
 <style>
@@ -30,13 +30,63 @@
 </style>
 </head>
 <body>
-<div id="space"><div id="wall"><canvas id="done"></canvas><canvas id="now"></canvas><div id="empty">Draw something. Everyone here sees it as you draw.</div></div></div>
+<div id="space"><div id="wall" dir="ltr"><canvas id="done"></canvas><canvas id="now"></canvas><div id="empty" dir="auto"></div></div></div>
 <div id="note" role="status"></div>
-<div id="people" aria-label="Who has drawn. Tap to see only their part."></div>
-<div class="row" id="stamps" aria-label="Stamps"></div>
-<div class="row" id="colors" aria-label="Colours"></div>
+<div id="people"></div>
+<div class="row" id="stamps"></div>
+<div class="row" id="colors"></div>
 <script>
 'use strict';
+
+// Every text in English and in the languages of BitChat, in the same order.
+const TEXTS = {
+  en: "You|Someone|Could not send that|Black|Draw something. Everyone here sees it as you draw.|Your part of this wall is full|Line width|Undo|Stamp|Red|Yellow|Green|Blue|Purple|Pink",
+  de: "Du|Jemand|Konnte nicht gesendet werden|Schwarz|Zeichne etwas. Alle hier sehen dir dabei zu.|Dein Teil dieser Wand ist voll|Strichstärke|Rückgängig|Stempel|Rot|Gelb|Grün|Blau|Lila|Rosa",
+  fr: "Toi|Quelqu'un|Envoi impossible|Noirs|Dessine quelque chose. Tout le monde ici te voit dessiner.|Ta part de ce mur est pleine|Épaisseur du trait|Annuler|Tampon|Rouge|Jaune|Vert|Bleu|Violet|Rose",
+  es: "Tú|Alguien|No se pudo enviar|Negras|Dibuja algo. Todos aquí lo ven mientras dibujas.|Tu parte de este muro está llena|Grosor de línea|Deshacer|Sello|Rojo|Amarillo|Verde|Azul|Morado|Rosa",
+  it: "Tu|Qualcuno|Invio non riuscito|Nero|Disegna qualcosa. Tutti qui ti vedono mentre disegni.|La tua parte di muro è piena|Spessore della linea|Annulla|Timbro|Rosso|Giallo|Verde|Blu|Viola|Rosa",
+  nl: "Jij|Iemand|Kan dat niet versturen|Zwart|Teken iets. Iedereen hier ziet het terwijl je tekent.|Jouw deel van deze muur is vol|Lijndikte|Ongedaan maken|Stempel|Rood|Geel|Groen|Blauw|Paars|Roze",
+  pl: "Ty|Ktoś|Nie udało się wysłać|Czarne|Narysuj coś. Wszyscy tutaj widzą, jak rysujesz.|Twoja część ściany jest pełna|Grubość linii|Cofnij|Stempel|Czerwony|Żółty|Zielony|Niebieski|Fioletowy|Różowy",
+  pt: "Você|Alguém|Não foi possível enviar|Pretas|Desenhe algo. Todos aqui veem enquanto desenha.|A sua parte deste mural está cheia|Espessura da linha|Anular|Carimbo|Vermelho|Amarelo|Verde|Azul|Roxo|Rosa",
+  'pt-BR': "Você|Alguém|Não foi possível enviar|Pretas|Desenhe algo. Todos aqui veem enquanto você desenha.|Sua parte deste mural está cheia|Espessura da linha|Desfazer|Carimbo|Vermelho|Amarelo|Verde|Azul|Roxo|Rosa",
+  ru: "Вы|Кто-то|Не удалось отправить|Чёрные|Нарисуйте что-нибудь. Все здесь видят, как вы рисуете.|Ваша часть стены заполнена|Толщина линии|Отменить|Штамп|Красный|Жёлтый|Зелёный|Синий|Фиолетовый|Розовый",
+  uk: "Ви|Хтось|Не вдалося надіслати|Чорні|Намалюйте щось. Усі тут бачать, як ви малюєте.|Ваша частина стіни заповнена|Товщина лінії|Скасувати|Штамп|Червоний|Жовтий|Зелений|Синій|Фіолетовий|Рожевий",
+  sv: "Du|Någon|Det gick inte att skicka|Svart|Rita något. Alla här ser det medan du ritar.|Din del av väggen är full|Linjebredd|Ångra|Stämpel|Röd|Gul|Grön|Blå|Lila|Rosa",
+  tr: "Sen|Biri|Gönderilemedi|Siyah|Bir şey çiz. Buradaki herkes çizerken görür.|Duvardaki yerin doldu|Çizgi kalınlığı|Geri al|Damga|Kırmızı|Sarı|Yeşil|Mavi|Mor|Pembe",
+  ar: "أنت|شخص ما|تعذّر الإرسال|الأسود|ارسم شيئًا. الجميع هنا يراه أثناء رسمك.|امتلأ نصيبك من هذا الجدار|سماكة الخط|تراجع|ختم|أحمر|أصفر|أخضر|أزرق|بنفسجي|وردي",
+  he: "את/ה|מישהו|לא ניתן היה לשלוח|שחור|אפשר לצייר משהו. כולם כאן רואים תוך כדי.|החלק שלך בקיר מלא|עובי הקו|ביטול|חותמת|אדום|צהוב|ירוק|כחול|סגול|ורוד",
+  fa: "شما|کسی|ارسال نشد|سیاه|چیزی بکشید. همه اینجا هم‌زمان آن را می‌بینند.|سهم شما از این دیوار پر است|ضخامت خط|واگرد|مهر|قرمز|زرد|سبز|آبی|بنفش|صورتی",
+  ja: "あなた|だれか|送信できませんでした|黒|何か描いてみましょう。描く様子がみんなに見えます。|この壁のあなたの分はいっぱいです|線の太さ|元に戻す|スタンプ|赤|黄|緑|青|紫|ピンク",
+  ko: "나|누군가|보낼 수 없습니다|흑|무언가 그려 보세요. 그리는 모습이 모두에게 보입니다.|이 벽에서 내 자리가 가득 찼습니다|선 굵기|실행 취소|도장|빨강|노랑|초록|파랑|보라|분홍",
+  zh: "你|某人|无法发送|黑方|画点什么吧。这里的人都能看到你画。|这面墙上你的份额已满|线条粗细|撤销|印章|红|黄|绿|蓝|紫|粉",
+  'zh-TW': "你|某人|無法傳送|黑方|畫點什麼吧。這裡的人都能看到你畫。|這面牆上你的份額已滿|線條粗細|復原|印章|紅|黃|綠|藍|紫|粉紅",
+  vi: "Bạn|Ai đó|Không gửi được|Đen|Hãy vẽ gì đó. Mọi người ở đây đều thấy khi bạn vẽ.|Phần của bạn trên tường đã đầy|Độ dày nét|Hoàn tác|Con dấu|Đỏ|Vàng|Xanh lá|Xanh dương|Tím|Hồng",
+  id: "Anda|Seseorang|Tidak dapat mengirim|Hitam|Gambarlah sesuatu. Semua di sini melihatnya saat Anda menggambar.|Bagian Anda di dinding ini penuh|Tebal garis|Urungkan|Stempel|Merah|Kuning|Hijau|Biru|Ungu|Merah muda",
+  ms: "Anda|Seseorang|Tidak dapat dihantar|Hitam|Lukis sesuatu. Semua di sini melihatnya semasa anda melukis.|Bahagian anda di dinding ini penuh|Tebal garisan|Buat asal|Cap|Merah|Kuning|Hijau|Biru|Ungu|Merah jambu",
+  fil: "Ikaw|May tao|Hindi maipadala|Itim|Gumuhit ng kahit ano. Nakikita ito ng lahat habang gumuguhit ka.|Puno na ang bahagi mo sa pader na ito|Kapal ng linya|I-undo|Selyo|Pula|Dilaw|Berde|Asul|Lila|Rosas",
+  th: "คุณ|ใครบางคน|ส่งไม่ได้|ดำ|วาดอะไรสักอย่าง ทุกคนที่นี่เห็นขณะที่คุณวาด|ส่วนของคุณบนกำแพงนี้เต็มแล้ว|ความหนาเส้น|เลิกทำ|ตราประทับ|แดง|เหลือง|เขียว|น้ำเงิน|ม่วง|ชมพู",
+  hi: "आप|कोई|भेजा नहीं जा सका|काला|कुछ बनाएँ। बनाते समय सब देख सकते हैं।|इस दीवार पर आपका हिस्सा भर गया|रेखा की मोटाई|वापस लें|मोहर|लाल|पीला|हरा|नीला|बैंगनी|गुलाबी",
+  bn: "আপনি|কেউ|পাঠানো যায়নি|কালো|কিছু আঁকুন। আঁকার সময়ই সবাই দেখতে পায়।|এই দেয়ালে আপনার অংশ ভরে গেছে|রেখার পুরুত্ব|ফেরান|স্ট্যাম্প|লাল|হলুদ|সবুজ|নীল|বেগুনি|গোলাপি",
+  ne: "तपाईं|कोही|पठाउन सकिएन|कालो|केही कोर्नुहोस्। कोर्दै गर्दा सबैले देख्छन्।|यो भित्तामा तपाईंको भाग भरियो|रेखाको मोटाइ|फर्काउनुहोस्|छाप|रातो|पहेँलो|हरियो|नीलो|बैजनी|गुलाबी",
+  ta: "நீங்கள்|யாரோ|அனுப்ப முடியவில்லை|கருப்பு|ஏதாவது வரையுங்கள். நீங்கள் வரையும்போதே அனைவரும் பார்ப்பார்கள்.|இந்தச் சுவரில் உங்கள் பகுதி நிரம்பிவிட்டது|கோட்டின் தடிமன்|செயல்தவிர்|முத்திரை|சிவப்பு|மஞ்சள்|பச்சை|நீலம்|ஊதா|இளஞ்சிவப்பு",
+  ur: "آپ|کوئی|بھیجا نہیں جا سکا|سیاہ|کچھ بنائیں۔ بناتے وقت سب دیکھ سکتے ہیں۔|اس دیوار پر آپ کا حصہ بھر گیا|لکیر کی موٹائی|واپس لیں|مہر|سرخ|پیلا|سبز|نیلا|جامنی|گلابی",
+  'pa-PK': "تسیں|کوئی|گھلیا نہیں جا سکیا|کالا|کجھ بݨاؤ۔ بݨاندے ویلے سارے ویکھ سکدے نیں۔|ایس کندھ تے تہاڈا حصہ بھر گیا|لکیر دی موٹائی|واپس لوو|مہر|لال|پیلا|ہرا|نیلا|جامنی|گلابی",
+  ka: "თქვენ|ვიღაც|ვერ გაიგზავნა|შავი|დახატეთ რამე. ხატვისას ყველა ხედავს.|თქვენი ნაწილი ამ კედელზე სავსეა|ხაზის სისქე|გაუქმება|შტამპი|წითელი|ყვითელი|მწვანე|ლურჯი|იისფერი|ვარდისფერი",
+  eu: "Zu|Norbait|Ezin izan da bidali|Beltzak|Marraztu zerbait. Hemengo guztiek ikusten dute marraztu ahala.|Horma honetako zure zatia beteta dago|Marraren lodiera|Desegin|Zigilua|Gorria|Horia|Berdea|Urdina|Morea|Arrosa",
+  mg: "Ianao|Olona iray|Tsy voaray ny fandefasana|Mainty|Manaova sary. Hitan'ny rehetra eto izany eo am-panaovanao.|Feno ny anjaranao amin'ity rindrina ity|Hatevin'ny tsipika|Averina|Tombo-kase|Mena|Mavo|Maitso|Manga|Volomparasy|Mavokely"
+};
+function textLanguage() {
+  const [language, ...rest] = bitchat.language.split('-');
+  if (language === 'zh') return ['Hant', 'TW', 'HK', 'MO'].some((x) => rest.includes(x)) ? 'zh-TW' : 'zh';
+  return [`${language}-${rest[rest.length - 1]}`, language].find((x) => TEXTS[x]) || 'en';
+}
+function t(text, name) {
+  return TEXTS[textLanguage()].split('|')[TEXTS.en.split('|').indexOf(text)].replace('{0}', () => name);
+}
+function applyLanguage() {
+  document.documentElement.lang = textLanguage();
+  document.documentElement.dir = ['ar', 'fa', 'he', 'pa-PK', 'ur'].includes(textLanguage()) ? 'rtl' : 'ltr';
+}
 
 // Points go from 0 to 1000 across and 0 to 1250 down, whatever the screen is. A stroke goes out live in
 // pieces while it is drawn, and once as a whole that everyone keeps.
@@ -111,16 +161,17 @@ function renderWall() {
     done.globalAlpha = only && only !== from ? .08 : 1;
     paint(done, data);
   }
+  find('empty').textContent = t('Draw something. Everyone here sees it as you draw.');
   find('empty').hidden = all.length > 0;
   find('empty').style.display = all.length ? 'none' : '';
 
   const counts = new Map();
   for (const { from } of all) counts.set(from, (counts.get(from) || 0) + 1);
   const people = bitchat.players.filter((p) => p.here || counts.has(p.id));
-  for (const id of counts.keys()) if (!people.some((p) => p.id === id)) people.push({ id, name: 'Someone' });
+  for (const id of counts.keys()) if (!people.some((p) => p.id === id)) people.push({ id, name: t('Someone') });
   find('people').replaceChildren(...people.map(({ id, name }) => {
     const button = document.createElement('button');
-    button.textContent = `${id === bitchat.me ? 'You' : name}${counts.has(id) ? ' · ' + counts.get(id) : ''}`;
+    button.textContent = `${id === bitchat.me ? t('You') : name}${counts.has(id) ? ' · ' + counts.get(id) : ''}`;
     button.className = only === id ? 'on' : '';
     button.setAttribute('aria-pressed', only === id);
     button.onclick = () => { only = only === id ? null : id; renderWall(); };
@@ -161,11 +212,11 @@ function renderTools() {
     return element;
   };
   const names = ['Black', 'Red', 'Yellow', 'Green', 'Blue', 'Purple', 'Pink'];
-  find('colors').replaceChildren(...COLORS.map((c, i) => button(names[i], dot(c), stamp < 0 && i === color, () => { color = i; stamp = -1; })));
+  find('colors').replaceChildren(...COLORS.map((c, i) => button(t(names[i]), dot(c), stamp < 0 && i === color, () => { color = i; stamp = -1; })));
   find('stamps').replaceChildren(
-    button('Line width', dot('currentColor', [8, 14, 24][width]), false, () => { width = (width + 1) % WIDTHS.length; }),
-    ...STAMPS.map((s, i) => button(`Stamp ${s}`, s, i === stamp, () => { stamp = stamp === i ? -1 : i; })),
-    button('Take back your last one', '↩', false, () => { if (drawings().some((d) => d.from === bitchat.me)) send({ t: 'undo' }); })
+    button(t('Line width'), dot('currentColor', [8, 14, 24][width]), false, () => { width = (width + 1) % WIDTHS.length; }),
+    ...STAMPS.map((s, i) => button(`${t('Stamp')} ${s}`, s, i === stamp, () => { stamp = stamp === i ? -1 : i; })),
+    button(t('Undo'), '↩', false, () => { if (drawings().some((d) => d.from === bitchat.me)) send({ t: 'undo' }); })
   );
 }
 
@@ -192,7 +243,7 @@ async function send(data) {
     await bitchat.send(data);
     find('note').textContent = '';
   } catch (error) {
-    find('note').textContent = /space/.test(error.message) ? 'You have filled your part of this wall' : 'Could not send that';
+    find('note').textContent = /space/.test(error.message) ? t('Your part of this wall is full') : t('Could not send that');
   }
 }
 
@@ -283,9 +334,10 @@ setInterval(() => {
   if (isChanged) renderNow();
 }, 1000);
 
-renderTools();
 bitchat.start().then(() => {
+  applyLanguage();
   isReady = true;
+  renderTools();
   fit();
   new ResizeObserver(fit).observe(find('space'));
 });

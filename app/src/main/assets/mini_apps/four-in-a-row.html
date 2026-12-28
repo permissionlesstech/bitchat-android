@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Four in a row</title>
-<meta name="description" content="A quick game for two. Line up four before the other does.">
+<meta name="description" content="For two. Line up four before the other does.">
 <meta name="bitchat-icon" content="🔴">
 <meta name="bitchat-players" content="2">
 <style>
@@ -40,16 +40,67 @@
 <body>
 <main>
   <div id="people"></div>
-  <div id="board"></div>
+  <div id="board" dir="ltr"></div>
   <div id="status" role="status"></div>
   <div id="actions"></div>
 </main>
 <script>
 'use strict';
 
+// Every text in English and in the languages of BitChat, in the same order.
+const TEXTS = {
+  en: "You|Someone|{0} won|You won|A draw|{0}'s turn|Your turn|Waiting for someone to play|Play|Play again|Could not send that|Column {0}",
+  de: "Du|Jemand|{0} hat gewonnen|Du hast gewonnen|Unentschieden|{0} ist dran|Du bist dran|Warten auf jemanden zum Spielen|Spielen|Noch einmal|Konnte nicht gesendet werden|Spalte {0}",
+  fr: "Toi|Quelqu'un|{0} a gagné|Tu as gagné|Match nul|Au tour de {0}|À toi de jouer|En attente d'un adversaire|Jouer|Rejouer|Envoi impossible|Colonne {0}",
+  es: "Tú|Alguien|{0} ganó|Has ganado|Empate|Turno de {0}|Tu turno|Esperando a alguien para jugar|Jugar|Jugar otra vez|No se pudo enviar|Columna {0}",
+  it: "Tu|Qualcuno|{0} ha vinto|Hai vinto|Pareggio|Tocca a {0}|Tocca a te|In attesa di qualcuno per giocare|Gioca|Gioca ancora|Invio non riuscito|Colonna {0}",
+  nl: "Jij|Iemand|{0} heeft gewonnen|Je hebt gewonnen|Gelijkspel|{0} is aan de beurt|Jij bent aan de beurt|Wachten op iemand om te spelen|Spelen|Nog een keer|Kan dat niet versturen|Kolom {0}",
+  pl: "Ty|Ktoś|Wygrywa {0}|Wygrywasz|Remis|Ruch: {0}|Twój ruch|Czekamy na drugą osobę|Graj|Zagraj ponownie|Nie udało się wysłać|Kolumna {0}",
+  pt: "Você|Alguém|{0} ganhou|Ganhou|Empate|Vez de {0}|É a sua vez|À espera de alguém para jogar|Jogar|Jogar de novo|Não foi possível enviar|Coluna {0}",
+  'pt-BR': "Você|Alguém|{0} ganhou|Você ganhou|Empate|Vez de {0}|Sua vez|Esperando alguém para jogar|Jogar|Jogar de novo|Não foi possível enviar|Coluna {0}",
+  ru: "Вы|Кто-то|Победа: {0}|Вы победили|Ничья|Ход: {0}|Ваш ход|Ждём второго игрока|Играть|Сыграть ещё|Не удалось отправить|Столбец {0}",
+  uk: "Ви|Хтось|Перемога: {0}|Ви перемогли|Нічия|Хід: {0}|Ваш хід|Чекаємо на другого гравця|Грати|Зіграти ще|Не вдалося надіслати|Стовпець {0}",
+  sv: "Du|Någon|{0} vann|Du vann|Oavgjort|{0} är på tur|Din tur|Väntar på någon att spela med|Spela|Spela igen|Det gick inte att skicka|Kolumn {0}",
+  tr: "Sen|Biri|{0} kazandı|Kazandın|Berabere|Sıra: {0}|Sıra sende|Oynayacak biri bekleniyor|Oyna|Tekrar oyna|Gönderilemedi|Sütun {0}",
+  ar: "أنت|شخص ما|فاز {0}|لقد فزت|تعادل|دور {0}|دورك|في انتظار من يلعب|العب|العب مجددًا|تعذّر الإرسال|العمود {0}",
+  he: "את/ה|מישהו|{0} ניצח/ה|ניצחת|תיקו|התור של {0}|התור שלך|ממתינים למישהו שישחק|משחק|משחק נוסף|לא ניתן היה לשלוח|עמודה {0}",
+  fa: "شما|کسی|{0} برد|شما بردید|مساوی|نوبت {0}|نوبت شما|در انتظار کسی برای بازی|بازی|بازی دوباره|ارسال نشد|ستون {0}",
+  ja: "あなた|だれか|{0}の勝ち|あなたの勝ち|引き分け|{0}の番|あなたの番|対戦相手を待っています|参加する|もう一度|送信できませんでした|{0}列目",
+  ko: "나|누군가|{0} 승리|승리했습니다|무승부|{0} 차례|내 차례|함께 할 사람을 기다리는 중|참여|다시 하기|보낼 수 없습니다|{0}열",
+  zh: "你|某人|{0} 获胜|你赢了|平局|轮到 {0}|轮到你了|正在等人加入|加入|再来一局|无法发送|第 {0} 列",
+  'zh-TW': "你|某人|{0} 獲勝|你贏了|平手|輪到 {0}|輪到你了|正在等人加入|加入|再玩一次|無法傳送|第 {0} 欄",
+  vi: "Bạn|Ai đó|{0} thắng|Bạn thắng|Hòa|Lượt của {0}|Lượt của bạn|Đang chờ người chơi|Chơi|Chơi lại|Không gửi được|Cột {0}",
+  id: "Anda|Seseorang|{0} menang|Anda menang|Seri|Giliran {0}|Giliran Anda|Menunggu teman bermain|Main|Main lagi|Tidak dapat mengirim|Kolom {0}",
+  ms: "Anda|Seseorang|{0} menang|Anda menang|Seri|Giliran {0}|Giliran anda|Menunggu seseorang untuk bermain|Main|Main lagi|Tidak dapat dihantar|Lajur {0}",
+  fil: "Ikaw|May tao|Nanalo si {0}|Nanalo ka|Tabla|Turno ni {0}|Turno mo|Naghihintay ng kalaro|Maglaro|Maglaro ulit|Hindi maipadala|Hanay {0}",
+  th: "คุณ|ใครบางคน|{0} ชนะ|คุณชนะ|เสมอ|ตาของ {0}|ตาของคุณ|กำลังรอคนเล่น|เล่น|เล่นอีกครั้ง|ส่งไม่ได้|คอลัมน์ {0}",
+  hi: "आप|कोई|{0} की जीत|आप जीत गए|बराबरी|{0} की बारी|आपकी बारी|खेलने वाले का इंतज़ार|खेलें|फिर से खेलें|भेजा नहीं जा सका|कॉलम {0}",
+  bn: "আপনি|কেউ|{0} জিতেছেন|আপনি জিতেছেন|ড্র|{0}-এর পালা|আপনার পালা|খেলার সঙ্গীর অপেক্ষা|খেলুন|আবার খেলুন|পাঠানো যায়নি|কলাম {0}",
+  ne: "तपाईं|कोही|{0} ले जित्नुभयो|तपाईंले जित्नुभयो|बराबरी|{0} को पालो|तपाईंको पालो|खेल्ने मान्छे पर्खँदै|खेल्नुहोस्|फेरि खेल्नुहोस्|पठाउन सकिएन|स्तम्भ {0}",
+  ta: "நீங்கள்|யாரோ|{0} வென்றார்|நீங்கள் வென்றீர்கள்|சமநிலை|{0} முறை|உங்கள் முறை|விளையாட ஒருவருக்காகக் காத்திருக்கிறது|விளையாடு|மீண்டும் விளையாடு|அனுப்ப முடியவில்லை|நெடுவரிசை {0}",
+  ur: "آپ|کوئی|{0} کی جیت|آپ جیت گئے|برابر|{0} کی باری|آپ کی باری|کھیلنے والے کا انتظار|کھیلیں|دوبارہ کھیلیں|بھیجا نہیں جا سکا|کالم {0}",
+  'pa-PK': "تسیں|کوئی|{0} دی جِت|تسیں جِت گئے|برابر|{0} دی واری|تہاڈی واری|کھیڈݨ والے دی اڈیک|کھیڈو|فیر کھیڈو|گھلیا نہیں جا سکیا|کالم {0}",
+  ka: "თქვენ|ვიღაც|{0} იმარჯვებს|თქვენ გაიმარჯვეთ|ფრე|{0}: სვლის რიგი|თქვენი რიგია|ველოდებით მოთამაშეს|თამაში|კიდევ ერთხელ|ვერ გაიგზავნა|სვეტი {0}",
+  eu: "Zu|Norbait|{0} irabazlea|Irabazi duzu|Berdinketa|{0}: txanda|Zure txanda|Norbait jolasteko zain|Jolastu|Berriro jolastu|Ezin izan da bidali|{0}. zutabea",
+  mg: "Ianao|Olona iray|Nandresy i {0}|Nandresy ianao|Ady sahala|Anjaran'i {0}|Anjaranao|Miandry mpilalao|Hilalao|Hilalao indray|Tsy voaray ny fandefasana|Tsanganana {0}"
+};
+function textLanguage() {
+  const [language, ...rest] = bitchat.language.split('-');
+  if (language === 'zh') return ['Hant', 'TW', 'HK', 'MO'].some((x) => rest.includes(x)) ? 'zh-TW' : 'zh';
+  return [`${language}-${rest[rest.length - 1]}`, language].find((x) => TEXTS[x]) || 'en';
+}
+function t(text, name) {
+  return TEXTS[textLanguage()].split('|')[TEXTS.en.split('|').indexOf(text)].replace('{0}', () => name);
+}
+function applyLanguage() {
+  document.documentElement.lang = textLanguage();
+  document.documentElement.dir = ['ar', 'fa', 'he', 'pa-PK', 'ur'].includes(textLanguage()) ? 'rtl' : 'ltr';
+}
+const nameOf = (id) => (bitchat.player(id) || { name: t('Someone') }).name;
+const shownName = (id) => (id === bitchat.me ? t('You') : nameOf(id));
+
 const COLUMNS = 7, ROWS = 6;
 const find = (id) => document.getElementById(id);
-const nameOf = (id) => (id === bitchat.me ? 'You' : (bitchat.player(id) || { name: 'Someone' }).name);
 
 // The game is nothing but the messages of the session in their order. What breaks the rules is skipped.
 
@@ -108,7 +159,7 @@ async function send(data) {
   if (isSending) return;
   isSending = true;
   let problem = '';
-  try { await bitchat.send(data); } catch (error) { problem = 'Could not send that'; }
+  try { await bitchat.send(data); } catch (error) { problem = t('Could not send that'); }
   isSending = false;
   render();
   if (problem) find('status').textContent = problem;
@@ -125,7 +176,7 @@ function render() {
     const element = document.createElement('div');
     element.className = 'person' + (!isOver && id && id === next ? ' on' : '');
     element.innerHTML = `<i class="${colorOf(id)}"></i><span></span><b></b>`;
-    element.querySelector('span').textContent = id ? nameOf(id) : 'Free seat';
+    element.querySelector('span').textContent = id ? shownName(id) : t('Waiting for someone to play');
     element.querySelector('b').textContent = score[id] || 0;
     return element;
   }));
@@ -134,7 +185,7 @@ function render() {
   find('board').replaceChildren(...game.columns.map((column, x) => {
     const button = document.createElement('button');
     button.className = 'column';
-    button.setAttribute('aria-label', `Column ${x + 1}, ${column.length} of ${ROWS} filled`);
+    button.setAttribute('aria-label', `${t('Column {0}', x + 1)}, ${column.length}/${ROWS}`);
     button.onclick = () => {
       if (isMine && column.length < ROWS) send({ t: 'drop', x, n: game.count });
     };
@@ -160,11 +211,11 @@ function render() {
   }));
   shownCount = game.count;
 
-  find('status').textContent = game.winner ? (game.winner === bitchat.me ? 'You won!' : `${nameOf(game.winner)} won`) :
-    isFull ? 'A draw' : !next ? 'Waiting for someone to play' : isMine ? 'Your turn' : `${nameOf(next)} to move`;
+  find('status').textContent = game.winner ? (game.winner === bitchat.me ? t('You won') : t('{0} won', nameOf(game.winner))) :
+    isFull ? t('A draw') : !next ? t('Waiting for someone to play') : isMine ? t('Your turn') : t("{0}'s turn", nameOf(next));
 
   const isPlaying = game.players.includes(bitchat.me);
-  const action = !isPlaying && game.players.includes(null) ? ['Play', { t: 'sit' }] : isPlaying && isOver ? ['Play again', { t: 'again' }] : null;
+  const action = !isPlaying && game.players.includes(null) ? [t('Play'), { t: 'sit' }] : isPlaying && isOver ? [t('Play again'), { t: 'again' }] : null;
   find('actions').replaceChildren(...(action ? [action] : []).map(([text, data]) => {
     const button = document.createElement('button');
     button.className = 'pill';
@@ -183,6 +234,7 @@ bitchat.on('message', (message) => {
 });
 bitchat.on('players', () => { if (isReady) render(); });
 bitchat.start().then(() => {
+  applyLanguage();
   isReady = true;
   replay();
   shownCount = game.count;

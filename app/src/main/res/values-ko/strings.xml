@@ -1211,4 +1211,12 @@
     <plurals name="mini_app_here">
         <item quantity="other">%d명 있음</item>
     </plurals>
+    <string name="mini_app_chess">체스</string>
+    <string name="mini_app_chess_about">2인용. 그룹에서는 다른 사람도 볼 수 있습니다.</string>
+    <string name="mini_app_four_in_a_row">사목</string>
+    <string name="mini_app_four_in_a_row_about">2인용. 먼저 네 개를 나란히 놓으세요.</string>
+    <string name="mini_app_sea_battle">해전</string>
+    <string name="mini_app_sea_battle_about">2인용. 상대의 배를 모두 찾으세요.</string>
+    <string name="mini_app_doodle_wall">낙서 벽</string>
+    <string name="mini_app_doodle_wall_about">모두 함께 동시에 그립니다.</string>
 </resources>

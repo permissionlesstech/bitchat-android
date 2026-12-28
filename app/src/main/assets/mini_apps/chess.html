@@ -40,6 +40,7 @@
   button.pill { min-height: 48px; padding: 0 20px; border: 0; border-radius: 99px; font: 600 15px system-ui, sans-serif;
     background: var(--bitchat-sunken, #ebe5dc); color: var(--bitchat-ink, #201d1a); }
   button.pill.main { background: var(--bitchat-action, #201d1a); color: var(--bitchat-on-action, #fff); }
+  #moves span, .square { direction: ltr; }
   #moves { display: flex; gap: 6px; overflow-x: auto; margin: 14px -16px 0; padding: 0 16px; scrollbar-width: none; }
   #moves span { flex: none; padding: 7px 11px; border-radius: 99px; background: var(--bitchat-card, #fff);
     border: 1px solid var(--bitchat-line, #e5ddd2); font: 13px/1 ui-monospace, monospace; }
@@ -53,15 +54,67 @@
 <body>
 <main>
   <div class="person" id="there"></div>
-  <div id="frame"><div id="board" role="grid" aria-label="Chess board"></div></div>
+  <div id="frame"><div id="board" role="grid" dir="ltr" aria-label="Chess"></div></div>
   <div class="person" id="here"></div>
   <div id="status" role="status"></div>
   <div id="actions"></div>
-  <div id="moves" aria-label="Moves, latest first"></div>
+  <div id="moves"></div>
 </main>
-<div id="promotion"><div role="dialog" aria-label="Promote to"></div></div>
+<div id="promotion"><div role="dialog"></div></div>
 <script>
 'use strict';
+
+// Every text in English and in the languages of BitChat, in the same order.
+const TEXTS = {
+  en: "You|Someone|{0} won|You won|A draw|{0}'s turn|Your turn|Waiting for someone to play|Play|Play again|Give up|Tap again to give up|{0} gave up|Could not send that|Checkmate|Stalemate|Check|White|Black|Nobody can win|The same position three times|Fifty moves without progress|Offer draw|Accept draw|{0} offers a draw|You offered a draw|Castle|Promote to|pawn|rook|knight|bishop|queen|king|can move here|Moves|away",
+  de: "Du|Jemand|{0} hat gewonnen|Du hast gewonnen|Unentschieden|{0} ist dran|Du bist dran|Warten auf jemanden zum Spielen|Spielen|Noch einmal|Aufgeben|Zum Aufgeben erneut tippen|{0} hat aufgegeben|Konnte nicht gesendet werden|Schachmatt|Patt|Schach|Weiß|Schwarz|Niemand kann gewinnen|Dreimal dieselbe Stellung|Fünfzig Züge ohne Fortschritt|Remis anbieten|Remis annehmen|{0} bietet Remis an|Du hast Remis angeboten|Rochade|Umwandeln in|Bauer|Turm|Springer|Läufer|Dame|König|Zug möglich|Züge|abwesend",
+  fr: "Toi|Quelqu'un|{0} a gagné|Tu as gagné|Match nul|Au tour de {0}|À toi de jouer|En attente d'un adversaire|Jouer|Rejouer|Abandonner|Touche encore pour abandonner|{0} a abandonné|Envoi impossible|Échec et mat|Pat|Échec|Blancs|Noirs|Personne ne peut gagner|Trois fois la même position|Cinquante coups sans progrès|Proposer la nulle|Accepter la nulle|{0} propose la nulle|Tu as proposé la nulle|Roquer|Promouvoir en|pion|tour|cavalier|fou|dame|roi|coup possible|Coups|absent",
+  es: "Tú|Alguien|{0} ganó|Has ganado|Empate|Turno de {0}|Tu turno|Esperando a alguien para jugar|Jugar|Jugar otra vez|Rendirse|Toca otra vez para rendirte|{0} se rindió|No se pudo enviar|Jaque mate|Ahogado|Jaque|Blancas|Negras|Nadie puede ganar|La misma posición tres veces|Cincuenta jugadas sin avance|Ofrecer tablas|Aceptar tablas|{0} ofrece tablas|Has ofrecido tablas|Enrocar|Promover a|peón|torre|caballo|alfil|dama|rey|puede mover aquí|Jugadas|ausente",
+  it: "Tu|Qualcuno|{0} ha vinto|Hai vinto|Pareggio|Tocca a {0}|Tocca a te|In attesa di qualcuno per giocare|Gioca|Gioca ancora|Arrenditi|Tocca di nuovo per arrenderti|{0} si è arreso|Invio non riuscito|Scacco matto|Stallo|Scacco|Bianco|Nero|Nessuno può vincere|Tre volte la stessa posizione|Cinquanta mosse senza progressi|Proponi patta|Accetta patta|{0} propone patta|Hai proposto patta|Arrocco|Promuovi a|pedone|torre|cavallo|alfiere|donna|re|mossa possibile|Mosse|assente",
+  nl: "Jij|Iemand|{0} heeft gewonnen|Je hebt gewonnen|Gelijkspel|{0} is aan de beurt|Jij bent aan de beurt|Wachten op iemand om te spelen|Spelen|Nog een keer|Opgeven|Tik nog eens om op te geven|{0} heeft opgegeven|Kan dat niet versturen|Schaakmat|Pat|Schaak|Wit|Zwart|Niemand kan winnen|Drie keer dezelfde stelling|Vijftig zetten zonder vooruitgang|Remise aanbieden|Remise aannemen|{0} biedt remise aan|Je hebt remise aangeboden|Rokeren|Promoveren tot|pion|toren|paard|loper|dame|koning|zet mogelijk|Zetten|afwezig",
+  pl: "Ty|Ktoś|Wygrywa {0}|Wygrywasz|Remis|Ruch: {0}|Twój ruch|Czekamy na drugą osobę|Graj|Zagraj ponownie|Poddaj się|Dotknij ponownie, aby się poddać|{0} poddaje grę|Nie udało się wysłać|Szach-mat|Pat|Szach|Białe|Czarne|Nikt nie może wygrać|Trzy razy ta sama pozycja|Pięćdziesiąt ruchów bez postępu|Zaproponuj remis|Przyjmij remis|{0} proponuje remis|Zaproponowano remis|Roszada|Zamień na|pionek|wieża|skoczek|goniec|hetman|król|możliwy ruch|Ruchy|poza grą",
+  pt: "Você|Alguém|{0} ganhou|Ganhou|Empate|Vez de {0}|É a sua vez|À espera de alguém para jogar|Jogar|Jogar de novo|Desistir|Toque de novo para desistir|{0} desistiu|Não foi possível enviar|Xeque-mate|Afogamento|Xeque|Brancas|Pretas|Ninguém pode ganhar|A mesma posição três vezes|Cinquenta lances sem progresso|Propor empate|Aceitar empate|{0} propõe empate|Propôs empate|Rocar|Promover a|peão|torre|cavalo|bispo|dama|rei|pode mover para aqui|Lances|ausente",
+  'pt-BR': "Você|Alguém|{0} ganhou|Você ganhou|Empate|Vez de {0}|Sua vez|Esperando alguém para jogar|Jogar|Jogar de novo|Desistir|Toque de novo para desistir|{0} desistiu|Não foi possível enviar|Xeque-mate|Afogamento|Xeque|Brancas|Pretas|Ninguém pode ganhar|A mesma posição três vezes|Cinquenta lances sem progresso|Propor empate|Aceitar empate|{0} propõe empate|Você propôs empate|Rocar|Promover a|peão|torre|cavalo|bispo|dama|rei|pode mover para cá|Lances|ausente",
+  ru: "Вы|Кто-то|Победа: {0}|Вы победили|Ничья|Ход: {0}|Ваш ход|Ждём второго игрока|Играть|Сыграть ещё|Сдаться|Нажмите ещё раз, чтобы сдаться|{0} сдаётся|Не удалось отправить|Мат|Пат|Шах|Белые|Чёрные|Никто не может победить|Одна позиция три раза|Пятьдесят ходов без прогресса|Предложить ничью|Принять ничью|{0} предлагает ничью|Вы предложили ничью|Рокировка|Превратить в|пешка|ладья|конь|слон|ферзь|король|можно пойти сюда|Ходы|не здесь",
+  uk: "Ви|Хтось|Перемога: {0}|Ви перемогли|Нічия|Хід: {0}|Ваш хід|Чекаємо на другого гравця|Грати|Зіграти ще|Здатися|Торкніться ще раз, щоб здатися|{0} здається|Не вдалося надіслати|Мат|Пат|Шах|Білі|Чорні|Ніхто не може перемогти|Та сама позиція тричі|П'ятдесят ходів без поступу|Запропонувати нічию|Прийняти нічию|{0} пропонує нічию|Ви запропонували нічию|Рокіровка|Перетворити на|пішак|тура|кінь|слон|ферзь|король|можна піти сюди|Ходи|не тут",
+  sv: "Du|Någon|{0} vann|Du vann|Oavgjort|{0} är på tur|Din tur|Väntar på någon att spela med|Spela|Spela igen|Ge upp|Tryck igen för att ge upp|{0} gav upp|Det gick inte att skicka|Schackmatt|Patt|Schack|Vit|Svart|Ingen kan vinna|Samma ställning tre gånger|Femtio drag utan framsteg|Erbjud remi|Acceptera remi|{0} erbjuder remi|Du erbjöd remi|Rockad|Förvandla till|bonde|torn|springare|löpare|dam|kung|kan flytta hit|Drag|borta",
+  tr: "Sen|Biri|{0} kazandı|Kazandın|Berabere|Sıra: {0}|Sıra sende|Oynayacak biri bekleniyor|Oyna|Tekrar oyna|Pes et|Pes etmek için tekrar dokun|{0} pes etti|Gönderilemedi|Şah mat|Pat|Şah|Beyaz|Siyah|Kimse kazanamaz|Aynı konum üç kez|İlerleme olmadan elli hamle|Beraberlik öner|Beraberliği kabul et|{0} beraberlik öneriyor|Beraberlik önerdin|Rok|Terfi|piyon|kale|at|fil|vezir|şah|buraya oynayabilir|Hamleler|uzakta",
+  ar: "أنت|شخص ما|فاز {0}|لقد فزت|تعادل|دور {0}|دورك|في انتظار من يلعب|العب|العب مجددًا|استسلام|اضغط مجددًا للاستسلام|استسلم {0}|تعذّر الإرسال|كش مات|تعادل بالخنق|كش|الأبيض|الأسود|لا أحد يمكنه الفوز|الوضع نفسه ثلاث مرات|خمسون نقلة بلا تقدم|اعرض التعادل|اقبل التعادل|{0} يعرض التعادل|لقد عرضت التعادل|تبييت|ترقية إلى|بيدق|رخ|حصان|فيل|وزير|ملك|يمكن النقل إلى هنا|النقلات|غائب",
+  he: "את/ה|מישהו|{0} ניצח/ה|ניצחת|תיקו|התור של {0}|התור שלך|ממתינים למישהו שישחק|משחק|משחק נוסף|כניעה|הקשה נוספת לכניעה|{0} נכנע/ה|לא ניתן היה לשלוח|שחמט|פט|שח|לבן|שחור|אף אחד לא יכול לנצח|אותה עמדה שלוש פעמים|חמישים מסעים ללא התקדמות|הצעת תיקו|קבלת תיקו|{0} מציע/ה תיקו|הצעת תיקו נשלחה|הצרחה|הכתרה ל|רגלי|צריח|פרש|רץ|מלכה|מלך|אפשר לנוע לכאן|מסעים|לא כאן",
+  fa: "شما|کسی|{0} برد|شما بردید|مساوی|نوبت {0}|نوبت شما|در انتظار کسی برای بازی|بازی|بازی دوباره|تسلیم|برای تسلیم دوباره بزنید|{0} تسلیم شد|ارسال نشد|مات|پات|کیش|سفید|سیاه|هیچ‌کس نمی‌تواند ببرد|سه بار همان وضعیت|پنجاه حرکت بدون پیشرفت|پیشنهاد تساوی|پذیرش تساوی|{0} تساوی پیشنهاد می‌کند|شما تساوی پیشنهاد کردید|قلعه|ارتقا به|سرباز|رخ|اسب|فیل|وزیر|شاه|می‌تواند به اینجا برود|حرکت‌ها|غایب",
+  ja: "あなた|だれか|{0}の勝ち|あなたの勝ち|引き分け|{0}の番|あなたの番|対戦相手を待っています|参加する|もう一度|降参|もう一度タップで降参|{0}が降参しました|送信できませんでした|チェックメイト|ステイルメイト|チェック|白|黒|どちらも勝てません|同じ局面が3回|進展なしで50手|引き分けを提案|引き分けに同意|{0}が引き分けを提案|引き分けを提案しました|キャスリング|昇格|ポーン|ルーク|ナイト|ビショップ|クイーン|キング|ここに動かせます|指し手|不在",
+  ko: "나|누군가|{0} 승리|승리했습니다|무승부|{0} 차례|내 차례|함께 할 사람을 기다리는 중|참여|다시 하기|기권|기권하려면 다시 탭하세요|{0} 기권|보낼 수 없습니다|체크메이트|스테일메이트|체크|백|흑|아무도 이길 수 없음|같은 형세 세 번|진전 없이 50수|무승부 제안|무승부 수락|{0} 님이 무승부를 제안함|무승부를 제안했습니다|캐슬링|승격|폰|룩|나이트|비숍|퀸|킹|여기로 이동 가능|기보|자리 비움",
+  zh: "你|某人|{0} 获胜|你赢了|平局|轮到 {0}|轮到你了|正在等人加入|加入|再来一局|认输|再点一次认输|{0} 认输了|无法发送|将死|逼和|将军|白方|黑方|双方都无法获胜|同一局面出现三次|五十步无进展|提议和棋|接受和棋|{0} 提议和棋|你已提议和棋|王车易位|升变为|兵|车|马|象|后|王|可以走到这里|棋谱|不在",
+  'zh-TW': "你|某人|{0} 獲勝|你贏了|平手|輪到 {0}|輪到你了|正在等人加入|加入|再玩一次|認輸|再點一次認輸|{0} 認輸了|無法傳送|將死|逼和|將軍|白方|黑方|雙方都無法獲勝|同一局面出現三次|五十步無進展|提議和棋|接受和棋|{0} 提議和棋|你已提議和棋|王車易位|升變為|兵|車|馬|象|后|王|可以走到這裡|棋譜|不在",
+  vi: "Bạn|Ai đó|{0} thắng|Bạn thắng|Hòa|Lượt của {0}|Lượt của bạn|Đang chờ người chơi|Chơi|Chơi lại|Bỏ cuộc|Chạm lần nữa để bỏ cuộc|{0} đã bỏ cuộc|Không gửi được|Chiếu hết|Hết nước đi|Chiếu|Trắng|Đen|Không ai có thể thắng|Cùng một thế cờ ba lần|Năm mươi nước không tiến triển|Đề nghị hòa|Đồng ý hòa|{0} đề nghị hòa|Bạn đã đề nghị hòa|Nhập thành|Phong thành|tốt|xe|mã|tượng|hậu|vua|có thể đi vào đây|Nước đi|vắng mặt",
+  id: "Anda|Seseorang|{0} menang|Anda menang|Seri|Giliran {0}|Giliran Anda|Menunggu teman bermain|Main|Main lagi|Menyerah|Ketuk lagi untuk menyerah|{0} menyerah|Tidak dapat mengirim|Skakmat|Remis buntu|Skak|Putih|Hitam|Tidak ada yang bisa menang|Posisi yang sama tiga kali|Lima puluh langkah tanpa kemajuan|Tawarkan remis|Terima remis|{0} menawarkan remis|Anda menawarkan remis|Rokade|Promosikan menjadi|pion|benteng|kuda|gajah|menteri|raja|bisa ke sini|Langkah|tidak ada",
+  ms: "Anda|Seseorang|{0} menang|Anda menang|Seri|Giliran {0}|Giliran anda|Menunggu seseorang untuk bermain|Main|Main lagi|Mengalah|Ketik lagi untuk mengalah|{0} mengalah|Tidak dapat dihantar|Mat|Buntu|Syah|Putih|Hitam|Tiada siapa boleh menang|Kedudukan sama tiga kali|Lima puluh langkah tanpa kemajuan|Tawar seri|Terima seri|{0} menawarkan seri|Anda menawarkan seri|Berkubu|Naik pangkat kepada|bidak|tir|kuda|gajah|menteri|raja|boleh ke sini|Langkah|tiada",
+  fil: "Ikaw|May tao|Nanalo si {0}|Nanalo ka|Tabla|Turno ni {0}|Turno mo|Naghihintay ng kalaro|Maglaro|Maglaro ulit|Sumuko|I-tap ulit para sumuko|Sumuko si {0}|Hindi maipadala|Checkmate|Stalemate|Check|Puti|Itim|Walang maaaring manalo|Tatlong beses ang parehong posisyon|Limampung tira na walang usad|Mag-alok ng tabla|Tanggapin ang tabla|Nag-aalok ng tabla si {0}|Nag-alok ka ng tabla|Castle|I-promote sa|pawn|rook|knight|bishop|queen|king|puwedeng lumipat dito|Mga tira|wala rito",
+  th: "คุณ|ใครบางคน|{0} ชนะ|คุณชนะ|เสมอ|ตาของ {0}|ตาของคุณ|กำลังรอคนเล่น|เล่น|เล่นอีกครั้ง|ยอมแพ้|แตะอีกครั้งเพื่อยอมแพ้|{0} ยอมแพ้|ส่งไม่ได้|รุกฆาต|อับ|รุก|ขาว|ดำ|ไม่มีใครชนะได้|ตำแหน่งเดิมสามครั้ง|ห้าสิบตาโดยไม่คืบหน้า|ขอเสมอ|ยอมรับเสมอ|{0} ขอเสมอ|คุณขอเสมอแล้ว|เข้าป้อม|เลื่อนขั้นเป็น|เบี้ย|เรือ|ม้า|บิชอป|ควีน|คิง|เดินมาที่นี่ได้|ตาเดิน|ไม่อยู่",
+  hi: "आप|कोई|{0} की जीत|आप जीत गए|बराबरी|{0} की बारी|आपकी बारी|खेलने वाले का इंतज़ार|खेलें|फिर से खेलें|हार मानें|हार मानने के लिए फिर टैप करें|{0} ने हार मानी|भेजा नहीं जा सका|शह और मात|गतिरोध|शह|सफ़ेद|काला|कोई नहीं जीत सकता|वही स्थिति तीन बार|बिना प्रगति के पचास चालें|ड्रॉ का प्रस्ताव दें|ड्रॉ स्वीकारें|{0} ने ड्रॉ का प्रस्ताव दिया|आपने ड्रॉ का प्रस्ताव दिया|कैसलिंग|इसमें बदलें|प्यादा|हाथी|घोड़ा|ऊँट|वज़ीर|राजा|यहाँ चल सकते हैं|चालें|दूर",
+  bn: "আপনি|কেউ|{0} জিতেছেন|আপনি জিতেছেন|ড্র|{0}-এর পালা|আপনার পালা|খেলার সঙ্গীর অপেক্ষা|খেলুন|আবার খেলুন|হার মানুন|হার মানতে আবার ট্যাপ করুন|{0} হার মেনেছেন|পাঠানো যায়নি|কিস্তিমাত|চালমাত|কিস্তি|সাদা|কালো|কেউ জিততে পারবে না|একই অবস্থান তিনবার|অগ্রগতি ছাড়া পঞ্চাশ চাল|ড্রয়ের প্রস্তাব|ড্র মেনে নিন|{0} ড্রয়ের প্রস্তাব দিয়েছেন|আপনি ড্রয়ের প্রস্তাব দিয়েছেন|ক্যাসলিং|উন্নীত করুন|বোড়ে|নৌকা|ঘোড়া|গজ|মন্ত্রী|রাজা|এখানে যেতে পারে|চাল|অনুপস্থিত",
+  ne: "तपाईं|कोही|{0} ले जित्नुभयो|तपाईंले जित्नुभयो|बराबरी|{0} को पालो|तपाईंको पालो|खेल्ने मान्छे पर्खँदै|खेल्नुहोस्|फेरि खेल्नुहोस्|हार मान्नुहोस्|हार मान्न फेरि ट्याप गर्नुहोस्|{0} ले हार मान्नुभयो|पठाउन सकिएन|चेकमेट|स्टेलमेट|चेक|सेतो|कालो|कसैले जित्न सक्दैन|उही स्थिति तीन पटक|प्रगतिबिना पचास चाल|ड्रको प्रस्ताव|ड्र स्वीकार्नुहोस्|{0} ले ड्र प्रस्ताव गर्नुभयो|तपाईंले ड्र प्रस्ताव गर्नुभयो|क्यासलिङ|यसमा बढुवा|प्यादा|हात्ती|घोडा|ऊँट|मन्त्री|राजा|यहाँ जान सक्छ|चालहरू|टाढा",
+  ta: "நீங்கள்|யாரோ|{0} வென்றார்|நீங்கள் வென்றீர்கள்|சமநிலை|{0} முறை|உங்கள் முறை|விளையாட ஒருவருக்காகக் காத்திருக்கிறது|விளையாடு|மீண்டும் விளையாடு|கைவிடு|கைவிட மீண்டும் தட்டவும்|{0} கைவிட்டார்|அனுப்ப முடியவில்லை|இறுதி முற்றுகை|முடக்கநிலை|முற்றுகை|வெள்ளை|கருப்பு|யாராலும் வெல்ல முடியாது|அதே நிலை மூன்று முறை|முன்னேற்றமின்றி ஐம்பது நகர்வுகள்|சமநிலை கோரு|சமநிலையை ஏற்கவும்|{0} சமநிலை கோருகிறார்|நீங்கள் சமநிலை கோரினீர்கள்|கோட்டை கட்டு|பதவி உயர்வு|சிப்பாய்|யானை|குதிரை|மந்திரி|ராணி|ராஜா|இங்கே நகரலாம்|நகர்வுகள்|இல்லை",
+  ur: "آپ|کوئی|{0} کی جیت|آپ جیت گئے|برابر|{0} کی باری|آپ کی باری|کھیلنے والے کا انتظار|کھیلیں|دوبارہ کھیلیں|ہار مانیں|ہار ماننے کے لیے دوبارہ تھپتھپائیں|{0} نے ہار مان لی|بھیجا نہیں جا سکا|شہ مات|تعطل|شہ|سفید|سیاہ|کوئی نہیں جیت سکتا|وہی پوزیشن تین بار|پیش رفت کے بغیر پچاس چالیں|ڈرا کی پیشکش|ڈرا قبول کریں|{0} نے ڈرا کی پیشکش کی|آپ نے ڈرا کی پیشکش کی|کیسلنگ|ترقی دیں|پیادہ|رخ|گھوڑا|فیل|وزیر|بادشاہ|یہاں چل سکتا ہے|چالیں|دور",
+  'pa-PK': "تسیں|کوئی|{0} دی جِت|تسیں جِت گئے|برابر|{0} دی واری|تہاڈی واری|کھیڈݨ والے دی اڈیک|کھیڈو|فیر کھیڈو|ہار منو|ہار منݨ لئی فیر دباؤ|{0} نے ہار من لئی|گھلیا نہیں جا سکیا|شہ مات|تعطل|شہ|چٹا|کالا|کوئی نہیں جِت سکدا|اوہی حالت تن وار|بغیر ترقی پنجاہ چالاں|ڈرا دی پیشکش|ڈرا منو|{0} نے ڈرا دی پیشکش کیتی|تسیں ڈرا دی پیشکش کیتی|کیسلنگ|ترقی دیو|پیادہ|رخ|گھوڑا|فیل|وزیر|بادشاہ|ایتھے چل سکدا اے|چالاں|دور",
+  ka: "თქვენ|ვიღაც|{0} იმარჯვებს|თქვენ გაიმარჯვეთ|ფრე|{0}: სვლის რიგი|თქვენი რიგია|ველოდებით მოთამაშეს|თამაში|კიდევ ერთხელ|დანებება|დასანებებლად კვლავ შეეხეთ|{0} დანებდა|ვერ გაიგზავნა|შამათი|პატი|ქიში|თეთრი|შავი|ვერავინ მოიგებს|ერთი პოზიცია სამჯერ|ორმოცდაათი სვლა უშედეგოდ|ფრის შეთავაზება|ფრეზე თანხმობა|{0} ფრეს გთავაზობთ|თქვენ ფრე შესთავაზეთ|როქი|გარდაქმნა|პაიკი|ეტლი|მხედარი|კუ|ლაზიერი|მეფე|აქ შეიძლება სვლა|სვლები|არ არის",
+  eu: "Zu|Norbait|{0} irabazlea|Irabazi duzu|Berdinketa|{0}: txanda|Zure txanda|Norbait jolasteko zain|Jolastu|Berriro jolastu|Amore eman|Ukitu berriro amore emateko|{0}: amore eman du|Ezin izan da bidali|Xake-mate|Itota|Xake|Zuriak|Beltzak|Inork ezin du irabazi|Posizio bera hiru aldiz|Berrogeita hamar jokaldi aurrerapenik gabe|Eskaini berdinketa|Onartu berdinketa|{0}: berdinketa eskaini du|Berdinketa eskaini duzu|Endrokea|Bihurtu|peoia|gaztelua|zaldia|alfila|dama|erregea|hona mugi daiteke|Jokaldiak|kanpoan",
+  mg: "Ianao|Olona iray|Nandresy i {0}|Nandresy ianao|Ady sahala|Anjaran'i {0}|Anjaranao|Miandry mpilalao|Hilalao|Hilalao indray|Hilavo lefona|Tsindrio indray raha hilavo lefona|Nilavo lefona i {0}|Tsy voaray ny fandefasana|Maty ny mpanjaka|Tsy afa-mihetsika|Tandremo ny mpanjaka|Fotsy|Mainty|Tsy misy afaka mandresy|Toerana mitovy intelo|Hetsika dimampolo tsy nandroso|Hanolotra ady sahala|Hanaiky ady sahala|Manolotra ady sahala i {0}|Nanolotra ady sahala ianao|Rôka|Avadika ho|miaramila|tilikambo|soavaly|eveka|mpanjakavavy|mpanjaka|azo aleha eto|Hetsika|tsy eo"
+};
+function textLanguage() {
+  const [language, ...rest] = bitchat.language.split('-');
+  if (language === 'zh') return ['Hant', 'TW', 'HK', 'MO'].some((x) => rest.includes(x)) ? 'zh-TW' : 'zh';
+  return [`${language}-${rest[rest.length - 1]}`, language].find((x) => TEXTS[x]) || 'en';
+}
+function t(text, name) {
+  return TEXTS[textLanguage()].split('|')[TEXTS.en.split('|').indexOf(text)].replace('{0}', () => name);
+}
+function applyLanguage() {
+  document.documentElement.lang = textLanguage();
+  document.documentElement.dir = ['ar', 'fa', 'he', 'pa-PK', 'ur'].includes(textLanguage()) ? 'rtl' : 'ltr';
+}
+const nameOf = (id) => (bitchat.player(id) || { name: t('Someone') }).name;
+const shownName = (id) => (id === bitchat.me ? t('You') : nameOf(id));
 
 // The rules. Squares count from 0 (a8) to 63 (h1). A piece is a letter, upper case for white.
 
@@ -256,14 +309,14 @@ function apply(message) {
     const key = keyOf(next, moves);
     game.seen[key] = (game.seen[key] || 0) + 1;
     if (!moves.length) {
-      game.result = inCheck(next, next.turn) ? { winner: from, why: 'Checkmate' } : { why: 'Stalemate' };
-    } else if (isDead(next.board)) game.result = { why: 'Draw, nobody can win' };
-    else if (game.seen[key] >= 3) game.result = { why: 'Draw by repetition' };
-    else if (next.quiet >= 100) game.result = { why: 'Draw by the fifty-move rule' };
+      game.result = inCheck(next, next.turn) ? { winner: from, why: ['Checkmate'] } : { why: ['Stalemate'] };
+    } else if (isDead(next.board)) game.result = { why: ['Nobody can win'] };
+    else if (game.seen[key] >= 3) game.result = { why: ['The same position three times'] };
+    else if (next.quiet >= 100) game.result = { why: ['Fifty moves without progress'] };
   } else if (data.t === 'resign') {
-    game.result = { winner: from === game.white ? game.black : game.white, why: `${nameOf(from)} resigned` };
+    game.result = { winner: from === game.white ? game.black : game.white, why: ['{0} gave up', from] };
   } else if (data.t === 'draw') {
-    if (game.offer && game.offer !== from) game.result = { why: 'Draw agreed' }; else game.offer = from;
+    if (game.offer && game.offer !== from) game.result = { why: null }; else game.offer = from;
   }
 }
 
@@ -296,14 +349,13 @@ let chosen = -1;
 let isSending = false;
 let shownMoves = 0;
 
-const nameOf = (id) => (id === bitchat.me ? 'You' : (bitchat.player(id) || { name: 'Someone' }).name);
 const myColor = () => (bitchat.me === game.white ? 'w' : bitchat.me === game.black ? 'b' : null);
 const isMyTurn = () => !game.result && myColor() === game.position.turn;
 
 async function send(data) {
   if (isSending) return;
   isSending = true;
-  try { await bitchat.send(data); } catch (error) { find('status').textContent = 'Could not send that'; }
+  try { await bitchat.send(data); } catch (error) { find('status').textContent = t('Could not send that'); }
   isSending = false;
   render();
 }
@@ -328,12 +380,13 @@ function askPromotion(move) {
   row.replaceChildren(...[...'qrbn'].map((kind) => {
     const button = document.createElement('button');
     button.innerHTML = draw(myColor() === 'w' ? kind.toUpperCase() : kind);
-    button.setAttribute('aria-label', KINDS[kind]);
+    button.setAttribute('aria-label', t(KINDS[kind]));
     button.onclick = (event) => { event.stopPropagation(); dialog.classList.remove('open'); send({ ...move, p: kind }); };
     return button;
   }));
   dialog.onclick = () => { dialog.classList.remove('open'); render(); };
   dialog.classList.add('open');
+  row.setAttribute('aria-label', t('Promote to'));
   row.firstElementChild.focus();
 }
 
@@ -363,7 +416,7 @@ function renderBoard() {
       (i % 8 === 0 ? `<span class="label rank">${8 - (s >> 3)}</span>` : '') +
       (i > 55 ? `<span class="label file">${'abcdefgh'[s % 8]}</span>` : '');
     element.setAttribute('aria-label', squareName(s) +
-      (piece ? `, ${isWhite(piece) ? 'white' : 'black'} ${KINDS[piece.toLowerCase()]}` : '') + (targets.has(s) ? ', can move here' : ''));
+      (piece ? `, ${t(isWhite(piece) ? 'White' : 'Black')}, ${t(KINDS[piece.toLowerCase()])}` : '') + (targets.has(s) ? `, ${t('can move here')}` : ''));
   });
   if (last && game.played.length === shownMoves + 1) {
     const at = (s) => board.children[isFlipped ? 63 - s : s];
@@ -384,11 +437,11 @@ function renderPerson(element, color) {
   const person = id && bitchat.player(id);
   const taken = game.taken.filter((p) => colorOf(p) !== color).sort((a, b) => 'qrbnp'.indexOf(a.toLowerCase()) - 'qrbnp'.indexOf(b.toLowerCase()));
   element.innerHTML = `<span class="dot ${color}"></span><span class="name"></span><span class="taken">${taken.map(draw).join('')}</span><span class="turn"></span>`;
-  element.querySelector('.name').textContent = !id ? 'Waiting for someone to play' :
-    nameOf(id) + (person && !person.here && id !== bitchat.me ? ' (away)' : '');
+  element.querySelector('.name').textContent = !id ? t('Waiting for someone to play') :
+    shownName(id) + (person && !person.here && id !== bitchat.me ? ` (${t('away')})` : '');
   const turn = element.querySelector('.turn');
-  turn.textContent = id === bitchat.me ? 'YOUR TURN' : 'TO MOVE';
-  turn.classList.toggle('on', !!id && !game.result && game.position.turn === color);
+  turn.textContent = t('Your turn');
+  turn.classList.toggle('on', id === bitchat.me && !game.result && game.position.turn === color);
 }
 
 function render() {
@@ -401,11 +454,14 @@ function render() {
   const { result } = game;
   let status = '';
   if (result) {
-    status = result.why + (result.winner ? (result.winner === bitchat.me ? ' · You won' : ` · ${nameOf(result.winner)} won`) : '');
+    const end = !result.winner ? t('A draw') : result.winner === bitchat.me ? t('You won') : t('{0} won', nameOf(result.winner));
+    status = [end, result.why && t(result.why[0], nameOf(result.why[1]))].filter(Boolean).join(' · ');
   } else if (game.offer) {
-    status = game.offer === bitchat.me ? 'You offered a draw' : `${nameOf(game.offer)} offers a draw`;
+    status = game.offer === bitchat.me ? t('You offered a draw') : t('{0} offers a draw', nameOf(game.offer));
   } else {
-    status = (game.position.turn === 'w' ? 'White' : 'Black') + ' to move' + (inCheck(game.position, game.position.turn) ? ' · Check' : '');
+    const next = game.position.turn === 'w' ? game.white : game.black;
+    status = [t(game.position.turn === 'w' ? 'White' : 'Black'), next === bitchat.me ? t('Your turn') : next && t("{0}'s turn", nameOf(next)),
+      inCheck(game.position, game.position.turn) && t('Check')].filter(Boolean).join(' · ');
   }
   find('status').textContent = status;
 
@@ -413,14 +469,14 @@ function render() {
   const add = (text, data, isMain) => actions.push([text, data, isMain]);
   for (const m of game.moves) {
     if (m.from !== chosen || game.position.board[chosen].toLowerCase() !== 'k' || Math.abs(m.to - m.from) !== 2) continue;
-    add(m.to > m.from ? 'Castle O-O' : 'Castle O-O-O', { t: 'move', n: game.played.length, from: m.from, to: m.to }, true);
+    add(`${t('Castle')} ${m.to > m.from ? 'O-O' : 'O-O-O'}`, { t: 'move', n: game.played.length, from: m.from, to: m.to }, true);
   }
-  if (!game.black && bitchat.me !== game.white) add('Play black', { t: 'sit' }, true);
+  if (!game.black && bitchat.me !== game.white) add(t('Play'), { t: 'sit' }, true);
   if (myColor()) {
-    if (result) add('Play again', { t: 'again' }, true);
+    if (result) add(t('Play again'), { t: 'again' }, true);
     else if (game.played.length) {
-      if (game.offer !== bitchat.me) add(game.offer ? 'Accept draw' : 'Offer draw', { t: 'draw' }, !!game.offer);
-      add('Resign', { t: 'resign' });
+      if (game.offer !== bitchat.me) add(t(game.offer ? 'Accept draw' : 'Offer draw'), { t: 'draw' }, !!game.offer);
+      add(t('Give up'), { t: 'resign' });
     }
   }
   find('actions').replaceChildren(...actions.map(([text, data, isMain]) => {
@@ -431,11 +487,12 @@ function render() {
     button.onclick = () => {
       if (isSure) return send(data);
       isSure = true;
-      button.textContent = 'Tap again to resign';
+      button.textContent = t('Tap again to give up');
     };
     return button;
   }));
 
+  find('moves').setAttribute('aria-label', t('Moves'));
   find('moves').replaceChildren(...game.played.map((move, i) => {
     const chip = document.createElement('span');
     chip.textContent = (i % 2 ? '' : `${i / 2 + 1}. `) + move.text;
@@ -454,6 +511,7 @@ bitchat.on('message', (message) => {
 });
 bitchat.on('players', () => { if (isReady) render(); });
 bitchat.start().then(() => {
+  applyLanguage();
   isReady = true;
   replay();
   shownMoves = game.played.length;

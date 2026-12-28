@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Sea battle</title>
-<meta name="description" content="Hide your ships and find all five of theirs. Nobody can cheat.">
+<meta name="description" content="For two. Find all ships of the other.">
 <meta name="bitchat-icon" content="🚢">
 <meta name="bitchat-players" content="2">
 <style>
@@ -41,13 +41,64 @@
 <script>
 'use strict';
 
+// Every text in English and in the languages of BitChat, in the same order.
+const TEXTS = {
+  en: "You|Someone|{0} won|You won|{0}'s turn|Your turn|Waiting for someone to play|Play|Play again|Give up|Tap again to give up|{0} gave up|Could not send that|Hide your ships|Tap a ship, then where it should start. Tap it twice to turn it.|Shuffle|Ready|{0} is not ready yet|Your ships|No room there|All ships sunk|Your ships are not on this device|Waiting for the answer|The answer comes when {0} opens the app.|Every answer was honest.|{0} did not play fair. The ships do not match the answers.|hit|miss|sunk|ship",
+  de: "Du|Jemand|{0} hat gewonnen|Du hast gewonnen|{0} ist dran|Du bist dran|Warten auf jemanden zum Spielen|Spielen|Noch einmal|Aufgeben|Zum Aufgeben erneut tippen|{0} hat aufgegeben|Konnte nicht gesendet werden|Verstecke deine Schiffe|Tippe auf ein Schiff und dann dorthin, wo es beginnen soll. Zweimal tippen dreht es.|Mischen|Fertig|{0} ist noch nicht so weit|Deine Schiffe|Dort ist kein Platz|Alle Schiffe versenkt|Deine Schiffe sind nicht auf diesem Gerät|Warten auf die Antwort|Die Antwort kommt, wenn {0} die App öffnet.|Alle Antworten waren ehrlich.|{0} hat nicht fair gespielt. Die Schiffe passen nicht zu den Antworten.|Treffer|daneben|versenkt|Schiff",
+  fr: "Toi|Quelqu'un|{0} a gagné|Tu as gagné|Au tour de {0}|À toi de jouer|En attente d'un adversaire|Jouer|Rejouer|Abandonner|Touche encore pour abandonner|{0} a abandonné|Envoi impossible|Cache tes navires|Touche un navire, puis l'endroit où il doit commencer. Touche-le deux fois pour le tourner.|Mélanger|Prêt|{0} n'est pas encore prêt|Tes navires|Pas de place ici|Tous les navires sont coulés|Tes navires ne sont pas sur cet appareil|En attente de la réponse|La réponse viendra quand {0} ouvrira l'appli.|Toutes les réponses étaient honnêtes.|{0} n'a pas joué franc jeu. Les navires ne correspondent pas aux réponses.|touché|à l'eau|coulé|navire",
+  es: "Tú|Alguien|{0} ganó|Has ganado|Turno de {0}|Tu turno|Esperando a alguien para jugar|Jugar|Jugar otra vez|Rendirse|Toca otra vez para rendirte|{0} se rindió|No se pudo enviar|Esconde tus barcos|Toca un barco y luego dónde debe empezar. Tócalo dos veces para girarlo.|Mezclar|Listo|{0} aún no está listo|Tus barcos|No cabe ahí|Todos los barcos hundidos|Tus barcos no están en este dispositivo|Esperando la respuesta|La respuesta llegará cuando {0} abra la aplicación.|Todas las respuestas fueron honestas.|{0} no jugó limpio. Los barcos no coinciden con las respuestas.|tocado|agua|hundido|barco",
+  it: "Tu|Qualcuno|{0} ha vinto|Hai vinto|Tocca a {0}|Tocca a te|In attesa di qualcuno per giocare|Gioca|Gioca ancora|Arrenditi|Tocca di nuovo per arrenderti|{0} si è arreso|Invio non riuscito|Nascondi le tue navi|Tocca una nave, poi il punto in cui deve iniziare. Toccala due volte per girarla.|Mescola|Pronto|{0} non ha ancora finito|Le tue navi|Lì non c'è spazio|Tutte le navi affondate|Le tue navi non sono su questo dispositivo|In attesa della risposta|La risposta arriva quando {0} apre l'app.|Tutte le risposte erano oneste.|{0} non ha giocato pulito. Le navi non corrispondono alle risposte.|colpita|acqua|affondata|nave",
+  nl: "Jij|Iemand|{0} heeft gewonnen|Je hebt gewonnen|{0} is aan de beurt|Jij bent aan de beurt|Wachten op iemand om te spelen|Spelen|Nog een keer|Opgeven|Tik nog eens om op te geven|{0} heeft opgegeven|Kan dat niet versturen|Verstop je schepen|Tik op een schip en dan waar het moet beginnen. Tik er twee keer op om het te draaien.|Schudden|Klaar|{0} is nog niet klaar|Jouw schepen|Daar is geen plaats|Alle schepen gezonken|Je schepen staan niet op dit apparaat|Wachten op het antwoord|Het antwoord komt wanneer {0} de app opent.|Elk antwoord was eerlijk.|{0} speelde niet eerlijk. De schepen kloppen niet met de antwoorden.|raak|mis|gezonken|schip",
+  pl: "Ty|Ktoś|Wygrywa {0}|Wygrywasz|Ruch: {0}|Twój ruch|Czekamy na drugą osobę|Graj|Zagraj ponownie|Poddaj się|Dotknij ponownie, aby się poddać|{0} poddaje grę|Nie udało się wysłać|Ukryj swoje statki|Dotknij statku, a potem miejsca, gdzie ma się zaczynać. Dotknij go dwa razy, aby obrócić.|Wymieszaj|Gotowe|{0} jeszcze się przygotowuje|Twoje statki|Tam nie ma miejsca|Wszystkie statki zatopione|Twoich statków nie ma na tym urządzeniu|Czekamy na odpowiedź|Odpowiedź nadejdzie, gdy {0} otworzy aplikację.|Wszystkie odpowiedzi były uczciwe.|{0} gra nieuczciwie. Statki nie zgadzają się z odpowiedziami.|trafiony|pudło|zatopiony|statek",
+  pt: "Você|Alguém|{0} ganhou|Ganhou|Vez de {0}|É a sua vez|À espera de alguém para jogar|Jogar|Jogar de novo|Desistir|Toque de novo para desistir|{0} desistiu|Não foi possível enviar|Esconda os seus navios|Toque num navio e depois onde deve começar. Toque duas vezes para o rodar.|Baralhar|Pronto|{0} ainda se prepara|Os seus navios|Não há espaço ali|Todos os navios afundados|Os seus navios não estão neste dispositivo|À espera da resposta|A resposta chega quando {0} abrir a aplicação.|Todas as respostas foram honestas.|{0} não jogou limpo. Os navios não correspondem às respostas.|acertou|água|afundado|navio",
+  'pt-BR': "Você|Alguém|{0} ganhou|Você ganhou|Vez de {0}|Sua vez|Esperando alguém para jogar|Jogar|Jogar de novo|Desistir|Toque de novo para desistir|{0} desistiu|Não foi possível enviar|Esconda seus navios|Toque em um navio e depois onde ele deve começar. Toque duas vezes para girar.|Embaralhar|Pronto|{0} ainda está se preparando|Seus navios|Não há espaço ali|Todos os navios afundados|Seus navios não estão neste aparelho|Esperando a resposta|A resposta chega quando {0} abrir o app.|Todas as respostas foram honestas.|{0} não jogou limpo. Os navios não batem com as respostas.|acertou|água|afundado|navio",
+  ru: "Вы|Кто-то|Победа: {0}|Вы победили|Ход: {0}|Ваш ход|Ждём второго игрока|Играть|Сыграть ещё|Сдаться|Нажмите ещё раз, чтобы сдаться|{0} сдаётся|Не удалось отправить|Спрячьте свои корабли|Нажмите на корабль, потом на место, где он должен начинаться. Нажмите дважды, чтобы повернуть.|Перемешать|Готово|{0} ещё расставляет корабли|Ваши корабли|Там нет места|Все корабли потоплены|Ваших кораблей нет на этом устройстве|Ждём ответа|Ответ придёт, когда {0} откроет приложение.|Все ответы были честными.|{0} играет нечестно. Корабли не совпадают с ответами.|попадание|мимо|потоплен|корабль",
+  uk: "Ви|Хтось|Перемога: {0}|Ви перемогли|Хід: {0}|Ваш хід|Чекаємо на другого гравця|Грати|Зіграти ще|Здатися|Торкніться ще раз, щоб здатися|{0} здається|Не вдалося надіслати|Сховайте свої кораблі|Торкніться корабля, потім місця, де він має починатися. Торкніться двічі, щоб повернути.|Перемішати|Готово|{0} ще розставляє кораблі|Ваші кораблі|Там немає місця|Усі кораблі потоплено|Ваших кораблів немає на цьому пристрої|Чекаємо на відповідь|Відповідь надійде, коли {0} відкриє застосунок.|Усі відповіді були чесні.|{0} грає нечесно. Кораблі не збігаються з відповідями.|влучання|мимо|потоплено|корабель",
+  sv: "Du|Någon|{0} vann|Du vann|{0} är på tur|Din tur|Väntar på någon att spela med|Spela|Spela igen|Ge upp|Tryck igen för att ge upp|{0} gav upp|Det gick inte att skicka|Göm dina skepp|Tryck på ett skepp och sedan där det ska börja. Tryck två gånger för att vrida det.|Blanda|Klar|{0} är inte klar än|Dina skepp|Där finns ingen plats|Alla skepp sänkta|Dina skepp finns inte på den här enheten|Väntar på svaret|Svaret kommer när {0} öppnar appen.|Alla svar var ärliga.|{0} spelade inte rent. Skeppen stämmer inte med svaren.|träff|miss|sänkt|skepp",
+  tr: "Sen|Biri|{0} kazandı|Kazandın|Sıra: {0}|Sıra sende|Oynayacak biri bekleniyor|Oyna|Tekrar oyna|Pes et|Pes etmek için tekrar dokun|{0} pes etti|Gönderilemedi|Gemilerini sakla|Bir gemiye, sonra başlayacağı yere dokun. Döndürmek için iki kez dokun.|Karıştır|Hazır|{0} henüz hazır değil|Gemilerin|Orada yer yok|Tüm gemiler battı|Gemilerin bu cihazda değil|Yanıt bekleniyor|Yanıt, {0} uygulamayı açınca gelir.|Bütün yanıtlar dürüsttü.|{0} dürüst oynamadı. Gemiler yanıtlarla uyuşmuyor.|isabet|ıska|battı|gemi",
+  ar: "أنت|شخص ما|فاز {0}|لقد فزت|دور {0}|دورك|في انتظار من يلعب|العب|العب مجددًا|استسلام|اضغط مجددًا للاستسلام|استسلم {0}|تعذّر الإرسال|أخفِ سفنك|اضغط على سفينة ثم على موضع بدايتها. اضغط عليها مرتين لتدويرها.|خلط|جاهز|{0} غير جاهز بعد|سفنك|لا مكان هناك|غرقت كل السفن|سفنك ليست على هذا الجهاز|في انتظار الرد|يصل الرد عندما يفتح {0} التطبيق.|كل الردود كانت صادقة.|لم يلعب {0} بنزاهة. السفن لا تطابق الردود.|إصابة|خطأ|غرقت|سفينة",
+  he: "את/ה|מישהו|{0} ניצח/ה|ניצחת|התור של {0}|התור שלך|ממתינים למישהו שישחק|משחק|משחק נוסף|כניעה|הקשה נוספת לכניעה|{0} נכנע/ה|לא ניתן היה לשלוח|החבאת הספינות שלך|יש להקיש על ספינה ואז על המקום שבו תתחיל. הקשה כפולה מסובבת אותה.|ערבוב|מוכן|{0} עדיין בהכנות|הספינות שלך|אין שם מקום|כל הספינות טובעו|הספינות שלך לא במכשיר הזה|ממתינים לתשובה|התשובה תגיע כש{0} ייכנס/תיכנס לאפליקציה.|כל התשובות היו כנות.|{0} לא שיחק/ה הוגן. הספינות לא תואמות לתשובות.|פגיעה|החטאה|טובעה|ספינה",
+  fa: "شما|کسی|{0} برد|شما بردید|نوبت {0}|نوبت شما|در انتظار کسی برای بازی|بازی|بازی دوباره|تسلیم|برای تسلیم دوباره بزنید|{0} تسلیم شد|ارسال نشد|کشتی‌هایتان را پنهان کنید|روی یک کشتی و سپس جای شروع آن بزنید. برای چرخاندن دو بار بزنید.|به‌هم ریختن|آماده|{0} هنوز آماده نیست|کشتی‌های شما|آنجا جا نیست|همه کشتی‌ها غرق شدند|کشتی‌های شما روی این دستگاه نیستند|در انتظار پاسخ|وقتی {0} برنامه را باز کند پاسخ می‌رسد.|همه پاسخ‌ها صادقانه بود.|{0} منصفانه بازی نکرد. کشتی‌ها با پاسخ‌ها جور نیستند.|اصابت|خطا|غرق‌شده|کشتی",
+  ja: "あなた|だれか|{0}の勝ち|あなたの勝ち|{0}の番|あなたの番|対戦相手を待っています|参加する|もう一度|降参|もう一度タップで降参|{0}が降参しました|送信できませんでした|船を隠してください|船をタップし、始まりの位置をタップします。2回タップで回転します。|シャッフル|準備完了|{0}はまだ準備中です|あなたの船|そこには置けません|すべての船が沈没|この端末に船がありません|答えを待っています|{0}がアプリを開くと答えが届きます。|すべての答えは正直でした。|{0}は公正ではありませんでした。船と答えが一致しません。|命中|はずれ|沈没|船",
+  ko: "나|누군가|{0} 승리|승리했습니다|{0} 차례|내 차례|함께 할 사람을 기다리는 중|참여|다시 하기|기권|기권하려면 다시 탭하세요|{0} 기권|보낼 수 없습니다|배를 숨기세요|배를 탭한 다음 시작할 곳을 탭하세요. 두 번 탭하면 회전합니다.|섞기|준비 완료|{0} 님이 아직 준비 중|내 배|거기에는 놓을 수 없음|모든 배 격침|이 기기에 내 배가 없습니다|답을 기다리는 중|{0} 님이 앱을 열면 답이 옵니다.|모든 답이 정직했습니다.|{0} 님이 공정하게 하지 않았습니다. 배와 답이 맞지 않습니다.|명중|빗나감|격침|배",
+  zh: "你|某人|{0} 获胜|你赢了|轮到 {0}|轮到你了|正在等人加入|加入|再来一局|认输|再点一次认输|{0} 认输了|无法发送|藏好你的船|点一艘船，再点它的起点。点两次可旋转。|打乱|准备好了|{0} 还没准备好|你的船|那里放不下|所有船都沉了|你的船不在这台设备上|正在等待回答|{0} 打开应用后就会有回答。|所有回答都是诚实的。|{0} 没有公平游戏。船的位置与回答不符。|命中|未中|沉没|船",
+  'zh-TW': "你|某人|{0} 獲勝|你贏了|輪到 {0}|輪到你了|正在等人加入|加入|再玩一次|認輸|再點一次認輸|{0} 認輸了|無法傳送|藏好你的船|點一艘船，再點它的起點。點兩次可旋轉。|打亂|準備好了|{0} 還沒準備好|你的船|那裡放不下|所有船都沉了|你的船不在這部裝置上|正在等待回答|{0} 開啟應用程式後就會有回答。|所有回答都是誠實的。|{0} 沒有公平遊戲。船的位置與回答不符。|命中|未中|沉沒|船",
+  vi: "Bạn|Ai đó|{0} thắng|Bạn thắng|Lượt của {0}|Lượt của bạn|Đang chờ người chơi|Chơi|Chơi lại|Bỏ cuộc|Chạm lần nữa để bỏ cuộc|{0} đã bỏ cuộc|Không gửi được|Giấu tàu của bạn|Chạm vào một tàu, rồi chạm nơi tàu bắt đầu. Chạm hai lần để xoay.|Xáo trộn|Sẵn sàng|{0} chưa sẵn sàng|Tàu của bạn|Không đủ chỗ ở đó|Mọi tàu đã chìm|Tàu của bạn không có trên thiết bị này|Đang chờ câu trả lời|Câu trả lời sẽ đến khi {0} mở ứng dụng.|Mọi câu trả lời đều trung thực.|{0} chơi không công bằng. Tàu không khớp với các câu trả lời.|trúng|trượt|chìm|tàu",
+  id: "Anda|Seseorang|{0} menang|Anda menang|Giliran {0}|Giliran Anda|Menunggu teman bermain|Main|Main lagi|Menyerah|Ketuk lagi untuk menyerah|{0} menyerah|Tidak dapat mengirim|Sembunyikan kapal Anda|Ketuk kapal, lalu tempat awalnya. Ketuk dua kali untuk memutarnya.|Acak|Siap|{0} belum siap|Kapal Anda|Tidak muat di sana|Semua kapal tenggelam|Kapal Anda tidak ada di perangkat ini|Menunggu jawaban|Jawaban datang saat {0} membuka aplikasi.|Semua jawaban jujur.|{0} bermain curang. Kapal tidak cocok dengan jawabannya.|kena|meleset|tenggelam|kapal",
+  ms: "Anda|Seseorang|{0} menang|Anda menang|Giliran {0}|Giliran anda|Menunggu seseorang untuk bermain|Main|Main lagi|Mengalah|Ketik lagi untuk mengalah|{0} mengalah|Tidak dapat dihantar|Sembunyikan kapal anda|Ketik kapal, kemudian tempat ia bermula. Ketik dua kali untuk memusingkannya.|Rombak|Sedia|{0} belum sedia|Kapal anda|Tiada ruang di situ|Semua kapal karam|Kapal anda tiada pada peranti ini|Menunggu jawapan|Jawapan tiba apabila {0} membuka aplikasi.|Semua jawapan jujur.|{0} tidak bermain adil. Kapal tidak sepadan dengan jawapan.|kena|tersasar|karam|kapal",
+  fil: "Ikaw|May tao|Nanalo si {0}|Nanalo ka|Turno ni {0}|Turno mo|Naghihintay ng kalaro|Maglaro|Maglaro ulit|Sumuko|I-tap ulit para sumuko|Sumuko si {0}|Hindi maipadala|Itago ang mga barko mo|Mag-tap ng barko, tapos kung saan ito magsisimula. I-tap nang dalawang beses para iikot.|Haluin|Handa na|Hindi pa handa si {0}|Mga barko mo|Hindi kasya roon|Lumubog ang lahat ng barko|Wala sa device na ito ang mga barko mo|Hinihintay ang sagot|Darating ang sagot kapag binuksan ni {0} ang app.|Tapat ang lahat ng sagot.|Hindi naging patas si {0}. Hindi tugma ang mga barko sa mga sagot.|tama|mintis|lumubog|barko",
+  th: "คุณ|ใครบางคน|{0} ชนะ|คุณชนะ|ตาของ {0}|ตาของคุณ|กำลังรอคนเล่น|เล่น|เล่นอีกครั้ง|ยอมแพ้|แตะอีกครั้งเพื่อยอมแพ้|{0} ยอมแพ้|ส่งไม่ได้|ซ่อนเรือของคุณ|แตะเรือ แล้วแตะจุดเริ่มต้น แตะสองครั้งเพื่อหมุน|สุ่ม|พร้อม|{0} ยังไม่พร้อม|เรือของคุณ|ตรงนั้นไม่มีที่ว่าง|เรือจมหมดแล้ว|เรือของคุณไม่ได้อยู่ในอุปกรณ์นี้|กำลังรอคำตอบ|คำตอบจะมาเมื่อ {0} เปิดแอป|ทุกคำตอบซื่อสัตย์|{0} เล่นไม่ซื่อ เรือไม่ตรงกับคำตอบ|โดน|พลาด|จม|เรือ",
+  hi: "आप|कोई|{0} की जीत|आप जीत गए|{0} की बारी|आपकी बारी|खेलने वाले का इंतज़ार|खेलें|फिर से खेलें|हार मानें|हार मानने के लिए फिर टैप करें|{0} ने हार मानी|भेजा नहीं जा सका|अपने जहाज़ छिपाएँ|किसी जहाज़ पर टैप करें, फिर जहाँ से वह शुरू हो। घुमाने के लिए दो बार टैप करें।|फेंटें|तैयार|{0} अभी तैयार नहीं|आपके जहाज़|वहाँ जगह नहीं है|सभी जहाज़ डूब गए|आपके जहाज़ इस डिवाइस पर नहीं हैं|जवाब का इंतज़ार|जब {0} ऐप खोलेंगे तब जवाब आएगा।|हर जवाब ईमानदार था।|{0} ने ईमानदारी से नहीं खेला। जहाज़ जवाबों से मेल नहीं खाते।|निशाना लगा|चूक|डूबा|जहाज़",
+  bn: "আপনি|কেউ|{0} জিতেছেন|আপনি জিতেছেন|{0}-এর পালা|আপনার পালা|খেলার সঙ্গীর অপেক্ষা|খেলুন|আবার খেলুন|হার মানুন|হার মানতে আবার ট্যাপ করুন|{0} হার মেনেছেন|পাঠানো যায়নি|আপনার জাহাজ লুকান|একটি জাহাজে, তারপর যেখানে শুরু হবে সেখানে ট্যাপ করুন। ঘোরাতে দুবার ট্যাপ করুন।|এলোমেলো|প্রস্তুত|{0} এখনও প্রস্তুত নন|আপনার জাহাজ|ওখানে জায়গা নেই|সব জাহাজ ডুবেছে|আপনার জাহাজ এই ডিভাইসে নেই|উত্তরের অপেক্ষা|{0} অ্যাপ খুললে উত্তর আসবে।|সব উত্তর সৎ ছিল।|{0} সৎভাবে খেলেননি। জাহাজ উত্তরের সঙ্গে মেলে না।|লেগেছে|লাগেনি|ডুবেছে|জাহাজ",
+  ne: "तपाईं|कोही|{0} ले जित्नुभयो|तपाईंले जित्नुभयो|{0} को पालो|तपाईंको पालो|खेल्ने मान्छे पर्खँदै|खेल्नुहोस्|फेरि खेल्नुहोस्|हार मान्नुहोस्|हार मान्न फेरि ट्याप गर्नुहोस्|{0} ले हार मान्नुभयो|पठाउन सकिएन|आफ्ना जहाज लुकाउनुहोस्|जहाजमा, अनि सुरु हुने ठाउँमा ट्याप गर्नुहोस्। घुमाउन दुई पटक ट्याप गर्नुहोस्।|मिसाउनुहोस्|तयार|{0} अझै तयार हुनुहुन्न|तपाईंका जहाज|त्यहाँ ठाउँ छैन|सबै जहाज डुबे|तपाईंका जहाज यो यन्त्रमा छैनन्|जवाफ पर्खँदै|{0} ले एप खोल्दा जवाफ आउँछ।|सबै जवाफ इमानदार थिए।|{0} ले इमानदारीपूर्वक खेल्नुभएन। जहाज जवाफसँग मिल्दैनन्।|लाग्यो|चुक्यो|डुब्यो|जहाज",
+  ta: "நீங்கள்|யாரோ|{0} வென்றார்|நீங்கள் வென்றீர்கள்|{0} முறை|உங்கள் முறை|விளையாட ஒருவருக்காகக் காத்திருக்கிறது|விளையாடு|மீண்டும் விளையாடு|கைவிடு|கைவிட மீண்டும் தட்டவும்|{0} கைவிட்டார்|அனுப்ப முடியவில்லை|உங்கள் கப்பல்களை மறைக்கவும்|ஒரு கப்பலைத் தட்டி, அது தொடங்கும் இடத்தைத் தட்டவும். திருப்ப இருமுறை தட்டவும்.|கலை|தயார்|{0} இன்னும் தயாரில்லை|உங்கள் கப்பல்கள்|அங்கே இடமில்லை|எல்லாக் கப்பல்களும் மூழ்கின|உங்கள் கப்பல்கள் இந்தச் சாதனத்தில் இல்லை|பதிலுக்காகக் காத்திருக்கிறது|{0} ஆப்பைத் திறக்கும்போது பதில் வரும்.|எல்லாப் பதில்களும் நேர்மையானவை.|{0} நேர்மையாக விளையாடவில்லை. கப்பல்கள் பதில்களுடன் பொருந்தவில்லை.|பட்டது|தவறியது|மூழ்கியது|கப்பல்",
+  ur: "آپ|کوئی|{0} کی جیت|آپ جیت گئے|{0} کی باری|آپ کی باری|کھیلنے والے کا انتظار|کھیلیں|دوبارہ کھیلیں|ہار مانیں|ہار ماننے کے لیے دوبارہ تھپتھپائیں|{0} نے ہار مان لی|بھیجا نہیں جا سکا|اپنے جہاز چھپائیں|جہاز کو تھپتھپائیں، پھر جہاں سے وہ شروع ہو۔ گھمانے کے لیے دو بار تھپتھپائیں۔|پھینٹیں|تیار|{0} ابھی تیار نہیں|آپ کے جہاز|وہاں جگہ نہیں|تمام جہاز ڈوب گئے|آپ کے جہاز اس آلے پر نہیں ہیں|جواب کا انتظار|جب {0} ایپ کھولیں گے تو جواب آئے گا۔|ہر جواب سچا تھا۔|{0} نے ایمانداری سے نہیں کھیلا۔ جہاز جوابات سے میل نہیں کھاتے۔|نشانہ لگا|خطا|ڈوبا|جہاز",
+  'pa-PK': "تسیں|کوئی|{0} دی جِت|تسیں جِت گئے|{0} دی واری|تہاڈی واری|کھیڈݨ والے دی اڈیک|کھیڈو|فیر کھیڈو|ہار منو|ہار منݨ لئی فیر دباؤ|{0} نے ہار من لئی|گھلیا نہیں جا سکیا|اپݨے جہاز لکاؤ|جہاز نوں دباؤ، فیر جتھوں اوہ شروع ہووے۔ گھماؤݨ لئی دو وار دباؤ۔|پھینٹو|تیار|{0} اجے تیار نہیں|تہاڈے جہاز|اوتھے تھاں نہیں|سارے جہاز ڈُب گئے|تہاڈے جہاز ایس آلے تے نہیں|جواب دی اڈیک|جدوں {0} ایپ کھولے گا تاں جواب آوے گا۔|ہر جواب سچا سی۔|{0} نے ایمانداری نال نہیں کھیڈیا۔ جہاز جواباں نال نہیں ملدے۔|نشانہ لگا|خطا|ڈُبا|جہاز",
+  ka: "თქვენ|ვიღაც|{0} იმარჯვებს|თქვენ გაიმარჯვეთ|{0}: სვლის რიგი|თქვენი რიგია|ველოდებით მოთამაშეს|თამაში|კიდევ ერთხელ|დანებება|დასანებებლად კვლავ შეეხეთ|{0} დანებდა|ვერ გაიგზავნა|დამალეთ გემები|შეეხეთ გემს, შემდეგ მის საწყის ადგილს. მოსაბრუნებლად შეეხეთ ორჯერ.|არევა|მზად ვარ|{0} ჯერ არ არის მზად|თქვენი გემები|იქ ადგილი არ არის|ყველა გემი ჩაიძირა|თქვენი გემები ამ მოწყობილობაზე არ არის|ველოდებით პასუხს|პასუხი მოვა, როცა {0} აპს გახსნის.|ყველა პასუხი პატიოსანი იყო.|{0} არაპატიოსნად თამაშობდა. გემები პასუხებს არ ემთხვევა.|მოხვდა|აცდა|ჩაიძირა|გემი",
+  eu: "Zu|Norbait|{0} irabazlea|Irabazi duzu|{0}: txanda|Zure txanda|Norbait jolasteko zain|Jolastu|Berriro jolastu|Amore eman|Ukitu berriro amore emateko|{0}: amore eman du|Ezin izan da bidali|Ezkutatu zure itsasontziak|Ukitu itsasontzi bat, eta gero non hasi behar duen. Ukitu bi aldiz biratzeko.|Nahastu|Prest|{0} ez dago prest oraindik|Zure itsasontziak|Hor ez dago lekurik|Itsasontzi guztiak hondoratuta|Zure itsasontziak ez daude gailu honetan|Erantzunaren zain|Erantzuna {0} aplikazioan sartzean iritsiko da.|Erantzun guztiak zintzoak izan dira.|{0} ez da garbi aritu. Itsasontziak ez datoz bat erantzunekin.|jota|ura|hondoratuta|itsasontzia",
+  mg: "Ianao|Olona iray|Nandresy i {0}|Nandresy ianao|Anjaran'i {0}|Anjaranao|Miandry mpilalao|Hilalao|Hilalao indray|Hilavo lefona|Tsindrio indray raha hilavo lefona|Nilavo lefona i {0}|Tsy voaray ny fandefasana|Afeno ny sambonao|Tsindrio ny sambo iray, dia ny toerana hanombohany. Tsindrio indroa raha hamadika azy.|Afangaro|Vonona|Mbola tsy vonona i {0}|Ny sambonao|Tsy misy toerana eo|Rendrika daholo ny sambo|Tsy ato amin'ity fitaovana ity ny sambonao|Miandry ny valiny|Ho avy ny valiny rehefa manokatra ny fampiharana i {0}.|Marina daholo ny valiny.|Tsy nilalao ara-drariny i {0}. Tsy mifanaraka amin'ny valiny ny sambo.|voa|diso|rendrika|sambo"
+};
+function textLanguage() {
+  const [language, ...rest] = bitchat.language.split('-');
+  if (language === 'zh') return ['Hant', 'TW', 'HK', 'MO'].some((x) => rest.includes(x)) ? 'zh-TW' : 'zh';
+  return [`${language}-${rest[rest.length - 1]}`, language].find((x) => TEXTS[x]) || 'en';
+}
+function t(text, name) {
+  return TEXTS[textLanguage()].split('|')[TEXTS.en.split('|').indexOf(text)].replace('{0}', () => name);
+}
+function applyLanguage() {
+  document.documentElement.lang = textLanguage();
+  document.documentElement.dir = ['ar', 'fa', 'he', 'pa-PK', 'ur'].includes(textLanguage()) ? 'rtl' : 'ltr';
+}
+const nameOf = (id) => (bitchat.player(id) || { name: t('Someone') }).name;
+const shownName = (id) => (id === bitchat.me ? t('You') : nameOf(id));
+
 // Nobody sends where their ships are, only the hash of it with a random salt. Each shot is answered by
 // the one it was aimed at. After the game both show their ships, and everyone checks them against the
 // hash and against every answer given.
 
 const SIZE = 10, SHIPS = [5, 4, 3, 3, 2], ALL_HITS = 17;
 const find = (id) => document.getElementById(id);
-const nameOf = (id) => (id === bitchat.me ? 'You' : (bitchat.player(id) || { name: 'Someone' }).name);
 
 // crypto.subtle is not there for a page without an origin.
 function sha256(text) {
@@ -118,7 +169,7 @@ const sealOf = (round, player, salt, fleet) => sha256(['sea-battle', round, play
 let game;
 
 const newGame = (round, first, second) => ({
-  round, players: [first, second], seals: {}, shots: [], shown: {}, winner: null, why: '', cheat: null
+  round, players: [first, second], seals: {}, shots: [], shown: {}, winner: null, why: null, cheat: null
 });
 
 const targetOf = (shooter) => game.players[1 - game.players.indexOf(shooter)];
@@ -172,14 +223,14 @@ function apply({ from, data }) {
       shot.sunk = shot.hit ? sunk : [];
       if (game.shots.filter((s) => s.from === shot.from && s.hit).length === ALL_HITS) {
         game.winner = shot.from;
-        game.why = 'All ships sunk';
+        game.why = ['All ships sunk'];
       }
       break;
     }
     case 'resign':
       if (game.winner || !targetOf(from)) return;
       game.winner = targetOf(from);
-      game.why = `${nameOf(from)} gave up`;
+      game.why = ['{0} gave up', from];
       break;
     case 'show':
       if (!game.winner || game.shown[from] || !game.seals[from]) return;
@@ -215,7 +266,7 @@ async function send(data) {
   try {
     await bitchat.send({ ...data, g: game.round });
   } catch (error) {
-    problem = 'Could not send that';
+    problem = t('Could not send that');
   }
   isSending = false;
   update();
@@ -229,7 +280,7 @@ async function seal() {
     // Kept first: once the seal is out, only these ships fit it.
     await bitchat.save(kept);
   } catch (error) {
-    problem = 'Could not save your ships';
+    problem = t('Could not send that');
     return update();
   }
   await send({ t: 'seal', seal: sealOf(game.round, bitchat.me, salt, draft) });
@@ -259,6 +310,7 @@ function update() {
 
 function sea(player, isSmall, onTap, ships) {
   const element = document.createElement('div');
+  element.dir = 'ltr';
   element.className = 'sea' + (isSmall ? ' small' : '');
   const shots = shotsAt(player);
   const latest = shots[shots.length - 1];
@@ -270,8 +322,9 @@ function sea(player, isSmall, onTap, ships) {
     const what = !shot ? '' : shot.hit === undefined ? 'asked' : shot.hit ? (sunk.has(i) ? 'hit sunk' : 'hit') : 'miss';
     cell.className = `cell ${whole.has(i) ? 'ship' : ''} ${what}${shot && shot === latest ? ' latest' : ''}`;
     if (onTap) {
+      const label = !shot ? whole.has(i) && 'ship' : shot.hit === undefined ? '' : !shot.hit ? 'miss' : sunk.has(i) ? 'sunk' : 'hit';
       cell.onclick = () => onTap(i);
-      cell.setAttribute('aria-label', `${'ABCDEFGHIJ'[i % 10]}${Math.floor(i / 10) + 1}${what ? ', ' + what : whole.has(i) ? ', ship' : ''}`);
+      cell.setAttribute('aria-label', `${'ABCDEFGHIJ'[i % 10]}${Math.floor(i / 10) + 1}${label ? ', ' + t(label) : ''}`);
     }
     element.append(cell);
   }
@@ -293,12 +346,12 @@ function place(cell) {
     // A second tap turns it, around the first cell that leaves room.
     const [start, isDown] = draft[picked];
     const turned = Array.from({ length: SHIPS[picked] }, (_, i) => start - i * (isDown ? 1 : SIZE)).some((s) => move(picked, [s, isDown ? 0 : 1]));
-    if (!turned) problem = 'No room to turn it here';
+    if (!turned) problem = t('No room there');
     picked = -1;
   } else if (touched >= 0) {
     picked = touched;
   } else {
-    if (!move(picked, [cell, draft[picked][1]])) problem = 'It does not fit there';
+    if (!move(picked, [cell, draft[picked][1]])) problem = t('No room there');
     picked = -1;
   }
   bitchat.haptic(problem ? 'error' : 'tap');
@@ -321,50 +374,50 @@ function render() {
   const shownShips = (id) => (game.shown[id] ? layout(game.shown[id].fleet) : null);
 
   if (!isPlaying()) {
-    status = !second || !first ? 'Waiting for someone to play' : game.winner ? `${nameOf(game.winner)} won` :
-      !isRunning() ? 'Hiding their ships' : `${nameOf(shooter())} to shoot`;
-    if (!first || !second) actions.push(['Play', () => send({ t: 'sit' }), true]);
-    else game.players.forEach((id) => seas.push(title(`${nameOf(id)}`), sea(id, true, null, shownShips(id))));
+    status = !second || !first ? t('Waiting for someone to play') : game.winner ? t('{0} won', nameOf(game.winner)) :
+      !isRunning() ? t('{0} is not ready yet', nameOf(game.players.find((id) => !game.seals[id]))) : t("{0}'s turn", nameOf(shooter()));
+    if (!first || !second) actions.push([t('Play'), () => send({ t: 'sit' }), true]);
+    else game.players.forEach((id) => seas.push(title(nameOf(id)), sea(id, true, null, shownShips(id))));
   } else if (!game.seals[me] && !game.winner) {
     if (!draft) draft = randomFleet();
-    status = 'Hide your ships';
-    hint = 'Tap a ship, then where it should start. Tap it twice to turn it.';
+    status = t('Hide your ships');
+    hint = t('Tap a ship, then where it should start. Tap it twice to turn it.');
     const element = sea(null, false, place, layout(draft));
     if (picked >= 0) layout(draft)[picked].forEach((i) => element.children[i].classList.add('latest'));
     seas.push(element);
-    actions.push(['Shuffle', () => { draft = randomFleet(); picked = -1; render(); }], ['Ready', seal, true]);
+    actions.push([t('Shuffle'), () => { draft = randomFleet(); picked = -1; render(); }], [t('Ready'), seal, true]);
   } else {
     const opponent = targetOf(me);
     const isMine = isRunning() && !isWaitingForAnswer() && shooter() === me;
-    if (game.winner) status = `${game.winner === me ? 'You won' : `${nameOf(game.winner)} won`} · ${game.why}`;
-    else if (!opponent) status = 'Waiting for someone to play';
-    else if (!isRunning()) status = `${nameOf(opponent)} is hiding their ships`;
-    else if (!own) status = 'Your ships are not on this device';
-    else if (isWaitingForAnswer()) status = lastShot().from === me ? 'Splash or hit?' : `${nameOf(opponent)} shot at you`;
-    else status = isMine ? 'Your turn to shoot' : `${nameOf(opponent)} to shoot`;
+    if (game.winner) status = `${game.winner === me ? t('You won') : t('{0} won', nameOf(game.winner))} · ${t(game.why[0], nameOf(game.why[1]))}`;
+    else if (!opponent) status = t('Waiting for someone to play');
+    else if (!isRunning()) status = t('{0} is not ready yet', nameOf(opponent));
+    else if (!own) status = t('Your ships are not on this device');
+    else if (isWaitingForAnswer()) status = lastShot().from === me ? t('Waiting for the answer') : t("{0}'s turn", nameOf(opponent));
+    else status = isMine ? t('Your turn') : t("{0}'s turn", nameOf(opponent));
     if (isWaitingForAnswer() && !game.winner && lastShot().from === me) {
       const person = bitchat.player(opponent);
-      if (person && !person.here) hint = `The answer comes when ${person.name} opens the app.`;
+      if (person && !person.here) hint = t('The answer comes when {0} opens the app.', person.name);
     }
     if (opponent && (isRunning() || game.winner)) {
       seas.push(title(nameOf(opponent)), sea(opponent, false, (at) => {
         if (isMine && !game.shots.some((shot) => shot.from === me && shot.at === at)) send({ t: 'shot', n: game.shots.length, at });
       }, shownShips(opponent)));
     }
-    seas.push(title('Your ships'), sea(me, true, null, own ? layout(own.fleet) : shownShips(me)));
+    seas.push(title(t('Your ships')), sea(me, true, null, own ? layout(own.fleet) : shownShips(me)));
     if (game.winner) {
-      if (opponent && game.shown[opponent] && !game.cheat) hint = 'Checked: every answer was honest.';
-      actions.push(['Play again', () => { draft = null; send({ t: 'again' }); }, true]);
+      if (opponent && game.shown[opponent] && !game.cheat) hint = t('Every answer was honest.');
+      actions.push([t('Play again'), () => { draft = null; send({ t: 'again' }); }, true]);
     } else if (isRunning()) {
       let isSure = false;
-      actions.push(['Give up', (button) => {
+      actions.push([t('Give up'), (button) => {
         if (isSure) return send({ t: 'resign' });
         isSure = true;
-        button.textContent = 'Tap again to give up';
+        button.textContent = t('Tap again to give up');
       }]);
     }
   }
-  if (game.cheat) hint = game.cheat === me ? 'Your ships do not match the answers.' : `${nameOf(game.cheat)} did not play fair: the ships do not match the answers.`;
+  if (game.cheat) hint = t('{0} did not play fair. The ships do not match the answers.', nameOf(game.cheat));
 
   find('status').textContent = problem || status;
   find('hint').textContent = hint;
@@ -395,6 +448,7 @@ bitchat.on('players', () => {
   update();
 });
 bitchat.start().then(() => {
+  applyLanguage();
   isReady = true;
   replay();
   update();

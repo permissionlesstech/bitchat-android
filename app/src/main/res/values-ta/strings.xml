@@ -1225,4 +1225,12 @@
         <item quantity="one">%d நபர் இங்கே</item>
         <item quantity="other">%d பேர் இங்கே</item>
     </plurals>
+    <string name="mini_app_chess">சதுரங்கம்</string>
+    <string name="mini_app_chess_about">இருவருக்கு. குழுவில் மற்றவர்கள் பார்க்கலாம்.</string>
+    <string name="mini_app_four_in_a_row">வரிசையில் நான்கு</string>
+    <string name="mini_app_four_in_a_row_about">இருவருக்கு. முதலில் நான்கை வரிசையாக்குங்கள்.</string>
+    <string name="mini_app_sea_battle">கடற்போர்</string>
+    <string name="mini_app_sea_battle_about">இருவருக்கு. மற்றவரின் எல்லாக் கப்பல்களையும் கண்டுபிடியுங்கள்.</string>
+    <string name="mini_app_doodle_wall">ஓவியச் சுவர்</string>
+    <string name="mini_app_doodle_wall_about">அனைவருக்கும். ஒரே நேரத்தில் சேர்ந்து வரையுங்கள்.</string>
 </resources>

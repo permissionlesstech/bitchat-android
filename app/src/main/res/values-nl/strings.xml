@@ -1225,4 +1225,12 @@
         <item quantity="one">%d persoon hier</item>
         <item quantity="other">%d personen hier</item>
     </plurals>
+    <string name="mini_app_chess">Schaken</string>
+    <string name="mini_app_chess_about">Voor twee. In een groep kunnen anderen kijken.</string>
+    <string name="mini_app_four_in_a_row">Vier op een rij</string>
+    <string name="mini_app_four_in_a_row_about">Voor twee. Leg er eerder vier op een rij dan de ander.</string>
+    <string name="mini_app_sea_battle">Zeeslag</string>
+    <string name="mini_app_sea_battle_about">Voor twee. Vind alle schepen van de ander.</string>
+    <string name="mini_app_doodle_wall">Tekenmuur</string>
+    <string name="mini_app_doodle_wall_about">Voor iedereen hier. Teken tegelijk samen.</string>
 </resources>

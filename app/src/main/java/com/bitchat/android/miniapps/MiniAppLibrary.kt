@@ -6,7 +6,14 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 /** An app that we have and can share. */
-data class LibraryApp(val hashHex: String, val manifest: MiniAppManifest, val isBuiltIn: Boolean)
+data class LibraryApp(
+    val hashHex: String,
+    val manifest: MiniAppManifest,
+    /** Which of [MiniAppLibrary.BUILT_IN] this is, or null. */
+    val shippedAs: String? = null
+) {
+    val isBuiltIn: Boolean get() = shippedAs != null
+}
 
 /** The apps that come with BitChat, those we added and those we got from others. */
 class MiniAppLibrary(
@@ -22,13 +29,13 @@ class MiniAppLibrary(
         val builtInApps = BUILT_IN.mapNotNull { name ->
             val app = shipped(name)?.let { MiniAppPackage.ofHtml(it) } ?: return@mapNotNull null
             builtIn[app.hashHex] = name
-            LibraryApp(app.hashHex, app.manifest, isBuiltIn = true)
+            LibraryApp(app.hashHex, app.manifest, shippedAs = name)
         }
         val added = files.names().filter { !builtIn.containsKey(it) }.mapNotNull { hash ->
             val content = files.load(hash) ?: return@mapNotNull null
             val app = MiniAppPackage.ofHtml(content, FALLBACK_NAME)?.takeIf { it.hashHex == hash }
             if (app == null) files.delete(hash)
-            app?.let { LibraryApp(hash, it.manifest, isBuiltIn = false) }
+            app?.let { LibraryApp(hash, it.manifest) }
         }
         _apps.value = builtInApps + added.sortedBy { it.manifest.name.lowercase() }
     }
@@ -46,7 +53,7 @@ class MiniAppLibrary(
         find(app.hashHex)?.let { return it }
         if (_apps.value.count { !it.isBuiltIn } >= MAX_ADDED) return null
         if (!files.save(app.hashHex, app.content)) return null
-        val added = LibraryApp(app.hashHex, app.manifest, isBuiltIn = false)
+        val added = LibraryApp(app.hashHex, app.manifest)
         _apps.value = _apps.value.filter { it.isBuiltIn } +
             (_apps.value.filterNot { it.isBuiltIn } + added).sortedBy { it.manifest.name.lowercase() }
         return added

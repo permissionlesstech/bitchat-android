@@ -1225,4 +1225,12 @@
         <item quantity="one">%d জন এখানে</item>
         <item quantity="other">%d জন এখানে</item>
     </plurals>
+    <string name="mini_app_chess">দাবা</string>
+    <string name="mini_app_chess_about">দুজনের জন্য। গ্রুপের অন্যরা দেখতে পারেন।</string>
+    <string name="mini_app_four_in_a_row">এক সারিতে চার</string>
+    <string name="mini_app_four_in_a_row_about">দুজনের জন্য। আগে চারটি সারিতে সাজান।</string>
+    <string name="mini_app_sea_battle">নৌযুদ্ধ</string>
+    <string name="mini_app_sea_battle_about">দুজনের জন্য। অন্যজনের সব জাহাজ খুঁজুন।</string>
+    <string name="mini_app_doodle_wall">আঁকার দেয়াল</string>
+    <string name="mini_app_doodle_wall_about">সবার জন্য। একই সময়ে একসঙ্গে আঁকুন।</string>
 </resources>

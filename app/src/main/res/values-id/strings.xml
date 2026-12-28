@@ -1211,4 +1211,12 @@
     <plurals name="mini_app_here">
         <item quantity="other">%d orang di sini</item>
     </plurals>
+    <string name="mini_app_chess">Catur</string>
+    <string name="mini_app_chess_about">Untuk dua orang. Yang lain di grup bisa menonton.</string>
+    <string name="mini_app_four_in_a_row">Empat sebaris</string>
+    <string name="mini_app_four_in_a_row_about">Untuk dua orang. Susun empat lebih dulu.</string>
+    <string name="mini_app_sea_battle">Perang kapal</string>
+    <string name="mini_app_sea_battle_about">Untuk dua orang. Temukan semua kapal lawan.</string>
+    <string name="mini_app_doodle_wall">Dinding coretan</string>
+    <string name="mini_app_doodle_wall_about">Untuk semua. Menggambar bersama serentak.</string>
 </resources>

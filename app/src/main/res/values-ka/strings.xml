@@ -1225,4 +1225,12 @@
         <item quantity="one">აქ არის %d ადამიანი</item>
         <item quantity="other">აქ არის %d ადამიანი</item>
     </plurals>
+    <string name="mini_app_chess">ჭადრაკი</string>
+    <string name="mini_app_chess_about">ორისთვის. ჯგუფში სხვებს შეუძლიათ უყურონ.</string>
+    <string name="mini_app_four_in_a_row">ოთხი ერთ რიგში</string>
+    <string name="mini_app_four_in_a_row_about">ორისთვის. პირველმა დაალაგეთ ოთხი რიგში.</string>
+    <string name="mini_app_sea_battle">საზღვაო ბრძოლა</string>
+    <string name="mini_app_sea_battle_about">ორისთვის. იპოვეთ მეორის ყველა გემი.</string>
+    <string name="mini_app_doodle_wall">სახატავი კედელი</string>
+    <string name="mini_app_doodle_wall_about">ყველასთვის. ხატეთ ერთად ერთდროულად.</string>
 </resources>

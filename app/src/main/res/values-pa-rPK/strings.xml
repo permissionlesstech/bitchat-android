@@ -1225,4 +1225,12 @@
         <item quantity="one">%d بندہ ایتھے اے</item>
         <item quantity="other">%d بندے ایتھے نیں</item>
     </plurals>
+    <string name="mini_app_chess">شطرنج</string>
+    <string name="mini_app_chess_about">دو بندیاں لئی۔ گروپ وچ ہور لوک ویکھ سکدے نیں۔</string>
+    <string name="mini_app_four_in_a_row">اک قطار وچ چار</string>
+    <string name="mini_app_four_in_a_row_about">دو بندیاں لئی۔ پہلاں چار دی قطار بݨاؤ۔</string>
+    <string name="mini_app_sea_battle">سمندری جنگ</string>
+    <string name="mini_app_sea_battle_about">دو بندیاں لئی۔ دوجے دے سارے جہاز لبھو۔</string>
+    <string name="mini_app_doodle_wall">ڈوڈل کندھ</string>
+    <string name="mini_app_doodle_wall_about">ساریاں لئی۔ اکو ویلے رل کے بݨاؤ۔</string>
 </resources>

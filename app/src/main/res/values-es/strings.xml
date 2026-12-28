@@ -1239,4 +1239,12 @@
         <item quantity="many">%d de personas aquí</item>
         <item quantity="other">%d personas aquí</item>
     </plurals>
+    <string name="mini_app_chess">Ajedrez</string>
+    <string name="mini_app_chess_about">Para dos. En un grupo, los demás pueden mirar.</string>
+    <string name="mini_app_four_in_a_row">Cuatro en raya</string>
+    <string name="mini_app_four_in_a_row_about">Para dos. Alinea cuatro antes que el otro.</string>
+    <string name="mini_app_sea_battle">Batalla naval</string>
+    <string name="mini_app_sea_battle_about">Para dos. Encuentra todos los barcos del otro.</string>
+    <string name="mini_app_doodle_wall">Muro de dibujos</string>
+    <string name="mini_app_doodle_wall_about">Para todos. Dibujad juntos a la vez.</string>
 </resources>

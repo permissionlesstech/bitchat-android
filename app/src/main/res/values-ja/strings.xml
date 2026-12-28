@@ -1211,4 +1211,12 @@
     <plurals name="mini_app_here">
         <item quantity="other">%d人がここにいます</item>
     </plurals>
+    <string name="mini_app_chess">チェス</string>
+    <string name="mini_app_chess_about">2人用。グループではほかの人も観戦できます。</string>
+    <string name="mini_app_four_in_a_row">四目並べ</string>
+    <string name="mini_app_four_in_a_row_about">2人用。先に4つ並べましょう。</string>
+    <string name="mini_app_sea_battle">海戦ゲーム</string>
+    <string name="mini_app_sea_battle_about">2人用。相手の船をすべて見つけましょう。</string>
+    <string name="mini_app_doodle_wall">らくがきの壁</string>
+    <string name="mini_app_doodle_wall_about">みんなで同時に描けます。</string>
 </resources>

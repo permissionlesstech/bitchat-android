@@ -38,6 +38,29 @@ class MiniAppLibraryTest {
     }
 
     @Test
+    fun `the apps that come with BitChat have every text in every language of BitChat`() {
+        val res = listOf(File("src/main/res"), File("app/src/main/res")).first(File::isDirectory)
+        val languages = res.list().orEmpty().filter { it.startsWith("values-") && it != "values-night" }
+            .map { it.removePrefix("values-").replace("-r", "-") }.toSet() - "zh-CN" + "en"
+        library().apps.value.forEach { app ->
+            val html = requireNotNull(library().content(app.hashHex)).decodeToString()
+            val texts = Regex("^  '?([a-zA-Z-]+)'?: \"(.*)\",?$", RegexOption.MULTILINE)
+                .findAll(html.substringAfter("const TEXTS = {").substringBefore("\n};"))
+                .associate { it.groupValues[1] to it.groupValues[2].split('|') }
+            assertEquals(app.manifest.name, languages, texts.keys)
+            val english = texts.getValue("en")
+            texts.forEach { (language, own) ->
+                assertEquals("${app.manifest.name} $language", english.map { "{0}" in it }, own.map { "{0}" in it })
+                assertTrue("${app.manifest.name} $language", own.none(String::isBlank))
+            }
+            Regex("""\bt\((?:'([^']+)'|"([^"]+)")""").findAll(html).forEach {
+                val text = it.groupValues[1] + it.groupValues[2]
+                assertTrue("${app.manifest.name}: $text", text in english)
+            }
+        }
+    }
+
+    @Test
     fun `an added app is there after a restart until it is removed`() {
         assertNotNull(library().add(note))
         val library = library()

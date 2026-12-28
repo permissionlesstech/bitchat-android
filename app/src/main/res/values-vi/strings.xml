@@ -1211,4 +1211,12 @@
     <plurals name="mini_app_here">
         <item quantity="other">%d người ở đây</item>
     </plurals>
+    <string name="mini_app_chess">Cờ vua</string>
+    <string name="mini_app_chess_about">Cho hai người. Người khác trong nhóm có thể xem.</string>
+    <string name="mini_app_four_in_a_row">Bốn quân liên tiếp</string>
+    <string name="mini_app_four_in_a_row_about">Cho hai người. Xếp bốn quân trước người kia.</string>
+    <string name="mini_app_sea_battle">Bắn tàu</string>
+    <string name="mini_app_sea_battle_about">Cho hai người. Tìm hết tàu của người kia.</string>
+    <string name="mini_app_doodle_wall">Tường vẽ</string>
+    <string name="mini_app_doodle_wall_about">Cho mọi người. Cùng vẽ một lúc.</string>
 </resources>

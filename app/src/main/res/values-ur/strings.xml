@@ -1225,4 +1225,12 @@
         <item quantity="one">%d فرد یہاں ہے</item>
         <item quantity="other">%d افراد یہاں ہیں</item>
     </plurals>
+    <string name="mini_app_chess">شطرنج</string>
+    <string name="mini_app_chess_about">دو افراد کے لیے۔ گروپ میں باقی لوگ دیکھ سکتے ہیں۔</string>
+    <string name="mini_app_four_in_a_row">ایک قطار میں چار</string>
+    <string name="mini_app_four_in_a_row_about">دو افراد کے لیے۔ پہلے چار کی قطار بنائیں۔</string>
+    <string name="mini_app_sea_battle">بحری جنگ</string>
+    <string name="mini_app_sea_battle_about">دو افراد کے لیے۔ دوسرے کے تمام جہاز ڈھونڈیں۔</string>
+    <string name="mini_app_doodle_wall">ڈوڈل دیوار</string>
+    <string name="mini_app_doodle_wall_about">سب کے لیے۔ ایک ہی وقت میں مل کر بنائیں۔</string>
 </resources>

@@ -1225,4 +1225,12 @@
         <item quantity="one">Pertsona %d hemen</item>
         <item quantity="other">%d pertsona hemen</item>
     </plurals>
+    <string name="mini_app_chess">Xakea</string>
+    <string name="mini_app_chess_about">Birentzat. Taldean besteek ikus dezakete.</string>
+    <string name="mini_app_four_in_a_row">Lau lerroan</string>
+    <string name="mini_app_four_in_a_row_about">Birentzat. Jarri lau lerroan bestea baino lehen.</string>
+    <string name="mini_app_sea_battle">Itsas guda</string>
+    <string name="mini_app_sea_battle_about">Birentzat. Aurkitu bestearen itsasontzi guztiak.</string>
+    <string name="mini_app_doodle_wall">Marrazki-horma</string>
+    <string name="mini_app_doodle_wall_about">Guztientzat. Marraztu elkarrekin aldi berean.</string>
 </resources>

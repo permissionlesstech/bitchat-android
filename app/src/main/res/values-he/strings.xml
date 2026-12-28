@@ -1239,4 +1239,12 @@
         <item quantity="two">שני אנשים כאן</item>
         <item quantity="other">%d אנשים כאן</item>
     </plurals>
+    <string name="mini_app_chess">שחמט</string>
+    <string name="mini_app_chess_about">לשניים. בקבוצה אחרים יכולים לצפות.</string>
+    <string name="mini_app_four_in_a_row">ארבע בשורה</string>
+    <string name="mini_app_four_in_a_row_about">לשניים. ארבע בשורה לפני הצד השני.</string>
+    <string name="mini_app_sea_battle">קרב ימי</string>
+    <string name="mini_app_sea_battle_about">לשניים. מציאת כל הספינות של הצד השני.</string>
+    <string name="mini_app_doodle_wall">קיר ציורים</string>
+    <string name="mini_app_doodle_wall_about">לכולם כאן. מציירים יחד באותו זמן.</string>
 </resources>

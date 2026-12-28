@@ -1225,4 +1225,12 @@
         <item quantity="one">%d tao ang narito</item>
         <item quantity="other">%d na tao ang narito</item>
     </plurals>
+    <string name="mini_app_chess">Chess</string>
+    <string name="mini_app_chess_about">Para sa dalawa. Puwedeng manood ang iba sa grupo.</string>
+    <string name="mini_app_four_in_a_row">Apat sa isang hilera</string>
+    <string name="mini_app_four_in_a_row_about">Para sa dalawa. Unahan sa apat na magkakahilera.</string>
+    <string name="mini_app_sea_battle">Labanan sa dagat</string>
+    <string name="mini_app_sea_battle_about">Para sa dalawa. Hanapin ang lahat ng barko ng kalaban.</string>
+    <string name="mini_app_doodle_wall">Pader ng guhit</string>
+    <string name="mini_app_doodle_wall_about">Para sa lahat. Sabay-sabay na gumuhit.</string>
 </resources>

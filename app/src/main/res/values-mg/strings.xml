@@ -1225,4 +1225,12 @@
         <item quantity="one">Olona %d no eto</item>
         <item quantity="other">Olona %d no eto</item>
     </plurals>
+    <string name="mini_app_chess">Echecs</string>
+    <string name="mini_app_chess_about">Ho an\'olon-droa. Afaka mijery ny hafa ao amin\'ny vondrona.</string>
+    <string name="mini_app_four_in_a_row">Efatra milahatra</string>
+    <string name="mini_app_four_in_a_row_about">Ho an\'olon-droa. Alaharo aloha ny efatra.</string>
+    <string name="mini_app_sea_battle">Ady an-dranomasina</string>
+    <string name="mini_app_sea_battle_about">Ho an\'olon-droa. Tadiavo ny sambo rehetran\'ny hafa.</string>
+    <string name="mini_app_doodle_wall">Rindrina fanaovana sary</string>
+    <string name="mini_app_doodle_wall_about">Ho an\'ny rehetra. Miaraka manao sary.</string>
 </resources>

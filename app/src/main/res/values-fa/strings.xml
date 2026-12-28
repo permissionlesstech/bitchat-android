@@ -1225,4 +1225,12 @@
         <item quantity="one">%d نفر اینجاست</item>
         <item quantity="other">%d نفر اینجا هستند</item>
     </plurals>
+    <string name="mini_app_chess">شطرنج</string>
+    <string name="mini_app_chess_about">برای دو نفر. دیگران در گروه می‌توانند تماشا کنند.</string>
+    <string name="mini_app_four_in_a_row">چهار در یک ردیف</string>
+    <string name="mini_app_four_in_a_row_about">برای دو نفر. زودتر از دیگری چهار تا ردیف کنید.</string>
+    <string name="mini_app_sea_battle">نبرد دریایی</string>
+    <string name="mini_app_sea_battle_about">برای دو نفر. همه کشتی‌های دیگری را پیدا کنید.</string>
+    <string name="mini_app_doodle_wall">دیوار نقاشی</string>
+    <string name="mini_app_doodle_wall_about">برای همه. هم‌زمان با هم نقاشی کنید.</string>
 </resources>

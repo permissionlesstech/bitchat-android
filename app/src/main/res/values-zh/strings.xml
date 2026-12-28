@@ -1211,4 +1211,12 @@
     <plurals name="mini_app_here">
         <item quantity="other">%d 人在此</item>
     </plurals>
+    <string name="mini_app_chess">国际象棋</string>
+    <string name="mini_app_chess_about">两人玩。群组中的其他人可以观看。</string>
+    <string name="mini_app_four_in_a_row">四子棋</string>
+    <string name="mini_app_four_in_a_row_about">两人玩。抢先把四个连成一线。</string>
+    <string name="mini_app_sea_battle">海战</string>
+    <string name="mini_app_sea_battle_about">两人玩。找出对方所有的船。</string>
+    <string name="mini_app_doodle_wall">涂鸦墙</string>
+    <string name="mini_app_doodle_wall_about">大家一起玩。同时一起画。</string>
 </resources>

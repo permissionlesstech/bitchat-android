@@ -33,6 +33,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.bitchat.android.R
 import com.bitchat.android.core.ui.component.button.BackButton
 import com.bitchat.android.core.ui.component.paper.PaperButton
@@ -84,6 +85,7 @@ internal fun MiniAppScreen(
 
     val invite = remember(inviteText) { MiniAppInvite.parse(inviteText) }
     val appConversation = miniAppConversationOf(conversationID, rememberConversationPerson(conversationID, viewModel))
+    val apps by viewModel.miniApps.apps.collectAsStateWithLifecycle()
     var attempt by remember { mutableIntStateOf(0) }
     var stage by remember { mutableStateOf<AppStage>(AppStage.Loading) }
     var progress by remember { mutableStateOf<Float?>(null) }
@@ -114,7 +116,7 @@ internal fun MiniAppScreen(
             ConversationHeader(
                 navigation = { BackButton(onClick = onDismiss, modifier = Modifier.padding(end = 2.dp)) },
                 leading = { MiniAppIcon(invite?.icon.orEmpty(), size = 40.dp) },
-                title = invite?.name ?: stringResource(R.string.mini_app),
+                title = apps.firstOrNull { it.hashHex == invite?.appHex }?.shownName() ?: invite?.name ?: stringResource(R.string.mini_app),
                 subtitle = when {
                     stage !is AppStage.Running -> null
                     here > 1 -> pluralStringResource(R.plurals.mini_app_here, here, here)
@@ -225,6 +227,7 @@ private fun RunningApp(
 
     DisposableEffect(content, conversationID) {
         miniApps.open(
+            owner = page,
             conversationID = conversationID,
             invite = invite,
             hostSender = host,
@@ -234,9 +237,9 @@ private fun RunningApp(
             emit = { json -> page[0]?.send(json) },
             onRefused = onLeft
         )
-        onDispose { miniApps.close() }
+        onDispose { miniApps.close(page) }
     }
-    LaunchedEffect(surroundings) { miniApps.onSurroundingsChanged(surroundings) }
+    LaunchedEffect(surroundings) { miniApps.onSurroundingsChanged(page, surroundings) }
     LifecycleResumeEffect(content) {
         page[0]?.onResume()
         onPauseOrDispose { page[0]?.onPause() }
@@ -250,7 +253,7 @@ private fun RunningApp(
                     context = context,
                     content = content,
                     background = palette.paper.toArgb(),
-                    onMessage = miniApps::onPageMessage,
+                    onMessage = { miniApps.onPageMessage(page, it) },
                     onStopped = {
                         page[0] = null
                         onStopped()

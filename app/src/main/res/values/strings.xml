@@ -1242,4 +1242,12 @@
         <item quantity="one">%d person here</item>
         <item quantity="other">%d people here</item>
     </plurals>
+    <string name="mini_app_chess">Chess</string>
+    <string name="mini_app_chess_about">For two. Others in a group can watch.</string>
+    <string name="mini_app_four_in_a_row">Four in a row</string>
+    <string name="mini_app_four_in_a_row_about">For two. Line up four before the other does.</string>
+    <string name="mini_app_sea_battle">Sea battle</string>
+    <string name="mini_app_sea_battle_about">For two. Find all ships of the other.</string>
+    <string name="mini_app_doodle_wall">Doodle wall</string>
+    <string name="mini_app_doodle_wall_about">For everyone here. Draw together at the same time.</string>
 </resources>

@@ -1253,4 +1253,12 @@
         <item quantity="many">Здесь %d человек</item>
         <item quantity="other">Здесь %d человека</item>
     </plurals>
+    <string name="mini_app_chess">Шахматы</string>
+    <string name="mini_app_chess_about">Для двоих. В группе остальные могут смотреть.</string>
+    <string name="mini_app_four_in_a_row">Четыре в ряд</string>
+    <string name="mini_app_four_in_a_row_about">Для двоих. Соберите четыре в ряд первым.</string>
+    <string name="mini_app_sea_battle">Морской бой</string>
+    <string name="mini_app_sea_battle_about">Для двоих. Найдите все корабли соперника.</string>
+    <string name="mini_app_doodle_wall">Стена рисунков</string>
+    <string name="mini_app_doodle_wall_about">Для всех. Рисуйте вместе одновременно.</string>
 </resources>

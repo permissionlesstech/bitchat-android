@@ -1211,4 +1211,12 @@
     <plurals name="mini_app_here">
         <item quantity="other">อยู่ที่นี่ %d คน</item>
     </plurals>
+    <string name="mini_app_chess">หมากรุกสากล</string>
+    <string name="mini_app_chess_about">สำหรับสองคน คนอื่นในกลุ่มดูได้</string>
+    <string name="mini_app_four_in_a_row">เรียงสี่</string>
+    <string name="mini_app_four_in_a_row_about">สำหรับสองคน เรียงสี่ตัวให้ได้ก่อน</string>
+    <string name="mini_app_sea_battle">ยุทธนาวี</string>
+    <string name="mini_app_sea_battle_about">สำหรับสองคน หาเรือของอีกฝ่ายให้ครบ</string>
+    <string name="mini_app_doodle_wall">กำแพงวาดเล่น</string>
+    <string name="mini_app_doodle_wall_about">สำหรับทุกคน วาดด้วยกันพร้อมกัน</string>
 </resources>

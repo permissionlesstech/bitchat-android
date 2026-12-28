@@ -41,6 +41,7 @@ import com.bitchat.android.core.ui.component.paper.PaperReveal
 import com.bitchat.android.core.ui.component.paper.PaperShapes
 import com.bitchat.android.core.ui.component.paper.PaperSwap
 import com.bitchat.android.core.ui.component.paper.paperSurface
+import com.bitchat.android.miniapps.LibraryApp
 import com.bitchat.android.miniapps.MiniAppCoordinator
 import com.bitchat.android.miniapps.MiniAppSessionState
 import com.bitchat.android.model.BitchatMessage
@@ -67,10 +68,14 @@ internal fun miniAppConversationOf(peerID: String, person: ConversationPerson): 
 internal class MiniAppInvites(
     private val conversationID: String,
     private val sessions: Map<String, MiniAppSessionState>,
+    private val apps: List<LibraryApp>,
     private val onOpen: (invite: String, host: String?) -> Unit
 ) {
     fun state(invite: MiniAppInvite): MiniAppSessionState =
         sessions[MiniAppCoordinator.sessionKey(conversationID, invite.sessionHex)] ?: MiniAppSessionState()
+
+    /** The app, if we have it. */
+    fun app(invite: MiniAppInvite): LibraryApp? = apps.firstOrNull { it.hashHex == invite.appHex }
 
     fun open(message: BitchatMessage, invite: MiniAppInvite, isOwn: Boolean) =
         onOpen(invite.encode(), if (isOwn) null else message.senderPeerID)
@@ -86,9 +91,10 @@ internal fun rememberMiniAppInvites(
     onOpen: (invite: String, host: String?) -> Unit
 ): MiniAppInvites? {
     val sessions by viewModel.miniApps.sessions.collectAsStateWithLifecycle()
+    val apps by viewModel.miniApps.apps.collectAsStateWithLifecycle()
     val currentOnOpen by rememberUpdatedState(onOpen)
-    return remember(conversationID, sessions) {
-        conversationID?.let { MiniAppInvites(it, sessions) { invite, host -> currentOnOpen(invite, host) } }
+    return remember(conversationID, sessions, apps) {
+        conversationID?.let { MiniAppInvites(it, sessions, apps) { invite, host -> currentOnOpen(invite, host) } }
     }
 }
 
@@ -118,6 +124,7 @@ internal fun MiniAppInviteMessage(
         below = {
             MiniAppTicket(
                 invite = invite,
+                name = invites?.app(invite)?.shownName() ?: invite.name,
                 state = invites?.state(invite) ?: MiniAppSessionState(),
                 isOwn = isSelf,
                 onOpen = if (invites != null && invite.isSupported) {
@@ -134,6 +141,7 @@ internal fun MiniAppInviteMessage(
 @Composable
 internal fun MiniAppTicket(
     invite: MiniAppInvite,
+    name: String,
     state: MiniAppSessionState,
     isOwn: Boolean,
     onOpen: (() -> Unit)?,
@@ -149,7 +157,7 @@ internal fun MiniAppTicket(
         else -> stringResource(R.string.mini_app)
     }
     val action = stringResource(if (isOwn || state.isOpened) R.string.mini_app_open else R.string.join)
-    val description = stringResource(R.string.mini_app_preview, invite.name)
+    val description = stringResource(R.string.mini_app_preview, name)
     Row(
         modifier = modifier
             .widthIn(min = 232.dp, max = 320.dp * LocalDensity.current.fontScale.coerceIn(1f, 1.3f))
@@ -167,7 +175,7 @@ internal fun MiniAppTicket(
         MiniAppIcon(invite.icon, size = 44.dp)
         Column(modifier = Modifier.weight(1f).clearAndSetSemantics {}, verticalArrangement = Arrangement.spacedBy(1.dp)) {
             Text(
-                text = invite.name,
+                text = name,
                 style = MaterialTheme.typography.titleSmall.copy(textDirection = TextDirection.Content),
                 color = palette.ink,
                 maxLines = 2,

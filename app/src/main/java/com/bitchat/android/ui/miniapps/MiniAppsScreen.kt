@@ -177,12 +177,31 @@ private fun AppGroup(apps: List<LibraryApp>, onOpen: (LibraryApp) -> Unit, onRem
     }
 }
 
+/** The apps that come with BitChat have their names and descriptions in every language. */
+@Composable
+internal fun LibraryApp.shownName(): String = when (shippedAs) {
+    "chess.html" -> stringResource(R.string.mini_app_chess)
+    "four-in-a-row.html" -> stringResource(R.string.mini_app_four_in_a_row)
+    "sea-battle.html" -> stringResource(R.string.mini_app_sea_battle)
+    "doodle-wall.html" -> stringResource(R.string.mini_app_doodle_wall)
+    else -> manifest.name
+}
+
+@Composable
+private fun LibraryApp.shownDescription(): String = when (shippedAs) {
+    "chess.html" -> stringResource(R.string.mini_app_chess_about)
+    "four-in-a-row.html" -> stringResource(R.string.mini_app_four_in_a_row_about)
+    "sea-battle.html" -> stringResource(R.string.mini_app_sea_battle_about)
+    "doodle-wall.html" -> stringResource(R.string.mini_app_doodle_wall_about)
+    else -> manifest.description
+}
+
 @Composable
 private fun AppRow(app: LibraryApp, onOpen: () -> Unit, onRemove: (() -> Unit)?) {
     var isMenuOpen by remember { mutableStateOf(false) }
     PaperRow(
-        title = app.manifest.name,
-        subtitle = app.manifest.description.ifEmpty { null },
+        title = app.shownName(),
+        subtitle = app.shownDescription().ifEmpty { null },
         leading = { MiniAppIcon(app.manifest.icon, size = AppRowIcon) },
         trailing = onRemove?.let { remove ->
             {

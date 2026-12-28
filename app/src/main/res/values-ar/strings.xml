@@ -1281,4 +1281,12 @@
         <item quantity="many">%d شخصًا هنا</item>
         <item quantity="other">%d شخص هنا</item>
     </plurals>
+    <string name="mini_app_chess">شطرنج</string>
+    <string name="mini_app_chess_about">لشخصين. يمكن للآخرين في المجموعة المشاهدة.</string>
+    <string name="mini_app_four_in_a_row">أربعة في صف</string>
+    <string name="mini_app_four_in_a_row_about">لشخصين. صُفّ أربعة قبل الآخر.</string>
+    <string name="mini_app_sea_battle">معركة بحرية</string>
+    <string name="mini_app_sea_battle_about">لشخصين. اعثر على كل سفن الآخر.</string>
+    <string name="mini_app_doodle_wall">جدار الرسم</string>
+    <string name="mini_app_doodle_wall_about">للجميع هنا. ارسموا معًا في الوقت نفسه.</string>
 </resources>

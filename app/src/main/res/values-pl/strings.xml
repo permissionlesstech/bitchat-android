@@ -1253,4 +1253,12 @@
         <item quantity="many">%d osób tutaj</item>
         <item quantity="other">%d osoby tutaj</item>
     </plurals>
+    <string name="mini_app_chess">Szachy</string>
+    <string name="mini_app_chess_about">Dla dwojga. W grupie inni mogą patrzeć.</string>
+    <string name="mini_app_four_in_a_row">Cztery w rzędzie</string>
+    <string name="mini_app_four_in_a_row_about">Dla dwojga. Ułóż cztery przed drugą osobą.</string>
+    <string name="mini_app_sea_battle">Bitwa morska</string>
+    <string name="mini_app_sea_battle_about">Dla dwojga. Znajdź wszystkie statki przeciwnika.</string>
+    <string name="mini_app_doodle_wall">Ściana bazgrołów</string>
+    <string name="mini_app_doodle_wall_about">Dla wszystkich. Rysujcie razem w tym samym czasie.</string>
 </resources>
