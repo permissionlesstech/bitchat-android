@@ -92,7 +92,7 @@ object PacketPayloadLimits {
             MessageType.FRAGMENT -> return FRAGMENT_BYTES
             MessageType.ANNOUNCE, MessageType.LEAVE, MessageType.NOISE_HANDSHAKE,
             MessageType.VOICE_FRAME, MessageType.VIDEO_FRAME,
-            MessageType.BOARD_POST -> return CONTROL_BYTES
+            MessageType.BOARD_POST, MessageType.GAME_BROADCAST -> return CONTROL_BYTES
             null -> Unit
         }
         return when (type) {

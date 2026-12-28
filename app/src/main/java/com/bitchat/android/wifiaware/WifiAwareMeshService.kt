@@ -1569,6 +1569,12 @@ class WifiAwareMeshService(private val context: Context) : MeshService, Transpor
     override fun sendNostrCarrier(payload: ByteArray, recipientPeerID: String?): Boolean =
         meshCore.sendNostrCarrier(payload, recipientPeerID)
 
+    override fun sendGameSignal(recipientPeerID: String, payload: ByteArray): Boolean =
+        meshCore.sendGameSignal(recipientPeerID, payload)
+
+    override fun sendGameBroadcast(payload: ByteArray): Boolean =
+        meshCore.sendGameBroadcast(payload)
+
     /**
      * Broadcasts a file (TLV payload) to all peers. Uses protocol version 2 to support
      * large payloads and generates a deterministic transferId (sha256 of payload) for UI/state.

@@ -131,6 +131,9 @@ class BitchatApplication : LocalizedApplication() {
         // Mesh bridge & internet gateway listen for verified announces and 0x28 carriers
         try { com.bitchat.android.bridge.BridgeRuntime.getInstance(this).start() } catch (_: Exception) { }
 
+        // Mesh Games runtime registers bit-11 MPM capability and handles 0x22/0x2E game traffic
+        try { com.bitchat.android.games.MeshGamesRuntime.getInstance(this).start() } catch (_: Exception) { }
+
         // Own relay connectivity, selected-channel subscriptions, and presence scheduling at the
         // process level so closing the Activity does not disconnect Nostr.
         try { com.bitchat.android.nostr.NostrBackgroundRuntime.initialize(this) } catch (_: Exception) { }

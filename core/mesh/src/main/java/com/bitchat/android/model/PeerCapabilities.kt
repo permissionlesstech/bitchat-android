@@ -59,6 +59,9 @@ data class PeerCapabilities(val rawValue: Long) : Parcelable {
         /** Reserved by iOS; decode it but do not advertise or act on it. */
         val NON_DESTRUCTIVE_NOISE_REPLACEMENT = PeerCapabilities(1L shl 10)
 
+        /** Multiplayer Bluetooth Mesh Games v1 (`GAME_SIGNAL` 0x22 / `GAME_BROADCAST` 0x2E). */
+        val MPM_GAMES = PeerCapabilities(1L shl 11)
+
         /** Capabilities implemented by this Android build. */
         val LOCAL_SUPPORTED = PeerCapabilities(PRIVATE_MEDIA.rawValue or GROUPS.rawValue)
 
@@ -67,7 +70,9 @@ data class PeerCapabilities(val rawValue: Long) : Parcelable {
          * remains established. Static capabilities are proven once per Noise generation via
          * `PEER_STATE` (`0x21`), whereas these bits may also be updated by verified `ANNOUNCE`s.
          */
-        val DYNAMIC_RUNTIME_MASK = PeerCapabilities(GATEWAY.rawValue or BRIDGE.rawValue)
+        val DYNAMIC_RUNTIME_MASK = PeerCapabilities(
+            GATEWAY.rawValue or BRIDGE.rawValue or MPM_GAMES.rawValue
+        )
 
         /**
          * Decode the low 64 bits and ignore any future extension bytes, which

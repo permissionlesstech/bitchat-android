@@ -2,6 +2,7 @@ package com.bitchat.android.di
 
 import android.content.Context
 import com.bitchat.android.bridge.BridgeRuntime
+import com.bitchat.android.games.MeshGamesRuntime
 import com.bitchat.android.features.media.remote.RemoteMediaService
 import com.bitchat.android.features.video.LiveVideoManager
 import com.bitchat.android.features.voice.LiveVoiceManager
@@ -156,6 +157,11 @@ object AppProvidersModule {
     @Singleton
     fun provideBridgeRuntime(@ApplicationContext context: Context): BridgeRuntime =
         BridgeRuntime.getInstance(context)
+
+    @Provides
+    @Singleton
+    fun provideMeshGamesRuntime(@ApplicationContext context: Context): MeshGamesRuntime =
+        MeshGamesRuntime.getInstance(context)
 
     @Provides
     @Singleton

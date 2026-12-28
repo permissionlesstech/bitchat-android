@@ -81,7 +81,8 @@ internal fun ConversationInfoScreen(
     /** Opens the profile of a group member. */
     onOpenMember: (GroupMember) -> Unit,
     onOpenWalkieTalkie: (WalkieTarget) -> Unit,
-    onShowSharedMedia: () -> Unit
+    onShowSharedMedia: () -> Unit,
+    onChallengeGame: ((peerID: String, displayName: String) -> Unit)? = null
 ) {
     val currentOnLeft by rememberUpdatedState(onLeft)
     DisposableEffect(peerID) { onDispose { currentOnLeft() } }
@@ -125,7 +126,8 @@ internal fun ConversationInfoScreen(
             onVerify = onVerify,
             onOpenChat = onOpenChat,
             onOpenWalkieTalkie = onOpenWalkieTalkie,
-            onShowSharedMedia = onShowSharedMedia
+            onShowSharedMedia = onShowSharedMedia,
+            onChallengeGame = onChallengeGame
         )
     }
 }
@@ -265,7 +267,8 @@ private fun PersonInfoPage(
     onVerify: () -> Unit,
     onOpenChat: (conversationID: String) -> Unit,
     onOpenWalkieTalkie: (WalkieTarget) -> Unit,
-    onShowSharedMedia: () -> Unit
+    onShowSharedMedia: () -> Unit,
+    onChallengeGame: ((peerID: String, displayName: String) -> Unit)? = null
 ) {
     val palette = LocalPaperPalette.current
     val person = rememberConversationPerson(peerID, viewModel)
@@ -321,6 +324,20 @@ private fun PersonInfoPage(
                                         displayName = person.name
                                     )
                                 )
+                            }
+                        )
+                    }
+                }
+                // MPM Bluetooth mesh games challenge row for connected mesh peers.
+                PaperReveal(onChallengeGame != null && person.isConnected && !person.isReachedOverNostr) {
+                    Column {
+                        PaperDivider(startInset = PaperRowIconInset)
+                        PaperRow(
+                            title = "Play a game",
+                            leading = { PaperRowIcon(icon = PaperIcons.Gamepad) },
+                            trailing = { RowChevron() },
+                            onClick = {
+                                onChallengeGame?.invoke(person.meshPeerID ?: peerID, person.name)
                             }
                         )
                     }

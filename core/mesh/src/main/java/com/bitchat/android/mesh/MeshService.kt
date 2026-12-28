@@ -34,6 +34,10 @@ interface MeshService : GroupMesh {
      */
     fun sendBoardPayload(payload: ByteArray): Boolean
     fun sendNostrCarrier(payload: ByteArray, recipientPeerID: String? = null): Boolean = false
+    /** Sends a Noise-encrypted `GAME_SIGNAL` (0x22) payload; returns false if handshake is pending. */
+    fun sendGameSignal(recipientPeerID: String, payload: ByteArray): Boolean = false
+    /** Sends a signed ephemeral `GAME_BROADCAST` (0x2E) beacon, room frame, or proximity ping. */
+    fun sendGameBroadcast(payload: ByteArray): Boolean = false
     fun sendFileBroadcast(file: BitchatFilePacket)
     fun sendFilePrivate(recipientPeerID: String, file: BitchatFilePacket)
     /** Ephemeral live video packet; best-effort, never retransmitted. */

@@ -623,6 +623,7 @@ class NostrDirectMessageHandler(
             NoisePayloadType.GROUP_KEY_UPDATE,
             NoisePayloadType.VOICE_FRAME,
             NoisePayloadType.VIDEO_FRAME,
+            NoisePayloadType.GAME_SIGNAL,
             NoisePayloadType.PEER_STATE -> Unit
         }
     }

@@ -61,6 +61,15 @@ data object PlaceFeedRoute : AppRoute
 data object NoticesRoute : AppRoute
 
 @Serializable
+data class GamesRoute(
+    val challengePeerID: String? = null,
+    val challengePeerName: String? = null
+) : AppRoute
+
+@Serializable
+data class GamePlayerRoute(val matchId: String) : AppRoute
+
+@Serializable
 data class VerificationRoute(
     val peerID: String? = null,
     /** Opens on the camera instead of on our own code. */
@@ -98,6 +107,12 @@ object AppRouteCodec {
         LocationChannelsRoute -> "location_channels"
         PlaceFeedRoute -> "place_feed"
         NoticesRoute -> "notices"
+        is GamesRoute -> if (route.challengePeerID == null) {
+            "games"
+        } else {
+            "games$SEP${route.challengePeerID}$SEP${route.challengePeerName.orEmpty()}"
+        }
+        is GamePlayerRoute -> "game_player$SEP${route.matchId}"
         is VerificationRoute -> "verification$SEP${route.peerID.orEmpty()}$SEP${if (route.scans) "scan" else ""}"
         is SecurityVerificationRoute -> "security_verification$SEP${route.conversationID}"
         is WalkieTalkieRoute -> if (route.peerID == null) {
@@ -127,6 +142,13 @@ object AppRouteCodec {
             "location_channels" -> LocationChannelsRoute
             "place_feed" -> PlaceFeedRoute
             "notices" -> NoticesRoute
+            "games" -> {
+                val peerID = parts.getOrNull(1)?.takeIf(String::isNotEmpty)
+                if (peerID == null) GamesRoute()
+                else GamesRoute(peerID, parts.getOrNull(2)?.takeIf(String::isNotEmpty))
+            }
+            "game_player" ->
+                parts.getOrNull(1)?.takeIf(String::isNotEmpty)?.let(::GamePlayerRoute)
             "verification" -> VerificationRoute(
                 peerID = parts.getOrNull(1)?.takeIf(String::isNotEmpty),
                 scans = parts.getOrNull(2) == "scan"

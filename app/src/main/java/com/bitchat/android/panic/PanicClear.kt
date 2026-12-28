@@ -6,6 +6,7 @@ import android.content.Intent
 import android.util.Log
 import com.bitchat.android.board.MeshBoardTraffic
 import com.bitchat.android.bridge.BridgeRuntime
+import com.bitchat.android.games.MeshGamesRuntime
 import com.bitchat.android.features.media.remote.RemoteMediaService
 import com.bitchat.android.features.video.LiveVideoManager
 import com.bitchat.android.features.voice.LiveVoiceManager
@@ -94,6 +95,7 @@ class PanicClear internal constructor(
         locationChannelManager: Lazy<LocationChannelManager>,
         groupRuntime: GroupRuntime,
         bridgeRuntime: BridgeRuntime,
+        meshGamesRuntime: MeshGamesRuntime,
         mediaSendingManager: MediaSendingManager,
         remoteMediaService: RemoteMediaService,
         liveVoiceManager: LiveVoiceManager,
@@ -116,6 +118,7 @@ class PanicClear internal constructor(
             runCatching { locationChannelManager.get().disableLocationServices() }
             runCatching { groupRuntime.suspendForPanic() }
             runCatching { bridgeRuntime.suspendForPanic() }
+            runCatching { meshGamesRuntime.suspendForPanic() }
             runCatching { mediaSendingManager.clearPendingPrivateMediaConsent() }
             runCatching { remoteMediaService.cancelAll() }
             runCatching { liveVoiceManager.reset() }
@@ -172,6 +175,7 @@ class PanicClear internal constructor(
             runCatching { MessageRouter.panicClear(application) }
             runCatching { groupRuntime.wipe() }
             runCatching { bridgeRuntime.wipe() }
+            runCatching { meshGamesRuntime.wipe() }
         },
         runSandboxWipe = {
             SecureIdentityStateManager.excludingOtherThreads {

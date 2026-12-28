@@ -249,6 +249,14 @@ class MessageHandler(private val myPeerID: String, private val appContext: andro
                         noisePayload.data
                     )
                 }
+                com.bitchat.android.model.NoisePayloadType.GAME_SIGNAL -> {
+                    delegate?.onGameSignalReceived(
+                        peerID,
+                        decryption.authenticatedSession.remoteStaticKey.copyOf(),
+                        noisePayload.data,
+                        packet.timestamp.toLong()
+                    )
+                }
             }
             
         } catch (e: Exception) {
@@ -496,6 +504,10 @@ class MessageHandler(private val myPeerID: String, private val appContext: andro
             MeshBridgeTraffic.handler?.onVerifiedAnnouncement(peerID, announcement)
         } catch (_: Exception) { }
 
+        try {
+            MeshGamesTraffic.handler?.onVerifiedAnnouncement(peerID, announcement)
+        } catch (_: Exception) { }
+
         // Update mesh graph from gossip neighbors (only if TLV present)
         try {
             val neighborsOrNull = com.bitchat.android.services.meshgraph.GossipTLV.decodeNeighborsFromAnnouncementPayload(packet.payload)
@@ -646,6 +658,43 @@ class MessageHandler(private val myPeerID: String, private val appContext: andro
             nickname = delegate?.getPeerNickname(peerID) ?: peerID,
             isPrivate = false,
             payload = packet.payload,
+            timestampMs = packet.timestamp.toLong()
+        )
+    }
+
+    /**
+     * Validate and dispatch an ephemeral signed `GAME_BROADCAST` (0x2E) frame.
+     *
+     * Builds without the phone Games runtime (e.g. Wear OS) still verify freshness,
+     * peer identity, and strict wire decoding so valid packets relay cleanly across the mesh.
+     */
+    fun handleGameBroadcast(routed: RoutedPacket): Boolean {
+        val packet = routed.packet
+        val peerID = routed.peerID ?: return false
+        if (peerID == myPeerID) return true
+        val recipient = packet.recipientID
+        if (recipient != null && !recipient.contentEquals(delegate?.getBroadcastRecipient())) {
+            return false
+        }
+        if (packet.timestamp > Long.MAX_VALUE.toULong()) return false
+        val ageMs = clockMs() - packet.timestamp.toLong()
+        if (ageMs !in -com.bitchat.android.games.GameWireConstants.BROADCAST_FRESHNESS_WINDOW_MS..
+            com.bitchat.android.games.GameWireConstants.BROADCAST_FRESHNESS_WINDOW_MS
+        ) {
+            return false
+        }
+        val peerInfo = delegate?.getPeerInfo(peerID)
+        if (peerInfo == null || !peerInfo.isVerifiedNickname) return false
+        if (com.bitchat.android.games.GameBroadcastPacket.decode(packet.payload) == null) {
+            return false
+        }
+        val handler = MeshGamesTraffic.handler ?: return true
+        val maxTtl = com.bitchat.android.util.AppConstants.MESSAGE_TTL_HOPS.toInt()
+        val hopCount = (maxTtl - packet.ttl.toInt()).coerceAtLeast(0)
+        return handler.onGameBroadcast(
+            peerID = peerID,
+            payload = packet.payload,
+            hopCount = hopCount,
             timestampMs = packet.timestamp.toLong()
         )
     }
@@ -983,6 +1032,12 @@ interface MessageHandlerDelegate {
         payload: ByteArray
     ) {}
     fun onGroupMessageReceived(payload: ByteArray, timestampMs: Long) {}
+    fun onGameSignalReceived(
+        peerID: String,
+        authenticatedRemoteStaticKey: ByteArray,
+        payload: ByteArray,
+        timestampMs: Long
+    ) {}
     fun onPeerFavoritedUs(conversationID: String, senderNickname: String, isMutual: Boolean) {}
     /** The chat line that says [peerName] favorited us, or no longer does. */
     fun favoriteNotice(control: FavoriteControlMessage, peerName: String, weFavoriteThem: Boolean): String =

@@ -474,7 +474,9 @@ fun ChatHeaderContent(
     onProfileClick: () -> Unit,
     avatarTaps: QuickTaps,
     onLocationChannelsClick: () -> Unit,
-    onPeopleClick: () -> Unit
+    onPeopleClick: () -> Unit,
+    onGamesClick: (() -> Unit)? = null,
+    gamesHasBadge: Boolean = false
 ) {
     PaperSwap(currentChannel) { channel ->
         if (channel != null) {
@@ -492,6 +494,8 @@ fun ChatHeaderContent(
                 onMessagesClick = onMessagesClick,
                 onLocationChannelsClick = onLocationChannelsClick,
                 onPeopleClick = onPeopleClick,
+                onGamesClick = onGamesClick,
+                gamesHasBadge = gamesHasBadge,
                 viewModel = viewModel
             )
         }
@@ -540,6 +544,8 @@ private fun MainHeader(
     onMessagesClick: () -> Unit,
     onLocationChannelsClick: () -> Unit,
     onPeopleClick: () -> Unit,
+    onGamesClick: (() -> Unit)? = null,
+    gamesHasBadge: Boolean = false,
     viewModel: ChatViewModel
 ) {
     val selectedChannel by viewModel.selectedLocationChannel.collectAsStateWithLifecycle()
@@ -558,12 +564,39 @@ private fun MainHeader(
         Box(modifier = Modifier.weight(1f)) {
             ChannelButton(place = place, onClick = onLocationChannelsClick)
         }
+        if (place == null && onGamesClick != null) {
+            GamesHeaderButton(hasBadge = gamesHasBadge, onClick = onGamesClick)
+            Spacer(Modifier.width(4.dp))
+        }
         HeaderIsland(
             people = rememberHeaderPeople(viewModel, isLocationChannel = place != null),
             mark = rememberMessagesMark(viewModel),
             onPeopleClick = onPeopleClick,
             onMessagesClick = onMessagesClick
         )
+    }
+}
+
+@Composable
+private fun GamesHeaderButton(hasBadge: Boolean, onClick: () -> Unit) {
+    val palette = LocalPaperPalette.current
+    HeaderIconButton(
+        onClick = onClick,
+        contentDescription = "Open Games"
+    ) {
+        Box {
+            Icon(
+                imageVector = PaperIcons.Gamepad,
+                contentDescription = null,
+                modifier = Modifier.size(HeaderIconSize),
+                tint = if (hasBadge) palette.accentGreen else palette.ink
+            )
+            PaperReveal(
+                visible = hasBadge,
+                modifier = Modifier.align(Alignment.TopEnd).offset(x = 3.dp, y = (-3).dp),
+                style = PaperRevealStyle.Overlay
+            ) { PaperDot(color = palette.accentGreen, size = 7.dp) }
+        }
     }
 }
 

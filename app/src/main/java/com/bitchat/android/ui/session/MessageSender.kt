@@ -139,6 +139,45 @@ class MessageSender @Inject constructor(
         )
     }
 
+    override fun handlePlayCommand(
+        gameSlug: String,
+        targetPeerID: String?,
+        targetNickname: String?,
+        onResult: (String) -> Unit
+    ) {
+        val games = com.bitchat.android.games.MeshGamesRuntime.getInstance(application)
+        if (targetPeerID != null) {
+            val result = games.challengePeer(
+                peerID = targetPeerID,
+                peerNickname = targetNickname ?: targetPeerID.take(8),
+                slug = gameSlug
+            )
+            result.fold(
+                onSuccess = { match ->
+                    onResult("Sent ${match.gameName} (${match.mode.displayLabel}) challenge to ${targetNickname ?: targetPeerID.take(8)}. Open Games to play.")
+                },
+                onFailure = { err ->
+                    onResult("Could not challenge: ${err.message ?: "unknown error"}")
+                }
+            )
+        } else {
+            val installed = games.installedGames.value.firstOrNull { it.pkg.manifest.slug == gameSlug }
+            val localMode = installed?.pkg?.manifest?.modes?.firstOrNull { !it.isMpm }
+            if (localMode == null) {
+                onResult("Specify a nearby peer to play $gameSlug over Bluetooth mesh: /play $gameSlug @peer")
+                return
+            }
+            games.startLocalMatch(gameSlug, localMode).fold(
+                onSuccess = { match ->
+                    onResult("Started ${match.gameName} (${localMode.displayLabel}). Open Games to play.")
+                },
+                onFailure = { err ->
+                    onResult("Could not start $gameSlug: ${err.message ?: "unknown error"}")
+                }
+            )
+        }
+    }
+
     override fun routePrivateMessage(
         content: String,
         peerID: String,

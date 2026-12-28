@@ -69,6 +69,8 @@ import com.bitchat.android.core.ui.component.paper.PaperRevealRows
 import com.bitchat.android.core.ui.component.paper.PaperRevealStyle
 import com.bitchat.android.core.ui.component.paper.PaperRow
 import com.bitchat.android.core.ui.component.paper.PaperRowIcon
+import com.bitchat.android.ui.games.GamesRow
+import com.bitchat.android.ui.games.GamesViewModel
 import com.bitchat.android.ui.notices.NoticesRow
 import com.bitchat.android.ui.notices.NoticesViewModel
 import com.bitchat.android.core.ui.component.paper.PaperRowIconInset
@@ -103,8 +105,10 @@ fun LocationChannelsSheet(
     onDismiss: () -> Unit,
     onOpenPlaceFeed: () -> Unit,
     onOpenNotices: () -> Unit,
+    onOpenGames: () -> Unit = {},
     viewModel: ChatViewModel,
     noticesViewModel: NoticesViewModel,
+    gamesViewModel: GamesViewModel? = null,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -226,6 +230,18 @@ fun LocationChannelsSheet(
                             )
                             ChannelDivider()
                             NoticesRow(state = notices, onOpen = onOpenNotices)
+                            if (gamesViewModel != null) {
+                                val activeMatches by gamesViewModel.activeMatches.collectAsStateWithLifecycle()
+                                val pendingChallenges by gamesViewModel.pendingChallenges.collectAsStateWithLifecycle()
+                                val beaconState by gamesViewModel.beaconState.collectAsStateWithLifecycle()
+                                ChannelDivider()
+                                GamesRow(
+                                    activeMatchCount = activeMatches.size,
+                                    pendingChallengeCount = pendingChallenges.size,
+                                    beaconActive = beaconState.isActive,
+                                    onOpen = onOpenGames
+                                )
+                            }
                         }
                     }
 
