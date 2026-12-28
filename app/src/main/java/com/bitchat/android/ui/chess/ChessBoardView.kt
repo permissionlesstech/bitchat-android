@@ -19,14 +19,20 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -35,6 +41,7 @@ import com.bitchat.android.chess.ChessColor
 import com.bitchat.android.chess.ChessGameState
 import com.bitchat.android.chess.ChessMove
 import com.bitchat.android.chess.ChessPiece
+import com.bitchat.android.chess.ChessPieceType
 import com.bitchat.android.chess.ChessSquare
 
 object ChessThemeColors {
@@ -184,16 +191,127 @@ fun ChessBoardView(
 @Composable
 fun ChessPieceGlyph(piece: ChessPiece, sizeSp: Float) {
     val isWhite = piece.color == ChessColor.WHITE
-    Text(
-        text = piece.filledSymbol,
-        style = TextStyle(
-            fontSize = sizeSp.sp,
-            color = if (isWhite) Color(0xFFFAFAFA) else Color(0xFF1C1C1C),
-            shadow = Shadow(
-                color = if (isWhite) Color.Black.copy(alpha = 0.8f) else Color.White.copy(alpha = 0.25f),
-                offset = Offset(0f, 1.5f),
-                blurRadius = 2f
-            )
+    val fill = if (isWhite) Color(0xFFFAFAFA) else Color(0xFF212124)
+    val stroke = if (isWhite) Color(0xFF242426) else Color(0xFFE0E0E0).copy(alpha = 0.75f)
+    val detail = if (isWhite) Color(0xFF2E2E33) else Color(0xFFD9D9D9).copy(alpha = 0.6f)
+    val sizeDp = (sizeSp * 1.15f).dp
+
+    Canvas(modifier = Modifier.size(sizeDp)) {
+        val s = size.minDimension
+        val ox = (size.width - s) / 2f
+        val oy = (size.height - s) / 2f
+        fun px(x: Float) = ox + x * s
+        fun py(y: Float) = oy + y * s
+        val lineW = (s * 0.042f).coerceAtLeast(1.2f)
+
+        val bodyPath = Path()
+        val detailPath = Path()
+
+        when (piece.type) {
+            ChessPieceType.PAWN -> {
+                bodyPath.addRoundRect(RoundRect(Rect(px(0.20f), py(0.78f), px(0.80f), py(0.90f)), CornerRadius(s * 0.05f)))
+                bodyPath.moveTo(px(0.28f), py(0.78f))
+                bodyPath.quadraticBezierTo(px(0.36f), py(0.60f), px(0.40f), py(0.44f))
+                bodyPath.lineTo(px(0.60f), py(0.44f))
+                bodyPath.quadraticBezierTo(px(0.64f), py(0.60f), px(0.72f), py(0.78f))
+                bodyPath.close()
+                bodyPath.addRoundRect(RoundRect(Rect(px(0.34f), py(0.40f), px(0.66f), py(0.47f)), CornerRadius(s * 0.03f)))
+                bodyPath.addOval(Rect(px(0.34f), py(0.14f), px(0.66f), py(0.44f)))
+            }
+            ChessPieceType.ROOK -> {
+                bodyPath.addRoundRect(RoundRect(Rect(px(0.17f), py(0.78f), px(0.83f), py(0.90f)), CornerRadius(s * 0.04f)))
+                bodyPath.moveTo(px(0.24f), py(0.78f))
+                bodyPath.lineTo(px(0.29f), py(0.36f))
+                bodyPath.lineTo(px(0.71f), py(0.36f))
+                bodyPath.lineTo(px(0.76f), py(0.78f))
+                bodyPath.close()
+                bodyPath.moveTo(px(0.21f), py(0.36f))
+                bodyPath.lineTo(px(0.21f), py(0.14f))
+                bodyPath.lineTo(px(0.35f), py(0.14f))
+                bodyPath.lineTo(px(0.35f), py(0.24f))
+                bodyPath.lineTo(px(0.43f), py(0.24f))
+                bodyPath.lineTo(px(0.43f), py(0.14f))
+                bodyPath.lineTo(px(0.57f), py(0.14f))
+                bodyPath.lineTo(px(0.57f), py(0.24f))
+                bodyPath.lineTo(px(0.65f), py(0.24f))
+                bodyPath.lineTo(px(0.65f), py(0.14f))
+                bodyPath.lineTo(px(0.79f), py(0.14f))
+                bodyPath.lineTo(px(0.79f), py(0.36f))
+                bodyPath.close()
+                detailPath.moveTo(px(0.29f), py(0.42f))
+                detailPath.lineTo(px(0.71f), py(0.42f))
+            }
+            ChessPieceType.KNIGHT -> {
+                bodyPath.addRoundRect(RoundRect(Rect(px(0.18f), py(0.78f), px(0.82f), py(0.90f)), CornerRadius(s * 0.04f)))
+                bodyPath.moveTo(px(0.25f), py(0.78f))
+                bodyPath.quadraticBezierTo(px(0.26f), py(0.60f), px(0.36f), py(0.46f))
+                bodyPath.lineTo(px(0.22f), py(0.50f))
+                bodyPath.quadraticBezierTo(px(0.16f), py(0.46f), px(0.18f), py(0.38f))
+                bodyPath.lineTo(px(0.34f), py(0.22f))
+                bodyPath.lineTo(px(0.36f), py(0.12f))
+                bodyPath.lineTo(px(0.48f), py(0.18f))
+                bodyPath.quadraticBezierTo(px(0.74f), py(0.22f), px(0.76f), py(0.48f))
+                bodyPath.quadraticBezierTo(px(0.78f), py(0.64f), px(0.74f), py(0.78f))
+                bodyPath.close()
+                detailPath.addOval(Rect(px(0.34f), py(0.27f), px(0.40f), py(0.33f)))
+            }
+            ChessPieceType.BISHOP -> {
+                bodyPath.addRoundRect(RoundRect(Rect(px(0.18f), py(0.78f), px(0.82f), py(0.90f)), CornerRadius(s * 0.04f)))
+                bodyPath.moveTo(px(0.28f), py(0.78f))
+                bodyPath.quadraticBezierTo(px(0.32f), py(0.62f), px(0.34f), py(0.48f))
+                bodyPath.quadraticBezierTo(px(0.28f), py(0.30f), px(0.50f), py(0.18f))
+                bodyPath.quadraticBezierTo(px(0.72f), py(0.30f), px(0.66f), py(0.48f))
+                bodyPath.quadraticBezierTo(px(0.68f), py(0.62f), px(0.72f), py(0.78f))
+                bodyPath.close()
+                bodyPath.addOval(Rect(px(0.44f), py(0.09f), px(0.56f), py(0.21f)))
+                detailPath.moveTo(px(0.42f), py(0.38f))
+                detailPath.lineTo(px(0.58f), py(0.28f))
+            }
+            ChessPieceType.QUEEN -> {
+                bodyPath.addRoundRect(RoundRect(Rect(px(0.16f), py(0.78f), px(0.84f), py(0.90f)), CornerRadius(s * 0.04f)))
+                bodyPath.moveTo(px(0.23f), py(0.78f))
+                bodyPath.lineTo(px(0.16f), py(0.28f))
+                bodyPath.lineTo(px(0.34f), py(0.50f))
+                bodyPath.lineTo(px(0.38f), py(0.20f))
+                bodyPath.lineTo(px(0.50f), py(0.46f))
+                bodyPath.lineTo(px(0.62f), py(0.20f))
+                bodyPath.lineTo(px(0.66f), py(0.50f))
+                bodyPath.lineTo(px(0.84f), py(0.28f))
+                bodyPath.lineTo(px(0.77f), py(0.78f))
+                bodyPath.close()
+                listOf(0.16f to 0.23f, 0.38f to 0.15f, 0.62f to 0.15f, 0.84f to 0.23f).forEach { (cx, cy) ->
+                    bodyPath.addOval(Rect(px(cx - 0.05f), py(cy - 0.05f), px(cx + 0.05f), py(cy + 0.05f)))
+                }
+                detailPath.moveTo(px(0.26f), py(0.68f))
+                detailPath.lineTo(px(0.74f), py(0.68f))
+            }
+            ChessPieceType.KING -> {
+                bodyPath.addRoundRect(RoundRect(Rect(px(0.16f), py(0.78f), px(0.84f), py(0.90f)), CornerRadius(s * 0.04f)))
+                bodyPath.addRect(Rect(px(0.46f), py(0.08f), px(0.54f), py(0.30f)))
+                bodyPath.addRect(Rect(px(0.39f), py(0.14f), px(0.61f), py(0.21f)))
+                bodyPath.moveTo(px(0.23f), py(0.78f))
+                bodyPath.quadraticBezierTo(px(0.16f), py(0.58f), px(0.20f), py(0.40f))
+                bodyPath.quadraticBezierTo(px(0.28f), py(0.26f), px(0.50f), py(0.32f))
+                bodyPath.quadraticBezierTo(px(0.72f), py(0.26f), px(0.80f), py(0.40f))
+                bodyPath.quadraticBezierTo(px(0.84f), py(0.58f), px(0.77f), py(0.78f))
+                bodyPath.close()
+                detailPath.moveTo(px(0.26f), py(0.68f))
+                detailPath.lineTo(px(0.74f), py(0.68f))
+            }
+        }
+
+        drawPath(path = bodyPath, color = fill, style = Fill)
+        drawPath(
+            path = bodyPath,
+            color = stroke,
+            style = Stroke(width = lineW, cap = StrokeCap.Round, join = StrokeJoin.Round)
         )
-    )
+        if (!detailPath.isEmpty) {
+            drawPath(
+                path = detailPath,
+                color = detail,
+                style = Stroke(width = lineW * 0.9f, cap = StrokeCap.Round)
+            )
+        }
+    }
 }
