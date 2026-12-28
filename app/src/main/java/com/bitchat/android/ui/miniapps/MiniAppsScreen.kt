@@ -31,6 +31,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.bitchat.android.R
+import com.bitchat.android.core.ui.component.paper.PaperAlertDialog
+import com.bitchat.android.core.ui.component.paper.PaperButtonStyle
+import com.bitchat.android.core.ui.component.paper.PaperDialogAction
 import com.bitchat.android.core.ui.component.paper.PaperDivider
 import com.bitchat.android.core.ui.component.paper.PaperDropdownMenu
 import com.bitchat.android.core.ui.component.paper.PaperGroup
@@ -75,6 +78,7 @@ internal fun MiniAppsScreen(
     val apps by viewModel.miniApps.apps.collectAsStateWithLifecycle()
     val appConversation = miniAppConversationOf(conversationID, rememberConversationPerson(conversationID, viewModel))
     var isSharing by remember { mutableStateOf(false) }
+    var removing by remember { mutableStateOf<LibraryApp?>(null) }
     var problem by remember { mutableStateOf<MiniApps.AddResult?>(null) }
 
     fun share(app: LibraryApp) {
@@ -99,6 +103,10 @@ internal fun MiniAppsScreen(
             val file = withContext(Dispatchers.IO) { readHtmlFile(context, uri) }
             problem = file?.let { viewModel.miniApps.add(it.second, it.first) } ?: MiniApps.AddResult.NOT_AN_APP
         }
+    }
+
+    removing?.let { app ->
+        RemoveAppDialog(app, onDismiss = { removing = null }, onConfirm = { viewModel.miniApps.remove(app.hashHex) })
     }
 
     BitchatScreenContainer(extendsBehindNavigationBar = true) {
@@ -133,7 +141,7 @@ internal fun MiniAppsScreen(
                     AppGroup(
                         apps.filterNot { it.isBuiltIn },
                         onOpen = ::share,
-                        onRemove = { viewModel.miniApps.remove(it.hashHex) }
+                        onRemove = { removing = it }
                     )
                     Spacer(Modifier.height(18.dp))
                 }
@@ -161,6 +169,24 @@ internal fun MiniAppsScreen(
             }
         }
     }
+}
+
+@Composable
+private fun RemoveAppDialog(app: LibraryApp, onDismiss: () -> Unit, onConfirm: () -> Unit) {
+    PaperAlertDialog(
+        onDismissRequest = onDismiss,
+        title = stringResource(R.string.mini_app_remove),
+        text = app.manifest.name,
+        confirm = PaperDialogAction(
+            text = stringResource(R.string.mini_app_remove),
+            style = PaperButtonStyle.Destructive,
+            onClick = {
+                onDismiss()
+                onConfirm()
+            }
+        ),
+        dismiss = PaperDialogAction(text = stringResource(R.string.cancel), onClick = onDismiss)
+    )
 }
 
 @Composable

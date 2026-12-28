@@ -556,7 +556,7 @@ class MainActivity : OrientationAwareActivity() {
                                 onDismiss = { navigator.remove(route) },
                                 onLeft = { endChatUnlessStillOpen(route, navigator) },
                                 onOpen = { invite ->
-                                    navigator.replaceTop(MiniAppRoute(route.conversationID, invite))
+                                    navigator.replaceIfTop(route, MiniAppRoute(route.conversationID, invite))
                                 }
                             )
                             ResumeChatEffect(route, navigator)

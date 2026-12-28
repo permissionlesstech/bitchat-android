@@ -181,6 +181,10 @@ class AppNavigator @Inject constructor() : Navigator {
         reset(desiredRoot)
     }
 
+    override fun replaceIfTop(old: NavKey, new: NavKey) {
+        if (backStack.lastOrNull() == old) replaceTop(new)
+    }
+
     override fun replaceTop(route: NavKey) {
         if (backStack.isEmpty()) {
             backStack.add(route)

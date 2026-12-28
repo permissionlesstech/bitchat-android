@@ -34,6 +34,20 @@ class AppNavigatorTest {
     }
 
     @Test
+    fun `what finishes after its page was left does not replace another page`() {
+        val nav = AppNavigator()
+        nav.initializeIfEmpty(ChatRoute)
+        nav.goTo(PrivateChatRoute("peer-1"))
+        nav.goTo(MiniAppsRoute("peer-1"))
+        nav.goBack()
+        nav.replaceIfTop(MiniAppsRoute("peer-1"), MiniAppRoute("peer-1", "invite"))
+        assertEquals(listOf(ChatRoute, PrivateChatRoute("peer-1")), nav.backStack.toList())
+        nav.goTo(MiniAppsRoute("peer-1"))
+        nav.replaceIfTop(MiniAppsRoute("peer-1"), MiniAppRoute("peer-1", "invite"))
+        assertEquals(MiniAppRoute("peer-1", "invite"), nav.backStack.last())
+    }
+
+    @Test
     fun `popTo returns false and leaves stack untouched when target is absent`() {
         val nav = AppNavigator()
         nav.initializeIfEmpty(StartupErrorRoute)

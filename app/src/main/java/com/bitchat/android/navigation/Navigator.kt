@@ -13,4 +13,7 @@ interface Navigator {
     fun popTo(route: NavKey): Boolean
     fun reset(root: NavKey)
     fun replaceTop(route: NavKey)
+
+    /** Puts [new] where [old] is, if that is still on top. What finishes late must not replace another page. */
+    fun replaceIfTop(old: NavKey, new: NavKey)
 }

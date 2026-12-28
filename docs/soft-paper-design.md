@@ -178,7 +178,8 @@ more than one screen there, not here.
 - An app fills the page under our header, which always names the app and says who is here. The header is
   never covered, so what an app shows cannot pass for BitChat.
 - Getting an app says where it comes from and what it cannot reach. When nobody who has it is around, the page says so and offers
-  to try again.
+  to try again. It also does after 15 seconds without any progress.
+- Removing an added app asks first. From font scale 1.3 up, the button of a ticket moves below its text.
 - Apps get the paper colours as CSS variables (`MINI_APPS_V1.md`), and change with the theme.
 
 ## Channels

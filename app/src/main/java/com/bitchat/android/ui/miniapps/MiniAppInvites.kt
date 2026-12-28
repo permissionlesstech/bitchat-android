@@ -158,6 +158,13 @@ internal fun MiniAppTicket(
     }
     val action = stringResource(if (isOwn || state.isOpened) R.string.mini_app_open else R.string.join)
     val description = stringResource(R.string.mini_app_preview, name)
+    val isLargeText = LocalDensity.current.fontScale > 1.3f
+    // The whole ticket is one target already.
+    val button: @Composable () -> Unit = {
+        PaperReveal(onOpen, modifier = Modifier.clearAndSetSemantics {}) { open ->
+            PaperButton(text = action, onClick = open, compact = true)
+        }
+    }
     Row(
         modifier = modifier
             .widthIn(min = 232.dp, max = 320.dp * LocalDensity.current.fontScale.coerceIn(1f, 1.3f))
@@ -190,11 +197,10 @@ internal fun MiniAppTicket(
                     overflow = TextOverflow.Ellipsis
                 )
             }
+            // Side by side, large text would be squeezed to a word a line.
+            if (isLargeText) Box(Modifier.padding(top = 8.dp)) { button() }
         }
-        // The whole ticket is one target already.
-        PaperReveal(onOpen, modifier = Modifier.clearAndSetSemantics {}) { open ->
-            PaperButton(text = action, onClick = open, compact = true)
-        }
+        if (!isLargeText) button()
     }
 }
 
