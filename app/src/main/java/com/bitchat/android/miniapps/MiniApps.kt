@@ -43,6 +43,8 @@ class MiniApps internal constructor(
     )
     private val _sessions = MutableStateFlow<Map<String, MiniAppSessionState>>(emptyMap())
     private var bridge: MiniAppBridge? = null
+    /** The page that [bridge] speaks with. While one page gives way to the next, both are there. */
+    private var bridgeOwner: Any? = null
 
     /** What is known of each session, by [MiniAppCoordinator.sessionKey]. */
     val sessions: StateFlow<Map<String, MiniAppSessionState>> = _sessions.asStateFlow()
@@ -129,9 +131,10 @@ class MiniApps internal constructor(
 
     /**
      * Opens the session for the page that is on screen. [emit], [haptic] and [onPlayers] are called
-     * on the main thread, in order.
+     * on the main thread, in order. [owner] stands for the page: only it can use and close the session.
      */
     fun open(
+        owner: Any,
         conversationID: String,
         invite: MiniAppInvite,
         hostSender: String?,
@@ -153,16 +156,21 @@ class MiniApps internal constructor(
             haptic = { kind -> main.post { haptic(kind) } },
             emit = { json -> main.post { emit(json) } }
         )
-        if (opened.open(invite)) bridge = opened else main.post(onRefused)
+        val isOpen = opened.open(invite)
+        bridge = opened.takeIf { isOpen }
+        bridgeOwner = owner
+        if (!isOpen) main.post(onRefused)
     }
 
-    fun onPageMessage(text: String) = post { bridge?.onPageMessage(text) }
+    fun onPageMessage(owner: Any, text: String) = post { if (bridgeOwner === owner) bridge?.onPageMessage(text) }
 
-    fun onSurroundingsChanged(surroundings: MiniAppSurroundings) =
-        post { bridge?.onSurroundingsChanged(surroundings) }
+    fun onSurroundingsChanged(owner: Any, surroundings: MiniAppSurroundings) =
+        post { if (bridgeOwner === owner) bridge?.onSurroundingsChanged(surroundings) }
 
-    fun close() = post {
+    fun close(owner: Any) = post {
+        if (bridgeOwner !== owner) return@post
         bridge = null
+        bridgeOwner = null
         coordinator.close()
     }
 
@@ -179,6 +187,7 @@ class MiniApps internal constructor(
 
     internal fun wipe() {
         bridge = null
+        bridgeOwner = null
         coordinator.wipe()
         library.wipe()
     }

@@ -188,8 +188,8 @@ messages or 256 KiB. SYNC then says `0x7fffffff` as the next number, which means
 
 **SYNC.** It lists every author the sender knows. Who receives it:
 
-1. sends the messages of their own from `next` on (from 1 if they are not listed), at most 200 at a time,
-   except those that went to that person in the last 3 seconds;
+1. sends the messages of their own from `next` on (from 1 if they are not listed), 200 at a time and the next
+   after 2 seconds, except those that went to that person in the last 3 seconds;
 2. answers with a SYNC if the sender's own `next` says that they have said more than has arrived.
 
 When to send one:
@@ -202,6 +202,9 @@ When to send one:
 
 In a private chat an author repeats what is not confirmed after 4, 12, 36 and 108 seconds and when the
 other person comes back. In a group, messages that found no way out go when there is one.
+
+**Storage first.** An author stores a message before it is sent, and does not send one that cannot be stored.
+Otherwise its number could be used twice.
 
 **Lost storage.** Someone who has no messages of their own in a session, while a SYNC says there are some,
 has lost them. They MUST NOT send DATA there again, because their numbers would clash.
@@ -247,7 +250,7 @@ await bitchat.send({ move: 'e2e4' });
 | `players` | Everyone in the chat: `{ id, name, here, host, me }`. `here` says that they have the app open |
 | `player(id)` | One of them, or null |
 | `kind` | `'direct'` or `'group'` |
-| `language` | Such as `'pt-BR'` |
+| `language` | Such as `'pt-BR'`. The page brings its own translations and sets `lang` and `dir` itself |
 | `theme` | `{ dark, colors }` |
 | `send(data)` | Sends any JSON value to everyone, for good. Resolves to `{ seq }`, or rejects with an `Error` |
 | `sendLive(data)` | Sends to whoever has the app open right now, in range. May get lost. For a finger that moves |

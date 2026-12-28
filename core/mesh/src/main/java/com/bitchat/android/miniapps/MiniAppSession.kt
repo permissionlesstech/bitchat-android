@@ -106,6 +106,15 @@ class MiniAppSession(
         return add(me, listOf(MiniAppEntry(next(me), last + 1, payload))).firstOrNull()
     }
 
+    /** Takes back the last message of our own, which nobody has got yet. */
+    fun unsay(me: PlayerID, entry: MiniAppEntry) {
+        val log = logs[me] ?: return
+        if (log.entries.lastOrNull() !== entry) return
+        log.entries.removeAt(log.entries.lastIndex)
+        log.bytes -= entry.payload.size
+        bytes -= entry.payload.size
+    }
+
     fun entries(author: PlayerID, from: Int): List<MiniAppEntry> =
         logs[author]?.entries?.drop((from - 1).coerceAtLeast(0)).orEmpty()
 

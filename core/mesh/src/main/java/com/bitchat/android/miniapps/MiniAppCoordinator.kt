@@ -99,6 +99,8 @@ class MiniAppCoordinator(
     private val retries = mutableMapOf<String, GroupEnvironment.Cancellable>()
     /** In a group: the first of our messages that found no way out. */
     private val unsentFrom = mutableMapOf<String, Int>()
+    /** What is left to send after a long answer, by session and person. */
+    private val rests = mutableMapOf<Pair<String, String>, GroupEnvironment.Cancellable>()
     private val servedAtMs = mutableMapOf<Triple<String, String, Int>, Long>()
 
     fun load() {
@@ -165,16 +167,18 @@ class MiniAppCoordinator(
         }
     }
 
-    /** Sends a message that counts. Returns null if it is too long or the session is full. */
+    /** Sends a message that counts. Returns null if it is too long, or if there is no room to keep it. */
     fun say(payload: ByteArray): MiniAppEntry? {
         val current = open ?: return null
         if (payload.size !in 1..MiniAppFrame.MAX_PAYLOAD_BYTES) return null
         val session = current.session
         val entry = session.say(current.me, payload) ?: return null
         session.lastActivityMs = environment.nowMs
-        save(session)
         // Before anyone else sees it: a number must never be used again for something else.
-        flush()
+        if (!saveNow(session)) {
+            session.unsay(current.me, entry)
+            return null
+        }
         current.listener.onMessages(listOf(MiniAppMessage(current.me, entry)))
         val isSent = sendEntries(session, listOf(entry), onlyTo = null)
         if (GroupIds.isGroup(session.conversationID)) {
@@ -189,15 +193,16 @@ class MiniAppCoordinator(
     /** What the app has kept for itself in this session. */
     fun note(): ByteArray = open?.session?.note ?: ByteArray(0)
 
-    /** Replaces [note]. Returns false if it is too long. */
+    /** Replaces [note]. Returns false if it is too long or could not be stored. */
     fun keepNote(note: ByteArray): Boolean {
         val session = open?.session ?: return false
         if (note.size > MiniAppSession.MAX_NOTE_BYTES) return false
+        val before = session.note
         session.note = note
-        save(session)
         // An app keeps what it is about to commit to, so it has to be safe before that goes out.
-        flush()
-        return true
+        if (saveNow(session)) return true
+        session.note = before
+        return false
     }
 
     fun sayLive(payload: ByteArray): Boolean {
@@ -377,8 +382,22 @@ class MiniAppCoordinator(
             Triple(key(session), entry.sequence, null) !in lastSentMs &&
                 Triple(key(session), entry.sequence, person.fingerprint) !in lastSentMs
         }
-        if (missing.isNotEmpty()) sendEntries(session, missing.take(MAX_RESENT), onlyTo = person.fingerprint)
+        sendInParts(session, missing, person.fingerprint)
         if ((sync.next[from] ?: 1) > session.next(from)) requestSync(session)
+    }
+
+    /** A long history goes out bit by bit, as nobody may be there to ask for the rest. */
+    private fun sendInParts(session: MiniAppSession, entries: List<MiniAppEntry>, to: String) {
+        val rest = key(session) to to
+        if (entries.isEmpty()) return
+        rests.remove(rest)?.cancel()
+        val isSent = sendEntries(session, entries.take(MAX_RESENT), onlyTo = to)
+        val left = entries.drop(MAX_RESENT)
+        if (!isSent || left.isEmpty()) return
+        rests[rest] = environment.schedule(PART_DELAY_MS) {
+            rests.remove(rest)
+            if (sessions[key(session)] === session) sendInParts(session, left, to)
+        }
     }
 
     /** A person came back into range, or their Noise session came up. */
@@ -431,6 +450,8 @@ class MiniAppCoordinator(
         saving?.cancel()
         cancelFetch()
         retries.values.forEach { it.cancel() }
+        rests.values.forEach { it.cancel() }
+        rests.clear()
         open = null
         unsaved.clear()
         sessions.values.toList().forEach(::forget)
@@ -544,12 +565,19 @@ class MiniAppCoordinator(
         saving = environment.schedule(SAVE_DELAY_MS) { flush() }
     }
 
-    /** Writes what has changed. */
+    /** Returns whether [session] is stored. If not, it stays marked as unsaved. */
+    private fun saveNow(session: MiniAppSession): Boolean {
+        publish(session)
+        val isStored = files.save(fileName(session), session.encode())
+        if (isStored) unsaved -= key(session) else save(session)
+        return isStored
+    }
+
+    /** Writes what has changed. What cannot be written now is tried again with the next change. */
     fun flush() {
         saving?.cancel()
         saving = null
-        unsaved.mapNotNull(sessions::get).forEach { files.save(fileName(it), it.encode()) }
-        unsaved.clear()
+        unsaved.removeAll { key -> sessions[key]?.let { files.save(fileName(it), it.encode()) } ?: true }
     }
 
     private fun publish(session: MiniAppSession) =
@@ -582,6 +610,7 @@ class MiniAppCoordinator(
         private const val FIRST_RETRY_MS = 4_000L
         private const val LAST_RETRY_MS = 100_000L
         private const val MAX_RESENT = 200
+        private const val PART_DELAY_MS = 2_000L
         private const val HEARTBEAT_MS = 15_000L
         private const val PRESENCE_MS = 50_000L
         private const val REMOTE_PRESENCE_MS = 10 * 60 * 1000L

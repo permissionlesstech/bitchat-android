@@ -97,7 +97,8 @@ class MiniAppBridge(
 
     private fun save(json: String?): JsonObject {
         val note = payload(json, MiniAppSession.MAX_NOTE_BYTES)
-        if (!saving.take(nowMs()) || !coordinator.keepNote(note)) throw Refused("too fast")
+        if (!saving.take(nowMs())) throw Refused("too fast")
+        if (!coordinator.keepNote(note)) throw Refused("could not be saved")
         return JsonObject()
     }
 

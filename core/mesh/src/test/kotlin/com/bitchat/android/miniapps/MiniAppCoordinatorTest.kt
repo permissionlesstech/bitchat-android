@@ -217,7 +217,40 @@ class MiniAppCoordinatorTest {
         assertEquals("hidden", alice.coordinator.note().decodeToString())
     }
 
+    @Test
+    fun `what cannot be stored is not sent, and its number is free again`() {
+        alice.open(bob)
+        bob.open(alice)
+        air.settle()
+        alice.sessionFiles.isFull = true
+        assertNull(alice.say("lost"))
+        assertFalse(alice.coordinator.keepNote("hidden".toByteArray()))
+        assertEquals(0, alice.coordinator.note().size)
+        air.settle()
+        assertEquals(emptyList<String>(), bob.seen)
+        alice.sessionFiles.isFull = false
+        assertEquals(1, alice.say("kept")!!.sequence)
+        air.settle()
+        assertEquals(listOf("kept"), bob.seen)
+    }
+
     // Groups
+
+    @Test
+    fun `a long history arrives in full although its author has closed the app`() {
+        alice.openGroup()
+        air.loses = { true }
+        repeat(650) { alice.say("$it") }
+        alice.coordinator.close()
+        air.advance(10_000)
+        air.loses = { false }
+        bob.openGroup()
+        // Nothing but the first request is heard, as over the relays.
+        air.advance(1_000)
+        air.loses = { it === alice }
+        air.advance(20_000)
+        assertEquals(650, bob.history().size)
+    }
 
     @Test
     fun `a group agrees on everything although each link loses half`() {
@@ -477,9 +510,11 @@ class MiniAppCoordinatorTest {
 
     private class MemoryFiles : MiniAppFiles {
         val files = mutableMapOf<String, ByteArray>()
+        var isFull = false
         override fun names() = files.keys.toList()
         override fun load(name: String) = files[name]
         override fun save(name: String, bytes: ByteArray): Boolean {
+            if (isFull) return false
             files[name] = bytes
             return true
         }
