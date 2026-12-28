@@ -1,6 +1,6 @@
 package com.bitchat.watch.ui.media
 
-import android.graphics.BitmapFactory
+import android.graphics.Bitmap
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.FiniteAnimationSpec
@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -31,8 +32,10 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -58,6 +61,8 @@ import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.Text
 import com.bitchat.android.core.ui.component.paper.PaperIcons
 import com.bitchat.android.core.ui.component.paper.PaperRevealStyle
+import com.bitchat.android.features.media.ImageBoundsCache
+import com.bitchat.android.features.media.decodeSampledFile
 import com.bitchat.android.features.voice.AudioWaveformExtractor
 import com.bitchat.android.features.voice.VoiceWaveformCache
 import com.bitchat.android.features.voice.resampleWave
@@ -69,31 +74,101 @@ import com.bitchat.watch.ui.roundFitSize
 import com.bitchat.watch.ui.theme.ChatVisualTokens
 import com.bitchat.watch.ui.wearTween
 import java.io.File
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
+
+private const val WEAR_MAX_INPUT_SIDE = 4_096
+
+internal fun decodeWatchInlineImage(path: String): Bitmap? = decodeSampledFile(
+    path = path,
+    maxInputSide = WEAR_MAX_INPUT_SIDE,
+    maxDecodedSide = 512,
+    maxBytes = 1_000_000L,
+    targetMaxSide = 256,
+)
+
+internal fun decodeWatchViewerImage(path: String): Bitmap? = decodeSampledFile(
+    path = path,
+    maxInputSide = WEAR_MAX_INPUT_SIDE,
+    maxDecodedSide = 1_024,
+    maxBytes = 4_000_000L,
+    targetMaxSide = 512,
+)
+
+private data class WearImageLoad(val path: String, val bitmap: Bitmap?, val fileSizeBytes: Long)
 
 /**
  * Compact inline image thumbnail; tap opens the full-screen viewer.
  */
 @Composable
-fun ImageMessageItem(path: String, onOpen: (String) -> Unit) {
-    val bitmap = remember(path) { BitmapFactory.decodeFile(path) }
-    if (bitmap == null) {
-        FileMessageChip(name = File(path).name, sizeBytes = File(path).length())
-        return
+fun ImageMessageItem(path: String, onOpen: (String) -> Unit) =
+    ImageMessageItem(path, onOpen, Dispatchers.IO)
+
+@Composable
+internal fun ImageMessageItem(
+    path: String,
+    onOpen: (String) -> Unit,
+    decodeDispatcher: CoroutineDispatcher,
+) {
+    val cachedBounds = remember(path) { ImageBoundsCache.get(path) }
+    val load by key(path) {
+        produceState<WearImageLoad?>(null) {
+            value = withContext(decodeDispatcher) {
+                val bitmap = decodeWatchInlineImage(path)
+                val sizeBytes = if (bitmap == null) {
+                    runCatching { File(path).length() }.getOrDefault(0L)
+                } else {
+                    0L
+                }
+                WearImageLoad(path = path, bitmap = bitmap, fileSizeBytes = sizeBytes)
+            }
+        }
     }
-    Image(
-        painter = BitmapPainter(bitmap.asImageBitmap()),
-        contentDescription = "image",
-        contentScale = ContentScale.Crop,
-        modifier = Modifier
-            .padding(top = 2.dp)
-            .widthIn(max = 120.dp)
-            .aspectRatio(
-                (bitmap.width.toFloat() / bitmap.height.toFloat()).coerceIn(0.6f, 1.8f)
+    WearSwap(
+        state = load,
+        alignment = Alignment.TopStart,
+        contentKey = { state ->
+            when {
+                state == null -> "loading"
+                state.bitmap != null -> state.bitmap
+                else -> "chip:${state.path}"
+            }
+        },
+    ) { settled ->
+        if (settled == null) {
+            val loadingAspect = cachedBounds?.aspectRatio
+                ?.takeIf { it.isFinite() && it > 0f }
+                ?.coerceIn(0.6f, 1.8f)
+                ?: 1f
+            Box(
+                modifier = Modifier
+                    .padding(top = 2.dp)
+                    .width(120.dp)
+                    .aspectRatio(loadingAspect)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(LocalPaperPalette.current.card)
             )
-            .clip(RoundedCornerShape(10.dp))
-            .clickable { onOpen(path) }
-    )
+        } else if (settled.bitmap == null) {
+            FileMessageChip(name = File(settled.path).name, sizeBytes = settled.fileSizeBytes)
+        } else {
+            val bitmap = settled.bitmap
+            Image(
+                painter = BitmapPainter(bitmap.asImageBitmap()),
+                contentDescription = "image",
+                contentScale = ContentScale.Crop,
+                modifier = Modifier
+                    .padding(top = 2.dp)
+                    .widthIn(max = 120.dp)
+                    .aspectRatio(
+                        (bitmap.width.toFloat() / bitmap.height.toFloat()).coerceIn(0.6f, 1.8f)
+                    )
+                    .clip(RoundedCornerShape(10.dp))
+                    .clickable { onOpen(settled.path) }
+            )
+        }
+    }
 }
 
 /**
@@ -101,7 +176,15 @@ fun ImageMessageItem(path: String, onOpen: (String) -> Unit) {
  * fit-to-screen, tap or swipe-back to dismiss.
  */
 @Composable
-fun FullScreenImageViewer(path: String, onClose: () -> Unit) {
+fun FullScreenImageViewer(path: String, onClose: () -> Unit) =
+    FullScreenImageViewer(path, onClose, Dispatchers.IO)
+
+@Composable
+internal fun FullScreenImageViewer(
+    path: String,
+    onClose: () -> Unit,
+    decodeDispatcher: CoroutineDispatcher,
+) {
     Dialog(
         onDismissRequest = onClose,
         properties = DialogProperties(usePlatformDefaultWidth = false)
@@ -119,29 +202,37 @@ fun FullScreenImageViewer(path: String, onClose: () -> Unit) {
                 .clickable(onClickLabel = "Close") { onClose() },
             contentAlignment = Alignment.Center
         ) {
-            val bitmap = remember(path) { BitmapFactory.decodeFile(path) }
-            if (bitmap != null) {
-                val aspect = bitmap.width.toFloat() / bitmap.height.toFloat()
-                // On a round display, the largest rectangle of the image's own shape that fits
-                // the circle: landscape photos use the full width instead of a centered square.
-                val imageModifier = if (LocalConfiguration.current.isScreenRound) {
-                    val (w, h) = roundFitSize(maxWidth.value, maxHeight.value, aspect)
-                    Modifier.size(w.dp, h.dp)
-                } else {
-                    Modifier.fillMaxSize()
+            val bitmap by key(path) {
+                produceState<Bitmap?>(null) {
+                    value = withContext(decodeDispatcher) {
+                        decodeWatchViewerImage(path)
+                    }
                 }
-                Image(
-                    painter = BitmapPainter(bitmap.asImageBitmap()),
-                    contentDescription = "Image",
-                    contentScale = ContentScale.Fit,
-                    modifier = imageModifier
-                        .graphicsLayer {
-                            val scale = 0.88f + 0.12f * reveal.value
-                            scaleX = scale
-                            scaleY = scale
-                        }
-                        .clip(RoundedCornerShape(8.dp))
-                )
+            }
+            WearSwap(bitmap, contentKey = { it }) { loaded ->
+                if (loaded != null) {
+                    val aspect = loaded.width.toFloat() / loaded.height.toFloat()
+                    // On a round display, the largest rectangle of the image's own shape that fits
+                    // the circle: landscape photos use the full width instead of a centered square.
+                    val imageModifier = if (LocalConfiguration.current.isScreenRound) {
+                        val (w, h) = roundFitSize(maxWidth.value, maxHeight.value, aspect)
+                        Modifier.size(w.dp, h.dp)
+                    } else {
+                        Modifier.fillMaxSize()
+                    }
+                    Image(
+                        painter = BitmapPainter(loaded.asImageBitmap()),
+                        contentDescription = "Image",
+                        contentScale = ContentScale.Fit,
+                        modifier = imageModifier
+                            .graphicsLayer {
+                                val scale = 0.88f + 0.12f * reveal.value
+                                scaleX = scale
+                                scaleY = scale
+                            }
+                            .clip(RoundedCornerShape(8.dp))
+                    )
+                }
             }
             Icon(
                 imageVector = PaperIcons.Close,
