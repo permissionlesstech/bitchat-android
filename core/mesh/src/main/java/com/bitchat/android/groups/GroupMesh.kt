@@ -20,6 +20,7 @@ interface GroupMesh {
 
     fun sendGroupInvite(payload: ByteArray, recipientPeerID: String)
     fun sendGroupKeyUpdate(payload: ByteArray, recipientPeerID: String)
+    fun sendMiniAppFrame(frame: ByteArray, recipientPeerID: String)
     fun broadcastGroupMessage(payload: ByteArray, recordForGossip: Boolean = true)
     fun sendVoiceFrame(recipientPeerID: String?, payload: ByteArray)
 }

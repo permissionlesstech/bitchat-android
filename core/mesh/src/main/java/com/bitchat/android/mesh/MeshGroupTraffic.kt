@@ -11,6 +11,8 @@ interface MeshGroupTrafficHandler {
     fun onGroupInvite(remoteStaticKey: ByteArray, payload: ByteArray)
     fun onGroupKeyUpdate(remoteStaticKey: ByteArray, payload: ByteArray)
     fun onGroupMessage(payload: ByteArray)
+    /** A mini app in a private chat. Only the phone runs them. */
+    fun onMiniAppFrame(remoteStaticKey: ByteArray, frame: ByteArray) = Unit
     /**
      * Where a live voice frame that names [groupID] belongs, or null if it must be dropped: we are
      * not in that group, or the sender is not, or they are blocked. Asked for every frame, so that

@@ -168,6 +168,31 @@ class GroupMessageDelivery(
         return hasRoute
     }
 
+    /**
+     * Sends what a mini app says, once: the app sees to it that everything arrives. In a frame for
+     * one member, [onlyTo] is their fingerprint. A [live] frame goes over the mesh only.
+     *
+     * Returns whether anyone could have got it.
+     */
+    fun sendAppFrame(conversationID: String, frame: ByteArray, onlyTo: String?, live: Boolean): Boolean {
+        val group = store.group(conversationID) ?: return false
+        val ownFingerprint = environment.myFingerprint()
+        val recipients = group.members.filter {
+            it.fingerprint != ownFingerprint && (onlyTo == null || it.fingerprint == onlyTo)
+        }
+        val (near, far) = recipients.partition { environment.connectedPeerID(it.fingerprint) != null }
+        val farKeys = if (live || !environment.isNostrConnected) emptyList()
+        else far.mapNotNull(environment::nostrPubkeyHex).distinct()
+        if (near.isEmpty() && farKeys.isEmpty()) return false
+        val sealed = seal(
+            conversationID, "", crew = null, appFrame = frame,
+            reportsFailure = false, includeNostrBinding = false
+        ) ?: return false
+        if (near.isNotEmpty()) environment.broadcastMessage(sealed.payload, recordForGossip = false)
+        farKeys.forEach { environment.sendMessageViaNostr(sealed.payload, it, conversationID) {} }
+        return true
+    }
+
     fun flush() {
         if (!store.isReady || !outbox.load()) return
         reportDropped(outbox.prune(environment.nowMs, store::record))
@@ -298,6 +323,7 @@ class GroupMessageDelivery(
         content: String,
         crew: CrewTelemetry?,
         walkiePtt: WalkiePttPayload? = null,
+        appFrame: ByteArray? = null,
         reportsFailure: Boolean = true,
         includeNostrBinding: Boolean = true,
         messageID: String = UUID.randomUUID().toString().uppercase()
@@ -328,6 +354,7 @@ class GroupMessageDelivery(
                 key = record.key.bytes,
                 crew = crew,
                 walkiePtt = walkiePtt,
+                appFrame = appFrame,
                 sign = environment::sign
             )
         } catch (_: GroupCryptoException) {
@@ -339,7 +366,8 @@ class GroupMessageDelivery(
             return null
         }
         val others = group.members.map { it.fingerprint }.filter { it != ownFingerprint }
-        store.update(conversationID) { it.copy(isUnsolicited = false) }
+        // Apps answer each other on their own, which says nothing about whether we want this group.
+        if (appFrame == null) store.update(conversationID) { it.copy(isUnsolicited = false) }
         return SealedMessage(
             record,
             messageID,

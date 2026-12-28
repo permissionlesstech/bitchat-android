@@ -242,6 +242,12 @@ class MessageHandler(private val myPeerID: String, private val appContext: andro
                         noisePayload.data
                     )
                 }
+                com.bitchat.android.model.NoisePayloadType.MINI_APP -> {
+                    MeshGroupTraffic.handler?.onMiniAppFrame(
+                        decryption.authenticatedSession.remoteStaticKey.copyOf(),
+                        noisePayload.data
+                    )
+                }
                 com.bitchat.android.model.NoisePayloadType.GROUP_KEY_UPDATE -> {
                     delegate?.onGroupKeyUpdateReceived(
                         peerID,

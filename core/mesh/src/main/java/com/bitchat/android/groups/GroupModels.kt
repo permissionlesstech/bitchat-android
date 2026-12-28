@@ -184,7 +184,9 @@ class GroupMessagePlaintext(
      * message, even if it failed validation, so fail-closed callers do not fall back to filename
      * heuristics on a rejected extension.
      */
-    val hasWalkiePttExtension: Boolean = false
+    val hasWalkiePttExtension: Boolean = false,
+    /** What a mini app says, set only when the author signed it for this message. */
+    val appFrame: ByteArray? = null
 )
 
 /** Proof that one person holds both an Ed25519 group signing key and a Nostr key. */

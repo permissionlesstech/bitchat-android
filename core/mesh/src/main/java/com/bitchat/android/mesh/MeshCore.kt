@@ -1049,6 +1049,10 @@ class MeshCore(
         )
     }
 
+    fun sendMiniAppFrame(frame: ByteArray, recipientPeerID: String) {
+        sendNoisePayloadToPeer(NoisePayload(NoisePayloadType.MINI_APP, frame), recipientPeerID)
+    }
+
     fun sendBoardPayload(payload: ByteArray): Boolean {
         val packet = signPacketBeforeBroadcast(
             MeshBoardTraffic.createPacket(payload, MeshPacketUtils.hexStringToByteArray(myPeerID), maxTtl)

@@ -132,6 +132,9 @@ class GroupInbox(
 
         val nowMs = environment.nowMs
         if (plaintext.timestampMs !in 0..nowMs + MAX_CLOCK_SKEW_MS) return
+        plaintext.appFrame?.let {
+            return environment.onMiniAppFrame(group.peerID, member.fingerprint, it)
+        }
 
         val timestampMs = minOf(plaintext.timestampMs, nowMs)
         val sender = PeerNickname.clean(member.nickname)

@@ -227,6 +227,10 @@ class GroupCoordinator(
         walkiePtt: WalkiePttPayload? = null
     ): Boolean = load() && messages.sendPrepared(messageID, content, conversationID, walkiePtt)
 
+    /** Sends what a mini app says, see [GroupMessageDelivery.sendAppFrame]. */
+    fun sendAppFrame(conversationID: String, frame: ByteArray, onlyTo: String?, live: Boolean): Boolean =
+        load() && messages.sendAppFrame(conversationID, frame, onlyTo, live)
+
     /** Sends our Crew Mode pin. It is never queued, so that it cannot go out late. */
     fun sendCrewLocation(
         conversationID: String,

@@ -5,6 +5,7 @@ import com.bitchat.android.model.BitchatMessageType
 import com.bitchat.android.model.MessageReactionCodec
 import com.bitchat.android.model.MessageReplyCodec
 import com.bitchat.android.model.mediaFileName
+import com.bitchat.android.model.miniAppInvite
 
 /**
  * Utilities for building human-friendly notification text/previews.
@@ -16,10 +17,11 @@ object NotificationTextUtils {
         val voice: String,
         val video: String,
         val file: String,
+        val miniApp: (name: String) -> String = { "Mini app: $it" },
         val reaction: (emoji: String) -> String
     ) {
         companion object {
-            val ENGLISH = Labels("Sent an image", "Sent a voice message", "Sent a video", "Sent a file") { "reacted $it" }
+            val ENGLISH = Labels("Sent an image", "Sent a voice message", "Sent a video", "Sent a file", reaction = { "reacted $it" })
         }
     }
 
@@ -32,6 +34,7 @@ object NotificationTextUtils {
      * - File: "file.pdf" or "Sent a file"
      * - Reaction: "reacted 👍"
      * - Reply: what its author wrote, without the quote
+     * - Mini app: "Mini app: Chess"
      * - Text: original message content
      */
     fun buildPrivateMessagePreview(message: BitchatMessage, labels: Labels = Labels.ENGLISH): String {
@@ -46,6 +49,7 @@ object NotificationTextUtils {
                     if (name.isNotBlank()) name else labels.file
                 }
                 else -> MessageReactionCodec.parse(message)?.let { labels.reaction(it.emoji) }
+                    ?: message.miniAppInvite?.let { labels.miniApp(it.name) }
                     ?: MessageReplyCodec.bodyOf(message.content)
             }
         } catch (_: Exception) {
