@@ -45,7 +45,7 @@ fun GamesRow(
         pendingChallengeCount > 0 -> "$pendingChallengeCount incoming challenge${if (pendingChallengeCount > 1) "s" else ""}"
         activeMatchCount > 0 -> "$activeMatchCount active match${if (activeMatchCount > 1) "es" else ""}"
         beaconActive -> "Open to Play beacon active"
-        else -> "Chess, mesh party & offline games"
+        else -> "Chess & installable mesh games"
     }
     PaperRow(
         title = "Games",

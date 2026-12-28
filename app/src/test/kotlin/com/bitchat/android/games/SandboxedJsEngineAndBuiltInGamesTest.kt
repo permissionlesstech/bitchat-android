@@ -73,22 +73,16 @@ class SandboxedJsEngineAndBuiltInGamesTest {
     }
 
     @Test
-    fun `all five built-in games validate syntax, distinguish MPM vs Non-MPM, and render`() {
-        assertEquals(5, BuiltInGames.all.size)
-        val mpmSlugs = BuiltInGames.all.filter { it.manifest.isMpm }.map { it.manifest.slug }.toSet()
-        val nonMpmSlugs = BuiltInGames.all.filter { !it.manifest.isMpm }.map { it.manifest.slug }.toSet()
-
-        assertEquals(setOf("chess", "liars-dice", "mesh-hot-potato", "signal-foxhunt"), mpmSlugs)
-        assertEquals(setOf("2048-paper"), nonMpmSlugs)
-
-        for (pkg in BuiltInGames.all) {
-            assertTrue("Syntax valid for ${pkg.manifest.slug}", engine.validateSyntax(pkg.scriptSource).isSuccess)
-            val ctx = """{"mode":"${pkg.manifest.modes.first().wireId}","localPlayerToken":"p1","players":[{"token":"p1","name":"Alice"},{"token":"p2","name":"Bob"}],"mesh":{"hops":{"p2":1},"proximity":{"p2":"warm"}}}"""
-            val state = engine.init(pkg.scriptSource, ctx, seed).getOrThrow()
-            val screen = engine.render(pkg.scriptSource, state, ctx, seed).getOrThrow()
-            assertTrue(screen.headerTitle.isNotBlank())
-            assertTrue(screen.blocks.isNotEmpty())
-        }
+    fun `built-in catalog ships chess only and validates syntax and render`() {
+        assertEquals(listOf("chess"), BuiltInGames.all.map { it.manifest.slug })
+        val chess = BuiltInGames.bySlug("chess")!!
+        assertTrue(chess.manifest.isMpm)
+        assertTrue("Syntax valid for chess", engine.validateSyntax(chess.scriptSource).isSuccess)
+        val ctx = """{"mode":"mpm_1v1","localPlayerToken":"p1","players":[{"token":"p1","name":"Alice"},{"token":"p2","name":"Bob"}]}"""
+        val state = engine.init(chess.scriptSource, ctx, seed).getOrThrow()
+        val screen = engine.render(chess.scriptSource, state, ctx, seed).getOrThrow()
+        assertEquals("Chess", screen.headerTitle)
+        assertTrue(screen.blocks.isNotEmpty())
     }
 
     @Test
@@ -179,34 +173,35 @@ class SandboxedJsEngineAndBuiltInGamesTest {
     }
 
     @Test
-    fun `liars dice, hot potato, signal foxhunt, and 2048 execute full game mechanics`() {
-        // Liar's Dice: bid + call liar resolves showdown
-        val dice = BuiltInGames.bySlug("liars-dice")!!
-        val diceCtx = """{"mode":"mpm_room","localPlayerToken":"p1","players":[{"token":"p1","name":"Alice"},{"token":"p2","name":"Bob"}]}"""
-        var dState = engine.init(dice.scriptSource, diceCtx, seed).getOrThrow()
-        dState = engine.reduce(dice.scriptSource, dState, """{"type":"bid","actor":"p1","qty":3,"face":4}""", diceCtx, seed).getOrThrow().stateJson
-        val afterCall = engine.reduce(dice.scriptSource, dState, """{"type":"call_liar","actor":"p2"}""", diceCtx, seed).getOrThrow()
-        assertTrue(afterCall.stateJson.contains("called Liar"))
-
-        // Signal Foxhunt: tag succeeds only when quantized proximity band == "near"
-        val fox = BuiltInGames.bySlug("signal-foxhunt")!!
-        val warmCtx = """{"mode":"mpm_mesh_native","localPlayerToken":"p2","players":[{"token":"p1","name":"Alice"},{"token":"p2","name":"Bob"}],"mesh":{"hops":{"p1":2},"proximity":{"p1":"warm"}}}"""
-        val nearCtx = """{"mode":"mpm_mesh_native","localPlayerToken":"p2","players":[{"token":"p1","name":"Alice"},{"token":"p2","name":"Bob"}],"mesh":{"hops":{"p1":0},"proximity":{"p1":"near"}}}"""
-        val fInit = engine.init(fox.scriptSource, warmCtx, seed).getOrThrow()
-        val foxToken = if (fInit.contains("\"foxToken\":\"p1\"")) "p1" else "p2"
-        val seekerToken = if (foxToken == "p1") "p2" else "p1"
-        val warmCtx2 = """{"mode":"mpm_mesh_native","localPlayerToken":"$seekerToken","players":[{"token":"p1","name":"Alice"},{"token":"p2","name":"Bob"}],"mesh":{"hops":{"$foxToken":2},"proximity":{"$foxToken":"warm"}}}"""
-        val nearCtx2 = """{"mode":"mpm_mesh_native","localPlayerToken":"$seekerToken","players":[{"token":"p1","name":"Alice"},{"token":"p2","name":"Bob"}],"mesh":{"hops":{"$foxToken":0},"proximity":{"$foxToken":"near"}}}"""
-        val missed = engine.reduce(fox.scriptSource, fInit, """{"type":"tag_fox","actor":"$seekerToken"}""", warmCtx2, seed).getOrThrow().stateJson
-        assertTrue(missed.contains("\"capturedBy\":null"))
-        val captured = engine.reduce(fox.scriptSource, missed, """{"type":"tag_fox","actor":"$seekerToken"}""", nearCtx2, seed).getOrThrow().stateJson
-        assertFalse(captured.contains("\"capturedBy\":null"))
-
-        // 2048 Paper: non-MPM solo slides and updates moves
-        val g2048 = BuiltInGames.bySlug("2048-paper")!!
-        val sInit = engine.init(g2048.scriptSource, """{"mode":"solo","localPlayerToken":"p1"}""", seed).getOrThrow()
-        val afterSlide = engine.reduce(g2048.scriptSource, sInit, """{"type":"slide","dir":"left"}""", """{"mode":"solo","localPlayerToken":"p1"}""", seed).getOrThrow().stateJson
-        val s2048Screen = engine.render(g2048.scriptSource, afterSlide, """{"mode":"solo","localPlayerToken":"p1"}""", seed).getOrThrow()
-        assertEquals("SOLO", s2048Screen.turnBadge)
+    fun `third-party scripts can render dice tray, proximity radar, and solo non-MPM primitives`() {
+        val proximityScript = """
+            function init(ctx) { return { captured: false }; }
+            function reduce(s, e, ctx) {
+              const band = (ctx.mesh && ctx.mesh.proximity) ? ctx.mesh.proximity.p1 : "unknown";
+              if (e.type === "tag" && band === "near") return { state: { captured: true }, effects: [] };
+              return { state: s, effects: [] };
+            }
+            function render(s, ctx) {
+              const band = (ctx.mesh && ctx.mesh.proximity) ? ctx.mesh.proximity.p1 : "unknown";
+              return {
+                header: { title: "Radar Test", turnBadge: s.captured ? "DONE" : band.toUpperCase() },
+                blocks: [
+                  { type: "proximity_radar", title: "Beacon", subtitle: "Quantized only", targets: [{ label: "P1", band: band, hops: 1, angleDeg: 45, isPrimary: true }] },
+                  { type: "dice_tray", label: "Cup", verifiedCommitReveal: true, dice: [1, 4, 6] }
+                ]
+              };
+            }
+        """.trimIndent()
+        val warmCtx = """{"mode":"mpm_mesh_native","localPlayerToken":"p2","mesh":{"hops":{"p1":2},"proximity":{"p1":"warm"}}}"""
+        val nearCtx = """{"mode":"mpm_mesh_native","localPlayerToken":"p2","mesh":{"hops":{"p1":0},"proximity":{"p1":"near"}}}"""
+        val init = engine.init(proximityScript, warmCtx, seed).getOrThrow()
+        val missed = engine.reduce(proximityScript, init, """{"type":"tag"}""", warmCtx, seed).getOrThrow().stateJson
+        assertTrue(missed.contains("\"captured\":false"))
+        val captured = engine.reduce(proximityScript, missed, """{"type":"tag"}""", nearCtx, seed).getOrThrow().stateJson
+        assertTrue(captured.contains("\"captured\":true"))
+        val screen = engine.render(proximityScript, captured, nearCtx, seed).getOrThrow()
+        assertEquals(2, screen.blocks.size)
+        assertTrue(screen.blocks[0] is GameUiBlock.ProximityRadar)
+        assertTrue(screen.blocks[1] is GameUiBlock.DiceTray)
     }
 }

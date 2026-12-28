@@ -209,14 +209,38 @@ class MeshGamesRuntimeTest {
             onBroadcast = { sentBroadcasts += it; true }
         )
 
+        // Install a synthetic non-MPM solo Nostr script to confirm beacons refuse non-MPM games
+        val (priv, pub) = NostrCrypto.generateKeyPair()
+        val soloSource = """
+            function init(ctx) { return { n: 0 }; }
+            function reduce(s, e, ctx) { return { state: s, effects: [] }; }
+            function render(s, ctx) { return { header: { title: "Solo" }, blocks: [] }; }
+        """.trimIndent()
+        val soloEvent = NostrEvent(
+            pubkey = pub,
+            createdAt = 1_766_918_400,
+            kind = NostrKind.APP_GAME_SCRIPT,
+            tags = listOf(
+                listOf("d", "solo-puzzle"),
+                listOf("name", "Solo Puzzle"),
+                listOf("mpm", "false"),
+                listOf("modes", "solo"),
+                listOf("runtime", GameManifest.RUNTIME_ID),
+                listOf("sha256", GameHashUtil.sha256Hex(soloSource))
+            ),
+            content = soloSource
+        ).sign(priv)
+        val soloPkg = GameNostrParser.parseAndVerifyGameEvent(soloEvent).getOrThrow()
+        runtime.installGame(soloPkg, userAcknowledgedRisks = true).getOrThrow()
+
         // Non-MPM game alone cannot activate the BLE beacon
-        runtime.startOpenToPlayBeacon(setOf("2048-paper"), durationMinutes = 30, onlyWhileInGames = false)
+        runtime.startOpenToPlayBeacon(setOf("solo-puzzle"), durationMinutes = 30, onlyWhileInGames = false)
         assertFalse(runtime.beaconState.value.isActive)
 
         // MPM game activates beacon and starts a local match
         runtime.startOpenToPlayBeacon(setOf("chess"), durationMinutes = 30, onlyWhileInGames = false)
         assertTrue(runtime.beaconState.value.isActive)
-        val local = runtime.startLocalMatch("2048-paper", GameMode.SOLO).getOrThrow()
+        val local = runtime.startLocalMatch("chess", GameMode.SOLO).getOrThrow()
         assertNotNull(local)
         assertEquals(1, runtime.activeMatches.value.size)
 

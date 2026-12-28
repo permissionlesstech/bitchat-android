@@ -347,26 +347,22 @@ one-tap mute toggle in the match top bar (zero arbitrary audio assets or externa
 
 ---
 
-## 7. Default Built-in Starter Catalog
+## 7. Default Built-in Game
 
-All five built-in games ship as real `bitchat-js-v1` scripts executed by the exact same sandbox as
-third-party Nostr scripts:
+BitChat ships with **Chess** bundled as the default built-in `bitchat-js-v1` script, executed by
+the exact same sandbox as community Nostr scripts:
 
 1. **Chess (`chess`)** — `MPM · 1v1`, `Pass & Play`, `Solo vs Bot` | `deterministic`
-   - Complete 8x8 board, legal move generation for all pieces (pawns with double-step/captures/queen
-     promotion, knights, bishops, rooks, queens, king, castling), check/checkmate/stalemate
-     detection, algebraic move log, and deterministic local bot.
-2. **Liar's Dice (`liars-dice`)** — `MPM · 2–6 Room`, `Pass & Play` | `commit_reveal`
-   - Secret 5-dice cups seeded via Commit-Reveal RNG, ascending bids (`qty x face`, wild 1s),
-     `Call Liar!` full reveal showdown, die loss, last player standing wins.
-3. **Mesh Hot Potato (`mesh-hot-potato`)** — `MPM · Mesh-Native` (`mesh_room`, `mesh_hops`, `commit_reveal`)
-   - Hidden commit-reveal fuse ticks down as players pass the live potato across connected BLE
-     players (displaying hop badges); whoever holds it when the fuse hits zero is eliminated.
-4. **Signal Foxhunt (`signal-foxhunt`)** — `MPM · Mesh-Native` (`mesh_room`, `mesh_proximity`, `mesh_hops`)
-   - One player is the hidden Fox emitting scoped `PROXIMITY_PING`s; Seekers use the Soft Paper
-     `proximity_radar` (`NEAR / WARM / FAR` + hop count) to track and tap **Tag Fox** at `NEAR`.
-5. **2048 Paper (`2048-paper`)** — `Solo` (**Non-MPM**) | `deterministic`
-   - Classic 4x4 sliding-tile puzzle demonstrating offline non-MPM solo play with crisp tonal cards.
+   - Complete 8x8 board with dual-layer vector Staunton pieces, legal move generation for all pieces
+     (pawns with double-step/captures/queen promotion, knights, bishops, rooks, queens, king, and
+     kingside/queenside castling via King-to-square, King-to-Rook, or quick action), check /
+     checkmate / stalemate detection, algebraic move log, procedural wood sound effects, and a
+     deterministic local bot.
+
+Additional games — including multi-player BLE rooms (`mpm_room`, e.g., Liar's Dice), mesh-native
+proximity/multi-hop games (`mpm_mesh_native`, e.g., Hot Potato or Signal Foxhunt), and single-player
+non-MPM puzzles (`solo`) — are installable as signed Nostr `kind 31995` scripts or beamed offline
+over BLE.
 
 ---
 
