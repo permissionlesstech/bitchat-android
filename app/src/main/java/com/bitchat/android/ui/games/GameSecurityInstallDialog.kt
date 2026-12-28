@@ -1,25 +1,19 @@
 package com.bitchat.android.ui.games
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -29,15 +23,18 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import com.bitchat.android.core.ui.component.paper.MonoLabel
-import com.bitchat.android.core.ui.component.paper.PaperButton
+import com.bitchat.android.core.ui.component.paper.PaperAlertDialog
 import com.bitchat.android.core.ui.component.paper.PaperButtonStyle
-import com.bitchat.android.core.ui.component.paper.PaperDivider
+import com.bitchat.android.core.ui.component.paper.PaperCallout
+import com.bitchat.android.core.ui.component.paper.PaperDialogAction
 import com.bitchat.android.core.ui.component.paper.PaperIcons
+import com.bitchat.android.core.ui.component.paper.PaperReveal
+import com.bitchat.android.core.ui.component.paper.PaperShapes
+import com.bitchat.android.core.ui.component.paper.PaperToggleRow
 import com.bitchat.android.games.GamePackage
 import com.bitchat.android.games.ScriptTrustAssessment
 import com.bitchat.android.games.ScriptTrustTier
@@ -47,14 +44,8 @@ import com.bitchat.android.ui.theme.BitchatFontFamily
 import com.bitchat.android.ui.theme.LocalPaperPalette
 
 /**
- * Mandatory pre-install security gate for third-party Nostr scripts (both relay-discovered and
- * BLE-beamed offline).
- *
- * - [ScriptTrustTier.UNKNOWN]: displays a high-friction warning about unverified Nostr scripts,
- *   author npub, exact pinned SHA-256 hash, declared capabilities, inspectable source code, and
- *   an explicit risk-acknowledgment checkbox before Install is enabled.
- * - [ScriptTrustTier.REPUTABLE]: shows the verified trust reasons, permissions, and pinned hash.
- * - [ScriptTrustTier.BLOCKED_OR_REVOKED]: refuses installation cleanly.
+ * Mandatory pre-install security gate for third-party Nostr scripts (relay-discovered or
+ * BLE-beamed offline), built on [PaperAlertDialog].
  */
 @Composable
 fun GameSecurityInstallDialog(
@@ -73,159 +64,132 @@ fun GameSecurityInstallDialog(
         }.getOrElse { pkg.manifest.authorPubkeyHex }
     }
 
-    Dialog(
+    val title = when {
+        trust.isBlocked -> "Blocked script"
+        isUpdate -> "Update ${pkg.manifest.name}"
+        else -> "Install ${pkg.manifest.name}"
+    }
+
+    val confirmAction = if (trust.isBlocked) {
+        PaperDialogAction(
+            text = "Close",
+            style = PaperButtonStyle.Primary,
+            onClick = onDismiss
+        )
+    } else {
+        PaperDialogAction(
+            text = if (isUpdate) "Update" else "Install",
+            style = if (trust.requiresHighFrictionWarning) PaperButtonStyle.Destructive else PaperButtonStyle.Primary,
+            enabled = !trust.requiresHighFrictionWarning || acknowledgedRisks,
+            onClick = { onConfirmInstall(acknowledgedRisks) }
+        )
+    }
+
+    val dismissAction = if (trust.isBlocked) null else {
+        PaperDialogAction(
+            text = "Cancel",
+            style = PaperButtonStyle.Text,
+            onClick = onDismiss
+        )
+    }
+
+    PaperAlertDialog(
         onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false)
-    ) {
-        Surface(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 20.dp),
-            shape = RoundedCornerShape(18.dp),
-            color = palette.card
-        ) {
+        title = title,
+        confirm = confirmAction,
+        dismiss = dismissAction,
+        content = {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(max = 620.dp)
-                    .verticalScroll(rememberScrollState())
-                    .padding(20.dp),
+                    .heightIn(max = 420.dp)
+                    .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    val (icon, tint, heading) = when (trust.tier) {
-                        ScriptTrustTier.BUILT_IN -> Triple(PaperIcons.BadgeCheck, palette.accentGreen, "Built-in Game")
-                        ScriptTrustTier.REPUTABLE -> Triple(PaperIcons.ShieldCheck, palette.accentGreen, if (isUpdate) "Reputable Update" else "Reputable Nostr Script")
-                        ScriptTrustTier.UNKNOWN -> Triple(PaperIcons.TriangleAlert, palette.accentOrange, if (isUpdate) "Unverified Script Update" else "Unverified Nostr Script")
-                        ScriptTrustTier.BLOCKED_OR_REVOKED -> Triple(PaperIcons.Ban, palette.accentRed, "Blocked Script")
-                    }
-                    Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(22.dp))
-                    Column {
-                        Text(
-                            text = heading,
-                            style = MaterialTheme.typography.titleMedium,
-                            color = palette.ink
-                        )
-                        MonoLabel(
-                            text = "${pkg.manifest.name} · v${pkg.manifest.version} · ${pkg.manifest.primaryBadge}",
-                            color = tint
+                when {
+                    trust.requiresHighFrictionWarning -> {
+                        PaperCallout(
+                            title = "Unverified author",
+                            body = "This script is not from a reputable author. It has no access to your keys, messages, or internet, but could still mislead or freeze a match.",
+                            icon = PaperIcons.TriangleAlert,
+                            iconTint = palette.accentOrange
                         )
                     }
-                }
-
-                // Mandatory high-friction risk notice for non-reputable / unknown scripts
-                if (trust.requiresHighFrictionWarning) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(palette.accentOrange.copy(alpha = 0.14f))
-                            .border(1.dp, palette.accentOrange.copy(alpha = 0.4f), RoundedCornerShape(12.dp))
-                            .padding(12.dp)
-                    ) {
-                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text(
-                                text = "Security reminder: author is not reputable",
-                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-                                color = palette.accentOrange
+                    trust.isBlocked -> {
+                        PaperCallout(
+                            body = trust.reasons.joinToString(". ") { it.summary },
+                            icon = PaperIcons.Ban,
+                            iconTint = palette.accentRed
+                        )
+                    }
+                    else -> {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(
+                                imageVector = PaperIcons.ShieldCheck,
+                                contentDescription = null,
+                                tint = palette.accentGreen,
+                                modifier = Modifier.size(18.dp)
                             )
                             Text(
-                                text = "This Nostr script comes from an unknown author. Although BitChat isolates scripts from your messages, keys, files, and internet, untrusted scripts can still contain logic bugs, freeze a match, or display misleading UI text. Only install scripts from authors you trust or have reviewed.",
+                                text = trust.reasons.firstOrNull()?.summary ?: "Reputable author",
                                 style = MaterialTheme.typography.bodySmall,
-                                color = palette.ink
+                                color = palette.accentGreen
                             )
                         }
                     }
-                } else if (trust.isBlocked) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(palette.accentRed.copy(alpha = 0.14f))
-                            .padding(12.dp)
-                    ) {
-                        Text(
-                            text = trust.reasons.joinToString(". ") { it.summary },
-                            style = MaterialTheme.typography.bodySmall,
-                            color = palette.accentRed
-                        )
-                    }
-                } else {
-                    Text(
-                        text = trust.reasons.joinToString(" · ") { it.summary },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = palette.accentGreen
-                    )
                 }
 
-                PaperDivider()
-
-                // Cryptographic identity & content-hash pin details
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    MonoLabel(text = "AUTHOR NPUB", color = palette.inkFaint)
-                    Text(
-                        text = authorNpub,
-                        style = MaterialTheme.typography.bodySmall.copy(fontFamily = BitchatFontFamily),
-                        color = palette.inkMuted
+                // Compact pinned metadata well
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(PaperShapes.Well)
+                        .background(palette.sunken)
+                        .padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    MetadataLine(
+                        label = "Type",
+                        value = "${if (pkg.manifest.isMpm) "MPM · Bluetooth" else "Offline"} · v${pkg.manifest.version}"
                     )
-                    Spacer(Modifier.height(4.dp))
-                    MonoLabel(text = "PINNED SHA-256 (NO SILENT AUTO-UPDATES)", color = palette.inkFaint)
-                    Text(
-                        text = pkg.manifest.sha256Hex,
-                        style = MaterialTheme.typography.bodySmall.copy(fontFamily = BitchatFontFamily),
-                        color = palette.inkMuted
+                    MetadataLine(
+                        label = "Author",
+                        value = abbreviateKey(authorNpub),
+                        monospace = true
                     )
-                }
-
-                // Declared sandbox permissions
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    MonoLabel(text = "DECLARED SANDBOX PERMISSIONS", color = palette.inkFaint)
-                    if (pkg.manifest.capabilities.isEmpty()) {
-                        Text(
-                            text = "Offline single-device only (zero Bluetooth mesh permissions).",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = palette.inkMuted
-                        )
-                    } else {
-                        pkg.manifest.capabilities.forEach { cap ->
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(8.dp))
-                                    .background(palette.sunken)
-                                    .padding(10.dp)
-                            ) {
-                                Text(
-                                    text = cap.label,
-                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                                    color = palette.ink
-                                )
-                                Text(
-                                    text = cap.riskNote,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = palette.inkMuted
-                                )
-                            }
+                    MetadataLine(
+                        label = "SHA-256",
+                        value = pkg.manifest.sha256Hex.take(16),
+                        monospace = true
+                    )
+                    MetadataLine(
+                        label = "Permissions",
+                        value = if (pkg.manifest.capabilities.isEmpty()) {
+                            "Offline only"
+                        } else {
+                            pkg.manifest.capabilities.joinToString(", ") { it.label }
                         }
-                    }
+                    )
                 }
 
-                // Auditable plaintext JS source preview toggle
                 Text(
-                    text = if (showSource) "Hide script source" else "Inspect plaintext JS source (${pkg.scriptSource.length} chars)",
-                    style = MaterialTheme.typography.labelMedium,
+                    text = if (showSource) "Hide source" else "Inspect source (${pkg.scriptSource.length} chars)",
+                    style = MaterialTheme.typography.labelLarge,
                     color = palette.link,
-                    modifier = Modifier.clickable { showSource = !showSource }
+                    modifier = Modifier
+                        .clickable(role = Role.Button) { showSource = !showSource }
+                        .padding(vertical = 4.dp)
                 )
-                if (showSource) {
+
+                PaperReveal(showSource) {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .heightIn(max = 180.dp)
-                            .clip(RoundedCornerShape(8.dp))
+                            .heightIn(max = 160.dp)
+                            .clip(PaperShapes.Well)
                             .background(palette.sunken)
                             .verticalScroll(rememberScrollState())
                             .padding(10.dp)
@@ -239,45 +203,46 @@ fun GameSecurityInstallDialog(
                 }
 
                 if (trust.requiresHighFrictionWarning) {
-                    Row(
+                    Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clickable { acknowledgedRisks = !acknowledgedRisks },
-                        verticalAlignment = Alignment.CenterVertically
+                            .clip(PaperShapes.Well)
+                            .background(palette.sunken)
                     ) {
-                        Checkbox(
+                        PaperToggleRow(
+                            title = "I accept the risks",
                             checked = acknowledgedRisks,
                             onCheckedChange = { acknowledgedRisks = it }
-                        )
-                        Text(
-                            text = "I understand this Nostr script is from an unverified author and accept the risks.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = palette.ink
-                        )
-                    }
-                }
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End)
-                ) {
-                    PaperButton(
-                        text = "Cancel",
-                        style = PaperButtonStyle.Tonal,
-                        compact = true,
-                        onClick = onDismiss
-                    )
-                    if (!trust.isBlocked) {
-                        PaperButton(
-                            text = if (isUpdate) "Approve Update" else "Install",
-                            style = if (trust.requiresHighFrictionWarning) PaperButtonStyle.Destructive else PaperButtonStyle.Primary,
-                            enabled = !trust.requiresHighFrictionWarning || acknowledgedRisks,
-                            compact = true,
-                            onClick = { onConfirmInstall(acknowledgedRisks) }
                         )
                     }
                 }
             }
         }
+    )
+}
+
+@Composable
+private fun MetadataLine(
+    label: String,
+    value: String,
+    monospace: Boolean = false
+) {
+    val palette = LocalPaperPalette.current
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        MonoLabel(text = label, color = palette.inkFaint)
+        Text(
+            text = value,
+            style = if (monospace) {
+                MaterialTheme.typography.bodySmall.copy(fontFamily = BitchatFontFamily)
+            } else {
+                MaterialTheme.typography.bodySmall
+            },
+            color = palette.ink,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis
+        )
     }
 }
+
+private fun abbreviateKey(value: String): String =
+    if (value.length > 24) "${value.take(12)}…${value.takeLast(8)}" else value

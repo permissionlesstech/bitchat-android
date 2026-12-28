@@ -21,8 +21,8 @@ import javax.inject.Inject
 /** Filter options in the Games Hub Installed tab to clearly distinguish MPM vs Non-MPM games. */
 enum class GameLibraryFilter(val label: String) {
     ALL("All"),
-    MPM_ONLY("MPM · Mesh"),
-    SOLO_ONLY("Non-MPM")
+    MPM_ONLY("MPM"),
+    SOLO_ONLY("Offline")
 }
 
 enum class GamesHubTab(val label: String) {

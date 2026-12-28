@@ -333,8 +333,7 @@ private fun PersonInfoPage(
                     Column {
                         PaperDivider(startInset = PaperRowIconInset)
                         PaperRow(
-                            title = "Challenge to game",
-                            subtitle = "Play Chess or mesh games over Bluetooth (MPM)",
+                            title = "Play a game",
                             leading = { PaperRowIcon(icon = PaperIcons.Gamepad) },
                             trailing = { RowChevron() },
                             onClick = {

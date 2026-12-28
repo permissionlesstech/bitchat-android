@@ -43,7 +43,10 @@ import androidx.compose.ui.unit.sp
 import com.bitchat.android.core.ui.component.paper.MonoLabel
 import com.bitchat.android.core.ui.component.paper.PaperButton
 import com.bitchat.android.core.ui.component.paper.PaperButtonStyle
+import com.bitchat.android.core.ui.component.paper.PaperCallout
 import com.bitchat.android.core.ui.component.paper.PaperCard
+import com.bitchat.android.core.ui.component.paper.PaperIcons
+import com.bitchat.android.core.ui.component.paper.PaperShapes
 import com.bitchat.android.core.ui.component.paper.PaperSpacing
 import com.bitchat.android.games.GameUiBlock
 import com.bitchat.android.games.GameUiScreen
@@ -60,41 +63,42 @@ import kotlin.math.sin
 
 /**
  * Native Soft Paper Compose renderer for declarative `bitchat-js-v1` UI primitives.
- * Inherits Paper/Matrix Light & Dark palettes, Geist Mono labels, and WCAG contrast automatically.
+ * Inherits Paper/Matrix Light & Dark palettes, Geist Mono labels, and Soft Paper surfaces.
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SoftPaperGameRenderer(
     screen: GameUiScreen,
     onAction: (String) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    excludedActionIds: Set<String> = emptySet(),
+    showBanners: Boolean = true
 ) {
     val palette = LocalPaperPalette.current
+    val visibleActions = remember(screen.actions, excludedActionIds) {
+        screen.actions.filterNot { it.id in excludedActionIds }
+    }
 
     Column(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        // Banners (check alerts, round reveals, win/loss notices)
-        screen.banners.forEach { banner ->
-            val toneColor = toneAccentColor(banner.tone, palette)
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(toneColor.copy(alpha = 0.14f))
-                    .border(1.dp, toneColor.copy(alpha = 0.35f), RoundedCornerShape(12.dp))
-                    .padding(horizontal = 14.dp, vertical = 10.dp)
-            ) {
-                Text(
-                    text = banner.text,
-                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
-                    color = palette.ink
+        if (showBanners) {
+            screen.banners.forEach { banner ->
+                val toneColor = toneAccentColor(banner.tone, palette)
+                val icon = when (banner.tone) {
+                    UiTone.DANGER -> PaperIcons.CircleAlert
+                    UiTone.WARNING -> PaperIcons.TriangleAlert
+                    UiTone.SUCCESS -> PaperIcons.CircleCheck
+                    else -> PaperIcons.Info
+                }
+                PaperCallout(
+                    body = banner.text,
+                    icon = icon,
+                    iconTint = toneColor
                 )
             }
         }
 
-        // Typed declarative UI blocks
         screen.blocks.forEach { block ->
             when (block) {
                 is GameUiBlock.GridBoard -> GridBoardView(block, onAction)
@@ -108,9 +112,8 @@ fun SoftPaperGameRenderer(
             }
         }
 
-        // Bottom action bar from script
-        if (screen.actions.isNotEmpty()) {
-            ActionButtonsWrap(screen.actions, onAction)
+        if (visibleActions.isNotEmpty()) {
+            ActionButtonsWrap(visibleActions, onAction)
         }
     }
 }
@@ -122,12 +125,15 @@ private fun GridBoardView(block: GameUiBlock.GridBoard, onAction: (String) -> Un
     val isLightTheme = palette.paper.luminance() > 0.5f
     val lightBoardSquare = if (isLightTheme) Color(0xFFF0EAE0) else Color(0xFF7A7369)
     val darkBoardSquare = if (isLightTheme) Color(0xFFC4B9A8) else Color(0xFF47423C)
+    // Inner corner = PaperShapes.Card (22dp) minus inner card padding (8dp) = 14dp.
+    val boardInnerShape = RoundedCornerShape(14.dp)
 
     PaperCard(modifier = Modifier.fillMaxWidth()) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(8.dp),
+                .padding(8.dp)
+                .then(if (block.checkered) Modifier.clip(boardInnerShape) else Modifier),
             verticalArrangement = Arrangement.spacedBy(if (block.checkered) 0.dp else 6.dp)
         ) {
             for (r in 0 until block.rows) {
@@ -141,9 +147,9 @@ private fun GridBoardView(block: GameUiBlock.GridBoard, onAction: (String) -> Un
                         val baseBoardBg = if (isDarkSquare) darkBoardSquare else lightBoardSquare
                         val bgColor = when {
                             cell.tone == UiTone.DANGER -> palette.accentRed.copy(alpha = 0.55f)
-                            cell.selected -> palette.accentOrange.copy(alpha = 0.45f)
+                            cell.selected -> palette.accentOrange.copy(alpha = 0.48f)
                             cell.highlighted && block.checkered && cell.tone != UiTone.ACCENT ->
-                                palette.accentGreen.copy(alpha = 0.30f)
+                                palette.accentGreen.copy(alpha = 0.28f)
                             block.checkered -> baseBoardBg
                             cell.text.isEmpty() -> palette.sunken
                             cell.tone == UiTone.SUCCESS -> palette.accentGreen.copy(alpha = 0.26f)
@@ -151,7 +157,7 @@ private fun GridBoardView(block: GameUiBlock.GridBoard, onAction: (String) -> Un
                             cell.tone == UiTone.WARNING -> palette.accentOrange.copy(alpha = 0.24f)
                             else -> palette.card
                         }
-                        val shape = if (block.checkered) RoundedCornerShape(0.dp) else RoundedCornerShape(10.dp)
+                        val shape = if (block.checkered) RoundedCornerShape(0.dp) else PaperShapes.Well
                         val isChessPiece = cell.piece != null && isKnownChessPiece(cell.piece)
                         val isLegalMoveDot = block.checkered && cell.tone == UiTone.ACCENT && cell.piece == null && cell.text == "•"
                         val isLegalCapture = block.checkered && cell.tone == UiTone.ACCENT && cell.piece != null
@@ -166,7 +172,7 @@ private fun GridBoardView(block: GameUiBlock.GridBoard, onAction: (String) -> Un
                                 .clip(shape)
                                 .background(bgColor)
                                 .then(
-                                    if (!block.checkered || cell.selected) {
+                                    if (!block.checkered) {
                                         Modifier.border(
                                             width = if (cell.selected) 2.dp else 1.dp,
                                             color = if (cell.selected) palette.action else palette.hairline,
@@ -189,7 +195,7 @@ private fun GridBoardView(block: GameUiBlock.GridBoard, onAction: (String) -> Un
                                 isLegalMoveDot -> {
                                     Box(
                                         modifier = Modifier
-                                            .size(12.dp)
+                                            .size(11.dp)
                                             .clip(CircleShape)
                                             .background(palette.accentGreen.copy(alpha = 0.85f))
                                     )
@@ -289,9 +295,9 @@ private fun DiceTrayView(block: GameUiBlock.DiceTray) {
                     Box(
                         modifier = Modifier
                             .size(48.dp)
-                            .clip(RoundedCornerShape(10.dp))
+                            .clip(PaperShapes.Well)
                             .background(if (die.highlighted) palette.accentGreen.copy(alpha = 0.14f) else palette.sunken)
-                            .border(1.5.dp, borderColor, RoundedCornerShape(10.dp)),
+                            .border(1.dp, borderColor, PaperShapes.Well),
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
@@ -328,12 +334,12 @@ private fun CardHandView(block: GameUiBlock.CardHand, onAction: (String) -> Unit
                     Box(
                         modifier = Modifier
                             .size(width = 52.dp, height = 72.dp)
-                            .clip(RoundedCornerShape(8.dp))
+                            .clip(PaperShapes.Well)
                             .background(if (card.selected) palette.action.copy(alpha = 0.15f) else palette.sunken)
                             .border(
                                 if (card.selected) 2.dp else 1.dp,
                                 if (card.selected) palette.action else palette.hairline,
-                                RoundedCornerShape(8.dp)
+                                PaperShapes.Well
                             )
                             .then(mod),
                         contentAlignment = Alignment.Center
@@ -373,11 +379,9 @@ private fun ProximityRadarView(block: GameUiBlock.ProximityRadar) {
                     val center = Offset(size.width / 2f, size.height / 2f)
                     val maxR = size.minDimension / 2f - 8f
                     val ringStroke = Stroke(width = 2f)
-                    // Concentric NEAR / WARM / FAR rings
                     drawCircle(color = palette.hairline, radius = maxR, center = center, style = ringStroke)
                     drawCircle(color = palette.hairline, radius = maxR * 0.66f, center = center, style = ringStroke)
                     drawCircle(color = palette.accentGreen.copy(alpha = 0.55f), radius = maxR * 0.33f, center = center, style = ringStroke)
-                    // Self dot in center
                     drawCircle(color = palette.ink, radius = 6f, center = center)
 
                     block.targets.forEach { target ->
@@ -427,7 +431,7 @@ private fun StatRowView(block: GameUiBlock.StatRow) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 10.dp),
+                .padding(horizontal = PaperSpacing.Card, vertical = 12.dp),
             horizontalArrangement = Arrangement.SpaceEvenly
         ) {
             block.items.forEach { item ->
