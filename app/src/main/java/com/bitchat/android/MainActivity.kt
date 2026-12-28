@@ -93,6 +93,7 @@ import com.bitchat.android.ui.MeshPeerListSheet
 import com.bitchat.android.service.notifications.NotificationFocusState
 import com.bitchat.android.service.notifications.NotificationManager
 import com.bitchat.android.ui.OrientationAwareActivity
+import com.bitchat.android.ui.PendingDeepLinkVerification
 import com.bitchat.android.ui.PrivateChatSheet
 import com.bitchat.android.ui.SecurityVerificationSheet
 import com.bitchat.android.ui.VerificationSheet
@@ -600,9 +601,7 @@ class MainActivity : OrientationAwareActivity() {
                                 // Not when the page is only rebuilt, or a code opened from another
                                 // app has just replaced it: how that scan goes is still to be said.
                                 onDispose {
-                                    if (navigator.backStack.none { it is VerificationRoute }) {
-                                        chatViewModel.clearQrScan()
-                                    }
+                                    onVerificationRouteDisposed(navigator)
                                 }
                             }
                             VerificationSheet(
@@ -643,26 +642,40 @@ class MainActivity : OrientationAwareActivity() {
                         }
                     }
 
-                    if (navigator.root == ChatRoute) {
-                        SessionDialogs(
-                            showPasswordPrompt = chatViewModel.showPasswordPrompt,
-                            passwordPromptChannel = chatViewModel.passwordPromptChannel,
-                            onSubmitChannelPassword = { ch, pw -> chatViewModel.joinChannel(ch, pw) },
-                            onDismissPasswordPrompt = chatViewModel::hidePasswordPrompt,
-                            legacyPrivateMediaConsent = chatViewModel.legacyPrivateMediaConsent,
-                            onApproveLegacyPrivateMedia = chatViewModel::approveLegacyPrivateMedia,
-                            onCancelLegacyPrivateMedia = chatViewModel::cancelLegacyPrivateMedia,
-                            showPanicConfirmation = showPanicConfirmation,
-                            onConfirmPanic = {
-                                showPanicConfirmation = false
-                                // Also started from the settings; nothing of the old identity
-                                // may stay on screen.
-                                navigator.popTo(ChatRoute)
-                                composerResetGeneration++
-                                chatViewModel.panicClearAllData()
-                            },
-                            onDismissPanicConfirmation = { showPanicConfirmation = false }
-                        )
+                    val pendingDeepLink by chatViewModel.pendingDeepLinkVerification.collectAsState()
+                    VerificationDeepLinkGate(
+                        navigator = navigator,
+                        pendingDeepLink = pendingDeepLink,
+                        onClearVerification = { onVerificationRouteDisposed(navigator) }
+                    ) { activeDeepLink ->
+                        if (navigator.root == ChatRoute) {
+                            SessionDialogs(
+                                showPasswordPrompt = chatViewModel.showPasswordPrompt,
+                                passwordPromptChannel = chatViewModel.passwordPromptChannel,
+                                onSubmitChannelPassword = { ch, pw -> chatViewModel.joinChannel(ch, pw) },
+                                onDismissPasswordPrompt = chatViewModel::hidePasswordPrompt,
+                                legacyPrivateMediaConsent = chatViewModel.legacyPrivateMediaConsent,
+                                onApproveLegacyPrivateMedia = chatViewModel::approveLegacyPrivateMedia,
+                                onCancelLegacyPrivateMedia = chatViewModel::cancelLegacyPrivateMedia,
+                                pendingDeepLinkVerification = activeDeepLink,
+                                onConfirmDeepLinkVerification = {
+                                    confirmDeepLinkVerificationIfActive(navigator, it)
+                                },
+                                onDismissDeepLinkVerification = {
+                                    chatViewModel.dismissDeepLinkVerification(it)
+                                },
+                                showPanicConfirmation = showPanicConfirmation,
+                                onConfirmPanic = {
+                                    showPanicConfirmation = false
+                                    // Also started from the settings; nothing of the old identity
+                                    // may stay on screen.
+                                    navigator.popTo(ChatRoute)
+                                    composerResetGeneration++
+                                    chatViewModel.panicClearAllData()
+                                },
+                                onDismissPanicConfirmation = { showPanicConfirmation = false }
+                            )
+                        }
                     }
                 }
             }
@@ -904,13 +917,44 @@ class MainActivity : OrientationAwareActivity() {
         // cannot bleed into an external verification deep link.
         if (!navigator.popTo(ChatRoute)) return
         navigator.goTo(VerificationRoute(peerID = null))
-        chatViewModel.scanQR(uri.toString())
+        chatViewModel.requestDeepLinkVerification(uri.toString())
+    }
+
+    private fun onVerificationRouteDisposed(navigator: AppNavigator) {
+        if (navigator.backStack.none { it is VerificationRoute }) {
+            chatViewModel.clearQrScan()
+            chatViewModel.dismissDeepLinkVerification()
+        }
+    }
+
+    private fun confirmDeepLinkVerificationIfActive(navigator: AppNavigator, requestId: String) {
+        if (navigator.backStack.any { it is VerificationRoute }) {
+            chatViewModel.confirmDeepLinkVerification(requestId)
+        } else {
+            chatViewModel.dismissDeepLinkVerification(requestId)
+        }
     }
 
     companion object {
         private const val TAG = "MainActivity"
         private const val KEY_NAV_BACK_STACK = "nav_back_stack"
     }
+}
+
+@Composable
+internal fun VerificationDeepLinkGate(
+    navigator: AppNavigator,
+    pendingDeepLink: PendingDeepLinkVerification?,
+    onClearVerification: () -> Unit,
+    content: @Composable (PendingDeepLinkVerification?) -> Unit
+) {
+    val hasVerificationRoute = navigator.backStack.any { it is VerificationRoute }
+    LaunchedEffect(hasVerificationRoute, pendingDeepLink?.requestId) {
+        if (!hasVerificationRoute && pendingDeepLink != null) {
+            onClearVerification()
+        }
+    }
+    content(pendingDeepLink.takeIf { hasVerificationRoute })
 }
 
 private fun WalkieTarget.toRoute(): WalkieTalkieRoute = when (this) {

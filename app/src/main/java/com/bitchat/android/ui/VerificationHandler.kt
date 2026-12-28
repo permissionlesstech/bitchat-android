@@ -5,10 +5,12 @@ import kotlinx.coroutines.Job
 import com.bitchat.android.services.AppStateStore
 import com.bitchat.android.services.ContactDirectory
 import android.content.Context
+import android.os.SystemClock
 import com.bitchat.android.R
 import com.bitchat.android.favorites.FavoritesPersistenceService
 import com.bitchat.android.identity.SecureIdentityStateManager
 import com.bitchat.android.mesh.MeshService
+import com.bitchat.android.mesh.PeerInfo
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.noise.NoiseSession
 import com.bitchat.android.nostr.GeohashAliasRegistry
@@ -20,8 +22,10 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.launch
 import java.security.MessageDigest
+import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import com.bitchat.android.service.notifications.NotificationManager
 
@@ -42,6 +46,20 @@ sealed interface QrScan {
 /** Enough for a handshake and the answer over a slow link. */
 private const val QR_ANSWER_TIMEOUT_MS = 20_000L
 
+/** How long a conflicting challenge for the same peer stays blocked before replacement is allowed. */
+private const val QR_CONFLICT_PROTECTION_MS = 300_000L
+
+/**
+ * Confirmation prompt shown before an external `bitchat://verify` deep link starts QR verification.
+ */
+data class PendingDeepLinkVerification(
+    val requestId: String,
+    val liveNickname: String,
+    val fingerprint: String,
+    val isDirectConnection: Boolean,
+    val code: String
+)
+
 /**
  * Handles QR verification logic and state, extracted from ChatViewModel.
  */
@@ -55,7 +73,12 @@ class VerificationHandler(
     private val messageManager: MessageManager,
     private val findNoiseKeyByNostrPubkey: (String) -> ByteArray? = {
         FavoritesPersistenceService.shared.findNoiseKey(it)
-    }
+    },
+    private val isUserBlocked: (String) -> Boolean = { false },
+    private val isPeerBlocked: (String) -> Boolean = { false },
+    private val isNostrPubkeyBlocked: (String) -> Boolean = { false },
+    private val nowSeconds: () -> Long = { System.currentTimeMillis() / 1000L },
+    private val elapsedMs: () -> Long = SystemClock::elapsedRealtime
 ) {
     // Helper to get current mesh service (may change after panic clear)
     private val meshService: MeshService
@@ -63,6 +86,10 @@ class VerificationHandler(
 
     private val _verifiedFingerprints = MutableStateFlow<Set<String>>(emptySet())
     val verifiedFingerprints: StateFlow<Set<String>> = _verifiedFingerprints.asStateFlow()
+
+    private val _pendingDeepLinkVerification = MutableStateFlow<PendingDeepLinkVerification?>(null)
+    val pendingDeepLinkVerification: StateFlow<PendingDeepLinkVerification?> =
+        _pendingDeepLinkVerification.asStateFlow()
 
     private val pendingQRVerifications = ConcurrentHashMap<String, PendingVerification>()
     private val _hasUnsentPendingVerifications = MutableStateFlow(false)
@@ -109,24 +136,14 @@ class VerificationHandler(
 
     /** Reads a scanned [code] and starts verifying the person it belongs to. See [qrScan]. */
     fun scanQR(code: String) {
-        val qr = when (val scanned = VerificationService.readScannedQR(code)) {
-            VerificationService.ScannedQR.Invalid -> return report(QrScan.NotACode)
-            VerificationService.ScannedQR.Expired -> return report(QrScan.Expired)
-            is VerificationService.ScannedQR.Valid -> scanned.qr
+        val eligible = when (val resolved = resolveEligibleQr(code)) {
+            is EligibleQr.Rejected -> {
+                if (resolved.scan != null) report(resolved.scan) else clearStaleQrScan()
+                return
+            }
+            is EligibleQr.Valid -> resolved
         }
-        val myNoiseHex = meshService.getStaticNoisePublicKey()?.hexEncodedString()
-        if (qr.noiseKeyHex.equals(myNoiseHex, ignoreCase = true)) return report(QrScan.OwnCode)
-        val name = qr.nickname.trim().ifEmpty { "anon" }
-        val peerID = connectedPeerWithKey(qr.noiseKeyHex) ?: return report(QrScan.NotConnected(name))
-
-        report(QrScan.Checking(name))
-        checkedPeerID = peerID
-        beginQRVerification(peerID, qr)
-        qrAnswerTimeout = scope.launch {
-            delay(QR_ANSWER_TIMEOUT_MS)
-            // The question stays open: a late answer still counts.
-            _qrScan.compareAndSet(QrScan.Checking(name), QrScan.NoAnswer(name))
-        }
+        startVerificationCheck(eligible.peerID, eligible.peerInfo, eligible.qr, reattachIfActive = true)
     }
 
     /** The scanner was closed, so what it said last is old news. */
@@ -136,27 +153,182 @@ class VerificationHandler(
         _qrScan.value = null
     }
 
+    private fun isWaitingForAnswer(): Boolean {
+        val current = _qrScan.value
+        return current is QrScan.Checking || (current is QrScan.NoAnswer && checkedPeerID != null)
+    }
+
+    private fun clearStaleQrScan() {
+        if (!isWaitingForAnswer()) clearQrScan()
+    }
+
+    private fun reportIfIdle(scan: QrScan?) {
+        if (isWaitingForAnswer()) return
+        if (scan != null) report(scan) else clearQrScan()
+    }
+
+    fun requestDeepLinkVerification(code: String): Boolean {
+        val eligible = when (val resolved = resolveEligibleQr(code)) {
+            is EligibleQr.Rejected -> {
+                dismissDeepLinkVerification()
+                reportIfIdle(resolved.scan)
+                return false
+            }
+            is EligibleQr.Valid -> resolved
+        }
+        val nowElapsedMs = elapsedMs()
+        if (!canStartVerification(eligible.peerID, eligible.qr, nowElapsedMs)) {
+            dismissDeepLinkVerification()
+            if (_qrScan.value == null) {
+                reattachIfActiveMatch(eligible.peerID, eligible.peerInfo, eligible.qr, nowElapsedMs)
+            }
+            return false
+        }
+        clearStaleQrScan()
+        _pendingDeepLinkVerification.value = PendingDeepLinkVerification(
+            requestId = UUID.randomUUID().toString(),
+            liveNickname = livePeerDisplayName(eligible.peerID, eligible.peerInfo),
+            fingerprint = eligible.fingerprint,
+            isDirectConnection = eligible.peerInfo.isDirectConnection,
+            code = code
+        )
+        return true
+    }
+
+    fun confirmDeepLinkVerification(requestId: String): Boolean {
+        val confirmed = _pendingDeepLinkVerification.getAndUpdate { current ->
+            if (current?.requestId == requestId) null else current
+        }?.takeIf { it.requestId == requestId } ?: return false
+        val eligible = when (val resolved = resolveEligibleQr(confirmed.code)) {
+            is EligibleQr.Rejected -> {
+                val feedback = if (resolved.scan is QrScan.NotConnected) {
+                    QrScan.NotConnected(confirmed.liveNickname)
+                } else {
+                    resolved.scan
+                }
+                reportIfIdle(feedback)
+                return false
+            }
+            is EligibleQr.Valid -> resolved
+        }
+        if (eligible.peerInfo.isDirectConnection != confirmed.isDirectConnection) {
+            clearStaleQrScan()
+            return false
+        }
+        return startVerificationCheck(eligible.peerID, eligible.peerInfo, eligible.qr, reattachIfActive = false)
+    }
+
+    fun dismissDeepLinkVerification(requestId: String? = null) {
+        _pendingDeepLinkVerification.getAndUpdate { current ->
+            if (requestId == null || current?.requestId == requestId) null else current
+        }
+    }
+
+    fun clearForPanic() {
+        dismissDeepLinkVerification()
+        clearQrScan()
+        pendingQRVerifications.clear()
+        _hasUnsentPendingVerifications.value = false
+        _verifiedFingerprints.value = emptySet()
+        lastVerifyNonceByPeer.clear()
+        lastInboundVerifyChallengeAt.clear()
+        lastMutualToastAt.clear()
+    }
+
     private fun report(scan: QrScan) {
         qrAnswerTimeout?.cancel()
         checkedPeerID = null
         _qrScan.value = scan
     }
 
-    private fun connectedPeerWithKey(noiseKeyHex: String): String? =
-        state.getConnectedPeersValue().firstOrNull { pid ->
-            meshService.getPeerInfo(pid)?.noisePublicKey?.hexEncodedString().equals(noiseKeyHex, ignoreCase = true)
-        }
+    private sealed interface EligibleQr {
+        data class Valid(
+            val peerID: String,
+            val peerInfo: PeerInfo,
+            val fingerprint: String,
+            val qr: VerificationService.VerificationQR
+        ) : EligibleQr
+        data class Rejected(val scan: QrScan?) : EligibleQr
+    }
 
-    private fun beginQRVerification(peerID: String, qr: VerificationService.VerificationQR) {
-        // Asked again with a new nonce once an answer is overdue: the first question may be lost,
-        // and the other side does not answer the same one twice.
-        val asked = pendingQRVerifications[peerID]
-        if (asked != null && System.currentTimeMillis() - asked.startedAtMs < QR_ANSWER_TIMEOUT_MS) return
+    private fun resolveEligibleQr(code: String): EligibleQr {
+        val qr = when (val scanned = VerificationService.readScannedQR(code, nowSeconds = nowSeconds())) {
+            VerificationService.ScannedQR.Invalid -> return EligibleQr.Rejected(QrScan.NotACode)
+            VerificationService.ScannedQR.Expired -> return EligibleQr.Rejected(QrScan.Expired)
+            is VerificationService.ScannedQR.Valid -> scanned.qr
+        }
+        val myNoiseHex = meshService.getStaticNoisePublicKey()?.hexEncodedString()
+        if (qr.noiseKeyHex.equals(myNoiseHex, ignoreCase = true)) {
+            return EligibleQr.Rejected(QrScan.OwnCode)
+        }
+        val matched = findConnectedPeerByNoiseHex(qr.noiseKeyHex.lowercase())
+            ?: return EligibleQr.Rejected(QrScan.NotConnected(qr.nickname.trim().ifEmpty { "anon" }))
+        val fingerprint = fingerprintFromNoiseHex(qr.noiseKeyHex)
+            ?: return EligibleQr.Rejected(null)
+        if (isTargetBlocked(matched.first, fingerprint, qr.npub)) {
+            return EligibleQr.Rejected(null)
+        }
+        return EligibleQr.Valid(matched.first, matched.second, fingerprint, qr)
+    }
+
+    private fun isMatchingPending(existing: PendingVerification, qr: VerificationService.VerificationQR): Boolean =
+        existing.noiseKeyHex.equals(qr.noiseKeyHex, ignoreCase = true) &&
+            existing.signKeyHex.equals(qr.signKeyHex, ignoreCase = true) &&
+            existing.npub == qr.npub
+
+    private fun canStartVerification(
+        peerID: String,
+        qr: VerificationService.VerificationQR,
+        nowElapsedMs: Long
+    ): Boolean {
+        val existing = pendingQRVerifications[peerID] ?: return true
+        val ageMs = nowElapsedMs - existing.startedAtElapsedMs
+        return ageMs >= QR_CONFLICT_PROTECTION_MS ||
+            (isMatchingPending(existing, qr) && ageMs >= QR_ANSWER_TIMEOUT_MS)
+    }
+
+    private fun reattachIfActiveMatch(
+        peerID: String,
+        peerInfo: PeerInfo,
+        qr: VerificationService.VerificationQR,
+        nowElapsedMs: Long
+    ): Boolean {
+        val existing = pendingQRVerifications[peerID] ?: return false
+        val ageMs = nowElapsedMs - existing.startedAtElapsedMs
+        if (ageMs >= QR_ANSWER_TIMEOUT_MS || !isMatchingPending(existing, qr)) return false
+        if (checkedPeerID != peerID || _qrScan.value !is QrScan.Checking) {
+            scheduleCheckingFeedback(peerID, peerInfo, QR_ANSWER_TIMEOUT_MS - ageMs)
+        }
+        return true
+    }
+
+    private fun startVerificationCheck(
+        peerID: String,
+        peerInfo: PeerInfo,
+        qr: VerificationService.VerificationQR,
+        reattachIfActive: Boolean
+    ): Boolean {
+        // Reattach camera rescans to an active matching check (< 20s); allow matching retries at
+        // >= 20s; block conflicting replacements until 300s elapsed without auto-deleting the
+        // original pending challenge.
+        val nowElapsedMs = elapsedMs()
+        val existing = pendingQRVerifications[peerID]
+        if (existing != null) {
+            val ageMs = nowElapsedMs - existing.startedAtElapsedMs
+            if (ageMs < QR_CONFLICT_PROTECTION_MS) {
+                if (!isMatchingPending(existing, qr)) return false
+                if (ageMs < QR_ANSWER_TIMEOUT_MS) {
+                    return reattachIfActive &&
+                        reattachIfActiveMatch(peerID, peerInfo, qr, nowElapsedMs)
+                }
+            }
+        }
         val nonce = ByteArray(16)
         java.security.SecureRandom().nextBytes(nonce)
-        val pending = PendingVerification(qr.noiseKeyHex, qr.signKeyHex, nonce, System.currentTimeMillis(), false)
+        val pending = PendingVerification(qr.noiseKeyHex, qr.signKeyHex, qr.npub, nonce, nowElapsedMs, false)
         pendingQRVerifications[peerID] = pending
 
+        scheduleCheckingFeedback(peerID, peerInfo, QR_ANSWER_TIMEOUT_MS)
         if (meshService.getSessionState(peerID) is NoiseSession.NoiseSessionState.Established) {
             meshService.sendVerifyChallenge(peerID, qr.noiseKeyHex, nonce)
             pendingQRVerifications[peerID] = pending.copy(sent = true)
@@ -164,16 +336,39 @@ class VerificationHandler(
             meshService.initiateNoiseHandshake(peerID)
         }
         refreshUnsentPendingState()
-        fingerprintFromNoiseHex(qr.noiseKeyHex)?.let { fp ->
-            identityManager.cacheFingerprintNickname(fp, qr.nickname)
-            identityManager.cacheNoiseFingerprint(qr.noiseKeyHex, fp)
-            identityManager.cachePeerNoiseKey(peerID, qr.noiseKeyHex)
+        return true
+    }
+
+    private fun scheduleCheckingFeedback(peerID: String, peerInfo: PeerInfo, timeoutMs: Long) {
+        val displayName = livePeerDisplayName(peerID, peerInfo)
+        report(QrScan.Checking(displayName))
+        checkedPeerID = peerID
+        qrAnswerTimeout = scope.launch {
+            delay(timeoutMs)
+            // The question stays open: a late answer still counts.
+            _qrScan.compareAndSet(QrScan.Checking(displayName), QrScan.NoAnswer(displayName))
         }
+    }
+
+    private fun livePeerDisplayName(peerID: String, peerInfo: PeerInfo? = null): String {
+        val raw = peerInfo?.nickname ?: try { meshService.getPeerInfo(peerID)?.nickname } catch (_: Exception) { null }
+        return raw?.trim()?.takeIf {
+            it.isNotEmpty() &&
+                !it.equals("Unknown", ignoreCase = true) &&
+                !it.equals(peerID, ignoreCase = true)
+        } ?: unknownPersonLabel(context)
     }
 
     fun sendPendingVerificationIfNeeded(peerID: String) {
         val pending = pendingQRVerifications[peerID] ?: return
         if (pending.sent) return
+        val fingerprint = fingerprintFromNoiseHex(pending.noiseKeyHex)
+        if (fingerprint == null || isTargetBlocked(peerID, fingerprint, pending.npub)) {
+            pendingQRVerifications.remove(peerID)
+            refreshUnsentPendingState()
+            if (peerID == checkedPeerID) clearQrScan()
+            return
+        }
         meshService.sendVerifyChallenge(peerID, pending.noiseKeyHex, pending.nonceA)
         pendingQRVerifications[peerID] = pending.copy(sent = true)
         refreshUnsentPendingState()
@@ -181,6 +376,7 @@ class VerificationHandler(
 
     fun didReceiveVerifyChallenge(peerID: String, payload: ByteArray) {
         scope.launch {
+            if (isTargetBlocked(peerID)) return@launch
             val parsed = VerificationService.parseVerifyChallenge(payload) ?: return@launch
             val myNoiseHex = meshService.getStaticNoisePublicKey()?.hexEncodedString()?.lowercase() ?: return@launch
             if (parsed.first.lowercase() != myNoiseHex) return@launch
@@ -225,14 +421,18 @@ class VerificationHandler(
 
             pendingQRVerifications.remove(peerID)
             refreshUnsentPendingState()
-            val fp = meshService.getPeerFingerprint(peerID) ?: return@launch
+            val fp = meshService.getPeerFingerprint(peerID)
+            if (fp == null || isTargetBlocked(peerID, fingerprintFromNoiseHex(pending.noiseKeyHex) ?: fp, pending.npub)) {
+                if (peerID == checkedPeerID) clearQrScan()
+                return@launch
+            }
             identityManager.setVerifiedFingerprint(fp, true)
             val current = _verifiedFingerprints.value.toMutableSet()
             current.add(fp)
             _verifiedFingerprints.value = current
 
             val name = resolvePeerDisplayNameForFingerprint(peerID)
-            if (peerID == checkedPeerID) report(QrScan.Verified(name))
+            if (peerID == checkedPeerID) report(QrScan.Verified(livePeerDisplayName(peerID)))
             knownPeerName(peerID)?.let { identityManager.cacheFingerprintNickname(fp, it) }
             val noiseKeyHex = try {
                 meshService.getPeerInfo(peerID)?.noisePublicKey?.hexEncodedString()
@@ -355,15 +555,19 @@ class VerificationHandler(
      * them, and last the name on the messages they sent. Null when nobody told us one.
      */
     internal fun knownPeerName(peerID: String): String? {
-        fun String?.usable(): String? =
-            this?.takeIf { it.isNotBlank() && !it.equals("Unknown", ignoreCase = true) }
-
         fun <T> attempt(block: () -> T?): T? = try { block() } catch (_: Exception) { null }
+        val contact = attempt { ContactDirectory.resolve(peerID) }
+        fun String?.usable(): String? =
+            this?.trim()?.takeIf {
+                it.isNotEmpty() &&
+                    !it.equals("Unknown", ignoreCase = true) &&
+                    !it.equals(peerID, ignoreCase = true) &&
+                    !it.equals(contact?.meshPeerID, ignoreCase = true)
+            }
 
         state.peerNicknames.value[peerID].usable()?.let { return it }
         attempt { meshService.getPeerInfo(peerID)?.nickname }.usable()?.let { return it }
 
-        val contact = attempt { ContactDirectory.resolve(peerID) }
         contact?.meshPeerID?.let { state.peerNicknames.value[it] }.usable()?.let { return it }
         contact?.displayName.usable()?.let { return it }
 
@@ -428,6 +632,31 @@ class VerificationHandler(
         notificationManager.showVerificationNotification(title, body, peerID)
     }
 
+    private fun findConnectedPeerByNoiseHex(targetNoiseLower: String): Pair<String, PeerInfo>? {
+        for (pid in state.getConnectedPeersValue()) {
+            val peerInfo = meshService.getPeerInfo(pid) ?: continue
+            if (!peerInfo.isConnected) continue
+            val noiseKeyHex = peerInfo.noisePublicKey?.hexEncodedString()?.lowercase()
+            if (noiseKeyHex == targetNoiseLower) {
+                return pid to peerInfo
+            }
+        }
+        return null
+    }
+
+    private fun isTargetBlocked(
+        peerID: String,
+        fingerprint: String? = null,
+        npub: String? = null
+    ): Boolean {
+        if (isPeerBlocked(peerID)) return true
+        if (fingerprint != null && isUserBlocked(fingerprint)) return true
+        val meshFingerprint = meshService.getPeerFingerprint(peerID)
+        if (meshFingerprint != null && isUserBlocked(meshFingerprint)) return true
+        val nostrHex = npub?.let(ContactIdentityResolver::nostrPubkeyHex)
+        return nostrHex != null && isNostrPubkeyBlocked(nostrHex)
+    }
+
     private fun fingerprintFromNoiseHex(noiseHex: String): String? {
         val bytes = noiseHex.dataFromHexString() ?: return null
         return fingerprintFromNoiseBytes(bytes)
@@ -441,8 +670,9 @@ class VerificationHandler(
     private data class PendingVerification(
         val noiseKeyHex: String,
         val signKeyHex: String,
+        val npub: String?,
         val nonceA: ByteArray,
-        val startedAtMs: Long,
+        val startedAtElapsedMs: Long,
         val sent: Boolean
     ) {
         override fun equals(other: Any?): Boolean {
@@ -451,20 +681,22 @@ class VerificationHandler(
 
             other as PendingVerification
 
-            if (startedAtMs != other.startedAtMs) return false
+            if (startedAtElapsedMs != other.startedAtElapsedMs) return false
             if (sent != other.sent) return false
             if (noiseKeyHex != other.noiseKeyHex) return false
             if (signKeyHex != other.signKeyHex) return false
+            if (npub != other.npub) return false
             if (!nonceA.contentEquals(other.nonceA)) return false
 
             return true
         }
 
         override fun hashCode(): Int {
-            var result = startedAtMs.hashCode()
+            var result = startedAtElapsedMs.hashCode()
             result = 31 * result + sent.hashCode()
             result = 31 * result + noiseKeyHex.hashCode()
             result = 31 * result + signKeyHex.hashCode()
+            result = 31 * result + (npub?.hashCode() ?: 0)
             result = 31 * result + nonceA.contentHashCode()
             return result
         }

@@ -87,8 +87,11 @@ more than one screen there, not here.
   the last row of Settings, in red.
 - **The scanner always answers.** A code that is not ours, has expired, is your own or belongs to
   someone who is not around says so in a card (`QrScanCard`), as do the check of a good one, its
-  result, and 20 seconds without an answer. A camera or hotspot permission that Android no longer
-  asks for leads to the system settings.
+  result, and 20 seconds without an answer. External `bitchat://verify` links open a confirmation
+  dialog first, showing the connected peer's live announced name (or Unknown when blank, Unknown,
+  or a raw peer ID), formatted fingerprint, and whether the connection is direct or relayed, and
+  start the same check only after confirmation. A camera or hotspot permission that Android no
+  longer asks for leads to the system settings.
 - In a private chat the avatar and name are one target, which reaches to the actions on the right.
   It opens the overview, a page of its own: a large avatar, the name and one line of state
   (`OverviewHero`). The chat stays open behind it. Everything to do there is a row in a card, and
