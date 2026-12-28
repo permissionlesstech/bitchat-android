@@ -1,9 +1,11 @@
 package com.bitchat.watch.ui.media
 
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.FiniteAnimationSpec
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
@@ -21,7 +23,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -61,8 +62,11 @@ import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.Text
 import com.bitchat.android.core.ui.component.paper.PaperIcons
 import com.bitchat.android.core.ui.component.paper.PaperRevealStyle
+import com.bitchat.android.features.media.ImageBounds
 import com.bitchat.android.features.media.ImageBoundsCache
 import com.bitchat.android.features.media.decodeSampledFile
+import com.bitchat.android.features.media.imageBytesPerPixel
+import com.bitchat.android.features.media.safeImageSampleSize
 import com.bitchat.android.features.voice.AudioWaveformExtractor
 import com.bitchat.android.features.voice.VoiceWaveformCache
 import com.bitchat.android.features.voice.resampleWave
@@ -81,13 +85,33 @@ import kotlinx.coroutines.withContext
 
 private const val WEAR_MAX_INPUT_SIDE = 4_096
 
-internal fun decodeWatchInlineImage(path: String): Bitmap? = decodeSampledFile(
-    path = path,
-    maxInputSide = WEAR_MAX_INPUT_SIDE,
-    maxDecodedSide = 512,
-    maxBytes = 1_000_000L,
-    targetMaxSide = 256,
-)
+private data class PreparedWatchImage(val bounds: ImageBounds, val sampleSize: Int)
+
+private fun prepareWatchInlineImage(path: String): PreparedWatchImage? {
+    if (path.isBlank()) return null
+    val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    if (runCatching { BitmapFactory.decodeFile(path, options) }.isFailure) return null
+    val sampleSize = safeImageSampleSize(
+        width = options.outWidth,
+        height = options.outHeight,
+        bytesPerPixel = imageBytesPerPixel(options.outConfig),
+        maxInputSide = WEAR_MAX_INPUT_SIDE,
+        maxDecodedSide = 512,
+        maxBytes = 1_000_000L,
+        targetMaxSide = 256,
+    ) ?: return null
+    val bounds = ImageBoundsCache.put(path, options.outWidth, options.outHeight) ?: return null
+    return PreparedWatchImage(bounds = bounds, sampleSize = sampleSize)
+}
+
+private fun decodeWatchInlineBitmap(path: String, sampleSize: Int): Bitmap? = runCatching {
+    BitmapFactory.decodeFile(path, BitmapFactory.Options().apply { inSampleSize = sampleSize })
+}.getOrNull()
+
+internal fun decodeWatchInlineImage(path: String): Bitmap? {
+    val prepared = prepareWatchInlineImage(path) ?: return null
+    return decodeWatchInlineBitmap(path, prepared.sampleSize)
+}
 
 internal fun decodeWatchViewerImage(path: String): Bitmap? = decodeSampledFile(
     path = path,
@@ -97,7 +121,15 @@ internal fun decodeWatchViewerImage(path: String): Bitmap? = decodeSampledFile(
     targetMaxSide = 512,
 )
 
-private data class WearImageLoad(val path: String, val bitmap: Bitmap?, val fileSizeBytes: Long)
+private fun watchImageAspect(bounds: ImageBounds?): Float =
+    (bounds?.aspectRatio?.takeIf { it.isFinite() && it > 0f } ?: (4f / 3f)).coerceIn(0.6f, 1.8f)
+
+private data class WearImageLoad(
+    val path: String,
+    val bitmap: Bitmap?,
+    val fileSizeBytes: Long,
+    val aspect: Float = 4f / 3f,
+)
 
 /**
  * Compact inline image thumbnail; tap opens the full-screen viewer.
@@ -112,22 +144,52 @@ internal fun ImageMessageItem(
     onOpen: (String) -> Unit,
     decodeDispatcher: CoroutineDispatcher,
 ) {
-    val cachedBounds = remember(path) { ImageBoundsCache.get(path) }
-    val load by key(path) {
-        produceState<WearImageLoad?>(null) {
-            value = withContext(decodeDispatcher) {
-                val bitmap = decodeWatchInlineImage(path)
-                val sizeBytes = if (bitmap == null) {
-                    runCatching { File(path).length() }.getOrDefault(0L)
-                } else {
-                    0L
+    val initialBounds = remember(path) { ImageBoundsCache.get(path) }
+    var bounds by remember(path) { mutableStateOf(initialBounds) }
+    var load by remember(path) { mutableStateOf<WearImageLoad?>(null) }
+    val targetAspect = watchImageAspect(bounds)
+    val animatedAspect by animateFloatAsState(
+        targetValue = targetAspect,
+        animationSpec = wearTween(BitchatMotion.STANDARD_MS),
+        label = "wear_image_aspect",
+    )
+    LaunchedEffect(path) {
+        fun decodeLoad(ready: PreparedWatchImage): WearImageLoad {
+            val bitmap = decodeWatchInlineBitmap(path, ready.sampleSize)
+            val sizeBytes = if (bitmap == null) {
+                runCatching { File(path).length() }.getOrDefault(0L)
+            } else {
+                0L
+            }
+            return WearImageLoad(
+                path = path,
+                bitmap = bitmap,
+                fileSizeBytes = sizeBytes,
+                aspect = watchImageAspect(ready.bounds),
+            )
+        }
+        val (prepared, settled) = withContext(decodeDispatcher) {
+            val ready = prepareWatchInlineImage(path)
+            when {
+                ready == null -> {
+                    val sizeBytes = runCatching { File(path).length() }.getOrDefault(0L)
+                    null to WearImageLoad(path = path, bitmap = null, fileSizeBytes = sizeBytes)
                 }
-                WearImageLoad(path = path, bitmap = bitmap, fileSizeBytes = sizeBytes)
+                ready.bounds == initialBounds -> ready to decodeLoad(ready)
+                else -> ready to null
             }
         }
+        if (settled != null) {
+            load = settled
+            return@LaunchedEffect
+        }
+        val ready = prepared ?: return@LaunchedEffect
+        bounds = ready.bounds
+        load = withContext(decodeDispatcher) { decodeLoad(ready) }
     }
+    val presentedLoad = if (load?.bitmap != null && animatedAspect != targetAspect) null else load
     WearSwap(
-        state = load,
+        state = presentedLoad,
         alignment = Alignment.TopStart,
         contentKey = { state ->
             when {
@@ -138,15 +200,11 @@ internal fun ImageMessageItem(
         },
     ) { settled ->
         if (settled == null) {
-            val loadingAspect = cachedBounds?.aspectRatio
-                ?.takeIf { it.isFinite() && it > 0f }
-                ?.coerceIn(0.6f, 1.8f)
-                ?: 1f
             Box(
                 modifier = Modifier
                     .padding(top = 2.dp)
                     .width(120.dp)
-                    .aspectRatio(loadingAspect)
+                    .aspectRatio(animatedAspect)
                     .clip(RoundedCornerShape(10.dp))
                     .background(LocalPaperPalette.current.card)
             )
@@ -160,10 +218,8 @@ internal fun ImageMessageItem(
                 contentScale = ContentScale.Crop,
                 modifier = Modifier
                     .padding(top = 2.dp)
-                    .widthIn(max = 120.dp)
-                    .aspectRatio(
-                        (bitmap.width.toFloat() / bitmap.height.toFloat()).coerceIn(0.6f, 1.8f)
-                    )
+                    .width(120.dp)
+                    .aspectRatio(settled.aspect)
                     .clip(RoundedCornerShape(10.dp))
                     .clickable { onOpen(settled.path) }
             )
