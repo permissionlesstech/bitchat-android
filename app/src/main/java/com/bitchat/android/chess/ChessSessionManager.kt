@@ -65,6 +65,7 @@ class ChessSessionManager(context: Context? = null) {
     var peerKeyResolver: ((String) -> String)? = null
 
     private val pendingEarlyMoves = mutableMapOf<String, ChessWireMessage>()
+    private val localDrawAcceptByGameId = mutableMapOf<String, Triple<Int, FideRatingProfile, Long>>()
 
     private fun matchesPeer(storedPeerKey: String, incomingPeerKey: String): Boolean {
         if (storedPeerKey == incomingPeerKey) return true
@@ -251,6 +252,9 @@ class ChessSessionManager(context: Context? = null) {
         if (current.incomingDrawOfferPly == null) return
         val ply = current.state.moveHistory.size
         val next = if (accept) {
+            if (!current.isComputerGame) {
+                localDrawAcceptByGameId[gameId] = Triple(current.state.moveHistory.size, _ratingProfile.value, System.currentTimeMillis())
+            }
             finalizeSession(current.copy(state = current.state.agreedDraw(), incomingDrawOfferPly = null))
         } else {
             current.copy(incomingDrawOfferPly = null, updatedAtMs = System.currentTimeMillis())
@@ -417,8 +421,69 @@ class ChessSessionManager(context: Context? = null) {
         return true
     }
 
+    private fun replayCategoryFrom(prior: FideRatingProfile, category: ChessRatingCategory) {
+        val restored = _ratingProfile.value.copy(
+            statsByCategory = _ratingProfile.value.statsByCategory + (category to prior.stats(category))
+        )
+        _ratingProfile.value = restored
+        ratingStore.save(restored)
+    }
+
+    private fun replayLaterCategoryResults(category: ChessRatingCategory, excluding: String, afterMs: Long) {
+        val later = _matches.value.values
+            .filter {
+                it.id != excluding &&
+                    it.ratingApplied &&
+                    !it.isComputerGame &&
+                    it.timeControl.category == category &&
+                    it.updatedAtMs >= afterMs
+            }
+            .sortedBy { it.updatedAtMs }
+        var profile = _ratingProfile.value
+        val updatedMatches = _matches.value.toMutableMap()
+        for (item in later) {
+            val score = item.state.outcome.scoreFor(item.localColor) ?: continue
+            val (nextProfile, update) = profile.recordingResult(category, item.opponentRating, score)
+            profile = nextProfile
+            updatedMatches[item.id] = item.copy(ratingApplied = true, localRatingUpdate = update)
+        }
+        _ratingProfile.value = profile
+        ratingStore.save(profile)
+        _matches.value = updatedMatches
+    }
+
     private fun applyInboundMove(wire: ChessWireMessage, peerKey: String, now: Long) {
         val cur = _matches.value[wire.g] ?: return
+        val accepted = localDrawAcceptByGameId[wire.g]
+        if (accepted != null &&
+            matchesPeer(cur.peerKey, peerKey) &&
+            cur.status == ChessMatchStatus.FINISHED &&
+            cur.state.outcome is ChessGameOutcome.Draw &&
+            (cur.state.outcome as ChessGameOutcome.Draw).reason == ChessTerminationReason.DRAW_AGREEMENT &&
+            cur.state.moveHistory.size == accepted.first
+        ) {
+            val move = wire.u?.let { ChessMove.fromUci(it) } ?: return
+            val expectedPly = cur.state.moveHistory.size + 1
+            if (wire.ply != null && wire.ply != expectedPly) return
+            val probe = cur.state.copy(outcome = ChessGameOutcome.Ongoing)
+            if (probe.activeColor == cur.localColor) return
+            val nextState = probe.applying(move) ?: return
+            if (!nextState.outcome.isFinished) return
+            localDrawAcceptByGameId.remove(wire.g)
+            val category = cur.timeControl.category
+            replayCategoryFrom(accepted.second, category)
+            val replaced = finalizeSession(
+                cur.copy(
+                    state = nextState,
+                    ratingApplied = false,
+                    localRatingUpdate = null,
+                    status = ChessMatchStatus.ACTIVE
+                )
+            )
+            _matches.update { it + (wire.g to replaced) }
+            replayLaterCategoryResults(category, wire.g, accepted.third)
+            return
+        }
         if (!matchesPeer(cur.peerKey, peerKey) || cur.status != ChessMatchStatus.ACTIVE) return
         val move = wire.u?.let { ChessMove.fromUci(it) } ?: return
         val expectedPly = cur.state.moveHistory.size + 1

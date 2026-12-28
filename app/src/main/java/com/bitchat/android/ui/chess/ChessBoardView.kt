@@ -76,13 +76,16 @@ fun ChessBoardView(
 
     BoxWithConstraints(
         modifier = modifier
-            .aspectRatio(1f, matchHeightConstraintsFirst = false)
-            .clip(RoundedCornerShape(6.dp))
-            .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(6.dp))
     ) {
         val boardSide: Dp = minOf(maxWidth, maxHeight)
         val cellSize: Dp = boardSide / 8f
-        Column(modifier = Modifier.size(boardSide).align(Alignment.Center)) {
+        Column(
+            modifier = Modifier
+                .size(boardSide)
+                .align(Alignment.Center)
+                .clip(RoundedCornerShape(6.dp))
+                .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(6.dp))
+        ) {
             ranks.forEachIndexed { rowIdx, rank ->
                 Row(modifier = Modifier.weight(1f)) {
                     files.forEachIndexed { colIdx, file ->

@@ -555,13 +555,12 @@ private fun ChessMatchScreen(
             }
         }
 
-        Spacer(Modifier.weight(1f))
-
         PlayerBar(session, perspective.opposite, localNickname, ratingProfile)
         Spacer(Modifier.height(6.dp))
 
         Box(
             modifier = Modifier
+                .weight(1f)
                 .fillMaxWidth()
                 .padding(horizontal = 8.dp),
             contentAlignment = Alignment.Center
@@ -570,6 +569,7 @@ private fun ChessMatchScreen(
                 state = displayedState,
                 perspective = perspective,
                 isInteractive = isViewingLive && session.isLocalTurn,
+                modifier = Modifier.fillMaxSize(),
                 selectedSquare = if (isViewingLive) selectedSquare else null,
                 legalTargets = legalTargets,
                 lastMove = displayedLastMove,
@@ -650,7 +650,6 @@ private fun ChessMatchScreen(
 
         Spacer(Modifier.height(6.dp))
         PlayerBar(session, perspective, localNickname, ratingProfile)
-        Spacer(Modifier.weight(1f))
 
         // Bottom bar
         Row(
