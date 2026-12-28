@@ -25,6 +25,7 @@ import kotlinx.coroutines.launch
 import java.io.File
 import java.io.FileOutputStream
 import java.util.Date
+import java.util.Locale
 import java.util.TreeMap
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicReference
@@ -115,6 +116,8 @@ class LiveVoiceManager private constructor(private val context: Context) {
         fun getInstance(context: Context): LiveVoiceManager = instance ?: synchronized(this) {
             instance ?: LiveVoiceManager(context.applicationContext).also { instance = it }
         }
+
+        fun tryGetInstance(): LiveVoiceManager? = instance
 
         fun burstIDFromVoiceFileName(fileName: String): String? {
             if (!fileName.startsWith("voice_")) return null
@@ -238,6 +241,7 @@ class LiveVoiceManager private constructor(private val context: Context) {
     @Volatile private var visiblePeerID: String? = null
     /** The live player that holds the speaker, until it has played out its buffered audio. */
     @Volatile private var activePlayer: LivePlaybackHandle? = null
+    private var activePlayerPeerID: String? = null
     @Volatile private var activeFilePlayer: WalkiePlaybackHandle? = null
     @Volatile private var tunedScope: LiveVoiceScope? = null
     @Volatile private var tunedPeerID: String? = null
@@ -281,8 +285,10 @@ class LiveVoiceManager private constructor(private val context: Context) {
     }
 
     private fun stopPlayingLocked() {
-        activePlayer?.stop()
+        val current = activePlayer
         activePlayer = null
+        activePlayerPeerID = null
+        current?.stop()
         assemblies.values.forEach { assembly ->
             assembly.player?.stop()
             assembly.player = null
@@ -364,6 +370,7 @@ class LiveVoiceManager private constructor(private val context: Context) {
     ): Boolean {
         if (!LiveVoicePreferences.isEnabled(context) || !appForeground) return false
         if (!isAudible(LiveVoiceScope.GROUP, conversationID)) return false
+        if (AppStateStore.senderBlockStatus(peerID) != false) return false
         pruneFinished()
         prunePlayed()
         val key = internetGroupKey(peerID, conversationID, burstID)
@@ -628,6 +635,17 @@ class LiveVoiceManager private constructor(private val context: Context) {
         timestampMs: Long
     ): IngestResult {
         if (!LiveVoicePreferences.isEnabled(context)) return IngestResult(true)
+        val blockStatus = AppStateStore.senderBlockStatus(key.peerID)
+        if (blockStatus != false) {
+            assemblies[key]?.let {
+                cancelAssembly(
+                    it,
+                    restoreNote = true,
+                    tombstonePublic = blockStatus == true
+                )
+            }
+            return IngestResult(true)
+        }
         prunePlayed()
         if (key in playedBursts || key in activeInternetPlaybacks) return IngestResult(true)
         var assembly = assemblies[key]
@@ -656,7 +674,7 @@ class LiveVoiceManager private constructor(private val context: Context) {
             assembly.receivedBytes > (INBOUND_BYTES_PER_SECOND * elapsedSeconds).toInt()
         ) {
             Log.w(TAG, "Dropping over-quota live voice burst")
-            return IngestResult(false, finalizeAssembly(assembly))
+            return IngestResult(false, finalizeAssembly(assembly, blockStatus))
         }
         rescheduleIdle(assembly)
 
@@ -677,7 +695,7 @@ class LiveVoiceManager private constructor(private val context: Context) {
             is VoiceBurstPacket.Kind.End -> {
                 assembly.endTotalPackets = kind.totalDataPackets
                 drainInOrder(assembly)
-                recovery = finalizeIfComplete(assembly)
+                recovery = finalizeIfComplete(assembly, blockStatus)
             }
             VoiceBurstPacket.Kind.Canceled -> cancelAssembly(assembly)
         }
@@ -692,12 +710,33 @@ class LiveVoiceManager private constructor(private val context: Context) {
             val burstID = burstIDFromVoiceFileName(File(message.content).name) ?: return false
             val messageScope = if (message.isPrivate) LiveVoiceScope.DIRECT_MESSAGE else LiveVoiceScope.PUBLIC_MESH
             val peerID = message.senderPeerID ?: return false
+            val blockStatus = AppStateStore.senderBlockStatus(peerID)
+            if (blockStatus == true) {
+                assemblies.values
+                    .filter {
+                        it.key.peerID.equals(peerID, ignoreCase = true) &&
+                            it.key.scope == messageScope &&
+                            it.key.burstID == burstID
+                    }
+                    .forEach { cancelAssembly(it, restoreNote = true, tombstonePublic = true) }
+                if (messageScope == LiveVoiceScope.PUBLIC_MESH) {
+                    discardFinishedPublicBurstsLocked { key ->
+                        key.peerID.equals(peerID, ignoreCase = true) && key.burstID == burstID
+                    }
+                }
+                File(message.content).delete()
+                return@synchronized true
+            }
             recovery = assemblies.entries.firstOrNull {
-                it.key.peerID == peerID && it.key.scope == messageScope && it.key.burstID == burstID
-            }?.value?.let(::finalizeAssembly)
+                it.key.peerID.equals(peerID, ignoreCase = true) &&
+                    it.key.scope == messageScope &&
+                    it.key.burstID == burstID
+            }?.value?.let { finalizeAssembly(it, blockStatus) }
             pruneFinished()
             val entry = finishedBursts.entries.firstOrNull {
-                it.key.peerID == peerID && it.key.scope == messageScope && it.key.burstID == burstID
+                it.key.peerID.equals(peerID, ignoreCase = true) &&
+                    it.key.scope == messageScope &&
+                    it.key.burstID == burstID
             } ?: return@synchronized false
             val finished = entry.value
             // A private note that both ends know by the same ID takes that ID, as on iOS, so
@@ -825,12 +864,58 @@ class LiveVoiceManager private constructor(private val context: Context) {
         publishLiveState()
     }
 
+    /** Stops active playback and forgets pending live voice state for a blocked sender. */
+    @Synchronized
+    fun discardPeer(peerIDs: Collection<String>) {
+        val normalizedPeerIDs = peerIDs.asSequence()
+            .map { it.trim().lowercase(Locale.ROOT) }
+            .filter { it.isNotEmpty() }
+            .toSet()
+        if (normalizedPeerIDs.isEmpty()) return
+        fun matches(peerID: String?) = peerID?.lowercase(Locale.ROOT) in normalizedPeerIDs
+
+        queuedInternetPlaybacks.removeAll { matches(it.key.peerID) }
+        claimedInternetBursts.keys.removeAll { matches(it.peerID) }
+        stopInternetPlaybacksLocked { matches(it.peerID) }
+        var stoppedActivePlayer = false
+        assemblies.values
+            .filter { matches(it.key.peerID) }
+            .forEach { assembly ->
+                if (assembly.player != null && assembly.player === activePlayer) {
+                    stoppedActivePlayer = true
+                }
+                cancelAssembly(assembly, restoreNote = true, tombstonePublic = true)
+            }
+        // Stop buffered audio even after finalizeAssembly removed the assembly from assemblies;
+        // activePlayer keeps speaker ownership until onFinished releases it and drains the queue.
+        if (!stoppedActivePlayer && matches(activePlayerPeerID)) {
+            activePlayer?.stop()
+        }
+        // Completed private and group recordings stay in conversation history; only public ones are deleted.
+        discardFinishedPublicBurstsLocked { matches(it.peerID) }
+        publishLiveState()
+        drainQueuedInternetPlaybackLocked()
+    }
+
+    private fun discardFinishedPublicBurstsLocked(matches: (AssemblyKey) -> Boolean) {
+        pruneFinished()
+        finishedBursts.entries
+            .filter { (key, _) -> key.scope == LiveVoiceScope.PUBLIC_MESH && matches(key) }
+            .forEach { (key, finished) ->
+                finishedBursts.remove(key)
+                AppStateStore.removePublicMessage(finished.messageID, permanently = true)
+                finished.file.delete()
+            }
+    }
+
     @Synchronized
     fun reset() {
         queuedInternetPlaybacks.clear()
         assemblies.values.toList().forEach(::cancelAssembly)
-        activePlayer?.stop()
+        val current = activePlayer
         activePlayer = null
+        activePlayerPeerID = null
+        current?.stop()
         stopInternetPlaybacksLocked()
         activeFilePlayer?.stop()
         activeFilePlayer = null
@@ -874,9 +959,12 @@ class LiveVoiceManager private constructor(private val context: Context) {
         } else {
             AppStateStore.addPublicMessage(message, isLive = true)
         }
-        val player = if (canAutoplay(key)) {
+        val player = if (canAutoplay(key, senderAlreadyChecked = true)) {
             stopInternetPlaybacksLocked()
-            activePlayer?.stop()
+            val previous = activePlayer
+            activePlayer = null
+            activePlayerPeerID = null
+            previous?.stop()
             lateinit var created: LivePlaybackHandle
             // Only the newest player may drive the level; a superseded one finishing late
             // must not zero the meter under the voice now playing.
@@ -887,13 +975,17 @@ class LiveVoiceManager private constructor(private val context: Context) {
                 synchronized(this@LiveVoiceManager) {
                     if (activePlayer === created) {
                         activePlayer = null
+                        activePlayerPeerID = null
+                        _playbackLevel.value = 0f
                         drainQueuedInternetPlaybackLocked()
                     }
                 }
             }
             created = livePlayerFactoryForTest?.invoke(onLevel, onFinished)
                 ?: PttAudioPlayer(onLevel, onFinished)
-            created.also { activePlayer = it }
+            activePlayer = created
+            activePlayerPeerID = key.peerID
+            created
         } else null
         return Assembly(key, nickname, message, file, output, System.currentTimeMillis(), player)
             .also { it.note = note }
@@ -921,10 +1013,20 @@ class LiveVoiceManager private constructor(private val context: Context) {
                     delay(GAP_SKIP_MS)
                     val recovery = synchronized(this@LiveVoiceManager) {
                         val current = assemblies[key] ?: return@synchronized null
+                        if (current !== assembly) return@synchronized null
+                        val blockStatus = AppStateStore.senderBlockStatus(current.key.peerID)
+                        if (blockStatus != false) {
+                            cancelAssembly(
+                                current,
+                                restoreNote = true,
+                                tombstonePublic = blockStatus == true
+                            )
+                            return@synchronized null
+                        }
                         current.buffered.firstKey()?.let { skipGap(current, it) }
                         current.gapJob = null
                         drainInOrder(current)
-                        finalizeIfComplete(current)
+                        finalizeIfComplete(current, blockStatus)
                     }
                     recovery?.invoke()
                 }
@@ -933,12 +1035,26 @@ class LiveVoiceManager private constructor(private val context: Context) {
         }
     }
 
-    private fun finalizeIfComplete(assembly: Assembly): (() -> Unit)? {
+    private fun finalizeIfComplete(assembly: Assembly, blockStatus: Boolean?): (() -> Unit)? {
         val total = assembly.endTotalPackets ?: return null
-        return if (assembly.nextSequence > total) finalizeAssembly(assembly) else null
+        return if (assembly.nextSequence > total) finalizeAssembly(assembly, blockStatus) else null
     }
 
     private fun finalizeAssembly(assembly: Assembly): (() -> Unit)? {
+        if (assemblies[assembly.key] !== assembly) return null
+        return finalizeAssembly(assembly, AppStateStore.senderBlockStatus(assembly.key.peerID))
+    }
+
+    private fun finalizeAssembly(assembly: Assembly, blockStatus: Boolean?): (() -> Unit)? {
+        if (assemblies[assembly.key] !== assembly) return null
+        if (blockStatus != false) {
+            cancelAssembly(
+                assembly,
+                restoreNote = true,
+                tombstonePublic = blockStatus == true
+            )
+            return null
+        }
         if (assemblies.remove(assembly.key) == null) return null
         assembly.idleJob?.cancel()
         assembly.gapJob?.cancel()
@@ -1062,13 +1178,22 @@ class LiveVoiceManager private constructor(private val context: Context) {
         groupRows(requireNotNull(assembly.key.groupConversationID))
             .any { it.id == assembly.message.id && it.content == assembly.message.content }
 
-    private fun cancelAssembly(assembly: Assembly) {
+    private fun cancelAssembly(
+        assembly: Assembly,
+        restoreNote: Boolean = false,
+        tombstonePublic: Boolean = false
+    ) {
         if (assemblies.remove(assembly.key) == null) return
         assembly.idleJob?.cancel()
         assembly.gapJob?.cancel()
         assembly.player?.stop()
         runCatching { assembly.output.close() }
-        removeBubble(assembly)
+        val note = assembly.note
+        if (restoreNote && note != null) {
+            showNote(assembly, note)
+        } else {
+            removeBubble(assembly, tombstonePublic)
+        }
         assembly.file.delete()
         _events.tryEmit(
             LiveVoiceEvent.Canceled(assembly.key.peerID, assembly.key.burstID, assembly.key.scope)
@@ -1083,11 +1208,11 @@ class LiveVoiceManager private constructor(private val context: Context) {
         assembly.nextSequence = nextAvailableSequence
     }
 
-    private fun removeBubble(assembly: Assembly) {
+    private fun removeBubble(assembly: Assembly, tombstonePublic: Boolean = false) {
         if (assembly.key.privateConversationID != null) {
             AppStateStore.removePrivateMessage(assembly.message.id)
         } else {
-            AppStateStore.removePublicMessage(assembly.message.id)
+            AppStateStore.removePublicMessage(assembly.message.id, permanently = tombstonePublic)
         }
     }
 
@@ -1175,8 +1300,9 @@ class LiveVoiceManager private constructor(private val context: Context) {
         }
     }
 
-    private fun canAutoplay(key: AssemblyKey): Boolean =
+    private fun canAutoplay(key: AssemblyKey, senderAlreadyChecked: Boolean = false): Boolean =
         LiveVoicePreferences.isEnabled(context) && appForeground && key !in silencedBursts &&
+            (senderAlreadyChecked || AppStateStore.senderBlockStatus(key.peerID) == false) &&
             isAudible(key.scope, key.privateConversationID)
 
     private fun isAudible(scope: LiveVoiceScope, conversationID: String?): Boolean {

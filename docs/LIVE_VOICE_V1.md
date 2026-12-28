@@ -38,6 +38,11 @@ unsigned packet, an invalid signature, a non-broadcast recipient, or a packet
 whose timestamp is more than 30 seconds from the receiver's current time. A
 rejected public voice packet must not be relayed.
 
+Android phones do not play or show public live voice from a sender the user has
+blocked, nor the finalized voice note that follows it. Blocking is not a
+rejection: a valid public packet from a blocked sender remains eligible for
+normal mesh relay.
+
 Public live voice is not added to gossip sync. Older clients ignore the unknown
 `0x29` type and therefore remain compatible.
 
@@ -57,6 +62,12 @@ to the existing directed-packet rules.
 There are no delivery acknowledgements or retransmissions for live packets.
 If no established session exists when recording begins, the client records and
 sends only the ordinary voice note.
+
+Android phones silently drop direct live voice frames from a sender the user
+has blocked, matching by authenticated peer ID, and discard the finalized live
+voice note that follows without playing or showing it. Delivery
+acknowledgements for finalized direct file transfers continue to follow the
+existing direct-message acknowledgement rule.
 
 ### Private group
 

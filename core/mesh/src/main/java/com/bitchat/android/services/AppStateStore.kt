@@ -83,6 +83,10 @@ object AppStateStore {
     @Volatile
     private var isPublicSenderBlocked: (BitchatMessage) -> Boolean = { false }
 
+    /** Whether a peer is blocked: true = blocked, false = unblocked (default on Wear), null = prefs read failed. */
+    @Volatile
+    private var peerBlockLookup: (String) -> Boolean? = { false }
+
     private val _nickname = MutableStateFlow("")
     val nickname: StateFlow<String> = _nickname.asStateFlow()
 
@@ -169,10 +173,17 @@ object AppStateStore {
         }
     }
 
+    /** Wires the SharedPreferences-backed sender block checks before persistence initializes. */
+    fun initializeBlockedSenders(context: Context) {
+        val senders = BlockedSenders(context.applicationContext ?: context)
+        isPublicSenderBlocked = senders::sent
+        peerBlockLookup = senders::peerBlockStatus
+    }
+
     fun initializeConversationPersistence(context: Context) {
+        initializeBlockedSenders(context)
         val repository = ConversationRepository.getInstance(context.applicationContext)
         synchronized(this) { attachRepositoryLocked(repository) }
-        isPublicSenderBlocked = BlockedSenders(context.applicationContext)::sent
         repository.initialize(::restorePrivateConversations)
         restoreNearbyHistory(repository)
     }
@@ -194,6 +205,7 @@ object AppStateStore {
     ) {
         synchronized(this) { attachRepositoryLocked(repository) }
         this.isPublicSenderBlocked = isPublicSenderBlocked
+        this.peerBlockLookup = { false }
     }
 
     suspend fun awaitConversationPersistence() {
@@ -360,6 +372,9 @@ object AppStateStore {
 
     private fun isBlocked(msg: BitchatMessage): Boolean =
         msg.author == MessageAuthor.Other && isPublicSenderBlocked(msg)
+
+    /** Returns true if [peerID] is blocked, false if unblocked (default on Wear), or null if prefs cannot be read. */
+    fun senderBlockStatus(peerID: String): Boolean? = peerBlockLookup(peerID)
 
     /**
      * Whether a live stream must not show up in the public chat, because its sender is blocked, the
@@ -657,10 +672,12 @@ object AppStateStore {
         }
     }
 
-    fun removePublicMessage(messageID: String) {
+    fun removePublicMessage(messageID: String, permanently: Boolean = false) {
         synchronized(this) {
             val row = _publicMessages.value.firstOrNull { it.id == messageID }
-            if (row != null) return removePublicRowsLocked(listOf(row))
+            if (row != null) {
+                return if (permanently) deletePublicRowsLocked(listOf(row)) else removePublicRowsLocked(listOf(row))
+            }
             val restore = nearbyRestore ?: return
             if (restore.done.count > 0) {
                 restore.removedIDs.add(messageID)
