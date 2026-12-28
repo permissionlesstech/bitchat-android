@@ -359,6 +359,7 @@ class ConversationDirectory @Inject constructor(
         _deletionNotice.value?.let(::dismissDeletionNotice)
         scope.launch {
             val deletion = deletePrivateConversation(conversationID)
+            deletion?.let { groupRuntime.miniApps.setDeleted(it.conversationID, true) }
             showDeletionNotice(
                 if (deletion == null) ConversationDeletionNotice.DeleteFailed
                 else ConversationDeletionNotice.Deleted(displayName, deletion)
@@ -369,7 +370,10 @@ class ConversationDirectory @Inject constructor(
     internal fun undoDeletion(notice: ConversationDeletionNotice.Deleted) {
         if (!takeDeletionNotice(notice)) return
         scope.launch {
-            if (!restoreDeletedConversation(notice.deletion)) {
+            if (restoreDeletedConversation(notice.deletion)) {
+                groupRuntime.miniApps.setDeleted(notice.deletion.conversationID, false)
+            } else {
+                groupRuntime.miniApps.forgetConversation(notice.deletion.conversationID)
                 AppStateStore.finishConversationDeletion(notice.deletion)
                 showDeletionNotice(ConversationDeletionNotice.RestoreFailed)
             }

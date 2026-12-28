@@ -34,6 +34,13 @@ class MiniAppBridge(
 ) : MiniAppListener {
     private var me: PlayerID? = null
     private var isStarted = false
+    private var invite: MiniAppInvite? = null
+    /** Whether the page is off screen. The session is closed meanwhile, as for anyone who leaves. */
+    private var isPaused = false
+    /** The call to start that came while the page was off screen. */
+    private var waitingStart: Int? = null
+    /** The number of the last message from each author that the page has got. */
+    private val delivered = mutableMapOf<PlayerID, Int>()
     private val sending = Allowance(perSecond = 8.0, burst = 30.0)
     private val sendingLive = Allowance(perSecond = 20.0, burst = 40.0)
     private val saving = Allowance(perSecond = 2.0, burst = 10.0)
@@ -42,7 +49,28 @@ class MiniAppBridge(
     /** Opens the session. Returns false if we are no longer in the conversation. */
     fun open(invite: MiniAppInvite): Boolean {
         me = coordinator.open(conversationID, invite, this) ?: return false
+        this.invite = invite
         onPlayers(1)
+        return true
+    }
+
+    /** Leaves the session until [resume]. The page stays as it is. */
+    fun pause() {
+        if (isPaused) return
+        isPaused = true
+        coordinator.close()
+    }
+
+    /** Opens the session again and hands over what was said meanwhile. Returns false like [open]. */
+    fun resume(): Boolean {
+        if (!isPaused) return true
+        if (!open(invite ?: return false)) return false
+        isPaused = false
+        waitingStart?.let(::start)
+        waitingStart = null
+        val missed = coordinator.history().filter { it.entry.sequence > (delivered[it.from] ?: 0) }
+        if (missed.isNotEmpty()) onMessages(missed)
+        onPlayersChanged()
         return true
     }
 
@@ -55,7 +83,7 @@ class MiniAppBridge(
         } ?: return
         val id = message.number("id") ?: return
         when (message.string("call")) {
-            "start" -> start(id)
+            "start" -> if (isPaused) waitingStart = id else start(id)
             "send" -> answer(id) { send(message.string("json")) }
             "save" -> answer(id) { save(message.string("json")) }
             "live" -> answer(id) { sendLive(message.string("json")) }
@@ -73,6 +101,7 @@ class MiniAppBridge(
         val ownID = me ?: return
         isStarted = true
         val history = coordinator.history()
+        noteDelivered(history)
         emitObject {
             addProperty("reply", id)
             add("value", JsonObject().apply {
@@ -111,6 +140,7 @@ class MiniAppBridge(
 
     private fun payload(json: String?, maxBytes: Int): ByteArray {
         if (!isStarted) throw Refused("call start() first")
+        if (isPaused) throw Refused("not on screen")
         val payload = json?.toByteArray() ?: throw Refused("not a JSON value")
         if (payload.isEmpty()) throw Refused("not a JSON value")
         if (payload.size > maxBytes) throw Refused("longer than $maxBytes bytes")
@@ -119,8 +149,13 @@ class MiniAppBridge(
 
     override fun onMessages(messages: List<MiniAppMessage>) {
         // Those that arrive before the app has started are in the history it starts with.
-        if (isStarted) event("messages") { add("messages", messages(messages)) }
+        if (!isStarted) return
+        noteDelivered(messages)
+        event("messages") { add("messages", messages(messages)) }
     }
+
+    private fun noteDelivered(messages: List<MiniAppMessage>) =
+        messages.forEach { delivered[it.from] = maxOf(it.entry.sequence, delivered[it.from] ?: 0) }
 
     override fun onLive(from: PlayerID, payload: ByteArray) {
         if (!isStarted) return

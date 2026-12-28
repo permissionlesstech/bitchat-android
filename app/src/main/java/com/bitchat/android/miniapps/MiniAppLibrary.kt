@@ -25,19 +25,30 @@ class MiniAppLibrary(
     private val _apps = MutableStateFlow<List<LibraryApp>>(emptyList())
     val apps: StateFlow<List<LibraryApp>> = _apps.asStateFlow()
 
-    fun load() {
+    private var isLoaded = false
+
+    /** Returns false if the key store did not answer for some apps. Then it has to be called again. */
+    @Synchronized
+    fun load(): Boolean {
+        if (isLoaded) return true
+        isLoaded = true
         val builtInApps = BUILT_IN.mapNotNull { name ->
             val app = shipped(name)?.let { MiniAppPackage.ofHtml(it) } ?: return@mapNotNull null
             builtIn[app.hashHex] = name
             LibraryApp(app.hashHex, app.manifest, shippedAs = name)
         }
         val added = files.names().filter { !builtIn.containsKey(it) }.mapNotNull { hash ->
-            val content = files.load(hash) ?: return@mapNotNull null
+            val content = files.load(hash)
+            if (content == null) {
+                isLoaded = false
+                return@mapNotNull null
+            }
             val app = MiniAppPackage.ofHtml(content, FALLBACK_NAME)?.takeIf { it.hashHex == hash }
             if (app == null) files.delete(hash)
             app?.let { LibraryApp(hash, it.manifest) }
         }
         _apps.value = builtInApps + added.sortedBy { it.manifest.name.lowercase() }
+        return isLoaded
     }
 
     fun content(hashHex: String): ByteArray? {
@@ -49,6 +60,7 @@ class MiniAppLibrary(
     fun find(hashHex: String): LibraryApp? = _apps.value.firstOrNull { it.hashHex == hashHex }
 
     /** Keeps [app]. Returns null if there is no room for it. */
+    @Synchronized
     fun add(app: MiniAppPackage): LibraryApp? {
         find(app.hashHex)?.let { return it }
         if (_apps.value.count { !it.isBuiltIn } >= MAX_ADDED) return null
@@ -59,14 +71,17 @@ class MiniAppLibrary(
         return added
     }
 
+    @Synchronized
     fun remove(hashHex: String) {
         if (find(hashHex)?.isBuiltIn != false) return
         files.delete(hashHex)
         _apps.value = _apps.value.filterNot { it.hashHex == hashHex }
     }
 
+    @Synchronized
     fun wipe() {
-        _apps.value.filterNot { it.isBuiltIn }.forEach { files.delete(it.hashHex) }
+        // Those that could not be read as well.
+        files.names().forEach(files::delete)
         _apps.value = _apps.value.filter { it.isBuiltIn }
     }
 
@@ -76,5 +91,18 @@ class MiniAppLibrary(
         private const val MAX_ADDED = 60
         /** Only for a file without a title that was named after itself when it was added. */
         private const val FALLBACK_NAME = "App"
+
+        private const val GAP = """\s*+(?:<!--[\s\S]*?-->\s*+)*+"""
+        private val HEAD = Regex(
+            """\uFEFF?$GAP(?:<!doctype\b[^>]*>)?$GAP(?:<html\b[^>]*>)?$GAP(?:<head\b[^>]*>)?""", RegexOption.IGNORE_CASE
+        )
+
+        /** Gives a file without a title one, where the head begins. */
+        internal fun titled(content: ByteArray, name: String): ByteArray {
+            val text = content.decodeToString()
+            val escaped = name.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+            val at = HEAD.matchAt(text, 0)?.value?.length ?: 0
+            return (text.substring(0, at) + "<title>$escaped</title>" + text.substring(at)).toByteArray()
+        }
     }
 }

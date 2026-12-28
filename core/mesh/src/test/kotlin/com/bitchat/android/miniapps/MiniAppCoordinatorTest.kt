@@ -234,7 +234,118 @@ class MiniAppCoordinatorTest {
         assertEquals(listOf("kept"), bob.seen)
     }
 
+    @Test
+    fun `sessions that cannot be read at first are neither lost nor started over`() {
+        alice.open(bob)
+        alice.say("one")
+        alice.say("two")
+        alice.sessionFiles.isLocked = true
+        alice.restart()
+        assertFalse(alice.coordinator.load())
+        assertFalse(alice.coordinator.isReadable(alice.chatWith(bob), invite.sessionHex))
+        assertNull(alice.coordinator.open(alice.chatWith(bob), invite, alice))
+        bob.open(alice)
+        air.settle()
+        alice.sessionFiles.isLocked = false
+        assertTrue(alice.coordinator.load())
+        alice.open(bob)
+        assertEquals(listOf("one", "two"), alice.history())
+        assertEquals(3, alice.say("three")!!.sequence)
+    }
+
+    @Test
+    fun `whoever claims a number they cannot have closes their log for good`() {
+        alice.open(bob)
+        fun hear(vararg entries: MiniAppEntry) = alice.coordinator.onFrame(
+            alice.chatWith(bob), bob.fingerprint,
+            MiniAppFrame(invite.sessionID, MiniAppFrame.Body.Data(entries.toList())).encode()
+        )
+        hear(MiniAppEntry(1, 5, "1".toByteArray()))
+        hear(MiniAppEntry(2, 5, "2".toByteArray()))
+        hear(MiniAppEntry(MiniAppSession.NOTHING_MORE, 9, "3".toByteArray()))
+        hear(MiniAppEntry(MiniAppSession.NOTHING_MORE, 10, "4".toByteArray()))
+        assertEquals(listOf("1"), alice.seen)
+        alice.restart()
+        alice.open(bob)
+        hear(MiniAppEntry(2, 11, "5".toByteArray()))
+        assertEquals(listOf("1"), alice.history())
+    }
+
+    @Test
+    fun `messages that wait for an earlier one do not take more than an author may have`() {
+        val session = MiniAppSession(alice.chatWith(bob), invite.sessionID, 0).also { it.appHashHex = app.hashHex }
+        val author = MiniAppPlayers.id(invite.sessionID, bob.fingerprint)
+        val entries = (1..200).map { MiniAppEntry(it, it, ByteArray(4096) { 'x'.code.toByte() }) }
+        assertTrue(session.add(author, entries.drop(1)).isEmpty())
+        val ready = session.add(author, entries.take(1))
+        assertTrue(ready.sumOf { it.payload.size } <= MiniAppSession.MAX_AUTHOR_BYTES)
+        assertEquals("nothing in between was skipped", ready.indices.map { it + 1 }, ready.map { it.sequence })
+    }
+
+    @Test
+    fun `a session of a deleted chat is gone after a restart unless that was undone`() {
+        alice.open(bob)
+        alice.say("one")
+        alice.coordinator.close()
+        alice.coordinator.setDeleted(alice.chatWith(bob), true)
+        alice.coordinator.setDeleted(alice.chatWith(bob), false)
+        alice.restart()
+        assertEquals(1, alice.states.size)
+        alice.coordinator.setDeleted(alice.chatWith(bob), true)
+        alice.restart()
+        assertTrue(alice.states.isEmpty())
+        assertTrue(alice.sessionFiles.files.isEmpty())
+    }
+
     // Groups
+
+    @Test
+    fun `members see each other again after the connection was lost`() {
+        alice.openGroup()
+        bob.openGroup()
+        air.settle()
+        air.isLinked = false
+        air.advance(90_000)
+        assertEquals(1, alice.hereCount())
+        air.isLinked = true
+        air.meet(alice, bob)
+        air.settle()
+        assertEquals(2, alice.hereCount())
+        assertEquals(2, bob.hereCount())
+        // The connection stays up, but for a while nothing gets through.
+        air.loses = { true }
+        air.advance(90_000)
+        assertEquals(1, bob.hereCount())
+        air.loses = { false }
+        air.settle()
+        assertEquals(2, alice.hereCount())
+        assertEquals(2, bob.hereCount())
+    }
+
+    @Test
+    fun `members who open the app before they meet see each other`() {
+        air.isLinked = false
+        alice.openGroup()
+        bob.openGroup()
+        air.advance(60_000)
+        air.isLinked = true
+        air.meet(alice, bob)
+        air.settle()
+        assertEquals(2, alice.hereCount())
+        assertEquals(2, bob.hereCount())
+    }
+
+    @Test
+    fun `a member whose app is closed is not here`() {
+        bob.openGroup()
+        bob.say("one")
+        bob.coordinator.close()
+        alice.openGroup()
+        air.settle()
+        air.meet(alice, bob)
+        air.settle()
+        assertEquals(1, alice.hereCount())
+    }
 
     @Test
     fun `a long history arrives in full although its author has closed the app`() {
@@ -379,6 +490,28 @@ class MiniAppCoordinatorTest {
     }
 
     @Test
+    fun `strangers cannot push out opened sessions when there are only those`() {
+        repeat(MiniAppCoordinator.MAX_PER_CONVERSATION) { number ->
+            assertNotNull(alice.coordinator.open(alice.chatWith(bob), app.invite(ByteArray(16) { number.toByte() }), alice))
+        }
+        val before = alice.states.keys.toSet()
+        val frame = MiniAppFrame(ByteArray(16) { 99 }, MiniAppFrame.Body.Here(wantsAnswer = true)).encode()
+        alice.coordinator.onFrame(alice.chatWith(bob), bob.fingerprint, frame)
+        assertEquals(before, alice.states.keys)
+    }
+
+    @Test
+    fun `an app learns that someone changed their name`() {
+        alice.open(bob)
+        air.settle()
+        val before = alice.playerChanges
+        bob.name = "Bobby"
+        air.settle()
+        assertEquals(before + 1, alice.playerChanges)
+        assertTrue(alice.coordinator.players().values.any { it.first.name == "Bobby" })
+    }
+
+    @Test
     fun `a deleted conversation and a wipe leave nothing behind`() {
         alice.open(bob)
         alice.say("one")
@@ -445,6 +578,8 @@ class MiniAppCoordinatorTest {
         val states = mutableMapOf<String, MiniAppSessionState>()
         val seen = mutableListOf<String>()
         val live = mutableListOf<String>()
+        var name = fingerprint.take(4)
+        var playerChanges = 0
         private var isGone = Any()
         var coordinator = make()
             private set
@@ -473,8 +608,8 @@ class MiniAppCoordinatorTest {
         override fun myFingerprint() = fingerprint
         override fun people(conversationID: String): List<MiniAppPerson> {
             val peer = MiniAppCoordinator.directPeer(conversationID)
-            return if (peer != null) listOf(fingerprint, peer).map { MiniAppPerson(it, it.take(4)) }
-            else air.phones.map { MiniAppPerson(it.fingerprint, it.fingerprint.take(4)) }
+            return if (peer != null) air.phones.filter { it.fingerprint == fingerprint || it.fingerprint == peer }.map { MiniAppPerson(it.fingerprint, it.name) }
+            else air.phones.map { MiniAppPerson(it.fingerprint, it.name) }
         }
 
         override fun send(conversationID: String, frame: ByteArray, onlyTo: String?, live: Boolean): Boolean {
@@ -505,14 +640,18 @@ class MiniAppCoordinatorTest {
             live += payload.decodeToString()
         }
 
-        override fun onPlayersChanged() = Unit
+        override fun onPlayersChanged() {
+            playerChanges += 1
+        }
     }
 
     private class MemoryFiles : MiniAppFiles {
         val files = mutableMapOf<String, ByteArray>()
         var isFull = false
+        /** The key store does not answer. */
+        var isLocked = false
         override fun names() = files.keys.toList()
-        override fun load(name: String) = files[name]
+        override fun load(name: String) = if (isLocked) null else files[name]
         override fun save(name: String, bytes: ByteArray): Boolean {
             if (isFull) return false
             files[name] = bytes

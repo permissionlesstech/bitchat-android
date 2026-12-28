@@ -70,6 +70,30 @@ class MiniAppLibraryTest {
     }
 
     @Test
+    fun `an added app that cannot be read at first is there later`() {
+        library().add(note)
+        files.isLocked = true
+        val library = MiniAppLibrary({ File(assets, it).readBytes() }, files)
+        assertFalse(library.load())
+        assertNull(library.find(note.hashHex))
+        files.isLocked = false
+        assertTrue(library.load())
+        assertNotNull(library.find(note.hashHex))
+    }
+
+    @Test
+    fun `a file without a title gets one at the start of its head`() {
+        val script = "<script>const page = '<head><html>'</script>"
+        mapOf(
+            "<!doctype html>\n<!-- a > b -->\n<html lang=en>\n<head>$script" to "<!doctype html>\n<!-- a > b -->\n<html lang=en>\n<head><title>A&amp;B</title>$script",
+            "<!doctype html><header>x</header>$script" to "<!doctype html><title>A&amp;B</title><header>x</header>$script",
+            "<p>x</p>$script" to "<title>A&amp;B</title><p>x</p>$script"
+        ).forEach { (before, after) ->
+            assertEquals(after, MiniAppLibrary.titled(before.toByteArray(), "A&B").decodeToString())
+        }
+    }
+
+    @Test
     fun `a file whose content has changed is not opened under its old name`() {
         library().add(note)
         files.save(note.hashHex, "<!doctype html><title>Else</title>".toByteArray())
@@ -89,7 +113,9 @@ class MiniAppLibraryTest {
 internal class MemoryFiles : MiniAppFiles {
     private val files = mutableMapOf<String, ByteArray>()
     override fun names() = files.keys.toList()
-    override fun load(name: String) = files[name]
+    /** The key store does not answer. */
+    var isLocked = false
+    override fun load(name: String) = if (isLocked) null else files[name]
     override fun save(name: String, bytes: ByteArray): Boolean {
         files[name] = bytes
         return true

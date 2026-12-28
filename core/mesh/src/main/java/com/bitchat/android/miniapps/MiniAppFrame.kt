@@ -110,10 +110,10 @@ class MiniAppFrame(val sessionID: ByteArray, val body: Body) {
             val sessionID = buffer.bytes(MiniAppInvite.SESSION_ID_BYTES)
             val body = when (data[1].toInt()) {
                 KIND_HERE -> {
-                    if (!buffer.hasRemaining()) return null
+                    if (buffer.remaining() != 1) return null
                     Body.Here(buffer.get().toInt() and FLAG_WANTS_ANSWER != 0)
                 }
-                KIND_GONE -> Body.Gone
+                KIND_GONE -> if (buffer.hasRemaining()) return null else Body.Gone
                 KIND_DATA -> Body.Data(entries(buffer) ?: return null)
                 KIND_LIVE -> {
                     if (buffer.remaining() !in 1..MAX_LIVE_BYTES) return null

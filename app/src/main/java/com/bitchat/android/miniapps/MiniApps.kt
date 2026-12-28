@@ -12,6 +12,8 @@ import com.bitchat.android.model.PeerNickname
 import java.security.SecureRandom
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -45,6 +47,9 @@ class MiniApps internal constructor(
     private var bridge: MiniAppBridge? = null
     /** The page that [bridge] speaks with. While one page gives way to the next, both are there. */
     private var bridgeOwner: Any? = null
+    private var refused: (() -> Unit)? = null
+    /** Only used on the main thread. */
+    private var fetching: Job? = null
 
     /** What is known of each session, by [MiniAppCoordinator.sessionKey]. */
     val sessions: StateFlow<Map<String, MiniAppSessionState>> = _sessions.asStateFlow()
@@ -58,8 +63,10 @@ class MiniApps internal constructor(
 
     internal fun start() {
         scope.launch {
-            withContext(Dispatchers.IO) { library.load() }
-            coordinator.load()
+            while (!withContext(Dispatchers.IO) { library.load() }) delay(LOAD_RETRY_MS)
+        }
+        scope.launch {
+            while (!coordinator.load()) delay(LOAD_RETRY_MS)
         }
     }
 
@@ -71,7 +78,7 @@ class MiniApps internal constructor(
     suspend fun add(content: ByteArray, fileName: String): AddResult = withContext(Dispatchers.IO) {
         val app = MiniAppPackage.ofHtml(content) ?: MiniAppPackage.ofHtml(content, fileName)?.let {
             // The name has to be in the file, or it would be lost to everyone who gets it.
-            MiniAppPackage.ofHtml(titled(content, it.manifest.name))
+            MiniAppPackage.ofHtml(MiniAppLibrary.titled(content, it.manifest.name))
         }
         when {
             app == null -> AddResult.NOT_AN_APP
@@ -99,7 +106,7 @@ class MiniApps internal constructor(
 
     /**
      * Gets the app of [invite] from the others, unless we have it. [hostSender] is the sender ID of
-     * the invite, or null if it is ours. Callbacks come on the main thread.
+     * the invite, or null if it is ours. Called on the main thread, which gets the callbacks too.
      */
     fun fetch(
         conversationID: String,
@@ -108,8 +115,12 @@ class MiniApps internal constructor(
         onProgress: (Float) -> Unit,
         onResult: (ByteArray?) -> Unit
     ) {
-        scope.launch {
-            withContext(Dispatchers.IO) { library.content(invite.appHex) }?.let { content ->
+        fetching?.cancel()
+        fetching = scope.launch {
+            withContext(Dispatchers.IO) {
+                library.load()
+                library.content(invite.appHex)
+            }?.let { content ->
                 main.post { onResult(content) }
                 return@launch
             }
@@ -127,7 +138,11 @@ class MiniApps internal constructor(
         }
     }
 
-    fun cancelFetch() = post { coordinator.cancelFetch() }
+    fun cancelFetch() {
+        fetching?.cancel()
+        fetching = null
+        post { coordinator.cancelFetch() }
+    }
 
     /**
      * Opens the session for the page that is on screen. [emit], [haptic] and [onPlayers] are called
@@ -142,8 +157,14 @@ class MiniApps internal constructor(
         onPlayers: (here: Int) -> Unit,
         haptic: (kind: String) -> Unit,
         emit: (json: String) -> Unit,
-        onRefused: () -> Unit
+        onRefused: () -> Unit,
+        /** What was said before cannot be read right now. */
+        onUnreadable: () -> Unit
     ) = post {
+        if (!coordinator.isReadable(conversationID, invite.sessionHex)) {
+            main.post(onUnreadable)
+            return@post
+        }
         val host = host(conversationID, hostSender)
         val opened = MiniAppBridge(
             coordinator = coordinator,
@@ -159,7 +180,14 @@ class MiniApps internal constructor(
         val isOpen = opened.open(invite)
         bridge = opened.takeIf { isOpen }
         bridgeOwner = owner
+        refused = onRefused
         if (!isOpen) main.post(onRefused)
+    }
+
+    /** An app only takes part while it is on screen. */
+    fun setOnScreen(owner: Any, isOnScreen: Boolean) = post {
+        val current = bridge?.takeIf { bridgeOwner === owner } ?: return@post
+        if (!isOnScreen) current.pause() else if (!current.resume()) refused?.let { main.post(it) }
     }
 
     fun onPageMessage(owner: Any, text: String) = post { if (bridgeOwner === owner) bridge?.onPageMessage(text) }
@@ -171,8 +199,13 @@ class MiniApps internal constructor(
         if (bridgeOwner !== owner) return@post
         bridge = null
         bridgeOwner = null
+        refused = null
         coordinator.close()
     }
+
+    /** The chat was deleted, or that was undone. [forgetConversation] ends it. */
+    fun setDeleted(conversationID: String, isDeleted: Boolean) =
+        post { coordinator.setDeleted(conversationID, isDeleted) }
 
     fun forgetConversation(conversationID: String) = post { coordinator.forgetConversation(conversationID) }
 
@@ -245,13 +278,6 @@ class MiniApps internal constructor(
     }
 
     private companion object {
-        /** Puts a title in front of a file that has none. Browsers move it to the head. */
-        fun titled(content: ByteArray, name: String): ByteArray {
-            val text = content.decodeToString()
-            val escaped = name.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
-            val head = Regex("<head[^>]*>|<html[^>]*>|<!doctype[^>]*>", RegexOption.IGNORE_CASE).findAll(text)
-                .maxByOrNull { it.range.last }?.range?.last ?: -1
-            return (text.substring(0, head + 1) + "<title>$escaped</title>" + text.substring(head + 1)).toByteArray()
-        }
+        const val LOAD_RETRY_MS = 5_000L
     }
 }

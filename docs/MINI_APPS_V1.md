@@ -184,7 +184,8 @@ MUST rise from each message to the next. Everyone orders the messages of a sessi
 last one instead, so an absurd clock silences nobody.
 
 **A closed log.** Nothing more counts from an author whose clock does not rise, or who has passed 5,000
-messages or 256 KiB. SYNC then says `0x7fffffff` as the next number, which means "nothing more".
+messages or 256 KiB. SYNC then says `0x7fffffff` as the next number, which means "nothing more". It stays closed, also after a restart. Messages
+that wait for an earlier one count towards the 256 KiB.
 
 **SYNC.** It lists every author the sender knows. Who receives it:
 
@@ -204,12 +205,15 @@ In a private chat an author repeats what is not confirmed after 4, 12, 36 and 10
 other person comes back. In a group, messages that found no way out go when there is one.
 
 **Storage first.** An author stores a message before it is sent, and does not send one that cannot be stored.
-Otherwise its number could be used twice.
+Otherwise its number could be used twice. For the same reason a session whose file cannot be read right now MUST NOT be
+started over.
 
 **Lost storage.** Someone who has no messages of their own in a session, while a SYNC says there are some,
 has lost them. They MUST NOT send DATA there again, because their numbers would clash.
 
-**Presence.** HERE and LIVE say that someone has the app open, GONE that they closed it. Without
+**Presence.** HERE and LIVE say that someone has the app open, GONE that they closed it or that it is not on screen any more.
+HERE with bit 0 goes to the other person or member on reconnecting. It also answers a SYNC from someone who does not count
+as here, at most every 12 seconds, since a SYNC comes with the app closed as well. Without
 another frame it ends after 50 seconds for someone on the mesh, and after 10 minutes otherwise, since
 relays are spared the heartbeat.
 
@@ -336,9 +340,9 @@ The page comes from someone in the chat. A client MUST keep it from everything b
 SHOULD do so in more than one way, since each has had holes. On Android:
 
 - **Nothing to load.** The page has a made-up address, `https://app.bitchat.invalid/`. The app itself answers every request:
-  the page once, and 403 for the rest. `blockNetworkLoads` is on, and the engine's proxy for the whole process points
+  the page for its own address, and 403 for the rest. `blockNetworkLoads` is on, and the engine's proxy for the whole process points
   to a dead port.
-- **Content Security Policy**: `default-src 'none'`, inline scripts and styles, pictures, sounds and fonts from
+- **Content Security Policy**: `default-src 'none'`, inline scripts and styles, `eval` and WebAssembly, pictures, sounds and fonts from
   `data:` and `blob:` only, no connections, frames, workers, forms or plugins, and `sandbox allow-scripts`, which takes the
   page's origin and with it all storage.
 - **WebRTC, WebSocket, workers and `window.open`** are removed in every frame before any script of the page runs, since WebRTC
@@ -349,7 +353,8 @@ SHOULD do so in more than one way, since each has had holes. On Android:
 - **One way out.** The page hands JSON text to the client and gets JSON text back, from the main frame only. No
   native object is exposed, and nothing received is ever made part of a script.
 - **Fail closed.** If the installed WebView lacks the message listener, the document start script or the proxy override, no app is opened.
-- An app runs only while it is on screen.
+- **An app runs only while it is on screen.** Otherwise its timers stop and it leaves the session: the others get GONE, and what
+  arrives counts as new. Back on screen, the page goes on where it was and gets what it missed.
 
 On iOS the same can be built with `WKWebView`: `loadHTMLString` or a `WKURLSchemeHandler` for the page, a
 `WKContentRuleList` that blocks everything, a non-persistent data store, a `WKUserScript` at document start in all

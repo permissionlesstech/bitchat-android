@@ -66,6 +66,9 @@ class MiniAppCoordinator(
     private class Open(val session: MiniAppSession, val me: PlayerID, val listener: MiniAppListener) {
         /** Who has it open too, and until when we believe it. */
         val here = mutableMapOf<PlayerID, Long>()
+        /** When we last asked someone whether they have it open. */
+        val askedAtMs = mutableMapOf<String, Long>()
+        var people = emptyList<MiniAppPerson>()
     }
 
     private class Download(
@@ -86,7 +89,10 @@ class MiniAppCoordinator(
     }
 
     private val sessions = linkedMapOf<String, MiniAppSession>()
-    private var isLoaded = false
+    /** The files that could not be read yet, or null before the first try. */
+    private var unread: Set<String>? = null
+    /** Conversations that were deleted while some files could not be read. */
+    private val deletedUnread = mutableSetOf<String>()
     private var open: Open? = null
     private var download: Download? = null
     private var heartbeat: GroupEnvironment.Cancellable? = null
@@ -103,19 +109,36 @@ class MiniAppCoordinator(
     private val rests = mutableMapOf<Pair<String, String>, GroupEnvironment.Cancellable>()
     private val servedAtMs = mutableMapOf<Triple<String, String, Int>, Long>()
 
-    fun load() {
-        if (isLoaded) return
-        isLoaded = true
-        files.names().forEach { name ->
-            val stored = files.load(name) ?: return@forEach
-            val session = MiniAppSession.decode(stored)
-            if (session == null || environment.nowMs - session.lastActivityMs > MAX_AGE_MS) {
-                files.delete(name)
-            } else {
-                sessions[key(session)] = session
-                publish(session)
-            }
+    /** Returns false if the key store did not answer for some sessions. They are left alone until it does. */
+    fun load(): Boolean {
+        val names = unread ?: files.names()
+        if (unread?.isEmpty() == true) return true
+        unread = names.filterNotTo(mutableSetOf(), ::load)
+        if (unread?.isEmpty() == true) deletedUnread.clear()
+        return unread?.isEmpty() == true
+    }
+
+    private fun load(name: String): Boolean {
+        val stored = files.load(name) ?: return false
+        val session = MiniAppSession.decode(stored)
+        val isOver = session == null || session.isDeleted || session.conversationID in deletedUnread ||
+            environment.nowMs - session.lastActivityMs > MAX_AGE_MS
+        if (session == null || isOver) {
+            files.delete(name)
+        } else {
+            sessions[key(session)] = session
+            publish(session)
         }
+        return true
+    }
+
+    /**
+     * Whether the session is known, or known to be new. Starting it over while its file cannot be read
+     * would use its numbers again and replace what is stored.
+     */
+    fun isReadable(conversationID: String, sessionHex: String): Boolean {
+        load()
+        return fileName(sessionKey(conversationID, sessionHex)) !in unread.orEmpty()
     }
 
     // The app on screen
@@ -123,16 +146,20 @@ class MiniAppCoordinator(
     /** Remembers that we have shared the app of [invite], so that others can get it from us. */
     fun share(conversationID: String, invite: MiniAppInvite) {
         load()
-        session(conversationID, invite.sessionID).appHashHex = invite.appHex
-        save(sessions.getValue(sessionKey(conversationID, invite.sessionHex)))
+        val session = session(conversationID, invite.sessionID)
+        session.appHashHex = invite.appHex
+        save(session)
     }
 
-    /** Opens the session and returns our own ID in it, or null if we are not in the conversation. */
+    /**
+     * Opens the session and returns our own ID in it, or null if we are not in the conversation or it
+     * is not [isReadable].
+     */
     fun open(conversationID: String, invite: MiniAppInvite, listener: MiniAppListener): PlayerID? {
-        load()
         close()
         val fingerprint = environment.myFingerprint() ?: return null
-        if (environment.people(conversationID).none { it.fingerprint == fingerprint }) return null
+        val people = environment.people(conversationID)
+        if (people.none { it.fingerprint == fingerprint } || !isReadable(conversationID, invite.sessionHex)) return null
         val session = session(conversationID, invite.sessionID)
         val me = MiniAppPlayers.id(invite.sessionID, fingerprint)
         session.appHashHex = invite.appHex
@@ -140,7 +167,7 @@ class MiniAppCoordinator(
         session.join(me)
         session.lastActivityMs = environment.nowMs
         save(session)
-        open = Open(session, me, listener)
+        open = Open(session, me, listener).also { it.people = people }
         send(session, Body.Here(wantsAnswer = true))
         sendSync(session)
         beat()
@@ -321,12 +348,14 @@ class MiniAppCoordinator(
         val known = sessions[sessionKey(conversationID, frame.sessionID.hexEncodedString())]
         val startsSession = when (frame.body) {
             is Body.Data, is Body.Here -> true
-            // They have said something that never reached us.
+            // They have said something that never reached us. If only we have, it was deleted here, and
+            // stays so: whoever opens the invite again learns from the answer that their messages are lost.
             is Body.Sync -> (frame.body.next[from] ?: 1) > 1
             else -> false
         }
         if (known == null && !startsSession) return
-        val session = known ?: session(conversationID, frame.sessionID)
+        if (known == null && !isReadable(conversationID, frame.sessionID.hexEncodedString())) return
+        val session = known ?: roomFor(conversationID, frame.sessionID) ?: return
         val current = open?.takeIf { it.session === session }
         // Only what an open app sends says that it is open.
         if (current != null && (frame.body is Body.Here || frame.body is Body.Live || from in current.here && frame.body != Body.Gone)) {
@@ -345,19 +374,37 @@ class MiniAppCoordinator(
             Body.Gone -> if (current?.here?.remove(from) != null) current.listener.onPlayersChanged()
             is Body.Data -> onData(session, current, from, body)
             is Body.Live -> current?.listener?.onLive(from, body.payload)
-            is Body.Sync -> onSync(session, person, from, me, body)
+            is Body.Sync -> {
+                if (current != null && from !in current.here) askWhetherHere(current, fingerprint)
+                onSync(session, person, from, me, body)
+            }
             is Body.Get -> onGet(session, person, body, me)
             is Body.Chunk -> Unit
         }
     }
 
+    /**
+     * A SYNC comes with the app closed as well, so it does not say who is here. But after a lost
+     * connection it may be the first we hear of someone, so ask.
+     */
+    private fun askWhetherHere(current: Open, fingerprint: String) {
+        val nowMs = environment.nowMs
+        if (nowMs - (current.askedAtMs[fingerprint] ?: 0) < ASK_COOLDOWN_MS) return
+        current.askedAtMs[fingerprint] = nowMs
+        send(current.session, Body.Here(wantsAnswer = true), onlyTo = fingerprint)
+    }
+
     private fun onData(session: MiniAppSession, current: Open?, from: PlayerID, data: Body.Data) {
+        val before = session.next(from)
         val ready = session.add(from, data.entries)
         if (ready.isNotEmpty()) {
             session.lastActivityMs = environment.nowMs
             if (current == null) session.hasNews = true
             save(session)
             current?.listener?.onMessages(ready.map { MiniAppMessage(from, it) })
+        } else if (session.next(from) != before) {
+            // Their log was closed, and stays so.
+            save(session)
         }
         // In a private chat this confirms the message. In a group only a gap is worth a word.
         if (!GroupIds.isGroup(session.conversationID) || session.hasGap()) requestSync(session)
@@ -372,7 +419,8 @@ class MiniAppCoordinator(
             save(session)
         }
         if (!GroupIds.isGroup(session.conversationID)) {
-            confirmed[key(session)] = theyNeed
+            // An older SYNC may arrive after a newer one.
+            confirmed[key(session)] = maxOf(theyNeed, confirmed[key(session)] ?: 1)
             if (theyNeed >= session.next(me)) retries.remove(key(session))?.cancel()
         }
         val nowMs = environment.nowMs
@@ -407,7 +455,11 @@ class MiniAppCoordinator(
             val isOpen = open?.session === session
             if (GroupIds.isGroup(session.conversationID)) {
                 sendUnsent(session)
-                if (isOpen) requestSync(session)
+                val isMember = isOpen && environment.people(session.conversationID).any { it.fingerprint == fingerprint }
+                if (isMember) {
+                    send(session, Body.Here(wantsAnswer = true), onlyTo = fingerprint)
+                    requestSync(session)
+                }
                 return@forEach
             }
             if (session.conversationID != directConversation(fingerprint)) return@forEach
@@ -437,8 +489,17 @@ class MiniAppCoordinator(
         if (sendEntries(session, session.entries(me, from), onlyTo = null)) unsentFrom.remove(key(session))
     }
 
+    /** The chat was deleted, or that was undone. If BitChat ends in between, its sessions stay deleted. */
+    fun setDeleted(conversationID: String, isDeleted: Boolean) {
+        if (!load() && isDeleted) deletedUnread += conversationID else deletedUnread -= conversationID
+        sessions.values.filter { it.conversationID == conversationID }.forEach {
+            it.isDeleted = isDeleted
+            saveNow(it)
+        }
+    }
+
     fun forgetConversation(conversationID: String) {
-        load()
+        if (!load()) deletedUnread += conversationID
         if (open?.session?.conversationID == conversationID) close()
         if (download?.conversationID == conversationID) cancelFetch()
         sessions.values.filter { it.conversationID == conversationID }.forEach(::forget)
@@ -455,6 +516,9 @@ class MiniAppCoordinator(
         open = null
         unsaved.clear()
         sessions.values.toList().forEach(::forget)
+        unread.orEmpty().forEach(files::delete)
+        unread = emptySet()
+        deletedUnread.clear()
         pendingSyncs.clear()
         lastSentMs.clear()
         servedAtMs.clear()
@@ -527,12 +591,24 @@ class MiniAppCoordinator(
             val current = open ?: return@schedule
             sendSync(current.session, live = true)
             val nowMs = environment.nowMs
-            if (current.here.values.removeAll { it < nowMs }) current.listener.onPlayersChanged()
+            val people = environment.people(current.session.conversationID)
+            val hasLeft = current.here.values.removeAll { it < nowMs }
+            if (hasLeft || people != current.people) {
+                current.people = people
+                current.listener.onPlayersChanged()
+            }
             beat()
         }
     }
 
     // Sessions
+
+    /** The session that someone else begins, or null if there is only room at the cost of one we have opened. */
+    private fun roomFor(conversationID: String, sessionID: ByteArray): MiniAppSession? {
+        val inConversation = sessions.values.filter { it.conversationID == conversationID }
+        val isFull = inConversation.size >= MAX_PER_CONVERSATION && inConversation.all { it.appHashHex != null }
+        return if (isFull) null else session(conversationID, sessionID)
+    }
 
     private fun session(conversationID: String, sessionID: ByteArray): MiniAppSession =
         sessions.getOrPut(sessionKey(conversationID, sessionID.hexEncodedString())) {
@@ -554,6 +630,7 @@ class MiniAppCoordinator(
         confirmed.remove(key(session))
         unsentFrom.remove(key(session))
         retries.remove(key(session))?.cancel()
+        rests.keys.filter { it.first == key(session) }.forEach { rests.remove(it)?.cancel() }
         files.delete(fileName(session))
         onStateChanged(key(session), null)
     }
@@ -588,8 +665,9 @@ class MiniAppCoordinator(
 
     private fun key(session: MiniAppSession) = sessionKey(session.conversationID, session.id)
 
-    private fun fileName(session: MiniAppSession) =
-        sha256(key(session).toByteArray()).hexEncodedString()
+    private fun fileName(session: MiniAppSession) = fileName(key(session))
+
+    private fun fileName(key: String) = sha256(key.toByteArray()).hexEncodedString()
 
     companion object {
         /** The same session ID in another conversation is another session. */
@@ -612,6 +690,7 @@ class MiniAppCoordinator(
         private const val MAX_RESENT = 200
         private const val PART_DELAY_MS = 2_000L
         private const val HEARTBEAT_MS = 15_000L
+        private const val ASK_COOLDOWN_MS = 12_000L
         private const val PRESENCE_MS = 50_000L
         private const val REMOTE_PRESENCE_MS = 10 * 60 * 1000L
         private const val RESUME_MS = 3 * 24 * 60 * 60 * 1000L

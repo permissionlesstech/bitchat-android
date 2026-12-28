@@ -27,12 +27,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
-import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.bitchat.android.R
 import com.bitchat.android.core.ui.component.button.BackButton
@@ -51,13 +52,14 @@ import com.bitchat.android.ui.ConversationHeader
 import com.bitchat.android.ui.ConversationHeaderAction
 import com.bitchat.android.ui.HeaderIconSize
 import com.bitchat.android.ui.rememberConversationPerson
+import com.bitchat.android.ui.rememberIsTakingTooLong
 import com.bitchat.android.ui.theme.LocalPaperPalette
 import com.bitchat.android.ui.theme.PaperPalette
 
 /** What stands where the app goes. */
 private sealed interface AppStage {
     data object Loading : AppStage
-    class Running(val content: ByteArray) : AppStage
+    class Running(val content: ByteArray, val script: String) : AppStage
     /** Nobody who has the app could be reached. */
     data object Unavailable : AppStage
     /** Made for a later version of BitChat. */
@@ -89,6 +91,10 @@ internal fun MiniAppScreen(
     var attempt by remember { mutableIntStateOf(0) }
     var stage by remember { mutableStateOf<AppStage>(AppStage.Loading) }
     var progress by remember { mutableStateOf<Float?>(null) }
+    val isSlow = rememberIsTakingTooLong(
+        isWaiting = stage == AppStage.Loading, patienceMs = PATIENCE_MS, attempt = attempt to progress
+    )
+    val context = LocalContext.current
     var here by remember { mutableIntStateOf(0) }
 
     LaunchedEffect(invite, appConversation, attempt) {
@@ -101,12 +107,13 @@ internal fun MiniAppScreen(
         // Without a conversation the person is still being looked up.
         if (stage != AppStage.Loading || invite == null || appConversation == null) return@LaunchedEffect
         MiniAppSandbox.cutOff()
+        val script = MiniAppSandbox.script(context)
         viewModel.miniApps.fetch(
             conversationID = appConversation,
             invite = invite,
             hostSender = host,
             onProgress = { progress = it },
-            onResult = { content -> stage = content?.let(AppStage::Running) ?: AppStage.Unavailable }
+            onResult = { content -> stage = content?.let { AppStage.Running(it, script) } ?: AppStage.Unavailable }
         )
     }
     DisposableEffect(Unit) { onDispose { viewModel.miniApps.cancelFetch() } }
@@ -142,6 +149,7 @@ internal fun MiniAppScreen(
                     if (shown is AppStage.Running && invite != null && appConversation != null) {
                         RunningApp(
                             content = shown.content,
+                            script = shown.script,
                             conversationID = appConversation,
                             invite = invite,
                             host = host,
@@ -151,7 +159,7 @@ internal fun MiniAppScreen(
                             onStopped = { stage = AppStage.Stopped }
                         )
                     } else {
-                        StageNote(shown, progress, onRetry = { attempt += 1 })
+                        StageNote(shown, progress, isSlow, onRetry = { attempt += 1 })
                     }
                 }
             }
@@ -160,13 +168,13 @@ internal fun MiniAppScreen(
 }
 
 @Composable
-private fun StageNote(stage: AppStage, progress: Float?, onRetry: () -> Unit) {
+private fun StageNote(stage: AppStage, progress: Float?, isSlow: Boolean, onRetry: () -> Unit) {
     val title: Int
     val body: Int
     when (stage) {
         AppStage.Loading, is AppStage.Running -> {
             title = R.string.mini_app_loading
-            body = R.string.mini_app_loading_hint
+            body = if (isSlow) R.string.mini_app_unavailable_hint else R.string.mini_app_loading_hint
         }
         AppStage.Unavailable -> {
             title = R.string.mini_app_unavailable
@@ -189,7 +197,8 @@ private fun StageNote(stage: AppStage, progress: Float?, onRetry: () -> Unit) {
             body = R.string.mini_app_stopped_hint
         }
     }
-    val canRetry = stage == AppStage.Unavailable || stage == AppStage.Stopped
+    val canRetry = stage == AppStage.Unavailable || stage == AppStage.Stopped ||
+        stage == AppStage.Loading && isSlow
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         PaperEmptyState(
             icon = PaperIcons.Gamepad,
@@ -211,6 +220,7 @@ private fun StageNote(stage: AppStage, progress: Float?, onRetry: () -> Unit) {
 @Composable
 private fun RunningApp(
     content: ByteArray,
+    script: String,
     conversationID: String,
     invite: MiniAppInvite,
     host: String?,
@@ -235,14 +245,20 @@ private fun RunningApp(
             onPlayers = onPlayers,
             haptic = { kind -> hapticView.performHapticFeedback(hapticOf(kind)) },
             emit = { json -> page[0]?.send(json) },
-            onRefused = onLeft
+            onRefused = onLeft,
+            onUnreadable = onStopped
         )
         onDispose { miniApps.close(page) }
     }
     LaunchedEffect(surroundings) { miniApps.onSurroundingsChanged(page, surroundings) }
-    LifecycleResumeEffect(content) {
-        page[0]?.onResume()
-        onPauseOrDispose { page[0]?.onPause() }
+    // Not when paused: next to another app or under a dialog it is still on screen.
+    LifecycleStartEffect(content) {
+        page[0]?.setOnScreen(true)
+        miniApps.setOnScreen(page, true)
+        onStopOrDispose {
+            page[0]?.setOnScreen(false)
+            miniApps.setOnScreen(page, false)
+        }
     }
 
     key(content) {
@@ -252,6 +268,7 @@ private fun RunningApp(
                 MiniAppWebView(
                     context = context,
                     content = content,
+                    script = script,
                     background = palette.paper.toArgb(),
                     onMessage = { miniApps.onPageMessage(page, it) },
                     onStopped = {
@@ -274,6 +291,8 @@ private fun RunningApp(
         )
     }
 }
+
+private const val PATIENCE_MS = 15_000L
 
 private fun surroundingsOf(palette: PaperPalette, language: String): MiniAppSurroundings {
     fun css(color: Color) = MiniAppSandbox.css(color.toArgb())

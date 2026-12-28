@@ -112,6 +112,45 @@ class MiniAppBridgeTest {
         assertTrue(sent.none { it.body is MiniAppFrame.Body.Data || it.body is MiniAppFrame.Body.Live })
     }
 
+    private fun hear(number: Int, json: String) = coordinator.onFrame(
+        conversation, peer,
+        MiniAppFrame(invite.sessionID, MiniAppFrame.Body.Data(listOf(MiniAppEntry(number, number, json.toByteArray())))).encode()
+    )
+
+    private fun heard() = answers.filter { it.get("event")?.asString == "messages" }
+        .flatMap { it.getAsJsonArray("messages") }.map { it.asJsonObject.get("json").asString }
+
+    @Test
+    fun `an app that leaves the screen is gone for the others and catches up when it returns`() {
+        call("start")
+        hear(1, "1")
+        assertEquals(listOf("1"), heard())
+        sent.clear()
+        bridge.pause()
+        assertTrue(sent.any { it.body == MiniAppFrame.Body.Gone })
+        assertEquals("not on screen", error(call("send", "2")))
+        hear(2, "2")
+        assertEquals(emptyList<String>(), heard())
+        sent.clear()
+        assertTrue(bridge.resume())
+        assertTrue(sent.any { it.body is MiniAppFrame.Body.Here })
+        assertEquals("only what it has not got", listOf("2"), heard())
+        assertNull(error(call("send", "3")))
+    }
+
+    @Test
+    fun `an app that starts while off screen gets everything once it is back`() {
+        call("start")
+        call("save", "7")
+        bridge.pause()
+        assertNull(call("start", id = 9))
+        answers.clear()
+        bridge.resume()
+        val value = answers.single { it.get("reply")?.asInt == 9 }.getAsJsonObject("value")
+        assertEquals("7", value.get("saved").asString)
+        assertEquals(2, value.getAsJsonArray("players").size())
+    }
+
     @Test
     fun `nonsense from the page is ignored`() {
         call("start")

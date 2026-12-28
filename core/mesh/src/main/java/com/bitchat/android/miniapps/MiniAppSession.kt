@@ -34,6 +34,9 @@ class MiniAppSession(
     /** Something was said since the app was last open here. */
     var hasNews = false
 
+    /** Its chat was deleted, which can still be undone for a moment. Not loaded again. */
+    var isDeleted = false
+
     private class Log {
         val entries = mutableListOf<MiniAppEntry>()
         val early = sortedMapOf<Int, MiniAppEntry>()
@@ -72,9 +75,16 @@ class MiniAppSession(
         // An app nobody opened here gets little space. The rest is asked for when it is opened.
         if (appHashHex == null && bytes + entries.sumOf { it.payload.size } > MAX_UNOPENED_BYTES) return emptyList()
         val log = logs.getOrPut(author, ::Log)
+        if (log.isClosed) return emptyList()
+        var held = log.bytes + log.early.values.sumOf { it.payload.size }
         entries.forEach { entry ->
+            val isNext = entry.sequence == log.next
             val isWanted = entry.sequence >= log.next && entry.sequence - log.next < MAX_EARLY
-            if (isWanted && log.early.putIfAbsent(entry.sequence, entry) == null) bytes += entry.payload.size
+            // What waits takes space as well. The next one is always looked at, or nothing would go on.
+            if (!isWanted || !isNext && held + entry.payload.size > MAX_AUTHOR_BYTES) return@forEach
+            if (log.early.putIfAbsent(entry.sequence, entry) != null) return@forEach
+            bytes += entry.payload.size
+            held += entry.payload.size
         }
         val ready = mutableListOf<MiniAppEntry>()
         while (true) {
@@ -133,6 +143,7 @@ class MiniAppSession(
             writeUTF(appHashHex.orEmpty())
             writeBoolean(hasNews)
             writeBoolean(hasLostOwn)
+            writeBoolean(isDeleted)
             writeInt(note.size)
             write(note)
             writeInt(present.size)
@@ -140,6 +151,7 @@ class MiniAppSession(
             writeInt(logs.size)
             logs.forEach { (author, log) ->
                 writeUTF(author)
+                writeBoolean(log.isClosed)
                 // What came early is asked for again.
                 writeInt(log.entries.size)
                 log.entries.forEach {
@@ -161,24 +173,28 @@ class MiniAppSession(
         const val NOTHING_MORE = Int.MAX_VALUE
         private const val CLOCK_LIMIT = 1 shl 30
         private const val MAX_EARLY = 256
-        private const val STORAGE_VERSION = 1
+        private const val STORAGE_VERSION = 2
 
         fun decode(data: ByteArray): MiniAppSession? = try {
             DataInputStream(ByteArrayInputStream(data)).run {
-                if (readByte().toInt() != STORAGE_VERSION) return null
+                val version = readByte().toInt()
+                // Version 1 did not say whether a chat was deleted or a log closed.
+                if (version !in 1..STORAGE_VERSION) return null
                 val conversationID = readUTF()
                 val sessionID = ByteArray(16).also(::readFully)
                 MiniAppSession(conversationID, sessionID, readLong()).also { session ->
                     session.appHashHex = readUTF().ifEmpty { null }
                     session.hasNews = readBoolean()
                     session.hasLostOwn = readBoolean()
+                    session.isDeleted = version > 1 && readBoolean()
                     session.note = ByteArray(readInt()).also(::readFully)
                     repeat(readInt()) { session.present += readUTF() }
                     repeat(readInt()) {
                         val author = readUTF()
+                        val isClosed = version > 1 && readBoolean()
                         session.restore(author, List(readInt()) { index ->
                             MiniAppEntry(index + 1, readInt(), ByteArray(readUnsignedShort()).also(::readFully))
-                        })
+                        }, isClosed)
                     }
                 }
             }
@@ -188,8 +204,9 @@ class MiniAppSession(
     }
 
     /** Entries from storage are complete and in order, however many there are. */
-    private fun restore(author: PlayerID, entries: List<MiniAppEntry>) {
+    private fun restore(author: PlayerID, entries: List<MiniAppEntry>, isClosed: Boolean) {
         val log = logs.getOrPut(author, ::Log)
+        log.isClosed = isClosed
         entries.forEach {
             log.entries += it
             log.bytes += it.payload.size

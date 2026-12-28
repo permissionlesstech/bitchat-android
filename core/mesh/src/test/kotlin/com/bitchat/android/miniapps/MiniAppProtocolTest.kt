@@ -88,6 +88,8 @@ class MiniAppProtocolTest {
             "0201${head}01" to "version",
             "0109$head" to "kind",
             "0101$head" to "no flags",
+            "0101${head}0100" to "more than the flags",
+            "0102${head}00" to "a farewell with more to say",
             "0103$head" to "no entries",
             "0103${head}000000010000000500087b2261223a317d" to "entry cut short",
             "0103${head}000000000000000500077b2261223a317d" to "number zero",

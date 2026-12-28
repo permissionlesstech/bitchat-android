@@ -29,7 +29,9 @@ import androidx.webkit.WebViewFeature
 import com.bitchat.android.miniapps.MiniAppLibrary
 import java.io.ByteArrayInputStream
 import kotlin.coroutines.resume
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
 
 /**
  * Runs one mini app, cut off from everything but its session.
@@ -43,6 +45,8 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 internal class MiniAppWebView(
     context: Context,
     private val content: ByteArray,
+    /** `bitchat.js`. */
+    script: String,
     background: Int,
     private val onMessage: (json: String) -> Unit,
     /** The engine died, or was killed for its memory. This view is of no more use. */
@@ -76,9 +80,22 @@ internal class MiniAppWebView(
         webChromeClient = Chrome
         val anywhere = setOf("*")
         WebViewCompat.addWebMessageListener(this, PORT_NAME, anywhere, ::onPageMessage)
-        val script = context.assets.open("${MiniAppLibrary.ASSETS}/bitchat.js").use { it.readBytes().decodeToString() }
         // In every frame, before any script of the page.
         WebViewCompat.addDocumentStartJavaScript(this, script, anywhere)
+    }
+
+    /**
+     * Lets the page run or stops it, timers included. Those stop for all pages of the process, but
+     * there are no others, and the next one starts them again.
+     */
+    fun setOnScreen(isOnScreen: Boolean) {
+        if (isOnScreen) {
+            onResume()
+            resumeTimers()
+        } else {
+            pauseTimers()
+            onPause()
+        }
     }
 
     fun start() = loadUrl(MiniAppSandbox.PAGE_URL)
@@ -102,7 +119,7 @@ internal class MiniAppWebView(
     private inner class Client : WebViewClient() {
         /** Answers everything itself, so nothing is left for the network. */
         override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse {
-            val isPage = request.isForMainFrame && request.url.toString() == MiniAppSandbox.PAGE_URL
+            val isPage = MiniAppSandbox.isPage(request.url.toString(), request.isForMainFrame)
             return WebResourceResponse(
                 if (isPage) "text/html" else "text/plain",
                 "utf-8",
@@ -180,7 +197,7 @@ internal object MiniAppSandbox {
             "style-src 'unsafe-inline'",
             "img-src data: blob:",
             "media-src data: blob:",
-            "font-src data:",
+            "font-src data: blob:",
             "connect-src 'none'",
             "frame-src 'none'",
             "worker-src 'none'",
@@ -197,6 +214,14 @@ internal object MiniAppSandbox {
         "X-DNS-Prefetch-Control" to "off",
         "Cache-Control" to "no-store"
     )
+
+    /** Everything else that is asked for gets a 403. */
+    fun isPage(url: String, isForMainFrame: Boolean) = isForMainFrame && url == PAGE_URL
+
+    /** The BitChat side of every page. */
+    suspend fun script(context: Context): String = withContext(Dispatchers.IO) {
+        context.assets.open("${MiniAppLibrary.ASSETS}/bitchat.js").use { it.readBytes().decodeToString() }
+    }
 
     /** Whether the installed engine can keep an app apart. Without that we open none. */
     val isSupported: Boolean
