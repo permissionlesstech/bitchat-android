@@ -340,6 +340,11 @@ Geist Mono metadata labels, WCAG AA contrast, haptics, and accessibility:
 | `button_row` | Primary / Secondary / Tonal / Destructive action pills |
 | `svg_sprite` | Strictly sanitized monochrome vector path sprite (viewBox `<= 256`, path-only commands `M/L/H/V/C/S/Q/T/A/Z`, `<= 24` paths, `<= 4,096` chars; rejects `<script>`, CSS, `<style>`, `url()`, external refs, and event handlers) |
 
+**Allowlisted Procedural Sound Effects (`effects: [{ type: "sound", id, delayMs? }]`):**
+Scripts may emit only allowlisted sound IDs (`chess_select`, `chess_move`, `chess_capture`,
+`chess_castle`, `chess_check`, `chess_game_over`, `ui_click`), synthesized locally in memory with a
+one-tap mute toggle in the match top bar (zero arbitrary audio assets or external URLs).
+
 ---
 
 ## 7. Default Built-in Starter Catalog

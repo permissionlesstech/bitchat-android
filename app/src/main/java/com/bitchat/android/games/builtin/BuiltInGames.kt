@@ -311,14 +311,15 @@ function legalMovesFrom(board, r, c, castling) {
     // Castling
     if (!inCheck(board, color)) {
       const homeRow = color === "w" ? 7 : 0;
+      const rookChar = color === "w" ? "R" : "r";
       const kRight = color === "w" ? castling.K : castling.k;
       const qRight = color === "w" ? castling.Q : castling.q;
-      if (r === homeRow && c === 4 && kRight && !board[homeRow][5] && !board[homeRow][6]) {
+      if (r === homeRow && c === 4 && kRight && board[homeRow][7] === rookChar && !board[homeRow][5] && !board[homeRow][6]) {
         if (!isAttacked(board, homeRow, 5, opp) && !isAttacked(board, homeRow, 6, opp)) {
           raw.push([homeRow, 6]);
         }
       }
-      if (r === homeRow && c === 4 && qRight && !board[homeRow][3] && !board[homeRow][2] && !board[homeRow][1]) {
+      if (r === homeRow && c === 4 && qRight && board[homeRow][0] === rookChar && !board[homeRow][3] && !board[homeRow][2] && !board[homeRow][1]) {
         if (!isAttacked(board, homeRow, 3, opp) && !isAttacked(board, homeRow, 2, opp)) {
           raw.push([homeRow, 2]);
         }
@@ -374,10 +375,19 @@ function commitChessMove(state, fr, fc, tr, tc) {
     if (check) { status = "checkmate"; winner = state.turn; }
     else { status = "stalemate"; winner = "draw"; }
   }
+  const isCastle = (p === "K" || p === "k") && Math.abs(tc - fc) === 2;
   const sym = p.toUpperCase() === "P" ? "" : p.toUpperCase();
   const capMark = captured ? "x" : "-";
   const suffix = status === "checkmate" ? "#" : (check ? "+" : "");
-  const notation = `${state.moveCount + 1}. ${sym}${squareName(fr, fc)}${capMark}${squareName(tr, tc)}${suffix}`;
+  const notation = isCastle
+    ? `${state.moveCount + 1}. ${tc === 6 ? "O-O" : "O-O-O"}${suffix}`
+    : `${state.moveCount + 1}. ${sym}${squareName(fr, fc)}${capMark}${squareName(tr, tc)}${suffix}`;
+
+  let sound = "chess_move";
+  if (status === "checkmate" || status === "stalemate") sound = "chess_game_over";
+  else if (check) sound = "chess_check";
+  else if (isCastle) sound = "chess_castle";
+  else if (captured) sound = "chess_capture";
 
   return {
     ...state,
@@ -386,6 +396,7 @@ function commitChessMove(state, fr, fc, tr, tc) {
     castling,
     selected: null,
     lastMove: { fr, fc, tr, tc },
+    lastSound: sound,
     moveCount: state.moveCount + 1,
     status,
     winner,
@@ -424,7 +435,7 @@ function reduce(state, event, ctx) {
         selected: null,
         log: [`${loserColor === "w" ? "White" : "Black"} resigned`, ...state.log].slice(0, 30)
       },
-      effects: []
+      effects: [{ type: "sound", id: "chess_game_over" }]
     };
   }
   if (state.status !== "playing") return { state, effects: [] };
@@ -436,7 +447,7 @@ function reduce(state, event, ctx) {
       return { state: { ...state, selected: null }, effects: [] };
     }
     if (pieceColor(state.board[r][c]) === state.turn) {
-      return { state: { ...state, selected: { r, c } }, effects: [] };
+      return { state: { ...state, selected: { r, c } }, effects: [{ type: "sound", id: "chess_select" }] };
     }
     return { state: { ...state, selected: null }, effects: [] };
   }
@@ -453,6 +464,7 @@ function reduce(state, event, ctx) {
     if (!legal.some(([lr, lc]) => lr === tr && lc === tc)) return { state, effects: [] };
 
     let next = commitChessMove(state, fr, fc, tr, tc);
+    const effects = [{ type: "sound", id: next.lastSound || "chess_move" }];
 
     // Deterministic local bot response in solo mode
     if (next.mode === "solo" && next.status === "playing" && next.turn === "b") {
@@ -471,9 +483,10 @@ function reduce(state, event, ctx) {
         }
         const pick = bestMoves[ctx.rng.nextInt(bestMoves.length)];
         next = commitChessMove(next, pick.fr, pick.fc, pick.tr, pick.tc);
+        effects.push({ type: "sound", id: next.lastSound || "chess_move", delayMs: 180 });
       }
     }
-    return { state: next, effects: [] };
+    return { state: next, effects };
   }
 
   return { state, effects: [] };
@@ -486,6 +499,16 @@ function render(state, ctx) {
   const flip = state.mode === "mpm_1v1" && myColor === "b";
 
   const legalTargets = {};
+  const homeRow = state.turn === "w" ? 7 : 0;
+  const kingLegal = isMyTurn && pieceColor(state.board[homeRow][4]) === state.turn &&
+    (state.board[homeRow][4] === "K" || state.board[homeRow][4] === "k")
+    ? legalMovesFrom(state.board, homeRow, 4, state.castling)
+    : [];
+  const canCastleKing = kingLegal.some(([lr, lc]) => lr === homeRow && lc === 6);
+  const canCastleQueen = kingLegal.some(([lr, lc]) => lr === homeRow && lc === 2);
+  const selectedIsKing = !!(state.selected && state.selected.r === homeRow && state.selected.c === 4 &&
+    (state.board[homeRow][4] === "K" || state.board[homeRow][4] === "k"));
+
   if (isMyTurn && state.selected) {
     for (const [tr, tc] of legalMovesFrom(state.board, state.selected.r, state.selected.c, state.castling)) {
       legalTargets[`${tr},${tc}`] = true;
@@ -502,6 +525,9 @@ function render(state, ctx) {
       const key = `${r},${c}`;
       const isSelected = state.selected && state.selected.r === r && state.selected.c === c;
       const isTarget = !!legalTargets[key];
+      const isCastleRookTarget = selectedIsKing && r === homeRow && (
+        (c === 7 && canCastleKing) || (c === 0 && canCastleQueen)
+      );
       const isLast = state.lastMove && (
         (state.lastMove.fr === r && state.lastMove.fc === c) ||
         (state.lastMove.tr === r && state.lastMove.tc === c)
@@ -512,6 +538,8 @@ function render(state, ctx) {
       if (isMyTurn) {
         if (isTarget && state.selected) {
           action = { type: "move", fr: state.selected.r, fc: state.selected.c, tr: r, tc: c };
+        } else if (isCastleRookTarget) {
+          action = { type: "move", fr: homeRow, fc: 4, tr: homeRow, tc: c === 7 ? 6 : 2 };
         } else if (pieceColor(p) === state.turn) {
           action = { type: "select", r, c, localOnly: true };
         } else if (state.selected) {
@@ -524,9 +552,9 @@ function render(state, ctx) {
         col: vc,
         piece: p || null,
         text: isTarget && !p ? "•" : "",
-        tone: isCheckedKing ? "danger" : (isTarget ? "accent" : "default"),
+        tone: isCheckedKing ? "danger" : ((isTarget || isCastleRookTarget) ? "accent" : "default"),
         selected: !!isSelected,
-        highlighted: !!isLast || isTarget,
+        highlighted: !!isLast || isTarget || isCastleRookTarget,
         action
       });
     }
@@ -544,6 +572,27 @@ function render(state, ctx) {
     banners.push({ text: `${turnName} king is in check`, tone: "danger" });
   }
 
+  const actions = [];
+  if (state.status === "playing") {
+    if (canCastleKing) {
+      actions.push({
+        id: "castle_k",
+        label: "Castle O-O",
+        style: "tonal",
+        action: { type: "move", fr: homeRow, fc: 4, tr: homeRow, tc: 6 }
+      });
+    }
+    if (canCastleQueen) {
+      actions.push({
+        id: "castle_q",
+        label: "Castle O-O-O",
+        style: "tonal",
+        action: { type: "move", fr: homeRow, fc: 4, tr: homeRow, tc: 2 }
+      });
+    }
+    actions.push({ id: "resign", label: "Resign", style: "destructive", action: { type: "resign" } });
+  }
+
   return {
     header: {
       title: "Chess",
@@ -555,9 +604,7 @@ function render(state, ctx) {
     blocks: [
       { type: "grid_board", rows: 8, cols: 8, checkered: true, cells }
     ],
-    actions: state.status === "playing" ? [
-      { id: "resign", label: "Resign", style: "destructive", action: { type: "resign" } }
-    ] : [],
+    actions,
     log: state.log
   };
 }

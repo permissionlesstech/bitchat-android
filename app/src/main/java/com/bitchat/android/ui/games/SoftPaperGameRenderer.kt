@@ -29,8 +29,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -116,6 +119,9 @@ fun SoftPaperGameRenderer(
 private fun GridBoardView(block: GameUiBlock.GridBoard, onAction: (String) -> Unit) {
     val palette = LocalPaperPalette.current
     val cellMap = remember(block.cells) { block.cells.associateBy { it.row to it.col } }
+    val isLightTheme = palette.paper.luminance() > 0.5f
+    val lightBoardSquare = if (isLightTheme) Color(0xFFF0EAE0) else Color(0xFF7A7369)
+    val darkBoardSquare = if (isLightTheme) Color(0xFFC4B9A8) else Color(0xFF47423C)
 
     PaperCard(modifier = Modifier.fillMaxWidth()) {
         Column(
@@ -132,12 +138,13 @@ private fun GridBoardView(block: GameUiBlock.GridBoard, onAction: (String) -> Un
                     for (c in 0 until block.cols) {
                         val cell = cellMap[r to c] ?: GridCell(r, c)
                         val isDarkSquare = block.checkered && ((r + c) % 2 == 1)
+                        val baseBoardBg = if (isDarkSquare) darkBoardSquare else lightBoardSquare
                         val bgColor = when {
-                            cell.tone == UiTone.DANGER -> palette.accentRed.copy(alpha = 0.36f)
-                            cell.selected -> palette.action.copy(alpha = 0.28f)
-                            cell.highlighted && block.checkered -> palette.accentGreen.copy(alpha = 0.22f)
-                            isDarkSquare -> palette.sunken
-                            block.checkered -> palette.card
+                            cell.tone == UiTone.DANGER -> palette.accentRed.copy(alpha = 0.55f)
+                            cell.selected -> palette.accentOrange.copy(alpha = 0.45f)
+                            cell.highlighted && block.checkered && cell.tone != UiTone.ACCENT ->
+                                palette.accentGreen.copy(alpha = 0.30f)
+                            block.checkered -> baseBoardBg
                             cell.text.isEmpty() -> palette.sunken
                             cell.tone == UiTone.SUCCESS -> palette.accentGreen.copy(alpha = 0.26f)
                             cell.tone == UiTone.ACCENT -> palette.link.copy(alpha = 0.22f)
@@ -145,7 +152,9 @@ private fun GridBoardView(block: GameUiBlock.GridBoard, onAction: (String) -> Un
                             else -> palette.card
                         }
                         val shape = if (block.checkered) RoundedCornerShape(0.dp) else RoundedCornerShape(10.dp)
-                        val glyph = cell.piece?.let { chessPieceGlyph(it) } ?: cell.text
+                        val isChessPiece = cell.piece != null && isKnownChessPiece(cell.piece)
+                        val isLegalMoveDot = block.checkered && cell.tone == UiTone.ACCENT && cell.piece == null && cell.text == "•"
+                        val isLegalCapture = block.checkered && cell.tone == UiTone.ACCENT && cell.piece != null
                         val clickableMod = if (cell.actionPayloadJson != null) {
                             Modifier.clickable { onAction(cell.actionPayloadJson) }
                         } else Modifier
@@ -168,20 +177,81 @@ private fun GridBoardView(block: GameUiBlock.GridBoard, onAction: (String) -> Un
                                 .then(clickableMod),
                             contentAlignment = Alignment.Center
                         ) {
-                            Text(
-                                text = glyph,
-                                fontSize = if (block.cols >= 8) 24.sp else 20.sp,
-                                fontWeight = if (block.checkered) FontWeight.Normal else FontWeight.Bold,
-                                fontFamily = if (block.checkered) null else BitchatFontFamily,
-                                color = if (cell.tone == UiTone.ACCENT && glyph == "•") {
-                                    palette.accentGreen
-                                } else palette.ink,
-                                textAlign = TextAlign.Center,
-                                maxLines = 1
-                            )
+                            when {
+                                isChessPiece -> {
+                                    ChessPieceVector(
+                                        code = cell.piece.orEmpty(),
+                                        isCapturable = isLegalCapture,
+                                        captureRingColor = palette.accentGreen,
+                                        modifier = Modifier.fillMaxSize().padding(3.dp)
+                                    )
+                                }
+                                isLegalMoveDot -> {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(12.dp)
+                                            .clip(CircleShape)
+                                            .background(palette.accentGreen.copy(alpha = 0.85f))
+                                    )
+                                }
+                                else -> {
+                                    Text(
+                                        text = cell.piece ?: cell.text,
+                                        fontSize = if (block.cols >= 8) 22.sp else 20.sp,
+                                        fontWeight = if (block.checkered) FontWeight.Normal else FontWeight.Bold,
+                                        fontFamily = if (block.checkered) null else BitchatFontFamily,
+                                        color = palette.ink,
+                                        textAlign = TextAlign.Center,
+                                        maxLines = 1
+                                    )
+                                }
+                            }
                         }
                     }
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ChessPieceVector(
+    code: String,
+    isCapturable: Boolean,
+    captureRingColor: Color,
+    modifier: Modifier = Modifier
+) {
+    val isWhite = code.firstOrNull()?.isUpperCase() == true
+    val spec = remember(code) { chessPieceVectorSpec(code.lowercase()) }
+    val fillColor = if (isWhite) Color(0xFFFAF8F4) else Color(0xFF1A1816)
+    val strokeColor = if (isWhite) Color(0xFF1A1816) else Color(0xFFEBE6DD)
+
+    Canvas(modifier = modifier) {
+        if (isCapturable) {
+            drawCircle(
+                color = captureRingColor.copy(alpha = 0.85f),
+                radius = size.minDimension * 0.46f,
+                style = Stroke(width = 3.dp.toPx())
+            )
+        }
+        val s = size.minDimension / 45f
+        scale(s, pivot = Offset.Zero) {
+            drawPath(path = spec.body, color = fillColor, style = Fill)
+            drawPath(
+                path = spec.body,
+                color = strokeColor,
+                style = Stroke(
+                    width = if (isWhite) 2.0f else 1.6f,
+                    cap = StrokeCap.Round,
+                    join = StrokeJoin.Round
+                )
+            )
+            spec.details.forEach { detail ->
+                drawPath(
+                    path = detail,
+                    color = strokeColor,
+                    style = Stroke(width = 1.6f, cap = StrokeCap.Round, join = StrokeJoin.Round)
+                )
             }
         }
     }
@@ -475,21 +545,96 @@ private fun toneAccentColor(tone: UiTone, palette: PaperPalette): Color = when (
     UiTone.DEFAULT -> palette.ink
 }
 
-private fun chessPieceGlyph(code: String): String = when (code) {
-    "K" -> "♔"
-    "Q" -> "♕"
-    "R" -> "♖"
-    "B" -> "♗"
-    "N" -> "♘"
-    "P" -> "♙"
-    "k" -> "♚"
-    "q" -> "♛"
-    "r" -> "♜"
-    "b" -> "♝"
-    "n" -> "♞"
-    "p" -> "♟"
-    else -> code
+private data class ChessPieceSpec(
+    val body: androidx.compose.ui.graphics.Path,
+    val details: List<androidx.compose.ui.graphics.Path> = emptyList()
+)
+
+private fun isKnownChessPiece(code: String): Boolean =
+    code.length == 1 && code.lowercase() in setOf("k", "q", "r", "b", "n", "p")
+
+private fun parseSvgPath(d: String): androidx.compose.ui.graphics.Path =
+    PathParser().parsePathString(d).toPath()
+
+private val chessVectorCache: Map<String, ChessPieceSpec> by lazy {
+    mapOf(
+        "p" to ChessPieceSpec(
+            body = parseSvgPath(
+                "M22.5 9 C19.5 9 17 11.5 17 14.5 C17 16.5 18.1 18.2 19.7 19.2 " +
+                    "C16.8 20.8 15 24 15 27.5 C15 29.5 15.8 31.3 17.2 32.5 " +
+                    "L12.5 36.5 L12.5 39.5 L32.5 39.5 L32.5 36.5 L27.8 32.5 " +
+                    "C29.2 31.3 30 29.5 30 27.5 C30 24 28.2 20.8 25.3 19.2 " +
+                    "C26.9 18.2 28 16.5 28 14.5 C28 11.5 25.5 9 22.5 9 Z"
+            ),
+            details = listOf(parseSvgPath("M15.5 36.5 L29.5 36.5"))
+        ),
+        "r" to ChessPieceSpec(
+            body = parseSvgPath(
+                "M11 9 L15.5 9 L15.5 13 L19.5 13 L19.5 9 L25.5 9 L25.5 13 " +
+                    "L29.5 13 L29.5 9 L34 9 L34 17 L30.5 20 L30.5 31.5 " +
+                    "L34 35 L34 39.5 L11 39.5 L11 35 L14.5 31.5 L14.5 20 L11 17 Z"
+            ),
+            details = listOf(
+                parseSvgPath("M14.5 20 L30.5 20"),
+                parseSvgPath("M14.5 31.5 L30.5 31.5"),
+                parseSvgPath("M12 35.5 L33 35.5")
+            )
+        ),
+        "n" to ChessPieceSpec(
+            body = parseSvgPath(
+                "M12 39.5 L33.5 39.5 L33.5 35.5 C33.5 26.5 32 16 26 11.5 " +
+                    "L24 8 L21.5 10.5 C19.5 10.2 17.5 11 16 12.5 L10.5 21.5 " +
+                    "L12.5 24.5 L16 23 L17.5 21 L18.5 23.5 C15.5 26 12.5 30.5 12 35.5 Z"
+            ),
+            details = listOf(
+                parseSvgPath("M16.5 16 L18 16"),
+                parseSvgPath("M13 35.5 L32.5 35.5")
+            )
+        ),
+        "b" to ChessPieceSpec(
+            body = parseSvgPath(
+                "M22.5 7 C20.8 7 19.5 8.3 19.5 10 C19.5 11.1 20.1 12.1 21 12.6 " +
+                    "C16.5 14.5 13.5 19.5 13.5 25 C13.5 28.5 15.2 31.2 17 32.8 " +
+                    "L12 36.5 L12 39.5 L33 39.5 L33 36.5 L28 32.8 " +
+                    "C29.8 31.2 31.5 28.5 31.5 25 C31.5 19.5 28.5 14.5 24 12.6 " +
+                    "C24.9 12.1 25.5 11.1 25.5 10 C25.5 8.3 24.2 7 22.5 7 Z"
+            ),
+            details = listOf(
+                parseSvgPath("M19 21 L26 21"),
+                parseSvgPath("M22.5 17.5 L22.5 24.5"),
+                parseSvgPath("M16.5 33 L28.5 33")
+            )
+        ),
+        "q" to ChessPieceSpec(
+            body = parseSvgPath(
+                "M10.5 39.5 L11.5 34 L8.5 14.5 L14.5 25 L16.5 11.5 L20.5 24 " +
+                    "L22.5 9.5 L24.5 24 L28.5 11.5 L30.5 25 L36.5 14.5 " +
+                    "L33.5 34 L34.5 39.5 Z"
+            ),
+            details = listOf(
+                parseSvgPath("M12 34 L33 34"),
+                parseSvgPath("M11.5 36.8 L33.5 36.8")
+            )
+        ),
+        "k" to ChessPieceSpec(
+            body = parseSvgPath(
+                "M21 5.5 L24 5.5 L24 9 L27.5 9 L27.5 12 L24 12 L24 15.5 " +
+                    "C28.5 14.5 35.5 16.5 35.5 23 C35.5 27.5 32.5 31 30.5 33 " +
+                    "L33 36 L33 39.5 L12 39.5 L12 36 L14.5 33 " +
+                    "C12.5 31 9.5 27.5 9.5 23 C9.5 16.5 16.5 14.5 21 15.5 " +
+                    "L21 12 L17.5 12 L17.5 9 L21 9 Z"
+            ),
+            details = listOf(
+                parseSvgPath("M22.5 17 L22.5 32.5"),
+                parseSvgPath("M14.5 33 L30.5 33"),
+                parseSvgPath("M13 36.5 L32 36.5")
+            )
+        )
+    )
 }
+
+private fun chessPieceVectorSpec(lowerCode: String): ChessPieceSpec =
+    chessVectorCache[lowerCode] ?: chessVectorCache.getValue("p")
 
 private fun dieUnicode(value: Int): String = when (value) {
     1 -> "⚀"

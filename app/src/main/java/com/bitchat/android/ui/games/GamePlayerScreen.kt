@@ -28,6 +28,7 @@ import com.bitchat.android.core.ui.component.paper.PaperButton
 import com.bitchat.android.core.ui.component.paper.PaperButtonStyle
 import com.bitchat.android.core.ui.component.paper.PaperCard
 import com.bitchat.android.core.ui.component.paper.PaperEmptyState
+import com.bitchat.android.core.ui.component.paper.PaperIconButton
 import com.bitchat.android.core.ui.component.paper.PaperIcons
 import com.bitchat.android.core.ui.component.paper.PaperSectionHeader
 import com.bitchat.android.core.ui.component.paper.PaperSpacing
@@ -50,6 +51,7 @@ fun GamePlayerScreen(
     onDismiss: () -> Unit
 ) {
     val activeMatches by viewModel.activeMatches.collectAsStateWithLifecycle()
+    val soundEnabled by viewModel.soundEnabled.collectAsStateWithLifecycle()
     val match = activeMatches.firstOrNull { it.matchIdHex == matchId }
     val palette = LocalPaperPalette.current
 
@@ -63,7 +65,14 @@ fun GamePlayerScreen(
             Column(modifier = Modifier.fillMaxSize()) {
                 BitchatSheetTopBar(
                     onClose = onDismiss,
-                    title = { BitchatSheetTitle(match?.uiScreen?.headerTitle ?: "Match") }
+                    title = { BitchatSheetTitle(match?.uiScreen?.headerTitle ?: "Match") },
+                    actions = {
+                        PaperIconButton(
+                            icon = if (soundEnabled) PaperIcons.Volume else PaperIcons.VolumeOff,
+                            contentDescription = if (soundEnabled) "Mute game sounds" else "Unmute game sounds",
+                            onClick = viewModel::toggleSound
+                        )
+                    }
                 )
 
                 if (match == null) {

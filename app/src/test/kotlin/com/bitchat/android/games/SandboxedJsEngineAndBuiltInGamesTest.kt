@@ -1,5 +1,7 @@
 package com.bitchat.android.games
 
+import com.bitchat.android.games.audio.GameSoundEngine
+import com.bitchat.android.games.audio.GameSoundId
 import com.bitchat.android.games.builtin.BuiltInGames
 import com.bitchat.android.games.engine.SandboxBudgetException
 import com.bitchat.android.games.engine.SandboxedJsEngine
@@ -119,6 +121,61 @@ class SandboxedJsEngineAndBuiltInGamesTest {
         val afterWhite = engine.reduce(chess.scriptSource, soloInit, """{"type":"move","actor":"p1","fr":6,"fc":4,"tr":4,"tc":4}""", soloCtx, seed).getOrThrow().stateJson
         val soloScreen = engine.render(chess.scriptSource, afterWhite, soloCtx, seed).getOrThrow()
         assertEquals(2, soloScreen.log.size) // Both White move and Bot reply recorded
+    }
+
+    @Test
+    fun `chess supports kingside and queenside castling via king-to-square, king-to-rook, and action button with sound effects`() {
+        val chess = BuiltInGames.bySlug("chess")!!
+        val ctx = """{"mode":"pass_and_play","localPlayerToken":"p1","players":[{"token":"p1","name":"White"},{"token":"p2","name":"Black"}]}"""
+        var state = engine.init(chess.scriptSource, ctx, seed).getOrThrow()
+
+        // Clear White kingside path (f1 bishop, g1 knight) via legal opening moves:
+        // 1. e4 e5  2. Nf3 Nc6  3. Bc4 Bc5
+        val moves = listOf(
+            """{"type":"move","fr":6,"fc":4,"tr":4,"tc":4}""",
+            """{"type":"move","fr":1,"fc":4,"tr":3,"tc":4}""",
+            """{"type":"move","fr":7,"fc":6,"tr":5,"tc":5}""",
+            """{"type":"move","fr":0,"fc":1,"tr":2,"tc":2}""",
+            """{"type":"move","fr":7,"fc":5,"tr":4,"tc":2}""",
+            """{"type":"move","fr":0,"fc":5,"tr":3,"tc":2}"""
+        )
+        for (m in moves) {
+            val out = engine.reduce(chess.scriptSource, state, m, ctx, seed).getOrThrow()
+            assertTrue(out.effects.any { it["type"] == "sound" })
+            state = out.stateJson
+        }
+
+        // Select White King on e1 (7, 4): both g1 (7, 6) AND h1 rook (7, 7) must offer castling,
+        // and bottom action bar must expose "Castle O-O"
+        val selOut = engine.reduce(chess.scriptSource, state, """{"type":"select","r":7,"c":4,"localOnly":true}""", ctx, seed).getOrThrow()
+        assertTrue(selOut.effects.any { it["type"] == "sound" && it["id"] == "chess_select" })
+        val selScreen = engine.render(chess.scriptSource, selOut.stateJson, ctx, seed).getOrThrow()
+        assertTrue(selScreen.actions.any { it.id == "castle_k" && it.label == "Castle O-O" })
+        val board = selScreen.blocks.filterIsInstance<GameUiBlock.GridBoard>().single()
+        val g1 = board.cells.first { it.row == 7 && it.col == 6 }
+        val h1 = board.cells.first { it.row == 7 && it.col == 7 }
+        assertNotNull(g1.actionPayloadJson)
+        assertNotNull(h1.actionPayloadJson)
+        assertTrue(h1.actionPayloadJson!!.contains("\"tc\":6"))
+
+        // Execute castling using the Rook-tap payload!
+        val rookCastlePayload = h1.actionPayloadJson!!
+        val castleOut = engine.reduce(chess.scriptSource, selOut.stateJson, rookCastlePayload, ctx, seed).getOrThrow()
+        assertTrue(castleOut.effects.any { it["type"] == "sound" && it["id"] == "chess_castle" })
+        val afterCastle = engine.render(chess.scriptSource, castleOut.stateJson, ctx, seed).getOrThrow()
+        assertTrue(afterCastle.log.first().contains("O-O"))
+        val afterBoard = afterCastle.blocks.filterIsInstance<GameUiBlock.GridBoard>().single()
+        assertEquals("K", afterBoard.cells.first { it.row == 7 && it.col == 6 }.piece)
+        assertEquals("R", afterBoard.cells.first { it.row == 7 && it.col == 5 }.piece)
+        assertNull(afterBoard.cells.first { it.row == 7 && it.col == 4 }.piece)
+        assertNull(afterBoard.cells.first { it.row == 7 && it.col == 7 }.piece)
+
+        // Verify procedural sound synthesizer generates non-empty PCM for every sound ID
+        val soundEngine = GameSoundEngine(playbackEnabled = false)
+        for (id in GameSoundId.entries) {
+            val pcm = soundEngine.synthesize(id)
+            assertTrue("Non-empty PCM for $id", pcm.size > 500)
+        }
     }
 
     @Test

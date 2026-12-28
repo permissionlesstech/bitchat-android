@@ -45,6 +45,9 @@ class GamesViewModel @Inject constructor(
     val discoveredGames: StateFlow<List<DiscoveredGame>> = runtime.discoveredGames
     val isDiscoverLoading: StateFlow<Boolean> = runtime.isDiscoverLoading
     val discoverError: StateFlow<String?> = runtime.discoverError
+    val soundEnabled: StateFlow<Boolean> = runtime.soundEnabled
+
+    fun toggleSound() = runtime.toggleSound()
 
     private val _selectedTab = MutableStateFlow(GamesHubTab.INSTALLED)
     val selectedTab: StateFlow<GamesHubTab> = _selectedTab.asStateFlow()

@@ -4,6 +4,7 @@ import android.content.Context
 import android.util.Log
 import com.bitchat.android.favorites.FavoritesPersistenceService
 import com.bitchat.android.games.GameHashUtil.toHexLower
+import com.bitchat.android.games.audio.GameSoundEngine
 import com.bitchat.android.games.builtin.BuiltInGames
 import com.bitchat.android.games.engine.GameScriptRuntime
 import com.bitchat.android.games.engine.SandboxedJsEngine
@@ -51,6 +52,7 @@ class MeshGamesRuntime internal constructor(
     private val store: GameEncryptedStore,
     private val nostrRepository: GameNostrRepository,
     private val runtime: GameScriptRuntime = SandboxedJsEngine(),
+    private val soundEngine: GameSoundEngine = GameSoundEngine(playbackEnabled = false),
     private val meshProvider: () -> MeshService? = { MeshServiceHolder.unifiedMeshService },
     private val isPeerBlockedProvider: (String) -> Boolean = { false },
     private val isPeerTrustedProvider: (String) -> Boolean = { peerID ->
@@ -80,7 +82,8 @@ class MeshGamesRuntime internal constructor(
         fun getInstance(context: Context): MeshGamesRuntime = instance ?: synchronized(this) {
             instance ?: MeshGamesRuntime(
                 store = GameEncryptedStore.open(context.applicationContext),
-                nostrRepository = GameNostrRepository(context.applicationContext)
+                nostrRepository = GameNostrRepository(context.applicationContext),
+                soundEngine = GameSoundEngine(playbackEnabled = true)
             ).also { instance = it }
         }
     }
@@ -149,6 +152,9 @@ class MeshGamesRuntime internal constructor(
     val discoveredGames: StateFlow<List<DiscoveredGame>> = nostrRepository.discovered
     val isDiscoverLoading: StateFlow<Boolean> = nostrRepository.isLoading
     val discoverError: StateFlow<String?> = nostrRepository.lastError
+    val soundEnabled: StateFlow<Boolean> = soundEngine.soundEnabled
+
+    fun toggleSound() = soundEngine.toggleSound()
 
     fun start() {
         if (started || suspendedForPanic) return
@@ -644,6 +650,7 @@ class MeshGamesRuntime internal constructor(
         if (isLocalOnly) {
             val ctxJson = buildContextJson(match.mode, match.localPlayerToken, match.players, installed.pkg.manifest.capabilities)
             val outcome = runtime.reduce(installed.pkg.scriptSource, match.stateJson, normalizedJson, ctxJson, match.seedHex).getOrThrow()
+            handleSoundEffects(outcome.effects)
             val updated = renderMatch(match.copy(stateJson = outcome.stateJson, updatedAtMs = clockMs()), installed.pkg)
             matchesById[matchIdHex] = updated
             publishMatches()
@@ -665,6 +672,7 @@ class MeshGamesRuntime internal constructor(
         matchesById[matchIdHex] = updated
         persistMatches()
         publishMatches()
+        handleSoundEffects(effects)
 
         if (match.mode.isMpm) {
             transmitMatchEvent(updated, record)
@@ -736,6 +744,16 @@ class MeshGamesRuntime internal constructor(
             val cipher = GameWireConstants.encryptRoomFrame(roomKey, matchIdBytes, record.seq, nonce, signalBytes) ?: return
             val frame = GameBroadcastPacket.RoomFrame(matchIdBytes, record.seq, nonce, cipher).encode() ?: return
             meshProvider()?.sendGameBroadcast(frame)
+        }
+    }
+
+    private fun handleSoundEffects(effects: List<Map<String, Any?>>) {
+        for (effect in effects) {
+            if (effect["type"] == "sound") {
+                val id = effect["id"]?.toString() ?: continue
+                val delayMs = (effect["delayMs"] as? Number)?.toLong() ?: 0L
+                soundEngine.play(id, delayMs)
+            }
         }
     }
 
@@ -1071,6 +1089,7 @@ class MeshGamesRuntime internal constructor(
         matchesById[matchIdHex] = applied.first
         persistMatches()
         publishMatches()
+        handleSoundEffects(applied.second)
     }
 
     private fun handleSyncRequest(peerID: String, pkt: GameSignalPacket) {
@@ -1364,6 +1383,7 @@ class MeshGamesRuntime internal constructor(
         outboundBeams.clear()
         inboundBeamBuffers.clear()
         store.wipe()
+        soundEngine.resetForPanic()
         _installedGames.value = emptyList()
         _activeMatches.value = emptyList()
         _pendingChallenges.value = emptyList()
