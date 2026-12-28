@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Four in a row</title>
+<meta name="description" content="A quick game for two. Line up four before the other does.">
+<meta name="bitchat-icon" content="🔴">
+<meta name="bitchat-players" content="2">
+<style>
+  :root { --one: #c8734f; --two: #d9b44a; --frame: #6f8f63; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body { margin: 0; padding: 8px 16px 24px; background: var(--bitchat-page, #f7f4ef); color: var(--bitchat-ink, #201d1a);
+    font: 16px/1.35 system-ui, sans-serif; user-select: none; -webkit-user-select: none; }
+  main { max-width: 480px; margin: 0 auto; }
+  #people { display: flex; gap: 8px; }
+  .person { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; padding: 12px; border-radius: 16px;
+    border: 2px solid transparent; background: var(--bitchat-card, #fff); transition: border-color .2s; }
+  .person.on { border-color: var(--bitchat-ink, #201d1a); }
+  .person i { flex: none; width: 20px; height: 20px; border-radius: 50%; }
+  .person span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+  .one { background: var(--one); } .two { background: var(--two); }
+  #board { display: grid; grid-template-columns: repeat(7, 1fr); margin: 28px 0 16px; padding: 6px; border-radius: 20px; background: var(--frame); }
+  .column { position: relative; border: 0; padding: 0; background: none; border-radius: 10px; }
+  .column:focus-visible { outline: 3px solid var(--bitchat-ink, #201d1a); }
+  .hole { position: relative; margin: 4px; aspect-ratio: 1; border-radius: 50%; background: var(--bitchat-page, #f7f4ef); }
+  .hole i { position: absolute; inset: 0; border-radius: 50%; box-shadow: inset 0 0 0 4px rgba(0,0,0,.12); }
+  .hole.won i { box-shadow: inset 0 0 0 5px #fff; }
+  .hole.latest i::after { content: ''; position: absolute; inset: 38%; border-radius: 50%; background: rgba(255,255,255,.85); }
+  @media (prefers-reduced-motion: no-preference) {
+    .hole.falling i { animation: fall .35s cubic-bezier(.5, 0, .9, .6); }
+    @keyframes fall { from { transform: translateY(var(--from)); } }
+  }
+  #status { text-align: center; min-height: 24px; margin: 0 0 12px; font-weight: 600; }
+  #actions { text-align: center; }
+  button.pill { min-height: 48px; padding: 0 24px; border: 0; border-radius: 99px; font: 600 15px system-ui, sans-serif;
+    background: var(--bitchat-action, #201d1a); color: var(--bitchat-on-action, #fff); }
+</style>
+</head>
+<body>
+<main>
+  <div id="people"></div>
+  <div id="board"></div>
+  <div id="status" role="status"></div>
+  <div id="actions"></div>
+</main>
+<script>
+'use strict';
+
+const COLUMNS = 7, ROWS = 6;
+const find = (id) => document.getElementById(id);
+const nameOf = (id) => (id === bitchat.me ? 'You' : (bitchat.player(id) || { name: 'Someone' }).name);
+
+// The game is nothing but the messages of the session in their order. What breaks the rules is skipped.
+
+let game;
+let score;
+
+const newGame = (first, second) => ({ players: [first, second], columns: Array.from({ length: COLUMNS }, () => []), count: 0, last: -1, winner: null, line: [] });
+
+function lineThrough(column) {
+  const at = (x, y) => (game.columns[x] ? game.columns[x][y] : undefined);
+  const y = game.columns[column].length - 1, who = at(column, y);
+  for (const [dx, dy] of [[1, 0], [0, 1], [1, 1], [1, -1]]) {
+    const line = [[column, y]];
+    for (const way of [1, -1]) {
+      for (let i = way; at(column + i * dx, y + i * dy) === who; i += way) line.push([column + i * dx, y + i * dy]);
+    }
+    if (line.length >= 4) return line;
+  }
+  return [];
+}
+
+function apply({ from, data }) {
+  if (!data || typeof data !== 'object') return;
+  const seat = game.players.indexOf(from);
+  const isOver = game.winner || game.count === COLUMNS * ROWS;
+  if (data.t === 'sit') {
+    if (seat < 0) { const free = game.players.indexOf(null); if (free >= 0) game.players[free] = from; }
+  } else if (data.t === 'again') {
+    // Who went second goes first now.
+    if (seat >= 0 && isOver) game = newGame(game.players[1], game.players[0]);
+  } else if (data.t === 'drop') {
+    const column = Number.isInteger(data.x) && game.columns[data.x];
+    if (seat < 0 || isOver || seat !== game.count % 2 || data.n !== game.count || !column || column.length === ROWS) return;
+    column.push(from);
+    game.count++;
+    game.last = data.x;
+    game.line = lineThrough(data.x);
+    if (game.line.length) {
+      game.winner = from;
+      score[from] = (score[from] || 0) + 1;
+    }
+  }
+}
+
+function replay() {
+  const opponent = bitchat.kind === 'direct' && bitchat.players.find((p) => p.id !== bitchat.host);
+  game = newGame(bitchat.host, opponent ? opponent.id : null);
+  score = {};
+  for (const message of bitchat.messages()) apply(message);
+}
+
+let isSending = false;
+let shownCount = 0;
+
+async function send(data) {
+  if (isSending) return;
+  isSending = true;
+  let problem = '';
+  try { await bitchat.send(data); } catch (error) { problem = 'Could not send that'; }
+  isSending = false;
+  render();
+  if (problem) find('status').textContent = problem;
+}
+
+function render() {
+  const next = game.players[game.count % 2];
+  const isFull = game.count === COLUMNS * ROWS;
+  const isOver = game.winner || isFull;
+  // The host keeps one colour through all games.
+  const colorOf = (id) => (id === bitchat.host ? 'one' : 'two');
+
+  find('people').replaceChildren(...[...game.players].sort((a, b) => (b === bitchat.host) - (a === bitchat.host)).map((id) => {
+    const element = document.createElement('div');
+    element.className = 'person' + (!isOver && id && id === next ? ' on' : '');
+    element.innerHTML = `<i class="${colorOf(id)}"></i><span></span><b></b>`;
+    element.querySelector('span').textContent = id ? nameOf(id) : 'Free seat';
+    element.querySelector('b').textContent = score[id] || 0;
+    return element;
+  }));
+
+  const isMine = !isOver && next === bitchat.me;
+  find('board').replaceChildren(...game.columns.map((column, x) => {
+    const button = document.createElement('button');
+    button.className = 'column';
+    button.setAttribute('aria-label', `Column ${x + 1}, ${column.length} of ${ROWS} filled`);
+    button.onclick = () => {
+      if (isMine && column.length < ROWS) send({ t: 'drop', x, n: game.count });
+    };
+    for (let y = ROWS - 1; y >= 0; y--) {
+      const hole = document.createElement('div');
+      hole.className = 'hole';
+      if (column[y]) {
+        const piece = document.createElement('i');
+        piece.className = colorOf(column[y]);
+        hole.append(piece);
+        if (game.line.some(([lx, ly]) => lx === x && ly === y)) hole.classList.add('won');
+        if (x === game.last && y === column.length - 1) {
+          hole.classList.add('latest');
+          if (game.count === shownCount + 1) {
+            hole.classList.add('falling');
+            hole.style.setProperty('--from', `${-(ROWS - y) * 115}%`);
+          }
+        }
+      }
+      button.append(hole);
+    }
+    return button;
+  }));
+  shownCount = game.count;
+
+  find('status').textContent = game.winner ? (game.winner === bitchat.me ? 'You won!' : `${nameOf(game.winner)} won`) :
+    isFull ? 'A draw' : !next ? 'Waiting for someone to play' : isMine ? 'Your turn' : `${nameOf(next)} to move`;
+
+  const isPlaying = game.players.includes(bitchat.me);
+  const action = !isPlaying && game.players.includes(null) ? ['Play', { t: 'sit' }] : isPlaying && isOver ? ['Play again', { t: 'again' }] : null;
+  find('actions').replaceChildren(...(action ? [action] : []).map(([text, data]) => {
+    const button = document.createElement('button');
+    button.className = 'pill';
+    button.textContent = text;
+    button.onclick = () => send(data);
+    return button;
+  }));
+}
+
+let isReady = false;
+bitchat.on('message', (message) => {
+  if (!isReady) return;
+  if (message.late) replay(); else apply(message);
+  if (message.from !== bitchat.me) bitchat.haptic(game.winner ? 'success' : 'tap');
+  render();
+});
+bitchat.on('players', () => { if (isReady) render(); });
+bitchat.start().then(() => {
+  isReady = true;
+  replay();
+  shownCount = game.count;
+  render();
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,404 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Sea battle</title>
+<meta name="description" content="Hide your ships and find all five of theirs. Nobody can cheat.">
+<meta name="bitchat-icon" content="🚢">
+<meta name="bitchat-players" content="2">
+<style>
+  :root { --sea: #a9c3c4; --ship: #4d5a5c; --hit: #c8553a; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body { margin: 0; padding: 8px 16px 24px; background: var(--bitchat-page, #f7f4ef); color: var(--bitchat-ink, #201d1a);
+    font: 16px/1.35 system-ui, sans-serif; user-select: none; -webkit-user-select: none; }
+  main { max-width: 480px; margin: 0 auto; }
+  #status { text-align: center; min-height: 24px; margin: 8px 0 12px; font-weight: 600; }
+  #hint { text-align: center; color: var(--bitchat-muted, #6b635a); font-size: 14px; margin: 10px 0; }
+  .sea { display: grid; grid-template-columns: repeat(10, 1fr); gap: 2px; padding: 8px; border-radius: 18px; background: var(--bitchat-card, #fff); }
+  .sea.small { width: 62%; margin: 0 auto; gap: 1px; padding: 6px; border-radius: 14px; }
+  h2 { font-size: 14px; font-weight: 600; margin: 16px 0 6px; text-align: center; color: var(--bitchat-muted, #6b635a); }
+  .cell { position: relative; aspect-ratio: 1; border: 0; padding: 0; border-radius: 4px; background: var(--sea); min-width: 0; }
+  .cell.ship { background: var(--ship); }
+  .cell.hit { background: var(--hit); } .cell.sunk { background: #7c2f20; }
+  .cell.miss::after, .cell.hit::after { content: ''; position: absolute; inset: 34%; border-radius: 50%; background: #fff; }
+  .cell.asked { animation: ask .8s infinite alternate; } @keyframes ask { to { background: #fff; } }
+  .cell.latest { box-shadow: 0 0 0 2px var(--bitchat-ink, #201d1a); z-index: 1; }
+  .cell:focus-visible { outline: 3px solid var(--bitchat-ink, #201d1a); z-index: 2; }
+  #actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 14px; }
+  button.pill { min-height: 48px; padding: 0 20px; border: 0; border-radius: 99px; font: 600 15px system-ui, sans-serif;
+    background: var(--bitchat-sunken, #ebe5dc); color: var(--bitchat-ink, #201d1a); }
+  button.pill.main { background: var(--bitchat-action, #201d1a); color: var(--bitchat-on-action, #fff); }
+</style>
+</head>
+<body>
+<main>
+  <div id="status" role="status"></div>
+  <div id="seas"></div>
+  <div id="hint"></div>
+  <div id="actions"></div>
+</main>
+<script>
+'use strict';
+
+// Nobody sends where their ships are, only the hash of it with a random salt. Each shot is answered by
+// the one it was aimed at. After the game both show their ships, and everyone checks them against the
+// hash and against every answer given.
+
+const SIZE = 10, SHIPS = [5, 4, 3, 3, 2], ALL_HITS = 17;
+const find = (id) => document.getElementById(id);
+const nameOf = (id) => (id === bitchat.me ? 'You' : (bitchat.player(id) || { name: 'Someone' }).name);
+
+// crypto.subtle is not there for a page without an origin.
+function sha256(text) {
+  const primes = [];
+  for (let n = 2; primes.length < 64; n++) if (primes.every((p) => n % p)) primes.push(n);
+  const fraction = (x) => ((x - Math.floor(x)) * 0x100000000) | 0;
+  const k = primes.map((p) => fraction(Math.cbrt(p)));
+  const h = primes.slice(0, 8).map((p) => fraction(Math.sqrt(p)));
+  const input = new TextEncoder().encode(text);
+  const bytes = new Uint8Array(((input.length + 8 >> 6) + 1) * 64);
+  bytes.set(input);
+  bytes[input.length] = 0x80;
+  const view = new DataView(bytes.buffer);
+  view.setUint32(bytes.length - 4, input.length * 8);
+  const turn = (x, n) => (x >>> n) | (x << (32 - n));
+  const w = new Int32Array(64);
+  for (let offset = 0; offset < bytes.length; offset += 64) {
+    for (let i = 0; i < 64; i++) {
+      if (i < 16) { w[i] = view.getInt32(offset + i * 4); continue; }
+      const a = w[i - 15], b = w[i - 2];
+      w[i] = w[i - 16] + (turn(a, 7) ^ turn(a, 18) ^ (a >>> 3)) + w[i - 7] + (turn(b, 17) ^ turn(b, 19) ^ (b >>> 10));
+    }
+    const v = h.slice();
+    for (let i = 0; i < 64; i++) {
+      const one = (v[7] + (turn(v[4], 6) ^ turn(v[4], 11) ^ turn(v[4], 25)) + ((v[4] & v[5]) ^ (~v[4] & v[6])) + k[i] + w[i]) | 0;
+      const two = ((turn(v[0], 2) ^ turn(v[0], 13) ^ turn(v[0], 22)) + ((v[0] & v[1]) ^ (v[0] & v[2]) ^ (v[1] & v[2]))) | 0;
+      v.pop();
+      v.unshift((one + two) | 0);
+      v[4] = (v[4] + one) | 0;
+    }
+    v.forEach((x, i) => { h[i] = (h[i] + x) | 0; });
+  }
+  return h.map((x) => (x >>> 0).toString(16).padStart(8, '0')).join('');
+}
+
+// A fleet is five of [cell, isDown], in the order of SHIPS.
+
+function cellsOf(ship, length) {
+  if (!Array.isArray(ship) || !Number.isInteger(ship[0]) || ship[0] < 0 || ship[0] > 99) return null;
+  const [start, isDown] = ship;
+  if ((isDown ? Math.floor(start / SIZE) : start % SIZE) + length > SIZE) return null;
+  return Array.from({ length }, (_, i) => start + i * (isDown ? SIZE : 1));
+}
+
+/** The cells of each ship, or null if this is no proper fleet. */
+function layout(fleet) {
+  if (!Array.isArray(fleet) || fleet.length !== SHIPS.length) return null;
+  const ships = fleet.map((ship, i) => cellsOf(ship, SHIPS[i]));
+  if (ships.some((cells) => !cells) || new Set(ships.flat()).size !== ALL_HITS) return null;
+  return ships;
+}
+
+function random(limit) {
+  return crypto.getRandomValues(new Uint32Array(1))[0] % limit;
+}
+
+function randomFleet() {
+  for (;;) {
+    const fleet = SHIPS.map(() => [random(100), random(2)]);
+    if (layout(fleet)) return fleet;
+  }
+}
+
+const sealOf = (round, player, salt, fleet) => sha256(['sea-battle', round, player, salt, JSON.stringify(fleet)].join('|'));
+
+// The game, read from the messages of the session in their order.
+
+let game;
+
+const newGame = (round, first, second) => ({
+  round, players: [first, second], seals: {}, shots: [], shown: {}, winner: null, why: '', cheat: null
+});
+
+const targetOf = (shooter) => game.players[1 - game.players.indexOf(shooter)];
+const lastShot = () => game.shots[game.shots.length - 1];
+const isWaitingForAnswer = () => game.shots.length > 0 && lastShot().hit === undefined;
+const shotsAt = (player) => game.shots.filter((shot) => shot.from !== player);
+/** Who shoots next. A hit gives another go. */
+function shooter() {
+  const last = lastShot();
+  return !last ? game.players[0] : last.hit ? last.from : targetOf(last.from);
+}
+const isRunning = () => !game.winner && game.players.every((id) => id && game.seals[id]);
+
+/** Whether what someone showed fits what they had sealed and answered. */
+function isHonest(player) {
+  const { salt, fleet } = game.shown[player];
+  const ships = layout(fleet);
+  if (!ships || sealOf(game.round, player, salt, fleet) !== game.seals[player]) return false;
+  const hits = new Set();
+  return shotsAt(player).every((shot) => {
+    if (shot.hit === undefined) return true;
+    const ship = ships.find((cells) => cells.includes(shot.at));
+    if (ship) hits.add(shot.at);
+    const sunk = ship && ship.every((cell) => hits.has(cell)) ? ship : [];
+    return shot.hit === !!ship && JSON.stringify(shot.sunk) === JSON.stringify(sunk);
+  });
+}
+
+function apply({ from, data }) {
+  if (!data || typeof data !== 'object') return;
+  if (data.t === 'sit') {
+    if (!game.players.includes(from)) { const free = game.players.indexOf(null); if (free >= 0) game.players[free] = from; }
+    return;
+  }
+  if (!game.players.includes(from) || data.g !== game.round) return;
+  switch (data.t) {
+    case 'seal':
+      if (!game.seals[from] && !game.winner && typeof data.seal === 'string') game.seals[from] = data.seal;
+      break;
+    case 'shot':
+      if (!isRunning() || isWaitingForAnswer() || shooter() !== from || data.n !== game.shots.length) return;
+      if (!Number.isInteger(data.at) || data.at < 0 || data.at > 99) return;
+      if (game.shots.some((shot) => shot.from === from && shot.at === data.at)) return;
+      game.shots.push({ from, at: data.at, hit: undefined, sunk: [] });
+      break;
+    case 'answer': {
+      if (!isRunning() || !isWaitingForAnswer() || lastShot().from === from || data.n !== game.shots.length - 1) return;
+      const shot = lastShot();
+      const sunk = Array.isArray(data.sunk) ? data.sunk.filter((c) => Number.isInteger(c) && c >= 0 && c < 100).slice(0, 5) : [];
+      shot.hit = data.hit === true;
+      shot.sunk = shot.hit ? sunk : [];
+      if (game.shots.filter((s) => s.from === shot.from && s.hit).length === ALL_HITS) {
+        game.winner = shot.from;
+        game.why = 'All ships sunk';
+      }
+      break;
+    }
+    case 'resign':
+      if (game.winner || !targetOf(from)) return;
+      game.winner = targetOf(from);
+      game.why = `${nameOf(from)} gave up`;
+      break;
+    case 'show':
+      if (!game.winner || game.shown[from] || !game.seals[from]) return;
+      game.shown[from] = { salt: String(data.salt), fleet: data.fleet };
+      if (!isHonest(from)) game.cheat = from;
+      break;
+    case 'again':
+      if (game.winner) game = newGame(game.round + 1, game.players[1], game.players[0]);
+      break;
+  }
+}
+
+function replay() {
+  const opponent = bitchat.kind === 'direct' && bitchat.players.find((p) => p.id !== bitchat.host);
+  game = newGame(0, bitchat.host, opponent ? opponent.id : null);
+  for (const message of bitchat.messages()) apply(message);
+}
+
+// Our own side.
+
+const isPlaying = () => game.players.includes(bitchat.me);
+/** Our ships and salt of this round. They are kept on this device only, until the game is over. */
+const secret = () => (bitchat.saved && bitchat.saved.round === game.round ? bitchat.saved : null);
+let draft = null;
+let picked = -1;
+let isSending = false;
+let problem = '';
+
+async function send(data) {
+  if (isSending) return;
+  isSending = true;
+  problem = '';
+  try {
+    await bitchat.send({ ...data, g: game.round });
+  } catch (error) {
+    problem = 'Could not send that';
+  }
+  isSending = false;
+  update();
+}
+
+async function seal() {
+  if (isSending) return;
+  const salt = [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, '0')).join('');
+  const kept = { round: game.round, salt, fleet: draft };
+  try {
+    // Kept first: once the seal is out, only these ships fit it.
+    await bitchat.save(kept);
+  } catch (error) {
+    problem = 'Could not save your ships';
+    return update();
+  }
+  await send({ t: 'seal', seal: sealOf(game.round, bitchat.me, salt, draft) });
+}
+
+/** What the app owes the others without anyone tapping. */
+function duty() {
+  const own = secret();
+  if (!isPlaying() || !own || !game.seals[bitchat.me]) return null;
+  if (isRunning() && isWaitingForAnswer() && lastShot().from !== bitchat.me) {
+    const { at } = lastShot();
+    const ship = layout(own.fleet).find((cells) => cells.includes(at));
+    const hits = new Set(shotsAt(bitchat.me).filter((shot) => shot.hit).map((shot) => shot.at).concat(at));
+    return { t: 'answer', n: game.shots.length - 1, hit: !!ship, sunk: ship && ship.every((cell) => hits.has(cell)) ? ship : [] };
+  }
+  if (game.winner && !game.shown[bitchat.me]) return { t: 'show', salt: own.salt, fleet: own.fleet };
+  return null;
+}
+
+function update() {
+  const owed = duty();
+  render();
+  if (owed && !isSending && !problem) send(owed);
+}
+
+// What is on screen.
+
+function sea(player, isSmall, onTap, ships) {
+  const element = document.createElement('div');
+  element.className = 'sea' + (isSmall ? ' small' : '');
+  const shots = shotsAt(player);
+  const latest = shots[shots.length - 1];
+  const sunk = new Set(shots.flatMap((shot) => shot.sunk));
+  const whole = new Set((ships || []).flat());
+  for (let i = 0; i < 100; i++) {
+    const shot = shots.find((s) => s.at === i);
+    const cell = document.createElement(onTap ? 'button' : 'div');
+    const what = !shot ? '' : shot.hit === undefined ? 'asked' : shot.hit ? (sunk.has(i) ? 'hit sunk' : 'hit') : 'miss';
+    cell.className = `cell ${whole.has(i) ? 'ship' : ''} ${what}${shot && shot === latest ? ' latest' : ''}`;
+    if (onTap) {
+      cell.onclick = () => onTap(i);
+      cell.setAttribute('aria-label', `${'ABCDEFGHIJ'[i % 10]}${Math.floor(i / 10) + 1}${what ? ', ' + what : whole.has(i) ? ', ship' : ''}`);
+    }
+    element.append(cell);
+  }
+  return element;
+}
+
+function place(cell) {
+  const ships = layout(draft);
+  const touched = ships.findIndex((cells) => cells.includes(cell));
+  const move = (i, ship) => {
+    const changed = draft.map((old, j) => (i === j ? ship : old));
+    if (!layout(changed)) return false;
+    draft = changed;
+    return true;
+  };
+  if (picked < 0) {
+    picked = touched;
+  } else if (touched === picked) {
+    // A second tap turns it, around the first cell that leaves room.
+    const [start, isDown] = draft[picked];
+    const turned = Array.from({ length: SHIPS[picked] }, (_, i) => start - i * (isDown ? 1 : SIZE)).some((s) => move(picked, [s, isDown ? 0 : 1]));
+    if (!turned) problem = 'No room to turn it here';
+    picked = -1;
+  } else if (touched >= 0) {
+    picked = touched;
+  } else {
+    if (!move(picked, [cell, draft[picked][1]])) problem = 'It does not fit there';
+    picked = -1;
+  }
+  bitchat.haptic(problem ? 'error' : 'tap');
+  render();
+  problem = '';
+}
+
+function title(text) {
+  const element = document.createElement('h2');
+  element.textContent = text;
+  return element;
+}
+
+function render() {
+  const seas = [], actions = [];
+  let status = '', hint = '';
+  const { me } = bitchat;
+  const [first, second] = game.players;
+  const own = secret();
+  const shownShips = (id) => (game.shown[id] ? layout(game.shown[id].fleet) : null);
+
+  if (!isPlaying()) {
+    status = !second || !first ? 'Waiting for someone to play' : game.winner ? `${nameOf(game.winner)} won` :
+      !isRunning() ? 'Hiding their ships' : `${nameOf(shooter())} to shoot`;
+    if (!first || !second) actions.push(['Play', () => send({ t: 'sit' }), true]);
+    else game.players.forEach((id) => seas.push(title(`${nameOf(id)}`), sea(id, true, null, shownShips(id))));
+  } else if (!game.seals[me] && !game.winner) {
+    if (!draft) draft = randomFleet();
+    status = 'Hide your ships';
+    hint = 'Tap a ship, then where it should start. Tap it twice to turn it.';
+    const element = sea(null, false, place, layout(draft));
+    if (picked >= 0) layout(draft)[picked].forEach((i) => element.children[i].classList.add('latest'));
+    seas.push(element);
+    actions.push(['Shuffle', () => { draft = randomFleet(); picked = -1; render(); }], ['Ready', seal, true]);
+  } else {
+    const opponent = targetOf(me);
+    const isMine = isRunning() && !isWaitingForAnswer() && shooter() === me;
+    if (game.winner) status = `${game.winner === me ? 'You won' : `${nameOf(game.winner)} won`} · ${game.why}`;
+    else if (!opponent) status = 'Waiting for someone to play';
+    else if (!isRunning()) status = `${nameOf(opponent)} is hiding their ships`;
+    else if (!own) status = 'Your ships are not on this device';
+    else if (isWaitingForAnswer()) status = lastShot().from === me ? 'Splash or hit?' : `${nameOf(opponent)} shot at you`;
+    else status = isMine ? 'Your turn to shoot' : `${nameOf(opponent)} to shoot`;
+    if (isWaitingForAnswer() && !game.winner && lastShot().from === me) {
+      const person = bitchat.player(opponent);
+      if (person && !person.here) hint = `The answer comes when ${person.name} opens the app.`;
+    }
+    if (opponent && (isRunning() || game.winner)) {
+      seas.push(title(nameOf(opponent)), sea(opponent, false, (at) => {
+        if (isMine && !game.shots.some((shot) => shot.from === me && shot.at === at)) send({ t: 'shot', n: game.shots.length, at });
+      }, shownShips(opponent)));
+    }
+    seas.push(title('Your ships'), sea(me, true, null, own ? layout(own.fleet) : shownShips(me)));
+    if (game.winner) {
+      if (opponent && game.shown[opponent] && !game.cheat) hint = 'Checked: every answer was honest.';
+      actions.push(['Play again', () => { draft = null; send({ t: 'again' }); }, true]);
+    } else if (isRunning()) {
+      let isSure = false;
+      actions.push(['Give up', (button) => {
+        if (isSure) return send({ t: 'resign' });
+        isSure = true;
+        button.textContent = 'Tap again to give up';
+      }]);
+    }
+  }
+  if (game.cheat) hint = game.cheat === me ? 'Your ships do not match the answers.' : `${nameOf(game.cheat)} did not play fair: the ships do not match the answers.`;
+
+  find('status').textContent = problem || status;
+  find('hint').textContent = hint;
+  find('seas').replaceChildren(...seas);
+  find('actions').replaceChildren(...actions.map(([text, action, isMain]) => {
+    const button = document.createElement('button');
+    button.className = 'pill' + (isMain ? ' main' : '');
+    button.textContent = text;
+    button.onclick = () => action(button);
+    return button;
+  }));
+}
+
+let isReady = false;
+bitchat.on('message', (message) => {
+  if (!isReady) return;
+  const { round } = game;
+  problem = '';
+  if (message.late) replay(); else apply(message);
+  if (game.round !== round) { draft = null; picked = -1; }
+  const last = lastShot();
+  if (last && last.hit && message.data && message.data.t === 'answer') bitchat.haptic(last.from === bitchat.me ? 'success' : 'error');
+  update();
+});
+bitchat.on('players', () => {
+  if (!isReady) return;
+  problem = '';
+  update();
+});
+bitchat.start().then(() => {
+  isReady = true;
+  replay();
+  update();
+});
+</script>
+</body>
+</html>

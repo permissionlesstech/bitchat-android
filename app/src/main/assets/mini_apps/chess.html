@@ -1,0 +1,464 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Chess</title>
+<meta name="description" content="For two. Others in a group can watch.">
+<meta name="bitchat-icon" content="♟️">
+<meta name="bitchat-players" content="2">
+<style>
+  :root { --light: #efe6d8; --dark: #b8a48d; --chosen: #c8734f; --move: #6f8f63; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body { margin: 0; padding: 4px 16px 24px; background: var(--bitchat-page, #f7f4ef); color: var(--bitchat-ink, #201d1a);
+    font: 16px/1.35 system-ui, sans-serif; user-select: none; -webkit-user-select: none; }
+  main { max-width: 520px; margin: 0 auto; }
+  .person { display: flex; align-items: center; gap: 10px; min-height: 40px; }
+  .person .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+  .person .taken { display: flex; height: 20px; }
+  .person .taken svg { width: 20px; height: 20px; margin-left: -8px; }
+  .dot { width: 14px; height: 14px; border-radius: 50%; border: 1.5px solid var(--bitchat-ink, #201d1a); }
+  .dot.w { background: #fff; } .dot.b { background: #2b2724; }
+  .turn { font: 600 12px/1 ui-monospace, monospace; letter-spacing: .04em; padding: 6px 10px; border-radius: 99px;
+    background: var(--bitchat-action, #201d1a); color: var(--bitchat-on-action, #fff); opacity: 0; transition: opacity .2s; }
+  .turn.on { opacity: 1; }
+  #frame { margin: 6px 0; padding: 8px; border-radius: 18px; background: var(--bitchat-card, #fff); box-shadow: 0 6px 20px rgba(0,0,0,.08); }
+  #board { display: grid; grid-template-columns: repeat(8, 1fr); aspect-ratio: 1; border-radius: 11px; overflow: hidden; }
+  .square { position: relative; border: 0; padding: 0; background: var(--light); font: inherit; min-width: 0; min-height: 0; }
+  .square.dark { background: var(--dark); }
+  .square.last { box-shadow: inset 0 0 0 99px rgba(111,143,99,.42); }
+  .square.chosen { background: var(--chosen); }
+  .square.check { box-shadow: inset 0 0 0 99px rgba(200,60,50,.45); }
+  .square svg { position: absolute; inset: 3%; width: 94%; height: 94%; pointer-events: none; }
+  .square.legal::after { content: ''; position: absolute; inset: 36%; border-radius: 50%; background: var(--move); }
+  .square.legal.taken::after { inset: 4%; background: none; border: 4px solid var(--move); }
+  .square:focus-visible { outline: 3px solid var(--chosen); outline-offset: -3px; z-index: 1; }
+  .label { position: absolute; font: 600 9px/1 system-ui; color: rgba(40,30,20,.55); pointer-events: none; }
+  .label.file { right: 3px; bottom: 3px; } .label.rank { left: 3px; top: 3px; }
+  #status { text-align: center; min-height: 24px; margin: 12px 0 8px; font-weight: 600; }
+  #actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+  button.pill { min-height: 48px; padding: 0 20px; border: 0; border-radius: 99px; font: 600 15px system-ui, sans-serif;
+    background: var(--bitchat-sunken, #ebe5dc); color: var(--bitchat-ink, #201d1a); }
+  button.pill.main { background: var(--bitchat-action, #201d1a); color: var(--bitchat-on-action, #fff); }
+  #moves { display: flex; gap: 6px; overflow-x: auto; margin: 14px -16px 0; padding: 0 16px; scrollbar-width: none; }
+  #moves span { flex: none; padding: 7px 11px; border-radius: 99px; background: var(--bitchat-card, #fff);
+    border: 1px solid var(--bitchat-line, #e5ddd2); font: 13px/1 ui-monospace, monospace; }
+  #promotion { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; background: rgba(0,0,0,.35); }
+  #promotion.open { display: flex; }
+  #promotion div { display: flex; gap: 6px; padding: 12px; border-radius: 20px; background: var(--light); }
+  #promotion button { width: 64px; height: 64px; border: 0; border-radius: 12px; background: var(--dark); padding: 4px; }
+  @media (prefers-reduced-motion: no-preference) { .square svg { transition: transform .22s ease-out; } }
+</style>
+</head>
+<body>
+<main>
+  <div class="person" id="there"></div>
+  <div id="frame"><div id="board" role="grid" aria-label="Chess board"></div></div>
+  <div class="person" id="here"></div>
+  <div id="status" role="status"></div>
+  <div id="actions"></div>
+  <div id="moves" aria-label="Moves, latest first"></div>
+</main>
+<div id="promotion"><div role="dialog" aria-label="Promote to"></div></div>
+<script>
+'use strict';
+
+// The rules. Squares count from 0 (a8) to 63 (h1). A piece is a letter, upper case for white.
+
+const KNIGHT = [[1, 2], [2, 1], [2, -1], [1, -2], [-1, -2], [-2, -1], [-2, 1], [-1, 2]];
+const DIAGONAL = [[1, 1], [1, -1], [-1, 1], [-1, -1]];
+const STRAIGHT = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+const squareName = (s) => 'abcdefgh'[s % 8] + (8 - (s >> 3));
+const isWhite = (piece) => piece < 'a';
+const colorOf = (piece) => (isWhite(piece) ? 'w' : 'b');
+const other = (color) => (color === 'w' ? 'b' : 'w');
+
+function fromFen(fen) {
+  const [rows, turn, castling, ep, quiet] = fen.split(' ');
+  const board = [];
+  for (const c of rows.replace(/\//g, '')) {
+    if (c > '0' && c < '9') for (let i = 0; i < +c; i++) board.push(''); else board.push(c);
+  }
+  const passed = ep === '-' ? -1 : 'abcdefgh'.indexOf(ep[0]) + (8 - ep[1]) * 8;
+  return { board, turn, castling: castling === '-' ? '' : castling, ep: passed, quiet: +quiet || 0 };
+}
+const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0';
+
+function step(from, [dx, dy]) {
+  const x = (from % 8) + dx, y = (from >> 3) + dy;
+  return x < 0 || x > 7 || y < 0 || y > 7 ? -1 : y * 8 + x;
+}
+
+function isAttacked(board, square, by) {
+  const piece = (letter) => (by === 'w' ? letter.toUpperCase() : letter);
+  const pawnRow = by === 'w' ? 1 : -1;
+  for (const dx of [-1, 1]) {
+    const s = step(square, [dx, pawnRow]);
+    if (s >= 0 && board[s] === piece('p')) return true;
+  }
+  for (const d of KNIGHT) { const s = step(square, d); if (s >= 0 && board[s] === piece('n')) return true; }
+  for (const d of [...STRAIGHT, ...DIAGONAL]) { const s = step(square, d); if (s >= 0 && board[s] === piece('k')) return true; }
+  for (const [directions, slider] of [[STRAIGHT, 'r'], [DIAGONAL, 'b']]) {
+    for (const d of directions) {
+      for (let s = step(square, d); s >= 0; s = step(s, d)) {
+        if (!board[s]) continue;
+        if (board[s] === piece(slider) || board[s] === piece('q')) return true;
+        break;
+      }
+    }
+  }
+  return false;
+}
+
+const inCheck = (position, color) =>
+  isAttacked(position.board, position.board.indexOf(color === 'w' ? 'K' : 'k'), other(color));
+
+function* reachable(position) {
+  const { board, turn, castling, ep } = position;
+  for (let from = 0; from < 64; from++) {
+    const piece = board[from];
+    if (!piece || colorOf(piece) !== turn) continue;
+    const kind = piece.toLowerCase();
+    if (kind === 'p') {
+      const forward = turn === 'w' ? -1 : 1, home = turn === 'w' ? 6 : 1, last = turn === 'w' ? 0 : 7;
+      const targets = [];
+      const one = step(from, [0, forward]);
+      if (!board[one]) {
+        targets.push(one);
+        const two = one + forward * 8;
+        if (from >> 3 === home && !board[two]) targets.push(two);
+      }
+      for (const dx of [-1, 1]) {
+        const to = step(from, [dx, forward]);
+        if (to >= 0 && ((board[to] && colorOf(board[to]) !== turn) || to === ep)) targets.push(to);
+      }
+      for (const to of targets) {
+        if (to >> 3 === last) for (const promotion of 'qrbn') yield { from, to, promotion };
+        else yield { from, to };
+      }
+      continue;
+    }
+    const slides = 'rbq'.includes(kind);
+    const directions = kind === 'n' ? KNIGHT : kind === 'r' ? STRAIGHT : kind === 'b' ? DIAGONAL : [...STRAIGHT, ...DIAGONAL];
+    for (const d of directions) {
+      for (let to = step(from, d); to >= 0; to = step(to, d)) {
+        if (board[to] && colorOf(board[to]) === turn) break;
+        yield { from, to };
+        if (board[to] || !slides) break;
+      }
+    }
+    if (kind === 'k') {
+      const enemy = other(turn);
+      const rights = turn === 'w' ? ['K', 'Q'] : ['k', 'q'];
+      const free = (...squares) => squares.every((s) => !board[s]);
+      const safe = (...squares) => squares.every((s) => !isAttacked(board, s, enemy));
+      if (castling.includes(rights[0]) && free(from + 1, from + 2) && safe(from, from + 1, from + 2)) yield { from, to: from + 2 };
+      if (castling.includes(rights[1]) && free(from - 1, from - 2, from - 3) && safe(from, from - 1, from - 2)) yield { from, to: from - 2 };
+    }
+  }
+}
+
+function play(position, move) {
+  const board = position.board.slice();
+  const piece = board[move.from], kind = piece.toLowerCase();
+  let taken = board[move.to];
+  board[move.from] = '';
+  board[move.to] = move.promotion ? (position.turn === 'w' ? move.promotion.toUpperCase() : move.promotion) : piece;
+  if (kind === 'p' && move.to === position.ep) {
+    const passed = move.to + (position.turn === 'w' ? 8 : -8);
+    taken = board[passed];
+    board[passed] = '';
+  }
+  if (kind === 'k' && Math.abs(move.to - move.from) === 2) {
+    const isShort = move.to > move.from;
+    const corner = isShort ? move.from + 3 : move.from - 4;
+    board[(move.from + move.to) / 2] = board[corner];
+    board[corner] = '';
+  }
+  const lost = { 60: 'KQ', 4: 'kq', 63: 'K', 56: 'Q', 7: 'k', 0: 'q' };
+  const gone = (lost[move.from] || '') + (lost[move.to] || '');
+  const doubled = kind === 'p' && Math.abs(move.to - move.from) === 16;
+  return {
+    board,
+    turn: other(position.turn),
+    castling: [...position.castling].filter((c) => !gone.includes(c)).join(''),
+    ep: doubled ? (move.from + move.to) / 2 : -1,
+    quiet: kind === 'p' || taken ? 0 : position.quiet + 1,
+    taken
+  };
+}
+
+function legalMoves(position) {
+  const moves = [];
+  for (const move of reachable(position)) if (!inCheck(play(position, move), position.turn)) moves.push(move);
+  return moves;
+}
+
+// The same position for the threefold rule. En passant only counts if someone can use it.
+function keyOf(position, moves) {
+  const usesPassing = position.ep >= 0 && moves.some((m) => m.to === position.ep && position.board[m.from].toLowerCase() === 'p');
+  return position.board.map((p) => p || '.').join('') + position.turn + position.castling + (usesPassing ? position.ep : '');
+}
+
+function isDead(board) {
+  const left = board.map((p, s) => [p.toLowerCase(), s]).filter(([p]) => p && p !== 'k');
+  if (left.length < 2) return left.every(([p]) => 'nb'.includes(p));
+  const shade = (s) => (s + (s >> 3)) % 2;
+  return left.every(([p, s]) => p === 'b' && shade(s) === shade(left[0][1]));
+}
+
+function notation(position, move, next, nextMoves) {
+  const kind = position.board[move.from].toLowerCase();
+  const suffix = inCheck(next, next.turn) ? (nextMoves.length ? '+' : '#') : '';
+  if (kind === 'k' && Math.abs(move.to - move.from) === 2) return (move.to > move.from ? 'O-O' : 'O-O-O') + suffix;
+  return (kind === 'p' ? '' : kind.toUpperCase()) + squareName(move.from) + (next.taken ? 'x' : '-') + squareName(move.to) +
+    (move.promotion ? '=' + move.promotion.toUpperCase() : '') + suffix;
+}
+
+// The game. It is nothing but the messages of the session, read in their order: everyone who has the
+// same messages has the same game, and a message that breaks the rules changes nothing.
+
+let game;
+
+function newGame(white, black) {
+  const position = fromFen(START);
+  const moves = legalMoves(position);
+  return { white, black, position, moves, seen: { [keyOf(position, moves)]: 1 }, played: [], taken: [], result: null, offer: null };
+}
+
+function opening() {
+  const isDirect = bitchat.kind === 'direct';
+  const opponent = isDirect ? bitchat.players.find((p) => p.id !== bitchat.host) : null;
+  return newGame(bitchat.host, opponent ? opponent.id : null);
+}
+
+function apply(message) {
+  const { from, data } = message;
+  if (!data || typeof data !== 'object') return;
+  const isPlayer = from === game.white || from === game.black;
+  if (data.t === 'sit') {
+    if (!game.black && from !== game.white) game.black = from;
+  } else if (data.t === 'again') {
+    if (isPlayer && game.result) game = newGame(game.black, game.white);
+  } else if (!isPlayer || game.result) {
+    return;
+  } else if (data.t === 'move') {
+    if (from !== (game.position.turn === 'w' ? game.white : game.black) || data.n !== game.played.length) return;
+    const move = game.moves.find((m) => m.from === data.from && m.to === data.to && (m.promotion || '') === (data.p || ''));
+    if (!move) return;
+    const next = play(game.position, move);
+    const moves = legalMoves(next);
+    game.played.push({ ...move, text: notation(game.position, move, next, moves) });
+    if (next.taken) game.taken.push(next.taken);
+    game.position = next;
+    game.moves = moves;
+    game.offer = null;
+    const key = keyOf(next, moves);
+    game.seen[key] = (game.seen[key] || 0) + 1;
+    if (!moves.length) {
+      game.result = inCheck(next, next.turn) ? { winner: from, why: 'Checkmate' } : { why: 'Stalemate' };
+    } else if (isDead(next.board)) game.result = { why: 'Draw, nobody can win' };
+    else if (game.seen[key] >= 3) game.result = { why: 'Draw by repetition' };
+    else if (next.quiet >= 100) game.result = { why: 'Draw by the fifty-move rule' };
+  } else if (data.t === 'resign') {
+    game.result = { winner: from === game.white ? game.black : game.white, why: `${nameOf(from)} resigned` };
+  } else if (data.t === 'draw') {
+    if (game.offer && game.offer !== from) game.result = { why: 'Draw agreed' }; else game.offer = from;
+  }
+}
+
+function replay() {
+  game = opening();
+  for (const message of bitchat.messages()) apply(message);
+}
+
+// What is on screen.
+
+const PIECES = {
+  p: '<circle cx="22.5" cy="13.5" r="5.5"/><path d="M16.5 20.5h12l-2 3c.8 4.8 3.4 7.8 6 11h-20c2.6-3.2 5.2-6.2 6-11z"/>',
+  r: '<path d="M12 8.500h5v4h3.500v-4h4v4H28v-4h5V18l-3.5 3v10.500l2.5 3H13l2.5-3V21L12 18z"/>',
+  n: '<path d="M13.5 34.500c0-8 8.5-10 8-16.500l-6 5c-2 1-4.2-.4-4.5-2.5 2-4.8 5-7.5 7-11l.8-4 3.7 3.200c8.5.8 12.5 8.3 11.5 25.800z"/><circle class="mark" cx="19.6" cy="13.7" r="1.1"/>',
+  b: '<circle cx="22.5" cy="8" r="2.5"/><path d="M22.5 11c-5 4.5-8.5 8.5-8.5 13 0 3.3 1.7 5.5 3.5 7-.8 1.5-2 2.5-3.5 3.500h17c-1.5-1-2.7-2-3.5-3.5 1.8-1.5 3.5-3.7 3.5-7 0-4.5-3.5-8.5-8.5-13z"/><path class="mark" d="M22.5 17v8M18.5 21h8"/>',
+  q: '<path d="M8.5 15l6 19.500h16l6-19.5-8 7.5-1.5-12-4.5 11.5-4.5-11.5-1.5 12z"/><circle cx="8.5" cy="13" r="2.2"/><circle cx="18" cy="9" r="2.2"/><circle cx="27" cy="9" r="2.2"/><circle cx="36.5" cy="13" r="2.2"/>',
+  k: '<path d="M22.5 4.500v8M19 8h7"/><path d="M22.5 13c-3 0-4 2.5-3 5-4-3-10-1-10 4.5 0 5 4.2 7.5 5 12h16c.8-4.5 5-7 5-12 0-5.5-6-7.5-10-4.5 1-2.5 0-5-3-5z"/>'
+};
+function draw(piece) {
+  const white = isWhite(piece);
+  const [fill, line, mark] = white ? ['#fffdf9', '#2b2724', '#2b2724'] : ['#2b2724', '#14110f', '#f3ece2'];
+  return `<svg viewBox="0 0 45 45" aria-hidden="true" fill="${fill}" stroke="${line}" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round">` +
+    PIECES[piece.toLowerCase()].replace(/class="mark"/g, `fill="none" stroke="${mark}"`) +
+    '<rect x="11" y="34.5" width="23" height="4.5" rx="2"/></svg>';
+}
+
+const KINDS = { p: 'pawn', r: 'rook', n: 'knight', b: 'bishop', q: 'queen', k: 'king' };
+const find = (id) => document.getElementById(id);
+let chosen = -1;
+let isSending = false;
+let shownMoves = 0;
+
+const nameOf = (id) => (id === bitchat.me ? 'You' : (bitchat.player(id) || { name: 'Someone' }).name);
+const myColor = () => (bitchat.me === game.white ? 'w' : bitchat.me === game.black ? 'b' : null);
+const isMyTurn = () => !game.result && myColor() === game.position.turn;
+
+async function send(data) {
+  if (isSending) return;
+  isSending = true;
+  try { await bitchat.send(data); } catch (error) { find('status').textContent = 'Could not send that'; }
+  isSending = false;
+  render();
+}
+
+function tap(square) {
+  if (!isMyTurn() || isSending) return;
+  const targets = game.moves.filter((m) => m.from === chosen && m.to === square);
+  if (targets.length) {
+    const move = { t: 'move', n: game.played.length, from: chosen, to: square };
+    chosen = -1;
+    if (targets[0].promotion) askPromotion(move); else send(move);
+  } else {
+    const piece = game.position.board[square];
+    chosen = piece && colorOf(piece) === myColor() && chosen !== square ? square : -1;
+    if (chosen >= 0) bitchat.haptic('tap');
+    render();
+  }
+}
+
+function askPromotion(move) {
+  const dialog = find('promotion'), row = dialog.firstElementChild;
+  row.replaceChildren(...[...'qrbn'].map((kind) => {
+    const button = document.createElement('button');
+    button.innerHTML = draw(myColor() === 'w' ? kind.toUpperCase() : kind);
+    button.setAttribute('aria-label', KINDS[kind]);
+    button.onclick = (event) => { event.stopPropagation(); dialog.classList.remove('open'); send({ ...move, p: kind }); };
+    return button;
+  }));
+  dialog.onclick = () => { dialog.classList.remove('open'); render(); };
+  dialog.classList.add('open');
+  row.firstElementChild.focus();
+}
+
+function renderBoard() {
+  const board = find('board');
+  if (!board.children.length) {
+    for (let i = 0; i < 64; i++) {
+      const square = document.createElement('button');
+      square.setAttribute('role', 'gridcell');
+      square.onclick = () => tap(+square.dataset.square);
+      board.append(square);
+    }
+  }
+  const isFlipped = myColor() === 'b';
+  const last = game.played[game.played.length - 1];
+  const checked = inCheck(game.position, game.position.turn)
+    ? game.position.board.indexOf(game.position.turn === 'w' ? 'K' : 'k') : -1;
+  const targets = new Set(game.moves.filter((m) => m.from === chosen).map((m) => m.to));
+  [...board.children].forEach((element, i) => {
+    const s = isFlipped ? 63 - i : i;
+    const piece = game.position.board[s];
+    element.dataset.square = s;
+    element.className = 'square' + ((s + (s >> 3)) % 2 ? ' dark' : '') +
+      (last && (s === last.from || s === last.to) ? ' last' : '') + (s === chosen ? ' chosen' : '') +
+      (s === checked ? ' check' : '') + (targets.has(s) ? ' legal' : '') + (targets.has(s) && piece ? ' taken' : '');
+    element.innerHTML = (piece ? draw(piece) : '') +
+      (i % 8 === 0 ? `<span class="label rank">${8 - (s >> 3)}</span>` : '') +
+      (i > 55 ? `<span class="label file">${'abcdefgh'[s % 8]}</span>` : '');
+    element.setAttribute('aria-label', squareName(s) +
+      (piece ? `, ${isWhite(piece) ? 'white' : 'black'} ${KINDS[piece.toLowerCase()]}` : '') + (targets.has(s) ? ', can move here' : ''));
+  });
+  if (last && game.played.length === shownMoves + 1) {
+    const at = (s) => board.children[isFlipped ? 63 - s : s];
+    const svg = at(last.to).querySelector('svg');
+    const from = at(last.from).getBoundingClientRect(), to = at(last.to).getBoundingClientRect();
+    svg.style.transition = 'none';
+    svg.style.transform = `translate(${from.left - to.left}px, ${from.top - to.top}px)`;
+    at(last.to).style.zIndex = 1;
+    svg.getBoundingClientRect();
+    svg.style.transition = svg.style.transform = '';
+    setTimeout(() => { at(last.to).style.zIndex = ''; }, 250);
+  }
+  shownMoves = game.played.length;
+}
+
+function renderPerson(element, color) {
+  const id = color === 'w' ? game.white : game.black;
+  const person = id && bitchat.player(id);
+  const taken = game.taken.filter((p) => colorOf(p) !== color).sort((a, b) => 'qrbnp'.indexOf(a.toLowerCase()) - 'qrbnp'.indexOf(b.toLowerCase()));
+  element.innerHTML = `<span class="dot ${color}"></span><span class="name"></span><span class="taken">${taken.map(draw).join('')}</span><span class="turn"></span>`;
+  element.querySelector('.name').textContent = !id ? 'Waiting for someone to play' :
+    nameOf(id) + (person && !person.here && id !== bitchat.me ? ' (away)' : '');
+  const turn = element.querySelector('.turn');
+  turn.textContent = id === bitchat.me ? 'YOUR TURN' : 'TO MOVE';
+  turn.classList.toggle('on', !!id && !game.result && game.position.turn === color);
+}
+
+function render() {
+  if (chosen >= 0 && !isMyTurn()) chosen = -1;
+  renderBoard();
+  const below = myColor() || 'w';
+  renderPerson(find('there'), other(below));
+  renderPerson(find('here'), below);
+
+  const { result } = game;
+  let status = '';
+  if (result) {
+    status = result.why + (result.winner ? (result.winner === bitchat.me ? ' · You won' : ` · ${nameOf(result.winner)} won`) : '');
+  } else if (game.offer) {
+    status = game.offer === bitchat.me ? 'You offered a draw' : `${nameOf(game.offer)} offers a draw`;
+  } else {
+    status = (game.position.turn === 'w' ? 'White' : 'Black') + ' to move' + (inCheck(game.position, game.position.turn) ? ' · Check' : '');
+  }
+  find('status').textContent = status;
+
+  const actions = [];
+  const add = (text, data, isMain) => actions.push([text, data, isMain]);
+  for (const m of game.moves) {
+    if (m.from !== chosen || game.position.board[chosen].toLowerCase() !== 'k' || Math.abs(m.to - m.from) !== 2) continue;
+    add(m.to > m.from ? 'Castle O-O' : 'Castle O-O-O', { t: 'move', n: game.played.length, from: m.from, to: m.to }, true);
+  }
+  if (!game.black && bitchat.me !== game.white) add('Play black', { t: 'sit' }, true);
+  if (myColor()) {
+    if (result) add('Play again', { t: 'again' }, true);
+    else if (game.played.length) {
+      if (game.offer !== bitchat.me) add(game.offer ? 'Accept draw' : 'Offer draw', { t: 'draw' }, !!game.offer);
+      add('Resign', { t: 'resign' });
+    }
+  }
+  find('actions').replaceChildren(...actions.map(([text, data, isMain]) => {
+    const button = document.createElement('button');
+    button.className = 'pill' + (isMain ? ' main' : '');
+    button.textContent = text;
+    let isSure = data.t !== 'resign';
+    button.onclick = () => {
+      if (isSure) return send(data);
+      isSure = true;
+      button.textContent = 'Tap again to resign';
+    };
+    return button;
+  }));
+
+  find('moves').replaceChildren(...game.played.map((move, i) => {
+    const chip = document.createElement('span');
+    chip.textContent = (i % 2 ? '' : `${i / 2 + 1}. `) + move.text;
+    return chip;
+  }).reverse());
+}
+
+let isReady = false;
+bitchat.on('message', (message) => {
+  if (!isReady) return;
+  const before = game.played.length;
+  // Something from before what we have shown: the only safe way is to read it all again.
+  if (message.late) replay(); else apply(message);
+  if (game.played.length > before && message.from !== bitchat.me) bitchat.haptic(game.result ? 'success' : 'tap');
+  render();
+});
+bitchat.on('players', () => { if (isReady) render(); });
+bitchat.start().then(() => {
+  isReady = true;
+  replay();
+  shownMoves = game.played.length;
+  render();
+});
+</script>
+</body>
+</html>

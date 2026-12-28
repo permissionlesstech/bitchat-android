@@ -1,0 +1,294 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Doodle wall</title>
+<meta name="description" content="One wall for the whole group. Everyone draws at the same time.">
+<meta name="bitchat-icon" content="🎨">
+<meta name="bitchat-players" content="0">
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; }
+  body { margin: 0; padding: 4px 12px 12px; display: flex; flex-direction: column; gap: 10px; background: var(--bitchat-page, #f7f4ef);
+    color: var(--bitchat-ink, #201d1a); font: 15px/1.3 system-ui, sans-serif; user-select: none; -webkit-user-select: none; }
+  #space { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; }
+  #wall { position: relative; border-radius: 16px; overflow: hidden; background: #fffdf9; box-shadow: 0 6px 20px rgba(0,0,0,.08); touch-action: none; }
+  canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .tag { position: absolute; padding: 3px 8px; border-radius: 99px; background: #201d1a; color: #fff; font-size: 12px; font-weight: 600;
+    transform: translate(8px, -28px); max-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; pointer-events: none; }
+  #empty { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center; padding: 32px; color: #8a8178; pointer-events: none; }
+  .row { display: flex; align-items: center; justify-content: center; gap: 4px; }
+  .row button { flex: 1; max-width: 48px; min-width: 0; height: 48px; padding: 0; border: 0; border-radius: 14px; background: none; font-size: 24px; color: inherit; display: flex; align-items: center; justify-content: center; }
+  .row button i { width: 26px; height: 26px; border-radius: 50%; border: 1px solid var(--bitchat-faint, #9a9086); transition: transform .15s; }
+  .row button.on { background: var(--bitchat-sunken, #ebe5dc); } .row button.on i { transform: scale(1.25); }
+  #people { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
+  #people button { flex: none; min-height: 48px; padding: 0 14px; border-radius: 99px; border: 1px solid var(--bitchat-line, #e5ddd2);
+    background: var(--bitchat-card, #fff); color: inherit; font: 600 14px system-ui, sans-serif; }
+  #people button.on { background: var(--bitchat-action, #201d1a); color: var(--bitchat-on-action, #fff); }
+  #note { min-height: 0; text-align: center; color: var(--bitchat-muted, #6b635a); } #note:empty { display: none; }
+</style>
+</head>
+<body>
+<div id="space"><div id="wall"><canvas id="done"></canvas><canvas id="now"></canvas><div id="empty">Draw something. Everyone here sees it as you draw.</div></div></div>
+<div id="note" role="status"></div>
+<div id="people" aria-label="Who has drawn. Tap to see only their part."></div>
+<div class="row" id="stamps" aria-label="Stamps"></div>
+<div class="row" id="colors" aria-label="Colours"></div>
+<script>
+'use strict';
+
+// Points go from 0 to 1000 across and 0 to 1250 down, whatever the screen is. A stroke goes out live in
+// pieces while it is drawn, and once as a whole that everyone keeps.
+
+const WIDTH = 1000, HEIGHT = 1250;
+const COLORS = ['#201d1a', '#c8553a', '#d9a13a', '#6f8f63', '#3f7f93', '#7a5a9a', '#e08fa0'];
+const WIDTHS = [6, 14, 34];
+const STAMPS = ['❤️', '😂', '⭐', '🌻', '🐈', '🎉'];
+const MAX_POINTS = 350;
+const find = (id) => document.getElementById(id);
+const wall = find('wall'), done = find('done').getContext('2d'), now = find('now').getContext('2d');
+
+let color = 1, width = 1, stamp = -1, only = null;
+let stroke = null;
+const live = new Map();
+
+// Others' data is checked before it is drawn.
+const isPoint = (n) => Number.isInteger(n) && n >= -100 && n <= HEIGHT + 100;
+const isIndex = (n, list) => Number.isInteger(n) && n >= 0 && n < list.length;
+const isPoints = (p) => Array.isArray(p) && p.length >= 2 && p.length % 2 === 0 && p.length <= MAX_POINTS * 2 && p.every(isPoint);
+const isDrawing = (d) => !!d && ((d.t === 'stroke' && isIndex(d.c, COLORS) && isIndex(d.w, WIDTHS) && isPoints(d.p)) ||
+  (d.t === 'stamp' && isIndex(d.s, STAMPS) && isPoint(d.x) && isPoint(d.y)));
+
+/** What is on the wall: every drawing in its order, without those their author has taken back. */
+function drawings() {
+  const all = [], mine = {};
+  for (const { from, data } of bitchat.messages()) {
+    if (isDrawing(data)) {
+      const drawing = { from, data, isGone: false };
+      all.push(drawing);
+      (mine[from] = mine[from] || []).push(drawing);
+    } else if (data && data.t === 'undo' && mine[from] && mine[from].length) {
+      mine[from].pop().isGone = true;
+    }
+  }
+  return all.filter((drawing) => !drawing.isGone);
+}
+
+function paint(context, data) {
+  if (data.t === 'stamp') {
+    context.font = '110px system-ui, sans-serif';
+    context.textAlign = 'center';
+    context.textBaseline = 'middle';
+    context.fillStyle = '#000';
+    context.fillText(STAMPS[data.s], data.x, data.y);
+    return;
+  }
+  const { p } = data;
+  context.strokeStyle = COLORS[data.c];
+  context.lineWidth = WIDTHS[data.w];
+  context.lineCap = context.lineJoin = 'round';
+  context.beginPath();
+  context.moveTo(p[0], p[1]);
+  if (p.length === 2) context.lineTo(p[0], p[1] + .1);
+  for (let i = 2; i < p.length - 2; i += 2) context.quadraticCurveTo(p[i], p[i + 1], (p[i] + p[i + 2]) / 2, (p[i + 1] + p[i + 3]) / 2);
+  if (p.length > 2) context.lineTo(p[p.length - 2], p[p.length - 1]);
+  context.stroke();
+}
+
+function clear(context) {
+  context.save();
+  context.resetTransform();
+  context.clearRect(0, 0, context.canvas.width, context.canvas.height);
+  context.restore();
+}
+
+function renderWall() {
+  const all = drawings();
+  if (only && !all.some((d) => d.from === only)) only = null;
+  clear(done);
+  for (const { from, data } of all) {
+    done.globalAlpha = only && only !== from ? .08 : 1;
+    paint(done, data);
+  }
+  find('empty').hidden = all.length > 0;
+  find('empty').style.display = all.length ? 'none' : '';
+
+  const counts = new Map();
+  for (const { from } of all) counts.set(from, (counts.get(from) || 0) + 1);
+  const people = bitchat.players.filter((p) => p.here || counts.has(p.id));
+  for (const id of counts.keys()) if (!people.some((p) => p.id === id)) people.push({ id, name: 'Someone' });
+  find('people').replaceChildren(...people.map(({ id, name }) => {
+    const button = document.createElement('button');
+    button.textContent = `${id === bitchat.me ? 'You' : name}${counts.has(id) ? ' · ' + counts.get(id) : ''}`;
+    button.className = only === id ? 'on' : '';
+    button.setAttribute('aria-pressed', only === id);
+    button.onclick = () => { only = only === id ? null : id; renderWall(); };
+    return button;
+  }));
+}
+
+function renderNow() {
+  clear(now);
+  wall.querySelectorAll('.tag').forEach((tag) => tag.remove());
+  for (const [from, { data }] of live) {
+    paint(now, data);
+    const person = bitchat.player(from);
+    if (!person) continue;
+    const tag = document.createElement('div');
+    tag.className = 'tag';
+    tag.textContent = person.name;
+    tag.style.left = `${data.p[data.p.length - 2] / WIDTH * 100}%`;
+    tag.style.top = `${data.p[data.p.length - 1] / HEIGHT * 100}%`;
+    wall.append(tag);
+  }
+  if (stroke) paint(now, { t: 'stroke', c: color, w: width, p: stroke.points });
+}
+
+function renderTools() {
+  const button = (label, content, isOn, action) => {
+    const element = document.createElement('button');
+    element.setAttribute('aria-label', label);
+    element.className = isOn ? 'on' : '';
+    if (typeof content === 'string') element.textContent = content; else element.append(content);
+    element.onclick = () => { action(); renderTools(); };
+    return element;
+  };
+  const dot = (background, size) => {
+    const element = document.createElement('i');
+    element.style.background = background;
+    if (size) element.style.width = element.style.height = `${size}px`;
+    return element;
+  };
+  const names = ['Black', 'Red', 'Yellow', 'Green', 'Blue', 'Purple', 'Pink'];
+  find('colors').replaceChildren(...COLORS.map((c, i) => button(names[i], dot(c), stamp < 0 && i === color, () => { color = i; stamp = -1; })));
+  find('stamps').replaceChildren(
+    button('Line width', dot('currentColor', [8, 14, 24][width]), false, () => { width = (width + 1) % WIDTHS.length; }),
+    ...STAMPS.map((s, i) => button(`Stamp ${s}`, s, i === stamp, () => { stamp = stamp === i ? -1 : i; })),
+    button('Take back your last one', '↩', false, () => { if (drawings().some((d) => d.from === bitchat.me)) send({ t: 'undo' }); })
+  );
+}
+
+/** Leaves out the points that a straight line shows as well (Ramer, Douglas and Peucker). */
+function simplify(p, tolerance) {
+  const keep = new Set([0, p.length - 2]);
+  const parts = [[0, p.length - 2]];
+  while (parts.length) {
+    const [a, b] = parts.pop();
+    const dx = p[b] - p[a], dy = p[b + 1] - p[a + 1], length = Math.hypot(dx, dy);
+    let worst = 0, at = -1;
+    for (let i = a + 2; i < b; i += 2) {
+      const x = p[i] - p[a], y = p[i + 1] - p[a + 1];
+      const distance = length ? Math.abs(x * dy - y * dx) / length : Math.hypot(x, y);
+      if (distance > worst) { worst = distance; at = i; }
+    }
+    if (worst > tolerance) { keep.add(at); parts.push([a, at], [at, b]); }
+  }
+  return [...keep].sort((a, b) => a - b).flatMap((i) => [p[i], p[i + 1]]);
+}
+
+async function send(data) {
+  try {
+    await bitchat.send(data);
+    find('note').textContent = '';
+  } catch (error) {
+    find('note').textContent = /space/.test(error.message) ? 'You have filled your part of this wall' : 'Could not send that';
+  }
+}
+
+function pointOf(event) {
+  const box = wall.getBoundingClientRect();
+  const clamp = (n, max) => Math.round(Math.min(max, Math.max(0, n)));
+  return [clamp((event.clientX - box.left) / box.width * WIDTH, WIDTH), clamp((event.clientY - box.top) / box.height * HEIGHT, HEIGHT)];
+}
+
+function sendProgress() {
+  // The latest part is enough: who sees it draws it over what they already have.
+  const p = stroke.points;
+  const from = Math.max(0, stroke.sent - 2);
+  bitchat.sendLive({ i: stroke.id, c: color, w: width, p: p.slice(from, from + 160) });
+  stroke.sent = Math.min(p.length, from + 160);
+  stroke.sentAt = Date.now();
+}
+
+function finish() {
+  if (!stroke) return;
+  const { points } = stroke;
+  stroke = null;
+  let tolerance = 1.5, simple = simplify(points, tolerance);
+  while (simple.length > MAX_POINTS * 2) simple = simplify(points, tolerance *= 1.6);
+  send({ t: 'stroke', c: color, w: width, p: simple }).then(renderNow);
+}
+
+wall.addEventListener('pointerdown', (event) => {
+  if (!isReady || stroke || !event.isPrimary) return;
+  const [x, y] = pointOf(event);
+  only = null;
+  if (stamp >= 0) {
+    bitchat.haptic('tap');
+    send({ t: 'stamp', s: stamp, x, y });
+    return;
+  }
+  wall.setPointerCapture(event.pointerId);
+  stroke = { id: Math.floor(Math.random() * 1e9), points: [x, y], sent: 0, sentAt: Date.now() };
+  renderNow();
+});
+wall.addEventListener('pointermove', (event) => {
+  if (!stroke || !event.isPrimary) return;
+  for (const part of event.getCoalescedEvents ? event.getCoalescedEvents() : [event]) {
+    const [x, y] = pointOf(part), p = stroke.points;
+    if (Math.hypot(x - p[p.length - 2], y - p[p.length - 1]) >= 4) p.push(x, y);
+  }
+  renderNow();
+  if (Date.now() - stroke.sentAt > 200) sendProgress();
+});
+wall.addEventListener('pointerup', (event) => { if (event.isPrimary) finish(); });
+wall.addEventListener('pointercancel', (event) => { if (event.isPrimary) finish(); });
+
+function fit() {
+  const space = find('space');
+  const scale = Math.min(space.clientWidth / WIDTH, space.clientHeight / HEIGHT);
+  wall.style.width = `${WIDTH * scale}px`;
+  wall.style.height = `${HEIGHT * scale}px`;
+  for (const context of [done, now]) {
+    const pixels = scale * Math.min(3, devicePixelRatio);
+    context.canvas.width = WIDTH * pixels;
+    context.canvas.height = HEIGHT * pixels;
+    context.setTransform(pixels, 0, 0, pixels, 0, 0);
+  }
+  renderWall();
+  renderNow();
+}
+
+let isReady = false;
+bitchat.on('live', ({ from, data }) => {
+  if (!data || !isIndex(data.c, COLORS) || !isIndex(data.w, WIDTHS) || !isPoints(data.p)) return;
+  const shown = live.get(from);
+  const isSame = shown && shown.id === data.i;
+  const p = isSame ? shown.data.p.concat(data.p).slice(-4000) : data.p;
+  live.set(from, { id: data.i, at: Date.now(), data: { t: 'stroke', c: data.c, w: data.w, p } });
+  renderNow();
+});
+bitchat.on('message', ({ from }) => {
+  if (!isReady) return;
+  live.delete(from);
+  renderWall();
+  renderNow();
+});
+bitchat.on('players', () => { if (isReady) renderWall(); });
+// Someone who went out of reach in the middle of a stroke.
+setInterval(() => {
+  let isChanged = false;
+  for (const [from, { at }] of live) if (Date.now() - at > 5000) { live.delete(from); isChanged = true; }
+  if (isChanged) renderNow();
+}, 1000);
+
+renderTools();
+bitchat.start().then(() => {
+  isReady = true;
+  fit();
+  new ResizeObserver(fit).observe(find('space'));
+});
+</script>
+</body>
+</html>
