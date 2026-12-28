@@ -302,6 +302,7 @@ class ChatViewModel @Inject constructor(
                 locationChannelManager = locationChannelManagerLazy,
                 groupRuntime = groupRuntime,
                 bridgeRuntime = bridgeRuntime,
+                meshGamesRuntime = com.bitchat.android.games.MeshGamesRuntime.getInstance(application),
                 mediaSendingManager = mediaSendingManager,
                 remoteMediaService = remoteMediaService,
                 liveVoiceManager = com.bitchat.android.features.voice.LiveVoiceManager.getInstance(application),

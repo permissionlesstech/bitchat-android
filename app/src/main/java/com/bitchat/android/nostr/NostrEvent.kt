@@ -223,6 +223,8 @@ object NostrKind {
     const val EPHEMERAL_EVENT = 20000 // For geohash channels
     const val GEOHASH_PRESENCE = 20001 // For geohash presence heartbeat
     const val BLOSSOM_AUTH = 24242    // Blossom upload authorization (BUD-02), never sent to relays
+    const val NIP32_LABEL = 1985      // NIP-32 labeling / community game audit attestations
+    const val APP_GAME_SCRIPT = 31995 // Addressable BitChat Mesh Games v1 script package
 }
 
 private fun nostrHexNibble(c: Char): Int {

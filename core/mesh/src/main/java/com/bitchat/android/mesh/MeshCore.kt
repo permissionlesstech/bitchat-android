@@ -78,7 +78,9 @@ class MeshCore(
             store = authenticatedPeerStateStore,
             localStateProvider = {
                 AuthenticatedPeerState(
-                    MeshBridgeTraffic.effectiveCapabilities(localCapabilities),
+                    MeshGamesTraffic.effectiveCapabilities(
+                        MeshBridgeTraffic.effectiveCapabilities(localCapabilities)
+                    ),
                     requireNotNull(encryptionService.getSigningPublicKey())
                 )
             },
@@ -87,6 +89,7 @@ class MeshCore(
             onResolution = { peerID ->
                 delegate?.didResolvePrivateMediaPolicy(peerID)
                 MeshGroupTraffic.handler?.onPeerReady(peerID)
+                MeshGamesTraffic.handler?.onPeerReady(peerID)
             }
         )
     }
@@ -578,6 +581,20 @@ class MeshCore(
                 MeshGroupTraffic.handler?.onGroupMessage(payload)
             }
 
+            override fun onGameSignalReceived(
+                peerID: String,
+                authenticatedRemoteStaticKey: ByteArray,
+                payload: ByteArray,
+                timestampMs: Long
+            ) {
+                MeshGamesTraffic.handler?.onGameSignal(
+                    peerID,
+                    authenticatedRemoteStaticKey,
+                    payload,
+                    timestampMs
+                )
+            }
+
             override fun favoriteNotice(
                 control: FavoriteControlMessage,
                 peerName: String,
@@ -670,6 +687,9 @@ class MeshCore(
 
             override fun handleVideoFrame(routed: RoutedPacket): Boolean =
                 messageHandler.handlePublicVideoFrame(routed)
+
+            override fun handleGameBroadcast(routed: RoutedPacket): Boolean =
+                messageHandler.handleGameBroadcast(routed)
 
             override suspend fun handleLeave(routed: RoutedPacket) {
                 messageHandler.handleLeave(routed)
@@ -1102,6 +1122,34 @@ class MeshCore(
         return true
     }
 
+    fun sendGameSignal(recipientPeerID: String, payload: ByteArray): Boolean {
+        if (payload.isEmpty()) return false
+        if (!encryptionService.hasEstablishedSession(recipientPeerID)) {
+            initiateNoiseHandshake(recipientPeerID)
+            return false
+        }
+        sendNoisePayloadToPeer(NoisePayload(NoisePayloadType.GAME_SIGNAL, payload), recipientPeerID)
+        return true
+    }
+
+    fun sendGameBroadcast(payload: ByteArray): Boolean {
+        if (payload.isEmpty() || payload.size > 4_096) return false
+        scope.launch {
+            val packet = BitchatPacket(
+                version = 1u,
+                type = MessageType.GAME_BROADCAST.value,
+                senderID = MeshPacketUtils.hexStringToByteArray(myPeerID),
+                recipientID = SpecialRecipients.BROADCAST,
+                timestamp = System.currentTimeMillis().toULong(),
+                payload = payload,
+                signature = null,
+                ttl = maxTtl
+            )
+            dispatchGlobal(RoutedPacket(signPacketBeforeBroadcast(packet)))
+        }
+        return true
+    }
+
     private fun sendNoisePayloadToPeer(payload: NoisePayload, recipientPeerID: String) {
         scope.launch {
             try {
@@ -1140,7 +1188,9 @@ class MeshCore(
                 nickname = nickname,
                 noisePublicKey = staticKey,
                 signingPublicKey = signingKey,
-                capabilities = MeshBridgeTraffic.effectiveCapabilities(localCapabilities),
+                capabilities = MeshGamesTraffic.effectiveCapabilities(
+                    MeshBridgeTraffic.effectiveCapabilities(localCapabilities)
+                ),
                 bridgeGeohash = MeshBridgeTraffic.handler?.advertisedBridgeCell()
             )
             val tlvPayload = buildAnnouncementPayload(announcement, nickname) ?: return@launch
@@ -1167,7 +1217,9 @@ class MeshCore(
             nickname = nickname,
             noisePublicKey = staticKey,
             signingPublicKey = signingKey,
-            capabilities = MeshBridgeTraffic.effectiveCapabilities(localCapabilities),
+            capabilities = MeshGamesTraffic.effectiveCapabilities(
+                MeshBridgeTraffic.effectiveCapabilities(localCapabilities)
+            ),
             bridgeGeohash = MeshBridgeTraffic.handler?.advertisedBridgeCell()
         )
         val tlvPayload = buildAnnouncementPayload(announcement, nickname) ?: return

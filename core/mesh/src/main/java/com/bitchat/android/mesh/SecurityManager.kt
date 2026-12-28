@@ -35,6 +35,7 @@ class SecurityManager(private val encryptionService: EncryptionService, private 
             MessageType.FILE_TRANSFER,
             MessageType.VOICE_FRAME,
             MessageType.VIDEO_FRAME,
+            MessageType.GAME_BROADCAST,
             MessageType.LEAVE
         )
     }

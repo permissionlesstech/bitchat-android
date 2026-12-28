@@ -102,6 +102,28 @@ data class NostrFilter(
                 limit = limit
             )
         }
+
+        /** Filter for discoverable BitChat Mesh Games v1 scripts (kind 31995). */
+        fun gameScripts(limit: Int = 100): NostrFilter = NostrFilter(
+            kinds = listOf(NostrKind.APP_GAME_SCRIPT),
+            tagFilters = mapOf("t" to listOf("bitchat-game")),
+            limit = limit
+        )
+
+        /** Filter for a specific addressable game script by author pubkey and `d` slug. */
+        fun gameScriptByAddress(authorPubkeyHex: String, slug: String): NostrFilter = NostrFilter(
+            kinds = listOf(NostrKind.APP_GAME_SCRIPT),
+            authors = listOf(authorPubkeyHex.lowercase()),
+            tagFilters = mapOf("d" to listOf(slug.lowercase())),
+            limit = 5
+        )
+
+        /** Filter for NIP-32 game audit attestations (kind 1985, namespace `bitchat.game.audit`). */
+        fun gameAuditLabels(limit: Int = 200): NostrFilter = NostrFilter(
+            kinds = listOf(NostrKind.NIP32_LABEL),
+            tagFilters = mapOf("L" to listOf("bitchat.game.audit")),
+            limit = limit
+        )
         
         /**
          * Create filter for geohash-scoped Place Feed (kind 1 posts/replies, kind 7 reactions,

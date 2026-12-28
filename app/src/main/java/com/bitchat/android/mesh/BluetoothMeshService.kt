@@ -72,7 +72,9 @@ class BluetoothMeshService(private val context: Context) : TransportBridgeServic
             store = authenticatedPeerStateStore,
             localStateProvider = {
                 AuthenticatedPeerState(
-                    MeshBridgeTraffic.effectiveCapabilities(PeerCapabilities.LOCAL_SUPPORTED),
+                    MeshGamesTraffic.effectiveCapabilities(
+                        MeshBridgeTraffic.effectiveCapabilities(PeerCapabilities.LOCAL_SUPPORTED)
+                    ),
                     requireNotNull(encryptionService.getSigningPublicKey())
                 )
             },
@@ -81,6 +83,7 @@ class BluetoothMeshService(private val context: Context) : TransportBridgeServic
             onResolution = { peerID ->
                 delegate?.didResolvePrivateMediaPolicy(peerID)
                 MeshGroupTraffic.handler?.onPeerReady(peerID)
+                MeshGamesTraffic.handler?.onPeerReady(peerID)
             }
         )
     }
@@ -724,6 +727,20 @@ class BluetoothMeshService(private val context: Context) : TransportBridgeServic
                 MeshGroupTraffic.handler?.onGroupMessage(payload)
             }
 
+            override fun onGameSignalReceived(
+                peerID: String,
+                authenticatedRemoteStaticKey: ByteArray,
+                payload: ByteArray,
+                timestampMs: Long
+            ) {
+                MeshGamesTraffic.handler?.onGameSignal(
+                    peerID,
+                    authenticatedRemoteStaticKey,
+                    payload,
+                    timestampMs
+                )
+            }
+
             override fun favoriteNotice(
                 control: FavoriteControlMessage,
                 peerName: String,
@@ -849,6 +866,9 @@ class BluetoothMeshService(private val context: Context) : TransportBridgeServic
 
             override fun handleVideoFrame(routed: RoutedPacket): Boolean =
                 messageHandler.handlePublicVideoFrame(routed)
+
+            override fun handleGameBroadcast(routed: RoutedPacket): Boolean =
+                messageHandler.handleGameBroadcast(routed)
             
             override suspend fun handleLeave(routed: RoutedPacket) {
                 messageHandler.handleLeave(routed)
@@ -1633,6 +1653,38 @@ class BluetoothMeshService(private val context: Context) : TransportBridgeServic
         return true
     }
 
+    fun sendGameSignal(recipientPeerID: String, payload: ByteArray): Boolean {
+        if (payload.isEmpty()) return false
+        if (!encryptionService.hasEstablishedSession(recipientPeerID)) {
+            initiateNoiseHandshake(recipientPeerID)
+            return false
+        }
+        sendNoisePayloadToPeer(
+            NoisePayload(NoisePayloadType.GAME_SIGNAL, payload),
+            recipientPeerID,
+            "game signal"
+        )
+        return true
+    }
+
+    fun sendGameBroadcast(payload: ByteArray): Boolean {
+        if (payload.isEmpty() || payload.size > 4_096) return false
+        serviceScope.launch {
+            val packet = BitchatPacket(
+                version = 1u,
+                type = MessageType.GAME_BROADCAST.value,
+                senderID = hexStringToByteArray(myPeerID),
+                recipientID = SpecialRecipients.BROADCAST,
+                timestamp = System.currentTimeMillis().toULong(),
+                payload = payload,
+                signature = null,
+                ttl = MAX_TTL
+            )
+            broadcastRoutedPacket(RoutedPacket(signPacketBeforeBroadcast(packet)))
+        }
+        return true
+    }
+
     private fun sendNoisePayloadToPeer(payload: NoisePayload, recipientPeerID: String, label: String) {
         serviceScope.launch {
             try {
@@ -1682,7 +1734,9 @@ class BluetoothMeshService(private val context: Context) : TransportBridgeServic
                 nickname = nickname,
                 noisePublicKey = staticKey,
                 signingPublicKey = signingKey,
-                capabilities = MeshBridgeTraffic.effectiveCapabilities(PeerCapabilities.LOCAL_SUPPORTED),
+                capabilities = MeshGamesTraffic.effectiveCapabilities(
+                    MeshBridgeTraffic.effectiveCapabilities(PeerCapabilities.LOCAL_SUPPORTED)
+                ),
                 bridgeGeohash = MeshBridgeTraffic.handler?.advertisedBridgeCell()
             )
             var tlvPayload = announcement.encode()
@@ -1750,7 +1804,9 @@ class BluetoothMeshService(private val context: Context) : TransportBridgeServic
             nickname = nickname,
             noisePublicKey = staticKey,
             signingPublicKey = signingKey,
-            capabilities = MeshBridgeTraffic.effectiveCapabilities(PeerCapabilities.LOCAL_SUPPORTED),
+            capabilities = MeshGamesTraffic.effectiveCapabilities(
+                MeshBridgeTraffic.effectiveCapabilities(PeerCapabilities.LOCAL_SUPPORTED)
+            ),
             bridgeGeohash = MeshBridgeTraffic.handler?.advertisedBridgeCell()
         )
         var tlvPayload = announcement.encode()

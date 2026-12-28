@@ -19,6 +19,9 @@ import android.util.Log
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import com.bitchat.android.ui.games.GamePlayerScreen
+import com.bitchat.android.ui.games.GamesHubScreen
+import com.bitchat.android.ui.games.GamesViewModel
 import com.bitchat.android.ui.notices.NoticesScreen
 import com.bitchat.android.ui.notices.NoticesViewModel
 import androidx.compose.foundation.layout.fillMaxSize
@@ -52,6 +55,8 @@ import com.bitchat.android.navigation.AppNavigator
 import com.bitchat.android.navigation.BitchatNavDisplay
 import com.bitchat.android.navigation.ChatRoute
 import com.bitchat.android.navigation.DebugSettingsRoute
+import com.bitchat.android.navigation.GamePlayerRoute
+import com.bitchat.android.navigation.GamesRoute
 import com.bitchat.android.navigation.LocationChannelsRoute
 import com.bitchat.android.navigation.MeshPeerListRoute
 import com.bitchat.android.navigation.PeopleRoute
@@ -126,6 +131,7 @@ class MainActivity : OrientationAwareActivity() {
     private val chatViewModel: ChatViewModel by viewModels()
     private val accessPrompts: AccessPromptsViewModel by viewModels()
     private val noticesViewModel: NoticesViewModel by viewModels()
+    private val gamesViewModel: GamesViewModel by viewModels()
 
     private val foregroundServiceStartRetry by lazy {
         ForegroundServiceStartRetry(lifecycle) {
@@ -456,11 +462,14 @@ class MainActivity : OrientationAwareActivity() {
                                 viewModel = chatViewModel,
                                 accessPrompts = accessPrompts,
                                 noticesViewModel = noticesViewModel,
+                                gamesViewModel = gamesViewModel,
                                 onOpenPeerList = { navigator.goTo(MeshPeerListRoute) },
                                 onOpenPeople = { navigator.goTo(PeopleRoute) },
                                 onOpenProfile = { navigator.goTo(ProfileRoute) },
                                 onOpenLocationChannels = { navigator.goTo(LocationChannelsRoute) },
                                 onOpenNotices = { navigator.goTo(NoticesRoute) },
+                                onOpenGames = { navigator.goTo(GamesRoute()) },
+                                onOpenGameMatch = { matchId -> navigator.goTo(GamePlayerRoute(matchId)) },
                                 onOpenWalkieTalkie = { navigator.goTo(WalkieTalkieRoute()) },
                                 onOpenPerson = { navigator.goTo(ConversationInfoRoute(it)) },
                                 avatarTaps = avatarTaps,
@@ -526,6 +535,9 @@ class MainActivity : OrientationAwareActivity() {
                                 onOpenWalkieTalkie = { target -> navigator.goTo(target.toRoute()) },
                                 onShowSharedMedia = {
                                     navigator.goTo(SharedMediaRoute(route.conversationID))
+                                },
+                                onChallengeGame = { peerId, displayName ->
+                                    navigator.goTo(GamesRoute(challengePeerID = peerId, challengePeerName = displayName))
                                 }
                             )
                             ResumeChatEffect(route, navigator)
@@ -576,8 +588,10 @@ class MainActivity : OrientationAwareActivity() {
                                 onDismiss = { navigator.remove(LocationChannelsRoute) },
                                 onOpenPlaceFeed = { navigator.goTo(PlaceFeedRoute) },
                                 onOpenNotices = { navigator.goTo(NoticesRoute) },
+                                onOpenGames = { navigator.goTo(GamesRoute()) },
                                 viewModel = chatViewModel,
-                                noticesViewModel = noticesViewModel
+                                noticesViewModel = noticesViewModel,
+                                gamesViewModel = gamesViewModel
                             )
                         }
 
@@ -585,6 +599,24 @@ class MainActivity : OrientationAwareActivity() {
                             NoticesScreen(
                                 viewModel = noticesViewModel,
                                 onDismiss = { navigator.remove(NoticesRoute) }
+                            )
+                        }
+
+                        entry<GamesRoute> { route ->
+                            GamesHubScreen(
+                                viewModel = gamesViewModel,
+                                challengePeerID = route.challengePeerID,
+                                challengePeerName = route.challengePeerName,
+                                onOpenMatch = { matchId -> navigator.goTo(GamePlayerRoute(matchId)) },
+                                onDismiss = { navigator.remove(route) }
+                            )
+                        }
+
+                        entry<GamePlayerRoute> { route ->
+                            GamePlayerScreen(
+                                matchId = route.matchId,
+                                viewModel = gamesViewModel,
+                                onDismiss = { navigator.remove(route) }
                             )
                         }
 

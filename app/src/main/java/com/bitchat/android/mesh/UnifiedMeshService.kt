@@ -203,6 +203,23 @@ class UnifiedMeshService(
         }
     }
 
+    override fun sendGameSignal(recipientPeerID: String, payload: ByteArray): Boolean {
+        return when {
+            isBleReady(recipientPeerID) -> bluetooth.sendGameSignal(recipientPeerID, payload)
+            isWifiReady(recipientPeerID) -> wifiService()?.sendGameSignal(recipientPeerID, payload) == true
+            isBleConnected(recipientPeerID) || (isBleEnabled() && !isWifiConnected(recipientPeerID)) ->
+                bluetooth.sendGameSignal(recipientPeerID, payload)
+            else -> wifiService()?.sendGameSignal(recipientPeerID, payload) == true
+        }
+    }
+
+    override fun sendGameBroadcast(payload: ByteArray): Boolean {
+        return when {
+            isBleEnabled() -> bluetooth.sendGameBroadcast(payload)
+            else -> wifiService()?.sendGameBroadcast(payload) == true
+        }
+    }
+
     override fun sendFileBroadcast(file: BitchatFilePacket) {
         when {
             isBleEnabled() -> bluetooth.sendFileBroadcast(file)

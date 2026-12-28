@@ -51,6 +51,8 @@ import com.bitchat.android.core.ui.component.paper.PaperButtonStyle
 import com.bitchat.android.core.ui.component.paper.PaperSwap
 import com.bitchat.android.ui.media.FullScreenPhotoViewer
 import com.bitchat.android.ui.notices.NoticeStrip
+import com.bitchat.android.ui.games.ChallengeStrip
+import com.bitchat.android.ui.games.GamesViewModel
 import com.bitchat.android.ui.notices.NoticesViewModel
 import com.bitchat.android.ui.media.ViewerPhoto
 import com.bitchat.android.ui.media.viewerPhotosOf
@@ -74,11 +76,14 @@ fun ChatScreen(
     viewModel: ChatViewModel,
     accessPrompts: AccessPromptsViewModel,
     noticesViewModel: NoticesViewModel,
+    gamesViewModel: GamesViewModel? = null,
     onOpenPeerList: () -> Unit = { viewModel.showMeshPeerList() },
     onOpenPeople: () -> Unit = onOpenPeerList,
     onOpenProfile: () -> Unit = {},
     onOpenLocationChannels: () -> Unit = {},
     onOpenNotices: () -> Unit = {},
+    onOpenGames: () -> Unit = {},
+    onOpenGameMatch: (String) -> Unit = {},
     onOpenWalkieTalkie: () -> Unit = {},
     /** Opens the profile of whoever wrote a message. */
     onOpenPerson: (conversationID: String) -> Unit = {},
@@ -502,7 +507,29 @@ fun ChatScreen(
                     }
                 )
             }
+            if (gamesViewModel != null && selectedLocationChannel !is ChannelID.Location && currentChannel == null) {
+                val pendingChallenges by gamesViewModel.pendingChallenges.collectAsStateWithLifecycle()
+                AnimatedVisibility(visible = pendingChallenges.isNotEmpty(), enter = enter, exit = exit) {
+                    ChallengeStrip(
+                        challenges = pendingChallenges,
+                        onAccept = { ch ->
+                            focusManager.clearFocus()
+                            gamesViewModel.acceptChallenge(ch.matchIdHex)?.let { onOpenGameMatch(it.matchIdHex) }
+                        },
+                        onOpenGames = {
+                            focusManager.clearFocus()
+                            onOpenGames()
+                        }
+                    )
+                }
+            }
         }
+
+        val gamesBadge = if (gamesViewModel != null) {
+            val chs by gamesViewModel.pendingChallenges.collectAsStateWithLifecycle()
+            val beacon by gamesViewModel.beaconState.collectAsStateWithLifecycle()
+            chs.isNotEmpty() || beacon.isActive
+        } else false
 
         // Floating header - positioned absolutely at top, ignores keyboard
         ChatFloatingHeader(
@@ -527,6 +554,13 @@ fun ChatScreen(
                 focusManager.clearFocus()
                 onOpenPeople()
             },
+            onGamesClick = if (gamesViewModel != null) {
+                {
+                    focusManager.clearFocus()
+                    onOpenGames()
+                }
+            } else null,
+            gamesHasBadge = gamesBadge,
             bannersHeight = bannersHeight,
             modifier = Modifier.onSizeChanged { headerHeight = with(density) { it.height.toDp() } }
         )
@@ -896,6 +930,8 @@ private fun ChatFloatingHeader(
     avatarTaps: QuickTaps,
     onLocationChannelsClick: () -> Unit,
     onPeopleClick: () -> Unit,
+    onGamesClick: (() -> Unit)? = null,
+    gamesHasBadge: Boolean = false,
     /** What stands between the header and the messages. */
     bannersHeight: Dp,
     /** For the header alone, without the status bar above it. */
@@ -927,7 +963,9 @@ private fun ChatFloatingHeader(
             onProfileClick = onProfileClick,
             avatarTaps = avatarTaps,
             onLocationChannelsClick = onLocationChannelsClick,
-            onPeopleClick = onPeopleClick
+            onPeopleClick = onPeopleClick,
+            onGamesClick = onGamesClick,
+            gamesHasBadge = gamesHasBadge
         )
     }
 }

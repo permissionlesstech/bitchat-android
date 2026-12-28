@@ -25,6 +25,15 @@ interface CommandHost {
     fun unblockPerson(peerID: String): Boolean
     fun blockUserInGeohash(targetNickname: String, pubkeyHex: String? = null) {}
     fun groupCommandsMeshOnlyMessage(): String
+    /** Handles `/play <game> [@peer]` commands; returns a human-readable confirmation/error. */
+    fun handlePlayCommand(
+        gameSlug: String,
+        targetPeerID: String?,
+        targetNickname: String?,
+        onResult: (String) -> Unit
+    ) {
+        onResult("Games are unavailable in this session.")
+    }
 }
 
 /** Sends a public message a command wrote: its text, mentions, channel, time and result callback. */
@@ -87,6 +96,7 @@ class CommandProcessor(
             "/unblock" -> handleUnblockCommand(parts, meshService, host)
             "/channels" -> handleChannelsCommand()
             "/group" -> handleGroupCommand(parts, host)
+            "/play" -> handlePlayCommand(parts, meshService, host)
             else -> handleUnknownCommand(cmd)
         }
 
@@ -111,6 +121,36 @@ class CommandProcessor(
             parts.drop(1).filter(String::isNotBlank),
             onResult = ::addCommandOutput
         )
+    }
+
+    private fun handlePlayCommand(parts: List<String>, meshService: MeshService, host: CommandHost?) {
+        if (host == null) {
+            addCommandOutput("Games are unavailable in this session.")
+            return
+        }
+        val gameSlug = parts.getOrNull(1)?.trim()?.lowercase()
+        if (gameSlug.isNullOrEmpty()) {
+            addCommandOutput("Usage: /play <game-slug> [@peer]  (e.g., /play chess @alice)")
+            return
+        }
+        val selectedPeer = state.getSelectedPrivateChatPeerValue()
+        val explicitTarget = parts.getOrNull(2)?.removePrefix("@")?.takeIf { it.isNotBlank() }
+        val (peerID, peerNick) = when {
+            explicitTarget != null -> {
+                when (val resolved = resolvePeerIDForNickname(explicitTarget, meshService.getPeerNicknames())) {
+                    is NicknameResolution.Unique -> resolved.peerID to (meshService.getPeerNicknames()[resolved.peerID] ?: explicitTarget)
+                    else -> {
+                        addCommandOutput("Could not find a unique nearby peer named @$explicitTarget.")
+                        return
+                    }
+                }
+            }
+            selectedPeer != null && !selectedPeer.startsWith("nostr_") && !selectedPeer.startsWith("nostr:") && !GroupIds.isGroup(selectedPeer) -> {
+                selectedPeer to (meshService.getPeerNicknames()[selectedPeer] ?: selectedPeer.take(8))
+            }
+            else -> null to null
+        }
+        host.handlePlayCommand(gameSlug, peerID, peerNick, onResult = ::addCommandOutput)
     }
 
     private fun addCommandOutput(message: String) {

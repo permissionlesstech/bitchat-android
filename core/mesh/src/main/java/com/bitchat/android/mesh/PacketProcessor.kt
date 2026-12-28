@@ -194,6 +194,7 @@ class PacketProcessor(
             }
             MessageType.VOICE_FRAME -> validPacket = delegate?.handleVoiceFrame(routed) ?: false
             MessageType.VIDEO_FRAME -> validPacket = delegate?.handleVideoFrame(routed) ?: false
+            MessageType.GAME_BROADCAST -> validPacket = delegate?.handleGameBroadcast(routed) ?: false
             MessageType.LEAVE -> handleLeave(routed)
             MessageType.FRAGMENT -> {
                 if (!BroadcastPacketPolicy.isFreshBroadcast(packet, clockMs())) {
@@ -366,6 +367,7 @@ interface PacketProcessorDelegate {
     suspend fun handleNostrCarrierForRelay(routed: RoutedPacket): Boolean = false
     fun handleVoiceFrame(routed: RoutedPacket): Boolean = false
     fun handleVideoFrame(routed: RoutedPacket): Boolean = false
+    fun handleGameBroadcast(routed: RoutedPacket): Boolean = false
     suspend fun handleLeave(routed: RoutedPacket)
     fun handleFragment(packet: BitchatPacket): BitchatPacket?
     fun handleRequestSync(routed: RoutedPacket)
