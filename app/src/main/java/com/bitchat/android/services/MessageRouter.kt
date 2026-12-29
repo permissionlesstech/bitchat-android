@@ -800,16 +800,35 @@ class MessageRouter private constructor(
         }
     }
 
-    fun sendFavoriteNotification(toPeerID: String, isFavorite: Boolean) {
+    fun sendFavoriteNotification(
+        toPeerID: String,
+        isFavorite: Boolean,
+        recipientNpubHint: String? = null,
+        customFavoritePayload: String? = null
+    ) {
         val resolution = ContactDirectory.resolve(toPeerID)
         val meshTarget = resolution.meshPeerID ?: toPeerID.takeIf { ContactIdentityResolver.isMeshPeerId(it) }
         if (meshTarget != null && mesh.getPeerInfo(meshTarget)?.isConnected == true && mesh.hasEstablishedSession(meshTarget)) {
             val myNpub = try { com.bitchat.android.nostr.NostrIdentityBridge.getCurrentNostrIdentity(context)?.npub } catch (_: Exception) { null }
-            val content = FavoriteControlMessage.encode(isFavorite, myNpub)
+            val content = if (isFavorite) {
+                // Keep BLE mesh payload <= 255 bytes (`0x01` TLV) by omitting the Ed25519 co-signature.
+                com.bitchat.android.invite.FriendInviteSupport.buildMyFavoriteAcceptancePayload(
+                    context = context,
+                    meshService = mesh,
+                    includeEd25519Binding = false
+                ) ?: FavoriteControlMessage.encode(true, myNpub)
+            } else {
+                FavoriteControlMessage.encode(false, myNpub)
+            }
             val nickname = mesh.getPeerNicknames()[meshTarget] ?: meshTarget
             mesh.sendPrivateMessage(content, meshTarget, nickname, null)
         } else {
-            nostr.sendFavoriteNotification(resolution.noiseKeyHex ?: toPeerID, isFavorite)
+            nostr.sendFavoriteNotification(
+                to = resolution.noiseKeyHex ?: toPeerID,
+                isFavorite = isFavorite,
+                customFavoritePayload = customFavoritePayload,
+                recipientNpubHint = recipientNpubHint
+            )
         }
     }
 

@@ -1187,4 +1187,23 @@
     <string name="photo_capture_failed">புகைப்படம் எடுக்க முடியவில்லை</string>
     <string name="cd_shutter">புகைப்படம் எடு அல்லது வீடியோ பதிவுசெய்</string>
     <string name="cd_stop_recording">பதிவை நிறுத்து</string>
+    <string name="friend_invite_title">நண்பர்களை அழை &amp; சேர்</string>
+    <string name="friend_invite_tab_my_invite">எனது அழைப்பு</string>
+    <string name="friend_invite_tab_add_friend">நண்பரைச் சேர்</string>
+    <string name="friend_invite_qr_title">என்னைச் சேர்க்க ஸ்கேன் செய்யவும்</string>
+    <string name="friend_invite_subtitle">இந்த இணைப்பு அல்லது QR-ஐ நண்பருடன் பகிரவும். இதைத் தட்டினால் முழுமையான மறைகுறியாக்கத்துடன் இணைக்கும் — ஆன்லைனில் Nostr வழியாகவும் ஆஃப்லைனில் Bluetooth மெஷ் வழியாகவும்.</string>
+    <string name="friend_invite_share">அழைப்பு இணைப்பைப் பகிர்</string>
+    <string name="friend_invite_copy">அழைப்பு இணைப்பை நகலெடு</string>
+    <string name="friend_invite_paste_label">அல்லது அழைப்பு இணைப்பை ஒட்டவும்</string>
+    <string name="friend_invite_add">சேர்</string>
+    <string name="friend_invite_share_payload">ஆஃப்லைனிலும் தனிப்பட்ட முறையில் அரட்டை அடிக்க bitchat-இல் என்னை (@%1$s) சேர்க்கவும்:\n%2$s\n\nbitchat-ஐப் பெறுக: %3$s / %4$s</string>
+    <string name="friend_invite_error_invalid">இது சரியான bitchat அழைப்பு இணைப்பாகத் தெரியவில்லை.</string>
+    <string name="friend_invite_error_identity_unavailable">உங்கள் அடையாள விசைகள் இன்னும் தயாராகவில்லை. சிறிது நேரம் கழித்து மீண்டும் முயற்சிக்கவும்.</string>
+    <string name="friend_invite_error_self">இது உங்கள் சொந்த அழைப்பு இணைப்பு — இதை நண்பருடன் பகிரவும்.</string>
+    <string name="friend_invite_error_blocked">இந்த நபரைத் தடை செய்துள்ளீர்கள். முதலில் அமைப்புகளில் தடைநீக்கவும்.</string>
+    <string name="channel_share_action">சேனலைப் பகிர்</string>
+    <string name="channel_share_payload">bitchat-இல் #%1$s சேனலில் சேரவும்: bitchat://geohash/%1$s — bitchat புதியவரா? %2$s / %3$s இல் பெற்று, பின்னர் இட சேனல்களில் #%1$s என தட்டச்சு செய்யவும்.</string>
+    <string name="channel_share_precision_title">துல்லியமான இட சேனலைப் பகிரவா?</string>
+    <string name="channel_share_precision_message">இந்த சேனல் சிறிய பகுதியை உள்ளடக்குகிறது. SMS அழைப்பு கேரியருக்கும் இரு சாதனங்களுக்கும் தெரியும் — bitchat பயன்படுத்துவது மட்டுமல்ல, அந்த இடத்தில் ஆர்வமும் வெளிப்படும்.</string>
+    <string name="channel_share_precision_confirm">இருந்தாலும் பகிர்</string>
 </resources>

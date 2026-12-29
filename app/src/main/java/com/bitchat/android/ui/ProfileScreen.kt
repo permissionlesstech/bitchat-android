@@ -63,7 +63,8 @@ fun ProfileScreen(
     onDismiss: () -> Unit,
     onScan: () -> Unit,
     onOpenSettings: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onInviteFriends: () -> Unit = {}
 ) {
     val palette = LocalPaperPalette.current
     val nickname by viewModel.nickname.collectAsStateWithLifecycle()
@@ -99,6 +100,13 @@ fun ProfileScreen(
 
                 Spacer(Modifier.height(PaperSpacing.Group))
                 PaperCard(modifier = Modifier.fillMaxWidth()) {
+                    PaperRow(
+                        title = stringResource(R.string.friend_invite_title),
+                        leading = { PaperRowIcon(icon = PaperIcons.UserPlus) },
+                        trailing = { RowChevron() },
+                        onClick = onInviteFriends
+                    )
+                    PaperDivider(startInset = PaperRowIconInset)
                     PaperRow(
                         title = stringResource(R.string.verify_scan_someone),
                         leading = { PaperRowIcon(icon = PaperIcons.ScanQrCode) },

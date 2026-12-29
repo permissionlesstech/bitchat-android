@@ -1,5 +1,6 @@
 package com.bitchat.android.nostr
 
+import com.bitchat.android.ui.AppStrings
 import com.bitchat.android.ui.appStrings
 import com.bitchat.android.ui.notice
 import android.app.Application
@@ -76,7 +77,8 @@ class NostrDirectMessageHandler(
         senderNickname: String,
         isMutual: Boolean
     ) -> Unit = { _, _, _ -> },
-    private val decryptionDispatcher: CoroutineDispatcher? = null
+    private val decryptionDispatcher: CoroutineDispatcher? = null,
+    private val strings: AppStrings = application.appStrings()
 ) {
     companion object {
         private const val TAG = "NostrDirectMessageHandler"
@@ -462,11 +464,13 @@ class NostrDirectMessageHandler(
                 val favoriteControl = FavoriteControlMessage.parse(pm.content)
                 if (favoriteControl != null) {
                     val admitted = handleFavoriteControl(
-                        favoriteControl,
-                        conversationID,
-                        senderNickname,
-                        timestamp,
-                        senderPubkey
+                        control = favoriteControl,
+                        rawContent = pm.content,
+                        conversationID = conversationID,
+                        senderNickname = senderNickname,
+                        timestamp = timestamp,
+                        senderPubkey = senderPubkey,
+                        isGeohashDm = isGeohashDm
                     )
                     if (!admitted) return
                     if (!seenStore.hasDelivered(pm.messageID)) {
@@ -657,15 +661,72 @@ class NostrDirectMessageHandler(
 
     private suspend fun handleFavoriteControl(
         control: FavoriteControlMessage,
+        rawContent: String,
         conversationID: String,
         senderNickname: String,
         timestamp: Date,
-        senderPubkey: String
+        senderPubkey: String,
+        isGeohashDm: Boolean
     ): Boolean {
+        if (isGeohashDm) return false
         return try {
-            val senderNpub = control.npub ?: ContactIdentityResolver.npubFromHex(senderPubkey)
-            val noiseKey = senderNpub?.let { FavoritesPersistenceService.shared.findNoiseKey(it) }
-                ?: FavoritesPersistenceService.shared.findNoiseKey(senderPubkey)
+            val normalizedSenderHex = senderPubkey.trim().lowercase()
+            val controlNpub = control.npub
+            if (controlNpub != null) {
+                val claimedHex = ContactIdentityResolver.nostrPubkeyHex(controlNpub)
+                if (claimedHex != normalizedSenderHex) {
+                    Log.w(TAG, "Rejecting Nostr favorite control whose npub does not match sender")
+                    return false
+                }
+            }
+
+            val senderNpub = controlNpub ?: ContactIdentityResolver.npubFromHex(normalizedSenderHex)
+            var noiseKey = senderNpub?.let { FavoritesPersistenceService.shared.findNoiseKey(it) }
+                ?: FavoritesPersistenceService.shared.findNoiseKey(normalizedSenderHex)
+
+            if (noiseKey == null && control.isFavorite) {
+                val verifiedInvite = com.bitchat.android.invite.FriendInvite.parseFavoriteAcceptancePayload(
+                    content = rawContent.trim(),
+                    expectedSenderPubkeyHex = normalizedSenderHex,
+                    nickname = senderNickname
+                )
+                if (verifiedInvite != null) {
+                    val myNoiseKey = MeshServiceHolder.unifiedMeshService?.getStaticNoisePublicKey()
+                    val identityManager = FavoritesPersistenceService.shared.identityStateManager
+                    val fingerprint = verifiedInvite.noiseFingerprint
+                    val isSelf = myNoiseKey != null && myNoiseKey.contentEquals(verifiedInvite.noisePublicKey)
+                    val isBlocked = dataManager.isUserBlocked(fingerprint) ||
+                        dataManager.isGeohashUserBlocked(normalizedSenderHex)
+                    val canBind = !isSelf &&
+                        !isBlocked &&
+                        com.bitchat.android.invite.FriendInviteSupport.canBindNostrIdentityFromUnauthenticatedChannel(
+                            noiseKey = verifiedInvite.noisePublicKey,
+                            signingKey = verifiedInvite.signingPublicKey,
+                            nostrNpub = verifiedInvite.nostrNpub,
+                            hasVerifiedEd25519Binding = verifiedInvite.hasVerifiedEd25519Binding,
+                            favorites = FavoritesPersistenceService.shared,
+                            identityManager = identityManager,
+                            meshService = MeshServiceHolder.unifiedMeshService,
+                            isKnownGroupMember = { fp ->
+                                com.bitchat.android.invite.FriendInviteSupport.isGroupMemberKnown(application, fp)
+                            }
+                        )
+                    if (!canBind) {
+                        Log.w(TAG, "Rejecting Nostr invite acceptance bundle due to policy/conflict")
+                        return false
+                    }
+                    com.bitchat.android.invite.FriendInviteSupport.cacheVerifiedInviteIdentity(
+                        invite = verifiedInvite,
+                        identityManager = identityManager,
+                        peerInteropStore = peerInteropStore
+                    )
+                    FavoritesPersistenceService.shared.updateNostrPublicKeyForPeerID(
+                        verifiedInvite.shortPeerID,
+                        verifiedInvite.nostrNpub
+                    )
+                    noiseKey = verifiedInvite.noisePublicKey
+                }
+            }
 
             if (noiseKey == null) {
                 Log.w(TAG, "Favorite notification from Nostr sender without known Noise key: ${senderPubkey.take(16)}...")
@@ -674,8 +735,14 @@ class NostrDirectMessageHandler(
 
             val changed = FavoritesPersistenceService.shared.updatePeerFavoritedUs(noiseKey, control.isFavorite)
             senderNpub?.let { FavoritesPersistenceService.shared.updateNostrPublicKey(noiseKey, it) }
+            val peerFavoritedSet = FavoritesPersistenceService.shared
+                .getAllRelationships()
+                .filter { it.theyFavoritedUs }
+                .map { ContactIdentityResolver.fingerprintHex(it.peerNoisePublicKey) }
+                .toSet()
+            state.setPeerFavoritedUs(peerFavoritedSet)
             if (!changed) return true
-            val targetConversationID = ContactDirectory.canonicalConversationId(conversationID)
+            val targetConversationID = ContactIdentityResolver.contactConversationIdForNoiseKey(noiseKey)
 
             val relationship = FavoritesPersistenceService.shared.getFavoriteStatus(noiseKey)
             val displayName = relationship
@@ -686,7 +753,7 @@ class NostrDirectMessageHandler(
                 content = control.notice(
                     displayName,
                     weFavoriteThem = relationship?.isFavorite == true,
-                    strings = application.appStrings()
+                    strings = strings
                 ),
                 timestamp = timestamp,
                 isPrivate = true,

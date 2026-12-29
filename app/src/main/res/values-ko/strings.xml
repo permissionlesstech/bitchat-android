@@ -1175,4 +1175,23 @@
     <string name="photo_capture_failed">사진을 찍을 수 없습니다</string>
     <string name="cd_shutter">사진 찍기 또는 동영상 녹화</string>
     <string name="cd_stop_recording">녹화 중지</string>
+    <string name="friend_invite_title">친구 초대 및 추가</string>
+    <string name="friend_invite_tab_my_invite">내 초대</string>
+    <string name="friend_invite_tab_add_friend">친구 추가</string>
+    <string name="friend_invite_qr_title">스캔하여 나를 추가</string>
+    <string name="friend_invite_subtitle">이 링크 또는 QR을 친구에게 공유하세요. 탭하면 온라인에서는 Nostr, 오프라인에서는 블루투스 메시로 종단간 암호화 연결됩니다.</string>
+    <string name="friend_invite_share">초대 링크 공유</string>
+    <string name="friend_invite_copy">초대 링크 복사</string>
+    <string name="friend_invite_paste_label">또는 초대 링크 붙여넣기</string>
+    <string name="friend_invite_add">추가</string>
+    <string name="friend_invite_share_payload">bitchat에서 저(@%1$s)를 추가하고 오프라인에서도 비공개로 대화하세요:\n%2$s\n\nbitchat 받기: %3$s / %4$s</string>
+    <string name="friend_invite_error_invalid">올바른 bitchat 초대 링크가 아닌 것 같습니다.</string>
+    <string name="friend_invite_error_identity_unavailable">신원 키가 아직 준비되지 않았습니다. 잠시 후 다시 시도해 주세요.</string>
+    <string name="friend_invite_error_self">본인의 초대 링크입니다 — 대신 친구에게 공유해 보세요.</string>
+    <string name="friend_invite_error_blocked">차단한 사람입니다. 먼저 설정에서 차단을 해제하세요.</string>
+    <string name="channel_share_action">채널 공유</string>
+    <string name="channel_share_payload">bitchat의 #%1$s 채널에 참여하세요: bitchat://geohash/%1$s — bitchat이 처음이신가요? %2$s / %3$s 에서 받은 뒤 위치 채널에서 #%1$s을(를) 입력하세요.</string>
+    <string name="channel_share_precision_title">정밀한 위치 채널을 공유할까요?</string>
+    <string name="channel_share_precision_message">이 채널은 좁은 영역을 다룹니다. SMS로 보낸 초대는 통신사와 양쪽 기기에 보입니다 — bitchat을 쓴다는 사실뿐 아니라 그 장소에 대한 관심도 드러납니다.</string>
+    <string name="channel_share_precision_confirm">그래도 공유</string>
 </resources>

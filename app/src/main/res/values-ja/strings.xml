@@ -1175,4 +1175,23 @@
     <string name="photo_capture_failed">写真を撮影できませんでした</string>
     <string name="cd_shutter">写真を撮るか動画を録画</string>
     <string name="cd_stop_recording">録画を停止</string>
+    <string name="friend_invite_title">友だちを招待・追加</string>
+    <string name="friend_invite_tab_my_invite">自分の招待</string>
+    <string name="friend_invite_tab_add_friend">友だちを追加</string>
+    <string name="friend_invite_qr_title">スキャンして私を追加</string>
+    <string name="friend_invite_subtitle">このリンクまたは QR を友だちに共有してください。タップすると、オンラインでは Nostr、オフラインでは Bluetooth メッシュでエンドツーエンド暗号化接続されます。</string>
+    <string name="friend_invite_share">招待リンクを共有</string>
+    <string name="friend_invite_copy">招待リンクをコピー</string>
+    <string name="friend_invite_paste_label">または招待リンクをペースト</string>
+    <string name="friend_invite_add">追加</string>
+    <string name="friend_invite_share_payload">bitchat で私 (@%1$s) を追加して、オフラインでもプライベートにチャットしよう:\n%2$s\n\nbitchat を入手: %3$s / %4$s</string>
+    <string name="friend_invite_error_invalid">有効な bitchat の招待リンクではないようです。</string>
+    <string name="friend_invite_error_identity_unavailable">ID キーの準備がまだ完了していません。しばらくしてからもう一度お試しください。</string>
+    <string name="friend_invite_error_self">これはあなた自身の招待リンクです — 友だちに共有してください。</string>
+    <string name="friend_invite_error_blocked">この相手をブロックしています。先に「設定」でブロックを解除してください。</string>
+    <string name="channel_share_action">チャンネルを共有</string>
+    <string name="channel_share_payload">bitchat の #%1$s チャンネルに参加: bitchat://geohash/%1$s — はじめてですか？ %2$s / %3$s から入手し、ロケーションチャンネルで #%1$s と入力してください。</string>
+    <string name="channel_share_precision_title">精密なロケーションチャンネルを共有しますか？</string>
+    <string name="channel_share_precision_message">このチャンネルは狭い範囲をカバーします。SMSで送った招待は通信事業者と双方の端末に見えます — bitchatを使っていることだけでなく、その場所への関心も伝わります。</string>
+    <string name="channel_share_precision_confirm">それでも共有</string>
 </resources>

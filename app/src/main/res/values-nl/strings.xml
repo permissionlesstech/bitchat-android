@@ -1187,4 +1187,23 @@
     <string name="photo_capture_failed">Kan de foto niet maken</string>
     <string name="cd_shutter">Maak een foto of neem video op</string>
     <string name="cd_stop_recording">Opname stoppen</string>
+    <string name="friend_invite_title">Vrienden uitnodigen &amp; toevoegen</string>
+    <string name="friend_invite_tab_my_invite">Mijn uitnodiging</string>
+    <string name="friend_invite_tab_add_friend">Vriend toevoegen</string>
+    <string name="friend_invite_qr_title">Scan om mij toe te voegen</string>
+    <string name="friend_invite_subtitle">Deel deze link of QR met een vriend. Eén tik verbindt jullie end-to-end-versleuteld — online via Nostr en offline via Bluetooth-mesh.</string>
+    <string name="friend_invite_share">Uitnodigingslink delen</string>
+    <string name="friend_invite_copy">Uitnodigingslink kopiëren</string>
+    <string name="friend_invite_paste_label">Of plak een uitnodigingslink</string>
+    <string name="friend_invite_add">Toevoegen</string>
+    <string name="friend_invite_share_payload">Voeg mij (@%1$s) toe op bitchat om privé te chatten — zelfs offline:\n%2$s\n\nDownload bitchat: %3$s / %4$s</string>
+    <string name="friend_invite_error_invalid">Dat lijkt geen geldige bitchat-uitnodigingslink te zijn.</string>
+    <string name="friend_invite_error_identity_unavailable">Je identiteitssleutels zijn nog niet gereed. Probeer het over een moment opnieuw.</string>
+    <string name="friend_invite_error_self">Dat is je eigen uitnodigingslink — deel deze in plaats daarvan met een vriend.</string>
+    <string name="friend_invite_error_blocked">Je hebt deze persoon geblokkeerd. Deblokkeer de persoon eerst in Instellingen.</string>
+    <string name="channel_share_action">Kanaal delen</string>
+    <string name="channel_share_payload">Doe mee met het #%1$s-kanaal op bitchat: bitchat://geohash/%1$s — nieuw bij bitchat? Haal het op %2$s / %3$s en typ daarna #%1$s onder locatiekanalen.</string>
+    <string name="channel_share_precision_title">Een precies locatiekanaal delen?</string>
+    <string name="channel_share_precision_message">Dit kanaal dekt een klein gebied. Een uitnodiging via sms is zichtbaar voor de provider en beide toestellen — het onthult interesse in die plek, niet alleen dat iemand bitchat gebruikt.</string>
+    <string name="channel_share_precision_confirm">Toch delen</string>
 </resources>

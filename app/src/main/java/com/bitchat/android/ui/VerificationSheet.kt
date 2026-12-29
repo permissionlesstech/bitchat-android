@@ -84,6 +84,7 @@ import com.bitchat.android.core.ui.component.paper.PaperSpacing
 import com.bitchat.android.core.ui.component.paper.PaperSwap
 import com.bitchat.android.core.ui.component.paper.paperSurface
 import com.bitchat.android.core.ui.component.sheet.BitchatSheetTitle
+import com.bitchat.android.invite.FriendInvite
 import com.bitchat.android.onboarding.CameraPermission
 import com.bitchat.android.onboarding.rememberPermissionRequester
 import com.bitchat.android.ui.theme.BitchatMotion
@@ -102,7 +103,8 @@ fun VerificationSheet(
     viewModel: ChatViewModel,
     modifier: Modifier = Modifier,
     targetPeerID: String? = null,
-    startsScanning: Boolean = false
+    startsScanning: Boolean = false,
+    onFriendInviteScanned: (String) -> Unit = {}
 ) {
     if (!isPresented) return
 
@@ -152,7 +154,16 @@ fun VerificationSheet(
                         nickname = nickname,
                         scan = scan
                     )
-                    1 -> ScanTabContent(scan = scan, onScan = viewModel::scanQR)
+                    1 -> ScanTabContent(
+                        scan = scan,
+                        onScan = { code ->
+                            if (FriendInvite.parse(code) != null) {
+                                onFriendInviteScanned(code)
+                            } else {
+                                viewModel.scanQR(code)
+                            }
+                        }
+                    )
                 }
             }
 

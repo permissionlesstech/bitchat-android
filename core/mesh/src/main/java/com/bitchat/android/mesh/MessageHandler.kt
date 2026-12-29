@@ -860,10 +860,30 @@ class MessageHandler(private val myPeerID: String, private val appContext: andro
             val peerInfo = delegate?.getPeerInfo(fromPeerID)
             val noiseKey = peerInfo?.noisePublicKey
             if (noiseKey != null) {
-                val changed = com.bitchat.android.favorites.FavoritesPersistenceService.shared.updatePeerFavoritedUs(noiseKey, control.isFavorite)
-                if (control.npub != null) {
-                    com.bitchat.android.favorites.FavoritesPersistenceService.shared.updateNostrPublicKey(noiseKey, control.npub)
-                    com.bitchat.android.favorites.FavoritesPersistenceService.shared.updateNostrPublicKeyForPeerID(fromPeerID, control.npub)
+                val favorites = com.bitchat.android.favorites.FavoritesPersistenceService.shared
+                val validNpub = control.npub?.takeIf { candidateNpub ->
+                    if (FavoriteControlMessage.hasSignedIdentityBundle(content) &&
+                        !FavoriteControlMessage.verifyAcceptanceBundle(content, noiseKey)
+                    ) {
+                        return@takeIf false
+                    }
+                    val candidateHex = com.bitchat.android.services.ContactIdentityResolver.nostrPubkeyHex(candidateNpub)
+                        ?: return@takeIf false
+                    val existingOwner = favorites.findNoiseKey(candidateNpub)
+                    if (existingOwner != null && !existingOwner.contentEquals(noiseKey)) {
+                        return@takeIf false
+                    }
+                    val storedForPeer = favorites.findNostrPubkey(noiseKey)
+                        ?.let { com.bitchat.android.services.ContactIdentityResolver.nostrPubkeyHex(it) }
+                    storedForPeer == null || storedForPeer == candidateHex
+                }
+                if (FavoriteControlMessage.hasSignedIdentityBundle(content) && validNpub == null) {
+                    return
+                }
+                val changed = favorites.updatePeerFavoritedUs(noiseKey, control.isFavorite)
+                if (validNpub != null) {
+                    favorites.updateNostrPublicKey(noiseKey, validNpub)
+                    favorites.updateNostrPublicKeyForPeerID(fromPeerID, validNpub)
                 }
                 // A repeated control (e.g. re-sent on reconnect) changes nothing worth announcing.
                 if (!changed) return

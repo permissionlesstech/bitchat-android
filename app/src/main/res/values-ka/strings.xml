@@ -1187,4 +1187,23 @@
     <string name="photo_capture_failed">ფოტოს გადაღება ვერ მოხერხდა</string>
     <string name="cd_shutter">გადაიღეთ ფოტო ან ჩაწერეთ ვიდეო</string>
     <string name="cd_stop_recording">ჩაწერის შეწყვეტა</string>
+    <string name="friend_invite_title">მეგობრების მოწვევა და დამატება</string>
+    <string name="friend_invite_tab_my_invite">ჩემი მოწვევა</string>
+    <string name="friend_invite_tab_add_friend">მეგობრის დამატება</string>
+    <string name="friend_invite_qr_title">დაასკანერეთ ჩემს დასამატებლად</string>
+    <string name="friend_invite_subtitle">გაუზიარეთ ეს ბმული ან QR კოდი მეგობარს. მასზე შეხებით დაუკავშირდებით გამჭოლი დაშიფვრით — ონლაინში Nostr-ით და ოფლაინში Bluetooth მეშ-ქსელით.</string>
+    <string name="friend_invite_share">მოსაწვევი ბმულის გაზიარება</string>
+    <string name="friend_invite_copy">მოსაწვევი ბმულის კოპირება</string>
+    <string name="friend_invite_paste_label">ან ჩასვით მოსაწვევი ბმული</string>
+    <string name="friend_invite_add">დამატება</string>
+    <string name="friend_invite_share_payload">დამიმატეთ (@%1$s) bitchat-ზე პირადი მიმოწერისთვის — ოფლაინშიც კი:\n%2$s\n\nჩამოტვირთეთ bitchat: %3$s / %4$s</string>
+    <string name="friend_invite_error_invalid">ეს არ ჰგავს სწორ bitchat-ის მოსაწვევ ბმულს.</string>
+    <string name="friend_invite_error_identity_unavailable">თქვენი იდენტობის გასაღებები ჯერ მზად არ არის. სცადეთ ცოტა ხანში.</string>
+    <string name="friend_invite_error_self">ეს თქვენი საკუთარი მოსაწვევი ბმულია — გაუზიარეთ ის მეგობარს.</string>
+    <string name="friend_invite_error_blocked">ეს ადამიანი დაბლოკილი გყავთ. ჯერ განბლოკეთ პარამეტრებში.</string>
+    <string name="channel_share_action">არხის გაზიარება</string>
+    <string name="channel_share_payload">შეუერთდით #%1$s არხს bitchat-ზე: bitchat://geohash/%1$s — ახალი ხართ bitchat-ში? ჩამოტვირთეთ აქედან: %2$s / %3$s, შემდეგ აკრიფეთ #%1$s ადგილის არხებში.</string>
+    <string name="channel_share_precision_title">გაზიარდეს ზუსტი ადგილის არხი?</string>
+    <string name="channel_share_precision_message">ეს არხი მცირე ტერიტორიას ფარავს. SMS-ით გაგზავნილი მოწვევა ხილულია ოპერატორისთვის და ორივე მოწყობილობაზე — ის ამჟღავნებს ინტერესს ამ ადგილის მიმართ და არა მხოლოდ bitchat-ის გამოყენებას.</string>
+    <string name="channel_share_precision_confirm">მაინც გაზიარება</string>
 </resources>

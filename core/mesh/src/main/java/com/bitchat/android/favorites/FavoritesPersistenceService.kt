@@ -84,6 +84,9 @@ interface FavoritesChangeListener {
 class FavoritesPersistenceService private constructor(
     private val stateManager: SecureIdentityStateManager
 ) {
+    val identityStateManager: SecureIdentityStateManager
+        get() = stateManager
+
     private constructor(context: Context) : this(SecureIdentityStateManager(context))
 
     companion object {
@@ -253,6 +256,52 @@ class FavoritesPersistenceService private constructor(
 
             null
         }
+    }
+
+    /**
+     * Atomically records a mutual favorite relationship when accepting a verified
+     * [FriendInvite], persisting the peer's Noise static key, Nostr npub, and mesh peerID index.
+     */
+    fun establishMutualFavorite(
+        peerNoisePublicKey: ByteArray,
+        peerNostrPublicKey: String,
+        peerNickname: String
+    ) {
+        if (peerNoisePublicKey.size != 32) return
+        val noiseCopy = peerNoisePublicKey.copyOf()
+        val keyHex = ContactIdentityResolver.noiseKeyHex(noiseCopy)
+        val normalizedNpub = ContactIdentityResolver.nostrPubkeyHex(peerNostrPublicKey)
+            ?.let { ContactIdentityResolver.npubFromHex(it) }
+            ?: return
+        val shortPeerID = ContactIdentityResolver.peerIdForNoiseKey(noiseCopy)
+        val now = Date()
+
+        synchronized(dataLock) {
+            val existing = favorites[keyHex]
+            val incomingName = peerNickname.trim().takeIf {
+                it.isNotEmpty() && !it.equals("Unknown", ignoreCase = true)
+            }
+            val existingName = existing?.peerNickname?.trim()?.takeIf {
+                it.isNotEmpty() && !it.equals("Unknown", ignoreCase = true)
+            }
+            val resolvedName = incomingName ?: existingName ?: "Unknown"
+
+            favorites[keyHex] = FavoriteRelationship(
+                peerNoisePublicKey = noiseCopy,
+                peerNostrPublicKey = normalizedNpub,
+                peerNickname = resolvedName,
+                isFavorite = true,
+                theyFavoritedUs = true,
+                favoritedAt = if (existing?.isFavorite == true) existing.favoritedAt else now,
+                lastUpdated = now
+            )
+            saveFavoritesLocked()
+            if (ContactIdentityResolver.isMeshPeerId(shortPeerID)) {
+                peerIdIndex[shortPeerID] = normalizedNpub
+                savePeerIdIndexLocked()
+            }
+        }
+        notifyChanged(keyHex)
     }
 
     /** Update favorite status */

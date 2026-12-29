@@ -1187,4 +1187,23 @@
     <string name="photo_capture_failed">Ezin izan da argazkia atera</string>
     <string name="cd_shutter">Atera argazki bat edo grabatu bideoa</string>
     <string name="cd_stop_recording">Gelditu grabaketa</string>
+    <string name="friend_invite_title">Gonbidatu eta gehitu lagunak</string>
+    <string name="friend_invite_tab_my_invite">Nire gonbidapena</string>
+    <string name="friend_invite_tab_add_friend">Gehitu laguna</string>
+    <string name="friend_invite_qr_title">Eskaneatu ni gehitzeko</string>
+    <string name="friend_invite_subtitle">Partekatu esteka edo QR hau lagun batekin. Sakatzean muturretik muturrerako zifratzearekin konektatzen zaituzte — sarean Nostr bidez eta lineaz kanpo Bluetooth mesh bidez.</string>
+    <string name="friend_invite_share">Partekatu gonbidapen-esteka</string>
+    <string name="friend_invite_copy">Kopiatu gonbidapen-esteka</string>
+    <string name="friend_invite_paste_label">Edo itsatsi gonbidapen-esteka bat</string>
+    <string name="friend_invite_add">Gehitu</string>
+    <string name="friend_invite_share_payload">Gehitu nazazu (@%1$s) bitchat-en pribatuan hitz egiteko — baita lineaz kanpo ere:\n%2$s\n\nLortu bitchat: %3$s / %4$s</string>
+    <string name="friend_invite_error_invalid">Ez dirudi baliozko bitchat gonbidapen-esteka bat denik.</string>
+    <string name="friend_invite_error_identity_unavailable">Zure identitate-gakoak ez daude prest oraindik. Saiatu berriro une batean.</string>
+    <string name="friend_invite_error_self">Hori zure gonbidapen-esteka da — partekatu lagun batekin horren ordez.</string>
+    <string name="friend_invite_error_blocked">Pertsona hau blokeatu duzu. Desblokeatu lehenik Ezarpenetan.</string>
+    <string name="channel_share_action">Partekatu kanala</string>
+    <string name="channel_share_payload">Sartu bitchat-eko #%1$s kanalean: bitchat://geohash/%1$s — berria zara bitchat-en? Lortu hemen: %2$s / %3$s eta idatzi #%1$s kokapen-kanaletan.</string>
+    <string name="channel_share_precision_title">Kokapen zehatzeko kanal bat partekatu?</string>
+    <string name="channel_share_precision_message">Kanal honek eremu txiki bat hartzen du. SMS bidez bidalitako gonbidapena operadorearentzat eta bi telefonoentzat ikusgai dago — leku horrekiko interesa agerian uzten du, ez bakarrik norbaitek bitchat erabiltzen duela.</string>
+    <string name="channel_share_precision_confirm">Partekatu hala ere</string>
 </resources>

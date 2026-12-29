@@ -8,7 +8,7 @@ more than one screen there, not here.
 ## Pages and sheets
 
 - **Pages** (`BitchatScreenContainer`): Messages, private chats, the overview of a person or group, what
-  was shared in a chat, profile, settings, Channels, Place Feed, Notices, verification and debug.
+  was shared in a chat, profile, settings, Channels, Place Feed, Notices, verification, friend invites and debug.
 - **Sheets**: user actions, the security check, walkie-talkie, new group, adding members, Crew Radar.
 
 ## Permissions, startup and recovery
@@ -82,9 +82,15 @@ more than one screen there, not here.
   end too, and its `#` is the mark in front of its name. The avatar opens the profile at once. Two
   more quick taps on the same spot ask to erase everything (`QuickTaps`), whatever page has opened
   there.
-- **Your profile** holds your nickname, your QR code, the scanner and Settings. A tap on the code
+- **Your profile** holds your nickname, your QR code, Invite and add friends, the scanner and Settings. A tap on the code
   fills the screen with it on white, at full brightness, in every theme. "Erase everything" is
   the last row of Settings, in red.
+- **Invite and add friends** is also in the top-bar island of Messages. "My invite" shows a signed
+  multi-key QR code and link, with **Copy invite link** before **Share invite link**. "Add friend"
+  scans a friend's invite QR or accepts a pasted link, establishes a mutual favorite, sends a signed
+  acceptance bundle, and opens the private chat. Opening an external invite URL (`https://bitchat.free/invite#…`
+  or `bitchat://invite?…`) lands on "Add friend" with the link filled in and never auto-accepts or
+  starts the camera. Scanning an invite QR from the verification scanner hands off here too.
 - **The scanner always answers.** A code that is not ours, has expired, is your own or belongs to
   someone who is not around says so in a card (`QrScanCard`), as do the check of a good one, its
   result, and 20 seconds without an answer. A camera or hotspot permission that Android no longer
@@ -173,7 +179,9 @@ more than one screen there, not here.
 
 - "Mesh" with its transport comes first, then one card with a row for each place around you, wider
   with every row. A row shows the level and the name of the place, or the geohash while the name is
-  unknown. A people count is shown only when there is one.
+  unknown, with share and bookmark buttons at the end. Sharing a neighborhood or smaller geohash
+  (length 6 or more) warns first that an SMS invite discloses interest in that place; a `bitchat://geohash/…`
+  link opens that location channel directly. A people count is shown only when there is one.
 - **Teleport** opens the map. Its geohash is a text field, so a place can also be typed.
   Any other move of the map replaces the typed text, so the button always names the place shown.
 - Place Feed is a row of this page, not a header button. Notices is one too, in the card of "Mesh",
