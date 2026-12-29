@@ -96,9 +96,10 @@ class SyncTypeFlags private constructor(val rawValue: Long) {
             MessageType.FILE_TRANSFER -> 7
             MessageType.BOARD_POST -> 8
             MessageType.GROUP_MESSAGE -> 10
-            // Ephemeral gateway/bridge carriers, live voice/video and Cashu requests are never replayed through sync.
+            // Ephemeral gateway/bridge carriers, live voice/video, crew beacons and Cashu requests are
+            // never replayed through sync.
             MessageType.NOSTR_CARRIER, MessageType.VOICE_FRAME, MessageType.VIDEO_FRAME,
-            MessageType.CASHU_REQUEST, MessageType.CASHU_CANCEL -> null
+            MessageType.CREW_BEACON, MessageType.CASHU_REQUEST, MessageType.CASHU_CANCEL -> null
         }
     }
 }

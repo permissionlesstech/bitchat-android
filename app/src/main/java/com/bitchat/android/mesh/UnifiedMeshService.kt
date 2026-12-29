@@ -2,7 +2,7 @@ package com.bitchat.android.mesh
 
 import android.content.Context
 import android.util.Log
-import com.bitchat.android.favorites.FavoriteControlMessage
+import com.bitchat.android.invite.FriendInviteSupport
 import com.bitchat.android.model.BitchatFilePacket
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.PeerCapabilities
@@ -138,11 +138,10 @@ class UnifiedMeshService(
         } catch (_: Exception) {
             null
         }
-        val content = FavoriteControlMessage.encode(isFavorite, myNpub)
         val nickname = getPeerNicknames()[peerID] ?: peerID
-        if (hasEstablishedSession(peerID)) {
-            sendPrivateMessage(content, peerID, nickname, java.util.UUID.randomUUID().toString())
-        }
+        if (!hasEstablishedSession(peerID)) return
+        val content = FriendInviteSupport.meshFavoriteControl(context, this, peerID, isFavorite, myNpub)
+        sendPrivateMessage(content, peerID, nickname, java.util.UUID.randomUUID().toString())
     }
 
     override fun sendVerifyChallenge(peerID: String, noiseKeyHex: String, nonceA: ByteArray) {
@@ -192,6 +191,14 @@ class UnifiedMeshService(
         when {
             isBleEnabled() -> bluetooth.broadcastGroupMessage(payload, recordForGossip)
             else -> wifiService()?.broadcastGroupMessage(payload, recordForGossip)
+        }
+    }
+
+    override fun broadcastCrewBeacon(payload: ByteArray, senderID: ByteArray) {
+        if (isBleEnabled()) {
+            bluetooth.broadcastCrewBeacon(payload, senderID)
+        } else {
+            wifiService()?.broadcastCrewBeacon(payload, senderID)
         }
     }
 

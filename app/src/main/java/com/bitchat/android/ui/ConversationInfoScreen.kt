@@ -168,7 +168,7 @@ internal fun LazyListScope.overviewSection(
 @Composable
 internal fun OverviewHero(
     name: String,
-    caption: String,
+    caption: String?,
     modifier: Modifier = Modifier,
     avatar: @Composable () -> Unit
 ) {
@@ -188,7 +188,9 @@ internal fun OverviewHero(
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(top = 4.dp).easedTextHeight()
         )
-        PaperSwap(caption, alignment = Alignment.Center) { MonoLabel(text = it) }
+        PaperReveal(caption) { shown ->
+            PaperSwap(shown, alignment = Alignment.Center) { MonoLabel(text = it) }
+        }
     }
 }
 

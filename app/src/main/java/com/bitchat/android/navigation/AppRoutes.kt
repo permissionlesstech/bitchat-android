@@ -71,6 +71,12 @@ data class VerificationRoute(
 ) : AppRoute
 
 @Serializable
+data class FriendInviteRoute(
+    val initialInput: String = "",
+    val opensAddTab: Boolean = false
+) : AppRoute
+
+@Serializable
 data class SecurityVerificationRoute(val conversationID: String) : AppRoute, SheetRoute
 
 @Serializable
@@ -103,6 +109,8 @@ object AppRouteCodec {
         NoticesRoute -> "notices"
         WalletRoute -> "wallet"
         is VerificationRoute -> "verification$SEP${route.peerID.orEmpty()}$SEP${if (route.scans) "scan" else ""}"
+        is FriendInviteRoute ->
+            "friend_invite$SEP${if (route.opensAddTab) "add" else "mine"}$SEP${route.initialInput}"
         is SecurityVerificationRoute -> "security_verification$SEP${route.conversationID}"
         is WalkieTalkieRoute -> if (route.peerID == null) {
             "walkie_talkie"
@@ -135,6 +143,10 @@ object AppRouteCodec {
             "verification" -> VerificationRoute(
                 peerID = parts.getOrNull(1)?.takeIf(String::isNotEmpty),
                 scans = parts.getOrNull(2) == "scan"
+            )
+            "friend_invite" -> FriendInviteRoute(
+                initialInput = if (parts.size > 2) parts.drop(2).joinToString(SEP) else "",
+                opensAddTab = parts.getOrNull(1) == "add"
             )
             "security_verification" ->
                 parts.getOrNull(1)?.takeIf(String::isNotEmpty)?.let(::SecurityVerificationRoute)
