@@ -2,10 +2,13 @@ package com.bitchat.android.miniapps
 
 import com.bitchat.android.miniapps.MiniAppFrame.Body
 import com.bitchat.android.model.MiniAppInvite
+import com.bitchat.android.model.NoisePayload
+import com.bitchat.android.model.NoisePayloadType
 import com.bitchat.android.util.dataFromHexString
 import com.bitchat.android.util.hexEncodedString
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -32,6 +35,15 @@ class MiniAppProtocolTest {
 
         val longest = MiniAppInvite(session, app.hash, 1, 1000, 0, "x".repeat(64), "y".repeat(32)).encode()
         assertTrue(longest.toByteArray().size <= 255)
+    }
+
+    @Test
+    fun `a frame in a private chat has a payload type of its own`() {
+        val payload = NoisePayload(NoisePayloadType.MINI_APP, byteArrayOf(1, 2)).encode()
+        assertArrayEquals(byteArrayOf(0x40, 1, 2), payload)
+        assertEquals(NoisePayloadType.MINI_APP, NoisePayload.decode(payload)!!.type)
+        // Cashu payments use these.
+        (0x30..0x34).forEach { assertNotEquals(NoisePayloadType.MINI_APP, NoisePayloadType.fromValue(it.toUByte())) }
     }
 
     @Test

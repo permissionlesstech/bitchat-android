@@ -128,7 +128,8 @@ The page `<!doctype html><title>Dice</title><meta name="bitchat-icon" content="ð
 
 ### Private chats
 
-A frame is the content of the Noise payload type `MINI_APP` (`0x30`).
+A frame is the content of the Noise payload type `MINI_APP` (`0x40`). `0x30` to `0x34` belong to Cashu
+payments.
 
 - **Mesh**: inside the Noise session with the other person, like every private message.
 - **Nostr**, when they are not on the mesh: the same payload in clear in a `NOISE_ENCRYPTED` packet, as
