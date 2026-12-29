@@ -34,7 +34,7 @@ class ComposerOutcomeInstrumentedTest {
     }
     private fun confirmation() {
         compose.mainClock.autoAdvance = false
-        try { repeat(3) { compose.onNodeWithContentDescription(context.getString(R.string.cd_open_about)).performClick() } }
+        try { repeat(3) { compose.onNodeWithContentDescription(context.getString(R.string.profile_title)).performClick() } }
         finally { compose.mainClock.autoAdvance = true }
         compose.onNodeWithText(context.getString(R.string.panic_confirm_title)).assertIsDisplayed()
     }
@@ -146,7 +146,7 @@ class ComposerOutcomeInstrumentedTest {
             val delegate = vm.meshServiceFacade
             delegateToRestore = delegate
             val sink = object : MeshService by delegate {
-                override fun sendMessage(content: String, mentions: List<String>, channel: String?) { captured.add(content) }
+                override fun sendMessage(content: String, mentions: List<String>, channel: String?, timestampMs: Long) { captured.add(content) }
             }
             installedSink = sink
             compose.runOnIdle { ChatViewModel::class.java.getDeclaredField("unifiedMeshService").apply { isAccessible = true }.set(vm, sink) }

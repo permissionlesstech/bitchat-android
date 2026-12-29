@@ -1,0 +1,68 @@
+package com.bitchat.android.groups
+
+import java.util.concurrent.CopyOnWriteArrayList
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flow
+
+/**
+ * Decides when Crew Mode may read the device location, which it does on this device only:
+ * - while we share our live location with some group, Crew Mode's own consent; or
+ * - while a crew radar is shown that wants our position, to centre it on us: on the phone while
+ *   someone else in the group shares theirs, on the watch while the user chose to show it. What is
+ *   read for this is never sent: only a share sends pins.
+ *
+ * Neither depends on the app's location channels.
+ *
+ * Never while the app is suspended after a panic wipe. As soon as neither consent holds, reading
+ * stops and the last fix is forgotten.
+ */
+class CrewLocationConsent(
+    /** The locator, if it was created. */
+    private val locator: () -> CrewPinLocator?,
+    private val isSharing: () -> Boolean,
+    private val isSuspended: () -> Boolean,
+    /** Whether runtime permission and device location are both currently enabled. */
+    private val canUseDeviceLocation: () -> Boolean = { true }
+) {
+    /** For each radar shown, whether it wants our position right now. */
+    private val viewers = CopyOnWriteArrayList<() -> Boolean>()
+
+    val allowsReading: Boolean
+        get() = !isSuspended() &&
+            canUseDeviceLocation() &&
+            (isSharing() || viewers.any { it() })
+
+    /** Allows or revokes reading to match the consent; revoking forgets what was read. */
+    fun sync() {
+        locator()?.setAllowed(allowsReading)
+    }
+
+    /**
+     * Our own position for the radar while collected: the latest fix at most [MAX_FIX_AGE_MS]
+     * old, or null. Reads only while [allowsReading], and stops when the last collector is
+     * gone, unless some group shares. [isWanted] says whether this radar shows us.
+     */
+    fun ownPosition(isWanted: () -> Boolean, create: () -> CrewPinLocator): Flow<CrewFix?> = flow {
+        val current = create()
+        viewers += isWanted
+        try {
+            while (true) {
+                sync()
+                if (allowsReading) current.startUpdates(CrewPinSharer.UPDATE_INTERVAL_MS)
+                emit(current.recentFix(MAX_FIX_AGE_MS))
+                delay(POLL_MS)
+            }
+        } finally {
+            viewers -= isWanted
+            sync()
+        }
+    }.distinctUntilChanged()
+
+    companion object {
+        /** An older fix no longer says where we are. */
+        const val MAX_FIX_AGE_MS = 60_000L
+        private const val POLL_MS = 2_000L
+    }
+}

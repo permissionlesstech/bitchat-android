@@ -3,8 +3,8 @@ package com.bitchat.android.nostr
 import android.app.Application
 import androidx.test.core.app.ApplicationProvider
 import com.bitchat.android.spam.SpamFilter
+import com.bitchat.android.services.DataManager
 import com.bitchat.android.ui.ChatState
-import com.bitchat.android.ui.DataManager
 import com.bitchat.android.ui.MessageManager
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
@@ -16,7 +16,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
-/** Geohash chat keeps the 1-hour trust window, while mesh history is judged over 6 hours. */
+/** Geohash chat keeps the 1-hour trust window, while synced mesh history is judged over 6 hours. */
 @RunWith(RobolectricTestRunner::class)
 class GeohashMessageHandlerBackdateTest {
 

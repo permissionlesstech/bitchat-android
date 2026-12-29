@@ -1,6 +1,6 @@
 ---
 name: mesh-lab
-description: Run, diagnose, and extend bitchat Android Mesh Lab physical-device tests. Use this skill whenever work capable of changing physical peer behavior touches mesh discovery or routing, BLE or Wi-Fi transport, Noise/crypto/identity, foreground-service or power behavior, public or private messaging, file/media transfer, protocol packets, or fragmentation; whenever a user asks for physical-device validation, ADB test hooks, hardware regression reproduction, or a new Mesh Lab scenario; and before claiming that such changes work on real devices, even if the user does not name Mesh Lab explicitly. Do not use it for docs-only, unit-test-only, or pure UI changes that cannot affect mesh or service behavior.
+description: Run, diagnose, and extend bitchat Android Mesh Lab physical-device tests. Use this skill only when work touches hardware-dependent features—such as mesh discovery or routing, Bluetooth/BLE, Wi-Fi Aware, foreground-service radio/power behavior, on-device mesh transfer/fragmentation, or audio/Wear hardware—or when a user asks for physical-device validation, ADB test hooks, hardware regression reproduction, or a new Mesh Lab scenario. Do not use it for internet-only features (such as Nostr, geohash, or Tor), docs-only, unit-test-only, or pure UI changes; use unit and emulator tests for those instead.
 ---
 
 # Mesh Lab
@@ -30,21 +30,26 @@ successful local send call.
 
 ## Decide the physical coverage
 
+Mesh Lab is required only for changes touching hardware-dependent features
+(Bluetooth/BLE, Wi-Fi Aware, mesh radio/transport, foreground-service power,
+or audio/Wear hardware). For internet-only features (such as Nostr, geohash,
+or Tor) and UI-only changes, use unit and emulator tests instead.
+
 Inspect the change or requested behavior first. Select the smallest scenario set
 that exercises the affected physical contract, expanding to `all` for broad,
-cross-cutting, or release-sensitive changes.
+cross-cutting, or release-sensitive mesh changes.
 
-| Affected behavior | Start with |
+| Affected hardware/mesh behavior | Start with |
 |---|---|
-| Discovery, connection management, routing, foreground-service lifecycle | `broadcast`, `dm`, `session_recovery` |
+| BLE/mesh discovery, connection management, routing, foreground-service lifecycle | `broadcast`, `dm`, `session_recovery` |
 | Background, doze, or power-duty-cycle behavior | Existing setup keeps devices awake and foregrounded; add a focused workflow or use the full release gate |
 | Wi-Fi Aware or transport-selection behavior | Existing setup enables BLE and does not pin Wi-Fi; add a transport-specific control/assertion or use the full release gate |
-| Noise, crypto, authenticated peer state, identity persistence | `dm`, `file_private`, `session_recovery`, `identity_reset` |
-| Public messaging or message delivery | `broadcast`, then `dm` if shared routing changed |
-| File/media encoding, transfer, fragmentation, admission limits | `file`, `file_private`, `file_oversize` |
-| Packet parsing, bridge/routing, TTL, or protocol changes | `raw`, plus a receiving scenario such as `broadcast` or `dm` |
+| Over-the-air Noise/crypto sessions, authenticated peer state, identity persistence | `dm`, `file_private`, `session_recovery`, `identity_reset` |
+| Mesh broadcast or peer delivery | `broadcast`, then `dm` if shared routing changed |
+| Over-the-air file/media transfer, fragmentation, admission limits | `file`, `file_private`, `file_oversize` |
+| Mesh packet parsing, bridge/routing, TTL, or protocol changes | `raw`, plus a receiving scenario such as `broadcast` or `dm` |
 | Broad mesh or transport refactor | `all` |
-| UI-only work with no service, state, or delivery effect | Usually no Mesh Lab run; explain why |
+| Internet-only features (Nostr, geohash, Tor) or UI-only work | No Mesh Lab run; use unit and emulator tests |
 
 When the selected scenarios do not exercise the new contract, add a focused
 scenario instead of treating unrelated green tests as coverage.

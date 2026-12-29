@@ -18,6 +18,7 @@ class NoiseSessionManagerHandshakeTimeoutTest {
     )
 
     private val managers = mutableListOf<NoiseSessionManager>()
+    private var nowMs = 1_000_000L
 
     @After
     fun tearDown() {
@@ -37,7 +38,8 @@ class NoiseSessionManagerHandshakeTimeoutTest {
         assertNotNull(aliceManager.initiateHandshake(bob.peerID))
         assertTrue(aliceManager.getSession(bob.peerID)!!.isHandshaking())
 
-        aliceManager.cleanupStaleHandshakes(System.currentTimeMillis() + 11_000)
+        nowMs += 11_000
+        aliceManager.cleanupStaleHandshakes()
 
         assertNull(aliceManager.getSession(bob.peerID))
         assertTrue(failure.get() is NoiseSessionError.HandshakeTimeout)
@@ -51,7 +53,8 @@ class NoiseSessionManagerHandshakeTimeoutTest {
 
         assertNotNull(aliceManager.initiateHandshake(bob.peerID))
 
-        aliceManager.cleanupStaleHandshakes(System.currentTimeMillis() + 9_000)
+        nowMs += 9_000
+        aliceManager.cleanupStaleHandshakes()
 
         assertTrue(aliceManager.getSession(bob.peerID)!!.isHandshaking())
     }
@@ -63,7 +66,8 @@ class NoiseSessionManagerHandshakeTimeoutTest {
         val aliceManager = manager(alice)
 
         assertNotNull(aliceManager.initiateHandshake(bob.peerID))
-        aliceManager.cleanupStaleHandshakes(System.currentTimeMillis() + 11_000)
+        nowMs += 11_000
+        aliceManager.cleanupStaleHandshakes()
 
         assertNotNull("Handshake must restart after expiry", aliceManager.initiateHandshake(bob.peerID))
         assertTrue(aliceManager.getSession(bob.peerID)!!.isHandshaking())
@@ -79,8 +83,9 @@ class NoiseSessionManagerHandshakeTimeoutTest {
         val aliceSession = aliceManager.getSession(bob.peerID)
         val bobSession = bobManager.getSession(alice.peerID)
 
-        aliceManager.cleanupStaleHandshakes(System.currentTimeMillis() + 60_000)
-        bobManager.cleanupStaleHandshakes(System.currentTimeMillis() + 60_000)
+        nowMs += 60_000
+        aliceManager.cleanupStaleHandshakes()
+        bobManager.cleanupStaleHandshakes()
 
         assertSame(aliceSession, aliceManager.getSession(bob.peerID))
         assertSame(bobSession, bobManager.getSession(alice.peerID))
@@ -110,7 +115,8 @@ class NoiseSessionManagerHandshakeTimeoutTest {
 
         // Bob never finishes (message 2 lost): the candidate must expire without touching
         // the working session.
-        aliceManager.cleanupStaleHandshakes(System.currentTimeMillis() + 11_000)
+        nowMs += 11_000
+        aliceManager.cleanupStaleHandshakes()
 
         assertSame(established, aliceManager.getSession(bob.peerID))
         assertTrue(aliceManager.hasEstablishedSession(bob.peerID))
@@ -134,7 +140,8 @@ class NoiseSessionManagerHandshakeTimeoutTest {
     private fun manager(identity: TestIdentity): NoiseSessionManager = NoiseSessionManager(
         localStaticPrivateKey = identity.privateKey,
         localStaticPublicKey = identity.publicKey,
-        localPeerID = identity.peerID
+        localPeerID = identity.peerID,
+        clock = { nowMs }
     ).also { managers += it }
 
     private fun identity(): TestIdentity {

@@ -1,4 +1,5 @@
 pluginManagement {
+    includeBuild("build-logic")
     repositories {
         google()
         mavenCentral()
@@ -16,4 +17,7 @@ dependencyResolutionManagement {
 rootProject.name = "bitchat-android"
 include(":app")
 include(":wear")
-// Using published Arti AAR; local module not included
+include(":core:domain")
+include(":core:designsystem")
+include(":core:tor")
+include(":core:mesh")

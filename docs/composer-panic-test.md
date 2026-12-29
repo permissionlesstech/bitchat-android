@@ -1,5 +1,7 @@
 # Public composer panic regression
 
+> A confirmed wipe now restarts the app's process, which also ends the instrumentation. Until the suite is adapted to that, it reports "Process crashed" at the first wipe.
+
 These nine app-screen tests exercise the real application, Activity and panic-wipe confirmation. They check that confirming a wipe clears the old draft and suggestions, and that stale mention selections cannot restore text.
 
 ## 1. Prepare a disposable emulator environment
@@ -48,7 +50,7 @@ The default emulator port is `5558`, and the private ADB server port is `5088`. 
 - Creates a temporary Android Virtual Device (AVD) and deletes it during cleanup.
 - Installs IPv4 and IPv6 rules that reject external network traffic before installing the app. It checks that each rejection rule is first in its OUTPUT chain before installation and after the tests. These endpoint checks do not continuously monitor rule changes or traffic.
 - Turns off device Wi-Fi, mobile data and Bluetooth.
-- Enables the disposable emulator's device-wide location setting for onboarding and grants the test app Bluetooth and location permissions. The test app's own location feature remains disabled.
+- Leaves every runtime permission ungranted: the app opens into chat without them. The test app's own location feature remains disabled.
 - Keeps the screen awake, dismisses the keyguard and stops the dedicated test app before starting instrumentation.
 - Runs all nine tests and requires a successful nine-test result.
 - Retains emulator and instrumentation logs locally. Failure summaries include a test identifier, recognized framework exception type and test-source location when available; they omit raw assertion values and device logs.
@@ -74,8 +76,8 @@ The mention fixture inserts an unverified synthetic nickname into the local peer
 Remove one protection at a time, run the affected tests, then restore it and rerun:
 
 1. Remove the input reset from the real panic-confirmation callback. The main regression test should fail its empty-input assertion after wipe completion.
-2. Remove the suggestion-clear call. The command and mention popup checks should fail.
-3. In `ChatScreen`, remove the current-state check of `viewModel.showMentionSuggestions.value` and membership in `viewModel.mentionSuggestions.value` from `onMentionSuggestionClick`, leaving its mention-selection body in place. In `exitingMentionRowsCannotRefillInput`, the empty-input assertion after invoking the captured callback before redraw should fail. Keep the separate `mentionPickerVisible` guard unchanged for this check.
+2. In `ChatInputSection`, let the command and mention suggestions ignore `isTyping` and the current text, so that they outlive a cleared field. The command and mention popup checks should fail.
+3. In `ChatInputSection`, complete a tapped mention from the last `mentionQuery` that was not null instead of asking `mentionQueryAt(currentText)`. In `exitingMentionRowsCannotRefillInput`, clicking a closing row should refill the field and fail.
 
 Restore every protection before running the full suite.
 

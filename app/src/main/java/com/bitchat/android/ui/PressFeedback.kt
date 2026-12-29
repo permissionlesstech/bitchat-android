@@ -1,5 +1,6 @@
 package com.bitchat.android.ui
 
+import androidx.compose.ui.semantics.Role
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -48,6 +49,7 @@ fun Modifier.pressScaleClickable(
     onClick: () -> Unit,
     enabled: Boolean = true,
     onClickLabel: String? = null,
+    role: Role? = null,
     pressedScale: Float = 0.86f
 ): Modifier {
     val interactionSource = remember { MutableInteractionSource() }
@@ -58,6 +60,7 @@ fun Modifier.pressScaleClickable(
             indication = null,
             enabled = enabled,
             onClickLabel = onClickLabel,
+            role = role,
             onClick = onClick
         )
         .scale(scale)

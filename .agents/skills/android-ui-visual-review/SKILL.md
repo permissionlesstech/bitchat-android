@@ -118,9 +118,10 @@ or other machine identifiers into reports or GitHub comments.
 
 Use a physical device only when the affected UI depends on hardware that the
 emulator cannot reproduce. Ask before changing or clearing a physical device.
-This skill does not replace Mesh Lab: if the diff changes mesh, transport,
-crypto, service, or physical peer behavior, use the `mesh-lab` skill separately
-before claiming the behavior works.
+This skill does not replace Mesh Lab: if the diff changes hardware-dependent
+behavior (such as mesh, Bluetooth/BLE, Wi-Fi Aware, foreground-service power,
+or audio/Wear hardware), use the `mesh-lab` skill separately before claiming
+the behavior works.
 
 ## Build and capture the before state
 

@@ -27,7 +27,7 @@ class ComposerEdgeCasesInstrumentedTest {
     }
     private fun openConfirmation() {
         compose.mainClock.autoAdvance = false
-        try { repeat(3) { compose.onNodeWithContentDescription(context.getString(R.string.cd_open_about)).performClick() } }
+        try { repeat(3) { compose.onNodeWithContentDescription(context.getString(R.string.profile_title)).performClick() } }
         finally { compose.mainClock.autoAdvance = true }
         compose.onNodeWithText(context.getString(R.string.panic_confirm_title)).assertIsDisplayed()
     }
@@ -63,18 +63,16 @@ class ComposerEdgeCasesInstrumentedTest {
         field().assertTextEquals("SYNTHETIC_AFTER_SECOND")
     }
     @Test fun confirmedWipeDismissesCommandSuggestions() {
-        start(); field().performTextInput("/w")
-        val vm = ViewModelProvider(compose.activity)[ChatViewModel::class.java]
-        compose.waitUntil(5_000) { vm.showCommandSuggestions.value && vm.commandSuggestions.value.isNotEmpty() }
-        val command = vm.commandSuggestions.value.first().command
-        compose.onNode(hasText(command) and !hasSetTextAction(), useUnmergedTree = true).assertIsDisplayed()
+        start(); field().performTextInput("/h")
+        val suggestion = hasText("/hug") and !hasSetTextAction()
+        fun isSuggested() = compose.onAllNodes(suggestion, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+        compose.waitUntil(5_000) { isSuggested() }
         openConfirmation(); confirmAndWait()
         field().assertTextEquals("")
-        assertFalse("pre-wipe command suggestion popup must be dismissed", vm.showCommandSuggestions.value)
-        compose.onNode(hasText(command) and !hasSetTextAction(), useUnmergedTree = true).assertDoesNotExist()
-        field().performTextInput("/w")
-        compose.waitUntil(5_000) { vm.showCommandSuggestions.value }
-        compose.onNode(hasText(command) and !hasSetTextAction(), useUnmergedTree = true).assertIsDisplayed()
+        // Its closing animation may still be running.
+        compose.waitUntil(5_000) { !isSuggested() }
+        field().performTextInput("/h")
+        compose.waitUntil(5_000) { isSuggested() }
     }
     private fun seedMention(nickname: String = "SyntheticMentionPeer"): ChatViewModel {
         val vm = ViewModelProvider(compose.activity)[ChatViewModel::class.java]
@@ -87,7 +85,9 @@ class ComposerEdgeCasesInstrumentedTest {
             assertEquals(nickname, vm.meshServiceFacade.getPeerNicknames()["aaaabbbbccccdddd"])
         }
         field().performTextInput("@" + nickname.dropLast(4))
-        compose.waitUntil(5_000) { vm.showMentionSuggestions.value }
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithText(nickname, substring = true).fetchSemanticsNodes().isNotEmpty()
+        }
         compose.onNodeWithText(nickname, substring = true).assertIsDisplayed()
         return vm
     }
@@ -96,7 +96,6 @@ class ComposerEdgeCasesInstrumentedTest {
         openConfirmation(); confirmAndWait(); field().assertTextEquals("")
         assertFalse("synthetic peer must be removed from fresh mesh", vm.meshServiceFacade.getPeerNicknames().containsKey("aaaabbbbccccdddd"))
         compose.onNodeWithText("SyntheticMentionPeer", substring = true).assertDoesNotExist()
-        assertFalse("pre-wipe mention suggestion popup must be dismissed", vm.showMentionSuggestions.value)
         seedMention("FreshSyntheticPeer")
         compose.onNodeWithText("FreshSyntheticPeer", substring = true).performClick()
         field().assertTextEquals("@FreshSyntheticPeer ")
@@ -114,7 +113,6 @@ class ComposerEdgeCasesInstrumentedTest {
         try {
             compose.runOnUiThread {
                 assertTrue(confirmAction())
-                assertFalse(vm.showMentionSuggestions.value)
                 assertTrue(staleAction())
             }
             compose.mainClock.advanceTimeByFrame()

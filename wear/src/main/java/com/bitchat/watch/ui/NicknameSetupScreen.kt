@@ -16,8 +16,6 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.LocalTextSelectionColors
 import androidx.compose.foundation.text.selection.TextSelectionColors
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Edit
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -41,9 +39,10 @@ import androidx.compose.ui.unit.dp
 import androidx.wear.compose.material3.Icon
 import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.Text
-import com.bitchat.watch.ui.theme.BitchatMotion
+import com.bitchat.android.ui.theme.BitchatMotion
+import com.bitchat.android.ui.theme.LocalPaperPalette
 import com.bitchat.watch.ui.theme.ChatVisualTokens
-import com.bitchat.watch.ui.theme.LocalBitchatPalette
+import com.bitchat.watch.ui.theme.WearPaperPalette
 
 /**
  * Nickname entry, used both for first-run onboarding and for renaming later. The IME's
@@ -62,7 +61,7 @@ fun NicknameSetupScreen(
     autoFocus: Boolean = false,
     onConfirm: (String) -> Unit,
 ) {
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
     // Pre-fill with the cursor at the end of the existing name, not the start.
     var name by remember {
         mutableStateOf(
@@ -78,7 +77,7 @@ fun NicknameSetupScreen(
     val focused by interactionSource.collectIsFocusedAsState()
     val outline by animateColorAsState(
         targetValue =
-            if (focused) MaterialTheme.colorScheme.primary else palette.inputOutlineFocused,
+            if (focused) MaterialTheme.colorScheme.primary else palette.inkFaint,
         animationSpec = tween(BitchatMotion.STANDARD_MS),
         label = "nicknameOutline",
     )
@@ -135,15 +134,15 @@ fun NicknameSetupScreen(
                                 Text(
                                     text = "Nickname",
                                     style = ChatVisualTokens.MessageBodyStyle,
-                                    color = palette.textTertiary,
+                                    color = palette.inkFaint,
                                 )
                             }
                             Box(Modifier.padding(horizontal = 14.dp)) { innerTextField() }
                             // The pencil makes the pre-filled name read as editable, not a label.
                             Icon(
-                                imageVector = Icons.Filled.Edit,
+                                imageVector = WearGlyphs.Pencil,
                                 contentDescription = null,
-                                tint = palette.textTertiary,
+                                tint = palette.inkFaint,
                                 modifier = Modifier.align(Alignment.CenterEnd).size(12.dp),
                             )
                         }
@@ -156,7 +155,7 @@ fun NicknameSetupScreen(
 
 internal val HiddenHandleSelectionColors = TextSelectionColors(
     handleColor = Color.Transparent,
-    backgroundColor = Color(0x6632D74B),
+    backgroundColor = WearPaperPalette.link.copy(alpha = 0.4f),
 )
 
 private val FieldShape = RoundedCornerShape(18.dp)

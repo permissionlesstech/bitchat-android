@@ -6,15 +6,6 @@ import androidx.core.net.toUri
 import com.bitchat.android.geohash.GeohashChannel
 import com.bitchat.android.geohash.GeohashChannelLevel
 import com.bitchat.android.geohash.LocationChannelManager
-import com.bitchat.android.model.BitchatMessage
-
-internal fun BitchatMessage.isFromSelf(
-    currentUserNickname: String,
-    myPeerId: String,
-): Boolean =
-    senderPeerID == myPeerId ||
-        sender == currentUserNickname ||
-        sender.startsWith("$currentUserNickname#")
 
 internal fun normalizeMessageUrl(rawUrl: String): String =
     if (

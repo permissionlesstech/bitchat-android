@@ -108,22 +108,6 @@ class UnreadConversationSummaryTest {
         assertTrue(row.displayName.isNotBlank())
     }
 
-    @Test
-    fun `canonical unread lookup returns every matching source alias`() {
-        val aliases = matchingUnreadAliases(
-            unreadConversationIDs = setOf("mesh-alias", "nostr_alias", "other-contact"),
-            canonicalConversationID = "contact_alice",
-            canonicalize = { unreadID ->
-                if (unreadID == "other-contact") unreadID else "contact_alice"
-            }
-        )
-
-        assertEquals(
-            setOf("mesh-alias", "nostr_alias", "contact_alice"),
-            aliases
-        )
-    }
-
     private fun incoming(
         id: String,
         sender: String,

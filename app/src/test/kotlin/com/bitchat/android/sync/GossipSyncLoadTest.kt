@@ -25,14 +25,16 @@ class GossipSyncLoadTest {
     }
 
     @Test
-    fun `empty requester receives a bounded paced recent window`() = runTest {
+    fun `empty requester receives full servable cache paced without local GCS truncation`() = runTest {
         val sent = mutableListOf<BitchatPacket>()
         val manager = fixtureManager(this, sent)
         manager.handleRequestSync("5555666677778888", RequestSyncPacket(8, 1, ByteArray(0)))
         runCurrent()
         assertEquals("Do not submit the whole history before transport callbacks can run", 1, sent.size)
         advanceUntilIdle()
-        assertTrue(sent.size in 1..355)
+        // Responder holds 500 fresh ANNOUNCE + 500 fresh MESSAGE packets and must not truncate
+        // its response to its own local 400-byte GCS filter budget (~355 items).
+        assertEquals(1_000, sent.size)
         assertTrue(testScheduler.currentTime >= (sent.size - 1) * 20L)
     }
 
@@ -56,7 +58,7 @@ class GossipSyncLoadTest {
         manager.handleRequestSync("5555666677778888", RequestSyncPacket(8, 1, ByteArray(0)))
         advanceUntilIdle()
         assertEquals(MessageType.ANNOUNCE.value, sent.first().type)
-        assertTrue(sent.size in 2..355)
+        assertEquals(501, sent.size)
         val messages = sent.drop(1)
         assertTrue(messages.all { it.type == MessageType.MESSAGE.value })
         assertEquals(messages.map { it.timestamp }.sorted(), messages.map { it.timestamp })

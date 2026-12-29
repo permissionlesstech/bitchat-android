@@ -16,11 +16,11 @@ import kotlin.concurrent.write
  * Compatible with iOS implementation
  */
 data class NostrIdentity(
-    val privateKeyHex: String,
-    val publicKeyHex: String,
+    override val privateKeyHex: String,
+    override val publicKeyHex: String,
     val npub: String,
     val createdAt: Long
-) {
+) : NostrKeys {
     
     companion object {
         private const val TAG = "NostrIdentity"
@@ -102,6 +102,12 @@ object NostrIdentityBridge {
     private const val TAG = "NostrIdentityBridge"
     private const val NOSTR_PRIVATE_KEY = "nostr_private_key"
     private const val DEVICE_SEED_KEY = "nostr_device_seed"
+
+    init {
+        com.bitchat.android.geohash.LocationChannelManager.addLiveGeohashClearedListener { geohashes ->
+            clearGeohashIdentityCache(geohashes)
+        }
+    }
     
     // Cache for derived geohash identities to avoid repeated crypto operations
     private val geohashIdentityCache = ConcurrentHashMap<String, NostrIdentity>()
@@ -150,6 +156,13 @@ object NostrIdentityBridge {
             }
         }
     }
+
+    /**
+     * Derive a deterministic, unlinkable Nostr identity for a mesh-bridge rendezvous cell.
+     * Matches iOS `deriveIdentity(forBridgeRendezvous:)`: `"bridge|" + cell`.
+     */
+    fun deriveBridgeIdentity(cell: String, context: Context): NostrIdentity =
+        deriveIdentity("bridge|${cell.lowercase()}", context)
 
     /**
      * Derive a deterministic, unlinkable Nostr identity for a given geohash

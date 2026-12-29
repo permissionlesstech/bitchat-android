@@ -1,15 +1,13 @@
 package com.bitchat.android.ui
 
+import androidx.annotation.StringRes
 import android.util.Log
 import com.bitchat.android.model.BitchatMessage
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.SharingStarted.Companion.WhileSubscribed
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 
@@ -17,12 +15,17 @@ import kotlinx.coroutines.flow.stateIn
  * Centralized state definitions and data classes for the chat system
  */
 
-// Command suggestion data class
+/** A command offered above the composer while one is typed. */
 data class CommandSuggestion(
     val command: String,
     val aliases: List<String> = emptyList(),
-    val syntax: String? = null,
-    val description: String
+    @StringRes val description: Int,
+    /** What to do once the command itself is typed. */
+    @StringRes val nextStep: Int,
+    /** False for commands that have a button. They still work when typed. */
+    val isListed: Boolean = true,
+    /** The command is typed, so [nextStep] stands in for its description. */
+    val isChosen: Boolean = false
 )
 
 /**
@@ -52,8 +55,6 @@ class ChatState(
     private val _selectedPrivateChatPeer = MutableStateFlow<String?>(null)
     val selectedPrivateChatPeer: StateFlow<String?> = _selectedPrivateChatPeer.asStateFlow()
     
-    private val _unreadPrivateMessages = MutableStateFlow<Set<String>>(emptySet())
-    val unreadPrivateMessages: StateFlow<Set<String>> = _unreadPrivateMessages.asStateFlow()
     
     // Channels
     private val _joinedChannels = MutableStateFlow<Set<String>>(emptySet())
@@ -77,20 +78,6 @@ class ChatState(
     private val _passwordPromptChannel = MutableStateFlow<String?>(null)
     val passwordPromptChannel: StateFlow<String?> = _passwordPromptChannel.asStateFlow()
 
-    // Command autocomplete
-    private val _showCommandSuggestions = MutableStateFlow(false)
-    val showCommandSuggestions: StateFlow<Boolean> = _showCommandSuggestions.asStateFlow()
-    
-    private val _commandSuggestions = MutableStateFlow<List<CommandSuggestion>>(emptyList())
-    val commandSuggestions: StateFlow<List<CommandSuggestion>> = _commandSuggestions.asStateFlow()
-    
-    // Mention autocomplete
-    private val _showMentionSuggestions = MutableStateFlow(false)
-    val showMentionSuggestions: StateFlow<Boolean> = _showMentionSuggestions.asStateFlow()
-    
-    private val _mentionSuggestions = MutableStateFlow<List<String>>(emptyList())
-    val mentionSuggestions: StateFlow<List<String>> = _mentionSuggestions.asStateFlow()
-    
     // Favorites
     private val _favoritePeers = MutableStateFlow<Set<String>>(emptySet())
     val favoritePeers: StateFlow<Set<String>> = _favoritePeers.asStateFlow()
@@ -162,21 +149,12 @@ class ChatState(
             initialValue = false
         )
 
-    val hasUnreadPrivateMessages: StateFlow<Boolean> = _unreadPrivateMessages
-        .map { unreadSet -> unreadSet.isNotEmpty() }
-        .stateIn(
-            scope = scope,
-            started = WhileSubscribed(5_000),
-            initialValue = false
-        )
-    
     // Getters for internal state access
     fun getMessagesValue() = _messages.value
     fun getConnectedPeersValue() = _connectedPeers.value
     fun getNicknameValue() = _nickname.value
     fun getPrivateChatsValue() = _privateChats.value
     fun getSelectedPrivateChatPeerValue() = _selectedPrivateChatPeer.value
-    fun getUnreadPrivateMessagesValue() = _unreadPrivateMessages.value
     fun getJoinedChannelsValue() = _joinedChannels.value
     fun getPeerFavoritedUsValue() = _peerFavoritedUs.value
     fun getCurrentChannelValue() = _currentChannel.value
@@ -185,10 +163,6 @@ class ChatState(
     fun getPasswordProtectedChannelsValue() = _passwordProtectedChannels.value
     fun getShowPasswordPromptValue() = _showPasswordPrompt.value
     fun getPasswordPromptChannelValue() = _passwordPromptChannel.value
-    fun getShowCommandSuggestionsValue() = _showCommandSuggestions.value
-    fun getCommandSuggestionsValue() = _commandSuggestions.value
-    fun getShowMentionSuggestionsValue() = _showMentionSuggestions.value
-    fun getMentionSuggestionsValue() = _mentionSuggestions.value
     fun getFavoritePeersValue() = _favoritePeers.value
     fun getPeerSessionStatesValue() = _peerSessionStates.value
     fun getPeerFingerprintsValue() = _peerFingerprints.value
@@ -232,10 +206,6 @@ class ChatState(
         com.bitchat.android.services.AppStateStore.setSelectedPrivateChatPeer(peerID)
     }
     
-    fun setUnreadPrivateMessages(unread: Set<String>) {
-        _unreadPrivateMessages.value = unread
-    }
-    
     fun setJoinedChannels(channels: Set<String>) {
         _joinedChannels.value = channels
     }
@@ -262,22 +232,6 @@ class ChatState(
     
     fun setPasswordPromptChannel(channel: String?) {
         _passwordPromptChannel.value = channel
-    }
-
-    fun setShowCommandSuggestions(show: Boolean) {
-        _showCommandSuggestions.value = show
-    }
-    
-    fun setCommandSuggestions(suggestions: List<CommandSuggestion>) {
-        _commandSuggestions.value = suggestions
-    }
-    
-    fun setShowMentionSuggestions(show: Boolean) {
-        _showMentionSuggestions.value = show
-    }
-    
-    fun setMentionSuggestions(suggestions: List<String>) {
-        _mentionSuggestions.value = suggestions
     }
 
     fun setFavoritePeers(favorites: Set<String>) {

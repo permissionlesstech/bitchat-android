@@ -3,8 +3,11 @@ package com.bitchat.watch.ui
 import com.bitchat.android.model.BitchatFilePacket
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.BitchatMessageType
+import com.bitchat.android.model.MessageAuthor
 import com.bitchat.android.model.DeliveryStatus
+import com.bitchat.android.features.voice.LiveVoiceManager
 import com.bitchat.android.services.AppStateStore
+import com.bitchat.watch.groups.WearGroupRuntime
 import com.bitchat.watch.mesh.WearMeshService
 import java.io.File
 import java.util.Date
@@ -12,14 +15,17 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 internal fun sendPublicMessage(mesh: WearMeshService, content: String) {
-    mesh.sendMessage(content)
+    // Every device derives the message's ID from its timestamp, so both must carry the same one.
+    val timestamp = Date()
+    mesh.sendMessage(content, timestampMs = timestamp.time)
     AppStateStore.addPublicMessage(
         BitchatMessage(
             sender = mesh.nickname,
             content = content,
-            timestamp = Date(),
+            timestamp = timestamp,
             senderPeerID = mesh.myPeerID,
-            deliveryStatus = DeliveryStatus.Sent
+            deliveryStatus = DeliveryStatus.Sent,
+            author = MessageAuthor.Me
         )
     )
 }
@@ -58,7 +64,8 @@ internal fun sendPrivateMessage(
             isPrivate = true,
             recipientNickname = recipientNickname,
             senderPeerID = mesh.myPeerID,
-            deliveryStatus = if (established) DeliveryStatus.Sent else DeliveryStatus.Sending
+            deliveryStatus = if (established) DeliveryStatus.Sent else DeliveryStatus.Sending,
+            author = MessageAuthor.Me
         )
     )
     if (established) return
@@ -79,34 +86,95 @@ internal fun sendPrivateMessage(
 
 /**
  * Send a recorded voice note. Global chat: broadcast file packet. DM thread: Noise-encrypted
- * private file transfer. Local echo renders immediately (content = local path, type = Audio).
+ * private file transfer. The local echo (content = local path, type = Audio) shows at once.
+ *
+ * A DM echo stays "Sending" until the transfer goes out. It then takes the ID the recipient
+ * knows the note by, so receipts and reactions find it, or turns "Failed" if it never does.
  */
 internal fun sendVoiceNote(mesh: WearMeshService, peerID: String?, path: String) {
     val file = File(path)
     if (!file.isFile) return
     val packet = BitchatFilePacket(
-        fileName = file.name,
+        fileName = LiveVoiceManager.outgoingVoiceNoteName(file.name),
         fileSize = file.length(),
         mimeType = "audio/mp4",
         content = file.readBytes()
     )
-    if (peerID == null) {
-        mesh.sendFileBroadcast(packet)
-    } else {
-        mesh.sendFilePrivateEncrypted(peerID, packet)
-    }
     val echo = BitchatMessage(
+        id = java.util.UUID.randomUUID().toString().uppercase(),
         sender = mesh.nickname,
         content = path,
         type = BitchatMessageType.Audio,
         timestamp = Date(),
         isPrivate = peerID != null,
         senderPeerID = mesh.myPeerID,
-        deliveryStatus = DeliveryStatus.Sent
+        deliveryStatus = if (peerID == null) DeliveryStatus.Sent else DeliveryStatus.Sending,
+        author = MessageAuthor.Me
     )
     if (peerID == null) {
+        mesh.sendFileBroadcast(packet)
         AppStateStore.addPublicMessage(echo)
-    } else {
-        AppStateStore.addPrivateMessage(peerID, echo)
+        return
     }
+    // Stored before the send starts: the outcome can arrive on another thread at once.
+    AppStateStore.addPrivateMessage(peerID, echo)
+    mesh.sendFilePrivateEncrypted(
+        recipientPeerID = peerID,
+        file = packet,
+        onSent = { messageID ->
+            AppStateStore.replacePrivateMessage(
+                peerID = peerID,
+                oldID = echo.id,
+                replacement = echo.copy(
+                    id = messageID ?: echo.id,
+                    deliveryStatus = DeliveryStatus.Sent
+                )
+            )
+        },
+        onFailed = {
+            AppStateStore.updatePrivateMessageStatus(
+                echo.id,
+                DeliveryStatus.Failed("transfer could not be sent")
+            )
+        }
+    )
+}
+
+/**
+ * Puts a voice message that the group heard live into its chat. Without internet the watch cannot
+ * send a voice note to a group, so one that nobody was there to hear is reported and dropped.
+ */
+internal fun sendGroupVoice(
+    mesh: WearMeshService,
+    runtime: WearGroupRuntime,
+    conversationID: String,
+    path: String,
+    isHeard: Boolean
+) {
+    val file = File(path)
+    if (!isHeard) {
+        file.delete()
+        runtime.reportVoiceNotHeard(conversationID)
+        return
+    }
+    if (!runtime.isMember(conversationID)) {
+        // Left or removed while it was recorded.
+        file.delete()
+        return
+    }
+    if (!file.isFile) return
+    AppStateStore.addPrivateMessage(
+        conversationID,
+        BitchatMessage(
+            id = java.util.UUID.randomUUID().toString().uppercase(),
+            sender = mesh.nickname,
+            content = path,
+            type = BitchatMessageType.Audio,
+            timestamp = Date(),
+            isPrivate = true,
+            senderPeerID = mesh.myPeerID,
+            deliveryStatus = DeliveryStatus.Sent,
+            author = MessageAuthor.Me
+        )
+    )
 }
