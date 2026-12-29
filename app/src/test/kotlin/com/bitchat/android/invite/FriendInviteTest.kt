@@ -9,6 +9,8 @@ import com.bitchat.android.model.AuthenticatedPeerState
 import com.bitchat.android.model.PeerCapabilities
 import com.bitchat.android.nostr.NostrIdentity
 import com.bitchat.android.nostr.NostrIdentityBridge
+import com.bitchat.android.nostr.NostrPeerInteropStore
+import com.bitchat.android.nostr.NostrPeerWireMode
 import org.bouncycastle.crypto.params.Ed25519PrivateKeyParameters
 import org.bouncycastle.crypto.signers.Ed25519Signer
 import org.junit.After
@@ -394,5 +396,81 @@ class FriendInviteTest {
             }
         }
         assertEquals(FavoriteControlMessage.encode(false, npub), control("new", false))
+    }
+
+    @Test
+    fun `someone merely seen nearby can be added with a co-signed invite, but not add themselves from afar`() {
+        val prefs = RuntimeEnvironment.getApplication()
+            .getSharedPreferences("invite-nearby-test", Context.MODE_PRIVATE)
+        prefs.edit().clear().commit()
+        val identityManager = SecureIdentityStateManager(prefs, testOnly = true)
+        FavoritesPersistenceService.initializeForTesting(identityManager)
+
+        val noiseKey = ByteArray(32) { (it + 0x10).toByte() }
+        val (edPriv, edPub) = makeEd25519KeyPair(0x60)
+        val coSigned = requireNotNull(
+            FriendInvite.makeSigned("alice", noiseKey, edPub, NostrIdentity.generate()) { signEd25519(edPriv, it) }
+        )
+        val mesh = mock<MeshService>()
+        fun seesPeerWith(signingKey: ByteArray?) {
+            val info = signingKey?.let {
+                PeerInfo(coSigned.shortPeerID, "alice", true, true, noiseKey, it, true, 0L)
+            }
+            whenever(mesh.getPeerInfo(coSigned.shortPeerID)).thenReturn(info)
+        }
+        fun canBind(
+            isAcceptedByUser: Boolean,
+            isCoSigned: Boolean = true,
+            isGroupMember: Boolean = false
+        ) = FriendInviteSupport.canBindNostrIdentityFromUnauthenticatedChannel(
+            noiseKey = noiseKey,
+            signingKey = edPub,
+            nostrNpub = coSigned.nostrNpub,
+            hasVerifiedEd25519Binding = isCoSigned,
+            favorites = FavoritesPersistenceService.shared,
+            identityManager = identityManager,
+            meshService = mesh,
+            isAcceptedByUser = isAcceptedByUser,
+            isKnownGroupMember = { isGroupMember }
+        )
+        // The app remembers everyone it has seen.
+        identityManager.cacheNoiseFingerprint(coSigned.noiseKeyHex, coSigned.noiseFingerprint)
+
+        seesPeerWith(edPub)
+        assertTrue(canBind(isAcceptedByUser = true))
+        assertTrue(canBind(isAcceptedByUser = false))
+        assertFalse(canBind(isAcceptedByUser = true, isCoSigned = false))
+
+        seesPeerWith(null)
+        assertTrue(canBind(isAcceptedByUser = true))
+        assertFalse(canBind(isAcceptedByUser = false))
+
+        seesPeerWith(makeEd25519KeyPair(0x70).second)
+        assertFalse(canBind(isAcceptedByUser = true))
+
+        // For a contact it takes the key that a Noise session has proven.
+        seesPeerWith(edPub)
+        assertFalse(canBind(isAcceptedByUser = true, isGroupMember = true))
+        identityManager.setVerifiedFingerprint(coSigned.noiseFingerprint, true)
+        assertFalse(canBind(isAcceptedByUser = true))
+    }
+
+    @Test
+    fun `an invite does not change the format of someone seen to use the old one`() {
+        val prefs = RuntimeEnvironment.getApplication()
+            .getSharedPreferences("invite-mode-test", Context.MODE_PRIVATE)
+        prefs.edit().clear().commit()
+        val identityManager = SecureIdentityStateManager(prefs, testOnly = true)
+        val store = NostrPeerInteropStore()
+        val invite = requireNotNull(
+            FriendInvite.makeSigned("alice", ByteArray(32) { 1 }, makeEd25519KeyPair(1).second, NostrIdentity.generate())
+        )
+        val pubkey = requireNotNull(invite.nostrPubkeyHex)
+
+        FriendInviteSupport.cacheVerifiedInviteIdentity(invite, identityManager, store)
+        assertEquals(NostrPeerWireMode.BITCHAT_NIP44_V2, store.mode(pubkey))
+        store.recordMode(NostrPeerWireMode.BITCHAT_LEGACY_V2, pubkey)
+        FriendInviteSupport.cacheVerifiedInviteIdentity(invite, identityManager, store)
+        assertEquals(NostrPeerWireMode.BITCHAT_LEGACY_V2, store.mode(pubkey))
     }
 }

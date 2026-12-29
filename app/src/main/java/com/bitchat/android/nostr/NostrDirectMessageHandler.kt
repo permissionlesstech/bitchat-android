@@ -696,10 +696,12 @@ class NostrDirectMessageHandler(
                 val isAboutSomeoneElse = noiseKey != null &&
                     verifiedInvite?.noisePublicKey?.contentEquals(noiseKey) == false
                 if (verifiedInvite != null && !isAboutSomeoneElse) {
-                    val myNoiseKey = MeshServiceHolder.unifiedMeshService?.getStaticNoisePublicKey()
                     val identityManager = FavoritesPersistenceService.shared.identityStateManager
+                    // Messages can come in before the mesh has started.
+                    val myNoiseKey = MeshServiceHolder.unifiedMeshService?.getStaticNoisePublicKey()
+                        ?: identityManager.loadStaticKey()?.second
                     val fingerprint = verifiedInvite.noiseFingerprint
-                    val isSelf = myNoiseKey != null && myNoiseKey.contentEquals(verifiedInvite.noisePublicKey)
+                    val isSelf = myNoiseKey == null || myNoiseKey.contentEquals(verifiedInvite.noisePublicKey)
                     val isBlocked = dataManager.isUserBlocked(fingerprint) ||
                         dataManager.isGeohashUserBlocked(normalizedSenderHex)
                     val canBind = !isSelf &&

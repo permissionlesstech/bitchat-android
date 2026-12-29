@@ -167,9 +167,11 @@ A link with a missing or wrong signature is no invite; only `e` may be missing.
 
 1. Whoever opens the link sees the group and the inviter, and nothing happens before they accept.
 2. Accepting makes the inviter a favorite, unless their keys contradict what is known, they are
-   blocked, or we are in the group already. Android then sends them the signed `[FAVORITED]` message of a friend
-   invite. Over Nostr it ends with `:name=` and the nickname in base64url, which iOS skips. **iOS
-   accepts without telling the inviter**, who has to know the person by other means.
+   blocked, or we are in the group already. A contact without a known npub also needs `e`, from the
+   key a Noise session has proven. Someone merely seen nearby needs only `e`. Android then sends them
+   the signed `[FAVORITED]` message of a friend invite. Over Nostr it ends with `:name=` and the
+   nickname in base64url, which iOS skips. **iOS accepts without telling the inviter**, who has to
+   know the person by other means.
 3. The inviter's app stores the Ed25519 key of a message that has both signatures. That key stays: a
    later invite or acceptance with another one is refused, unless a Noise session has proven it.
    *Add members* lists people who favorited us, but are not our favorites, under *Added you*. They

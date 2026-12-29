@@ -43,7 +43,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -87,6 +89,7 @@ import com.bitchat.android.onboarding.rememberPermissionRequester
 import com.bitchat.android.ui.theme.BitchatMotion
 import com.bitchat.android.ui.theme.LocalPaperPalette
 import com.bitchat.android.util.RtlBidiHelper
+import kotlinx.coroutines.launch
 
 /**
  * Two-tab page for sharing your personal invite link or QR code and adding a friend from a
@@ -105,7 +108,11 @@ fun AddFriendSheet(
     startsOnAddTab: Boolean = false
 ) {
     val nickname by viewModel.nickname.collectAsStateWithLifecycle()
-    val myInvite = remember(nickname) { viewModel.buildMyFriendInvite() }
+    var isMyInviteReady by remember { mutableStateOf(false) }
+    val myInvite by produceState<FriendInvite?>(null, nickname) {
+        value = viewModel.buildMyFriendInvite()
+        isMyInviteReady = true
+    }
     AddFriendSheetContent(
         nickname = nickname,
         myInvite = myInvite,
@@ -114,7 +121,8 @@ fun AddFriendSheet(
         onInviteAccepted = onInviteAccepted,
         modifier = modifier,
         initialInput = initialInput,
-        startsOnAddTab = startsOnAddTab
+        startsOnAddTab = startsOnAddTab,
+        isMyInviteLoading = !isMyInviteReady
     )
 }
 
@@ -122,13 +130,15 @@ fun AddFriendSheet(
 internal fun AddFriendSheetContent(
     nickname: String,
     myInvite: FriendInvite?,
-    onAcceptInvite: (String) -> FriendInviteAcceptResult,
+    onAcceptInvite: suspend (String) -> FriendInviteAcceptResult,
     onDismiss: () -> Unit,
     onInviteAccepted: (conversationID: String) -> Unit,
     modifier: Modifier = Modifier,
     initialInput: String = "",
-    startsOnAddTab: Boolean = false
+    startsOnAddTab: Boolean = false,
+    isMyInviteLoading: Boolean = false
 ) {
+    val scope = rememberCoroutineScope()
     val opensWithInviteLink = initialInput.isNotBlank()
     var selectedTab by rememberSaveable(initialInput, startsOnAddTab) {
         mutableIntStateOf(if (startsOnAddTab || opensWithInviteLink) 1 else 0)
@@ -136,8 +146,8 @@ internal fun AddFriendSheetContent(
     var inviteInput by rememberSaveable(initialInput) { mutableStateOf(initialInput) }
     var errorRes by rememberSaveable(initialInput) { mutableStateOf<Int?>(null) }
 
-    // The page is on its way out, and a second tap must not tell them twice.
-    var isAccepted by remember { mutableStateOf(false) }
+    // While it is being accepted and the page then leaves, a second tap must not tell them twice.
+    var isAccepting by remember { mutableStateOf(false) }
 
     // As soon as there is an invite, it takes the place of everything else.
     val invite = remember(inviteInput) { InviteLink.parse(inviteInput) }
@@ -148,15 +158,18 @@ internal fun AddFriendSheetContent(
     }
 
     fun submitCandidate(raw: String) {
-        if (isAccepted) return
-        when (val result = onAcceptInvite(raw)) {
-            is FriendInviteAcceptResult.Accepted -> {
-                errorRes = null
-                isAccepted = true
-                onInviteAccepted(result.conversationID)
-            }
-            is FriendInviteAcceptResult.Failed -> {
-                errorRes = result.error.toMessageRes()
+        if (isAccepting) return
+        isAccepting = true
+        scope.launch {
+            when (val result = onAcceptInvite(raw)) {
+                is FriendInviteAcceptResult.Accepted -> {
+                    errorRes = null
+                    onInviteAccepted(result.conversationID)
+                }
+                is FriendInviteAcceptResult.Failed -> {
+                    errorRes = result.error.toMessageRes()
+                    isAccepting = false
+                }
             }
         }
     }
@@ -217,7 +230,11 @@ internal fun AddFriendSheetContent(
                         modifier = Modifier.weight(1f)
                     ) { tab ->
                         when (tab) {
-                            0 -> MyInviteTabContent(invite = myInvite, fallbackNickname = nickname)
+                            0 -> MyInviteTabContent(
+                                invite = myInvite,
+                                isLoading = isMyInviteLoading,
+                                fallbackNickname = nickname
+                            )
                             1 -> AddFriendTabContent(
                                 inviteInput = inviteInput,
                                 onInviteInputChange = ::enter,
@@ -240,15 +257,17 @@ internal fun AddFriendSheetContent(
 @Composable
 private fun MyInviteTabContent(
     invite: FriendInvite?,
+    isLoading: Boolean,
     fallbackNickname: String
 ) {
     val shareFormat = stringResource(R.string.friend_invite_share_payload)
     val navPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     InviteShareContent(
-        state = remember(invite, shareFormat) {
+        state = remember(invite, isLoading, shareFormat) {
             val qrUrl = invite?.qrCodeUrl
             val link = invite?.universalUrl(useFragment = true) ?: invite?.deepLinkUrl
-            if (qrUrl == null || link == null) SharedInviteState.Unavailable
+            if (isLoading) SharedInviteState.Loading
+            else if (qrUrl == null || link == null) SharedInviteState.Unavailable
             else SharedInviteState.Ready(SharedInvite(qrUrl, link, invite.sharePayloadText(shareFormat)))
         },
         explanation = stringResource(R.string.friend_invite_subtitle),

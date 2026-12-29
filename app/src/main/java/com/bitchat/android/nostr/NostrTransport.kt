@@ -354,14 +354,15 @@ class NostrTransport internal constructor(
                     return@launch
                 }
 
-                val content = customFavoritePayload ?: if (isFavorite) {
+                // Android up to 2.2.0 drops messages as long as the signed one, and uses only LEGACY_V2.
+                val content = customFavoritePayload ?: if (isFavorite && mode == NostrPeerWireMode.BITCHAT_NIP44_V2) {
                     com.bitchat.android.invite.FriendInviteSupport.buildMyFavoriteAcceptancePayload(
                         context = context,
                         meshService = com.bitchat.android.service.MeshServiceHolder.unifiedMeshService,
                         includeEd25519Binding = true
                     ) ?: FavoriteControlMessage.encode(true, senderIdentity.npub)
                 } else {
-                    FavoriteControlMessage.encode(false, senderIdentity.npub)
+                    FavoriteControlMessage.encode(isFavorite, senderIdentity.npub)
                 }
                 val effectiveSenderPeerID = senderPeerID.ifBlank {
                     com.bitchat.android.service.MeshServiceHolder.unifiedMeshService?.myPeerID.orEmpty()

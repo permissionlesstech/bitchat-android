@@ -62,6 +62,7 @@ import com.bitchat.android.ui.walkie.WalkieRecordedClip
 import dagger.Lazy
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -805,11 +806,13 @@ class ChatViewModel @Inject constructor(
     fun isFavorite(peerID: String): Boolean = chatMeshDelegate.isFavorite(peerID)
     internal fun canFavorite(peerID: String): Boolean = privateChatManager.canFavorite(peerID)
     internal fun canBlock(peerID: String): Boolean = privateChatManager.canBlock(peerID)
-    fun buildMyFriendInvite(): FriendInvite? = contactFavorites.buildMyFriendInvite()
+    suspend fun buildMyFriendInvite(): FriendInvite? = contactFavorites.buildMyFriendInvite()
     suspend fun buildGroupInvite(group: BitchatGroup): GroupInvite? = contactFavorites.buildGroupInvite(group)
-    fun acceptInvite(rawText: String): FriendInviteAcceptResult {
+    /** Goes through with it also if the page that asked is closed meanwhile. */
+    suspend fun acceptInvite(rawText: String): FriendInviteAcceptResult = withContext(NonCancellable) {
         val result = contactFavorites.acceptInvite(rawText)
-        val invite = (result as? FriendInviteAcceptResult.Accepted)?.invite as? GroupInvite ?: return result
+        val invite = (result as? FriendInviteAcceptResult.Accepted)?.invite as? GroupInvite
+            ?: return@withContext result
         // The chat with the inviter opens next. Without this it would look as if we had joined.
         messageManager.addPrivateMessageNoUnread(
             result.conversationID,
@@ -820,7 +823,7 @@ class ChatViewModel @Inject constructor(
                 senderPeerID = result.conversationID
             )
         )
-        return result
+        result
     }
 
     // MARK: - Notifications & Sheet Visibility

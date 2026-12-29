@@ -752,6 +752,9 @@ class NostrDirectMessageHandlerTest {
         prefs.edit().clear().commit()
         val identityManager = com.bitchat.android.identity.SecureIdentityStateManager(prefs, testOnly = true)
         com.bitchat.android.favorites.FavoritesPersistenceService.initializeForTesting(identityManager)
+        // The mesh has not started, so our own key comes from the store.
+        val myNoiseKey = ByteArray(32) { (it + 0x71).toByte() }
+        identityManager.saveStaticKey(ByteArray(32) { 5 }, myNoiseKey)
         try {
             val state = ChatState(scope).apply { setNickname("inviter") }
             val dataManager = DataManager(application)
@@ -905,6 +908,38 @@ class NostrDirectMessageHandlerTest {
             }
             org.junit.Assert.assertTrue(
                 state.getPrivateChatsValue()[invite.contactConversationID].orEmpty().isNotEmpty()
+            )
+
+            fun receive(content: String, messageID: String, sender: NostrIdentity) = handler.onGiftWrap(
+                privateMessageGiftWrap(
+                    content = requireNotNull(
+                        NostrEmbeddedBitChat.encodePMForNostr(content, messageID, "0011223344556677", invite.shortPeerID)
+                    ),
+                    sender = sender,
+                    recipient = inviterNostr,
+                    rumorCreatedAt = now,
+                    giftWrapCreatedAt = now
+                ),
+                geohash = "",
+                identity = inviterNostr
+            )
+
+            // 4. Blocked since then, they change nothing with a plain message either.
+            dataManager.addBlockedUser(invite.noiseFingerprint)
+            receive("[UNFAVORITED]:${invite.nostrNpub}", "blocked-unfav", inviteeNostr)
+            org.junit.Assert.assertTrue(
+                com.bitchat.android.favorites.FavoritesPersistenceService.shared
+                    .getFavoriteStatus(inviteeNoise)!!.theyFavoritedUs
+            )
+
+            // 5. Nobody becomes a contact under our own Noise key.
+            val impostor = NostrIdentity.generate()
+            val ownKeyClaim = requireNotNull(
+                com.bitchat.android.invite.FriendInvite.makeSigned("me", myNoiseKey, edPub, impostor)
+            )
+            receive(ownKeyClaim.favoriteAcceptancePayload(includeEd25519Binding = false), "own-key", impostor)
+            org.junit.Assert.assertNull(
+                com.bitchat.android.favorites.FavoritesPersistenceService.shared.getFavoriteStatus(myNoiseKey)
             )
         } finally {
             com.bitchat.android.favorites.FavoritesPersistenceService.resetForTesting()

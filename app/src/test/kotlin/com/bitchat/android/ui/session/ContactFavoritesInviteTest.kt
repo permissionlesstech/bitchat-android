@@ -24,6 +24,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.runBlocking
 import org.bouncycastle.crypto.params.Ed25519PrivateKeyParameters
 import org.bouncycastle.crypto.signers.Ed25519Signer
 import org.junit.After
@@ -117,7 +118,7 @@ class ContactFavoritesInviteTest {
     }
 
     @Test
-    fun `acceptInvite syncs both favorite stores, caches NIP-44 v2 mode, and sends co-signed acceptance`() {
+    fun `acceptInvite syncs both favorite stores, caches NIP-44 v2 mode, and sends co-signed acceptance`() = runBlocking<Unit> {
         val myNoise = ByteArray(32) { (it + 0x11).toByte() }
         val (myEdPriv, myEdPub) = makeEd25519KeyPair(0x21)
         val myNostr = NostrIdentity.generate()
@@ -209,7 +210,7 @@ class ContactFavoritesInviteTest {
     }
 
     @Test
-    fun `acceptInvite rejects self, missing identity, blocked mesh or Nostr peer, and invalid links`() {
+    fun `acceptInvite rejects self, missing identity, blocked mesh or Nostr peer, and invalid links`() = runBlocking<Unit> {
         val myNoise = ByteArray(32) { (it + 0x51).toByte() }
         val (myEdPriv, myEdPub) = makeEd25519KeyPair(0x61)
         val myNostr = NostrIdentity.generate()
@@ -271,7 +272,7 @@ class ContactFavoritesInviteTest {
     }
 
     @Test
-    fun `accepting a group invite favorites the inviter, who has yet to decide, and tells them who we are`() {
+    fun `accepting a group invite favorites the inviter, who has yet to decide, and tells them who we are`() = runBlocking<Unit> {
         val (myEdPriv, myEdPub) = makeEd25519KeyPair(0x61)
         val myNostr = NostrIdentity.generate()
         val invite = requireNotNull(GroupInvite.parse(groupLink))
@@ -303,11 +304,11 @@ class ContactFavoritesInviteTest {
     }
 
     @Test
-    fun `an invite to a group we are in, or from someone known with another key, changes nothing`() {
+    fun `an invite to a group we are in, or from someone known with another key, changes nothing`() = runBlocking<Unit> {
         val (myEdPriv, myEdPub) = makeEd25519KeyPair(0x61)
         val invite = requireNotNull(GroupInvite.parse(groupLink))
         val subject = createSubject(ByteArray(32) { (it + 0x51).toByte() }, myEdPriv, myEdPub)
-        fun accept(isInGroup: Boolean) = subject.acceptInvite(
+        suspend fun accept(isInGroup: Boolean) = subject.acceptInvite(
             rawText = groupLink,
             peerInteropStore = peerInteropStore,
             nostrIdentityProvider = { NostrIdentity.generate() },

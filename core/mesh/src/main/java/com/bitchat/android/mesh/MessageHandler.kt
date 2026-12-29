@@ -862,9 +862,8 @@ class MessageHandler(private val myPeerID: String, private val appContext: andro
             if (noiseKey != null) {
                 val favorites = com.bitchat.android.favorites.FavoritesPersistenceService.shared
                 val validNpub = control.npub?.takeIf { candidateNpub ->
-                    if (FavoriteControlMessage.hasSignedIdentityBundle(content) &&
-                        !FavoriteControlMessage.verifyAcceptanceBundle(content, noiseKey)
-                    ) {
+                    val isSigned = FavoriteControlMessage.hasSignedIdentityBundle(content)
+                    if (isSigned && !FavoriteControlMessage.verifyAcceptanceBundle(content, noiseKey)) {
                         return@takeIf false
                     }
                     val candidateHex = com.bitchat.android.services.ContactIdentityResolver.nostrPubkeyHex(candidateNpub)
@@ -873,6 +872,9 @@ class MessageHandler(private val myPeerID: String, private val appContext: andro
                     if (existingOwner != null && !existingOwner.contentEquals(noiseKey)) {
                         return@takeIf false
                     }
+                    // The session and the signature together prove the pair. What is stored may come
+                    // from somebody who claimed this Noise key over Nostr before we met its owner.
+                    if (isSigned) return@takeIf true
                     val storedForPeer = favorites.findNostrPubkey(noiseKey)
                         ?.let { com.bitchat.android.services.ContactIdentityResolver.nostrPubkeyHex(it) }
                     storedForPeer == null || storedForPeer == candidateHex

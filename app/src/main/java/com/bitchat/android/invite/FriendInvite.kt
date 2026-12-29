@@ -479,9 +479,13 @@ object FriendInviteSupport {
      * - Rejects any `npub` already bound to a different `noiseKey`, or any `noiseKey` already
      *   bound to a different `npub`.
      * - Rejects any `signingKey` that conflicts with an already-authenticated signing key.
-     * - If `noiseKey` is already locally known without a bound `npub` (e.g., a BLE-only contact,
+     * - If we already have to do with `noiseKey` without a bound `npub` (e.g., a BLE-only contact,
      *   BLE favorite, or BLE DM peer), requires a verified Ed25519 co-signature matching the
      *   locally Noise-authenticated signing key for `noiseKey`.
+     *
+     * Unlike iOS, someone whose announcement we merely saw is no contact yet, or two people next to
+     * each other could not scan each other's code. They need the Ed25519 co-signature, and unless
+     * [isAcceptedByUser], they must be on the mesh right now with that very key.
      */
     fun canBindNostrIdentityFromUnauthenticatedChannel(
         noiseKey: ByteArray,
@@ -491,6 +495,7 @@ object FriendInviteSupport {
         favorites: FavoritesPersistenceService,
         identityManager: SecureIdentityStateManager,
         meshService: MeshService? = null,
+        isAcceptedByUser: Boolean = false,
         hasExistingPrivateConversation: (fingerprint: String, shortPeerID: String) -> Boolean = { fp, shortId ->
             val chats = AppStateStore.privateMessages.value
             chats.containsKey("contact_$fp") || chats.containsKey(shortId)
@@ -539,19 +544,20 @@ object FriendInviteSupport {
         }
 
         val noiseKeyHex = ContactIdentityResolver.noiseKeyHex(noiseKey)
-        val isNoiseKeyLocallyKnown = favorites.getFavoriteStatus(noiseKey) != null ||
+        val isContact = favorites.getFavoriteStatus(noiseKey) != null ||
             authSigningKey != null ||
-            identityManager.getCachedNoiseFingerprint(noiseKeyHex) != null ||
-            liveMeshSigningKey != null ||
+            identityManager.isVerifiedFingerprint(fingerprint) ||
             isKnownGroupMember(fingerprint) ||
             hasExistingPrivateConversation(fingerprint, shortPeerID)
+        val wasSeen = liveMeshSigningKey != null ||
+            identityManager.getCachedNoiseFingerprint(noiseKeyHex) != null
 
-        if (isNoiseKeyLocallyKnown) {
-            return hasVerifiedEd25519Binding &&
-                authSigningKey != null &&
-                authSigningKey.contentEquals(signingKey)
+        // A key that contradicts the one we know has been refused above.
+        return when {
+            isContact -> hasVerifiedEd25519Binding && authSigningKey != null
+            wasSeen -> hasVerifiedEd25519Binding && (isAcceptedByUser || liveMeshSigningKey != null)
+            else -> true
         }
-        return true
     }
 
     fun cacheVerifiedInviteIdentity(
@@ -574,7 +580,10 @@ object FriendInviteSupport {
         )
         invite.nostrPubkeyHex?.let { pubkeyHex ->
             peerInteropStore.recordAccountDmAlias("nostr_${pubkeyHex.take(16)}", pubkeyHex)
-            peerInteropStore.recordMode(NostrPeerWireMode.BITCHAT_NIP44_V2, pubkeyHex)
+            // Everyone reads the legacy format, so somebody seen to use it keeps it until they change.
+            if (peerInteropStore.mode(pubkeyHex) != NostrPeerWireMode.BITCHAT_LEGACY_V2) {
+                peerInteropStore.recordMode(NostrPeerWireMode.BITCHAT_NIP44_V2, pubkeyHex)
+            }
         }
     }
 
