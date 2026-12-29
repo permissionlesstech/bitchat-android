@@ -13,6 +13,9 @@ import android.os.CancellationSignal
 import android.os.Looper
 import android.util.Log
 import androidx.core.app.ActivityCompat
+import androidx.core.location.LocationListenerCompat
+import androidx.core.location.LocationManagerCompat
+import androidx.core.location.LocationRequestCompat
 import java.util.concurrent.atomic.AtomicInteger
 
 /**
@@ -277,10 +280,17 @@ class SystemLocationProvider(
         }
     }
 
+    /** Those that work without GPS and are on, or all of them if there are none. */
+    private fun powerSavingProviders(): List<String> = providers
+        .filter { it != LocationManager.GPS_PROVIDER }
+        .filter { runCatching { locationManager.isProviderEnabled(it) }.getOrDefault(false) }
+        .ifEmpty { providers }
+
     @SuppressLint("MissingPermission")
     override fun requestLocationUpdates(
         intervalMs: Long,
         minDistanceMeters: Float,
+        savePower: Boolean,
         callback: (Location) -> Unit
     ) {
         if (!hasLocationPermission()) return
@@ -300,17 +310,12 @@ class SystemLocationProvider(
             }
 
             var registeredCount = 0
-            for (provider in providers) {
+            for (provider in if (savePower) powerSavingProviders() else providers) {
                 val present = provider in allProviders ||
                     runCatching { locationManager.isProviderEnabled(provider) }.getOrDefault(false)
                 if (present) {
-                    val listener = object : LocationListener {
-                        override fun onLocationChanged(location: Location) {
-                            if (isAllowed()) callback(location)
-                        }
-                        override fun onStatusChanged(provider: String?, status: Int, extras: Bundle?) {}
-                        override fun onProviderEnabled(provider: String) {}
-                        override fun onProviderDisabled(provider: String) {}
+                    val listener = LocationListenerCompat { location ->
+                        if (isAllowed()) callback(location)
                     }
                     val attached = synchronized(activeListeners) {
                         if (request.closed || activeListeners[callback] !== request) {
@@ -322,13 +327,26 @@ class SystemLocationProvider(
                     }
                     if (!attached) break
                     try {
-                        locationManager.requestLocationUpdates(
-                            provider,
-                            intervalMs,
-                            minDistanceMeters,
-                            listener,
-                            Looper.getMainLooper()
-                        )
+                        if (savePower) {
+                            LocationManagerCompat.requestLocationUpdates(
+                                locationManager,
+                                provider,
+                                LocationRequestCompat.Builder(intervalMs)
+                                    .setMinUpdateDistanceMeters(minDistanceMeters)
+                                    .setQuality(LocationRequestCompat.QUALITY_BALANCED_POWER_ACCURACY)
+                                    .build(),
+                                listener,
+                                Looper.getMainLooper()
+                            )
+                        } else {
+                            locationManager.requestLocationUpdates(
+                                provider,
+                                intervalMs,
+                                minDistanceMeters,
+                                listener,
+                                Looper.getMainLooper()
+                            )
+                        }
                         registeredCount++
                         if (synchronized(activeListeners) { request.closed }) {
                             runCatching { locationManager.removeUpdates(listener) }

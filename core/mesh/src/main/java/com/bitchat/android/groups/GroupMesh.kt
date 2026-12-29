@@ -22,5 +22,7 @@ interface GroupMesh {
     fun sendGroupKeyUpdate(payload: ByteArray, recipientPeerID: String)
     fun sendMiniAppFrame(frame: ByteArray, recipientPeerID: String)
     fun broadcastGroupMessage(payload: ByteArray, recordForGossip: Boolean = true)
+    /** Sends a crew beacon to whoever is near. [senderID] is random, so that it does not name us. */
+    fun broadcastCrewBeacon(payload: ByteArray, senderID: ByteArray)
     fun sendVoiceFrame(recipientPeerID: String?, payload: ByteArray)
 }

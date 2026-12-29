@@ -227,26 +227,37 @@ still shown.
   store, so live pins neither outlive their short TTL nor evict group chat messages.
 - **Live sharing.** Android shares a live location rather than single pins. The user
   turns sharing on per group for 1 hour (the default), 3 hours, 8 hours or until
-  they stop. While a share lasts, the device asks for a location update every 10
-  seconds and sends a pin every 10 seconds, with a fix at most 30 seconds old. The
+  they stop. While a share lasts, the device asks for a location update every 30
+  seconds and sends a pin with it, over the relays at most every 60 seconds. After 3 minutes
+  within 30 meters (up to 100 for vague fixes) it does both every 60 seconds, and asks for
+  positions from Wi-Fi and cell towers instead of GPS. Those are only used to tell whether the
+  device is still there, and the pin keeps the last precise position. A short walk of up to
+  about 100 meters can go unnoticed. The GPS is back at once when one shows that the device has
+  moved on, when none of use (at most 100 meters vague) comes for 90 seconds, and while a radar
+  that shows our position is open. This saves battery. The watch and phones without Play
+  services do the same with the system's own providers. A pin carries a fix, or one confirmed
+  like this, at most 90 seconds old. The
   first pin goes out as soon as there is a fix, waiting up to 30 seconds. Each pin
-  lives 2 minutes, never longer than the share, but at least the 60 seconds receivers
-  accept, so it disappears soon after sharing ends. Sharing runs in the group runtime
+  lives 3 minutes, never longer than the share, but at least the 60 seconds receivers
+  accept, so it disappears soon after sharing ends. If a share breaks off instead, the last
+  place stays for a day, see [Finding crew members](CREW_FIND_MY.md). Sharing runs in the group runtime
   rather than the screen, so it goes on with the radar closed. With the app closed it
   relies on the foreground service, which holds the location service type only while a
-  share runs (Android 11 and older also need it to scan). The service runs for a share
+  share runs or finding is on (Android 11 and older also need it to scan). The service runs for a share
   even when background BLE mesh is disabled or Bluetooth permission is denied, sending
   over the relays. Android asks for no background location permission. A
   share ends at its time, when the user stops, on leaving or removal from the group,
   on a panic wipe and when the app process ends.
 - **Consent.** Sending needs the location permission, device location and the per-group
   *Share live location* switch; Crew Mode neither uses nor changes the app's location
-  channels setting. The location is readable on the device in two cases: while at least
-  one group shares, and, to center the radar on us, while a crew radar is shown and someone
-  else in its group shares their location. The second case needs no switch on the phone. The
+  channels setting. The location is readable on the device in three cases: while at least
+  one group shares; to center the radar on us, while a crew radar is shown and someone else
+  in its group shares their location or was last seen somewhere; and for a single reading
+  now and then while *Let my crew find me* or *Help others be found* is on. Sharing and
+  finding are off by default. Centering the radar needs no switch on the phone. The
   watch has *Show me* for it instead, off by default and for every group. A position read for
-  the radar is never sent: only a share sends pins. As soon as
-  neither case holds (the last share ends, the radar closes, nobody else shares any more, or
+  the radar is never sent. As soon as
+  none of them holds (the last share ends, the radar closes, nobody else is on it any more, or
   the permission or device location goes away) and on a panic wipe, updates and a
   pending request are cancelled, a fix that arrives later is refused and the last fix is
   forgotten.
@@ -271,7 +282,8 @@ still shown.
 - **Radar.** The sheet shows anyone who sent *SOS* or *Need help* first, then our own
   sharing: a card with the switch and the duration while off, and one row with the
   time left and the switch while on. The radar follows, centered on our own last pin, or,
-  while we do not share, on our position read on the device as soon as someone else shares.
+  while we do not share, on our position read on the device as soon as someone else
+  shares or was last seen somewhere.
   Both need precise location: Android refreshes an approximate one every few minutes at
   best, so the sheet asks for precise access first. Without a position of ours it still shows the crew around one
   another, centered on whoever asked for help (an *SOS* before *Need help*, then the
@@ -284,12 +296,18 @@ still shown.
   the ping it sets off on each member it passes, are decoration: they do not mean that
   anything was sent or received, and rest while the system's animations are off. Below the
   radar, one list holds our own status, the buttons that change it and the crew.
+- **Finding members.** A member who lets the crew find them sends small encrypted beacons
+  over the mesh, also without a connection or a location. Whoever hears one can add where
+  they are: members at once, and the phones of others through Nostr if their owners agreed
+  to help. The radar then shows where the member was last seen, as a hollow mark with its
+  age. See [Finding crew members](CREW_FIND_MY.md).
 - **Radar store.** Receivers keep the latest pin and check-in of each member in memory only,
   by group and fingerprint. A newer one replaces an older one, and a pin and a
   check-in merge. A pin expires after its lifetime, a check-in after 30 minutes. They
   are cleared when a member leaves the roster, when we leave or are removed, and on a
   panic wipe. Whether and until when this device shares is in memory only as well, so
-  sharing is off after a restart.
+  sharing is off after a restart. Where members were last seen is kept in an encrypted file
+  for at most 24 hours.
 - Distance and direction on the radar are computed offline (haversine, initial bearing). No map is loaded.
 
 ## Delivery
@@ -428,7 +446,8 @@ any other person.
   location comes from the watch's system (fused, GPS or network) and needs no Play services. It is
   asked for only when someone turns on their own position or shares it. While it is shared, the mesh
   service runs with the `location` type, and its notification says so and has a button to stop. Quitting
-  the app ends sharing too.
+  the app ends sharing too. The watch sends beacons to be found like a phone does and learns from
+  those it hears, but leaves helping others and looking up reports to phones.
 - **Notifications.** A check-in opens the radar. Need help and SOS break through the open chat too.
 
 ## Not supported on Android
@@ -463,11 +482,17 @@ acceptance was signed with their Ed25519 key: every version that does so support
 - `CrewPinLocatorTest`: the first fix, its age limit and timeout, regular updates, and
   revocation when sharing stops.
 - `CrewLocationConsentTest`: when the radar may read our position, and that it is
-  forgotten when the radar closes, nobody else shares any more or access is
+  forgotten when the radar closes, nobody else is on it any more or access is
   cut, and after a panic wipe.
 - `CrewRadarCenterTest`: what the radar is centered on with and without our position.
-- `CrewPinSharerTest`: a pin every 10 seconds, relays every 30, share durations and
+- `CrewPinSharerTest`: a pin every 30 seconds, relays and staying put every 60, when the GPS rests
+  and when it is back, share durations and
   their end, pin lifetimes, and what the user is told without a fix or permission.
+- `CrewFindProtocolTest`: keys, beacons and reports against vectors of a separate
+  implementation, and that nothing in them can be changed.
+- `CrewFinderTest`, `CrewLastSeenTest` and `MeshCrewBeaconsTest`: beacons without a location,
+  who may learn from them, forgetting, expiry, and what is relayed.
+- `CrewFindHelperTest`: that nothing is reported without consent, limits, and waiting for the internet.
 - `CrewHeadingTest`: compass smoothing across north and turning the radar.
 - `CrewRadarLayoutTest`: member names and ring distances keep clear of markers, the
   center, compass letters and each other.
