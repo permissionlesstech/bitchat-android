@@ -118,11 +118,21 @@ class MiniAppProtocolTest {
             <meta content='2' name='bitchat-players'></head></html>
         """.trimIndent()
         val manifest = MiniAppPackage.ofHtml(page.toByteArray())!!.manifest
-        assertEquals(MiniAppManifest("Sea & Sun", "", "Two players.", 2), manifest)
+        assertEquals(MiniAppManifest("Sea & Sun", "", "Two players.", 2, minPlayers = 2), manifest)
         assertNull("no HTML", MiniAppPackage.ofHtml("hello".toByteArray()))
         assertNull("no name", MiniAppPackage.ofHtml("<html></html>".toByteArray()))
         assertNotNull(MiniAppPackage.ofHtml("<html></html>".toByteArray(), "page.html"))
         assertNull("too large", MiniAppPackage.ofHtml(html + ByteArray(MiniAppInvite.MAX_SIZE_BYTES) { 32 }))
+    }
+
+    @Test
+    fun `an app says how many it takes`() {
+        fun players(content: String) = MiniAppPackage.ofHtml("<!doctype html><title>A</title><meta name=\"bitchat-players\" content=\"$content\">".toByteArray())!!
+            .manifest.let { it.minPlayers to it.maxPlayers }
+        assertEquals(2 to 2, players("2"))
+        assertEquals(3 to 8, players("3-8"))
+        assertEquals("any number", 1 to 0, players("many"))
+        assertEquals("no more than a byte holds", 2 to 255, players("2 - 900"))
     }
 
     @Test

@@ -16,7 +16,9 @@ data class MiniAppManifest(
     val icon: String,
     val description: String,
     /** How many can take part, or 0 for any number. */
-    val maxPlayers: Int
+    val maxPlayers: Int,
+    /** How many it takes. */
+    val minPlayers: Int = 1
 )
 
 /** The content of a mini app. For now always one HTML file ([MiniAppInvite.FORMAT_HTML]). */
@@ -60,6 +62,8 @@ class MiniAppPackage private constructor(
             val name = shown(TITLE.find(head)?.groupValues?.get(1), MiniAppInvite.MAX_NAME_BYTES)
                 .ifEmpty { shown(fallbackName, MiniAppInvite.MAX_NAME_BYTES) }
                 .ifEmpty { return null }
+            // "2", or "2-6".
+            val players = metas["bitchat-players"].orEmpty().split('-').map { it.trim().toIntOrNull()?.coerceIn(0, 0xff) ?: 0 }
             return MiniAppPackage(
                 MiniAppInvite.FORMAT_HTML,
                 content,
@@ -67,7 +71,8 @@ class MiniAppPackage private constructor(
                     name = name,
                     icon = shown(metas["bitchat-icon"], MiniAppInvite.MAX_ICON_BYTES),
                     description = shown(metas["description"], MAX_DESCRIPTION_BYTES),
-                    maxPlayers = metas["bitchat-players"]?.trim()?.toIntOrNull()?.coerceIn(0, 0xff) ?: 0
+                    maxPlayers = players.last(),
+                    minPlayers = players.first().coerceAtLeast(1)
                 )
             )
         }
