@@ -51,6 +51,34 @@ class ConversationListPreferencesTest {
     }
 
     @Test
+    fun `text that could not be sent returns above the draft and is kept whole`() {
+        val long = "x".repeat(20_000)
+        val preferences = preferences()
+        preferences.setDraft("contact_alice", "typed since")
+
+        preferences.returnToDraft("CONTACT_ALICE", "refused")
+        preferences.returnToDraft("contact_bob", long)
+        preferences.returnToDraft("contact_carol", " ")
+
+        val restored = preferences()
+        assertEquals("refused\ntyped since", restored.draftFor("contact_alice"))
+        assertEquals(long, restored.draftFor("contact_bob"))
+        assertNull(restored.draftFor("contact_carol"))
+    }
+
+    @Test
+    fun `text added to a draft goes below it, once`() {
+        val preferences = preferences()
+        preferences.addToDraft("contact_alice", "on my way")
+        assertEquals("on my way", preferences.draftFor("contact_alice"))
+
+        preferences.setDraft("contact_alice", "half a thought ")
+        preferences.addToDraft("contact_alice", "on my way")
+        preferences.addToDraft("contact_alice", "on my way")
+        assertEquals("half a thought\non my way", preferences().draftFor("contact_alice"))
+    }
+
+    @Test
     fun `draft persistence is globally bounded and panic clear is durable`() {
         val preferences = preferences()
         repeat(60) { index ->

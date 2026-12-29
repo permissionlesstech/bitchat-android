@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Soft Paper page colour, shown before Compose draws its first frame. -->
+    <color name="paper">#FFF4F2EE</color>
+    <!-- Backing for the launcher mark on the system splash: its white glyph needs the icon's own
+         black tile, or it disappears against paper. -->
+    <color name="splash_icon_background">#FF000000</color>
+</resources>

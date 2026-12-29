@@ -23,6 +23,7 @@ import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import java.util.Date
 import java.util.concurrent.atomic.AtomicInteger
+import com.bitchat.android.service.notifications.NotificationManager
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class MeshDelegateHandlerStateContractTest {
@@ -62,6 +63,7 @@ class MeshDelegateHandlerStateContractTest {
             getMeshService = { mesh },
             markMessageReadLocally = locallyReadMessageIDs::add,
             reconciliationDispatcher = UnconfinedTestDispatcher(scope.testScheduler),
+            strings = EnglishStrings
         )
     }
 
@@ -174,8 +176,60 @@ class MeshDelegateHandlerStateContractTest {
         verify(notifications, times(1)).showMeshMentionNotification(
             senderNickname = eq("alice"),
             messageContent = eq("hello @résumé"),
-            senderPeerID = eq("peer-a")
+            senderPeerID = eq("peer-a"),
+            isReply = eq(false)
         )
+    }
+
+    @Test
+    fun `quoted reply to our public mesh message notifies without explicit at-mention`() {
+        val incoming = message(
+            id = "reply-1",
+            sender = "alice",
+            content = "> @résumé: are we still on?\nyes, five minutes",
+            senderPeerID = "peer-a"
+        )
+
+        handler.didReceiveMessage(incoming)
+
+        verify(notifications, times(1)).showMeshMentionNotification(
+            senderNickname = eq("alice"),
+            messageContent = eq("> @résumé: are we still on?\nyes, five minutes"),
+            senderPeerID = eq("peer-a"),
+            isReply = eq(true)
+        )
+    }
+
+    @Test
+    fun `a private message from someone who goes by system notifies like any other`() {
+        val peerID = "1122334455667788"
+        val incoming = BitchatMessage(
+            sender = "system",
+            content = "hello",
+            timestamp = Date(1),
+            isPrivate = true,
+            recipientNickname = "Résumé",
+            senderPeerID = peerID
+        )
+
+        handler.didReceiveMessage(incoming)
+
+        verify(privateChats).handleIncomingPrivateMessage(incoming)
+        verify(notifications).showPrivateMessageNotification(
+            senderPeerID = eq(peerID),
+            senderNickname = eq("system"),
+            messageContent = eq("hello")
+        )
+    }
+
+    @Test
+    fun `a notice of the app in a private chat stays quiet`() {
+        val notice = BitchatMessage.appNotice("notice", isPrivate = true, senderPeerID = "1122334455667788")
+
+        handler.didReceiveMessage(notice)
+
+        verify(privateChats).handleIncomingPrivateMessage(notice, suppressUnread = true)
+        verify(notifications, never()).showPrivateMessageNotification(any(), any(), any())
     }
 
     @Test

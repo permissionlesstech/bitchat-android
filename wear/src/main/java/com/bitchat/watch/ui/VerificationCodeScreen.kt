@@ -7,30 +7,27 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Verified
-import androidx.compose.material.icons.outlined.Warning
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.wear.compose.foundation.lazy.ScalingLazyColumn
 import androidx.wear.compose.foundation.lazy.rememberScalingLazyListState
-import androidx.wear.compose.material3.Button
 import androidx.wear.compose.material3.Icon
 import androidx.wear.compose.material3.ListHeader
 import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.ScreenScaffold
 import androidx.wear.compose.material3.Text
+import com.bitchat.android.core.ui.component.paper.PaperIcons
+import com.bitchat.android.ui.theme.LocalPaperPalette
 import com.bitchat.watch.mesh.WearMeshService
 import com.bitchat.watch.ui.theme.ChatVisualTokens
-import com.bitchat.watch.ui.theme.LocalBitchatPalette
 
 @Composable
 fun VerificationCodeScreen(peerID: String) {
@@ -40,97 +37,95 @@ fun VerificationCodeScreen(peerID: String) {
         WearPeerIdentityState.snapshot(peerID, mesh)
     }
     val myFingerprint = WearPeerIdentityState.myFingerprint(mesh)
-    val listState = rememberScalingLazyListState(initialCenterItemIndex = 0)
-    val palette = LocalBitchatPalette.current
+    val listState = rememberScalingLazyListState()
+    val palette = LocalPaperPalette.current
 
-    ScreenScaffold(scrollState = listState) { scaffoldPadding ->
+    // The decision is the screen's edge button: it grows out of the bottom edge once both
+    // codes have been scrolled past, the Wear pattern for a list's primary action.
+    ScreenScaffold(
+        scrollState = listState,
+        edgeButton = {
+            FormEdgeButton(
+                label = if (identity.isVerified) "Unverify" else "Verify",
+                enabled = identity.fingerprint != null,
+                onClick = {
+                    WearPeerIdentityState.setVerified(
+                        peerID = peerID,
+                        verified = !identity.isVerified,
+                        mesh = mesh
+                    )
+                }
+            )
+        }
+    ) { scaffoldPadding ->
         val layoutDirection = LocalLayoutDirection.current
         ScalingLazyColumn(
             state = listState,
             modifier = Modifier.fillMaxSize(),
-            autoCentering = null,
             contentPadding = scaffoldPadding
                 .withAdditionalPadding(
                     layoutDirection = layoutDirection,
                     horizontal = 10.dp
                 )
-                .withVerticalClearance(layoutDirection, top = 28.dp, bottom = 28.dp)
         ) {
             item {
                 ListHeader {
-                    Column(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        Icon(
-                            imageVector = if (identity.isVerified) {
-                                Icons.Filled.Verified
-                            } else {
-                                Icons.Outlined.Warning
-                            },
-                            contentDescription = null,
-                            tint = if (identity.isVerified) {
-                                MaterialTheme.colorScheme.primary
-                            } else {
-                                palette.accentOrange
-                            }
-                        )
-                        Text(
-                            text = if (identity.isVerified) "Verified" else "Verify identity",
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.primary
-                        )
+                    WearSwap(identity.isVerified, Modifier.fillMaxWidth()) { isVerified ->
+                        // Icon and title share one state color, so the header reads as a single
+                        // status.
+                        val statusColor = if (isVerified) {
+                            palette.accentGreen
+                        } else {
+                            palette.accentOrange
+                        }
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Icon(
+                                imageVector = if (isVerified) {
+                                    Icons.Filled.Verified
+                                } else {
+                                    PaperIcons.ShieldAlert
+                                },
+                                contentDescription = null,
+                                tint = statusColor
+                            )
+                            Text(
+                                text = if (isVerified) "Verified" else "Unverified",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = statusColor
+                            )
+                        }
                     }
                 }
             }
 
             item {
+                Text(
+                    text = "Match codes in person",
+                    style = ChatVisualTokens.SystemActionStyle,
+                    color = palette.inkFaint,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 4.dp)
+                )
+            }
+
+            item {
                 FingerprintCard(
-                    title = "Their code",
+                    title = "Theirs",
                     fingerprint = identity.fingerprint
                 )
             }
 
             item {
                 FingerprintCard(
-                    title = "Your code",
+                    title = "Yours",
                     fingerprint = myFingerprint
                 )
-            }
-
-            item {
-                Text(
-                    text = "Compare both full codes in person or over a trusted channel.",
-                    style = ChatVisualTokens.SystemActionStyle,
-                    color = palette.textTertiary,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 8.dp, vertical = 4.dp)
-                )
-            }
-
-            item {
-                Button(
-                    onClick = {
-                        WearPeerIdentityState.setVerified(
-                            peerID = peerID,
-                            verified = !identity.isVerified,
-                            mesh = mesh
-                        )
-                    },
-                    enabled = identity.fingerprint != null
-                ) {
-                    Text(
-                        if (identity.isVerified) {
-                            "Remove verification"
-                        } else {
-                            "Mark verified"
-                        },
-                        textAlign = TextAlign.Center
-                    )
-                }
             }
         }
     }
@@ -141,7 +136,7 @@ private fun FingerprintCard(
     title: String,
     fingerprint: String?
 ) {
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier
@@ -153,26 +148,25 @@ private fun FingerprintCard(
         Text(
             text = title,
             style = ChatVisualTokens.SystemActionStyle,
-            color = palette.textTertiary,
-            fontWeight = FontWeight.Bold
+            color = palette.inkFaint,
+            fontWeight = FontWeight.SemiBold
         )
-        Text(
-            text = fingerprint?.let(::formatVerificationCode) ?: "Handshake pending",
-            style = MaterialTheme.typography.bodySmall.copy(
-                fontFamily = FontFamily.Monospace,
-                fontSize = 12.sp,
-                lineHeight = 16.sp
-            ),
-            color = if (fingerprint == null) {
-                palette.accentOrange
-            } else {
-                MaterialTheme.colorScheme.onSurface
-            },
-            textAlign = TextAlign.Center,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = 4.dp)
-        )
+        // One line turns into eight: the card grows with it and clips to its own shape.
+        WearSwap(fingerprint, Modifier.fillMaxWidth(), Alignment.TopCenter) { code ->
+            Text(
+                text = code?.let(::formatVerificationCode) ?: "Pending…",
+                style = ChatVisualTokens.MonoValueStyle,
+                color = if (code == null) {
+                    palette.accentOrange
+                } else {
+                    MaterialTheme.colorScheme.onSurface
+                },
+                textAlign = TextAlign.Center,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 4.dp)
+            )
+        }
     }
 }
 

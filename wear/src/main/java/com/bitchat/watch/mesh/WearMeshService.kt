@@ -5,6 +5,7 @@ import android.content.Context
 import android.util.Log
 import com.bitchat.android.crypto.EncryptionService
 import com.bitchat.android.favorites.FavoriteControlMessage
+import com.bitchat.android.groups.GroupMesh
 import com.bitchat.android.mesh.BluetoothConnectionManager
 import com.bitchat.android.mesh.BluetoothConnectionManagerDelegate
 import com.bitchat.android.mesh.DirectLinkAnnouncementPolicy
@@ -13,6 +14,8 @@ import com.bitchat.android.mesh.MeshTransport
 import com.bitchat.android.model.RoutedPacket
 import com.bitchat.android.protocol.BitchatPacket
 import com.bitchat.android.services.AppStateStore
+import com.bitchat.android.spam.SpamFilter
+import com.bitchat.android.model.PeerCapabilities
 import com.bitchat.android.sync.GossipSyncManager
 import com.bitchat.android.util.AppConstants
 import kotlinx.coroutines.CoroutineScope
@@ -26,7 +29,7 @@ import kotlinx.coroutines.launch
  * shared mesh coordinator (MeshCore), mirroring how the phone's Wi-Fi Aware service is built.
  * Bluetooth mesh only — no internet, no other transports.
  */
-class WearMeshService private constructor(private val context: Context) {
+class WearMeshService private constructor(private val context: Context) : GroupMesh {
 
     companion object {
         private const val TAG = "WearMeshService"
@@ -46,8 +49,8 @@ class WearMeshService private constructor(private val context: Context) {
     }
 
     val encryptionService = EncryptionService(context)
-    val myPeerID: String = encryptionService.getIdentityFingerprint().take(16)
-    private val serviceScope = CoroutineScope(Dispatchers.IO + SupervisorJob())
+    override val myPeerID: String = encryptionService.getIdentityFingerprint().take(16)
+    internal val serviceScope = CoroutineScope(Dispatchers.IO + SupervisorJob())
 
     private val bleTransport = BleTransport()
     private val meshCore: MeshCore
@@ -72,6 +75,7 @@ class WearMeshService private constructor(private val context: Context) {
             myPeerID = myPeerID,
             maxTtl = MAX_TTL,
             sharedGossipManager = null,
+            localCapabilities = PeerCapabilities.LOCAL_SUPPORTED,
             gossipConfigProvider = object : GossipSyncManager.ConfigProvider {
                 override fun seenCapacity(): Int = 500
                 override fun gcsMaxBytes(): Int = 400
@@ -106,7 +110,12 @@ class WearMeshService private constructor(private val context: Context) {
                 leavePayloadProvider = { nickname.toByteArray(Charsets.UTF_8) }
             )
         )
-        connectionManager = BluetoothConnectionManager(context, myPeerID, meshCore.fragmentManager)
+        connectionManager = BluetoothConnectionManager(
+            context = context,
+            myPeerID = myPeerID,
+            fragmentManager = meshCore.fragmentManager,
+            requireLocationPermission = false,
+        )
         bleTransport.connectionManager = connectionManager
         wireBluetoothDelegate()
     }
@@ -122,6 +131,9 @@ class WearMeshService private constructor(private val context: Context) {
         override fun sendPacketToPeer(peerID: String, packet: BitchatPacket): Boolean =
             connectionManager.sendPacketToPeer(peerID, packet)
 
+        override suspend fun sendBulkToPeer(peerID: String, packet: BitchatPacket): Boolean =
+            connectionManager.sendBulkToPeer(peerID, packet)
+
         override fun sendPacketToLink(
             relayAddress: String,
             ingressLinkID: String,
@@ -132,10 +144,10 @@ class WearMeshService private constructor(private val context: Context) {
             connectionManager.cancelTransfer(transferId)
 
         override fun getDeviceAddressForPeer(peerID: String): String? =
-            connectionManager.addressPeerMap.entries.firstOrNull { it.value == peerID }?.key
+            connectionManager.getAddressForObservedPeer(peerID)
 
         override fun getDeviceAddressToPeerMapping(): Map<String, String> =
-            connectionManager.addressPeerMap.toMap()
+            connectionManager.getAddressPeerSnapshot()
 
         override fun getTransportDebugInfo(): String = connectionManager.getDebugInfo()
     }
@@ -149,7 +161,7 @@ class WearMeshService private constructor(private val context: Context) {
                 ingressLinkID: String
             ) {
                 try {
-                    com.bitchat.android.ui.debug.DebugSettingsManager.getInstance().logIncoming(
+                    com.bitchat.android.diagnostics.DebugSettingsManager.getInstance().logIncoming(
                         packet = packet,
                         fromPeerID = peerID,
                         fromNickname = null,
@@ -160,7 +172,11 @@ class WearMeshService private constructor(private val context: Context) {
                 meshCore.processIncoming(packet, peerID, device?.address, ingressLinkID)
             }
 
-            override fun onDeviceConnected(device: BluetoothDevice) {
+            override fun onDeviceConnected(
+                device: BluetoothDevice,
+                linkID: String?,
+                isClient: Boolean
+            ) {
                 Log.i(TAG, "Device connected: ${device.address}")
                 serviceScope.launch {
                     delay(200)
@@ -176,15 +192,13 @@ class WearMeshService private constructor(private val context: Context) {
                 Log.i(TAG, "Device disconnected: ${device.address} (peerID: $peerID)")
                 try { meshCore.refreshPeerList() } catch (_: Exception) { }
                 if (peerID != null) {
-                    meshCore.setDirectConnection(peerID, false)
-                    val deviceAddress = device.address
+                    if (!connectionManager.hasObservedPeer(peerID)) {
+                        meshCore.setDirectConnection(peerID, false)
+                    }
                     serviceScope.launch {
                         delay(PEER_DISCONNECT_GRACE_MS)
                         try {
-                            val linkBack =
-                                connectionManager.addressPeerMap.containsKey(deviceAddress) ||
-                                    connectionManager.addressPeerMap.containsValue(peerID)
-                            if (!linkBack) {
+                            if (!connectionManager.hasObservedPeer(peerID)) {
                                 Log.i(TAG, "Peer $peerID did not return after disconnect; removing")
                                 meshCore.removePeer(peerID)
                             }
@@ -196,7 +210,7 @@ class WearMeshService private constructor(private val context: Context) {
             }
 
             override fun onRSSIUpdated(deviceAddress: String, rssi: Int) {
-                connectionManager.addressPeerMap[deviceAddress]?.let { peerID ->
+                connectionManager.getObservedPeerForAddress(deviceAddress)?.let { peerID ->
                     meshCore.updatePeerRSSI(peerID, rssi)
                 }
             }
@@ -238,8 +252,10 @@ class WearMeshService private constructor(private val context: Context) {
                 try { onPrivateMessage?.invoke(message) } catch (_: Exception) { }
                 true
             }
+            !message.isAppNotice && SpamFilter.shared.shouldHideFromMesh(message) -> false
             message.channel != null -> {
-                AppStateStore.addChannelMessage(message.channel, message)
+                val channel = message.channel ?: return false
+                AppStateStore.addChannelMessage(channel, message)
                 true
             }
             else -> {
@@ -261,7 +277,12 @@ class WearMeshService private constructor(private val context: Context) {
             // API marks such managers single-use, so build a fresh one instead of starting
             // a zombie mesh that reports active while scanning nothing.
             Log.i(TAG, "Recreating BluetoothConnectionManager after terminal stop")
-            connectionManager = BluetoothConnectionManager(context, myPeerID, meshCore.fragmentManager)
+            connectionManager = BluetoothConnectionManager(
+            context = context,
+            myPeerID = myPeerID,
+            fragmentManager = meshCore.fragmentManager,
+            requireLocationPermission = false,
+        )
             bleTransport.connectionManager = connectionManager
             wireBluetoothDelegate()
         }
@@ -299,8 +320,12 @@ class WearMeshService private constructor(private val context: Context) {
         }
     }
 
-    fun sendMessage(content: String, mentions: List<String> = emptyList()) {
-        meshCore.sendMessage(content, mentions, null)
+    fun sendMessage(
+        content: String,
+        mentions: List<String> = emptyList(),
+        timestampMs: Long = System.currentTimeMillis()
+    ) {
+        meshCore.sendMessage(content, mentions, null, timestampMs)
     }
 
     fun sendPrivateMessage(content: String, recipientPeerID: String, recipientNickname: String) {
@@ -333,15 +358,15 @@ class WearMeshService private constructor(private val context: Context) {
         }
     }
 
-    fun initiateNoiseHandshake(peerID: String) = meshCore.initiateNoiseHandshake(peerID)
+    override fun initiateNoiseHandshake(peerID: String) = meshCore.initiateNoiseHandshake(peerID)
 
-    fun hasEstablishedSession(peerID: String): Boolean = meshCore.hasEstablishedSession(peerID)
+    override fun hasEstablishedSession(peerID: String): Boolean = meshCore.hasEstablishedSession(peerID)
 
-    fun getSessionState(peerID: String) = meshCore.getSessionState(peerID)
+    override fun getSessionState(peerID: String) = meshCore.getSessionState(peerID)
 
-    fun getPeerInfo(peerID: String) = meshCore.getPeerInfo(peerID)
+    override fun getPeerInfo(peerID: String) = meshCore.getPeerInfo(peerID)
 
-    fun getIdentityFingerprint(): String = encryptionService.getIdentityFingerprint()
+    override fun getIdentityFingerprint(): String = encryptionService.getIdentityFingerprint()
 
     fun getStaticNoisePublicKey(): ByteArray? = meshCore.getStaticNoisePublicKey()
 
@@ -373,30 +398,64 @@ class WearMeshService private constructor(private val context: Context) {
         meshCore.sendFileBroadcast(file)
     }
 
-    fun sendVoiceFrame(recipientPeerID: String?, payload: ByteArray) {
+    override fun sendVoiceFrame(recipientPeerID: String?, payload: ByteArray) {
         meshCore.sendVoiceFrame(recipientPeerID, payload)
     }
+
+    override fun getSigningPublicKey(): ByteArray? = meshCore.getSigningPublicKey()
+
+    override fun signData(data: ByteArray): ByteArray? = meshCore.signData(data)
+
+    override fun sendGroupInvite(payload: ByteArray, recipientPeerID: String) =
+        meshCore.sendGroupInvite(payload, recipientPeerID)
+
+    override fun sendGroupKeyUpdate(payload: ByteArray, recipientPeerID: String) =
+        meshCore.sendGroupKeyUpdate(payload, recipientPeerID)
+
+    override fun broadcastGroupMessage(payload: ByteArray, recordForGossip: Boolean) =
+        meshCore.broadcastGroupMessage(payload, recordForGossip)
+
+    override fun broadcastCrewBeacon(payload: ByteArray, senderID: ByteArray) =
+        meshCore.broadcastCrewBeacon(payload, senderID)
 
     /**
      * Noise-encrypted private file transfer with session/prep retry (mirrors the phone's
      * dispatchFileSend): ensures an established session, then retries transient
      * preparation states (AwaitingPeerState/NeedsHandshake) before giving up.
      */
-    fun sendFilePrivateEncrypted(recipientPeerID: String, file: com.bitchat.android.model.BitchatFilePacket) {
+    /**
+     * Sends [file] end-to-end encrypted once a secure session is up, then calls [onSent] with the
+     * ID both ends know it by (null when it has none). Nothing is reported if it never goes out.
+     */
+    /**
+     * Sends a file over Noise once a session exists, waiting up to 15 s for one.
+     *
+     * [onSent] gets the ID both ends know the message by, when it has one. [onFailed] runs when
+     * the file cannot be sent: no session, a refused preparation, or the time ran out.
+     */
+    fun sendFilePrivateEncrypted(
+        recipientPeerID: String,
+        file: com.bitchat.android.model.BitchatFilePacket,
+        onSent: (messageID: String?) -> Unit = {},
+        onFailed: () -> Unit = {}
+    ) {
         serviceScope.launch {
             val sessionDeadline = System.currentTimeMillis() + 15_000
             while (!hasEstablishedSession(recipientPeerID) && System.currentTimeMillis() < sessionDeadline) {
                 try { initiateNoiseHandshake(recipientPeerID) } catch (_: Exception) { }
                 delay(500)
             }
-            val transferId = com.bitchat.android.mesh.MeshPacketUtils.sha256Hex(
-                file.encode() ?: return@launch
-            )
+            val encoded = file.encode()
+            if (encoded == null) {
+                onFailed()
+                return@launch
+            }
+            val transferId = com.bitchat.android.mesh.MeshPacketUtils.sha256Hex(encoded)
             val prepDeadline = System.currentTimeMillis() + 30_000
             while (System.currentTimeMillis() < prepDeadline) {
                 when (val prep = meshCore.prepareFilePrivate(recipientPeerID, file, transferId, allowLegacyFallback = false)) {
                     is com.bitchat.android.mesh.PrivateMediaPreparation.Ready -> {
-                        prep.transfer.commit()
+                        if (prep.transfer.commit()) onSent(prep.transfer.messageID) else onFailed()
                         return@launch
                     }
                     com.bitchat.android.mesh.PrivateMediaPreparation.AwaitingPeerState,
@@ -408,17 +467,19 @@ class WearMeshService private constructor(private val context: Context) {
                     }
                     else -> {
                         Log.w(TAG, "private voice note preparation failed: $prep")
+                        onFailed()
                         return@launch
                     }
                 }
             }
             Log.w(TAG, "private voice note preparation timed out")
+            onFailed()
         }
     }
 
-    fun getPeerFingerprint(peerID: String): String? = meshCore.getPeerFingerprint(peerID)
+    override fun getPeerFingerprint(peerID: String): String? = meshCore.getPeerFingerprint(peerID)
 
-    fun getPeerNicknames(): Map<String, String> = meshCore.getPeerNicknames()
+    override fun getPeerNicknames(): Map<String, String> = meshCore.getPeerNicknames()
 
     fun getPeerRSSI(): Map<String, Int> = meshCore.getPeerRSSI()
 
@@ -426,7 +487,7 @@ class WearMeshService private constructor(private val context: Context) {
 
     fun getDebugStatus(): String = meshCore.getDebugStatus(
         transportInfo = connectionManager.getDebugInfo(),
-        deviceMap = connectionManager.addressPeerMap.toMap(),
+        deviceMap = connectionManager.getAddressPeerSnapshot(),
         title = "Wear BLE Mesh Debug Status"
     )
 

@@ -1,5 +1,6 @@
 package com.bitchat.watch.ui
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -7,36 +8,38 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Verified
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.wear.compose.foundation.lazy.ScalingLazyColumn
 import androidx.wear.compose.foundation.lazy.rememberScalingLazyListState
-import androidx.wear.compose.material3.Card
+import androidx.wear.compose.material3.FilledTonalButton
 import androidx.wear.compose.material3.Icon
 import androidx.wear.compose.material3.ListHeader
 import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.ScreenScaffold
 import androidx.wear.compose.material3.Text
+import com.bitchat.android.core.ui.component.paper.PaperIcons
+import com.bitchat.android.ui.PeerIdentity
+import com.bitchat.android.ui.theme.BitchatMotion
+import com.bitchat.android.ui.theme.LocalPaperPalette
+import com.bitchat.android.ui.theme.colorForPeer
 import com.bitchat.watch.R
 import com.bitchat.watch.mesh.WearMeshService
 import com.bitchat.watch.ui.theme.ChatVisualTokens
-import com.bitchat.watch.ui.theme.LocalBitchatPalette
-import com.bitchat.watch.ui.theme.colorForPeer
 
 @Composable
 fun UserDetailScreen(
     peerID: String,
-    onOpenVerification: () -> Unit
+    onOpenVerification: () -> Unit,
+    onOpenWalkie: () -> Unit = {}
 ) {
     val mesh = WearMeshService.peek()
     val revision by WearPeerIdentityState.revision.collectAsState()
@@ -44,21 +47,20 @@ fun UserDetailScreen(
         WearPeerIdentityState.snapshot(peerID, mesh)
     }
     val nickname = mesh?.getPeerNickname(peerID) ?: peerID.take(8)
-    val listState = rememberScalingLazyListState(initialCenterItemIndex = 0)
-    val palette = LocalBitchatPalette.current
+    val listState = rememberScalingLazyListState()
+    val palette = LocalPaperPalette.current
+    val favoriteLit = identity.isFavorite || identity.theyFavoritedUs
+    val favoriteTint by animateColorAsState(
+        targetValue = if (favoriteLit) palette.accentOrange else palette.ink,
+        animationSpec = wearTween(BitchatMotion.STANDARD_MS),
+        label = "favoriteTint"
+    )
 
     ScreenScaffold(scrollState = listState) { scaffoldPadding ->
-        val layoutDirection = LocalLayoutDirection.current
         ScalingLazyColumn(
             state = listState,
             modifier = Modifier.fillMaxSize(),
-            autoCentering = null,
             contentPadding = scaffoldPadding
-                .withAdditionalPadding(
-                    layoutDirection = layoutDirection,
-                    horizontal = 10.dp
-                )
-                .withVerticalClearance(layoutDirection, top = 28.dp, bottom = 28.dp)
         ) {
             item {
                 ListHeader {
@@ -66,24 +68,34 @@ fun UserDetailScreen(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         modifier = Modifier.fillMaxWidth()
                     ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            WearPersonAvatar(
+                                name = nickname,
+                                color = colorForPeer(PeerIdentity.mesh(peerID), palette),
+                                size = 26.dp
+                            )
+                            Text(
+                                text = nickname,
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = palette.ink,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.padding(start = 7.dp).weight(1f, fill = false)
+                            )
+                        }
                         Text(
-                            text = nickname,
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.Bold,
-                            color = colorForPeer(nickname + peerID, palette),
-                            textAlign = TextAlign.Center
-                        )
-                        Text(
-                            text = "User details",
-                            style = ChatVisualTokens.SystemActionStyle,
-                            color = palette.textTertiary
+                            text = peerID.take(8),
+                            style = ChatVisualTokens.TimestampStyle,
+                            color = palette.inkFaint,
+                            modifier = Modifier.padding(top = 2.dp)
                         )
                     }
                 }
             }
 
             item {
-                Card(
+                FilledTonalButton(
                     onClick = {
                         mesh?.let {
                             WearPeerIdentityState.setFavorite(
@@ -93,126 +105,107 @@ fun UserDetailScreen(
                             )
                         }
                     },
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            painter = painterResource(
-                                if (identity.isFavorite) {
-                                    R.drawable.ic_spec_star_filled
-                                } else {
-                                    R.drawable.ic_spec_star
-                                }
-                            ),
-                            contentDescription = when {
-                                identity.isFavorite -> "Favorite"
-                                identity.theyFavoritedUs -> "They favorited you"
-                                else -> "Not a favorite"
-                            },
-                            tint = if (
-                                identity.isFavorite || identity.theyFavoritedUs
-                            ) {
-                                palette.accentOrange
-                            } else {
-                                palette.textTertiary
-                            },
-                            modifier = Modifier.size(24.dp)
-                        )
-                        Column(
-                            modifier = Modifier
-                                .weight(1f)
-                                .padding(start = 8.dp)
-                        ) {
-                            Text(
-                                text = favoriteTitle(identity),
-                                style = ChatVisualTokens.SenderStyle,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                            Text(
-                                text = favoriteSubtitle(identity),
-                                style = ChatVisualTokens.SystemActionStyle,
-                                color = palette.textTertiary
+                    modifier = Modifier.fillMaxWidth(),
+                    icon = {
+                        WearSwap(identity.isFavorite) { isFavorite ->
+                            Icon(
+                                painter = painterResource(
+                                    if (isFavorite) {
+                                        R.drawable.ic_spec_star_filled
+                                    } else {
+                                        R.drawable.ic_spec_star
+                                    }
+                                ),
+                                contentDescription = null,
+                                tint = favoriteTint,
+                                modifier = Modifier.size(20.dp)
                             )
                         }
+                    },
+                    // Always there, as a line that comes or goes moves the label above it.
+                    secondaryLabel = {
+                        WearReveal(favoriteSubtitle(identity)) { subtitle ->
+                            WearSwap(subtitle, alignment = Alignment.TopStart) {
+                                Text(
+                                    text = it,
+                                    style = ChatVisualTokens.SystemActionStyle,
+                                    color = palette.inkFaint,
+                                    maxLines = 1
+                                )
+                            }
+                        }
+                    }
+                ) {
+                    WearSwap(identity.isFavorite, alignment = Alignment.TopStart) { isFavorite ->
+                        Text(
+                            text = if (isFavorite) "Favorited" else "Favorite",
+                            maxLines = 1
+                        )
                     }
                 }
             }
 
+            // Live push-to-talk with this person, on a screen of its own.
             item {
-                Card(
-                    onClick = onOpenVerification,
-                    modifier = Modifier.fillMaxWidth()
+                FilledTonalButton(
+                    onClick = onOpenWalkie,
+                    modifier = Modifier.fillMaxWidth(),
+                    icon = {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_spec_walkie_talkie),
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
+                    Text(text = "Walkie-talkie", maxLines = 1)
+                }
+            }
+
+            item {
+                FilledTonalButton(
+                    onClick = onOpenVerification,
+                    modifier = Modifier.fillMaxWidth(),
+                    icon = {
                         Icon(
                             imageVector = if (identity.isVerified) {
                                 Icons.Filled.Verified
                             } else {
-                                Icons.Filled.Lock
+                                PaperIcons.ShieldCheck
                             },
                             contentDescription = null,
                             tint = if (identity.isVerified) {
-                                MaterialTheme.colorScheme.primary
+                                palette.accentGreen
                             } else {
-                                palette.textTertiary
+                                palette.ink
                             },
-                            modifier = Modifier.size(22.dp)
+                            modifier = Modifier.size(20.dp)
                         )
-                        Column(
-                            modifier = Modifier
-                                .weight(1f)
-                                .padding(start = 8.dp)
-                        ) {
+                    },
+                    secondaryLabel = if (identity.isVerified) null else {
+                        {
                             Text(
-                                text = if (identity.isVerified) {
-                                    "Identity verified"
-                                } else {
-                                    "Identity code"
-                                },
-                                style = ChatVisualTokens.SenderStyle,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                            Text(
-                                text = "Compare identity codes",
+                                text = "Compare codes",
                                 style = ChatVisualTokens.SystemActionStyle,
-                                color = palette.textTertiary
+                                color = palette.inkFaint,
+                                maxLines = 1
                             )
                         }
                     }
+                ) {
+                    Text(
+                        text = if (identity.isVerified) "Verified" else "Verify",
+                        maxLines = 1
+                    )
                 }
-            }
-
-            item {
-                Text(
-                    text = "Peer ${peerID.take(8)}",
-                    style = ChatVisualTokens.SystemActionStyle,
-                    color = palette.textTertiary,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 4.dp)
-                )
             }
         }
     }
 }
 
-private fun favoriteTitle(identity: WearPeerIdentitySnapshot): String = when {
-    identity.isFavorite && identity.theyFavoritedUs -> "Mutual favorite"
-    identity.isFavorite -> "Favorited"
-    identity.theyFavoritedUs -> "Favorite back"
-    else -> "Add favorite"
-}
-
-private fun favoriteSubtitle(identity: WearPeerIdentitySnapshot): String = when {
-    identity.isFavorite && identity.theyFavoritedUs -> "You favorited each other"
-    identity.isFavorite -> "Remove from favorites"
-    identity.theyFavoritedUs -> "They favorited you"
-    else -> "Keep this person easy to find"
+private fun favoriteSubtitle(identity: WearPeerIdentitySnapshot): String? = when {
+    identity.isFavorite && identity.theyFavoritedUs -> "Mutual"
+    identity.theyFavoritedUs -> "Favors you"
+    else -> null
 }

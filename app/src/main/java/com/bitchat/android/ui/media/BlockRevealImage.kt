@@ -18,14 +18,14 @@ import androidx.compose.ui.unit.IntSize
 @Composable
 fun BlockRevealImage(
     bitmap: ImageBitmap,
-    progress: Float,
+    /** Read while drawing, so a change neither recomposes nor lays out anything. */
+    progress: () -> Float,
     blocksX: Int = 24,
     blocksY: Int = 16,
     modifier: Modifier = Modifier
 ) {
-    val frac = progress.coerceIn(0f, 1f)
-    Canvas(modifier = modifier.fillMaxWidth()) {
-        drawProgressive(bitmap, frac, blocksX, blocksY)
+    Canvas(modifier = modifier) {
+        drawProgressive(bitmap, progress().coerceIn(0f, 1f), blocksX, blocksY)
     }
 }
 

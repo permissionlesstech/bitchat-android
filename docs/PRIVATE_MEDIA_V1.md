@@ -166,3 +166,33 @@ re-enable a raw automatic fallback.
 
 Public media remains signed broadcast `MessageType.FILE_TRANSFER` (`0x22`) and
 is outside this private-media capability.
+
+## Message identity
+
+Both ends of an encrypted (`0x20`) private photo or voice note give it the same message ID, so
+delivery receipts and reactions can name it. It matches iOS `PrivateMediaMessageIdentity`:
+
+```text
+"media-" + first 32 lowercase hex characters of
+SHA-256( "bitchat-private-media-message-v1"
+       || u32be(len(sender)) || sender
+       || u32be(len(recipient)) || recipient
+       || u32be(len(fileName)) || fileName )
+```
+
+`sender` and `recipient` are the lowercase 16-hex mesh peer IDs and `fileName` is the
+transmitted `BitchatFilePacket` name, UTF-8 encoded. Only these names qualify; anything else gets
+a random per-device ID:
+
+- `img_*.jpg` or `img_*.jpeg` whose last non-empty `_`-separated part is a UUID (empty parts
+  are skipped, as Swift's `split(separator:)` does);
+- `voice_*.m4a` whose last non-empty `_`-separated part is a UUID;
+- a live voice note's `voice_<16 hex>.m4a`. A recorded live burst is sent under this name, not
+  renamed, so both ends derive the same ID for it.
+
+Senders name photos `img_<yyyyMMdd_HHmmss UTC>_<UPPERCASE UUID>.jpg` and voice notes
+`voice_<yyyyMMdd_HHmmss UTC>_<UPPERCASE UUID>.m4a`, so the name never reveals a time zone. A
+receiver that already has a message with the derived ID acknowledges it again and drops the
+copy. A sender that shows its copy before the transfer is prepared gives it a temporary ID and
+then moves it, in place, to the derived ID. Raw directed (`0x22`) media keeps random IDs. The golden vector is in
+`PrivateMediaMessageIdentityTest`.

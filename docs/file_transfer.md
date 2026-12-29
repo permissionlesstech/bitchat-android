@@ -181,11 +181,20 @@ File transfers reuse the mesh broadcaster’s fragmentation logic:
 - `BluetoothPacketBroadcaster` checks if the serialized envelope exceeds the configured MTU and splits it into fragments via `FragmentManager`.
 - Fragments are sent with a short inter-fragment delay (currently 20 ms).
 - When only one fragment is needed, send as a single packet.
-- Android receivers reject fragment sets declaring more than 256 fragments.
-  Private senders use that same 256-fragment limit and calculate it from the
-  exact final routed, signed, and encrypted packet before creating a local
-  echo. Generic/public outbound planning retains its prior UInt16 count range,
-  so this private-media migration does not silently change public sending.
+- Android receivers reassemble up to **10,000** fragments per stream, matching iOS.
+  Each stream is bounded by `PacketPayloadLimits.maxFrameBytes(originalType)`
+  (`1,182,156` bytes for `FILE_TRANSFER` and `NOISE_ENCRYPTED`, smaller for
+  non-media types; see `PACKET_PAYLOAD_LIMITS.md`), at most **64** sets may be
+  active, and each retained fragment also charges **64 bytes** of map overhead
+  against the **4 MiB** global buffer. Identical duplicates add no extra charge,
+  and assemblies expire **30 seconds** after the last new fragment (or **5 minutes**
+  after the first fragment, on a monotonic clock) so transfers near 1 MiB do not
+  time out mid-stream while slow-loris streams remain bounded.
+- Public outbound sends (`FragmentingPacketSender`) use the same 10,000-fragment
+  and per-type frame-byte limits so files up to ~1 MiB transfer in both
+  directions with iOS. Private-media v1 senders retain the **256**-fragment
+  compatibility limit calculated from the exact final routed, signed, and
+  encrypted packet before creating a local echo.
 
 ### 2.2 Transfer ID and progress events
 
@@ -345,6 +354,8 @@ Files:
 ### 5.2 Recording UX
 
 - Hold the mic button to start recording. Recording runs until release, then we pad 500 ms and stop.
+- A voice note is at most 10 seconds long. A ring around the button shows how full it is, and the last seconds count down. When it is full, recording stops but nothing is sent until the finger lifts; sliding away still cancels it.
+- Tapping instead of holding shows “Hold to record” in the message field.
 - While recording, a dense, real‑time scrolling waveform overlays the input showing live audio; a timer is shown to the right.
   - Component: `RealtimeScrollingWaveform` (dense bars, ~240 columns, ~20 FPS) in `app/src/main/java/com/bitchat/android/ui/media/RealtimeScrollingWaveform.kt`.
   - The keyboard stays visible; the caret is hidden.
@@ -370,7 +381,11 @@ Files:
 
 ### 5.4 Image sending UX
 
-- A circular “+” button next to the mic opens the system image picker. After selection, we downscale to 512 px longest edge and show a local echo; the send begins immediately.
+- The “+” button at the start of the composer offers Camera, Photos and File. File is left out where only photos and voice notes can be delivered: groups, and people reached over the internet.
+- Nothing is sent when a photo is picked. It is downscaled to 512 px longest edge and shown above the text field, with the name of the chat it will go to and a button that removes it. Send delivers it, followed by the typed text, if any, as its own message.
+- A photo that cannot be read, a camera that cannot be opened, a file above the size limit, and a blocked permission are each explained above the text field.
+- While a private photo waits for a secure session, the chat says who it is connecting to. If that times out, is refused, or is called off when the app asks about an older client, the photo is back above the text field.
+- A photo that failed stays in the chat with “Tap to retry” under it, in public as in private chats.
 - Progress visualization
   - Instead of a linear progress bar, we reveal the image block‑by‑block (modem‑era homage).
   - The image is divided into a constant grid (default 24×16), and the blocks are rendered in order based on fragment progress; there are no gaps between tiles.
@@ -379,7 +394,8 @@ Files:
 
 Files:
 
-- `app/src/main/java/com/bitchat/android/ui/media/ImagePickerButton.kt` (/Users/cc/git/bitchat-android/app/src/main/java/com/bitchat/android/ui/media/ImagePickerButton.kt)
+- `app/src/main/java/com/bitchat/android/ui/media/AttachmentPicker.kt`
+- `app/src/main/java/com/bitchat/android/ui/ComposerPanels.kt`
 - `app/src/main/java/com/bitchat/android/features/media/ImageUtils.kt` (/Users/cc/git/bitchat-android/app/src/main/java/com/bitchat/android/features/media/ImageUtils.kt)
 - `app/src/main/java/com/bitchat/android/ui/media/BlockRevealImage.kt` (/Users/cc/git/bitchat-android/app/src/main/java/com/bitchat/android/ui/media/BlockRevealImage.kt)
 - `app/src/main/java/com/bitchat/android/ui/MessageComponents.kt` (/Users/cc/git/bitchat-android/app/src/main/java/com/bitchat/android/ui/MessageComponents.kt)
@@ -458,7 +474,8 @@ Audio capture and waveform:
 Image pipeline:
 
 - `app/src/main/java/com/bitchat/android/features/media/ImageUtils.kt` — downscale and save to app files. (/Users/cc/git/bitchat-android/app/src/main/java/com/bitchat/android/features/media/ImageUtils.kt)
-- `app/src/main/java/com/bitchat/android/ui/media/ImagePickerButton.kt` — SAF picker button. (/Users/cc/git/bitchat-android/app/src/main/java/com/bitchat/android/ui/media/ImagePickerButton.kt)
+- `app/src/main/java/com/bitchat/android/ui/media/AttachmentPicker.kt` — camera, photo and file pickers.
+- `app/src/main/java/com/bitchat/android/ui/ComposerPanels.kt` — preview, problem and waiting cards above the text field.
 - `app/src/main/java/com/bitchat/android/ui/media/BlockRevealImage.kt` — block‑reveal progress renderer (no gaps, dense grid). (/Users/cc/git/bitchat-android/app/src/main/java/com/bitchat/android/ui/media/BlockRevealImage.kt)
 
 Recording overlay:

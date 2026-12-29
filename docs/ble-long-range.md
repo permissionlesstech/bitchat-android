@@ -12,7 +12,7 @@ stored in the `ble_long_range_mode` preference.
 
 | Mode | Discovery | Established links |
 | --- | --- | --- |
-| `OFF` (default) | Legacy advertising and legacy scan (stock behavior) | No PHY requests |
+| `OFF` (default) | Legacy advertising and legacy scan (stock behavior) | Standard PHY behavior, including 2M when requested by the transport |
 | `ADAPTIVE` | Legacy + Coded advertising, extended scan on all PHYs | Each connection stays on 1M while the signal is good and moves to Coded quickly when it weakens; see [Adaptive mode](#adaptive-mode) |
 | `MAX_RANGE` | Legacy + Coded advertising, extended scan on all PHYs | Both ends request Coded after setup, with one bounded retry |
 
@@ -120,7 +120,7 @@ for the legacy set (stock is `MEDIUM`).
 
 Each advertising set has its own random address. Scanners that hear the same
 peer ID on two addresses keep only one in-flight client attempt per peer
-(`BluetoothConnectionTracker.reservePeerConnectionAttempt`).
+(`BluetoothGattClientManager.beginAttempt`).
 
 ## Scanning and connection
 
@@ -154,7 +154,7 @@ it contains Bluetooth addresses.
 
 ## User-facing indicator
 
-The Mesh row in the channel sheet (tap "mesh" in the chat header) reflects the
+The Nearby row in the channel sheet reflects the
 live state through `BleRangeIndicator`:
 
 - Long range active: a "long range" badge next to the title, the subtitle

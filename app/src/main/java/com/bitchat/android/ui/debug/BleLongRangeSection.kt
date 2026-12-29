@@ -38,6 +38,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.bitchat.android.diagnostics.DebugSettingsManager
 import com.bitchat.android.mesh.BleCodedCoding
 import com.bitchat.android.mesh.BleLinkDiagnostics
 import com.bitchat.android.mesh.BleLinkDiagnostics.AdvertiserState

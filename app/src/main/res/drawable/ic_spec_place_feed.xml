@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Place Feed: a map pin beside three feed lines. Same 20dp grid and 1.25 stroke as ic_spec_*. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="20dp"
+    android:height="20dp"
+    android:viewportWidth="20"
+    android:viewportHeight="20">
+    <path android:fillColor="#00000000" android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="1.25" android:strokeLineCap="round" android:strokeLineJoin="round"
+        android:pathData="M6.5,17.375C6.5,17.375 2.125,12.85 2.125,8.375C2.125,5.959 4.084,4 6.5,4C8.916,4 10.875,5.959 10.875,8.375C10.875,12.85 6.5,17.375 6.5,17.375Z"/>
+    <path android:fillColor="#00000000" android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="1.25" android:strokeLineCap="round" android:strokeLineJoin="round"
+        android:pathData="M5,8.375a1.5,1.5 0 1,0 3,0a1.5,1.5 0 1,0 -3,0Z"/>
+    <path android:fillColor="#00000000" android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="1.25" android:strokeLineCap="round"
+        android:pathData="M13.375,5.5H17.875M13.375,9.75H17.875M13.375,14H16.125"/>
+</vector>

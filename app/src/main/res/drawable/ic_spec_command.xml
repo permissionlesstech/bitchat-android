@@ -1,14 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Lucide "command" (ISC, https://lucide.dev; full notice in PaperIcons.kt) on a 24 grid at 1.5 stroke. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="20dp"
     android:height="20dp"
-    android:viewportWidth="20"
-    android:viewportHeight="20">
-    <group android:translateX="-16" android:translateY="-407">
-        <path android:fillColor="#00000000" android:strokeColor="#FFFFFFFF"
-            android:strokeWidth="1.25" android:strokeLineCap="round" android:strokeLineJoin="round"
-            android:pathData="M26.625,422.875H35.375"/>
-        <path android:fillColor="#00000000" android:strokeColor="#FFFFFFFF"
-            android:strokeWidth="1.25" android:strokeLineCap="round" android:strokeLineJoin="round"
-            android:pathData="M16.625,407.875L24.125,415.375L16.625,422.875"/>
-    </group>
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path android:fillColor="#00000000" android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="1.5" android:strokeLineCap="round" android:strokeLineJoin="round"
+        android:pathData="M15 6v12a3 3 0 1 0 3-3H6a3 3 0 1 0 3 3V6a3 3 0 1 0-3 3h12a3 3 0 1 0-3-3"/>
 </vector>

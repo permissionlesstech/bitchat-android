@@ -36,7 +36,6 @@ class LanguageCatalogContractTest {
             "about_language",
             "about_app_language",
             "about_system_default",
-            "about_select_language",
         )
 
         resourcesDirectory

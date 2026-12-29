@@ -68,7 +68,7 @@ internal fun buildUnreadConversationSummaries(
             displayName = latestMessage
                 ?.sender
                 ?.takeIf { it.isNotBlank() }
-                ?: conversationID.take(12),
+                ?: "Unknown",
             unreadCount = unreadIncomingMessages.size.coerceAtLeast(1),
             latestMessageAt = latestMessage?.timestamp?.time ?: Long.MIN_VALUE,
             transport = if (isNostrConversation) {
@@ -89,17 +89,3 @@ internal fun buildUnreadConversationSummaries(
 
 private fun isNostrConversationID(value: String): Boolean =
     value.startsWith("nostr_") || value.startsWith("nostr:")
-
-internal fun matchingUnreadAliases(
-    unreadConversationIDs: Set<String>,
-    canonicalConversationID: String,
-    canonicalize: (String) -> String
-): Set<String> {
-    val normalizedCanonicalID = canonicalConversationID.lowercase()
-    return unreadConversationIDs
-        .filterTo(mutableSetOf()) { unreadID ->
-            canonicalize(unreadID).equals(normalizedCanonicalID, ignoreCase = true)
-        }
-        .plus(canonicalConversationID)
-        .mapTo(mutableSetOf()) { it.lowercase() }
-}

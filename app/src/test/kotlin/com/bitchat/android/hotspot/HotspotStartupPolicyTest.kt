@@ -1,6 +1,7 @@
 package com.bitchat.android.hotspot
 
 import android.net.wifi.p2p.WifiP2pManager
+import com.bitchat.android.R
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -17,7 +18,7 @@ class HotspotStartupPolicyTest {
         )
 
         assertEquals(
-            HotspotStartupPolicy.Decision.Fail(HotspotStartupPolicy.P2P_DISABLED_MESSAGE),
+            HotspotStartupPolicy.Decision.Fail(R.string.hotspot_error_unavailable),
             decision
         )
     }
@@ -67,7 +68,7 @@ class HotspotStartupPolicyTest {
         )
 
         assertEquals(
-            HotspotStartupPolicy.Decision.Fail(HotspotStartupPolicy.P2P_UNSUPPORTED_MESSAGE),
+            HotspotStartupPolicy.Decision.Fail(R.string.hotspot_error_unsupported),
             decision
         )
     }
@@ -178,7 +179,7 @@ class HotspotStartupPolicyTest {
         )
 
         assertEquals(
-            HotspotStartupPolicy.StartAction.Fail(HotspotStartupPolicy.P2P_DISABLED_MESSAGE),
+            HotspotStartupPolicy.StartAction.Fail(R.string.hotspot_error_unavailable),
             action
         )
     }
@@ -193,7 +194,7 @@ class HotspotStartupPolicyTest {
         )
 
         assertEquals(
-            HotspotStartupPolicy.StartAction.Fail(HotspotStartupPolicy.P2P_DISABLED_MESSAGE),
+            HotspotStartupPolicy.StartAction.Fail(R.string.hotspot_error_unavailable),
             action
         )
     }

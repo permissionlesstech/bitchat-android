@@ -3,7 +3,7 @@ package com.bitchat.android.nostr
 import android.app.Application
 import androidx.test.core.app.ApplicationProvider
 import com.bitchat.android.ui.ChatState
-import com.bitchat.android.ui.DataManager
+import com.bitchat.android.services.DataManager
 import com.bitchat.android.ui.MessageManager
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
@@ -139,5 +139,22 @@ class GeohashMessageHandlerSignatureTest {
         val stored = chatState.getChannelMessagesValue()["geo:$geohash"]
         assertEquals(1, stored?.size)
         assertEquals("hello from the real victim", stored?.first()?.content)
+    }
+
+    @Test
+    fun onEvent_ignoresBlankNicknameTagAndPreservesAnonFallback() {
+        val peer = NostrIdentity.generate()
+        val blankTagEvent = NostrEvent(
+            pubkey = peer.publicKeyHex,
+            createdAt = (System.currentTimeMillis() / 1000).toInt(),
+            kind = NostrKind.EPHEMERAL_EVENT,
+            tags = listOf(listOf("g", geohash), listOf("n", "   ")),
+            content = "hello with blank nickname"
+        ).sign(peer.privateKeyHex)
+
+        handler.onEvent(blankTagEvent, geohash)
+
+        assertNull(repo.getCachedNickname(peer.publicKeyHex))
+        assertEquals("anon", repo.displayNameForNostrPubkeyUI(peer.publicKeyHex))
     }
 }
