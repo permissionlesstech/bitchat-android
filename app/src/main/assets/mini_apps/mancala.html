@@ -1,0 +1,95 @@
+<!doctype html>
+<title>Mancala</title>
+<meta name="description" content="Sow your seeds. End in your store to go again.">
+<meta name="bitchat-icon" content="🫘">
+<meta name="bitchat-players" content="2">
+<!--kit-->
+<style>
+  #tray { position: relative; width: min(76%, 62vh * .54); margin: 0 auto; aspect-ratio: 4 / 7.4; border-radius: 60px; background: #b07f52; box-shadow: inset 0 0 0 4px rgba(255,255,255,.12), inset 0 -8px 0 rgba(60,35,10,.2), var(--shadow); direction: ltr; }
+  .pit { position: absolute; border-radius: 50%; background: #8c6039; box-shadow: inset 0 6px 10px rgba(50,25,5,.4); transform: translate(-50%, -50%); display: grid; transition: box-shadow .2s; }
+  .pit.store { border-radius: 40px; }
+  .pit.can { box-shadow: inset 0 6px 10px rgba(50,25,5,.4), 0 0 0 3px #f0d9ab; }
+  .pit b { position: absolute; font-size: 13px; color: #f9ecd3; background: #6b4526; border-radius: 99px; min-width: 24px; line-height: 22px; height: 22px; text-align: center; font-variant-numeric: tabular-nums; }
+  .pit.l b { left: -30px; top: calc(50% - 11px); } .pit.r b { right: -30px; top: calc(50% - 11px); } .pit.store b { left: calc(50% - 12px); bottom: -11px; } .pit.store.top b { bottom: auto; top: -11px; }
+  .seed { position: absolute; width: 5.6%; aspect-ratio: 1.25; border-radius: 50%; transition: left .32s var(--ease), top .32s var(--ease); pointer-events: none; box-shadow: inset 0 -2px 0 rgba(0,0,0,.22), inset 0 1px 0 rgba(255,255,255,.4), 0 1px 2px rgba(0,0,0,.35); }
+</style>
+<main><div class="grow"></div><div id="tray"></div><div id="status" role="status"></div><div id="hint"></div><div id="actions"></div><div class="grow"></div></main>
+<script>
+// Pits 0-5 and store 6 belong to the first seat, 7-12 and 13 to the second. Each holds the numbers of its seeds.
+const tray = $('#tray'), SEEDS = 48, TONES = ['#d9b44a', '#c8734f', '#f0e2c4', '#7a9a6a', '#5f86a3', '#d98a9a'];
+const storeOf = (seat) => (seat ? 13 : 6), ownerOf = (i) => (i < 7 ? 0 : 1);
+let view, isSowing = false, shown = "";
+/** Everyone sees their own side on the left, sowing towards their store at the bottom. */
+function spot(i, seat) {
+  const k = (i - (seat === 1 ? 7 : 0) + 14) % 14;
+  if (k === 6) return [50, 93.5]; if (k === 13) return [50, 6.5];
+  return k < 6 ? [28, 19.5 + k * 12.2] : [72, 80.5 - (k - 7) * 12.2];
+}
+const pits = range(14, (i) => tray.appendChild(el('button.pit', { onclick: () => { if (view.isMine && !isSowing && moves(view.state).includes(i)) match.move(i); else if (view.isMine) play('no'); } }, el('b'))));
+const seeds = range(SEEDS, (i) => tray.appendChild(el('i.seed', { style: { background: TONES[i % 6] } })));
+const moves = (s) => range(6, (i) => i + (s.turn ? 7 : 0)).filter((i) => s.pits[i].length);
+function sow(s, i, onStep) {
+  const seat = s.turn, hand = s.pits[i];
+  s.pits[i] = [];
+  let at = i;
+  while (hand.length) { at = (at + 1) % 14; if (at === storeOf(1 - seat)) continue; s.pits[at].push(hand.shift()); if (onStep) onStep(); }
+  const across = 12 - at;
+  if (at !== storeOf(seat) && ownerOf(at) === seat && s.pits[at].length === 1 && s.pits[across].length) {
+    s.pits[storeOf(seat)].push(...s.pits[across], ...s.pits[at]); s.pits[at] = []; s.pits[across] = [];
+    if (onStep) onStep('coin');
+  }
+  if (at !== storeOf(seat)) s.turn = 1 - seat;
+  for (const side of [0, 1]) if (range(6).every((k) => !s.pits[k + side * 7].length)) {
+    const other = 1 - side;
+    for (let k = other * 7; k < other * 7 + 6; k++) { s.pits[storeOf(other)].push(...s.pits[k]); s.pits[k] = []; }
+    s.isOver = true;
+    if (onStep) onStep();
+  }
+}
+function lay(s, seat) {
+  s.pits.forEach((list, i) => {
+    const [x, y] = spot(i, seat), isStore = i === 6 || i === 13;
+    list.forEach((seed, n) => {
+      const a = n * 2.4 + i, r = Math.sqrt(n + 0.4) * 1.9;
+      seeds[seed].style.left = `${x - 2.8 + Math.cos(a) * r * (isStore ? 2.3 : 1)}%`;
+      seeds[seed].style.top = `${y - 1.2 + Math.sin(a) * r * (isStore ? 0.34 : 0.56)}%`;
+    });
+    pits[i].firstChild.textContent = list.length;
+  });
+}
+const match = Game({
+  seats: 2, depth: 7, botWait: 1000,
+  setup: () => ({ turn: 0, isOver: false, pits: range(14, (i) => (i === 6 || i === 13 ? [] : range(4, (k) => (i > 6 ? i - 1 : i) * 4 + k))) }),
+  moves,
+  play(s, i, seat) { if (!isInt(i, 0, 12) || ownerOf(i) !== seat || i === 6 || !s.pits[i].length) return false; sow(s, i); },
+  result(s) { if (!s.isOver) return null; const [a, b] = [s.pits[6].length, s.pits[13].length]; return { winner: a === b ? -1 : a > b ? 0 : 1 }; },
+  rate: (s, seat) => s.pits[storeOf(seat)].length - s.pits[storeOf(1 - seat)].length,
+  points: (s, seat) => s.pits[storeOf(seat)].length,
+  sound: () => null,
+  async render(v) {
+    const before = view;
+    view = v;
+    const seat = v.seat === 1 ? 1 : 0;
+    pits.forEach((pit, i) => {
+      const [x, y] = spot(i, seat), isStore = i === 6 || i === 13;
+      pit.className = `pit ${isStore ? 'store' : ''} ${y < 50 && isStore ? 'top' : ''} ${isStore ? '' : x < 50 ? 'l' : 'r'}`;
+      Object.assign(pit.style, { left: x + '%', top: y + '%', width: isStore ? '62%' : '25%', height: isStore ? '7.6%' : '10.6%' });
+      pit.setAttribute('aria-label', `${shownName(v.players[ownerOf(i)] || bitchat.me)} ${v.state.pits[i].length}`);
+    });
+    if (v.isNew && before && before.players === v.players) {
+      const ghost = JSON.parse(shown);
+      isSowing = true;
+      let n = 0;
+      const steps = [];
+      sow(ghost, v.last.data, (what) => steps.push([JSON.stringify(ghost), what]));
+      for (const [step, what] of steps) { if (view !== v) break; lay(JSON.parse(step), seat); if (what) play(what); else tone(360 + 28 * n++, { long: 0.07, kind: 'triangle', loud: 0.12 }); await wait(130); }
+      isSowing = false;
+      if (view !== v) return;
+    }
+    shown = JSON.stringify(v.state);
+    lay(v.state, seat);
+    pits.forEach((pit, i) => pit.classList.toggle('can', v.isMine && moves(v.state).includes(i)));
+  }
+});
+
+</script>

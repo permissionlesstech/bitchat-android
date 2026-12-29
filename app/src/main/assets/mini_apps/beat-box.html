@@ -1,0 +1,54 @@
+<!doctype html>
+<title>Beat box</title>
+<meta name="description" content="Build a loop together, one tap at a time">
+<meta name="bitchat-icon" content="🥁">
+<meta name="bitchat-players" content="1-64">
+<!--kit-->
+<style>
+  #box { background: #3b3733; border-radius: 28px; padding: 14px 12px; box-shadow: var(--shadow), inset 0 -7px 0 rgba(0,0,0,.25); display: flex; flex-direction: column; gap: 12px; direction: ltr; }
+  #lights { display: grid; grid-template-columns: 30px repeat(8, 1fr); gap: 5px; } #lights i { height: 6px; border-radius: 9px; background: rgba(255,255,255,.14); } #lights i:first-child { visibility: hidden; } #lights i.on { background: #ffcf70; box-shadow: 0 0 10px #ffcf70; }
+  #keys { display: grid; grid-template-columns: 30px repeat(8, 1fr); gap: 5px; } #keys span { display: grid; place-items: center; font-size: 17px; color: var(--of); font-weight: 700; } #keys button { aspect-ratio: 1/1.1; border-radius: 10px; background: #514b45; transition: background .12s, transform .12s; } #keys button.beat { background: #5d564f; }
+  #keys button.on { background: var(--of); box-shadow: inset 0 -4px 0 rgba(0,0,0,.18); } #keys button.hit { transform: scale(1.13); filter: brightness(1.3); }
+  #bar { display: flex; align-items: center; gap: 10px; color: #f4efe6; } #bar button { height: 48px; min-width: 48px; border-radius: 15px; background: #514b45; font-weight: 700; display: grid; place-items: center; } #bar button.on { background: #ffcf70; color: #2b2825; } #bar svg { width: 24px; fill: currentColor; } #bar .tempo { margin-left: auto; display: flex; align-items: center; gap: 4px; font-variant-numeric: tabular-nums; font-weight: 700; } #bar .tempo span { min-width: 38px; text-align: center; }
+</style>
+<main><div class="grow"></div><div id="box"><div id="bar"></div><div id="lights"></div><div id="keys"></div></div><div id="status" role="status"></div><div id="hint"></div><div id="actions"></div><div class="grow"></div></main>
+<script>
+const COLORS = ['#e8837a', '#eba45f', '#ecc65a', '#a9c37a', '#76b7a9', '#7aa7cf', '#a78fc7', '#d58fb0'], SIGNS = ['●', '▲', '✦', '5', '4', '3', '2', '1'], NOTES = [659, 523, 440, 392, 330];
+const PLAY = [(at) => tone(140, { at, long: 0.24, to: 42, loud: 0.55 }), (at) => { hiss({ at, long: 0.16, hz: 1900, loud: 0.4 }); tone(190, { at, long: 0.09, loud: 0.12, kind: 'triangle' }); }, (at) => hiss({ at, long: 0.045, hz: 8000, kind: 'highpass', loud: 0.2 }), ...NOTES.map((hz) => (at) => { tone(hz, { at, long: 0.34, kind: 'triangle', loud: 0.13 }); tone(hz * 2, { at, long: 0.18, loud: 0.035 }); })];
+let bar = 0, isOn = false, next = 0, step = 0, timer = 0, isStarting = false;
+const shared = Shared({
+  init: () => ({ on: {}, tempo: 100 }),
+  apply(s, d, from) { if (isInt(d.at, 0, 127)) { if (d.v) s.on[d.at] = from; else delete s.on[d.at]; } if (isInt(d.tempo, 60, 180)) s.tempo = d.tempo; if (d.clear) s.on = {}; },
+  render(s) {
+    $('#bar').replaceChildren(el('button' + (isOn ? '.on' : ''), { onclick: toggle, 'aria-label': isOn ? t('Stop') : t('Play'), html: isOn ? '<svg viewBox="0 0 24 24"><path d="M6 6h12v12H6z"/></svg>' : '<svg viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z"/></svg>' }),
+      ...[0, 1].map((k) => el('button' + (bar === k ? '.on' : ''), { onclick: () => { bar = k; play('tap'); shared.show(); }, 'aria-pressed': String(bar === k) }, 'AB'[k])),
+      el('div.tempo', {}, el('button', { 'aria-label': '−', onclick: () => sendSoon({ tempo: Math.max(60, s.tempo - 5) }) }, '−'), el('span', {}, String(s.tempo)), el('button', { 'aria-label': '+', onclick: () => sendSoon({ tempo: Math.min(180, s.tempo + 5) }) }, '+')));
+    if (!$('#lights').children.length) $('#lights').append(...range(9, () => el('i')));
+    const keys = $('#keys');
+    if (!keys.children.length) keys.append(...range(8, (row) => [el('span', { style: { '--of': COLORS[row] } }, SIGNS[row]), ...range(8, (x) => el('button' + (x % 4 ? '' : '.beat'), { style: { '--of': COLORS[row] }, onclick: () => tap(row, x) }))]).flat());
+    keys.querySelectorAll('button').forEach((b, i) => { const by = s.on[at(Math.floor(i / 8), i % 8)]; b.classList.toggle('on', !!by); b.setAttribute('aria-pressed', String(!!by)); b.setAttribute('aria-label', `${SIGNS[Math.floor(i / 8)]} ${i % 8 + 1}`); });
+    const names = [...new Set(Object.values(s.on))]; $('#status').replaceChildren(el('div.row', {}, names.slice(0, 7).map((id) => face(id)))); $('#hint').textContent = names.length ? '' : t(ABOUT);
+    $('#actions').replaceChildren(...(names.length ? [sureButton(t('Clear'), t('Tap again to confirm'), () => sendSoon({ clear: 1 }))] : []));
+  }
+});
+const at = (row, x) => bar * 64 + row * 8 + x;
+function tap(row, x) { const i = at(row, x), v = shared.state.on[i] ? 0 : 1; if (v && !isOn) PLAY[row](0); buzz('tap'); sendSoon({ at: i, v }); }
+function toggle() {
+  isOn = !isOn; clearInterval(timer); document.querySelectorAll('#lights i').forEach((n) => n.classList.remove('on'));
+  if (isOn) { Store.set('sound', true); const c = Sound.wake(); if (!c) { isOn = false; return; } step = 0; next = c.currentTime + 0.12; timer = setInterval(plan, 40); }
+  shared.show();
+}
+function plan() {
+  const c = Sound.context, s = shared.state, long = 30 / s.tempo;
+  if (c.currentTime - next > 0.5) next = c.currentTime + 0.05;
+  const isTwo = Object.keys(s.on).some((i) => i > 63);
+  while (next < c.currentTime + 0.13) {
+    const k = step % (isTwo ? 16 : 8), swing = k % 2 ? long * 0.12 : 0, when = Math.max(0, next - c.currentTime + swing), hits = range(8).filter((row) => s.on[Math.floor(k / 8) * 64 + row * 8 + k % 8]);
+    hits.forEach((row) => PLAY[row](when)); setTimeout(() => light(k, hits), when * 1000); next += long; step++;
+  }
+}
+function light(k, hits) {
+  if (!isOn) return; const isHere = Math.floor(k / 8) === bar; document.querySelectorAll('#lights i').forEach((n, i) => n.classList.toggle('on', isHere && i === k % 8 + 1));
+  if (isHere) for (const row of hits) { const b = document.querySelectorAll('#keys button')[row * 8 + k % 8]; b.classList.add('hit'); setTimeout(() => b.classList.remove('hit'), 110); }
+}
+</script>

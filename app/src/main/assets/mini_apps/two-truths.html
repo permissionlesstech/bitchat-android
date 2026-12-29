@@ -1,0 +1,48 @@
+<!doctype html>
+<title>Two truths and a lie</title>
+<meta name="description" content="Tell three things about yourself. One of them is a lie.">
+<meta name="bitchat-icon" content="🤔">
+<meta name="bitchat-players" content="2-8">
+<!--kit-->
+<style>
+  #teller { display: flex; justify-content: center; align-items: center; gap: 10px; font-size: 19px; font-weight: 700; } #teller .face { width: 44px; height: 44px; font-size: 20px; }
+  #tales { display: flex; flex-direction: column; gap: 12px; } .tale { position: relative; min-height: 84px; padding: 16px 18px; border-radius: 22px; background: var(--card); box-shadow: var(--shadow); text-align: start; font-size: 17px; font-weight: 550; display: flex; flex-direction: column; gap: 10px; justify-content: center; overflow-wrap: anywhere; transition: transform .2s var(--spring), background .4s; }
+  .tale:nth-child(odd) { rotate: -.7deg; } .tale:nth-child(even) { rotate: .7deg; } button.tale:active { transform: scale(.97); } .tale.mine { box-shadow: inset 0 0 0 3px var(--ink); } .tale.lie { background: #c8553d; color: #fff; } .tale.true { background: var(--sage); color: #fff; } .votes { display: flex; gap: 4px; } .votes:empty { display: none; }
+  #write { display: flex; flex-direction: column; gap: 10px; } #write div { display: flex; gap: 8px; align-items: center; } #write .field { background: var(--card); } #write button { flex: none; width: 52px; height: 52px; border-radius: 16px; background: var(--sunken); font-size: 24px; filter: grayscale(1); opacity: .6; } #write button.on { background: #c8553d; filter: none; opacity: 1; }
+</style>
+<main><div class="grow"></div><div id="teller"></div><div id="tales"></div><div id="write"></div><div id="status" role="status"></div><div id="hint"></div><div id="actions"></div><div class="grow"></div></main>
+<script>
+let lie = 2;
+const turnOf = (s) => s.turn, voted = (s) => Object.keys(s.votes).length;
+const match = Game({
+  seats: [2, 8], isFree: true,
+  setup: ({ n }) => ({ n, turn: 0, tales: null, lie: null, votes: {}, points: Array(n).fill(0), past: null, over: false }),
+  canAct: (s, seat) => (s.tales ? seat !== s.turn && s.votes[seat] === undefined : seat === s.turn),
+  play(s, d, seat) {
+    if (!d || d.t !== s.turn) return false;
+    if (Array.isArray(d.w)) { if (seat !== s.turn || s.tales || d.w.length !== 3 || !d.w.every((x) => typeof x === 'string' && x.trim() && x.length <= 140) || !isInt(d.lie, 0, 2)) return false; s.tales = d.w; s.lie = d.lie; s.past = null; return; }
+    if (seat === s.turn || !s.tales || s.votes[seat] !== undefined || !isInt(d.v, 0, 2)) return false;
+    s.votes[seat] = d.v;
+    if (voted(s) < s.n - 1) return;
+    for (const [k, v] of Object.entries(s.votes)) if (v === s.lie) s.points[k]++; else s.points[s.turn]++;
+    s.past = { turn: s.turn, tales: s.tales, lie: s.lie, votes: s.votes };
+    s.turn++; s.tales = null; s.votes = {}; s.lie = null;
+    if (s.turn >= s.n) s.over = true;
+  },
+  result(s) { if (!s.over) return null; const top = Math.max(...s.points); return { winner: range(s.n).filter((i) => s.points[i] === top) }; },
+  points: (s, seat) => s.points[seat], takes: (v) => (v.state.past && v.last.data.v !== undefined ? 5200 : 0),
+  sound: (v) => (v.flight ? 'dice' : v.last.data.w ? 'slide' : 'tap'),
+  status: (s, v) => (s.tales ? (v.seat === s.turn ? t('They are guessing') : v.isMine ? t('Which one is the lie?') : t('Waiting for the others')) : v.isMine ? t('Mark the lie with 🤥') : t('{0} is making something up', nameOf(v.players[s.turn]))),
+  buttons(s, v, add) { if (v.isMine && !s.tales) add(t('Tell them'), () => { const w = [...document.querySelectorAll('#write .field')].map((f) => f.value.trim()); if (w.some((x) => !x)) { toast(t('Write all three')); return; } document.querySelectorAll('#write .field').forEach((f) => { f.value = ''; }); match.move({ t: s.turn, w, lie }); }); },
+  render(v) {
+    const { state: s, seat } = v, p = v.flight || v.isOver ? s.past : null, at = p ? p.turn : s.turn, tales = p ? p.tales : s.tales, votes = p ? p.votes : s.votes, who = v.players[at];
+    $('#teller').hidden = !v.isOn || !who; if (who) $('#teller').replaceChildren(face(who), shownName(who));
+    $('#tales').hidden = !tales;
+    if (tales) $('#tales').replaceChildren(...tales.map((x, i) => el('button.tale' + (votes[seat] === i ? '.mine' : '') + (p ? p.lie === i ? '.lie' : '.true' : '') + (v.isNew && v.last.data.w ? '.rise' : ''), { dir: 'auto', onclick: () => v.isMine && match.move({ t: s.turn, v: i }) }, x, el('div.votes', {}, p ? Object.keys(votes).filter((k) => votes[k] === i).map((k) => face(v.players[k])) : []))));
+    if (v.flight && p) { play(p.votes[seat] === p.lie ? 'coin' : 'pop'); if (p.votes[seat] === p.lie) buzz('success'); }
+    const writes = v.isMine && !s.tales, box = $('#write'); box.hidden = !writes;
+    if (writes && !box.children.length) box.append(...range(3, (i) => el('div', {}, el('input.field', { maxLength: 140, placeholder: String(i + 1), dir: 'auto', 'aria-label': String(i + 1) }), el('button', { 'aria-label': '🤥', onclick: () => { lie = i; play('tap'); match.show(); } }, '🤥'))));
+    [...box.querySelectorAll('button')].forEach((b, i) => { b.classList.toggle('on', i === lie); b.setAttribute('aria-pressed', String(i === lie)); });
+  }
+});
+</script>

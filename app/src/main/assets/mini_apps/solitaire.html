@@ -1,0 +1,42 @@
+<!doctype html>
+<title>Solitaire</title>
+<meta name="description" content="Tap a card and it goes where it fits. Same cards for all each day.">
+<meta name="bitchat-icon" content="♠️">
+<meta name="bitchat-players" content="1-64">
+<!--kit-->
+<style>
+  main { padding-inline: 8px; } #felt { position: relative; background: #3f7467; border-radius: 22px; box-shadow: var(--shadow), inset 0 0 0 5px rgba(0,0,0,.09); height: calc(var(--h) * 1px); direction: ltr; transition: height .3s; }
+  .slot, .playing { position: absolute; width: var(--w); height: calc(var(--w) * 1.4); border-radius: 7px; } .slot { box-shadow: inset 0 0 0 2px rgba(255,255,255,.16); display: grid; place-items: center; color: rgba(255,255,255,.22); font-size: 22px; }
+  .playing { background: #fffdf6; color: #2b2825; box-shadow: 0 1px 3px rgba(0,0,0,.35), inset 0 0 0 1px rgba(0,0,0,.07); transition: left .26s var(--ease), top .26s var(--ease); display: block; text-align: left; overflow: hidden; } .playing.red { color: #bf3b2b; } .playing b { position: absolute; top: 1px; left: 5px; font-size: calc(var(--w) * .36); line-height: 1.15; letter-spacing: -1px; } .playing i { position: absolute; font-style: normal; top: 2px; right: 4px; font-size: calc(var(--w) * .28); } .playing u { text-decoration: none; position: absolute; left: 0; right: 0; bottom: 1px; text-align: center; font-size: calc(var(--w) * .56); line-height: 1.1; }
+  .playing.down { background: #4f7390 center/9px 9px; background-image: radial-gradient(circle, rgba(255,255,255,.32) 1.6px, transparent 2px); box-shadow: inset 0 0 0 3px #fffdf6, 0 1px 3px rgba(0,0,0,.35); } .playing.down > * { display: none; } .playing.no { animation: shake .1s 3; }
+</style>
+<main><div id="stats"></div><div id="felt"></div><div id="status" role="status"></div><div id="hint"></div><div id="actions"></div><div id="scores"></div></main>
+<script>
+const SUITS = ['♠', '♥', '♣', '♦'], NAMES = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'], scores = Scores($('#scores'), { low: true, day: true, format: clock }); let game = null, past = []; const suit = (c) => Math.floor(c / 13), rank = (c) => c % 13, isRed = (c) => suit(c) % 2 === 1;
+function begin(seed) { const cards = Random('cards|' + seed).shuffle(range(52)), piles = range(7, (i) => range(i + 1, () => cards.pop())); game = { seed, piles, open: piles.map(() => 1), stock: cards, waste: [], home: [0, 0, 0, 0], time: 0, moves: 0, isOver: false }; past = []; show(); }
+const onHome = (c) => game.home[suit(c)] === rank(c), onPile = (c, p) => { const last = game.piles[p][game.piles[p].length - 1]; return last === undefined ? rank(c) === 12 : rank(last) === rank(c) + 1 && isRed(last) !== isRed(c); };
+const keep = () => { past.push(JSON.stringify(game)); if (past.length > 200) past.shift(); }, turnUp = (p) => { game.open[p] = Math.min(game.piles[p].length, Math.max(game.open[p], game.piles[p].length ? 1 : 0)); };
+function done() { game.moves++; if (game.home.every((n) => n === 13)) { game.isOver = true; if (!(game.seed === dayKey() && scores.post(game.time))) play('win'); confetti(); buzz('success'); } show(); }
+function tap(c) {
+  if (game.isOver) return; if (game.stock.includes(c)) { deal(); return; } const w = game.waste.indexOf(c), p = game.piles.findIndex((x) => x.includes(c)), at = p >= 0 ? game.piles[p].indexOf(c) : -1;
+  if (w >= 0 && w !== game.waste.length - 1 || p >= 0 && at < game.piles[p].length - game.open[p]) { no(c); return; } const isLast = w >= 0 || at === game.piles[p].length - 1;
+  if (isLast && onHome(c)) { keep(); if (w >= 0) game.waste.pop(); else { game.piles[p].pop(); game.open[p]--; turnUp(p); } game.home[suit(c)]++; tone(440 + rank(c) * 40, { long: 0.16, kind: 'triangle', loud: 0.12 }); done(); return; }
+  const isWholeKing = p >= 0 && rank(c) === 12 && at === 0, options = range(7).filter((q) => q !== p && onPile(c, q) && !isWholeKing).sort((a, b) => !!game.piles[b].length - !!game.piles[a].length); if (!options.length) { no(c); return; } keep(); const moved = w >= 0 ? [game.waste.pop()] : game.piles[p].splice(at); if (p >= 0) { game.open[p] -= moved.length; turnUp(p); } game.piles[options[0]].push(...moved); game.open[options[0]] += moved.length; play('place'); done();
+}
+const no = (c) => { play('no'); const n = nodes.get(c); n.classList.add('no'); setTimeout(() => n.classList.remove('no'), 320); }, deal = () => { if (game.isOver || !game.stock.length && !game.waste.length) return; keep(); if (game.stock.length) game.waste.push(game.stock.pop()); else { game.stock = game.waste.reverse(); game.waste = []; } play('slide'); done(); };
+const canFinish = () => !game.isOver && !game.stock.length && !game.waste.length && game.piles.every((p, i) => game.open[i] === p.length); async function finish() { while (!game.isOver) { const p = game.piles.findIndex((x) => x.length && onHome(x[x.length - 1])); if (p < 0) return; tap(game.piles[p][game.piles[p].length - 1]); await wait(70); } }
+const nodes = new Map();
+function show() {
+  Store.set('game', { ...game, past: undefined }); const felt = $('#felt'), wide = (felt.clientWidth || 360) - 14, w = Math.floor(wide / 7) - 4, x = (i) => 9 + i * (w + 4) + (wide - 7 * (w + 4)) / 2, high = w * 1.4, top2 = 10 + high + 14; felt.style.setProperty('--w', w + 'px');
+  if (!felt.children.length) { felt.append(...range(4, (i) => el('div.slot', {}, SUITS[i])), el('button.slot', { onclick: deal, 'aria-label': t('Start over') }, '↻'), ...range(7, () => el('div.slot'))); range(52, (c) => { const n = el('button.playing' + (isRed(c) ? '.red' : ''), { onclick: () => tap(c) }, el('b', {}, NAMES[rank(c)]), el('i', {}, SUITS[suit(c)]), el('u', {}, SUITS[suit(c)])); nodes.set(c, n); felt.append(n); }); }
+  const place = (n, a, b) => { n.style.left = a + 'px'; n.style.top = b + 'px'; }, slots = felt.querySelectorAll('.slot'); range(4, (i) => place(slots[i], x(i), 10)); place(slots[4], x(6), 10); range(7, (i) => place(slots[5 + i], x(i), top2));
+  let low = 0; const put = (c, a, b, z, isUp) => { const n = nodes.get(c); place(n, a, b); n.style.zIndex = z; n.style.visibility = ''; n.classList.toggle('down', !isUp); n.setAttribute('aria-label', isUp ? NAMES[rank(c)] + SUITS[suit(c)] : '?'); };
+  range(4, (s) => range(game.home[s], (r) => put(s * 13 + r, x(s), 10, r + 1, true))); game.stock.forEach((c, i) => put(c, x(6), 10, i + 1, false)); game.waste.forEach((c, i) => { const back = Math.min(2, game.waste.length - 1 - i); put(c, x(5) - (2 - back) * 0 - back * 11, 10, i + 1, true); });
+  [game.stock, ...range(4, (s) => range(game.home[s], (r) => s * 13 + r))].forEach((pack) => pack.slice(0, -2).forEach((c) => { nodes.get(c).style.visibility = 'hidden'; }));
+  game.piles.forEach((p, i) => { const room = 330 - high, closed = p.length - game.open[i], need = closed * 9 + game.open[i] * w * 0.5, k = Math.min(1, room / Math.max(1, need)); let y = top2; p.forEach((c, j) => { put(c, x(i), y, j + 1, j >= closed); y += (j < closed ? 9 : w * 0.5) * k; }); low = Math.max(low, y); }); felt.style.setProperty('--h', Math.max(low + high * 0.72, 330));
+  stats([[t('Time'), clock(game.time)], [t('Moves'), number(game.moves)]]); const isToday = game.seed === dayKey(); $('#status').textContent = game.isOver ? t('All home') : ''; $('#hint').textContent = game.moves < 3 ? t(ABOUT) : '';
+  $('#actions').replaceChildren(...(game.isOver ? [] : [el('button.pill.soft', { disabled: !past.length, onclick: () => { const time = game.time; game = JSON.parse(past.pop()); game.time = time; play('slide'); show(); } }, t('Undo'))]), ...(canFinish() ? [el('button.pill', { onclick: finish }, t('Finish'))] : []), ...(game.isOver ? [] : [sureButton(t('Start over'), t('Tap again to confirm'), () => begin(game.seed))]), isToday ? el('button.pill.soft', { onclick: () => begin(secret()) }, t('Another one')) : el('button.pill.soft', { onclick: () => begin(dayKey()) }, t('The one of today')));
+}
+setInterval(() => { if (game && !game.isOver && game.moves && !document.hidden) { game.time++; stats([[t('Time'), clock(game.time)], [t('Moves'), number(game.moves)]]); if (game.time % 5 === 0) Store.set('game', game); } }, 1000); addEventListener('resize', () => game && show());
+const shared = Shared({ init: () => ({}), apply() {}, render() { if (game) show(); }, ready() { scores.ready(); const saved = Store.get('game', null); if (saved && saved.seed === dayKey()) { game = saved; show(); } else begin(dayKey()); } });
+</script>

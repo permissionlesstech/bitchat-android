@@ -1192,6 +1192,10 @@
     <string name="mini_app">মিনি অ্যাপ</string>
     <string name="mini_apps_title">অ্যাপ</string>
     <string name="mini_apps_explanation">একসঙ্গে খোলার জন্য একটি অ্যাপ বেছে নিন। এটি যা পাঠায় তা এই চ্যাটেই থাকে।</string>
+    <string name="mini_apps_for_two">দুজনের জন্য</string>
+    <string name="mini_apps_for_groups">আড্ডার খেলা</string>
+    <string name="mini_apps_together">একসাথে</string>
+    <string name="mini_apps_alone">একা</string>
     <string name="mini_apps_added">যোগ করা হয়েছে</string>
     <string name="mini_app_add">অ্যাপ যোগ করুন</string>
     <string name="mini_app_add_hint">সবকিছু সহ একটি HTML ফাইল, সর্বোচ্চ 512 KB</string>
@@ -1225,12 +1229,4 @@
         <item quantity="one">%d জন এখানে</item>
         <item quantity="other">%d জন এখানে</item>
     </plurals>
-    <string name="mini_app_chess">দাবা</string>
-    <string name="mini_app_chess_about">দুজনের জন্য। গ্রুপের অন্যরা দেখতে পারেন।</string>
-    <string name="mini_app_four_in_a_row">এক সারিতে চার</string>
-    <string name="mini_app_four_in_a_row_about">দুজনের জন্য। আগে চারটি সারিতে সাজান।</string>
-    <string name="mini_app_sea_battle">নৌযুদ্ধ</string>
-    <string name="mini_app_sea_battle_about">দুজনের জন্য। অন্যজনের সব জাহাজ খুঁজুন।</string>
-    <string name="mini_app_doodle_wall">আঁকার দেয়াল</string>
-    <string name="mini_app_doodle_wall_about">সবার জন্য। একই সময়ে একসঙ্গে আঁকুন।</string>
 </resources>

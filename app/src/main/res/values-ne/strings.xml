@@ -1192,6 +1192,10 @@
     <string name="mini_app">मिनी एप</string>
     <string name="mini_apps_title">एपहरू</string>
     <string name="mini_apps_explanation">सँगै खोल्न एउटा एप छान्नुहोस्। यसले पठाउने कुरा यही च्याटमा रहन्छ।</string>
+    <string name="mini_apps_for_two">दुई जनाका लागि</string>
+    <string name="mini_apps_for_groups">जमघटका खेल</string>
+    <string name="mini_apps_together">सँगै</string>
+    <string name="mini_apps_alone">एक्लै</string>
     <string name="mini_apps_added">थपिएका</string>
     <string name="mini_app_add">एप थप्नुहोस्</string>
     <string name="mini_app_add_hint">सबै कुरा समेटिएको HTML फाइल, 512 KB सम्म</string>
@@ -1225,12 +1229,4 @@
         <item quantity="one">%d जना यहाँ</item>
         <item quantity="other">%d जना यहाँ</item>
     </plurals>
-    <string name="mini_app_chess">चेस</string>
-    <string name="mini_app_chess_about">दुई जनाका लागि। समूहका अरूले हेर्न सक्छन्।</string>
-    <string name="mini_app_four_in_a_row">एक लहरमा चार</string>
-    <string name="mini_app_four_in_a_row_about">दुई जनाका लागि। पहिले चारको लहर बनाउनुहोस्।</string>
-    <string name="mini_app_sea_battle">समुद्री युद्ध</string>
-    <string name="mini_app_sea_battle_about">दुई जनाका लागि। अर्काका सबै जहाज खोज्नुहोस्।</string>
-    <string name="mini_app_doodle_wall">कोर्ने भित्ता</string>
-    <string name="mini_app_doodle_wall_about">सबैका लागि। एकै समयमा सँगै कोर्नुहोस्।</string>
 </resources>

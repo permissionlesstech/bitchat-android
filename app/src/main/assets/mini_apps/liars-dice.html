@@ -1,0 +1,101 @@
+<!doctype html>
+<title>Liar's dice</title>
+<meta name="description" content="Only you see your dice. Bid higher or call the liar.">
+<meta name="bitchat-icon" content="🤥">
+<meta name="bitchat-players" content="2-6">
+<!--kit-->
+<style>
+  #table { border-radius: 28px; background: radial-gradient(circle at 50% 30%, #8a4b40, #6c372f); padding: 16px; display: flex; flex-direction: column; gap: 14px; box-shadow: var(--shadow), inset 0 0 0 5px rgba(0,0,0,.12); color: #fbf3e4; direction: ltr; }
+  #cups { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px 16px; min-height: 92px; } .cup { display: flex; flex-direction: column; align-items: center; gap: 5px; font-size: 13px; font-weight: 600; max-width: 140px; }
+  .cup .box { height: 54px; display: flex; align-items: flex-end; gap: 3px; } .cup svg { width: 50px; } .cup .die { width: 25px; } .cup .die.hit { box-shadow: 0 0 0 3px var(--ochre); } .cup.turn { color: #ffdf9a; } .cup.turn svg { animation: pulse 1.4s infinite; } .cup.gone { opacity: .4; }
+  .cup .box.open .die { animation: arrive .35s var(--spring) both; }
+  #bid { align-self: center; display: flex; align-items: center; gap: 12px; min-height: 66px; padding: 8px 20px; border-radius: 99px; background: rgba(0,0,0,.22); font-size: 34px; font-weight: 750; } #bid .die { width: 46px; } #bid:empty { visibility: hidden; }
+  #own { display: flex; justify-content: center; gap: 8px; } #own .die { width: 48px; } #own.rolling .die { animation: tumble .5s var(--ease) both; } @keyframes tumble { from { transform: translateY(-30px) rotate(220deg); opacity: 0; } }
+  #make { display: flex; justify-content: center; align-items: center; gap: 6px; direction: ltr; } #make .die { width: 46px; } #make b { font-size: 28px; min-width: 40px; text-align: center; font-variant-numeric: tabular-nums; } #make .icon { background: var(--sunken); color: var(--ink); }
+</style>
+<main><div class="grow"></div><div id="table"><div id="cups"></div><div id="bid"></div><div id="own"></div></div><div id="status" role="status"></div><div id="hint"></div><div id="make"></div><div id="actions"></div><div class="grow"></div></main>
+<script>
+// Everyone first sends the hash of a secret. The dice of each follow from their own secret and all hashes, so nobody
+// can choose them or see those of others, and when somebody calls the liar all secrets are shown and checked.
+const short = (x) => sha256(x).slice(0, 14), bots = {};
+let bid = [1, 2], fired = '';
+const roll = (s, seat, key) => { const random = Random(`${key}|${s.seals.join()}`); return range(s.left[seat], () => random.int(6) + 1).sort(); };
+const alive = (s) => range(s.n).filter((i) => s.left[i] > 0), after = (s, seat) => { let i = seat; do i = (i + 1) % s.n; while (!s.left[i]); return i; };
+const isSealed = (s) => alive(s).every((i) => s.seals[i]);
+const isHigher = (a, b) => !b || a[0] > b[0] || (a[0] === b[0] && a[1] > b[1]);
+const keyOf = (round, deal) => { const keys = Store.get('keys', {}), id = `${round}.${deal}`; if (!keys[id]) { Store.set('keys', { ...Object.fromEntries(Object.entries(keys).slice(-6)), [id]: secret() }); } return Store.get('keys')[id]; };
+const match = Game({
+  seats: [2, 6], isFree: true, bots: 2, botWait: 700,
+  setup: ({ n }) => ({ n, deal: 0, left: Array(n).fill(4), seals: Array(n).fill(null), open: Array(n).fill(null), turn: 0, bid: null, by: null, call: null, past: null }),
+  canAct: (s, seat) => isSealed(s) && s.call === null && s.turn === seat,
+  play(s, d, seat) {
+    if (!d || d.n !== s.deal || !s.left[seat]) return false;
+    if (typeof d.h === 'string') { if (s.seals[seat]) return false; if (!s.seals.some(Boolean)) s.past = s.past && { ...s.past, isOld: true }; s.seals[seat] = d.h.slice(0, 20); return; }
+    if (!isSealed(s)) return false;
+    if (typeof d.key === 'string') {
+      if (s.call === null || s.open[seat] || short(d.key) !== s.seals[seat]) return false;
+      s.open[seat] = roll(s, seat, d.key);
+      if (!alive(s).every((i) => s.open[i])) return;
+      const n = s.open.flat().filter((x) => x === s.bid[1]).length, loser = n >= s.bid[0] ? s.call : s.by;
+      s.past = { open: s.open, bid: s.bid, n, loser, call: s.call, by: s.by };
+      s.left[loser]--; s.turn = s.left[loser] ? loser : alive(s).length > 1 ? after(s, loser) : loser;
+      s.deal++; s.seals = Array(s.n).fill(null); s.open = Array(s.n).fill(null); s.bid = s.by = s.call = null;
+      return;
+    }
+    if (s.turn !== seat || s.call !== null) return false;
+    if (d.liar) { if (!s.bid) return false; s.call = seat; return; }
+    if (!Array.isArray(d.bid) || !isInt(d.bid[0], 1, 24) || !isInt(d.bid[1], 1, 6) || !isHigher(d.bid, s.bid)) return false;
+    s.bid = d.bid; s.by = seat; s.turn = after(s, seat);
+  },
+  result: (s) => (alive(s).length < 2 ? { winner: alive(s)[0] } : null),
+  isOut: (s, seat) => !s.left[seat], points: (s, seat) => s.left[seat],
+  bot(s, seat, random) {
+    if (!s.left[seat]) return null;
+    const id = seat + '.' + s.deal; bots[id] = bots[id] || secret();
+    if (!s.seals[seat]) return { n: s.deal, h: short(bots[id]) };
+    if (!isSealed(s)) return null;
+    if (s.call !== null) return s.open[seat] ? null : { n: s.deal, key: bots[id] };
+    if (s.turn !== seat) return null;
+    const own = roll(s, seat, bots[id]), rest = total(s) - own.length, chance = (b) => own.filter((x) => x === b[1]).length + rest / 6 - b[0];
+    if (s.bid && chance(s.bid) < -0.9 - random.next() * 0.5) return { n: s.deal, liar: 1 };
+    const options = range(6, (i) => { const b = [1, i + 1]; while (!isHigher(b, s.bid)) b[0]++; return b; }).sort((a, b) => chance(b) - chance(a));
+    return s.bid && chance(options[0]) < -1.4 ? { n: s.deal, liar: 1 } : { n: s.deal, bid: options[random.next() < 0.8 ? 0 : 1] };
+  },
+  takes: (v) => (v.state.past && !v.state.past.isOld && !v.state.seals.some(Boolean) && v.last.data.key ? 3600 : 0),
+  sound: (v) => (v.last.data.liar ? 'no' : v.last.data.bid ? 'place' : v.last.data.h ? 'dice' : 'tap'),
+  status(s, v) {
+    const p = s.past; if (!v.isOver && s.call !== null) return `${shownName(v.players[s.call])}: ${t('Liar!')}`;
+    if (!isSealed(s)) return t('Rolling');
+    return '';
+  },
+  buttons(s, v, add) {
+    if (!v.isMine) return;
+    add(t('Bid'), () => { if (isHigher(bid, s.bid)) match.move({ n: s.deal, bid }); else { play('no'); toast(t('Bid higher than before')); } });
+    if (s.bid) add(t('Liar!'), () => match.move({ n: s.deal, liar: 1 }), 'button.pill.soft');
+  },
+  render(v) {
+    const { state: s, seat, isMine } = v, p = s.past, shows = v.flight && p, me = seat >= 0 && s.left[seat] > 0;
+    if (shows) setTimeout(() => { $('#status').textContent = p.n >= p.bid[0] ? t('The bid was right') : t('The bid was a lie'); play(p.n >= p.bid[0] ? 'coin' : 'lose'); }, 900);
+    $('#cups').replaceChildren(...range(s.n).filter((i) => i !== seat || shows).map((i) => {
+      const open = shows ? p.open[i] : null;
+      return el('div.cup' + (!shows && isSealed(s) && s.turn === i && s.call === null ? '.turn' : '') + (!s.left[i] && !open ? '.gone' : ''), {},
+        el('div.box' + (open ? '.open' : ''), {}, open ? open.map((n, k) => { const d = die(n, { style: { 'animation-delay': (i * 0.2 + k * 0.05) + 's' } }); if (n === p.bid[1]) d.classList.add('hit'); return d; }) : el('div', { html: '<svg viewBox="0 0 50 54"><path d="M9 6h32l6 42q-22 8-44 0z" fill="#c69a63"/><ellipse cx="25" cy="7" rx="16" ry="5" fill="#dcb67c"/><path d="M6 36q19 7 38 0l1 6q-20 7-40 0z" fill="#8f6a45"/></svg>' })),
+        el('span', {}, v.players[i] ? `${shownName(v.players[i])} · ${shows ? p.open[i] ? p.open[i].length : 0 : s.left[i]}` : ''));
+    }));
+    const now = shows ? p.bid : s.bid;
+    $('#bid').replaceChildren(...(now ? [`${now[0]} ×`, die(now[1])] : []));
+    const own = me && s.seals[seat] && isSealed(s) ? roll(s, seat, keyOf(match.match.round, s.deal)) : [];
+    $('#own').hidden = !!shows; $('#own').className = v.isNew && v.last.data.h && own.length ? 'rolling' : '';
+    $('#own').replaceChildren(...own.map((n) => die(n)));
+    if (isMine && !isHigher(bid, s.bid)) bid = s.bid[1] < 6 ? [s.bid[0], s.bid[1] + 1] : [s.bid[0] + 1, 1]; else if (isMine && !s.bid && v.isNew) bid = [1, own[0] || 1];
+    const button = (name, label, change) => el('button.icon', { 'aria-label': label, onclick: () => { bid = change(bid); play('tap'); match.show(); } }, name);
+    $('#make').hidden = !isMine;
+    $('#make').replaceChildren(button('−', '−', ([a, b]) => [Math.max(1, a - 1), b]), el('b', {}, String(bid[0])), button('+', '+', ([a, b]) => [Math.min(total(s), a + 1), b]), el('b', {}, '×'), button('‹', '‹', ([a, b]) => [a, b > 1 ? b - 1 : 6]), die(bid[1]), button('›', '›', ([a, b]) => [a, b % 6 + 1]));
+    // My own hash and secret go out by themselves.
+    if (!me || !v.isOn || v.result || v.flight) return;
+    const key = keyOf(match.match.round, s.deal), what = !s.seals[seat] ? { n: s.deal, h: short(key) } : isSealed(s) && s.call !== null && !s.open[seat] ? { n: s.deal, key } : null, id = what && `${match.match.round}.${s.deal}.${what.h ? 'h' : 'k'}.${match.isPractice}`;
+    if (what && fired !== id) { fired = id; setTimeout(async () => { await Store.flush(); if (match.match.state === s || match.match.state.deal === s.deal) match.move(what); }, 250); }
+  }
+});
+function total(s) { return s.left.reduce((a, b) => a + b, 0); }
+</script>

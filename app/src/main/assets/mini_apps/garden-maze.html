@@ -1,0 +1,101 @@
+<!doctype html>
+<title>Garden maze</title>
+<meta name="description" content="Get your snail across. Hedges slow the other down.">
+<meta name="bitchat-icon" content="🐌">
+<meta name="bitchat-players" content="2">
+<!--kit-->
+<style>
+  #garden { position: relative; aspect-ratio: 1; border-radius: 22px; background: #8fae7f; padding: 10px; direction: ltr; box-shadow: inset 0 0 0 4px #7a9a6a, var(--shadow); }
+  #ground { position: relative; width: 100%; height: 100%; }
+  .tile { position: absolute; width: 11.7%; height: 11.7%; border-radius: 9px; background: #e9dfc4; transition: background .2s; }
+  .tile.goal-a { background: #f0c9b2; } .tile.goal-b { background: #c5d6e2; }
+  .tile.can::after { content: ''; position: absolute; inset: 32%; border-radius: 50%; background: rgba(60,50,40,.35); animation: pulse 1.3s infinite; }
+  .knot { position: absolute; width: 8.4%; height: 8.4%; transform: translate(-50%, -50%); border-radius: 50%; z-index: 4; }
+  .knot::after { content: ''; position: absolute; inset: 36%; border-radius: 50%; background: rgba(60,90,50,.38); }
+  .hedge { position: absolute; border-radius: 9px; background: #46703f; box-shadow: inset 0 3px 0 #5d8a52, 0 3px 4px rgba(20,40,10,.35); z-index: 3; background-image: radial-gradient(circle, #5d8a52 28%, transparent 30%); background-size: 11px 11px; }
+  .hedge.new { animation: grow .4s var(--spring); } @keyframes grow { from { transform: scale(.1); } }
+  .hedge.ghost { opacity: .55; } .hedge.bad { background: var(--red); box-shadow: none; opacity: .5; }
+  .snail { position: absolute; width: 11.7%; height: 11.7%; transition: left .5s var(--ease), top .5s var(--ease); z-index: 5; pointer-events: none; display: grid; place-items: center; }
+  .snail svg { width: 88%; }
+</style>
+<main><div class="grow"></div><div id="garden"><div id="ground"></div></div><div id="status" role="status"></div><div id="hint"></div><div id="actions"></div><div class="grow"></div></main>
+<script>
+const N = 7, STEP = 14.7, WALLS = 6, ground = $('#ground');
+let view, plan = null;
+const has = (s, x, y, way) => s.walls.some((w) => w[0] === x && w[1] === y && w[2] === way);
+/** Whether a hedge stands between two fields next to each other. */
+function isShut(s, x, y, dx, dy) {
+  if (dx) { const a = dx > 0 ? x : x - 1; return has(s, a, y, 1) || has(s, a, y - 1, 1); }
+  const b = dy > 0 ? y : y - 1; return has(s, x, b, 0) || has(s, x - 1, b, 0);
+}
+const inside = (x, y) => x >= 0 && y >= 0 && x < N && y < N, WAYS = [[0, -1], [0, 1], [1, 0], [-1, 0]];
+const goal = (seat) => (seat ? N - 1 : 0);
+function distance(s, seat) {
+  const start = s.at[seat], far = { [start]: 0 }, list = [start];
+  for (const [x, y] of list) {
+    if (y === goal(seat)) return far[[x, y]];
+    for (const [dx, dy] of WAYS) { const to = [x + dx, y + dy]; if (inside(...to) && far[to] === undefined && !isShut(s, x, y, dx, dy)) { far[to] = far[[x, y]] + 1; list.push(to); } }
+  }
+  return Infinity;
+}
+function steps(s, seat) {
+  const [x, y] = s.at[seat], other = s.at[1 - seat], out = [];
+  for (const [dx, dy] of WAYS) {
+    const to = [x + dx, y + dy];
+    if (!inside(...to) || isShut(s, x, y, dx, dy)) continue;
+    if (to[0] !== other[0] || to[1] !== other[1]) { out.push(to); continue; }
+    const over = [to[0] + dx, to[1] + dy];
+    if (inside(...over) && !isShut(s, ...to, dx, dy)) out.push(over);
+    else for (const [ax, ay] of WAYS) if ((ax && !dx || ay && !dy) && inside(to[0] + ax, to[1] + ay) && !isShut(s, ...to, ax, ay)) out.push([to[0] + ax, to[1] + ay]);
+  }
+  return out;
+}
+function canPlant(s, [x, y, way], seat = s.turn) {
+  if (!s.left[seat] || !isInt(x, 0, N - 2) || !isInt(y, 0, N - 2) || (way !== 0 && way !== 1)) return false;
+  if (has(s, x, y, 0) || has(s, x, y, 1)) return false;
+  if (way ? has(s, x, y - 1, 1) || has(s, x, y + 1, 1) : has(s, x - 1, y, 0) || has(s, x + 1, y, 0)) return false;
+  const next = { ...s, walls: s.walls.concat([[x, y, way]]) };
+  return distance(next, 0) < Infinity && distance(next, 1) < Infinity;
+}
+const tiles = range(N * N, (i) => ground.appendChild(el('button.tile' + (i < N ? '.goal-a' : i >= N * (N - 1) ? '.goal-b' : ''), { onclick: () => { if (!view.isMine) return; plan = null; const m = steps(view.state, view.seat).find(([x, y]) => y * N + x === i); if (m) match.move(m); else paint(); }, 'aria-label': `${'ABCDEFG'[i % N]}${N - Math.floor(i / N)}`, style: { left: i % N * STEP + '%', top: Math.floor(i / N) * STEP + '%' } })));
+range((N - 1) ** 2, (i) => ground.appendChild(el('button.knot', { onclick: () => aim(i % (N - 1), Math.floor(i / (N - 1))), 'aria-label': `${t('Hedge')} ${'ABCDEF'[i % (N - 1)]}${N - 1 - Math.floor(i / (N - 1))}`, style: { left: (i % (N - 1) + 1) * STEP - 1.5 + '%', top: (Math.floor(i / (N - 1)) + 1) * STEP - 1.5 + '%' } })));
+function aim(x, y) {
+  if (!view.isMine || !view.state.left[view.seat]) return;
+  plan = plan && plan[0] === x && plan[1] === y ? [x, y, 1 - plan[2]] : [x, y, 0];
+  if (!canPlant(view.state, plan) && canPlant(view.state, [x, y, 1 - plan[2]])) plan[2] = 1 - plan[2];
+  play('tap'); match.show();
+}
+const hedge = ([x, y, way], name = '') => el('div.hedge' + name, { style: way ? { left: (x + 1) * STEP - 3.2 + '%', top: y * STEP + '%', width: '3.4%', height: '26.4%' } : { left: x * STEP + '%', top: (y + 1) * STEP - 3.2 + '%', width: '26.4%', height: '3.4%' } });
+const SNAIL = (color, way) => `<svg viewBox="0 0 48 48" style="transform:scaleX(${way})"><path d="M6 38c10 3 24 3 34 0 3-1 4-8 3-17" fill="none" stroke="#c9a77c" stroke-width="7" stroke-linecap="round"/><path d="M41 20l-3-8M45 20l2-8" stroke="#c9a77c" stroke-width="2.5" stroke-linecap="round"/><circle cx="22" cy="24" r="14" fill="${color}"/><path d="M22 24a4 4 0 1 1 4 4c-6 1-10-4-8-9 3-7 14-6 15 3" fill="none" stroke="rgba(255,255,255,.65)" stroke-width="3" stroke-linecap="round"/></svg>`;
+const snails = [0, 1].map((k) => ground.appendChild(el('div.snail', { html: SNAIL([INKS.clay, INKS.slate][k], k ? -1 : 1) })));
+function paint() {
+  const { state: s, isMine, seat, isNew, last } = view, can = isMine && !plan ? steps(s, seat) : [];
+  tiles.forEach((tile, i) => tile.classList.toggle('can', can.some(([x, y]) => y * N + x === i)));
+  snails.forEach((snail, k) => { snail.style.left = s.at[k][0] * STEP + '%'; snail.style.top = s.at[k][1] * STEP + '%'; });
+  ground.querySelectorAll('.hedge').forEach((h) => h.remove());
+  s.walls.forEach((w, i) => ground.append(hedge(w, isNew && last.data.length === 3 && i === s.walls.length - 1 ? '.new' : '')));
+  if (plan) ground.append(hedge(plan, canPlant(s, plan) ? '.ghost' : '.bad'));
+}
+const match = Game({
+  seats: 2, colors: [INKS.clay, INKS.slate],
+  setup: () => ({ turn: 0, at: [[3, 6], [3, 0]], left: [WALLS, WALLS], walls: [] }),
+  play(s, d, seat) {
+    if (!Array.isArray(d)) return false;
+    if (d.length === 3) { if (!canPlant(s, d, seat)) return false; s.walls.push(d); s.left[seat]--; }
+    else { if (!steps(s, seat).some((x) => x[0] === d[0] && x[1] === d[1])) return false; s.at[seat] = d; }
+    s.turn = 1 - seat;
+  },
+  result: (s) => (s.at[0][1] === 0 ? { winner: 0 } : s.at[1][1] === N - 1 ? { winner: 1 } : null),
+  bot(s, seat, random) {
+    const score = (n) => distance(n, 1 - seat) * 1.05 - distance(n, seat) + random.next() * 0.4;
+    const after = (d) => (d.length === 3 ? { ...s, walls: s.walls.concat([d]) } : { ...s, at: s.at.map((a, k) => (k === seat ? d : a)) });
+    const options = steps(s, seat).map((d) => [score(after(d)) + 0.15, d]);
+    if (s.left[seat] && distance(s, 1 - seat) < 6) for (const w of range(72, (i) => [i % 6, Math.floor(i / 6) % 6, i > 35 ? 1 : 0])) if (canPlant(s, w, seat)) options.push([score(after(w)), w]);
+    return options.sort((a, b) => b[0] - a[0])[0][1];
+  },
+  points: (s, seat) => '🌿' + s.left[seat],
+  sound: (v) => (v.last.data.length === 3 ? 'place' : 'slide'),
+  buttons(s, v, add) { if (plan && v.isMine && canPlant(s, plan)) add(t('Plant hedge'), () => { const d = plan; plan = null; match.move(d); }); },
+  render(v) { if (view && v.state !== view.state || !v.isMine) plan = null; if (v.isNew) plan = null; view = v; paint(); }
+});
+</script>

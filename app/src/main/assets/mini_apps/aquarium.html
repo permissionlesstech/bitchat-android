@@ -1,0 +1,80 @@
+<!doctype html>
+<title>Aquarium</title>
+<meta name="description" content="Draw a fish and watch it swim among everyone else's">
+<meta name="bitchat-icon" content="🐠">
+<meta name="bitchat-players" content="1-64">
+<!--kit-->
+<style>#tank { border-radius: 28px; overflow: hidden; box-shadow: var(--shadow), 0 0 0 5px var(--card); height: 58vh; position: relative; touch-action: none; } #tag { position: absolute; transform: translate(-50%, -100%); padding: 6px 14px 6px 7px; border-radius: 99px; background: #fffdf6; color: #2b2825; font-weight: 650; font-size: 14px; display: flex; gap: 8px; align-items: center; pointer-events: none; white-space: nowrap; box-shadow: var(--shadow); }</style>
+<main><div id="tank"><canvas></canvas><div id="tag" hidden></div></div><div id="status" role="status"></div><div id="hint"></div><div id="actions"></div><div class="grow"></div></main>
+<script>
+const swimmers = new Map(), bubbles = [], flakes = []; let picked = null;
+/** The fish as a picture, cut to what was drawn. */
+function picture(lines) {
+  const xs = lines.flatMap((l) => l.p.filter((_, i) => i % 2 === 0)), ys = lines.flatMap((l) => l.p.filter((_, i) => i % 2)), pad = 36;
+  const x = Math.min(...xs) - pad, y = Math.min(...ys) - pad, w = Math.max(...xs) + pad - x, h = Math.max(...ys) + pad - y, k = Math.min(1, 420 / Math.max(w, h));
+  const canvas = el('canvas', { width: Math.ceil(w * k), height: Math.ceil(h * k) }), c = canvas.getContext('2d'); c.scale(k, k); c.translate(-x, -y); c.lineCap = c.lineJoin = 'round';
+  for (const l of lines) { const n = l.p.length; if (n > 12 && Math.hypot(l.p[0] - l.p[n - 2], l.p[1] - l.p[n - 1]) < 150) { c.fillStyle = PAINTS[l.c]; const shape = new Path2D(linePath(l.p)); c.globalAlpha = 0.55; c.fill(shape); c.fillStyle = '#fffdf6'; c.globalAlpha = 0.3; c.fill(shape); c.globalAlpha = 1; } }
+  for (const l of lines) { c.strokeStyle = PAINTS[l.c]; c.lineWidth = l.w; c.stroke(new Path2D(linePath(l.p))); }
+  return canvas;
+}
+const stage = Stage($('#tank canvas'), { aspect: 0, isLive: true, draw(c, w, h, ms) {
+  const now = performance.now(), g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#6fb3bf'); g.addColorStop(1, '#2d5f74'); c.fillStyle = g; c.fillRect(0, 0, w, h);
+  for (let i = 0; i < 5; i++) { const x = w * (i * 0.24 - 0.05) + Math.sin(now / 2600 + i) * 18; c.fillStyle = `rgba(255,255,255,${0.05 + 0.025 * Math.sin(now / 1500 + i)})`; c.beginPath(); c.moveTo(x, 0); c.lineTo(x + 34, 0); c.lineTo(x + 100, h); c.lineTo(x + 10, h); c.fill(); }
+  const weed = (x, high, color, i) => { c.strokeStyle = color; c.lineWidth = 9; c.lineCap = 'round'; c.beginPath(); c.moveTo(x, h); for (let y = 0; y <= high; y += 12) c.lineTo(x + Math.sin(y / 24 + now / 900 + i) * y * 0.09, h - y); c.stroke(); };
+  [[0.08, 0.34, '#3e7a5c'], [0.13, 0.22, '#5a9468'], [0.83, 0.42, '#3e7a5c'], [0.89, 0.27, '#6da573'], [0.94, 0.33, '#4a8a63'], [0.42, 0.13, '#5a9468']].forEach(([x, y, color], i) => weed(w * x, h * y, color, i));
+  c.fillStyle = '#dcc591'; c.beginPath(); c.moveTo(0, h); for (let x = 0; x <= w + 12; x += 12) c.lineTo(x, h - 22 - Math.sin(x / 55) * 8); c.lineTo(w, h); c.fill();
+  c.fillStyle = '#b9a071'; for (let i = 0; i < 16; i++) { c.beginPath(); c.arc((i * 73) % w, h - 6 - (i * 31) % 12, 2 + i % 3, 0, 7); c.fill(); }
+  c.fillStyle = '#c77e62'; c.beginPath(); c.ellipse(w * 0.3, h - 16, 13, 10, 0, Math.PI, 0); c.fill(); c.fillStyle = '#e2a37f'; for (let i = -2; i < 3; i++) c.fillRect(w * 0.3 + i * 4.5 - 1, h - 25 + Math.abs(i) * 2, 2, 9 - Math.abs(i) * 2);
+  if (Math.random() < 0.035) bubbles.push({ x: w * (0.1 + Math.random() * 0.8), y: h - 20, r: 2 + Math.random() * 5 });
+  for (let i = bubbles.length - 1; i >= 0; i--) { const b = bubbles[i]; b.y -= ms * 0.05; if (b.y < -9) { bubbles.splice(i, 1); continue; } c.strokeStyle = 'rgba(255,255,255,.55)'; c.lineWidth = 1.5; c.beginPath(); c.arc(b.x + Math.sin(b.y / 17) * 4, b.y, b.r, 0, 7); c.stroke(); }
+  for (let i = flakes.length - 1; i >= 0; i--) { const f = flakes[i]; f.y += ms * 0.028; f.l -= ms; if (f.l < 0 || f.y > h - 16) { flakes.splice(i, 1); continue; } c.fillStyle = '#e08a3c'; c.beginPath(); c.arc(f.x + Math.sin(f.y / 14) * 3, f.y, 3, 0, 7); c.fill(); }
+  const list = [...swimmers.values()].sort((a, b) => a.deep - b.deep), crowd = clamp(1.25 - list.length * 0.035, 0.55, 1.1);
+  for (const f of list) {
+    const size = Math.min(w, h) * 0.3 * crowd * (0.65 + f.deep * 0.45), k = size / Math.max(f.image.width, f.image.height), fw = f.image.width * k, fh = f.image.height * k;
+    if (f.x === undefined) { f.x = w * Math.random(); f.y = h * (0.15 + Math.random() * 0.55); if (f.isNew) { f.y = -fh; f.x = w / 2; } f.way = Math.random() < 0.5 ? -1 : 1; f.turn = f.way; }
+    let food = null; for (const p of flakes) if (!food || Math.hypot(p.x - f.x, p.y - f.y) < Math.hypot(food.x - f.x, food.y - f.y)) food = p;
+    const speed = (food ? 0.085 : 0.024) * (0.7 + f.seed), aimY = food ? food.y : h * (0.14 + 0.62 * (0.5 + 0.5 * Math.sin(now / (5200 + f.seed * 5000) + f.seed * 30)));
+    if (food) { if (Math.abs(food.x - f.x) > 12) f.way = food.x > f.x ? 1 : -1; if (Math.hypot(food.x - f.x, food.y - f.y) < size * 0.3) { flakes.splice(flakes.indexOf(food), 1); f.gulp = 1; play('pop'); } }
+    else if (f.x > w - fw * 0.3) f.way = -1; else if (f.x < fw * 0.3) f.way = 1;
+    f.turn += (f.way - f.turn) * Math.min(1, ms / 260); f.x += f.turn * speed * ms; f.y += clamp((aimY - f.y) * 0.0016 * ms, -1.4, 1.4); f.gulp = Math.max(0, (f.gulp || 0) - ms / 300); f.w = fw; f.h = fh;
+    c.save(); c.translate(f.x, f.y); c.scale((Math.abs(f.turn) < 0.12 ? 0.12 : f.turn) * (1 + f.gulp * 0.15), 1 + f.gulp * 0.1);
+    const cuts = 14; for (let i = 0; i < cuts; i++) { const tail = 1 - i / cuts, sway = Math.sin(now / (food ? 70 : 170) + i * 0.42 + f.seed * 9) * tail * tail * fh * 0.1; c.drawImage(f.image, f.image.width * i / cuts, 0, f.image.width / cuts + 1, f.image.height, -fw / 2 + fw * i / cuts, -fh / 2 + sway, fw / cuts + 0.7, fh); }
+    c.restore();
+  }
+  const tag = $('#tag'), f = swimmers.get(picked); tag.hidden = !f || f.x === undefined; if (f) { tag.style.left = clamp(f.x, 80, w - 80) + 'px'; tag.style.top = Math.max(44, f.y - (f.h || 0) / 2 - 6) + 'px'; }
+} });
+const shared = Shared({
+  init: () => ({ fish: [] }),
+  apply(s, d, from, m) {
+    if (d.free) { s.fish = s.fish.filter((f) => !(f.id === d.free && f.from === from)); return; }
+    if (typeof d.id !== 'string' || !Array.isArray(d.l) || !d.l.length || !d.l.every((l) => isLine(l, 700))) return;
+    const id = from + d.id, known = s.fish.find((f) => f.id === id);
+    if (known) { if (known.lines.length < 300) known.lines = known.lines.concat(d.l); known.isWhole = !!d.end; } else { s.fish.push({ id, from, name: String(d.name || '').slice(0, 24), lines: d.l, isWhole: !!d.end }); if (s.fish.length > 40) s.fish.shift(); }
+  },
+  heard(s, m) { if (m.data && m.data.end) { play('splash'); if (m.from !== bitchat.me) toast(t('{0} let a fish in', nameOf(m.from))); } },
+  render(s, isNew) {
+    const whole = s.fish.filter((f) => f.isWhole);
+    for (const f of whole) if (!swimmers.has(f.id)) { const seed = Random(f.id).next(); swimmers.set(f.id, { ...f, image: picture(f.lines), seed, deep: seed, isNew }); }
+    for (const id of swimmers.keys()) if (!whole.some((f) => f.id === id)) swimmers.delete(id);
+    $('#status').textContent = whole.length ? '' : t('Nobody lives here yet'); $('#hint').textContent = whole.length ? t('Tap the water to feed them') : '';
+    const own = swimmers.get(picked);
+    $('#actions').replaceChildren(el('button.pill', { onclick: drawFish }, t('Draw a fish')), ...(own && own.from === bitchat.me ? [sureButton(t('Set free'), t('Tap again to confirm'), () => { sendSoon({ free: own.id }); picked = null; })] : []));
+  }
+});
+function drawFish() {
+  sheet(t('Draw a fish'), (close) => {
+    const box = el('div'), name = el('input.field', { maxLength: 24, placeholder: t('What is it called?'), dir: 'auto', 'aria-label': t('What is it called?') });
+    const arrow = () => [el('path', { d: 'M470 640h70m-22 -20l22 20l-22 20', stroke: '#d9cfba', 'stroke-width': 7, fill: 'none', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' })];
+    const pad = Pad(box, { high: 700, under: arrow, widths: [14, 34, 90], onUndo: () => pad.show(pad.lines.slice(0, -1)) }); pad.paint = 2; pad.width = 34; pad.look(); pad.show([]);
+    return [box, name, el('button.pill', { onclick: () => { if (!pad.lines.length) { play('no'); return; } const id = secret().slice(0, 6), all = parcels(pad.lines); close(); all.forEach((l, i) => sendSoon({ id, name: name.value.trim(), l, end: i === all.length - 1 ? 1 : 0 })); } }, t('Let it swim'))];
+  });
+}
+$('#tank').addEventListener('pointerdown', (e) => {
+  const box = $('#tank').getBoundingClientRect(), x = e.clientX - box.left, y = e.clientY - box.top;
+  const hit = [...swimmers.values()].filter((f) => Math.abs(f.x - x) < f.w / 2 && Math.abs(f.y - y) < f.h / 2).sort((a, b) => b.deep - a.deep)[0];
+  if (hit) { picked = picked === hit.id ? null : hit.id; $('#tag').replaceChildren(face(hit.from), hit.name || nameOf(hit.from)); play('tap'); shared.show(); return; }
+  picked = null; const at = [x / box.width, y / box.height]; feed(at); bitchat.sendLive({ feed: at.map((v) => Math.round(v * 100) / 100) }); shared.show();
+});
+const feed = ([x, y]) => { flakes.push(...range(4, () => ({ x: x * stage.w + (Math.random() - 0.5) * 36, y: y * stage.h * 0.9 - Math.random() * 14, l: 9000 }))); flakes.splice(0, Math.max(0, flakes.length - 40)); hiss({ long: 0.08, hz: 2400, loud: 0.06 }); };
+bitchat.on('live', ({ data }) => { if (data && Array.isArray(data.feed) && data.feed.every((v) => typeof v === 'number' && v >= 0 && v <= 1)) feed(data.feed); });
+</script>

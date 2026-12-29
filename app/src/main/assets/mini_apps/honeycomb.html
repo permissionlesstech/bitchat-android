@@ -1,0 +1,63 @@
+<!doctype html>
+<title>Honeycomb</title>
+<meta name="description" content="Connect your two sides before the other does">
+<meta name="bitchat-icon" content="🐝">
+<meta name="bitchat-players" content="2">
+<!--kit-->
+<style>
+  svg { width: 108%; margin-inline: -4%; display: block; direction: ltr; overflow: visible; }
+  .cell { fill: #efe0bd; stroke: #cfae6c; stroke-width: 2; transition: fill .3s; } .cell.can:active { fill: #f8f0dc; }
+  .cell.a { fill: var(--clay); stroke: #a85936; } .cell.b { fill: var(--slate); stroke: #3a5a74; }
+  .cell.new { animation: arrive .35s var(--spring); transform-box: fill-box; transform-origin: center; } .cell.way { animation: glow 1s infinite alternate; } @keyframes glow { to { fill: #fff3cf; } }
+  .edge { fill: none; stroke-width: 10; stroke-linecap: round; stroke-linejoin: round; } .shine { fill: rgba(255,255,255,.25); pointer-events: none; }
+</style>
+<main><div class="grow"></div><div id="hive"></div><div id="status" role="status"></div><div id="hint"></div><div id="actions"></div><div class="grow"></div></main>
+<script>
+// The first seat joins top and bottom, the second left and right.
+const N = 8, R = 24, W = R * Math.sqrt(3);
+const xy = (x, y) => [W * (x + y / 2 + 0.5) + 14, R * (1.5 * y + 1) + 14];
+const hexagon = ([cx, cy], r = R) => range(6, (k) => [cx + r * Math.sin(k * Math.PI / 3), cy - r * Math.cos(k * Math.PI / 3)]);
+const around = (i) => { const x = i % N, y = Math.floor(i / N); return [[1, 0], [-1, 0], [0, 1], [0, -1], [1, -1], [-1, 1]].map(([a, b]) => [x + a, y + b]).filter(([a, b]) => a >= 0 && b >= 0 && a < N && b < N).map(([a, b]) => b * N + a); };
+const AROUND = range(N * N, around);
+/** The cheapest way across, in stones still needed, and the fields of it. */
+function path(b, seat) {
+  const side = (i) => (seat ? i % N : Math.floor(i / N)), price = (i) => (b[i] === seat ? 0 : b[i] === null ? 1 : Infinity);
+  const far = range(N * N, (i) => (side(i) === 0 ? price(i) : Infinity)), back = Array(N * N).fill(-1), done = new Set();
+  for (;;) {
+    let at = -1;
+    for (let i = 0; i < N * N; i++) if (!done.has(i) && far[i] < Infinity && (at < 0 || far[i] < far[at])) at = i;
+    if (at < 0) return { cost: 99, way: [] };
+    if (side(at) === N - 1) { const way = []; for (let i = at; i >= 0; i = back[i]) way.push(i); return { cost: far[at], way }; }
+    done.add(at);
+    for (const i of AROUND[at]) if (far[at] + price(i) < far[i]) { far[i] = far[at] + price(i); back[i] = at; }
+  }
+}
+const match = Game({
+  seats: 2, colors: [INKS.clay, INKS.slate],
+  setup: () => ({ turn: 0, last: -1, b: Array(N * N).fill(null) }),
+  play(s, i, seat) { if (!isInt(i, 0, N * N - 1) || s.b[i] !== null) return false; s.b[i] = seat; s.last = i; s.turn = 1 - seat; },
+  result: (s) => (s.last >= 0 && !path(s.b, s.b[s.last]).cost ? { winner: s.b[s.last] } : null),
+  bot(s, seat, random) {
+    const mine = path(s.b, seat), theirs = path(s.b, 1 - seat), free = (l) => l.filter((i) => s.b[i] === null);
+    const options = new Set([...free(mine.way), ...free(theirs.way)]);
+    let best = null, top = -Infinity;
+    for (const i of options) {
+      const b = s.b.slice(); b[i] = seat;
+      const v = path(b, 1 - seat).cost * 1.1 - path(b, seat).cost - (Math.abs(i % N - 3.5) + Math.abs(Math.floor(i / N) - 3.5)) * 0.05 + random.next() * 0.2;
+      if (v > top) { top = v; best = i; }
+    }
+    return best;
+  },
+  render({ state: s, isMine, isNew, isOver }) {
+    const way = isOver && s.last >= 0 && !path(s.b, s.b[s.last]).cost ? path(s.b, s.b[s.last]).way : [];
+    const corner = (i, k) => hexagon(xy(i % N, Math.floor(i / N)), R + 5)[k];
+    const edge = (list, color) => el('path.edge', { d: 'M' + list.join('L'), stroke: color });
+    const top = range(N).flatMap((x) => [corner(x, 5), corner(x, 0), corner(x, 1)]), bottom = range(N).flatMap((x) => [corner(56 + x, 4), corner(56 + x, 3), corner(56 + x, 2)]);
+    const left = range(N).flatMap((y) => [corner(y * N, 5), corner(y * N, 4), corner(y * N, 3)]).slice(1), right = range(N).flatMap((y) => [corner(y * N + 7, 0), corner(y * N + 7, 1), corner(y * N + 7, 2)]).slice(1);
+    $('#hive').replaceChildren(el('svg', { viewBox: `0 0 ${W * 11.5 + 28} ${R * 12.5 + 28}` }, edge(left, INKS.slate), edge(right, INKS.slate), edge(top, INKS.clay), edge(bottom, INKS.clay),
+      s.b.map((p, i) => el('polygon.cell' + (p === null ? isMine ? '.can' : '' : p ? '.b' : '.a') + (isNew && i === s.last ? '.new' : '') + (way.includes(i) ? '.way' : ''),
+        { points: hexagon(xy(i % N, Math.floor(i / N))).join(' '), role: 'button', 'aria-label': `${'ABCDEFGH'[i % N]}${Math.floor(i / N) + 1}`, onclick: () => isMine && p === null && match.move(i) })),
+      s.last >= 0 && el('circle.shine', { cx: xy(s.last % N, Math.floor(s.last / N))[0], cy: xy(s.last % N, Math.floor(s.last / N))[1], r: 6 })));
+  }
+});
+</script>

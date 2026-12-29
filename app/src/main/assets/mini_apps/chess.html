@@ -1,129 +1,41 @@
 <!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Chess</title>
-<meta name="description" content="For two. Others in a group can watch.">
+<meta name="description" content="Take the king. All the rules, with draws and castling.">
 <meta name="bitchat-icon" content="♟️">
 <meta name="bitchat-players" content="2">
+<!--kit-->
 <style>
-  :root { --light: #efe6d8; --dark: #b8a48d; --chosen: #c8734f; --move: #6f8f63; }
-  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-  body { margin: 0; padding: 4px 16px 24px; background: var(--bitchat-page, #f7f4ef); color: var(--bitchat-ink, #201d1a);
-    font: 16px/1.35 system-ui, sans-serif; user-select: none; -webkit-user-select: none; }
-  main { max-width: 520px; margin: 0 auto; }
-  .person { display: flex; align-items: center; gap: 10px; min-height: 40px; }
-  .person .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
-  .person .taken { display: flex; height: 20px; }
-  .person .taken svg { width: 20px; height: 20px; margin-left: -8px; }
-  .dot { width: 14px; height: 14px; border-radius: 50%; border: 1.5px solid var(--bitchat-ink, #201d1a); }
-  .dot.w { background: #fff; } .dot.b { background: #2b2724; }
-  .turn { font: 600 12px/1 ui-monospace, monospace; letter-spacing: .04em; padding: 6px 10px; border-radius: 99px;
-    background: var(--bitchat-action, #201d1a); color: var(--bitchat-on-action, #fff); opacity: 0; transition: opacity .2s; }
-  .turn.on { opacity: 1; }
-  #frame { margin: 6px 0; padding: 8px; border-radius: 18px; background: var(--bitchat-card, #fff); box-shadow: 0 6px 20px rgba(0,0,0,.08); }
-  #board { display: grid; grid-template-columns: repeat(8, 1fr); aspect-ratio: 1; border-radius: 11px; overflow: hidden; }
-  .square { position: relative; border: 0; padding: 0; background: var(--light); font: inherit; min-width: 0; min-height: 0; }
-  .square.dark { background: var(--dark); }
-  .square.last { box-shadow: inset 0 0 0 99px rgba(111,143,99,.42); }
-  .square.chosen { background: var(--chosen); }
-  .square.check { box-shadow: inset 0 0 0 99px rgba(200,60,50,.45); }
-  .square svg { position: absolute; inset: 3%; width: 94%; height: 94%; pointer-events: none; }
-  .square.legal::after { content: ''; position: absolute; inset: 36%; border-radius: 50%; background: var(--move); }
-  .square.legal.taken::after { inset: 4%; background: none; border: 4px solid var(--move); }
-  .square:focus-visible { outline: 3px solid var(--chosen); outline-offset: -3px; z-index: 1; }
-  .label { position: absolute; font: 600 9px/1 system-ui; color: rgba(40,30,20,.55); pointer-events: none; }
-  .label.file { right: 3px; bottom: 3px; } .label.rank { left: 3px; top: 3px; }
-  #status { text-align: center; min-height: 24px; margin: 12px 0 8px; font-weight: 600; }
-  #actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
-  button.pill { min-height: 48px; padding: 0 20px; border: 0; border-radius: 99px; font: 600 15px system-ui, sans-serif;
-    background: var(--bitchat-sunken, #ebe5dc); color: var(--bitchat-ink, #201d1a); }
-  button.pill.main { background: var(--bitchat-action, #201d1a); color: var(--bitchat-on-action, #fff); }
-  #moves span, .square { direction: ltr; }
-  #moves { display: flex; gap: 6px; overflow-x: auto; margin: 14px -16px 0; padding: 0 16px; scrollbar-width: none; }
-  #moves span { flex: none; padding: 7px 11px; border-radius: 99px; background: var(--bitchat-card, #fff);
-    border: 1px solid var(--bitchat-line, #e5ddd2); font: 13px/1 ui-monospace, monospace; }
-  #promotion { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; background: rgba(0,0,0,.35); }
-  #promotion.open { display: flex; }
-  #promotion div { display: flex; gap: 6px; padding: 12px; border-radius: 20px; background: var(--light); }
-  #promotion button { width: 64px; height: 64px; border: 0; border-radius: 12px; background: var(--dark); padding: 4px; }
-  @media (prefers-reduced-motion: no-preference) { .square svg { transition: transform .22s ease-out; } }
+  main { gap: 10px; }
+  #board { padding: 10px; border-radius: 20px; background: #6b4c38; touch-action: none; box-shadow: var(--shadow); } #board .pieces { inset: 10px; }
+  .cells { border-radius: 9px; overflow: hidden; }
+  .cells button { position: relative; } .cells .l { background: #efe3cd; } .cells .d { background: #b18d6b; }
+  .cells .last { box-shadow: inset 0 0 0 99px rgba(217, 180, 74, .42); } .cells .from { box-shadow: inset 0 0 0 99px rgba(200, 115, 79, .72); }
+  .cells .check { background: radial-gradient(circle, #d8432f 20%, rgba(216, 67, 47, .25) 78%), #efe3cd; }
+  .cells .to::after { content: ''; position: absolute; inset: 35%; border-radius: 50%; background: rgba(60, 84, 50, .62); }
+  .cells .to.full::after { inset: 5%; background: none; border: 4px solid rgba(60, 84, 50, .62); }
+  .cells .over { box-shadow: inset 0 0 0 4px rgba(255, 255, 255, .85); }
+  .cells .file::before, .cells .rank::before { content: attr(data-at); position: absolute; font: 650 9px/1 system-ui; color: rgba(50, 32, 18, .6); }
+  .cells .file::before { right: 3px; bottom: 3px; } .cells .rank::before { left: 3px; top: 3px; }
+  .piece svg { width: 94%; height: 94%; filter: drop-shadow(0 2px 1.5px rgba(40, 24, 10, .35)); transition: transform .15s var(--ease); }
+  .piece.up { z-index: 5 !important; } .piece.up svg { transform: scale(1.12) translateY(-4%); } .piece.held { transition: none; } .piece.held svg { transform: scale(1.5) translateY(-22%); }
+  .fallen svg { transform: rotate(78deg) translate(6%, 6%); transition-duration: .7s; }
+  .tray { height: 24px; display: flex; align-items: center; padding: 0 6px; direction: ltr; } .tray svg { width: 22px; height: 22px; margin-right: -8px; animation: arrive .3s var(--spring); filter: drop-shadow(0 0 .7px var(--muted)) drop-shadow(0 0 .7px var(--muted)); }
+  .tray svg.gap { margin-right: 0; } .tray b { margin-left: 14px; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  #moves { display: flex; gap: 6px; overflow-x: auto; margin: 0 -16px; padding: 2px 16px; scrollbar-width: none; direction: ltr; } #moves::-webkit-scrollbar { display: none; } #moves:empty { display: none; }
+  #moves button { flex: none; min-height: 48px; min-width: 48px; padding: 0 10px; font: 600 14px ui-monospace, monospace; border-radius: 14px; color: var(--muted); } #moves button small { opacity: .6; margin-right: 5px; }
+  #moves button.on { background: var(--card); color: var(--ink); box-shadow: var(--shadow); }
+  .choice { display: flex; justify-content: center; gap: 8px; } .choice button { flex: 1; max-width: 84px; aspect-ratio: 1; padding: 6px; border-radius: 18px; background: #b18d6b; }
 </style>
-</head>
-<body>
-<main>
-  <div class="person" id="there"></div>
-  <div id="frame"><div id="board" role="grid" dir="ltr" aria-label="Chess"></div></div>
-  <div class="person" id="here"></div>
-  <div id="status" role="status"></div>
-  <div id="actions"></div>
-  <div id="moves"></div>
-</main>
-<div id="promotion"><div role="dialog"></div></div>
+<main><div class="tray" id="theirs"></div><div id="board"></div><div class="tray" id="mine"></div><div id="status" role="status"></div><div id="hint"></div><div id="actions"></div><div id="moves"></div></main>
 <script>
-'use strict';
-
-// Every text in English and in the languages of BitChat, in the same order.
-const TEXTS = {
-  en: "You|Someone|{0} won|You won|A draw|{0}'s turn|Your turn|Waiting for someone to play|Play|Play again|Give up|Tap again to give up|{0} gave up|Could not send that|Checkmate|Stalemate|Check|White|Black|Nobody can win|The same position three times|Fifty moves without progress|Offer draw|Accept draw|{0} offers a draw|You offered a draw|Castle|Promote to|pawn|rook|knight|bishop|queen|king|can move here|Moves|away",
-  de: "Du|Jemand|{0} hat gewonnen|Du hast gewonnen|Unentschieden|{0} ist dran|Du bist dran|Warten auf jemanden zum Spielen|Spielen|Noch einmal|Aufgeben|Zum Aufgeben erneut tippen|{0} hat aufgegeben|Konnte nicht gesendet werden|Schachmatt|Patt|Schach|Weiß|Schwarz|Niemand kann gewinnen|Dreimal dieselbe Stellung|Fünfzig Züge ohne Fortschritt|Remis anbieten|Remis annehmen|{0} bietet Remis an|Du hast Remis angeboten|Rochade|Umwandeln in|Bauer|Turm|Springer|Läufer|Dame|König|Zug möglich|Züge|abwesend",
-  fr: "Toi|Quelqu'un|{0} a gagné|Tu as gagné|Match nul|Au tour de {0}|À toi de jouer|En attente d'un adversaire|Jouer|Rejouer|Abandonner|Touche encore pour abandonner|{0} a abandonné|Envoi impossible|Échec et mat|Pat|Échec|Blancs|Noirs|Personne ne peut gagner|Trois fois la même position|Cinquante coups sans progrès|Proposer la nulle|Accepter la nulle|{0} propose la nulle|Tu as proposé la nulle|Roquer|Promouvoir en|pion|tour|cavalier|fou|dame|roi|coup possible|Coups|absent",
-  es: "Tú|Alguien|{0} ganó|Has ganado|Empate|Turno de {0}|Tu turno|Esperando a alguien para jugar|Jugar|Jugar otra vez|Rendirse|Toca otra vez para rendirte|{0} se rindió|No se pudo enviar|Jaque mate|Ahogado|Jaque|Blancas|Negras|Nadie puede ganar|La misma posición tres veces|Cincuenta jugadas sin avance|Ofrecer tablas|Aceptar tablas|{0} ofrece tablas|Has ofrecido tablas|Enrocar|Promover a|peón|torre|caballo|alfil|dama|rey|puede mover aquí|Jugadas|ausente",
-  it: "Tu|Qualcuno|{0} ha vinto|Hai vinto|Pareggio|Tocca a {0}|Tocca a te|In attesa di qualcuno per giocare|Gioca|Gioca ancora|Arrenditi|Tocca di nuovo per arrenderti|{0} si è arreso|Invio non riuscito|Scacco matto|Stallo|Scacco|Bianco|Nero|Nessuno può vincere|Tre volte la stessa posizione|Cinquanta mosse senza progressi|Proponi patta|Accetta patta|{0} propone patta|Hai proposto patta|Arrocco|Promuovi a|pedone|torre|cavallo|alfiere|donna|re|mossa possibile|Mosse|assente",
-  nl: "Jij|Iemand|{0} heeft gewonnen|Je hebt gewonnen|Gelijkspel|{0} is aan de beurt|Jij bent aan de beurt|Wachten op iemand om te spelen|Spelen|Nog een keer|Opgeven|Tik nog eens om op te geven|{0} heeft opgegeven|Kan dat niet versturen|Schaakmat|Pat|Schaak|Wit|Zwart|Niemand kan winnen|Drie keer dezelfde stelling|Vijftig zetten zonder vooruitgang|Remise aanbieden|Remise aannemen|{0} biedt remise aan|Je hebt remise aangeboden|Rokeren|Promoveren tot|pion|toren|paard|loper|dame|koning|zet mogelijk|Zetten|afwezig",
-  pl: "Ty|Ktoś|Wygrywa {0}|Wygrywasz|Remis|Ruch: {0}|Twój ruch|Czekamy na drugą osobę|Graj|Zagraj ponownie|Poddaj się|Dotknij ponownie, aby się poddać|{0} poddaje grę|Nie udało się wysłać|Szach-mat|Pat|Szach|Białe|Czarne|Nikt nie może wygrać|Trzy razy ta sama pozycja|Pięćdziesiąt ruchów bez postępu|Zaproponuj remis|Przyjmij remis|{0} proponuje remis|Zaproponowano remis|Roszada|Zamień na|pionek|wieża|skoczek|goniec|hetman|król|możliwy ruch|Ruchy|poza grą",
-  pt: "Você|Alguém|{0} ganhou|Ganhou|Empate|Vez de {0}|É a sua vez|À espera de alguém para jogar|Jogar|Jogar de novo|Desistir|Toque de novo para desistir|{0} desistiu|Não foi possível enviar|Xeque-mate|Afogamento|Xeque|Brancas|Pretas|Ninguém pode ganhar|A mesma posição três vezes|Cinquenta lances sem progresso|Propor empate|Aceitar empate|{0} propõe empate|Propôs empate|Rocar|Promover a|peão|torre|cavalo|bispo|dama|rei|pode mover para aqui|Lances|ausente",
-  'pt-BR': "Você|Alguém|{0} ganhou|Você ganhou|Empate|Vez de {0}|Sua vez|Esperando alguém para jogar|Jogar|Jogar de novo|Desistir|Toque de novo para desistir|{0} desistiu|Não foi possível enviar|Xeque-mate|Afogamento|Xeque|Brancas|Pretas|Ninguém pode ganhar|A mesma posição três vezes|Cinquenta lances sem progresso|Propor empate|Aceitar empate|{0} propõe empate|Você propôs empate|Rocar|Promover a|peão|torre|cavalo|bispo|dama|rei|pode mover para cá|Lances|ausente",
-  ru: "Вы|Кто-то|Победа: {0}|Вы победили|Ничья|Ход: {0}|Ваш ход|Ждём второго игрока|Играть|Сыграть ещё|Сдаться|Нажмите ещё раз, чтобы сдаться|{0} сдаётся|Не удалось отправить|Мат|Пат|Шах|Белые|Чёрные|Никто не может победить|Одна позиция три раза|Пятьдесят ходов без прогресса|Предложить ничью|Принять ничью|{0} предлагает ничью|Вы предложили ничью|Рокировка|Превратить в|пешка|ладья|конь|слон|ферзь|король|можно пойти сюда|Ходы|не здесь",
-  uk: "Ви|Хтось|Перемога: {0}|Ви перемогли|Нічия|Хід: {0}|Ваш хід|Чекаємо на другого гравця|Грати|Зіграти ще|Здатися|Торкніться ще раз, щоб здатися|{0} здається|Не вдалося надіслати|Мат|Пат|Шах|Білі|Чорні|Ніхто не може перемогти|Та сама позиція тричі|П'ятдесят ходів без поступу|Запропонувати нічию|Прийняти нічию|{0} пропонує нічию|Ви запропонували нічию|Рокіровка|Перетворити на|пішак|тура|кінь|слон|ферзь|король|можна піти сюди|Ходи|не тут",
-  sv: "Du|Någon|{0} vann|Du vann|Oavgjort|{0} är på tur|Din tur|Väntar på någon att spela med|Spela|Spela igen|Ge upp|Tryck igen för att ge upp|{0} gav upp|Det gick inte att skicka|Schackmatt|Patt|Schack|Vit|Svart|Ingen kan vinna|Samma ställning tre gånger|Femtio drag utan framsteg|Erbjud remi|Acceptera remi|{0} erbjuder remi|Du erbjöd remi|Rockad|Förvandla till|bonde|torn|springare|löpare|dam|kung|kan flytta hit|Drag|borta",
-  tr: "Sen|Biri|{0} kazandı|Kazandın|Berabere|Sıra: {0}|Sıra sende|Oynayacak biri bekleniyor|Oyna|Tekrar oyna|Pes et|Pes etmek için tekrar dokun|{0} pes etti|Gönderilemedi|Şah mat|Pat|Şah|Beyaz|Siyah|Kimse kazanamaz|Aynı konum üç kez|İlerleme olmadan elli hamle|Beraberlik öner|Beraberliği kabul et|{0} beraberlik öneriyor|Beraberlik önerdin|Rok|Terfi|piyon|kale|at|fil|vezir|şah|buraya oynayabilir|Hamleler|uzakta",
-  ar: "أنت|شخص ما|فاز {0}|لقد فزت|تعادل|دور {0}|دورك|في انتظار من يلعب|العب|العب مجددًا|استسلام|اضغط مجددًا للاستسلام|استسلم {0}|تعذّر الإرسال|كش مات|تعادل بالخنق|كش|الأبيض|الأسود|لا أحد يمكنه الفوز|الوضع نفسه ثلاث مرات|خمسون نقلة بلا تقدم|اعرض التعادل|اقبل التعادل|{0} يعرض التعادل|لقد عرضت التعادل|تبييت|ترقية إلى|بيدق|رخ|حصان|فيل|وزير|ملك|يمكن النقل إلى هنا|النقلات|غائب",
-  he: "את/ה|מישהו|{0} ניצח/ה|ניצחת|תיקו|התור של {0}|התור שלך|ממתינים למישהו שישחק|משחק|משחק נוסף|כניעה|הקשה נוספת לכניעה|{0} נכנע/ה|לא ניתן היה לשלוח|שחמט|פט|שח|לבן|שחור|אף אחד לא יכול לנצח|אותה עמדה שלוש פעמים|חמישים מסעים ללא התקדמות|הצעת תיקו|קבלת תיקו|{0} מציע/ה תיקו|הצעת תיקו נשלחה|הצרחה|הכתרה ל|רגלי|צריח|פרש|רץ|מלכה|מלך|אפשר לנוע לכאן|מסעים|לא כאן",
-  fa: "شما|کسی|{0} برد|شما بردید|مساوی|نوبت {0}|نوبت شما|در انتظار کسی برای بازی|بازی|بازی دوباره|تسلیم|برای تسلیم دوباره بزنید|{0} تسلیم شد|ارسال نشد|مات|پات|کیش|سفید|سیاه|هیچ‌کس نمی‌تواند ببرد|سه بار همان وضعیت|پنجاه حرکت بدون پیشرفت|پیشنهاد تساوی|پذیرش تساوی|{0} تساوی پیشنهاد می‌کند|شما تساوی پیشنهاد کردید|قلعه|ارتقا به|سرباز|رخ|اسب|فیل|وزیر|شاه|می‌تواند به اینجا برود|حرکت‌ها|غایب",
-  ja: "あなた|だれか|{0}の勝ち|あなたの勝ち|引き分け|{0}の番|あなたの番|対戦相手を待っています|参加する|もう一度|降参|もう一度タップで降参|{0}が降参しました|送信できませんでした|チェックメイト|ステイルメイト|チェック|白|黒|どちらも勝てません|同じ局面が3回|進展なしで50手|引き分けを提案|引き分けに同意|{0}が引き分けを提案|引き分けを提案しました|キャスリング|昇格|ポーン|ルーク|ナイト|ビショップ|クイーン|キング|ここに動かせます|指し手|不在",
-  ko: "나|누군가|{0} 승리|승리했습니다|무승부|{0} 차례|내 차례|함께 할 사람을 기다리는 중|참여|다시 하기|기권|기권하려면 다시 탭하세요|{0} 기권|보낼 수 없습니다|체크메이트|스테일메이트|체크|백|흑|아무도 이길 수 없음|같은 형세 세 번|진전 없이 50수|무승부 제안|무승부 수락|{0} 님이 무승부를 제안함|무승부를 제안했습니다|캐슬링|승격|폰|룩|나이트|비숍|퀸|킹|여기로 이동 가능|기보|자리 비움",
-  zh: "你|某人|{0} 获胜|你赢了|平局|轮到 {0}|轮到你了|正在等人加入|加入|再来一局|认输|再点一次认输|{0} 认输了|无法发送|将死|逼和|将军|白方|黑方|双方都无法获胜|同一局面出现三次|五十步无进展|提议和棋|接受和棋|{0} 提议和棋|你已提议和棋|王车易位|升变为|兵|车|马|象|后|王|可以走到这里|棋谱|不在",
-  'zh-TW': "你|某人|{0} 獲勝|你贏了|平手|輪到 {0}|輪到你了|正在等人加入|加入|再玩一次|認輸|再點一次認輸|{0} 認輸了|無法傳送|將死|逼和|將軍|白方|黑方|雙方都無法獲勝|同一局面出現三次|五十步無進展|提議和棋|接受和棋|{0} 提議和棋|你已提議和棋|王車易位|升變為|兵|車|馬|象|后|王|可以走到這裡|棋譜|不在",
-  vi: "Bạn|Ai đó|{0} thắng|Bạn thắng|Hòa|Lượt của {0}|Lượt của bạn|Đang chờ người chơi|Chơi|Chơi lại|Bỏ cuộc|Chạm lần nữa để bỏ cuộc|{0} đã bỏ cuộc|Không gửi được|Chiếu hết|Hết nước đi|Chiếu|Trắng|Đen|Không ai có thể thắng|Cùng một thế cờ ba lần|Năm mươi nước không tiến triển|Đề nghị hòa|Đồng ý hòa|{0} đề nghị hòa|Bạn đã đề nghị hòa|Nhập thành|Phong thành|tốt|xe|mã|tượng|hậu|vua|có thể đi vào đây|Nước đi|vắng mặt",
-  id: "Anda|Seseorang|{0} menang|Anda menang|Seri|Giliran {0}|Giliran Anda|Menunggu teman bermain|Main|Main lagi|Menyerah|Ketuk lagi untuk menyerah|{0} menyerah|Tidak dapat mengirim|Skakmat|Remis buntu|Skak|Putih|Hitam|Tidak ada yang bisa menang|Posisi yang sama tiga kali|Lima puluh langkah tanpa kemajuan|Tawarkan remis|Terima remis|{0} menawarkan remis|Anda menawarkan remis|Rokade|Promosikan menjadi|pion|benteng|kuda|gajah|menteri|raja|bisa ke sini|Langkah|tidak ada",
-  ms: "Anda|Seseorang|{0} menang|Anda menang|Seri|Giliran {0}|Giliran anda|Menunggu seseorang untuk bermain|Main|Main lagi|Mengalah|Ketik lagi untuk mengalah|{0} mengalah|Tidak dapat dihantar|Mat|Buntu|Syah|Putih|Hitam|Tiada siapa boleh menang|Kedudukan sama tiga kali|Lima puluh langkah tanpa kemajuan|Tawar seri|Terima seri|{0} menawarkan seri|Anda menawarkan seri|Berkubu|Naik pangkat kepada|bidak|tir|kuda|gajah|menteri|raja|boleh ke sini|Langkah|tiada",
-  fil: "Ikaw|May tao|Nanalo si {0}|Nanalo ka|Tabla|Turno ni {0}|Turno mo|Naghihintay ng kalaro|Maglaro|Maglaro ulit|Sumuko|I-tap ulit para sumuko|Sumuko si {0}|Hindi maipadala|Checkmate|Stalemate|Check|Puti|Itim|Walang maaaring manalo|Tatlong beses ang parehong posisyon|Limampung tira na walang usad|Mag-alok ng tabla|Tanggapin ang tabla|Nag-aalok ng tabla si {0}|Nag-alok ka ng tabla|Castle|I-promote sa|pawn|rook|knight|bishop|queen|king|puwedeng lumipat dito|Mga tira|wala rito",
-  th: "คุณ|ใครบางคน|{0} ชนะ|คุณชนะ|เสมอ|ตาของ {0}|ตาของคุณ|กำลังรอคนเล่น|เล่น|เล่นอีกครั้ง|ยอมแพ้|แตะอีกครั้งเพื่อยอมแพ้|{0} ยอมแพ้|ส่งไม่ได้|รุกฆาต|อับ|รุก|ขาว|ดำ|ไม่มีใครชนะได้|ตำแหน่งเดิมสามครั้ง|ห้าสิบตาโดยไม่คืบหน้า|ขอเสมอ|ยอมรับเสมอ|{0} ขอเสมอ|คุณขอเสมอแล้ว|เข้าป้อม|เลื่อนขั้นเป็น|เบี้ย|เรือ|ม้า|บิชอป|ควีน|คิง|เดินมาที่นี่ได้|ตาเดิน|ไม่อยู่",
-  hi: "आप|कोई|{0} की जीत|आप जीत गए|बराबरी|{0} की बारी|आपकी बारी|खेलने वाले का इंतज़ार|खेलें|फिर से खेलें|हार मानें|हार मानने के लिए फिर टैप करें|{0} ने हार मानी|भेजा नहीं जा सका|शह और मात|गतिरोध|शह|सफ़ेद|काला|कोई नहीं जीत सकता|वही स्थिति तीन बार|बिना प्रगति के पचास चालें|ड्रॉ का प्रस्ताव दें|ड्रॉ स्वीकारें|{0} ने ड्रॉ का प्रस्ताव दिया|आपने ड्रॉ का प्रस्ताव दिया|कैसलिंग|इसमें बदलें|प्यादा|हाथी|घोड़ा|ऊँट|वज़ीर|राजा|यहाँ चल सकते हैं|चालें|दूर",
-  bn: "আপনি|কেউ|{0} জিতেছেন|আপনি জিতেছেন|ড্র|{0}-এর পালা|আপনার পালা|খেলার সঙ্গীর অপেক্ষা|খেলুন|আবার খেলুন|হার মানুন|হার মানতে আবার ট্যাপ করুন|{0} হার মেনেছেন|পাঠানো যায়নি|কিস্তিমাত|চালমাত|কিস্তি|সাদা|কালো|কেউ জিততে পারবে না|একই অবস্থান তিনবার|অগ্রগতি ছাড়া পঞ্চাশ চাল|ড্রয়ের প্রস্তাব|ড্র মেনে নিন|{0} ড্রয়ের প্রস্তাব দিয়েছেন|আপনি ড্রয়ের প্রস্তাব দিয়েছেন|ক্যাসলিং|উন্নীত করুন|বোড়ে|নৌকা|ঘোড়া|গজ|মন্ত্রী|রাজা|এখানে যেতে পারে|চাল|অনুপস্থিত",
-  ne: "तपाईं|कोही|{0} ले जित्नुभयो|तपाईंले जित्नुभयो|बराबरी|{0} को पालो|तपाईंको पालो|खेल्ने मान्छे पर्खँदै|खेल्नुहोस्|फेरि खेल्नुहोस्|हार मान्नुहोस्|हार मान्न फेरि ट्याप गर्नुहोस्|{0} ले हार मान्नुभयो|पठाउन सकिएन|चेकमेट|स्टेलमेट|चेक|सेतो|कालो|कसैले जित्न सक्दैन|उही स्थिति तीन पटक|प्रगतिबिना पचास चाल|ड्रको प्रस्ताव|ड्र स्वीकार्नुहोस्|{0} ले ड्र प्रस्ताव गर्नुभयो|तपाईंले ड्र प्रस्ताव गर्नुभयो|क्यासलिङ|यसमा बढुवा|प्यादा|हात्ती|घोडा|ऊँट|मन्त्री|राजा|यहाँ जान सक्छ|चालहरू|टाढा",
-  ta: "நீங்கள்|யாரோ|{0} வென்றார்|நீங்கள் வென்றீர்கள்|சமநிலை|{0} முறை|உங்கள் முறை|விளையாட ஒருவருக்காகக் காத்திருக்கிறது|விளையாடு|மீண்டும் விளையாடு|கைவிடு|கைவிட மீண்டும் தட்டவும்|{0} கைவிட்டார்|அனுப்ப முடியவில்லை|இறுதி முற்றுகை|முடக்கநிலை|முற்றுகை|வெள்ளை|கருப்பு|யாராலும் வெல்ல முடியாது|அதே நிலை மூன்று முறை|முன்னேற்றமின்றி ஐம்பது நகர்வுகள்|சமநிலை கோரு|சமநிலையை ஏற்கவும்|{0} சமநிலை கோருகிறார்|நீங்கள் சமநிலை கோரினீர்கள்|கோட்டை கட்டு|பதவி உயர்வு|சிப்பாய்|யானை|குதிரை|மந்திரி|ராணி|ராஜா|இங்கே நகரலாம்|நகர்வுகள்|இல்லை",
-  ur: "آپ|کوئی|{0} کی جیت|آپ جیت گئے|برابر|{0} کی باری|آپ کی باری|کھیلنے والے کا انتظار|کھیلیں|دوبارہ کھیلیں|ہار مانیں|ہار ماننے کے لیے دوبارہ تھپتھپائیں|{0} نے ہار مان لی|بھیجا نہیں جا سکا|شہ مات|تعطل|شہ|سفید|سیاہ|کوئی نہیں جیت سکتا|وہی پوزیشن تین بار|پیش رفت کے بغیر پچاس چالیں|ڈرا کی پیشکش|ڈرا قبول کریں|{0} نے ڈرا کی پیشکش کی|آپ نے ڈرا کی پیشکش کی|کیسلنگ|ترقی دیں|پیادہ|رخ|گھوڑا|فیل|وزیر|بادشاہ|یہاں چل سکتا ہے|چالیں|دور",
-  'pa-PK': "تسیں|کوئی|{0} دی جِت|تسیں جِت گئے|برابر|{0} دی واری|تہاڈی واری|کھیڈݨ والے دی اڈیک|کھیڈو|فیر کھیڈو|ہار منو|ہار منݨ لئی فیر دباؤ|{0} نے ہار من لئی|گھلیا نہیں جا سکیا|شہ مات|تعطل|شہ|چٹا|کالا|کوئی نہیں جِت سکدا|اوہی حالت تن وار|بغیر ترقی پنجاہ چالاں|ڈرا دی پیشکش|ڈرا منو|{0} نے ڈرا دی پیشکش کیتی|تسیں ڈرا دی پیشکش کیتی|کیسلنگ|ترقی دیو|پیادہ|رخ|گھوڑا|فیل|وزیر|بادشاہ|ایتھے چل سکدا اے|چالاں|دور",
-  ka: "თქვენ|ვიღაც|{0} იმარჯვებს|თქვენ გაიმარჯვეთ|ფრე|{0}: სვლის რიგი|თქვენი რიგია|ველოდებით მოთამაშეს|თამაში|კიდევ ერთხელ|დანებება|დასანებებლად კვლავ შეეხეთ|{0} დანებდა|ვერ გაიგზავნა|შამათი|პატი|ქიში|თეთრი|შავი|ვერავინ მოიგებს|ერთი პოზიცია სამჯერ|ორმოცდაათი სვლა უშედეგოდ|ფრის შეთავაზება|ფრეზე თანხმობა|{0} ფრეს გთავაზობთ|თქვენ ფრე შესთავაზეთ|როქი|გარდაქმნა|პაიკი|ეტლი|მხედარი|კუ|ლაზიერი|მეფე|აქ შეიძლება სვლა|სვლები|არ არის",
-  eu: "Zu|Norbait|{0} irabazlea|Irabazi duzu|Berdinketa|{0}: txanda|Zure txanda|Norbait jolasteko zain|Jolastu|Berriro jolastu|Amore eman|Ukitu berriro amore emateko|{0}: amore eman du|Ezin izan da bidali|Xake-mate|Itota|Xake|Zuriak|Beltzak|Inork ezin du irabazi|Posizio bera hiru aldiz|Berrogeita hamar jokaldi aurrerapenik gabe|Eskaini berdinketa|Onartu berdinketa|{0}: berdinketa eskaini du|Berdinketa eskaini duzu|Endrokea|Bihurtu|peoia|gaztelua|zaldia|alfila|dama|erregea|hona mugi daiteke|Jokaldiak|kanpoan",
-  mg: "Ianao|Olona iray|Nandresy i {0}|Nandresy ianao|Ady sahala|Anjaran'i {0}|Anjaranao|Miandry mpilalao|Hilalao|Hilalao indray|Hilavo lefona|Tsindrio indray raha hilavo lefona|Nilavo lefona i {0}|Tsy voaray ny fandefasana|Maty ny mpanjaka|Tsy afa-mihetsika|Tandremo ny mpanjaka|Fotsy|Mainty|Tsy misy afaka mandresy|Toerana mitovy intelo|Hetsika dimampolo tsy nandroso|Hanolotra ady sahala|Hanaiky ady sahala|Manolotra ady sahala i {0}|Nanolotra ady sahala ianao|Rôka|Avadika ho|miaramila|tilikambo|soavaly|eveka|mpanjakavavy|mpanjaka|azo aleha eto|Hetsika|tsy eo"
-};
-function textLanguage() {
-  const [language, ...rest] = bitchat.language.split('-');
-  if (language === 'zh') return ['Hant', 'TW', 'HK', 'MO'].some((x) => rest.includes(x)) ? 'zh-TW' : 'zh';
-  return [`${language}-${rest[rest.length - 1]}`, language].find((x) => TEXTS[x]) || 'en';
-}
-function t(text, name) {
-  return TEXTS[textLanguage()].split('|')[TEXTS.en.split('|').indexOf(text)].replace('{0}', () => name);
-}
-function applyLanguage() {
-  document.documentElement.lang = textLanguage();
-  document.documentElement.dir = ['ar', 'fa', 'he', 'pa-PK', 'ur'].includes(textLanguage()) ? 'rtl' : 'ltr';
-}
-const nameOf = (id) => (bitchat.player(id) || { name: t('Someone') }).name;
-const shownName = (id) => (id === bitchat.me ? t('You') : nameOf(id));
-
+// texts: Checkmate | Stalemate | Nobody can win | The same position three times | Fifty moves without progress | pawn | rook | knight | bishop | queen | king
 // The rules. Squares count from 0 (a8) to 63 (h1). A piece is a letter, upper case for white.
-
 const KNIGHT = [[1, 2], [2, 1], [2, -1], [1, -2], [-1, -2], [-2, -1], [-2, 1], [-1, 2]];
 const DIAGONAL = [[1, 1], [1, -1], [-1, 1], [-1, -1]];
 const STRAIGHT = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 const squareName = (s) => 'abcdefgh'[s % 8] + (8 - (s >> 3));
 const isWhite = (piece) => piece < 'a';
-const colorOf = (piece) => (isWhite(piece) ? 'w' : 'b');
+const sideOf = (piece) => (isWhite(piece) ? 'w' : 'b');
 const other = (color) => (color === 'w' ? 'b' : 'w');
 
 function fromFen(fen) {
@@ -170,7 +82,7 @@ function* reachable(position) {
   const { board, turn, castling, ep } = position;
   for (let from = 0; from < 64; from++) {
     const piece = board[from];
-    if (!piece || colorOf(piece) !== turn) continue;
+    if (!piece || sideOf(piece) !== turn) continue;
     const kind = piece.toLowerCase();
     if (kind === 'p') {
       const forward = turn === 'w' ? -1 : 1, home = turn === 'w' ? 6 : 1, last = turn === 'w' ? 0 : 7;
@@ -183,7 +95,7 @@ function* reachable(position) {
       }
       for (const dx of [-1, 1]) {
         const to = step(from, [dx, forward]);
-        if (to >= 0 && ((board[to] && colorOf(board[to]) !== turn) || to === ep)) targets.push(to);
+        if (to >= 0 && ((board[to] && sideOf(board[to]) !== turn) || to === ep)) targets.push(to);
       }
       for (const to of targets) {
         if (to >> 3 === last) for (const promotion of 'qrbn') yield { from, to, promotion };
@@ -195,7 +107,7 @@ function* reachable(position) {
     const directions = kind === 'n' ? KNIGHT : kind === 'r' ? STRAIGHT : kind === 'b' ? DIAGONAL : [...STRAIGHT, ...DIAGONAL];
     for (const d of directions) {
       for (let to = step(from, d); to >= 0; to = step(to, d)) {
-        if (board[to] && colorOf(board[to]) === turn) break;
+        if (board[to] && sideOf(board[to]) === turn) break;
         yield { from, to };
         if (board[to] || !slides) break;
       }
@@ -211,7 +123,7 @@ function* reachable(position) {
   }
 }
 
-function play(position, move) {
+function after(position, move) {
   const board = position.board.slice();
   const piece = board[move.from], kind = piece.toLowerCase();
   let taken = board[move.to];
@@ -243,7 +155,7 @@ function play(position, move) {
 
 function legalMoves(position) {
   const moves = [];
-  for (const move of reachable(position)) if (!inCheck(play(position, move), position.turn)) moves.push(move);
+  for (const move of reachable(position)) if (!inCheck(after(position, move), position.turn)) moves.push(move);
   return moves;
 }
 
@@ -260,73 +172,6 @@ function isDead(board) {
   return left.every(([p, s]) => p === 'b' && shade(s) === shade(left[0][1]));
 }
 
-function notation(position, move, next, nextMoves) {
-  const kind = position.board[move.from].toLowerCase();
-  const suffix = inCheck(next, next.turn) ? (nextMoves.length ? '+' : '#') : '';
-  if (kind === 'k' && Math.abs(move.to - move.from) === 2) return (move.to > move.from ? 'O-O' : 'O-O-O') + suffix;
-  return (kind === 'p' ? '' : kind.toUpperCase()) + squareName(move.from) + (next.taken ? 'x' : '-') + squareName(move.to) +
-    (move.promotion ? '=' + move.promotion.toUpperCase() : '') + suffix;
-}
-
-// The game. It is nothing but the messages of the session, read in their order: everyone who has the
-// same messages has the same game, and a message that breaks the rules changes nothing.
-
-let game;
-
-function newGame(white, black) {
-  const position = fromFen(START);
-  const moves = legalMoves(position);
-  return { white, black, position, moves, seen: { [keyOf(position, moves)]: 1 }, played: [], taken: [], result: null, offer: null };
-}
-
-function opening() {
-  const isDirect = bitchat.kind === 'direct';
-  const opponent = isDirect ? bitchat.players.find((p) => p.id !== bitchat.host) : null;
-  return newGame(bitchat.host, opponent ? opponent.id : null);
-}
-
-function apply(message) {
-  const { from, data } = message;
-  if (!data || typeof data !== 'object') return;
-  const isPlayer = from === game.white || from === game.black;
-  if (data.t === 'sit') {
-    if (!game.black && from !== game.white) game.black = from;
-  } else if (data.t === 'again') {
-    if (isPlayer && game.result) game = newGame(game.black, game.white);
-  } else if (!isPlayer || game.result) {
-    return;
-  } else if (data.t === 'move') {
-    if (from !== (game.position.turn === 'w' ? game.white : game.black) || data.n !== game.played.length) return;
-    const move = game.moves.find((m) => m.from === data.from && m.to === data.to && (m.promotion || '') === (data.p || ''));
-    if (!move) return;
-    const next = play(game.position, move);
-    const moves = legalMoves(next);
-    game.played.push({ ...move, text: notation(game.position, move, next, moves) });
-    if (next.taken) game.taken.push(next.taken);
-    game.position = next;
-    game.moves = moves;
-    game.offer = null;
-    const key = keyOf(next, moves);
-    game.seen[key] = (game.seen[key] || 0) + 1;
-    if (!moves.length) {
-      game.result = inCheck(next, next.turn) ? { winner: from, why: ['Checkmate'] } : { why: ['Stalemate'] };
-    } else if (isDead(next.board)) game.result = { why: ['Nobody can win'] };
-    else if (game.seen[key] >= 3) game.result = { why: ['The same position three times'] };
-    else if (next.quiet >= 100) game.result = { why: ['Fifty moves without progress'] };
-  } else if (data.t === 'resign') {
-    game.result = { winner: from === game.white ? game.black : game.white, why: ['{0} gave up', from] };
-  } else if (data.t === 'draw') {
-    if (game.offer && game.offer !== from) game.result = { why: null }; else game.offer = from;
-  }
-}
-
-function replay() {
-  game = opening();
-  for (const message of bitchat.messages()) apply(message);
-}
-
-// What is on screen.
-
 const PIECES = {
   p: '<circle cx="22.5" cy="13.5" r="5.5"/><path d="M16.5 20.5h12l-2 3c.8 4.8 3.4 7.8 6 11h-20c2.6-3.2 5.2-6.2 6-11z"/>',
   r: '<path d="M12 8.500h5v4h3.500v-4h4v4H28v-4h5V18l-3.5 3v10.500l2.5 3H13l2.5-3V21L12 18z"/>',
@@ -335,188 +180,163 @@ const PIECES = {
   q: '<path d="M8.5 15l6 19.500h16l6-19.5-8 7.5-1.5-12-4.5 11.5-4.5-11.5-1.5 12z"/><circle cx="8.5" cy="13" r="2.2"/><circle cx="18" cy="9" r="2.2"/><circle cx="27" cy="9" r="2.2"/><circle cx="36.5" cy="13" r="2.2"/>',
   k: '<path d="M22.5 4.500v8M19 8h7"/><path d="M22.5 13c-3 0-4 2.5-3 5-4-3-10-1-10 4.5 0 5 4.2 7.5 5 12h16c.8-4.5 5-7 5-12 0-5.5-6-7.5-10-4.5 1-2.5 0-5-3-5z"/>'
 };
+const drawn = {};
 function draw(piece) {
+  if (drawn[piece]) return drawn[piece];
   const white = isWhite(piece);
   const [fill, line, mark] = white ? ['#fffdf9', '#2b2724', '#2b2724'] : ['#2b2724', '#14110f', '#f3ece2'];
-  return `<svg viewBox="0 0 45 45" aria-hidden="true" fill="${fill}" stroke="${line}" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round">` +
+  return drawn[piece] = `<svg viewBox="0 0 45 45" aria-hidden="true" fill="${fill}" stroke="${line}" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round">` +
     PIECES[piece.toLowerCase()].replace(/class="mark"/g, `fill="none" stroke="${mark}"`) +
     '<rect x="11" y="34.5" width="23" height="4.5" rx="2"/></svg>';
 }
 
 const KINDS = { p: 'pawn', r: 'rook', n: 'knight', b: 'bishop', q: 'queen', k: 'king' };
-const find = (id) => document.getElementById(id);
-let chosen = -1;
-let isSending = false;
-let shownMoves = 0;
+const WORTH = { p: 100, n: 320, b: 335, r: 500, q: 920, k: 0 };
 
-const myColor = () => (bitchat.me === game.white ? 'w' : bitchat.me === game.black ? 'b' : null);
-const isMyTurn = () => !game.result && myColor() === game.position.turn;
-
-async function send(data) {
-  if (isSending) return;
-  isSending = true;
-  try { await bitchat.send(data); } catch (error) { find('status').textContent = t('Could not send that'); }
-  isSending = false;
-  render();
+/** How a move is written down, such as Nbxd5+. */
+function notation(position, moves, move, next, nextMoves) {
+  const kind = position.board[move.from].toLowerCase(), suffix = inCheck(next, next.turn) ? (nextMoves.length ? '+' : '#') : '';
+  if (kind === 'k' && Math.abs(move.to - move.from) === 2) return (move.to > move.from ? 'O-O' : 'O-O-O') + suffix;
+  const from = squareName(move.from), to = squareName(move.to);
+  if (kind === 'p') return (next.taken ? from[0] + 'x' : '') + to + (move.promotion ? '=' + move.promotion.toUpperCase() : '') + suffix;
+  const rivals = moves.filter((m) => m.to === move.to && m.from !== move.from && position.board[m.from] === position.board[move.from]).map((m) => squareName(m.from));
+  const which = !rivals.length ? '' : !rivals.some((r) => r[0] === from[0]) ? from[0] : !rivals.some((r) => r[1] === from[1]) ? from[1] : from;
+  return kind.toUpperCase() + which + (next.taken ? 'x' : '') + to + suffix;
 }
 
-function tap(square) {
-  if (!isMyTurn() || isSending) return;
-  const targets = game.moves.filter((m) => m.from === chosen && m.to === square);
-  if (targets.length) {
-    const move = { t: 'move', n: game.played.length, from: chosen, to: square };
+let view, chosen = -1, looking = -1, over = -1, isQuiet = false;
+const board = Board($('#board'), { cols: 8, rows: 8, tap: (x, y, i) => { if (!isQuiet) touch(flip(i)); }, cellClass: (x, y) => ((x + y) % 2 ? 'd' : 'l'),
+  label: (x, y, i) => { const p = view && scene().board[flip(i)]; return squareName(flip(i)) + (p ? `, ${t(isWhite(p) ? 'White' : 'Black')} ${t(KINDS[p.toLowerCase()])}` : ''); } });
+const flip = (i) => (view && view.seat === 1 ? 63 - i : i);
+/** What the board shows: the game as it is, or an earlier move that was tapped. */
+const scene = () => (looking >= 0 && view.state.played[looking]) || { board: view.state.at.board, ids: view.state.ids, last: view.state.last };
+
+function touch(i) {
+  if (looking >= 0) { looking = -1; paint(); return; }
+  if (!view.isMine) return;
+  const { board: b, turn } = view.state.at;
+  const fits = view.state.moves.filter((m) => m.from === chosen && m.to === i);
+  if (fits.length) {
+    const from = chosen;
     chosen = -1;
-    if (targets[0].promotion) askPromotion(move); else send(move);
-  } else {
-    const piece = game.position.board[square];
-    chosen = piece && colorOf(piece) === myColor() && chosen !== square ? square : -1;
-    if (chosen >= 0) bitchat.haptic('tap');
-    render();
+    if (fits.length === 1) { match.move([from, i]); return; }
+    paint();
+    sheet(t('Choose a piece'), (close) => el('div.choice', {}, fits.map((m) => el('button', { 'aria-label': t(KINDS[m.promotion]), html: draw(turn === 'w' ? m.promotion.toUpperCase() : m.promotion), onclick: () => { close(); match.move([from, i, m.promotion]); } }))));
+    return;
   }
+  const isOwn = b[i] && sideOf(b[i]) === turn;
+  if (isOwn && !view.state.moves.some((m) => m.from === i)) play('no');
+  else if (isOwn && chosen !== i) play('tap');
+  chosen = isOwn && chosen !== i ? i : -1;
+  paint();
 }
 
-function askPromotion(move) {
-  const dialog = find('promotion'), row = dialog.firstElementChild;
-  row.replaceChildren(...[...'qrbn'].map((kind) => {
-    const button = document.createElement('button');
-    button.innerHTML = draw(myColor() === 'w' ? kind.toUpperCase() : kind);
-    button.setAttribute('aria-label', t(KINDS[kind]));
-    button.onclick = (event) => { event.stopPropagation(); dialog.classList.remove('open'); send({ ...move, p: kind }); };
-    return button;
-  }));
-  dialog.onclick = () => { dialog.classList.remove('open'); render(); };
-  dialog.classList.add('open');
-  row.setAttribute('aria-label', t('Promote to'));
-  row.firstElementChild.focus();
-}
-
-function renderBoard() {
-  const board = find('board');
-  if (!board.children.length) {
-    for (let i = 0; i < 64; i++) {
-      const square = document.createElement('button');
-      square.setAttribute('role', 'gridcell');
-      square.onclick = () => tap(+square.dataset.square);
-      board.append(square);
+// A piece can also be dragged.
+$('#board').addEventListener('pointerdown', (e) => {
+  const cell = board.cells.indexOf(e.target), from = flip(cell);
+  if (cell < 0 || !view || !view.isMine || looking >= 0 || !view.state.moves.some((m) => m.from === from)) return;
+  const box = board.layer.getBoundingClientRect(), size = box.width / 8;
+  const node = [...board.layer.children].find((n) => n.classList.contains('i' + view.state.ids[from]));
+  const under = (ev) => { const x = Math.floor((ev.clientX - box.left) / size), y = Math.floor((ev.clientY - box.top) / size); return x >= 0 && x < 8 && y >= 0 && y < 8 ? y * 8 + x : -1; };
+  let isMoving = false;
+  const move = (ev) => {
+    if (ev.pointerId !== e.pointerId) return;
+    if (!isMoving) {
+      if (Math.hypot(ev.clientX - e.clientX, ev.clientY - e.clientY) < 9) return;
+      isMoving = true; chosen = from; paint(); node.classList.add('held');
     }
-  }
-  const isFlipped = myColor() === 'b';
-  const last = game.played[game.played.length - 1];
-  const checked = inCheck(game.position, game.position.turn)
-    ? game.position.board.indexOf(game.position.turn === 'w' ? 'K' : 'k') : -1;
-  const targets = new Set(game.moves.filter((m) => m.from === chosen).map((m) => m.to));
-  [...board.children].forEach((element, i) => {
-    const s = isFlipped ? 63 - i : i;
-    const piece = game.position.board[s];
-    element.dataset.square = s;
-    element.className = 'square' + ((s + (s >> 3)) % 2 ? ' dark' : '') +
-      (last && (s === last.from || s === last.to) ? ' last' : '') + (s === chosen ? ' chosen' : '') +
-      (s === checked ? ' check' : '') + (targets.has(s) ? ' legal' : '') + (targets.has(s) && piece ? ' taken' : '');
-    element.innerHTML = (piece ? draw(piece) : '') +
-      (i % 8 === 0 ? `<span class="label rank">${8 - (s >> 3)}</span>` : '') +
-      (i > 55 ? `<span class="label file">${'abcdefgh'[s % 8]}</span>` : '');
-    element.setAttribute('aria-label', squareName(s) +
-      (piece ? `, ${t(isWhite(piece) ? 'White' : 'Black')}, ${t(KINDS[piece.toLowerCase()])}` : '') + (targets.has(s) ? `, ${t('can move here')}` : ''));
-  });
-  if (last && game.played.length === shownMoves + 1) {
-    const at = (s) => board.children[isFlipped ? 63 - s : s];
-    const svg = at(last.to).querySelector('svg');
-    const from = at(last.from).getBoundingClientRect(), to = at(last.to).getBoundingClientRect();
-    svg.style.transition = 'none';
-    svg.style.transform = `translate(${from.left - to.left}px, ${from.top - to.top}px)`;
-    at(last.to).style.zIndex = 1;
-    svg.getBoundingClientRect();
-    svg.style.transition = svg.style.transform = '';
-    setTimeout(() => { at(last.to).style.zIndex = ''; }, 250);
-  }
-  shownMoves = game.played.length;
-}
-
-function renderPerson(element, color) {
-  const id = color === 'w' ? game.white : game.black;
-  const person = id && bitchat.player(id);
-  const taken = game.taken.filter((p) => colorOf(p) !== color).sort((a, b) => 'qrbnp'.indexOf(a.toLowerCase()) - 'qrbnp'.indexOf(b.toLowerCase()));
-  element.innerHTML = `<span class="dot ${color}"></span><span class="name"></span><span class="taken">${taken.map(draw).join('')}</span><span class="turn"></span>`;
-  element.querySelector('.name').textContent = !id ? t('Waiting for someone to play') :
-    shownName(id) + (person && !person.here && id !== bitchat.me ? ` (${t('away')})` : '');
-  const turn = element.querySelector('.turn');
-  turn.textContent = t('Your turn');
-  turn.classList.toggle('on', id === bitchat.me && !game.result && game.position.turn === color);
-}
-
-function render() {
-  if (chosen >= 0 && !isMyTurn()) chosen = -1;
-  renderBoard();
-  const below = myColor() || 'w';
-  renderPerson(find('there'), other(below));
-  renderPerson(find('here'), below);
-
-  const { result } = game;
-  let status = '';
-  if (result) {
-    const end = !result.winner ? t('A draw') : result.winner === bitchat.me ? t('You won') : t('{0} won', nameOf(result.winner));
-    status = [end, result.why && t(result.why[0], nameOf(result.why[1]))].filter(Boolean).join(' · ');
-  } else if (game.offer) {
-    status = game.offer === bitchat.me ? t('You offered a draw') : t('{0} offers a draw', nameOf(game.offer));
-  } else {
-    const next = game.position.turn === 'w' ? game.white : game.black;
-    status = [t(game.position.turn === 'w' ? 'White' : 'Black'), next === bitchat.me ? t('Your turn') : next && t("{0}'s turn", nameOf(next)),
-      inCheck(game.position, game.position.turn) && t('Check')].filter(Boolean).join(' · ');
-  }
-  find('status').textContent = status;
-
-  const actions = [];
-  const add = (text, data, isMain) => actions.push([text, data, isMain]);
-  for (const m of game.moves) {
-    if (m.from !== chosen || game.position.board[chosen].toLowerCase() !== 'k' || Math.abs(m.to - m.from) !== 2) continue;
-    add(`${t('Castle')} ${m.to > m.from ? 'O-O' : 'O-O-O'}`, { t: 'move', n: game.played.length, from: m.from, to: m.to }, true);
-  }
-  if (!game.black && bitchat.me !== game.white) add(t('Play'), { t: 'sit' }, true);
-  if (myColor()) {
-    if (result) add(t('Play again'), { t: 'again' }, true);
-    else if (game.played.length) {
-      if (game.offer !== bitchat.me) add(t(game.offer ? 'Accept draw' : 'Offer draw'), { t: 'draw' }, !!game.offer);
-      add(t('Give up'), { t: 'resign' });
-    }
-  }
-  find('actions').replaceChildren(...actions.map(([text, data, isMain]) => {
-    const button = document.createElement('button');
-    button.className = 'pill' + (isMain ? ' main' : '');
-    button.textContent = text;
-    let isSure = data.t !== 'resign';
-    button.onclick = () => {
-      if (isSure) return send(data);
-      isSure = true;
-      button.textContent = t('Tap again to give up');
-    };
-    return button;
-  }));
-
-  find('moves').setAttribute('aria-label', t('Moves'));
-  find('moves').replaceChildren(...game.played.map((move, i) => {
-    const chip = document.createElement('span');
-    chip.textContent = (i % 2 ? '' : `${i / 2 + 1}. `) + move.text;
-    return chip;
-  }).reverse());
-}
-
-let isReady = false;
-bitchat.on('message', (message) => {
-  if (!isReady) return;
-  const before = game.played.length;
-  // Something from before what we have shown: the only safe way is to read it all again.
-  if (message.late) replay(); else apply(message);
-  if (game.played.length > before && message.from !== bitchat.me) bitchat.haptic(game.result ? 'success' : 'tap');
-  render();
+    node.style.left = (ev.clientX - box.left - size / 2) / box.width * 100 + '%'; node.style.top = (ev.clientY - box.top - size / 2) / box.height * 100 + '%';
+    const now = under(ev);
+    if (now !== over) { over = now; mark(); }
+  };
+  const up = (ev) => {
+    if (ev.pointerId !== e.pointerId) return;
+    removeEventListener('pointermove', move); removeEventListener('pointerup', up); removeEventListener('pointercancel', up);
+    if (!isMoving) return;
+    node.classList.remove('held');
+    const to = flip(under(ev));
+    over = -1; isQuiet = true; setTimeout(() => { isQuiet = false; }, 0);
+    if (ev.type === 'pointerup' && under(ev) >= 0 && view.isMine && view.state.moves.some((m) => m.from === from && m.to === to)) touch(to); else { chosen = -1; paint(); }
+  };
+  addEventListener('pointermove', move); addEventListener('pointerup', up); addEventListener('pointercancel', up);
 });
-bitchat.on('players', () => { if (isReady) render(); });
-bitchat.start().then(() => {
-  applyLanguage();
-  isReady = true;
-  replay();
-  shownMoves = game.played.length;
-  render();
+
+function mark() {
+  const { state: s, isMine } = view, now = scene(), all = isMine && looking < 0 ? s.moves : [];
+  const king = looking < 0 && inCheck(s.at, s.at.turn) ? s.at.board.indexOf(s.at.turn === 'w' ? 'K' : 'k') : -1;
+  const on = (test) => (x, y, i) => test(flip(i), i);
+  board.mark('from', on((i) => chosen === i)); board.mark('last', on((i) => now.last.includes(i) && chosen !== i)); board.mark('check', on((i) => i === king));
+  board.mark('to', on((i) => chosen >= 0 && all.some((m) => m.from === chosen && m.to === i))); board.mark('full', on((i) => !!now.board[i])); board.mark('over', on((i, cell) => cell === over));
+}
+function paint(isFirst) {
+  const { state: s, seat, isOver } = view, now = scene(), lost = isOver && looking < 0 && s.end && s.end.mate ? s.at.board.indexOf(s.at.turn === 'w' ? 'K' : 'k') : -1;
+  board.show(now.board.map((p, i) => p && { id: now.ids[i], x: flip(i) % 8, y: flip(i) >> 3, html: draw(p), class: `i${now.ids[i]}${chosen === i ? ' up' : ''}${i === lost ? ' fallen' : ''}`, z: now.last[1] === i ? 2 : 1 }).filter(Boolean), isFirst);
+  board.cells.forEach((cell, i) => { const name = squareName(flip(i)); cell.classList.toggle('file', i > 55); cell.classList.toggle('rank', i % 8 === 0 && i < 56); cell.dataset.at = i > 55 ? name[0] : name[1]; });
+  mark();
+  // What was taken, and how far ahead that is.
+  const sum = (side) => s.at.board.reduce((n, p) => n + (p && sideOf(p) === side ? Math.round(WORTH[p.toLowerCase()] / 100) : 0), 0);
+  const near = seat === 1 ? 'b' : 'w';
+  for (const [id, side] of [['#mine', near], ['#theirs', other(near)]]) {
+    const taken = s.taken.filter((p) => sideOf(p) !== side).sort((a, b) => WORTH[a.toLowerCase()] - WORTH[b.toLowerCase()]), more = sum(side) - sum(other(side));
+    $(id).innerHTML = taken.map((p, i) => (p !== taken[i + 1] ? draw(p).replace('<svg', '<svg class="gap"') : draw(p))).join('') + (more > 0 ? `<b>+${more}</b>` : '');
+  }
+  const count = s.played.length, list = $('#moves'), at = looking < 0 ? count - 1 : looking;
+  list.replaceChildren(...s.played.map((m, i) => el('button' + (i === at ? '.on' : ''), { onclick: () => { looking = i === count - 1 ? -1 : i; chosen = -1; play('tap'); paint(); } }, i % 2 ? null : el('small', {}, `${i / 2 + 1}.`), m.text)));
+  const current = list.children[at];
+  if (current) list.scrollLeft = current.offsetLeft - list.clientWidth / 2;
+}
+
+const CENTRE = range(64, (i) => 14 - (Math.abs(i % 8 - 3.5) + Math.abs((i >> 3) - 3.5)) * 4);
+const match = Game({
+  seats: 2, colors: ['#c9b48e', '#3a332c'], depth: 5, think: 700,
+  setup() {
+    const at = fromFen(START), moves = legalMoves(at);
+    return { turn: 0, at, moves, ids: range(64), seen: { [keyOf(at, moves)]: 1 }, played: [], taken: [], last: [], end: null, offer: -1 };
+  },
+  copy: (s) => ({ ...s, ids: s.ids, seen: {}, played: [], taken: [], isTrial: true }),
+  moves: (s) => s.moves.filter((m) => !m.promotion || m.promotion === 'q').map((m) => ({ m, v: s.at.board[m.to] ? WORTH[s.at.board[m.to].toLowerCase()] * 10 - WORTH[s.at.board[m.from].toLowerCase()] : m.promotion ? 9000 : -1000 })).sort((a, b) => b.v - a.v).map(({ m }) => (m.promotion ? [m.from, m.to, m.promotion] : [m.from, m.to])),
+  play(s, d, seat) {
+    if (d === 'draw') {
+      if (s.offer === seat) return false;
+      if (s.offer === 1 - seat) s.end = { winner: -1 }; else s.offer = seat;
+      return;
+    }
+    if (!Array.isArray(d)) return false;
+    const move = s.moves.find((m) => m.from === d[0] && m.to === d[1] && m.promotion === d[2]);
+    if (!move) return false;
+    const next = after(s.at, move), moves = legalMoves(next);
+    if (!s.isTrial) {
+      const ids = s.ids.slice(), { from, to } = move;
+      ids[to] = s.ids[from]; ids[from] = -1;
+      if (s.at.board[from].toLowerCase() === 'k' && Math.abs(to - from) === 2) ids[(from + to) / 2] = s.ids[to > from ? from + 3 : from - 4];
+      s.played = s.played.concat({ text: notation(s.at, s.moves, move, next, moves), board: next.board, ids, last: [from, to] });
+      s.ids = ids; s.last = [from, to];
+      if (next.taken) s.taken = s.taken.concat(next.taken);
+      const key = keyOf(next, moves);
+      s.seen[key] = (s.seen[key] || 0) + 1;
+      if (s.seen[key] >= 3) s.end = { winner: -1, why: 'The same position three times' };
+    }
+    s.at = next; s.moves = moves; s.turn = 1 - seat;
+    if (s.offer === 1 - seat) s.offer = -1;
+    if (!moves.length) s.end = inCheck(next, next.turn) ? { winner: seat, why: 'Checkmate', mate: true } : { winner: -1, why: 'Stalemate' };
+    else if (isDead(next.board)) s.end = { winner: -1, why: 'Nobody can win' };
+    else if (next.quiet >= 100) s.end = { winner: -1, why: 'Fifty moves without progress' };
+  },
+  result: (s) => s.end,
+  rate(s, seat) {
+    const men = s.at.board.filter(Boolean).length;
+    return s.at.board.reduce((sum, p, i) => {
+      if (!p) return sum;
+      const kind = p.toLowerCase(), row = isWhite(p) ? 7 - (i >> 3) : i >> 3;
+      const place = kind === 'p' ? row * (men < 14 ? 14 : 5) + CENTRE[i] : kind === 'k' ? (men < 14 ? CENTRE[i] * 2 : -row * 14 - CENTRE[i]) : kind === 'q' ? CENTRE[i] / 2 : CENTRE[i] * 1.6 + (row ? 8 : 0);
+      return sum + (isWhite(p) === (seat === 0) ? 1 : -1) * (WORTH[kind] + place);
+    }, 0) + (s.turn === seat ? 1 : -1) * s.moves.length;
+  },
+  hint: (s, v) => (s.offer >= 0 && s.offer === v.seat ? t('You offered a draw') : s.offer >= 0 ? t('{0} offers a draw', nameOf(v.players[s.offer])) : inCheck(s.at, s.at.turn) ? t('Check') : ''),
+  buttons(s, v, add) {
+    if (v.isMine && s.played.length > 1 && s.offer !== v.seat && !match.isPractice) add(s.offer >= 0 ? t('Accept draw') : t('Offer draw'), () => match.move('draw'), 'button.pill.soft');
+  },
+  sound: (v) => (v.last.data === 'draw' ? 'turn' : v.state.at.taken ? 'take' : 'place'),
+  render(v) { view = v; chosen = -1; looking = -1; over = -1; paint(v.isStart); if (v.isNew && !v.isOver && inCheck(v.state.at, v.state.at.turn)) buzz('error'); }
 });
 </script>
-</body>
-</html>

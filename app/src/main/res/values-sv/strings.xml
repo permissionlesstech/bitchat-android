@@ -1192,6 +1192,10 @@
     <string name="mini_app">Miniapp</string>
     <string name="mini_apps_title">Appar</string>
     <string name="mini_apps_explanation">Välj en app att öppna tillsammans. Det den skickar stannar i den här chatten.</string>
+    <string name="mini_apps_for_two">För två</string>
+    <string name="mini_apps_for_groups">Sällskapsspel</string>
+    <string name="mini_apps_together">Tillsammans</string>
+    <string name="mini_apps_alone">På egen hand</string>
     <string name="mini_apps_added">Tillagda</string>
     <string name="mini_app_add">Lägg till en app</string>
     <string name="mini_app_add_hint">En HTML-fil med allt i, upp till 512 KB</string>
@@ -1225,12 +1229,4 @@
         <item quantity="one">%d person här</item>
         <item quantity="other">%d personer här</item>
     </plurals>
-    <string name="mini_app_chess">Schack</string>
-    <string name="mini_app_chess_about">För två. I en grupp kan andra titta på.</string>
-    <string name="mini_app_four_in_a_row">Fyra i rad</string>
-    <string name="mini_app_four_in_a_row_about">För två. Få fyra i rad före den andra.</string>
-    <string name="mini_app_sea_battle">Sänka skepp</string>
-    <string name="mini_app_sea_battle_about">För två. Hitta alla den andras skepp.</string>
-    <string name="mini_app_doodle_wall">Klottervägg</string>
-    <string name="mini_app_doodle_wall_about">För alla här. Rita tillsammans samtidigt.</string>
 </resources>

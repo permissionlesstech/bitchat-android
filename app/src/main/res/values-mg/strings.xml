@@ -1192,6 +1192,10 @@
     <string name="mini_app">Fampiharana kely</string>
     <string name="mini_apps_title">Fampiharana</string>
     <string name="mini_apps_explanation">Misafidiana fampiharana hosokafana miaraka. Mijanona ato amin\'ity resaka ity izay alefany.</string>
+    <string name="mini_apps_for_two">Ho an\'ny roa</string>
+    <string name="mini_apps_for_groups">Lalao fety</string>
+    <string name="mini_apps_together">Miaraka</string>
+    <string name="mini_apps_alone">Irery</string>
     <string name="mini_apps_added">Nampiana</string>
     <string name="mini_app_add">Hampiditra fampiharana</string>
     <string name="mini_app_add_hint">Rakitra HTML misy ny zava-drehetra, hatramin\'ny 512 KB</string>
@@ -1225,12 +1229,4 @@
         <item quantity="one">Olona %d no eto</item>
         <item quantity="other">Olona %d no eto</item>
     </plurals>
-    <string name="mini_app_chess">Echecs</string>
-    <string name="mini_app_chess_about">Ho an\'olon-droa. Afaka mijery ny hafa ao amin\'ny vondrona.</string>
-    <string name="mini_app_four_in_a_row">Efatra milahatra</string>
-    <string name="mini_app_four_in_a_row_about">Ho an\'olon-droa. Alaharo aloha ny efatra.</string>
-    <string name="mini_app_sea_battle">Ady an-dranomasina</string>
-    <string name="mini_app_sea_battle_about">Ho an\'olon-droa. Tadiavo ny sambo rehetran\'ny hafa.</string>
-    <string name="mini_app_doodle_wall">Rindrina fanaovana sary</string>
-    <string name="mini_app_doodle_wall_about">Ho an\'ny rehetra. Miaraka manao sary.</string>
 </resources>

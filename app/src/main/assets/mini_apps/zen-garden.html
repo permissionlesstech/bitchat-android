@@ -1,0 +1,45 @@
+<!doctype html>
+<title>Zen garden</title>
+<meta name="description" content="Rake the sand and set stones. No goal, no hurry.">
+<meta name="bitchat-icon" content="🪨">
+<meta name="bitchat-players" content="1-64">
+<!--kit-->
+<style>#sand { height: 66vh; border-radius: 10px; overflow: hidden; box-shadow: 0 0 0 9px #7a5a3f, 0 0 0 11px #5f4430, 0 10px 22px rgba(40,25,10,.3); margin: 11px; touch-action: none; } #tools { display: flex; justify-content: center; gap: 10px; } #tools button { width: 58px; height: 58px; border-radius: 19px; background: var(--card); box-shadow: var(--shadow); font-size: 27px; display: grid; place-items: center; } #tools button.on { box-shadow: inset 0 0 0 3px var(--ink); } #tools svg { width: 32px; height: 32px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; }</style>
+<main><div id="sand"><canvas></canvas></div><div id="tools"></div><div id="hint"></div><div id="actions"></div></main>
+<script>
+const TOOLS = [['rake', '<svg viewBox="0 0 32 32"><path d="M16 4v14M6 18h20M6 18v9M11 18v9M16 18v9M21 18v9M26 18v9"/></svg>'], ['stone', '🪨'], ['moss', '🌿'], ['leaf', '🍁']], TINES = [-26, -13, 0, 13, 26]; let tool = 0, points = null, back = null, drawn = 0, others = {};
+/** Grooves of a rake as a light and a dark side, around stones like water. */
+function rake(c, p, k) {
+  if (p.length < 2) return; c.lineCap = 'round'; c.lineJoin = 'round';
+  c.strokeStyle = '#e6d6b2'; c.lineWidth = 68 * k; c.beginPath(); p.forEach(([x, y]) => c.lineTo(x * k, y * k)); c.stroke();
+  for (const [shift, color, wide] of [[2.6, 'rgba(255,250,232,.95)', 5], [-0.8, 'rgba(150,120,78,.6)', 5.5]]) for (const off of TINES) { c.strokeStyle = color; c.lineWidth = wide * k; c.beginPath(); p.forEach(([x, y], i) => { const a = p[Math.max(0, i - 2)], b = p[Math.min(p.length - 1, i + 2)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; c.lineTo((x - (b[1] - a[1]) / l * off + shift) * k, (y + (b[0] - a[0]) / l * off + shift) * k); }); c.stroke(); }
+}
+const smooth = (p) => { const out = []; for (let i = 0; i < p.length - 1; i++) { const n = Math.max(1, Math.ceil(Math.hypot(p[i + 1][0] - p[i][0], p[i + 1][1] - p[i][1]) / 14)); for (let j = 0; j < n; j++) out.push([p[i][0] + (p[i + 1][0] - p[i][0]) * j / n, p[i][1] + (p[i + 1][1] - p[i][1]) * j / n]); } if (p.length) out.push(p[p.length - 1]); for (let r = 0; r < 3; r++) for (let i = 1; i < out.length - 1; i++) out[i] = [(out[i - 1][0] + out[i][0] * 2 + out[i + 1][0]) / 4, (out[i - 1][1] + out[i][1] * 2 + out[i + 1][1]) / 4]; return out; };
+function thing(c, d, k) {
+  const r = Random(`${d.x}.${d.y}`), s = d.t === 'leaf' ? 1 : 0.8 + r.next() * 0.65; c.save(); c.translate(d.x * k, d.y * k); c.scale(k * s, k * s);
+  if (d.t === 'stone') { for (let i = 4; i > 0; i--) { c.strokeStyle = 'rgba(255,250,232,.9)'; c.lineWidth = 5; c.beginPath(); c.ellipse(2.6, 8 + 2.6, 62 + i * 13, 46 + i * 12, 0, 0, 7); c.stroke(); c.strokeStyle = 'rgba(150,120,78,.5)'; c.beginPath(); c.ellipse(0, 8, 62 + i * 13, 46 + i * 12, 0, 0, 7); c.stroke(); } c.fillStyle = '#e6d6b2'; c.beginPath(); c.ellipse(0, 8, 68, 51, 0, 0, 7); c.fill(); c.fillStyle = 'rgba(80,55,25,.28)'; c.beginPath(); c.ellipse(9, 20, 62, 40, 0, 0, 7); c.fill(); const g = c.createRadialGradient(-20, -26, 5, 0, 0, 72); g.addColorStop(0, '#b2aca2'); g.addColorStop(1, '#5d5851'); c.fillStyle = g; c.beginPath(); const n = 9, q = range(n, () => 0.88 + r.next() * 0.2); for (let i = 0; i <= n; i++) { const a = i / n * 6.283, b = (i + 0.5) / n * 6.283; c.quadraticCurveTo(Math.cos(a) * 58 * q[i % n] * 1.04, Math.sin(a) * 42 * q[i % n] * 1.04, Math.cos(b) * 57 * q[i % n], Math.sin(b) * 41 * q[i % n]); } c.fill(); c.fillStyle = 'rgba(60,55,48,.2)'; for (let i = 0; i < 9; i++) { c.beginPath(); c.arc((r.next() - 0.5) * 72, (r.next() - 0.5) * 48, 1.5 + r.next() * 3, 0, 7); c.fill(); } }
+  if (d.t === 'moss') { c.fillStyle = 'rgba(80,55,25,.2)'; c.beginPath(); c.ellipse(5, 9, 52, 40, 0, 0, 7); c.fill(); for (let i = 0; i < 46; i++) { const a = r.next() * 6.3, l = Math.sqrt(r.next()) * 45; c.fillStyle = ['#5f7f48', '#74955a', '#8aa96b', '#506e3d'][i % 4]; c.beginPath(); c.arc(Math.cos(a) * l, Math.sin(a) * l * 0.78, 7 + r.next() * 8, 0, 7); c.fill(); } }
+  if (d.t === 'leaf') { c.rotate(r.next() * 6.3); c.fillStyle = 'rgba(80,55,25,.25)'; const leaf = () => { c.beginPath(); for (let i = 0; i < 11; i++) { const a = -1.57 + (i - 5) * 0.5, l = i % 2 ? 31 - Math.abs(i - 5) * 2 : 14; c.lineTo(Math.cos(a) * l, Math.sin(a) * l); } c.lineTo(0, 9); c.fill(); }; c.save(); c.translate(4, 5); leaf(); c.restore(); c.fillStyle = r.pick(['#c1492f', '#d9782f', '#b83a35', '#d99a35']); leaf(); c.strokeStyle = '#8c3626'; c.lineWidth = 2.6; c.lineCap = 'round'; c.beginPath(); c.moveTo(0, 25); c.lineTo(0, -16); c.moveTo(0, 2); c.lineTo(13, -9); c.moveTo(0, 2); c.lineTo(-13, -9); c.stroke(); }
+  c.restore();
+}
+const stage = Stage($('#sand canvas'), { aspect: 0, draw(c, w, h) {
+  const s = shared.state; if (!s) return; const ratio = stage.canvas.width / w, k = w / 1000;
+  if (!back || back.width !== stage.canvas.width || back.height !== stage.canvas.height || drawn > s.done.length) { back = el('canvas', { width: stage.canvas.width, height: stage.canvas.height }); const b = back.getContext('2d'); b.fillStyle = '#e6d6b2'; b.fillRect(0, 0, back.width, back.height); const r = Random('sand'); for (let i = 0; i < 5200; i++) { b.fillStyle = i % 2 ? 'rgba(255,250,232,.5)' : 'rgba(140,110,70,.24)'; b.fillRect(r.next() * back.width, r.next() * back.height, ratio, ratio); } drawn = 0; }
+  const b = back.getContext('2d'); b.setTransform(ratio, 0, 0, ratio, 0, 0); for (; drawn < s.done.length; drawn++) { const d = s.done[drawn]; if (d.p) rake(b, smooth(d.p), k); }
+  c.drawImage(back, 0, 0, w, h); for (const o of Object.values(others)) rake(c, smooth(o), k); if (points) rake(c, smooth(points), k); s.done.forEach((d) => { if (d.t) thing(c, d, k); });
+} });
+const isSpot = (v) => isInt(v, -100, 4000);
+const shared = Shared({
+  init: () => ({ done: [], wave: 0 }),
+  apply(s, d, from) { if (d.clear) { s.done = []; s.wave++; return; } if (Array.isArray(d.p) && d.p.length <= 700 && d.p.length >= 4 && d.p.length % 2 === 0 && d.p.every(isSpot)) { const p = range(d.p.length / 2, (i) => [d.p[i * 2], d.p[i * 2 + 1]]); s.done.push({ p, from }); } else if (['stone', 'moss', 'leaf'].includes(d.t) && isSpot(d.x) && isSpot(d.y)) { const at = s.done.findIndex((q) => q.t && Math.hypot(q.x - d.x, q.y - d.y) < 55); if (at >= 0) s.done.splice(at, 1); else s.done.push({ t: d.t, x: d.x, y: d.y, from }); } if (s.done.length > 600) s.done.shift(); },
+  heard(s, m) { delete others[m.from]; if (m.data.clear || drawn > s.done.length || !m.data.p) { back = null; } if (m.data.t) play('place'); if (m.data.clear) play('whoosh'); },
+  render(s) { stage.redraw(); $('#tools').replaceChildren(...TOOLS.map(([name, sign], i) => el('button' + (i === tool ? '.on' : ''), { 'aria-pressed': String(i === tool), 'aria-label': name === 'rake' ? '〰' : sign, html: sign, onclick: () => { tool = i; play('tap'); shared.show(); } }))); $('#hint').textContent = s.done.length ? '' : t(ABOUT); $('#actions').replaceChildren(...(s.done.length ? [sureButton(t('Smooth the sand'), t('Tap again to confirm'), () => sendSoon({ clear: 1 }))] : [])); }
+});
+const spot = (e) => { const [x, y] = stage.at(e); return [Math.round(clamp(x, 0, 1) * 1000), Math.round(clamp(y, 0, 1) * 1000 * stage.h / stage.w)]; };
+onDrag($('#sand'), {
+  down(e) { if (!shared.isReady) return false; if (tool) { const [x, y] = spot(e); buzz('tap'); sendSoon({ t: TOOLS[tool][0], x, y }); return false; } points = [spot(e)]; },
+  move(e) { if (!points) return; const p = spot(e), l = points[points.length - 1]; if (Math.hypot(p[0] - l[0], p[1] - l[1]) < 16 || points.length > 340) return; points.push(p); if (points.length % 4 === 0) hiss({ long: 0.12, hz: 2600, loud: 0.035 }); live({ p: simplify(points, 8).slice(-40).flat() }, 140); stage.redraw(); },
+  up() { const p = points && simplify(points, 5).slice(0, 340); points = null; if (p && p.length > 1) { shared.state.done.push({ p, isOwn: true }); shared.state.done.pop(); others.me = p; sendSoon({ p: p.flat() }).then(() => { delete others.me; stage.redraw(); }); } stage.redraw(); }
+});
+bitchat.on('live', ({ from, data }) => { if (data && Array.isArray(data.p) && data.p.length <= 80 && data.p.every(isSpot)) { others[from] = range(data.p.length / 2, (i) => [data.p[i * 2], data.p[i * 2 + 1]]); stage.redraw(); setTimeout(() => { delete others[from]; stage.redraw(); }, 4000); } });
+</script>

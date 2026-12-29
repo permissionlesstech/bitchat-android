@@ -1,0 +1,41 @@
+<!doctype html>
+<title>Time capsule</title>
+<meta name="description" content="Bury a message now. It opens for everyone when its day comes.">
+<meta name="bitchat-icon" content="⏳">
+<meta name="bitchat-players" content="1-64">
+<!--kit-->
+<style>
+  #hill { border-radius: 26px; overflow: hidden; box-shadow: var(--shadow); } #hill svg { display: block; width: 100%; } .cap { cursor: pointer; } .cap.ripe { animation: hop 1.6s ease-in-out infinite; } @keyframes hop { 50% { transform: translateY(-5px); } }
+  #list { display: flex; flex-direction: column; gap: 10px; } .item { display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 10px 14px; border-radius: 20px; background: var(--card); text-align: start; } .item b { display: block; } .item small { color: var(--muted); font-size: 14px; } .item > div { flex: 1; min-width: 0; } .item .sign { font-size: 26px; } .item p { margin: 4px 0 0; overflow-wrap: anywhere; white-space: pre-wrap; }
+  #when { display: flex; gap: 8px; flex-wrap: wrap; } .letter { background: #fbf3df; color: #3a3027; border-radius: 10px; padding: 22px; font: 20px/1.5 Georgia, 'Noto Serif', serif; overflow-wrap: anywhere; white-space: pre-wrap; animation: rise .7s var(--ease); }
+</style>
+<main><div id="hill"></div><div id="status" role="status"></div><div id="hint"></div><div id="actions"></div><div id="list"></div></main>
+<script>
+const DAY = 86400000, SPANS = [[1, 'day', DAY], [1, 'week', 7 * DAY], [1, 'month', 30 * DAY], [1, 'year', 365 * DAY]], lang = () => bitchat.language || 'en';
+const until = (at) => { const ms = at - Date.now(), [n, unit] = ms > 45 * DAY ? [ms / 30.4 / DAY, 'month'] : ms > 1.5 * DAY ? [ms / DAY, 'day'] : ms > 5400000 ? [ms / 3600000, 'hour'] : [Math.max(1, ms / 60000), 'minute']; return new Intl.RelativeTimeFormat(lang(), { numeric: 'always' }).format(Math.round(n), unit); };
+const date = (at) => new Date(at).toLocaleDateString(lang(), { day: 'numeric', month: 'long', year: 'numeric' });
+const shared = Shared({
+  init: () => ({ caps: [] }),
+  apply(s, d, from) { if (typeof d.text === 'string' && d.text.trim() && d.text.length <= 1000 && typeof d.at === 'number' && typeof d.open === 'number' && d.open > d.at && d.open < d.at + 3700 * DAY && s.caps.length < 200) s.caps.push({ from, text: d.text, at: d.at, open: d.open, id: s.caps.length }); },
+  heard(s, m) { play('place'); if (m.from !== bitchat.me) toast(t('{0} buried something', nameOf(m.from))); },
+  render(s, isNew) {
+    const now = Date.now(), closed = s.caps.filter((c) => c.open > now).sort((a, b) => a.open - b.open), open = s.caps.filter((c) => c.open <= now).sort((a, b) => b.open - a.open), read = Store.get('read', []);
+    const box = (c, i, isRipe) => { const x = 40 + (i * 83 + 20) % 320, y = isRipe ? 116 : 186 + (i * 37) % 52, ink = colorOf(c.from); return `<g transform="translate(${x} ${y})"><g class="cap${isRipe ? ' ripe' : ''}"><rect x="-19" y="-11" width="38" height="24" rx="11" fill="${ink}"/><rect x="-3" y="-13" width="6" height="28" rx="3" fill="rgba(255,255,255,.6)"/><circle cx="0" cy="1" r="5" fill="#fbf3df"/></g></g>`; };
+    const evening = '#e9b98a';
+    $('#hill').innerHTML = `<svg viewBox="0 0 400 260" aria-hidden="true"><defs><linearGradient id="g" x2="0" y2="1"><stop stop-color="#7f9fc0"/><stop offset="1" stop-color="${evening}"/></linearGradient></defs><rect width="400" height="260" fill="url(#g)"/><circle cx="300" cy="76" r="25" fill="#fbe3b0"/><path d="M0 150q90-38 200-22t200-8v140H0z" fill="#86a56d"/><path d="M0 160q90-38 200-22t200-8v130H0z" fill="#75523a"/><path d="M0 214q120 16 210 0t190 8" stroke="#62432f" stroke-width="3" fill="none"/>
+<g transform="translate(92 142)"><path d="M0 0q-4-40 3-62" stroke="#5f4430" stroke-width="10" fill="none" stroke-linecap="round"/><g fill="#5f8a55"><circle cx="-16" cy="-70" r="24"/><circle cx="16" cy="-82" r="28"/><circle cx="26" cy="-56" r="20"/></g></g>${closed.slice(0, 12).map((c, i) => box(c, i, false)).join('')}${open.filter((c) => !read.includes(c.id)).slice(0, 5).map((c, i) => box(c, i + 2, true)).join('')}</svg>`;
+    $('#status').textContent = closed.length ? '' : s.caps.length ? '' : t('Nothing buried yet'); $('#hint').textContent = s.caps.length ? '' : t(ABOUT);
+    $('#actions').replaceChildren(el('button.pill', { onclick: bury }, t('Bury a message')));
+    $('#list').replaceChildren(...open.map((c) => { const isRead = read.includes(c.id); return el('button.item', { onclick: () => { Store.set('read', [...new Set([...read, c.id])]); play('coin'); if (!isRead) confetti(undefined, 60); sheet(null, (close) => [el('div.row', {}, face(c.from), el('b', {}, shownName(c.from)), el('span.muted.small', {}, date(c.at))), el('div.letter', { dir: 'auto' }, c.text), el('button.pill', { onclick: () => { close(); shared.show(); } }, t('Close'))]); } }, el('span.sign', {}, isRead ? '📖' : '🎁'), el('div', {}, el('b', {}, shownName(c.from)), el('small', {}, date(c.at))), !isRead && el('span.pill', { style: { display: 'grid', 'place-items': 'center' } }, t('Open'))); }),
+      ...closed.map((c, i) => el('div.item' + (isNew && c.id === s.caps.length - 1 ? '.rise' : ''), {}, face(c.from), el('div', {}, el('b', {}, until(c.open)), el('small', {}, date(c.open))), el('span.sign', {}, '🔒'))));
+  }
+});
+function bury() {
+  sheet(t('Bury a message'), (close) => {
+    let span = 1; const field = el('textarea.field', { rows: 4, maxLength: 1000, dir: 'auto', placeholder: t('Dear future us'), 'aria-label': t('Bury a message') }), chips = el('div', { id: 'when' });
+    const show = () => chips.replaceChildren(...SPANS.map(([n, unit], i) => el('button.chip' + (i === span ? '.on' : ''), { 'aria-pressed': String(i === span), onclick: () => { span = i; play('tap'); show(); } }, new Intl.RelativeTimeFormat(lang(), { numeric: 'always' }).format(n, unit)))); show();
+    return [field, chips, el('button.pill', { onclick: () => { const text = field.value.trim(); if (!text) { field.focus(); return; } const at = Date.now(); close(); sendSoon({ text, at, open: at + SPANS[span][2] }); } }, t('Bury'))];
+  });
+}
+setInterval(() => shared.show(), 30000);
+</script>

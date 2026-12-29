@@ -1192,6 +1192,10 @@
     <string name="mini_app">მინი აპი</string>
     <string name="mini_apps_title">აპები</string>
     <string name="mini_apps_explanation">აირჩიეთ აპი ერთად გასახსნელად. რასაც ის აგზავნის, ამ ჩატში რჩება.</string>
+    <string name="mini_apps_for_two">ორისთვის</string>
+    <string name="mini_apps_for_groups">წვეულების თამაშები</string>
+    <string name="mini_apps_together">ერთად</string>
+    <string name="mini_apps_alone">მარტო</string>
     <string name="mini_apps_added">დამატებული</string>
     <string name="mini_app_add">აპის დამატება</string>
     <string name="mini_app_add_hint">HTML ფაილი, რომელშიც ყველაფერია, 512 კბ-მდე</string>
@@ -1225,12 +1229,4 @@
         <item quantity="one">აქ არის %d ადამიანი</item>
         <item quantity="other">აქ არის %d ადამიანი</item>
     </plurals>
-    <string name="mini_app_chess">ჭადრაკი</string>
-    <string name="mini_app_chess_about">ორისთვის. ჯგუფში სხვებს შეუძლიათ უყურონ.</string>
-    <string name="mini_app_four_in_a_row">ოთხი ერთ რიგში</string>
-    <string name="mini_app_four_in_a_row_about">ორისთვის. პირველმა დაალაგეთ ოთხი რიგში.</string>
-    <string name="mini_app_sea_battle">საზღვაო ბრძოლა</string>
-    <string name="mini_app_sea_battle_about">ორისთვის. იპოვეთ მეორის ყველა გემი.</string>
-    <string name="mini_app_doodle_wall">სახატავი კედელი</string>
-    <string name="mini_app_doodle_wall_about">ყველასთვის. ხატეთ ერთად ერთდროულად.</string>
 </resources>

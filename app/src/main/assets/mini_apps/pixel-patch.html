@@ -1,0 +1,57 @@
+<!doctype html>
+<title>Pixel patch</title>
+<meta name="description" content="One picture, everyone's pixels">
+<meta name="bitchat-icon" content="🧵">
+<meta name="bitchat-players" content="1-64">
+<!--kit-->
+<style>
+  #frame { border-radius: 20px; background: #fffdf6; padding: 8px; box-shadow: var(--shadow); touch-action: none; } #frame canvas { border-radius: 12px; }
+  #pots { display: grid; grid-template-columns: repeat(8, 1fr); gap: 5px; direction: ltr; } #pots button { aspect-ratio: 1; min-width: 0; border-radius: 13px; background: var(--of); box-shadow: inset 0 0 0 1px rgba(128,128,128,.35), inset 0 -4px 0 rgba(0,0,0,.12); transition: transform .2s var(--spring); } #pots button.on { transform: scale(1.1); box-shadow: 0 0 0 3px var(--page), 0 0 0 5px var(--ink); z-index: 1; }
+  #who { display: flex; justify-content: center; gap: 12px; flex-wrap: wrap; } #who span { display: inline-flex; gap: 6px; align-items: center; font-weight: 600; font-size: 14px; }
+</style>
+<main><div class="grow"></div><div id="frame"><div><canvas></canvas></div></div><div id="pots"></div><div id="who"></div><div id="actions"></div><div class="grow"></div></main>
+<script>
+const N = 24, INK = ['#2b2825', '#6b625a', '#a89f93', '#fffdf6', '#8c3b2e', '#c8553d', '#e08a3c', '#e8c04a', '#f3dfa2', '#4c6b43', '#7fa06a', '#4f918b', '#8cc3cf', '#4f7390', '#7d5f92', '#e2a0ad'];
+let paint = 5, batch = null, fresh = new Map(), last = null, before = null;
+const stage = Stage($('#frame canvas'), { draw(c, w) {
+  const k = w / N, now = performance.now(), s = shared.state;
+  c.fillStyle = '#fffdf6'; c.fillRect(0, 0, w, w);
+  c.fillStyle = 'rgba(120,100,70,.13)'; for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { c.beginPath(); c.arc((x + 0.5) * k, (y + 0.5) * k, k * 0.07, 0, 7); c.fill(); }
+  if (!s) return;
+  let isMoving = false;
+  s.cells.forEach((v, i) => {
+    if (v === null) return;
+    const t = fresh.has(i) ? clamp((now - fresh.get(i)) / 260, 0, 1) : 1, z = t < 1 ? 0.3 + 0.7 * (1 - (1 - t) ** 3) + Math.sin(t * 3.14) * 0.25 : 1; if (t < 1) isMoving = true; else fresh.delete(i);
+    const x = (i % N + 0.5) * k, y = (Math.floor(i / N) + 0.5) * k, r = k * 0.47 * z; c.fillStyle = INK[v]; c.beginPath(); c.roundRect(x - r, y - r, r * 2, r * 2, k * 0.2); c.fill();
+    c.strokeStyle = 'rgba(255,255,255,.22)'; c.lineWidth = k * 0.07; c.beginPath(); c.moveTo(x - r * 0.5, y + r * 0.5); c.lineTo(x + r * 0.5, y - r * 0.5); c.stroke();
+  });
+  if (isMoving) stage.redraw();
+} });
+const shared = Shared({
+  init: () => ({ cells: Array(N * N).fill(null), by: {} }),
+  apply(s, d, from) {
+    if (d.clear) { s.cells = Array(N * N).fill(null); s.by = {}; return; }
+    if (!Array.isArray(d.p) || d.p.length > 400 || !(d.c === null || isInt(d.c, 0, INK.length - 1))) return;
+    for (const i of d.p) if (isInt(i, 0, N * N - 1) && s.cells[i] !== d.c) { s.cells[i] = d.c; s.by[from] = (s.by[from] || 0) + 1; }
+  },
+  heard(s, m) { if (m.from !== bitchat.me && m.data && Array.isArray(m.data.p)) { m.data.p.forEach((i, k) => fresh.set(i, performance.now() + k * 12)); play('pop'); } },
+  render(s) {
+    stage.redraw(); if (batch) batch.p.forEach((i) => { s.cells[i] = batch.c; });
+    $('#pots').replaceChildren(...INK.map((c, i) => el('button' + (i === paint ? '.on' : ''), { style: { '--of': c }, 'aria-label': `${t('Color')} ${i + 1}`, onclick: () => { paint = i; play('tap'); shared.show(); } })));
+    $('#who').replaceChildren(...Object.entries(s.by).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([id, n]) => el('span', {}, face(id), number(n))));
+    $('#actions').replaceChildren(...(s.cells.some((x) => x !== null) ? [sureButton(t('Clear'), t('Tap again to confirm'), () => sendSoon({ clear: 1 }))] : []));
+  }
+});
+const put = (e) => {
+  const to = stage.at(e).map((v) => v * N), from = before || to, n = Math.ceil(Math.max(Math.abs(to[0] - from[0]), Math.abs(to[1] - from[1])) * 2) || 1; before = to;
+  range(n, (i) => dot(from[0] + (to[0] - from[0]) * (i + 1) / n, from[1] + (to[1] - from[1]) * (i + 1) / n));
+};
+const dot = (px, py) => {
+  const x = Math.floor(px), y = Math.floor(py); if (x < 0 || y < 0 || x >= N || y >= N) return;
+  const i = y * N + x; if (i === last) return; last = i;
+  if (!batch.p.length) batch.c = shared.state.cells[i] === paint ? null : paint;
+  if (batch.p.includes(i) || shared.state.cells[i] === batch.c) return;
+  batch.p.push(i); shared.state.cells[i] = batch.c; fresh.set(i, performance.now()); tone(300 + (N - y) * 28, { long: 0.06, kind: 'triangle', loud: 0.07 }); stage.redraw();
+};
+onDrag($('#frame'), { down(e) { if (!shared.isReady) return false; batch = { p: [], c: paint }; last = null; before = null; put(e); }, move: put, up() { const b = batch; batch = null; if (b && b.p.length) { b.p.forEach((i) => { shared.state.cells[i] = undefined; }); sendSoon(b); } } });
+</script>

@@ -1,0 +1,95 @@
+<!doctype html>
+<title>Backgammon</title>
+<meta name="description" content="Bring all your pieces home, then take them off">
+<meta name="bitchat-icon" content="🎲">
+<meta name="bitchat-players" content="2">
+<!--kit-->
+<style>
+  #board { direction: ltr; border-radius: 20px; background: #7a5236; padding: 9px; box-shadow: var(--shadow), inset 0 0 0 2px #8f6545; position: relative; }
+  #field { position: relative; background: #ecdcc2; border-radius: 10px; height: min(54vh, 470px); overflow: hidden; }
+  .point { position: absolute; width: 50%; height: 7.4%; display: block; } .point::before { content: ''; position: absolute; inset: 4% 7% 4% 0; background: var(--c); clip-path: polygon(0 0, 100% 50%, 0 100%); }
+  .point.right::before { inset: 4% 0 4% 7%; clip-path: polygon(100% 0, 0 50%, 100% 100%); }
+  .point.can::after, .tray.can::after { content: ''; position: absolute; inset: 3px; border-radius: 99px; box-shadow: inset 0 0 0 3px var(--green); background: rgba(47,122,69,.18); animation: fade .2s; }
+  #bar { position: absolute; left: 0; right: 0; top: 44.6%; height: 10.8%; background: #7a5236; display: flex; justify-content: center; align-items: center; gap: 8px; } #bar .die { width: 38px; } #bar .die.used { opacity: .35; }
+  .man { position: absolute; width: 8.9%; aspect-ratio: 1; transform: translate(-50%, -50%); border-radius: 50%; background: var(--of); box-shadow: inset 0 0 0 3px rgba(128,110,90,.28), inset 0 -3px 0 5px rgba(0,0,0,.05), 0 2px 3px rgba(40,20,0,.4); transition: left .45s var(--ease), top .45s var(--ease); pointer-events: none; display: grid; place-items: center; font-weight: 700; font-size: 13px; }
+  .man.up { box-shadow: 0 0 0 3px var(--green), 0 5px 8px rgba(40,20,0,.4); }
+  #trays { display: flex; justify-content: space-between; padding: 8px 4px 0; } .tray { position: relative; display: flex; align-items: center; gap: 2px; width: 46%; height: 34px; border-radius: 9px; background: rgba(0,0,0,.2); padding: 0 6px; } .tray i { width: 6px; height: 22px; border-radius: 2px; background: var(--of); }
+</style>
+<main><div class="grow"></div><div id="board"><div id="field"></div><div id="trays"></div></div><div id="status" role="status"></div><div id="hint"></div><div id="actions"></div><div class="grow"></div></main>
+<script>
+// Points go from 1 to 24 for whoever is to move and 25 is the bar. The second seat counts from the other end.
+const COLORS = ['#f7eedb', '#3a332c'], other = (p) => 25 - p;
+let view, from = null;
+const count = (s, seat, p) => s.men[seat][p] || 0;
+const isHome = (s, seat) => range(19, (i) => i + 7).every((p) => !count(s, seat, p));
+function target(s, seat, p, die) {
+  if (!count(s, seat, p) || (p !== 25 && count(s, seat, 25))) return null;
+  const to = p - die;
+  if (to > 0) return count(s, 1 - seat, other(to)) > 1 ? null : to;
+  return isHome(s, seat) && (to === 0 || range(6 - p, (i) => p + 1 + i).every((q) => !count(s, seat, q))) ? 0 : null;
+}
+const legal = (s, seat) => [...new Set(s.dice)].flatMap((die) => range(25, (i) => i + 1).filter((p) => target(s, seat, p, die) !== null).map((p) => [p, die]));
+function step(s, [p, die], seat) {
+  const to = target(s, seat, p, die);
+  s.men[seat][p]--; s.men[seat][to]++;
+  if (to && count(s, 1 - seat, other(to)) === 1) { s.men[1 - seat][other(to)] = 0; s.men[1 - seat][25]++; s.isHit = true; }
+  s.dice.splice(s.dice.indexOf(die), 1); s.used.push(die);
+}
+const pips = (s, seat) => s.men[seat].reduce((sum, n, p) => sum + n * p, 0);
+const setup = () => { const men = Array(26).fill(0); men[24] = 2; men[13] = 5; men[8] = 3; men[6] = 5; return men; };
+const match = Game({
+  seats: 2, hasDice: true, colors: ['#c9b48e', '#3a332c'], botWait: 800,
+  setup: () => ({ turn: 0, dice: [], used: [], men: [setup(), setup()] }),
+  play(s, d, seat, { random }) {
+    s.isHit = false; s.stuck = null;
+    if (d === 'roll') {
+      if (s.dice.length) return false;
+      const [a, b] = [random.int(6) + 1, random.int(6) + 1];
+      s.dice = a === b ? [a, a, a, a] : [a, b]; s.used = [];
+      if (!legal(s, seat).length) { s.stuck = seat; s.used = s.dice; s.dice = []; s.turn = 1 - seat; }
+      return;
+    }
+    if (!Array.isArray(d) || !legal(s, seat).some((m) => m[0] === d[0] && m[1] === d[1])) return false;
+    step(s, d, seat);
+    if (!s.dice.length || !legal(s, seat).length) { s.dice = []; s.turn = 1 - seat; }
+  },
+  result: (s) => ([0, 1].some((k) => s.men[k][0] === 15) ? { winner: s.men[0][0] === 15 ? 0 : 1 } : null),
+  points: (s, seat) => s.men[seat][0],
+  bot(s, seat, random) {
+    if (!s.dice.length) return 'roll';
+    const rate = (n) => { const m = n.men[seat]; return -pips(n, seat) + pips(n, 1 - seat) * 1.1 + m[0] * 4 + range(24).reduce((sum, i) => sum + (m[i + 1] > 1 ? 2.2 : m[i + 1] === 1 ? -0.16 * (24 - i) * (n.men[1 - seat].some((x, p) => x && p > 24 - i) ? 1 : 0) : 0), 0) + random.next(); };
+    return legal(s, seat).map((d) => { const n = JSON.parse(JSON.stringify(s)); step(n, d, seat); return [rate(n), d]; }).sort((a, b) => b[0] - a[0])[0][1];
+  },
+  sound: (v) => (v.last.data === 'roll' ? 'dice' : v.state.isHit ? 'take' : 'place'),
+  status: (s, v) => (s.stuck === null || s.stuck === undefined || v.isOver ? '' : s.stuck === v.seat ? t('No move for you') : t('No move for {0}', nameOf(v.players[s.stuck]))),
+  buttons(s, v, add) { if (v.isMine && !s.dice.length) add(t('Roll'), () => match.move('roll')); },
+  render(v) { if (!view || v.state !== view.state || v.isNew) from = null; view = v; paint(); }
+});
+/** Where a point is drawn, seen by `me`: 1 to 12 up the right side, 13 to 24 down the left. */
+const rowOf = (p) => { const r = p > 12 ? p - 13 : 12 - p; return r * 7.4 + (r > 5 ? 11.2 : 0) + 0.1; };
+function tap(p) {
+  if (!view.isMine) return;
+  const s = view.state, seat = view.seat, all = legal(s, seat);
+  const start = count(s, seat, 25) ? 25 : from, hits = all.filter(([a, die]) => a === start && target(s, seat, a, die) === p).sort((a, b) => a[1] - b[1]);
+  if (start && hits.length) { from = null; match.move(hits[0]); return; }
+  from = p !== from && all.some(([a]) => a === p) ? p : null; play(from ? 'tap' : 'no'); paint();
+}
+function paint() {
+  const { state: s, isMine, seat } = view, me = Math.max(0, seat), start = isMine ? count(s, me, 25) ? 25 : from : null;
+  const goals = start ? legal(s, me).filter(([a]) => a === start).map(([a, die]) => target(s, me, a, die)) : [];
+  const field = $('#field');
+  if (!field.children.length) field.append(...range(24, (i) => el('button.point' + (i < 12 ? '.right' : ''), { onclick: () => tap(i + 1), style: { '--c': i % 2 ? '#b5764f' : '#8d9a78', top: rowOf(i + 1) + '%', left: i < 12 ? '50%' : '0' } })), el('div', { id: 'bar' }));
+  field.querySelectorAll('.point').forEach((node, i) => { node.classList.toggle('can', goals.includes(i + 1)); node.setAttribute('aria-label', `${i + 1}: ${count(s, me, i + 1) ? '○' + count(s, me, i + 1) : count(s, 1 - me, 24 - i) ? '●' + count(s, 1 - me, 24 - i) : ''}`); });
+  $('#bar').replaceChildren(...s.dice.map((n) => die(n)), ...s.used.map((n) => { const d = die(n); d.classList.add('used'); return d; }));
+  const spots = [[], []];
+  [me, 1 - me].forEach((k) => s.men[k].forEach((n, p) => { if (p) range(n, (i) => { const q = k === me ? p : other(p); const x = p === 25 ? (k === me ? 90 - i * 7 : 10 + i * 7) : (q > 12 ? 5 : 95) + (q > 12 ? 1 : -1) * Math.min(i, 4) * 9.2; spots[k].push({ p, i, n, x, y: p === 25 ? 50 : rowOf(q) + 3.7 }); }); }));
+  field.men = field.men || [[], []];
+  [0, 1].forEach((k) => {
+    const have = field.men[k], free = have.slice(), taken = [];
+    for (const spot of spots[k]) { const same = free.findIndex((m) => m.p === spot.p && m.i === spot.i); if (same >= 0) taken.push([free.splice(same, 1)[0], spot]); else taken.push([null, spot]); }
+    field.men[k] = taken.map(([man, spot]) => { const m = man || free.pop() || { node: field.appendChild(el('div.man', { style: { '--of': COLORS[k], color: k ? '#fff' : '#3a332c' } })) }; m.p = spot.p; m.i = spot.i; m.node.style.left = spot.x + '%'; m.node.style.top = spot.y + '%'; m.node.style.zIndex = spot.i + 1; m.node.textContent = spot.i === 4 && spot.n > 5 ? spot.n : ''; m.node.classList.toggle('up', k === me && start === spot.p && spot.i === spot.n - 1); return m; });
+    free.forEach((m) => m.node.remove());
+  });
+  $('#trays').replaceChildren(...[1 - me, me].map((k) => el('button.tray' + (k === me && goals.includes(0) ? '.can' : ''), { onclick: () => k === me && tap(0), 'aria-label': String(s.men[k][0]), style: { '--of': COLORS[k] } }, range(s.men[k][0], () => el('i')))));
+}
+</script>

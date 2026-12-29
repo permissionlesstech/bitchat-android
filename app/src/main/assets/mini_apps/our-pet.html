@@ -1,0 +1,62 @@
+<!doctype html>
+<title>Our pet</title>
+<meta name="description" content="It lives with all of you. Feed it, wash it and let it sleep.">
+<meta name="bitchat-icon" content="🐾">
+<meta name="bitchat-players" content="1-64">
+<!--kit-->
+<style>
+  #home { position: relative; border-radius: 28px; overflow: hidden; box-shadow: var(--shadow); } #name {  text-align: center; font-size: 22px; font-weight: 750; min-height: 48px; }
+  #care { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; } #care button { position: relative; min-height: 84px; border-radius: 22px; background: var(--card); box-shadow: var(--shadow); font-size: 32px; overflow: hidden; display: grid; place-items: center; transition: transform .15s var(--spring); } #care button:active { transform: scale(.93); } #care button::before { content: ''; position: absolute; inset: auto 0 0; height: calc(var(--full) * 100%); background: var(--of); opacity: .26; transition: height .8s var(--ease); } #care span { position: relative; }
+  #log { display: flex; flex-direction: column; gap: 6px; } #log div { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 15px; } #log time { margin-inline-start: auto; font-size: 13px; }
+</style>
+<main><button id="name"></button><div id="home"><canvas></canvas></div><div id="status" role="status"></div><div id="hint"></div><div id="care"></div><div id="actions"></div><div id="log"></div></main>
+<script>
+// Each need runs out over hours, counted from when somebody last took care of it.
+const NEEDS = [['eat', '🥕', INKS.ochre, 10], ['wash', '🧼', INKS.teal, 30], ['play', '🧶', INKS.clay, 14], ['pet', '💗', INKS.rose, 8]], SKINS = ['#8fb98a', '#8fb0cf', '#e0a98a', '#b79fce', '#e3c26b'];
+let act = null, blink = 0, look = [0, 0], hearts = [];
+const full = (s, k, hours) => clamp(1 - (Date.now() - (s.at[k] || s.born)) / 3600000 / hours, s.at[k] ? 0 : 0.35, 1), age = (s) => (s.born ? Math.floor((Date.now() - s.born) / 86400000) + 1 : 1);
+const mood = (s) => NEEDS.reduce((sum, [k, , , h]) => sum + full(s, k, h), 0) / NEEDS.length, isNight = () => { const h = new Date().getHours(); return h >= 22 || h < 7; };
+const stage = Stage($('#home canvas'), { aspect: 1.12, isLive: true, draw(c, w, h, ms) {
+  const now = performance.now(), s = shared.state; if (!s) return; const k = w / 400, night = isNight() && !act, happy = mood(s), care = Math.min(1, s.count / 60), skin = SKINS[s.skin], dirt = 1 - full(s, 'wash', 30);
+  c.save(); c.scale(k, k); const H = h / k;
+  c.fillStyle = night ? '#3a3d5c' : '#f0dcc0'; c.fillRect(0, 0, 400, H); c.fillStyle = night ? 'rgba(255,255,255,.035)' : 'rgba(255,255,255,.3)'; for (let x = 0; x < 400; x += 50) c.fillRect(x, 0, 25, H - 88);
+  c.fillStyle = night ? '#191c33' : '#a8d0dd'; c.beginPath(); c.roundRect(268, 34, 92, 108, 46); c.fill(); c.fillStyle = night ? '#f3e8b9' : '#fff3c0'; c.beginPath(); c.arc(night ? 322 : 330, 74, 15, 0, 7); c.fill(); if (night) { c.fillStyle = '#191c33'; c.beginPath(); c.arc(329, 69, 13, 0, 7); c.fill(); } c.strokeStyle = night ? '#23253b' : '#fffaf0'; c.lineWidth = 8; c.beginPath(); c.roundRect(268, 34, 92, 108, 46); c.moveTo(314, 34); c.lineTo(314, 142); c.stroke();
+  c.fillStyle = night ? '#2b2c45' : '#c08e62'; c.fillRect(0, H - 88, 400, 88); c.fillStyle = night ? '#51507a' : '#d77f62'; c.beginPath(); c.ellipse(200, H - 42, 156, 28, 0, 0, 7); c.fill(); c.strokeStyle = 'rgba(255,255,255,.35)'; c.lineWidth = 4; c.beginPath(); c.ellipse(200, H - 42, 136, 21, 0, 0, 7); c.stroke();
+  if (s.count > 12) { c.fillStyle = '#c8734f'; c.fillRect(38, H - 122, 40, 34); c.fillStyle = '#5f9155'; for (let i = -3; i < 4; i++) { c.beginPath(); c.ellipse(58 + i * 7, H - 142 - (3 - Math.abs(i)) * 9, 6, 24, i * 0.3, 0, 7); c.fill(); } }
+  if (s.count > 30) { c.fillStyle = '#fffaf0'; c.fillRect(48, 48, 84, 64); c.fillStyle = skin; c.beginPath(); c.arc(90, 92, 18, Math.PI, 0); c.fill(); c.strokeStyle = '#8a6a52'; c.lineWidth = 6; c.strokeRect(48, 48, 84, 64); }
+  act && (act.t += ms / 1500); if (act && act.t >= 1) act = null;
+  const jump = act && act.k === 'play' ? Math.abs(Math.sin(act.t * 9.4)) * 58 : 0, wob = act && act.k === 'pet' ? Math.sin(act.t * 40) * 3 : 0, breathe = Math.sin(now / (night ? 1300 : 750)) * (night ? 5 : 3), size = 66 + care * 20, x = 200 + wob, y = H - 52 - size - jump, squash = jump > 4 ? 0.96 : 1;
+  c.fillStyle = 'rgba(40,20,10,.18)'; c.beginPath(); c.ellipse(200, H - 46, size * (1 - jump / 170), 13, 0, 0, 7); c.fill();
+  c.save(); c.translate(x, y); c.scale(squash, 1 / squash); c.fillStyle = skin;
+  c.strokeStyle = skin; c.lineWidth = 15; c.lineCap = 'round'; c.beginPath(); c.moveTo(size * 0.8, size * 0.5); c.quadraticCurveTo(size * 1.5, size * 0.4 + Math.sin(now / 300) * 12 * happy, size * 1.35, -size * 0.2 + Math.sin(now / 300) * 16 * happy); c.stroke();
+  for (const d of [-1, 1]) { c.save(); c.translate(d * size * 0.62, -size * 0.66); c.rotate(d * (0.35 + Math.sin(now / 1100) * 0.06 + (1 - happy) * 0.5)); c.beginPath(); c.ellipse(0, -14, 17, 31, 0, 0, 7); c.fill(); c.fillStyle = 'rgba(255,255,255,.35)'; c.beginPath(); c.ellipse(0, -12, 8, 19, 0, 0, 7); c.fill(); c.restore(); c.fillStyle = skin; }
+  for (const d of [-1, 1]) { c.beginPath(); c.ellipse(d * size * 0.48, size * 0.95, 23, 13, 0, 0, 7); c.fill(); }
+  c.beginPath(); c.ellipse(0, 0, size + breathe, size * 0.98 - breathe * 0.6, 0, 0, 7); c.fill(); c.fillStyle = 'rgba(255,253,240,.5)'; c.beginPath(); c.ellipse(0, size * 0.36, size * 0.6, size * 0.5, 0, 0, 7); c.fill();
+  if (dirt > 0.4) { c.fillStyle = 'rgba(95,70,45,.4)'; for (const [a, b, r] of [[-38, 26, 10], [44, 34, 8], [24, -42, 7], [-20, 54, 6]]) { c.beginPath(); c.ellipse(a, b, r * dirt * 1.3, r * dirt, 0.4, 0, 7); c.fill(); } }
+  blink = blink > 0 ? blink - ms : Math.random() < 0.006 ? 140 : 0; const shut = night || blink > 0 || act && act.k === 'pet';
+  for (const d of [-1, 1]) { const ex = d * 25, ey = -13; if (shut) { c.strokeStyle = '#2f2a26'; c.lineWidth = 4.5; c.beginPath(); c.arc(ex, act && act.k === 'pet' ? ey + 5 : ey - 4, 9, act && act.k === 'pet' ? Math.PI : 0, act && act.k === 'pet' ? 0 : Math.PI); c.stroke(); } else { c.fillStyle = '#fffdf6'; c.beginPath(); c.arc(ex, ey, 13, 0, 7); c.fill(); c.fillStyle = '#2f2a26'; c.beginPath(); c.arc(ex + look[0] * 4.5, ey + look[1] * 4.5, 8, 0, 7); c.fill(); c.fillStyle = '#fff'; c.beginPath(); c.arc(ex + look[0] * 4.5 - 2.5, ey + look[1] * 4.5 - 3, 2.6, 0, 7); c.fill(); } c.fillStyle = 'rgba(220,110,110,.35)'; c.beginPath(); c.ellipse(d * 42, 8, 9, 6, 0, 0, 7); c.fill(); }
+  c.strokeStyle = '#2f2a26'; c.lineWidth = 4; const chew = act && act.k === 'eat' ? Math.abs(Math.sin(act.t * 26)) : 0;
+  if (chew || act && act.k === 'play') { c.fillStyle = '#8c3b3b'; c.beginPath(); c.ellipse(0, 12, 10, 4 + (chew || 0.8) * 9, 0, 0, 7); c.fill(); } else if (happy > 0.45 || night) { c.beginPath(); c.arc(0, 5, 11, 0.35, 2.8); c.stroke(); } else { c.beginPath(); c.arc(0, 21, 10, 3.6, 5.8); c.stroke(); }
+  if (s.count > 20) { c.fillStyle = '#c8553d'; c.beginPath(); c.moveTo(-6, size * 0.44); c.lineTo(-25, size * 0.3); c.lineTo(-25, size * 0.6); c.lineTo(0, size * 0.44); c.lineTo(25, size * 0.6); c.lineTo(25, size * 0.3); c.closePath(); c.fill(); c.beginPath(); c.arc(0, size * 0.45, 7, 0, 7); c.fill(); }
+  c.restore();
+  if (act) { const t = act.t; if (act.k === 'eat') { c.font = `${46 * (1 - t * 0.9)}px sans-serif`; c.textAlign = 'center'; c.fillText('🥕', x + 6, y + 36 - Math.max(0, 0.2 - t) * 320); } if (act.k === 'wash') for (let i = 0; i < 16; i++) { const a = i * 2.4, r = 40 + (i * 13) % 50; c.fillStyle = 'rgba(255,255,255,.8)'; c.strokeStyle = 'rgba(130,180,205,.8)'; c.lineWidth = 1.5; c.globalAlpha = Math.min(1, (1 - t) * 2.5); c.beginPath(); c.arc(x + Math.cos(a) * r, y + Math.sin(a) * r - t * (30 + i * 4), 6 + i % 5 * 3, 0, 7); c.fill(); c.stroke(); c.globalAlpha = 1; } if (act.k === 'play') { c.font = '38px sans-serif'; c.textAlign = 'center'; c.fillText('🧶', 200 + Math.sin(t * 9.4) * 118, H - 48); } if (act.k === 'pet' && Math.random() < 0.2) hearts.push({ x: x + (Math.random() - 0.5) * 110, y: y - 30, l: 1 }); }
+  if (night) { c.fillStyle = 'rgba(255,255,255,.75)'; for (let i = 0; i < 3; i++) { const p = (now / 3400 + i / 3) % 1; c.globalAlpha = Math.sin(p * 3.14); c.font = `700 ${14 + p * 16}px sans-serif`; c.fillText('z', x + 68 + p * 42 + Math.sin(p * 7) * 8, y - 44 - p * 74); } c.globalAlpha = 1; }
+  hearts = hearts.filter((q) => (q.l -= ms / 1100) > 0); for (const q of hearts) { c.globalAlpha = q.l; c.font = '24px sans-serif'; c.fillText('💗', q.x, q.y - (1 - q.l) * 80); } c.globalAlpha = 1; c.restore();
+} });
+const shared = Shared({
+  init: () => ({ born: 0, name: '', skin: 0, at: {}, count: 0, log: [] }),
+  apply(s, d, from) {
+    if (typeof d.at !== 'number' || !(d.at > 1.6e12) || d.at > Date.now() + 86400000) return; if (!s.born) { s.born = d.at; s.skin = Math.floor(d.at / 1000) % SKINS.length; }
+    if (typeof d.name === 'string') s.name = d.name.slice(0, 20); const need = NEEDS.find(([k]) => k === d.do); if (!need) return;
+    if (d.at - (s.at[d.do] || 0) > 600000) s.count++; s.at[d.do] = Math.max(s.at[d.do] || 0, d.at); s.log = [{ from, do: d.do, at: d.at }, ...s.log].slice(0, 5);
+  },
+  heard(s, m) { if (m.data.do) { act = { k: m.data.do, t: 0 }; ({ eat: () => range(4, (i) => setTimeout(() => play('take'), i * 230)), wash: () => range(3, (i) => setTimeout(() => play('splash'), i * 330)), play: () => range(4, (i) => setTimeout(() => play('pop'), i * 330)), pet: () => play('coin') }[m.data.do] || (() => {}))(); } },
+  render(s) {
+    $('#name').textContent = s.name ? s.name : t('Give it a name'); $('#name').onclick = () => ask(t('What is it called?'), { max: 20, value: s.name, onDone: (name) => sendSoon({ name, at: Date.now() }) });
+    const low = NEEDS.map(([k, sign, , h]) => [full(s, k, h), sign]).sort((a, b) => a[0] - b[0])[0]; $('#status').textContent = isNight() ? t('It is asleep') : low[0] < 0.4 ? `${low[1]} ?` : t('It is happy'); $('#hint').textContent = s.born ? t('Day {0}', number(age(s))) : t(ABOUT);
+    $('#care').replaceChildren(...NEEDS.map(([k, sign, color, h]) => el('button', { style: { '--of': color, '--full': s.born ? full(s, k, h) : 0.35 }, 'aria-label': `${sign} ${Math.round(full(s, k, h) * 100)} %`, onclick: () => { if (act) return; buzz('tap'); sendSoon({ do: k, at: Date.now() }); } }, el('span', {}, sign))));
+    const time = (at) => new Date(at).toLocaleString(bitchat.language || 'en', { weekday: 'short', hour: 'numeric', minute: '2-digit' }); $('#log').replaceChildren(...s.log.map((x) => el('div', {}, face(x.from), shownName(x.from), NEEDS.find(([k]) => k === x.do)[1], el('time', {}, time(x.at)))));
+  }
+});
+addEventListener('pointermove', (e) => { const b = $('#home').getBoundingClientRect(), dx = e.clientX - b.left - b.width / 2, dy = e.clientY - b.top - b.height * 0.55, d = Math.hypot(dx, dy) || 1; look = [dx / d * Math.min(1, d / 80), dy / d * Math.min(1, d / 80)]; }); setInterval(() => { if (Math.random() < 0.3) look = [Math.random() * 2 - 1, Math.random() - 0.5]; }, 1500); setInterval(() => shared.show(), 60000);
+</script>

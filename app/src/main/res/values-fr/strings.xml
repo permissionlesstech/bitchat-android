@@ -1204,6 +1204,10 @@
     <string name="mini_app">Mini-appli</string>
     <string name="mini_apps_title">Applis</string>
     <string name="mini_apps_explanation">Choisis une appli à ouvrir ensemble. Ce qu\'elle envoie reste dans cette discussion.</string>
+    <string name="mini_apps_for_two">Pour deux</string>
+    <string name="mini_apps_for_groups">Jeux de groupe</string>
+    <string name="mini_apps_together">Ensemble</string>
+    <string name="mini_apps_alone">En solo</string>
     <string name="mini_apps_added">Ajoutées</string>
     <string name="mini_app_add">Ajouter une appli</string>
     <string name="mini_app_add_hint">Un fichier HTML complet, jusqu\'à 512 Ko</string>
@@ -1239,12 +1243,4 @@
         <item quantity="many">%d personnes ici</item>
         <item quantity="other">%d personnes ici</item>
     </plurals>
-    <string name="mini_app_chess">Échecs</string>
-    <string name="mini_app_chess_about">Pour deux. Dans un groupe, les autres peuvent regarder.</string>
-    <string name="mini_app_four_in_a_row">Puissance quatre</string>
-    <string name="mini_app_four_in_a_row_about">Pour deux. Aligne quatre jetons avant l\'autre.</string>
-    <string name="mini_app_sea_battle">Bataille navale</string>
-    <string name="mini_app_sea_battle_about">Pour deux. Trouve tous les navires de l\'autre.</string>
-    <string name="mini_app_doodle_wall">Mur de dessins</string>
-    <string name="mini_app_doodle_wall_about">Pour tous. Dessinez ensemble en même temps.</string>
 </resources>

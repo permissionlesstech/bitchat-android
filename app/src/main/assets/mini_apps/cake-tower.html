@@ -1,0 +1,31 @@
+<!doctype html>
+<title>Cake tower</title>
+<meta name="description" content="Tap to drop the next layer. What sticks out gets cut off.">
+<meta name="bitchat-icon" content="🍰">
+<meta name="bitchat-players" content="1-64">
+<!--kit-->
+<style>#cake { position: relative; border-radius: 28px; overflow: hidden; box-shadow: var(--shadow); height: 62vh; touch-action: manipulation; } #high { position: absolute; top: 18px; left: 0; right: 0; text-align: center; font-size: 60px; font-weight: 800; color: rgba(90,55,45,.62); pointer-events: none; font-variant-numeric: tabular-nums; } #high.up { animation: pulse .3s; }</style>
+<main><div id="cake"><canvas></canvas><div id="high"></div></div><div id="status" role="status"></div><div id="hint"></div><div id="actions"></div><div id="scores"></div></main>
+<script>
+const TINT = ['#e9a6a6', '#f3d9a4', '#a98367', '#b9cf9a', '#cbb0d8', '#8fc0c4', '#f0b98a'], HIGH = 34, scores = Scores($('#scores')); let game = null, crumbs = [], view = 0, glow = 0;
+const begin = () => { game = { layers: [{ x: 0, w: 200 }], x: -170, way: 1, isOver: false, isOn: true, row: 0 }; crumbs = []; show(); };
+function drop() {
+  if (!game || game.isOver) { return; } const top = game.layers[game.layers.length - 1], w = top.w, off = game.x - top.x; if (Math.abs(off) >= w) { crumbs.push({ x: game.x, y: game.layers.length * HIGH, w, dx: 0, dy: 0, a: 0, c: game.layers.length }); game.isOver = true; play('lose'); buzz('error'); scores.post(game.layers.length - 1); show(); return; }
+  if (Math.abs(off) < 5) { game.row++; game.layers.push({ x: top.x, w: Math.min(200, w + (game.row > 3 ? 8 : 0)) }); glow = 1; [0, 4, 7].forEach((n, i) => tone(392 * 2 ** ((n + Math.min(12, game.row)) / 12), { at: i * 0.05, long: 0.25, kind: 'triangle', loud: 0.1 })); buzz('success'); }
+  else { game.row = 0; const left = w - Math.abs(off), side = Math.sign(off); game.layers.push({ x: top.x + off / 2, w: left }); crumbs.push({ x: top.x + off / 2 + side * (left / 2 + Math.abs(off) / 2), y: game.layers.length * HIGH - HIGH, w: Math.abs(off), dx: side * 1.6, dy: 0, a: 0, da: side * 0.05, c: game.layers.length - 1 }); play('place'); buzz('tap'); }
+  game.way = game.layers.length % 2 ? 1 : -1; game.x = -game.way * 190; $('#high').classList.remove('up'); void $('#high').offsetWidth; $('#high').classList.add('up'); show();
+}
+const stage = Stage($('#cake canvas'), { aspect: 0, isLive: true, draw(c, w, h, ms) {
+  const g = c.createLinearGradient(0, 0, 0, h), up = Math.min(1, view / 1600); g.addColorStop(0, `rgb(${250 - up * 150},${226 - up * 110},${214 - up * 40})`); g.addColorStop(1, `rgb(${252 - up * 80},${240 - up * 90},${220 - up * 20})`); c.fillStyle = g; c.fillRect(0, 0, w, h); if (!game) return; const n = game.layers.length; view += (Math.max(0, n * HIGH - h * 0.42) - view) * Math.min(1, ms / 240);
+  c.fillStyle = 'rgba(255,255,255,.5)'; range(16, (i) => { const y = h - (i * 170 + 260 - view * 0.6), x = (i * 137) % w; c.beginPath(); c.arc(x, y, 16, 0, 7); c.arc(x + 18, y - 8, 21, 0, 7); c.arc(x + 40, y, 15, 0, 7); c.fill(); });
+  if (!game.isOver) { const wide = Math.min(190, w / 2 + 20); game.x += game.way * ms * (0.13 + Math.min(n, 40) * 0.0062); if (game.x > wide) game.way = -1; if (game.x < -wide) game.way = 1; }
+  c.save(); c.translate(w / 2, h - 66 + view); c.fillStyle = '#fffaf2'; c.beginPath(); c.ellipse(0, 8, 142, 17, 0, 0, 7); c.fill(); c.fillStyle = '#e4d3bd'; c.beginPath(); c.roundRect(-14, 18, 28, 60, 4); c.fill(); c.beginPath(); c.ellipse(0, 78, 62, 11, 0, 0, 7); c.fill();
+  const layer = (x, y, wide, i, isTop) => { if (wide < 1) return; c.fillStyle = TINT[i % 7]; c.beginPath(); c.roundRect(x - wide / 2, y - HIGH, wide, HIGH, 6); c.fill(); c.fillStyle = 'rgba(80,40,30,.13)'; c.fillRect(x - wide / 2, y - 12, wide, 5); c.fillStyle = i % 3 === 2 ? '#fff4e4' : i % 3 ? '#fffaf2' : '#f8dada'; c.beginPath(); c.roundRect(x - wide / 2 - 2, y - HIGH - 2, wide + 4, 11, 6); c.fill(); for (let k = 0, q = x - wide / 2 + 8; q < x + wide / 2 - 5; q += 17, k++) { c.beginPath(); c.roundRect(q, y - HIGH + 3, 9, 8 + (k * 7 + i * 3) % 10, 5); c.fill(); } };
+  game.layers.forEach((l, i) => { if (i * HIGH > view - 90) layer(l.x, -i * HIGH, l.w, i); }); if (glow > 0) { glow = Math.max(0, glow - ms / 420); const l = game.layers[n - 1]; c.strokeStyle = `rgba(255,255,255,${glow})`; c.lineWidth = 5; c.beginPath(); c.roundRect(l.x - l.w / 2 - 9 * (1 - glow), -(n - 1) * HIGH - HIGH - 9 * (1 - glow), l.w + 18 * (1 - glow), HIGH + 18 * (1 - glow), 10); c.stroke(); }
+  if (!game.isOver) layer(game.x, -n * HIGH - 3, game.layers[n - 1].w, n); else { const l = game.layers[n - 1]; c.fillStyle = '#c8453d'; c.beginPath(); c.arc(l.x, -n * HIGH - 9, 11, 0, 7); c.fill(); c.strokeStyle = '#4c7a45'; c.lineWidth = 3; c.beginPath(); c.moveTo(l.x, -n * HIGH - 18); c.quadraticCurveTo(l.x + 3, -n * HIGH - 33, l.x + 14, -n * HIGH - 36); c.stroke(); }
+  crumbs = crumbs.filter((b) => b.y > view - 260); for (const b of crumbs) { b.dy -= ms * 0.028; b.y += b.dy * ms / 16; b.x += b.dx * ms / 16; b.a += (b.da || 0) * ms / 16; c.save(); c.translate(b.x, -b.y - HIGH / 2); c.rotate(b.a); layer(0, HIGH / 2, b.w, b.c); c.restore(); } c.restore();
+} });
+function show() { const n = game.layers.length - 1; $('#high').textContent = n ? number(n) : ''; $('#status').textContent = game.isOver ? t('Layers: {0}', number(n)) : ''; $('#hint').textContent = n || game.isOver ? '' : t(ABOUT); $('#actions').replaceChildren(...(game.isOver ? [el('button.pill', { onclick: begin }, t('Play again'))] : [])); }
+$('#cake').addEventListener('pointerdown', (e) => { e.preventDefault(); drop(); }); addEventListener('keydown', (e) => { if (e.key === ' ') { e.preventDefault(); drop(); } });
+const shared = Shared({ init: () => ({}), apply() {}, render() { if (game) show(); }, ready() { scores.ready(); begin(); } });
+</script>

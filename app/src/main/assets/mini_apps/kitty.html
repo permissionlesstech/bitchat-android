@@ -1,0 +1,43 @@
+<!doctype html>
+<title>Kitty</title>
+<meta name="description" content="Who paid what, and who owes whom at the end">
+<meta name="bitchat-icon" content="🐱">
+<meta name="bitchat-players" content="2-64">
+<!--kit-->
+<style>
+  #cat { display: flex; justify-content: center; } #cat svg { width: 190px; } #debts { display: flex; flex-direction: column; gap: 8px; } .debt { display: flex; align-items: center; gap: 9px; min-height: 58px; padding: 8px 16px; border-radius: 19px; background: var(--card); font-weight: 600; } .debt b { margin-inline-start: auto; font-size: 20px; font-variant-numeric: tabular-nums; } .debt .to { color: var(--muted); } [dir=rtl] .debt .to { transform: scaleX(-1); }
+  #bills { display: flex; flex-direction: column; } .bill { display: flex; align-items: center; gap: 11px; min-height: 58px; border-bottom: 1px solid var(--line); text-align: start; } .bill:last-child { border: 0; } .bill div { flex: 1; min-width: 0; overflow-wrap: anywhere; font-weight: 600; } .bill small { display: block; color: var(--muted); font-weight: 500; } .bill b { font-variant-numeric: tabular-nums; }
+  #amount { font-size: 34px; font-weight: 700; text-align: center; } .coin { animation: drop .8s cubic-bezier(.5, 0, .8, .6) both; } @keyframes drop { from { transform: translateY(-46px); } 85% { opacity: 1; } to { transform: translateY(26px); opacity: 0; } } #who { display: flex; flex-wrap: wrap; gap: 8px; }
+</style>
+<main><div id="cat"></div><div id="status" role="status"></div><div id="hint"></div><div id="debts"></div><div id="actions"></div><div id="bills" class="card" hidden></div></main>
+<script>
+const money = (n) => (n / 100).toLocaleString(bitchat.language || 'en', { minimumFractionDigits: n % 100 ? 2 : 0, maximumFractionDigits: 2 });
+const cents = (text) => { const x = text.replace(/[٠-٩]/g, (c) => c.charCodeAt(0) - 1632).replace(/[۰-۹]/g, (c) => c.charCodeAt(0) - 1776).replace(/[^\d.,٫]/g, '').replace(/[,٫](?=\d{1,2}$)/, '.').replace(/,/g, ''), n = Math.round(parseFloat(x) * 100); return isInt(n, 1, 1e10) ? n : null; };
+/** Balances in cents. What does not divide goes round among those who share. */
+function balances(s) { const sum = {}; for (const b of s.bills) { if (b.gone) continue; sum[b.from] = (sum[b.from] || 0) + b.sum; b.among.forEach((id, i) => { sum[id] = (sum[id] || 0) - Math.floor(b.sum / b.among.length) - (i < b.sum % b.among.length ? 1 : 0); }); } return sum; }
+function debts(s) { const sum = balances(s), list = Object.entries(sum).map(([id, v]) => ({ id, v })), out = []; for (;;) { list.sort((a, b) => a.v - b.v || (a.id < b.id ? -1 : 1)); const a = list[0], b = list[list.length - 1]; if (!a || a.v >= 0 || b.v <= 0) return out; const n = Math.min(-a.v, b.v); out.push([a.id, b.id, n]); a.v += n; b.v -= n; } }
+const CAT = (coin) => `<svg viewBox="0 0 200 150" aria-hidden="true">${coin ? '<g class="coin"><circle cx="100" cy="36" r="13" fill="#e3b93f"/><circle cx="100" cy="36" r="8.500" fill="none" stroke="#b98f24" stroke-width="2"/></g>' : ''}<path d="M56 60L50 28q14 2 28 16zM144 60l6-32q-14 2-28 16z" fill="#e2a37f"/><ellipse cx="100" cy="94" rx="68" ry="50" fill="#e8b08f"/><path d="M84 47q16-4 32 0" stroke="#7a4f3a" stroke-width="6" stroke-linecap="round"/><path d="M62 128v14M82 136v8M118 136v8M138 128v14" stroke="#d3946f" stroke-width="13" stroke-linecap="round"/><path d="M167 90q23 0 18-22" stroke="#d3946f" stroke-width="9" fill="none" stroke-linecap="round"/><path d="M68 84q7-9 14 0M118 84q7-9 14 0" stroke="#4a342a" stroke-width="4" fill="none" stroke-linecap="round"/><path d="M95 95h10l-5 6zM100 101q-6 9-13 3M100 101q6 9 13 3" stroke="#4a342a" stroke-width="3" fill="#c7685a" stroke-linecap="round" stroke-linejoin="round"/><path d="M44 94l-20-4M45 102l-20 4M156 94l20-4M155 102l20 4" stroke="#b98468" stroke-width="2.500" stroke-linecap="round"/><ellipse cx="66" cy="101" rx="9" ry="6" fill="#dd7f70" opacity=".5"/><ellipse cx="134" cy="101" rx="9" ry="6" fill="#dd7f70" opacity=".5"/></svg>`.replace(/\.500/g, '.5');
+const shared = Shared({
+  init: () => ({ bills: [] }),
+  apply(s, d, from) {
+    if (isInt(d.sum, 1, 1e10) && Array.isArray(d.among) && d.among.length && d.among.length <= 64 && new Set(d.among).size === d.among.length && d.among.every((id) => typeof id === 'string' && id.length < 40)) s.bills.push({ from, sum: d.sum, what: String(d.what || '').slice(0, 60), among: d.among, id: s.bills.length });
+    const b = s.bills[d.gone]; if (b && b.from === from) b.gone = true;
+  },
+  heard(s, m) { play(m.data.sum ? 'coin' : 'slide'); },
+  render(s, isNew) {
+    const list = debts(s), bills = s.bills.filter((b) => !b.gone); $('#cat').innerHTML = CAT(isNew && shared.last !== s.bills.length); shared.last = s.bills.length;
+    $('#status').textContent = !bills.length ? '' : list.length ? '' : t('All square'); $('#hint').textContent = bills.length ? '' : t(ABOUT);
+    $('#debts').replaceChildren(...list.map(([a, b, n]) => el('div.debt', { 'aria-label': `${shownName(a)} → ${shownName(b)} ${money(n)}` }, face(a), shownName(a), el('span.to', {}, '→'), face(b), shownName(b), el('b', {}, money(n)))));
+    $('#actions').replaceChildren(el('button.pill', { onclick: () => pay() }, t('I paid something')), ...list.filter(([a]) => a === bitchat.me).slice(0, 1).map(([, b, n]) => el('button.pill.soft', { onclick: () => pay(b, n) }, t('Pay back {0}', nameOf(b)))));
+    $('#bills').hidden = !bills.length; $('#bills').replaceChildren(...bills.slice().reverse().map((b, i) => el('div.bill' + (isNew && !i ? '.rise' : ''), {}, face(b.from), el('div', { dir: 'auto' }, b.what || '·', el('small', {}, `${shownName(b.from)} → ${b.among.map(shownName).join(', ')}`)), el('b', {}, money(b.sum)), b.from === bitchat.me && (() => { const x = el('button.icon', { 'aria-label': t('Remove') }, icon('trash')); let is = 0; x.onclick = () => { if (is) { sendSoon({ gone: b.id }); return; } is = 1; x.style.color = 'var(--red)'; toast(t('Tap again to confirm')); setTimeout(() => { is = 0; x.style.color = ''; }, 3000); }; return x; })())));
+  }
+});
+function pay(to, sum) {
+  const all = bitchat.players.map((p) => p.id); let among = to ? [to] : all.slice();
+  sheet(to ? t('Pay back {0}', nameOf(to)) : t('I paid something'), (close) => {
+    const amount = el('input.field', { id: 'amount', inputMode: 'decimal', placeholder: '0', value: sum ? String(sum / 100) : '', 'aria-label': t('How much') }), what = el('input.field', { maxLength: 60, placeholder: t('What for'), 'aria-label': t('What for'), dir: 'auto', value: to ? '🤝' : '' }), who = el('div', { id: 'who' });
+    const show = () => who.replaceChildren(...all.map((id) => el('button.chip' + (among.includes(id) ? '.on' : ''), { 'aria-pressed': String(among.includes(id)), onclick: () => { among = among.includes(id) ? among.filter((x) => x !== id) : among.concat(id); play('tap'); show(); } }, face(id), shownName(id)))); show(); setTimeout(() => amount.focus(), 60);
+    return [amount, what, ...(to ? [] : [el('div.muted.small', {}, t('Shared by')), who]), el('button.pill', { onclick: () => { const n = cents(amount.value); if (!n || !among.length) { play('no'); amount.focus(); return; } close(); sendSoon({ sum: n, what: what.value.trim(), among: among.slice().sort() }); } }, t('Add'))];
+  });
+}
+</script>

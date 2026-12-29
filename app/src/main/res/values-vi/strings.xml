@@ -1180,6 +1180,10 @@
     <string name="mini_app">Ứng dụng mini</string>
     <string name="mini_apps_title">Ứng dụng</string>
     <string name="mini_apps_explanation">Chọn một ứng dụng để cùng mở. Những gì ứng dụng gửi chỉ ở lại trong cuộc trò chuyện này.</string>
+    <string name="mini_apps_for_two">Cho hai người</string>
+    <string name="mini_apps_for_groups">Trò chơi nhóm</string>
+    <string name="mini_apps_together">Cùng nhau</string>
+    <string name="mini_apps_alone">Một mình</string>
     <string name="mini_apps_added">Đã thêm</string>
     <string name="mini_app_add">Thêm ứng dụng</string>
     <string name="mini_app_add_hint">Một tệp HTML chứa đủ mọi thứ, tối đa 512 KB</string>
@@ -1211,12 +1215,4 @@
     <plurals name="mini_app_here">
         <item quantity="other">%d người ở đây</item>
     </plurals>
-    <string name="mini_app_chess">Cờ vua</string>
-    <string name="mini_app_chess_about">Cho hai người. Người khác trong nhóm có thể xem.</string>
-    <string name="mini_app_four_in_a_row">Bốn quân liên tiếp</string>
-    <string name="mini_app_four_in_a_row_about">Cho hai người. Xếp bốn quân trước người kia.</string>
-    <string name="mini_app_sea_battle">Bắn tàu</string>
-    <string name="mini_app_sea_battle_about">Cho hai người. Tìm hết tàu của người kia.</string>
-    <string name="mini_app_doodle_wall">Tường vẽ</string>
-    <string name="mini_app_doodle_wall_about">Cho mọi người. Cùng vẽ một lúc.</string>
 </resources>

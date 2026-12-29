@@ -1,245 +1,67 @@
 <!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Four in a row</title>
-<meta name="description" content="For two. Line up four before the other does.">
+<meta name="description" content="Line up four before the other does">
 <meta name="bitchat-icon" content="🔴">
 <meta name="bitchat-players" content="2">
+<!--kit-->
 <style>
-  :root { --one: #c8734f; --two: #d9b44a; --frame: #6f8f63; }
-  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-  body { margin: 0; padding: 8px 16px 24px; background: var(--bitchat-page, #f7f4ef); color: var(--bitchat-ink, #201d1a);
-    font: 16px/1.35 system-ui, sans-serif; user-select: none; -webkit-user-select: none; }
-  main { max-width: 480px; margin: 0 auto; }
-  #people { display: flex; gap: 8px; }
-  .person { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; padding: 12px; border-radius: 16px;
-    border: 2px solid transparent; background: var(--bitchat-card, #fff); transition: border-color .2s; }
-  .person.on { border-color: var(--bitchat-ink, #201d1a); }
-  .person i { flex: none; width: 20px; height: 20px; border-radius: 50%; }
-  .person span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
-  .one { background: var(--one); } .two { background: var(--two); }
-  #board { display: grid; grid-template-columns: repeat(7, 1fr); margin: 28px 0 16px; padding: 6px; border-radius: 20px; background: var(--frame); }
-  .column { position: relative; border: 0; padding: 0; background: none; border-radius: 10px; }
-  .column:focus-visible { outline: 3px solid var(--bitchat-ink, #201d1a); }
-  .hole { position: relative; margin: 4px; aspect-ratio: 1; border-radius: 50%; background: var(--bitchat-page, #f7f4ef); }
-  .hole i { position: absolute; inset: 0; border-radius: 50%; box-shadow: inset 0 0 0 4px rgba(0,0,0,.12); }
-  .hole.won i { box-shadow: inset 0 0 0 5px #fff; }
-  .hole.latest i::after { content: ''; position: absolute; inset: 38%; border-radius: 50%; background: rgba(255,255,255,.85); }
-  @media (prefers-reduced-motion: no-preference) {
-    .hole.falling i { animation: fall .35s cubic-bezier(.5, 0, .9, .6); }
-    @keyframes fall { from { transform: translateY(var(--from)); } }
-  }
-  #status { text-align: center; min-height: 24px; margin: 0 0 12px; font-weight: 600; }
-  #actions { text-align: center; }
-  button.pill { min-height: 48px; padding: 0 24px; border: 0; border-radius: 99px; font: 600 15px system-ui, sans-serif;
-    background: var(--bitchat-action, #201d1a); color: var(--bitchat-on-action, #fff); }
+  #board { margin-top: 44px; border-radius: 22px; }
+  #board .pieces { z-index: 0; inset: 8px; } #board .cells { position: relative; z-index: 1; padding: 8px; border-radius: 22px; overflow: hidden; }
+  #board .cells button { position: relative; background: radial-gradient(circle at 50% 50%, transparent 58%, #5f7f8f 59.5%); background-size: 116% 116%; background-position: center; }
+  #board::before { content: ''; position: absolute; inset: 0; border-radius: 22px; border: 8px solid #5f7f8f; z-index: 2; pointer-events: none; }
+  .disc { width: 88%; }
+  .piece.new { animation: none; }
+  .piece.new .disc { animation: fall var(--t) cubic-bezier(.45, 0, .85, .6), bump .18s var(--t) ease-out; }
+  @keyframes fall { from { transform: translateY(var(--from)); } }
+  @keyframes bump { 40% { transform: translateY(-9%); } }
+  .piece.won .disc { box-shadow: inset 0 0 0 5px #fff; animation: pulse 1.1s infinite; }
+  #ghost { position: absolute; top: -42px; width: 12%; aspect-ratio: 1; border-radius: 50%; background: var(--of); transition: left .18s var(--ease), opacity .2s; opacity: 0; box-shadow: inset 0 -3px 0 rgba(0,0,0,.18); }
 </style>
-</head>
-<body>
-<main>
-  <div id="people"></div>
-  <div id="board" dir="ltr"></div>
-  <div id="status" role="status"></div>
-  <div id="actions"></div>
-</main>
+<main><div class="grow"></div><div id="board"></div><div id="status" role="status"></div><div id="hint"></div><div id="actions"></div><div class="grow"></div></main>
 <script>
-'use strict';
-
-// Every text in English and in the languages of BitChat, in the same order.
-const TEXTS = {
-  en: "You|Someone|{0} won|You won|A draw|{0}'s turn|Your turn|Waiting for someone to play|Play|Play again|Could not send that|Column {0}",
-  de: "Du|Jemand|{0} hat gewonnen|Du hast gewonnen|Unentschieden|{0} ist dran|Du bist dran|Warten auf jemanden zum Spielen|Spielen|Noch einmal|Konnte nicht gesendet werden|Spalte {0}",
-  fr: "Toi|Quelqu'un|{0} a gagné|Tu as gagné|Match nul|Au tour de {0}|À toi de jouer|En attente d'un adversaire|Jouer|Rejouer|Envoi impossible|Colonne {0}",
-  es: "Tú|Alguien|{0} ganó|Has ganado|Empate|Turno de {0}|Tu turno|Esperando a alguien para jugar|Jugar|Jugar otra vez|No se pudo enviar|Columna {0}",
-  it: "Tu|Qualcuno|{0} ha vinto|Hai vinto|Pareggio|Tocca a {0}|Tocca a te|In attesa di qualcuno per giocare|Gioca|Gioca ancora|Invio non riuscito|Colonna {0}",
-  nl: "Jij|Iemand|{0} heeft gewonnen|Je hebt gewonnen|Gelijkspel|{0} is aan de beurt|Jij bent aan de beurt|Wachten op iemand om te spelen|Spelen|Nog een keer|Kan dat niet versturen|Kolom {0}",
-  pl: "Ty|Ktoś|Wygrywa {0}|Wygrywasz|Remis|Ruch: {0}|Twój ruch|Czekamy na drugą osobę|Graj|Zagraj ponownie|Nie udało się wysłać|Kolumna {0}",
-  pt: "Você|Alguém|{0} ganhou|Ganhou|Empate|Vez de {0}|É a sua vez|À espera de alguém para jogar|Jogar|Jogar de novo|Não foi possível enviar|Coluna {0}",
-  'pt-BR': "Você|Alguém|{0} ganhou|Você ganhou|Empate|Vez de {0}|Sua vez|Esperando alguém para jogar|Jogar|Jogar de novo|Não foi possível enviar|Coluna {0}",
-  ru: "Вы|Кто-то|Победа: {0}|Вы победили|Ничья|Ход: {0}|Ваш ход|Ждём второго игрока|Играть|Сыграть ещё|Не удалось отправить|Столбец {0}",
-  uk: "Ви|Хтось|Перемога: {0}|Ви перемогли|Нічия|Хід: {0}|Ваш хід|Чекаємо на другого гравця|Грати|Зіграти ще|Не вдалося надіслати|Стовпець {0}",
-  sv: "Du|Någon|{0} vann|Du vann|Oavgjort|{0} är på tur|Din tur|Väntar på någon att spela med|Spela|Spela igen|Det gick inte att skicka|Kolumn {0}",
-  tr: "Sen|Biri|{0} kazandı|Kazandın|Berabere|Sıra: {0}|Sıra sende|Oynayacak biri bekleniyor|Oyna|Tekrar oyna|Gönderilemedi|Sütun {0}",
-  ar: "أنت|شخص ما|فاز {0}|لقد فزت|تعادل|دور {0}|دورك|في انتظار من يلعب|العب|العب مجددًا|تعذّر الإرسال|العمود {0}",
-  he: "את/ה|מישהו|{0} ניצח/ה|ניצחת|תיקו|התור של {0}|התור שלך|ממתינים למישהו שישחק|משחק|משחק נוסף|לא ניתן היה לשלוח|עמודה {0}",
-  fa: "شما|کسی|{0} برد|شما بردید|مساوی|نوبت {0}|نوبت شما|در انتظار کسی برای بازی|بازی|بازی دوباره|ارسال نشد|ستون {0}",
-  ja: "あなた|だれか|{0}の勝ち|あなたの勝ち|引き分け|{0}の番|あなたの番|対戦相手を待っています|参加する|もう一度|送信できませんでした|{0}列目",
-  ko: "나|누군가|{0} 승리|승리했습니다|무승부|{0} 차례|내 차례|함께 할 사람을 기다리는 중|참여|다시 하기|보낼 수 없습니다|{0}열",
-  zh: "你|某人|{0} 获胜|你赢了|平局|轮到 {0}|轮到你了|正在等人加入|加入|再来一局|无法发送|第 {0} 列",
-  'zh-TW': "你|某人|{0} 獲勝|你贏了|平手|輪到 {0}|輪到你了|正在等人加入|加入|再玩一次|無法傳送|第 {0} 欄",
-  vi: "Bạn|Ai đó|{0} thắng|Bạn thắng|Hòa|Lượt của {0}|Lượt của bạn|Đang chờ người chơi|Chơi|Chơi lại|Không gửi được|Cột {0}",
-  id: "Anda|Seseorang|{0} menang|Anda menang|Seri|Giliran {0}|Giliran Anda|Menunggu teman bermain|Main|Main lagi|Tidak dapat mengirim|Kolom {0}",
-  ms: "Anda|Seseorang|{0} menang|Anda menang|Seri|Giliran {0}|Giliran anda|Menunggu seseorang untuk bermain|Main|Main lagi|Tidak dapat dihantar|Lajur {0}",
-  fil: "Ikaw|May tao|Nanalo si {0}|Nanalo ka|Tabla|Turno ni {0}|Turno mo|Naghihintay ng kalaro|Maglaro|Maglaro ulit|Hindi maipadala|Hanay {0}",
-  th: "คุณ|ใครบางคน|{0} ชนะ|คุณชนะ|เสมอ|ตาของ {0}|ตาของคุณ|กำลังรอคนเล่น|เล่น|เล่นอีกครั้ง|ส่งไม่ได้|คอลัมน์ {0}",
-  hi: "आप|कोई|{0} की जीत|आप जीत गए|बराबरी|{0} की बारी|आपकी बारी|खेलने वाले का इंतज़ार|खेलें|फिर से खेलें|भेजा नहीं जा सका|कॉलम {0}",
-  bn: "আপনি|কেউ|{0} জিতেছেন|আপনি জিতেছেন|ড্র|{0}-এর পালা|আপনার পালা|খেলার সঙ্গীর অপেক্ষা|খেলুন|আবার খেলুন|পাঠানো যায়নি|কলাম {0}",
-  ne: "तपाईं|कोही|{0} ले जित्नुभयो|तपाईंले जित्नुभयो|बराबरी|{0} को पालो|तपाईंको पालो|खेल्ने मान्छे पर्खँदै|खेल्नुहोस्|फेरि खेल्नुहोस्|पठाउन सकिएन|स्तम्भ {0}",
-  ta: "நீங்கள்|யாரோ|{0} வென்றார்|நீங்கள் வென்றீர்கள்|சமநிலை|{0} முறை|உங்கள் முறை|விளையாட ஒருவருக்காகக் காத்திருக்கிறது|விளையாடு|மீண்டும் விளையாடு|அனுப்ப முடியவில்லை|நெடுவரிசை {0}",
-  ur: "آپ|کوئی|{0} کی جیت|آپ جیت گئے|برابر|{0} کی باری|آپ کی باری|کھیلنے والے کا انتظار|کھیلیں|دوبارہ کھیلیں|بھیجا نہیں جا سکا|کالم {0}",
-  'pa-PK': "تسیں|کوئی|{0} دی جِت|تسیں جِت گئے|برابر|{0} دی واری|تہاڈی واری|کھیڈݨ والے دی اڈیک|کھیڈو|فیر کھیڈو|گھلیا نہیں جا سکیا|کالم {0}",
-  ka: "თქვენ|ვიღაც|{0} იმარჯვებს|თქვენ გაიმარჯვეთ|ფრე|{0}: სვლის რიგი|თქვენი რიგია|ველოდებით მოთამაშეს|თამაში|კიდევ ერთხელ|ვერ გაიგზავნა|სვეტი {0}",
-  eu: "Zu|Norbait|{0} irabazlea|Irabazi duzu|Berdinketa|{0}: txanda|Zure txanda|Norbait jolasteko zain|Jolastu|Berriro jolastu|Ezin izan da bidali|{0}. zutabea",
-  mg: "Ianao|Olona iray|Nandresy i {0}|Nandresy ianao|Ady sahala|Anjaran'i {0}|Anjaranao|Miandry mpilalao|Hilalao|Hilalao indray|Tsy voaray ny fandefasana|Tsanganana {0}"
-};
-function textLanguage() {
-  const [language, ...rest] = bitchat.language.split('-');
-  if (language === 'zh') return ['Hant', 'TW', 'HK', 'MO'].some((x) => rest.includes(x)) ? 'zh-TW' : 'zh';
-  return [`${language}-${rest[rest.length - 1]}`, language].find((x) => TEXTS[x]) || 'en';
+const W = 7, H = 6, board = Board($('#board'), { cols: W, rows: H, tap: (x) => drop(x), label: (x, y) => `${t('Column {0}', x + 1)}` });
+const ghost = $('#board').appendChild(el('i', { id: 'ghost' }));
+const LINES = [];
+for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) for (const [dx, dy] of [[1, 0], [0, 1], [1, 1], [1, -1]]) {
+  const line = range(4, (i) => [x + i * dx, y + i * dy]);
+  if (line.every(([a, b]) => a >= 0 && a < W && b >= 0 && b < H)) LINES.push(line.map(([a, b]) => a * H + b));
 }
-function t(text, name) {
-  return TEXTS[textLanguage()].split('|')[TEXTS.en.split('|').indexOf(text)].replace('{0}', () => name);
-}
-function applyLanguage() {
-  document.documentElement.lang = textLanguage();
-  document.documentElement.dir = ['ar', 'fa', 'he', 'pa-PK', 'ur'].includes(textLanguage()) ? 'rtl' : 'ltr';
-}
-const nameOf = (id) => (bitchat.player(id) || { name: t('Someone') }).name;
-const shownName = (id) => (id === bitchat.me ? t('You') : nameOf(id));
-
-const COLUMNS = 7, ROWS = 6;
-const find = (id) => document.getElementById(id);
-
-// The game is nothing but the messages of the session in their order. What breaks the rules is skipped.
-
-let game;
-let score;
-
-const newGame = (first, second) => ({ players: [first, second], columns: Array.from({ length: COLUMNS }, () => []), count: 0, last: -1, winner: null, line: [] });
-
-function lineThrough(column) {
-  const at = (x, y) => (game.columns[x] ? game.columns[x][y] : undefined);
-  const y = game.columns[column].length - 1, who = at(column, y);
-  for (const [dx, dy] of [[1, 0], [0, 1], [1, 1], [1, -1]]) {
-    const line = [[column, y]];
-    for (const way of [1, -1]) {
-      for (let i = way; at(column + i * dx, y + i * dy) === who; i += way) line.push([column + i * dx, y + i * dy]);
+const at = (s, i) => s.cols[Math.floor(i / H)][i % H];
+const colors = [INKS.clay, INKS.ochre];
+let view;
+const drop = (x) => { if (view.isMine && view.state.cols[x].length < H) match.move(x); };
+$('#board').addEventListener('pointerover', (e) => { const i = board.cells.indexOf(e.target); if (i >= 0) hover(i % W); });
+const hover = (x) => { ghost.style.left = `calc(8px + (100% - 16px) * ${(x + 0.5) / W} - 6%)`; };
+const match = Game({
+  seats: 2, colors, depth: 7,
+  setup: () => ({ turn: 0, cols: range(W, () => []), last: -1 }),
+  moves: (s) => [3, 2, 4, 1, 5, 0, 6].filter((x) => s.cols[x].length < H),
+  play(s, x) {
+    if (!isInt(x, 0, W - 1) || s.cols[x].length >= H) return false;
+    s.cols[x].push(s.turn); s.last = x; s.turn = 1 - s.turn;
+  },
+  result(s) {
+    const line = LINES.find((l) => at(s, l[0]) !== undefined && l.every((i) => at(s, i) === at(s, l[0])));
+    if (line) return { winner: at(s, line[0]), line };
+    return s.cols.every((c) => c.length === H) ? { winner: -1 } : null;
+  },
+  rate(s, seat) {
+    let sum = 0;
+    for (const l of LINES) {
+      const mine = l.filter((i) => at(s, i) === seat).length, other = l.filter((i) => at(s, i) === 1 - seat).length;
+      if (!other) sum += [0, 1, 4, 14][mine] || 0; if (!mine) sum -= [0, 1, 4, 14][other] || 0;
     }
-    if (line.length >= 4) return line;
+    return sum;
+  },
+  render(v) {
+    view = v;
+    const line = LINES.filter((l) => at(v.state, l[0]) !== undefined && l.every((i) => at(v.state, i) === at(v.state, l[0]))).flat();
+    board.show(v.state.cols.flatMap((c, x) => c.map((seat, y) => ({ id: `${x}.${y}`, x, y: H - 1 - y, color: colors[seat], class: v.isOver && line.includes(x * H + y) ? 'won' : '' }))), v.isStart);
+    const last = v.state.last >= 0 && $('#board .pieces').lastChild;
+    if (last && v.isNew) { const y = H - v.state.cols[v.state.last].length; last.style.setProperty('--from', `${-(y + 1.6) * 114}%`); last.style.setProperty('--t', `${0.16 + 0.075 * y}s`); }
+    ghost.style.setProperty('--of', colors[Math.max(0, v.seat)]);
+    ghost.style.opacity = v.isMine ? 1 : 0;
+    if (v.isStart) hover(3);
   }
-  return [];
-}
-
-function apply({ from, data }) {
-  if (!data || typeof data !== 'object') return;
-  const seat = game.players.indexOf(from);
-  const isOver = game.winner || game.count === COLUMNS * ROWS;
-  if (data.t === 'sit') {
-    if (seat < 0) { const free = game.players.indexOf(null); if (free >= 0) game.players[free] = from; }
-  } else if (data.t === 'again') {
-    // Who went second goes first now.
-    if (seat >= 0 && isOver) game = newGame(game.players[1], game.players[0]);
-  } else if (data.t === 'drop') {
-    const column = Number.isInteger(data.x) && game.columns[data.x];
-    if (seat < 0 || isOver || seat !== game.count % 2 || data.n !== game.count || !column || column.length === ROWS) return;
-    column.push(from);
-    game.count++;
-    game.last = data.x;
-    game.line = lineThrough(data.x);
-    if (game.line.length) {
-      game.winner = from;
-      score[from] = (score[from] || 0) + 1;
-    }
-  }
-}
-
-function replay() {
-  const opponent = bitchat.kind === 'direct' && bitchat.players.find((p) => p.id !== bitchat.host);
-  game = newGame(bitchat.host, opponent ? opponent.id : null);
-  score = {};
-  for (const message of bitchat.messages()) apply(message);
-}
-
-let isSending = false;
-let shownCount = 0;
-
-async function send(data) {
-  if (isSending) return;
-  isSending = true;
-  let problem = '';
-  try { await bitchat.send(data); } catch (error) { problem = t('Could not send that'); }
-  isSending = false;
-  render();
-  if (problem) find('status').textContent = problem;
-}
-
-function render() {
-  const next = game.players[game.count % 2];
-  const isFull = game.count === COLUMNS * ROWS;
-  const isOver = game.winner || isFull;
-  // The host keeps one colour through all games.
-  const colorOf = (id) => (id === bitchat.host ? 'one' : 'two');
-
-  find('people').replaceChildren(...[...game.players].sort((a, b) => (b === bitchat.host) - (a === bitchat.host)).map((id) => {
-    const element = document.createElement('div');
-    element.className = 'person' + (!isOver && id && id === next ? ' on' : '');
-    element.innerHTML = `<i class="${colorOf(id)}"></i><span></span><b></b>`;
-    element.querySelector('span').textContent = id ? shownName(id) : t('Waiting for someone to play');
-    element.querySelector('b').textContent = score[id] || 0;
-    return element;
-  }));
-
-  const isMine = !isOver && next === bitchat.me;
-  find('board').replaceChildren(...game.columns.map((column, x) => {
-    const button = document.createElement('button');
-    button.className = 'column';
-    button.setAttribute('aria-label', `${t('Column {0}', x + 1)}, ${column.length}/${ROWS}`);
-    button.onclick = () => {
-      if (isMine && column.length < ROWS) send({ t: 'drop', x, n: game.count });
-    };
-    for (let y = ROWS - 1; y >= 0; y--) {
-      const hole = document.createElement('div');
-      hole.className = 'hole';
-      if (column[y]) {
-        const piece = document.createElement('i');
-        piece.className = colorOf(column[y]);
-        hole.append(piece);
-        if (game.line.some(([lx, ly]) => lx === x && ly === y)) hole.classList.add('won');
-        if (x === game.last && y === column.length - 1) {
-          hole.classList.add('latest');
-          if (game.count === shownCount + 1) {
-            hole.classList.add('falling');
-            hole.style.setProperty('--from', `${-(ROWS - y) * 115}%`);
-          }
-        }
-      }
-      button.append(hole);
-    }
-    return button;
-  }));
-  shownCount = game.count;
-
-  find('status').textContent = game.winner ? (game.winner === bitchat.me ? t('You won') : t('{0} won', nameOf(game.winner))) :
-    isFull ? t('A draw') : !next ? t('Waiting for someone to play') : isMine ? t('Your turn') : t("{0}'s turn", nameOf(next));
-
-  const isPlaying = game.players.includes(bitchat.me);
-  const action = !isPlaying && game.players.includes(null) ? [t('Play'), { t: 'sit' }] : isPlaying && isOver ? [t('Play again'), { t: 'again' }] : null;
-  find('actions').replaceChildren(...(action ? [action] : []).map(([text, data]) => {
-    const button = document.createElement('button');
-    button.className = 'pill';
-    button.textContent = text;
-    button.onclick = () => send(data);
-    return button;
-  }));
-}
-
-let isReady = false;
-bitchat.on('message', (message) => {
-  if (!isReady) return;
-  if (message.late) replay(); else apply(message);
-  if (message.from !== bitchat.me) bitchat.haptic(game.winner ? 'success' : 'tap');
-  render();
-});
-bitchat.on('players', () => { if (isReady) render(); });
-bitchat.start().then(() => {
-  applyLanguage();
-  isReady = true;
-  replay();
-  shownCount = game.count;
-  render();
 });
 </script>
-</body>
-</html>

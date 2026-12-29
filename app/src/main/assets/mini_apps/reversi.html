@@ -1,0 +1,69 @@
+<!doctype html>
+<title>Reversi</title>
+<meta name="description" content="Trap the other color between yours to turn it over">
+<meta name="bitchat-icon" content="⚫">
+<meta name="bitchat-players" content="2">
+<!--kit-->
+<style>
+  #board { padding: 10px; border-radius: 22px; background: #54745a; }
+  #board .pieces { inset: 10px; } #board .cells { gap: 3px; }
+  .cells button { background: #668a6a; border-radius: 6px; position: relative; }
+  .cells .can::after { content: ''; position: absolute; inset: 37%; border-radius: 50%; background: rgba(255,255,255,.55); animation: pulse 1.4s infinite; }
+  .cells .last { background: #7da07f; }
+  .piece { perspective: 200px; }
+  .flip { position: relative; width: 82%; aspect-ratio: 1; transform-style: preserve-3d; transition: transform .45s var(--ease); }
+  .flip i { position: absolute; inset: 0; border-radius: 50%; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+  .flip i:first-child { background: #26231f; box-shadow: inset 0 3px 0 rgba(255,255,255,.14), 0 2px 3px rgba(0,0,0,.3); }
+  .flip i:last-child { background: #fbf6ea; transform: rotateY(180deg); box-shadow: inset 0 -3px 0 rgba(120,100,70,.25), 0 2px 3px rgba(0,0,0,.3); }
+  .piece.light .flip { transform: rotateY(180deg); }
+</style>
+<main><div class="grow"></div><div id="board"></div><div id="status" role="status"></div><div id="hint"></div><div id="actions"></div><div class="grow"></div></main>
+<script>
+const WAYS = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
+const board = Board($('#board'), { cols: 8, rows: 8, tap: (x, y, i) => { if (view.isMine && turned(view.state, i, view.seat).length) match.move(i); },
+  label: (x, y, i) => { const p = view && view.state.b[i]; return `${'ABCDEFGH'[x]}${y + 1}${p === 0 ? ', ' + t('Black') : p === 1 ? ', ' + t('White') : ''}`; } });
+let view;
+function turned(s, i, seat) {
+  if (s.b[i] !== null) return [];
+  const all = [];
+  for (const [dx, dy] of WAYS) {
+    const line = [];
+    let x = i % 8 + dx, y = (i >> 3) + dy;
+    while (x >= 0 && x < 8 && y >= 0 && y < 8 && s.b[y * 8 + x] === 1 - seat) { line.push(y * 8 + x); x += dx; y += dy; }
+    if (line.length && x >= 0 && x < 8 && y >= 0 && y < 8 && s.b[y * 8 + x] === seat) all.push(...line);
+  }
+  return all;
+}
+const moves = (s, seat = s.turn) => range(64).filter((i) => turned(s, i, seat).length);
+const count = (s, seat) => s.b.filter((x) => x === seat).length;
+const VALUE = range(64, (i) => { const x = Math.min(i % 8, 7 - i % 8), y = Math.min(i >> 3, 7 - (i >> 3)); return x + y === 0 ? 60 : x + y === 1 ? -14 : x === 1 && y === 1 ? -26 : !x || !y ? 6 : 1; });
+const match = Game({
+  seats: 2, colors: ['#26231f', '#b9ab92'], depth: 4,
+  setup: () => ({ turn: 0, last: -1, b: range(64, (i) => (i === 27 || i === 36 ? 1 : i === 28 || i === 35 ? 0 : null)) }),
+  moves,
+  play(s, i, seat) {
+    if (!isInt(i, 0, 63)) return false;
+    const line = turned(s, i, seat);
+    if (!line.length) return false;
+    s.b[i] = seat; s.last = i;
+    for (const j of line) s.b[j] = seat;
+    // Whoever cannot move is passed over.
+    if (moves(s, 1 - seat).length) s.turn = 1 - seat;
+  },
+  result(s) {
+    if (moves(s, 0).length || moves(s, 1).length) return null;
+    const [a, b] = [count(s, 0), count(s, 1)];
+    return { winner: a === b ? -1 : a > b ? 0 : 1 };
+  },
+  rate: (s, seat) => s.b.reduce((sum, p, i) => sum + (p === seat ? VALUE[i] : p === null ? 0 : -VALUE[i]), 0) + 4 * (moves(s, seat).length - moves(s, 1 - seat).length),
+  points: count,
+  sound: 'place',
+  render(v) {
+    view = v;
+    board.show(v.state.b.map((p, i) => p !== null && { id: i, x: i % 8, y: i >> 3, html: '<div class="flip"><i></i><i></i></div>', class: p ? 'light' : '' }).filter(Boolean), v.isStart);
+    if (v.isNew) board.layer.querySelectorAll('.flip').forEach((f) => { f.style.transitionDelay = Math.random() * 0.12 + 's'; });
+    board.mark('can', (x, y, i) => v.isMine && turned(v.state, i, v.seat).length);
+    board.mark('last', (x, y, i) => i === v.state.last);
+  }
+});
+</script>

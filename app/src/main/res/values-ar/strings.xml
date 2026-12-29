@@ -1240,6 +1240,10 @@
     <string name="mini_app">تطبيق مصغّر</string>
     <string name="mini_apps_title">التطبيقات</string>
     <string name="mini_apps_explanation">اختر تطبيقًا لفتحه معًا. ما يرسله يبقى في هذه المحادثة.</string>
+    <string name="mini_apps_for_two">لشخصين</string>
+    <string name="mini_apps_for_groups">ألعاب جماعية</string>
+    <string name="mini_apps_together">معًا</string>
+    <string name="mini_apps_alone">بمفردك</string>
     <string name="mini_apps_added">المضافة</string>
     <string name="mini_app_add">إضافة تطبيق</string>
     <string name="mini_app_add_hint">ملف HTML يحتوي على كل شيء، حتى 512 كيلوبايت</string>
@@ -1281,12 +1285,4 @@
         <item quantity="many">%d شخصًا هنا</item>
         <item quantity="other">%d شخص هنا</item>
     </plurals>
-    <string name="mini_app_chess">شطرنج</string>
-    <string name="mini_app_chess_about">لشخصين. يمكن للآخرين في المجموعة المشاهدة.</string>
-    <string name="mini_app_four_in_a_row">أربعة في صف</string>
-    <string name="mini_app_four_in_a_row_about">لشخصين. صُفّ أربعة قبل الآخر.</string>
-    <string name="mini_app_sea_battle">معركة بحرية</string>
-    <string name="mini_app_sea_battle_about">لشخصين. اعثر على كل سفن الآخر.</string>
-    <string name="mini_app_doodle_wall">جدار الرسم</string>
-    <string name="mini_app_doodle_wall_about">للجميع هنا. ارسموا معًا في الوقت نفسه.</string>
 </resources>

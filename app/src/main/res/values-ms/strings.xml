@@ -1180,6 +1180,10 @@
     <string name="mini_app">Aplikasi mini</string>
     <string name="mini_apps_title">Aplikasi</string>
     <string name="mini_apps_explanation">Pilih aplikasi untuk dibuka bersama. Apa yang dihantarnya kekal dalam sembang ini.</string>
+    <string name="mini_apps_for_two">Untuk berdua</string>
+    <string name="mini_apps_for_groups">Permainan ramai</string>
+    <string name="mini_apps_together">Bersama</string>
+    <string name="mini_apps_alone">Bersendirian</string>
     <string name="mini_apps_added">Ditambah</string>
     <string name="mini_app_add">Tambah aplikasi</string>
     <string name="mini_app_add_hint">Satu fail HTML yang mengandungi semuanya, sehingga 512 KB</string>
@@ -1211,12 +1215,4 @@
     <plurals name="mini_app_here">
         <item quantity="other">%d orang di sini</item>
     </plurals>
-    <string name="mini_app_chess">Catur</string>
-    <string name="mini_app_chess_about">Untuk dua orang. Yang lain dalam kumpulan boleh menonton.</string>
-    <string name="mini_app_four_in_a_row">Empat sebaris</string>
-    <string name="mini_app_four_in_a_row_about">Untuk dua orang. Susun empat dahulu.</string>
-    <string name="mini_app_sea_battle">Perang laut</string>
-    <string name="mini_app_sea_battle_about">Untuk dua orang. Cari semua kapal lawan.</string>
-    <string name="mini_app_doodle_wall">Dinding lakaran</string>
-    <string name="mini_app_doodle_wall_about">Untuk semua. Melukis bersama serentak.</string>
 </resources>

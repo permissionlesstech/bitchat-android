@@ -1,0 +1,32 @@
+<!doctype html>
+<title>One line each</title>
+<meta name="description" content="Write a story together, seeing only the last line">
+<meta name="bitchat-icon" content="📜">
+<meta name="bitchat-players" content="2-64">
+<!--kit-->
+<style>
+  #scroll { background: #fbf3df; color: #3a3027; border-radius: 6px; padding: 26px 22px 30px; box-shadow: var(--shadow); font: 19px/1.55 Georgia, 'Noto Serif', serif; position: relative; min-height: 190px; display: flex; flex-direction: column; justify-content: flex-end; }
+  #scroll::before, #scroll::after { content: ''; position: absolute; left: -8px; right: -8px; height: 18px; border-radius: 99px; background: linear-gradient(#e9d8b0, #cdb582); } #scroll::before { top: -9px; } #scroll::after { bottom: -9px; }
+  #scroll p { margin: 0 0 10px; overflow-wrap: anywhere; } #scroll .veiled { height: 15px; border-radius: 9px; background: #e4d6b4; margin: 0 0 11px; } #scroll p.new { animation: ink .9s var(--ease); } @keyframes ink { from { opacity: 0; filter: blur(6px); } } #scroll .end { text-align: center; font-size: 24px; }
+  #scroll p .face { width: 20px; height: 20px; font-size: 10px; vertical-align: 2px; margin-inline-end: 7px; font-family: system-ui, sans-serif; }
+  #tale { display: flex; flex-direction: column; gap: 8px; } #tale .field { background: var(--card); }
+</style>
+<main><div class="grow"></div><div id="scroll"></div><div id="status" role="status"></div><div id="hint"></div><div id="tale"><textarea class="field" rows="2" maxlength="200" dir="auto"></textarea></div><div id="actions"></div><div class="grow"></div></main>
+<script>
+const LEAST = 4;
+const shared = Shared({
+  init: () => ({ lines: [], isOpen: false }),
+  apply(s, d, from) {
+    if (d.fresh) { if (s.isOpen) Object.assign(s, { lines: [], isOpen: false }); return; } if (d.open) { if (s.lines.length >= LEAST) s.isOpen = true; return; }
+    if (typeof d.line !== 'string' || !d.line.trim() || d.line.length > 200 || s.isOpen || d.n !== s.lines.length || (s.lines.length && s.lines[s.lines.length - 1].from === from)) return; s.lines.push({ from, text: d.line.trim() });
+  },
+  heard(s, m) { if (m.data.open) { play('win'); } else if (m.data.line) { play('slide'); if (m.from !== bitchat.me) buzz('tap'); } },
+  render(s, isNew) {
+    const last = s.lines[s.lines.length - 1], isMine = !s.isOpen && (!last || last.from !== bitchat.me), n = s.lines.length;
+    $('#scroll').replaceChildren(...(s.isOpen ? s.lines.map((l, i) => el('p.new', { dir: 'auto', style: { 'animation-delay': isNew ? i * 0.5 + 's' : '-2s', 'animation-fill-mode': 'both' } }, face(l.from), l.text)).concat(el('p.end', {}, '❦')) : [...range(Math.min(7, Math.max(0, n - 1)), (i) => el('div.veiled', { style: { width: 58 + (s.lines[Math.max(0, n - 8) + i].text.length * 13) % 40 + '%' } })), last ? el('p' + (isNew ? '.new' : ''), { dir: 'auto' }, last.text) : '']));
+    $('#status').textContent = s.isOpen ? '' : isMine ? (last ? t('What happens next?') : t('How does it start?')) : t('Now somebody else'); $('#hint').textContent = !s.isOpen && n ? t('Lines so far: {0}', number(n)) : n ? '' : t(ABOUT);
+    $('#tale').hidden = !isMine; const field = $('#tale .field'); field.setAttribute('aria-label', $('#status').textContent);
+    $('#actions').replaceChildren(...(isMine ? [el('button.pill', { onclick: async () => { const line = field.value.trim(); if (!line) { field.focus(); return; } if (await send({ line, n })) field.value = ''; } }, t('Add'))] : []), ...(!s.isOpen && n >= LEAST ? [sureButton(t('Read it all'), t('Tap again to confirm'), () => sendSoon({ open: 1 }))] : []), ...(s.isOpen ? [el('button.pill', { onclick: () => sendSoon({ fresh: 1 }) }, t('New story'))] : []));
+  }
+});
+</script>

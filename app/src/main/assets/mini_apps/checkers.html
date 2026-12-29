@@ -1,0 +1,99 @@
+<!doctype html>
+<title>Checkers</title>
+<meta name="description" content="Jump over the other's pieces. If you can jump, you must.">
+<meta name="bitchat-icon" content="🟤">
+<meta name="bitchat-players" content="2">
+<!--kit-->
+<style>
+  #board { padding: 10px; border-radius: 20px; background: #7a5a41; } #board .pieces { inset: 10px; }
+  .cells { border-radius: 8px; overflow: hidden; } .cells .d { background: #a47e5b; position: relative; } .cells .l { background: #ecdcc2; }
+  .cells .from { background: #c2a15f; } .cells .last { background: #b8935f; }
+  .cells .to::after { content: ''; position: absolute; inset: 34%; border-radius: 50%; background: rgba(255,255,255,.7); animation: pulse 1.2s infinite; }
+  .man { width: 80%; aspect-ratio: 1; border-radius: 50%; background: var(--of); display: grid; place-items: center; font-size: 5vw; line-height: 1;
+    box-shadow: inset 0 0 0 3px rgba(255,255,255,.12), inset 0 0 0 7px rgba(0,0,0,.09), 0 4px 0 rgba(0,0,0,.28), 0 6px 8px rgba(0,0,0,.2); }
+  .man svg { width: 54%; fill: none; stroke: var(--ochre); stroke-width: 2.4; stroke-linejoin: round; opacity: 0; transform: scale(.3); transition: all .4s var(--spring); }
+  .king .man svg { opacity: 1; transform: none; }
+  .can .man { box-shadow: inset 0 0 0 3px rgba(255,255,255,.75), 0 4px 0 rgba(0,0,0,.28), 0 6px 8px rgba(0,0,0,.2); }
+  .up { transform: translateY(-8%) scale(1.08); }
+</style>
+<main><div class="grow"></div><div id="board"></div><div id="status" role="status"></div><div id="hint"></div><div id="actions"></div><div class="grow"></div></main>
+<script>
+// b holds { id, seat, king } or null. A move is the list of fields a piece goes to.
+let view, path = [];
+const board = Board($('#board'), { cols: 8, rows: 8, tap: (x, y, i) => touch(flip(i)), cellClass: (x, y) => ((x + y) % 2 ? 'd' : 'l'),
+  label: (x, y, i) => { const p = view && view.state.b[flip(i)]; return `${'ABCDEFGH'[x]}${8 - y}${p ? ', ' + t(p.seat ? 'Black' : 'White') : ''}`; } });
+const flip = (i) => (view && view.seat === 1 ? 63 - i : i);
+function steps(s, from, piece, jumpsOnly) {
+  const out = [], x = from % 8, y = from >> 3;
+  for (const dy of piece.king ? [-1, 1] : [piece.seat ? 1 : -1]) for (const dx of [-1, 1]) {
+    const one = [x + dx, y + dy], two = [x + 2 * dx, y + 2 * dy];
+    const on = ([a, b]) => a >= 0 && a < 8 && b >= 0 && b < 8;
+    if (!on(one)) continue;
+    const mid = one[1] * 8 + one[0], far = two[1] * 8 + two[0];
+    if (!s.b[mid]) { if (!jumpsOnly) out.push({ to: mid }); }
+    else if (s.b[mid].seat !== piece.seat && on(two) && !s.b[far]) out.push({ to: far, over: mid });
+  }
+  return out;
+}
+/** Every full move of a seat. Jumping goes before stepping, and a jump goes on as long as it can. */
+function moves(s, seat = s.turn) {
+  const jumps = [], plain = [];
+  const follow = (b, at, piece, way) => {
+    const next = steps({ b }, at, piece, true);
+    if (!next.length) { if (way.length > 1) jumps.push(way); return; }
+    for (const { to, over } of next) { const c = b.slice(); c[over] = null; c[at] = null; c[to] = piece; follow(c, to, piece, way.concat(to)); }
+  };
+  s.b.forEach((piece, i) => {
+    if (!piece || piece.seat !== seat) return;
+    follow(s.b, i, piece, [i]);
+    for (const { to, over } of steps(s, i, piece, false)) if (over === undefined) plain.push([i, to]);
+  });
+  return jumps.length ? jumps : plain;
+}
+function touch(i) {
+  if (!view.isMine) return;
+  const all = moves(view.state, view.seat);
+  const next = path.concat(i);
+  const fits = all.filter((m) => next.every((f, k) => m[k] === f));
+  if (path.length && fits.length) {
+    if (fits[0].length === next.length) { path = []; match.move(next); return; }
+    path = next;
+  } else {
+    // The last field of a chain is enough if there is only one way there.
+    const direct = path.length ? all.filter((m) => path.every((f, k) => m[k] === f) && m[m.length - 1] === i) : [];
+    if (direct.length === 1) { path = []; match.move(direct[0]); return; }
+    path = all.some((m) => m[0] === i) ? [i] : [];
+    if (!path.length && view.state.b[i]) play('no');
+  }
+  play('tap'); paint();
+}
+const CROWN = '<svg viewBox="0 0 24 24"><path d="M4 18h16l1-10-5 4-4-7-4 7-5-4z"/></svg>';
+function paint(isFirst) {
+  const { state: s, isMine, seat } = view, all = isMine ? moves(s, seat) : [], here = path[path.length - 1];
+  board.show(s.b.map((p, i) => p && { id: p.id, x: flip(i) % 8, y: flip(i) >> 3, color: p.seat ? '#3a332c' : '#f3e8d2', html: `<div class="man">${CROWN}</div>`,
+    class: `${p.king ? 'king ' : ''}${!path.length && all.some((m) => m[0] === i) ? 'can ' : ''}${path[0] === i ? 'up' : ''}`, z: path[0] === i ? 2 : 1 }).filter(Boolean), isFirst);
+  board.mark('from', (x, y, i) => path.includes(flip(i)));
+  board.mark('to', (x, y, i) => here !== undefined && all.some((m) => path.every((f, k) => m[k] === f) && m[path.length] === flip(i)));
+  board.mark('last', (x, y, i) => s.last.includes(flip(i)));
+}
+const match = Game({
+  seats: 2, colors: ['#c9b48e', '#3a332c'], depth: 6,
+  setup: () => ({ turn: 0, quiet: 0, last: [], b: range(64, (i) => ((i % 8 + (i >> 3)) % 2 && (i < 24 || i > 39) ? { id: i, seat: i < 24 ? 1 : 0, king: false } : null)) }),
+  moves,
+  play(s, way, seat) {
+    if (!Array.isArray(way) || !moves(s, seat).some((m) => m.length === way.length && m.every((f, i) => f === way[i]))) return false;
+    const piece = s.b[way[0]];
+    s.quiet = piece.king ? s.quiet + 1 : 0;
+    s.b[way[0]] = null;
+    for (let i = 1; i < way.length; i++) if (Math.abs(way[i] - way[i - 1]) > 9) { s.b[(way[i] + way[i - 1]) / 2] = null; s.quiet = 0; }
+    const end = way[way.length - 1];
+    s.b[end] = { ...piece, king: piece.king || (end >> 3) === (seat ? 7 : 0) };
+    s.last = way; s.turn = 1 - seat;
+  },
+  result: (s) => (!moves(s).length ? { winner: 1 - s.turn } : s.quiet >= 40 ? { winner: -1 } : null),
+  rate: (s, seat) => s.b.reduce((sum, p, i) => sum + (p ? (p.seat === seat ? 1 : -1) * (p.king ? 30 : 10 + (p.seat ? i >> 3 : 7 - (i >> 3)) * 0.6) : 0), 0),
+  points: (s, seat) => 12 - s.b.filter((p) => p && p.seat !== seat).length,
+  sound: (v) => (v.last.data.length > 2 || Math.abs(v.last.data[1] - v.last.data[0]) > 9 ? 'take' : 'place'),
+  render(v) { view = v; path = []; paint(v.isStart); }
+});
+</script>

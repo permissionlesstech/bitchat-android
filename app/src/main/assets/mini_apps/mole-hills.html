@@ -1,0 +1,44 @@
+<!doctype html>
+<title>Mole hills</title>
+<meta name="description" content="Dig up the lawn without waking a mole. A new one every day.">
+<meta name="bitchat-icon" content="⛏️">
+<meta name="bitchat-players" content="1-64">
+<!--kit-->
+<style>
+  #lawn { display: grid; grid-template-columns: repeat(8, 1fr); gap: 3px; padding: 8px; border-radius: 22px; background: #5d8349; box-shadow: var(--shadow); direction: ltr; width: min(100%, 54vh * .84); margin: 0 auto; touch-action: manipulation; } #lawn button { aspect-ratio: 1; border-radius: 9px; background: #7fa862; box-shadow: inset 0 -3px 0 rgba(0,0,0,.13); font-weight: 750; font-size: 20px; display: grid; place-items: center; } #lawn button:nth-child(16n+1), #lawn button:nth-child(16n+3), #lawn button:nth-child(16n+5), #lawn button:nth-child(16n+7), #lawn button:nth-child(16n+10), #lawn button:nth-child(16n+12), #lawn button:nth-child(16n+14), #lawn button:nth-child(16n+16) { background: #88b16a; }
+  #lawn button.dug { background: #c9a67a !important; box-shadow: inset 0 2px 0 rgba(90,60,30,.2); animation: dig .22s; } @keyframes dig { from { transform: scale(.75); } } #lawn button.boom { background: #8a5f3c !important; font-size: 24px; } #tools { display: flex; justify-content: center; gap: 10px; } #tools .chip { min-width: 92px; justify-content: center; font-size: 20px; }
+</style>
+<main><div id="stats"></div><div id="lawn"></div><div id="tools"></div><div id="status" role="status"></div><div id="hint"></div><div id="actions"></div><div id="scores"></div></main>
+<script>
+const W = 8, H = 10, MOLES = 13, INK = ['', '#4f7390', '#4c7a45', '#b3462e', '#6b4a86', '#8a5a1d', '#2f7a77', '#2b2825', '#2b2825'], scores = Scores($('#scores'), { low: true, day: true, format: clock }); let game = null, isFlag = false;
+const near = (i) => range(9).map((k) => [i % W + k % 3 - 1, Math.floor(i / W) + Math.floor(k / 3) - 1]).filter(([x, y]) => x >= 0 && y >= 0 && x < W && y < H).map(([x, y]) => y * W + x).filter((k) => k !== i);
+/** The lawn of the day opens in the same corner for everybody, and can be solved without luck. */
+function solves(moles, first) {
+  const count = (i) => near(i).filter((k) => moles.has(k)).length, open = new Set(), sure = new Set(), dig = (i) => { if (open.has(i)) return; open.add(i); if (!count(i)) near(i).forEach(dig); }; dig(first);
+  for (let isNew = true; isNew;) { isNew = false; const rules = [...open].map((i) => ({ cells: near(i).filter((k) => !open.has(k) && !sure.has(k)), n: count(i) - near(i).filter((k) => sure.has(k)).length })).filter((r) => r.cells.length);
+    for (const r of rules) { if (r.n === 0) { r.cells.forEach(dig); isNew = true; break; } if (r.n === r.cells.length) { r.cells.forEach((k) => sure.add(k)); isNew = true; break; } const inner = rules.find((q) => q !== r && q.cells.length < r.cells.length && q.cells.every((k) => r.cells.includes(k))); if (inner) { const rest = r.cells.filter((k) => !inner.cells.includes(k)), n = r.n - inner.n; if (n === 0) { rest.forEach(dig); isNew = true; break; } if (n === rest.length) { rest.forEach((k) => sure.add(k)); isNew = true; break; } } } }
+  return open.size === W * H - moles.size;
+}
+function plan(seed) { for (let n = 0; ; n++) { const r = Random(`mines|${seed}|${n}`), first = (3 + r.int(4)) * W + 2 + r.int(4), safe = [first, ...near(first)], moles = new Set(r.shuffle(range(W * H).filter((i) => !safe.includes(i))).slice(0, MOLES)); if (n > 400 || solves(moles, first)) return { moles, first }; } }
+let map = null; const count = (i) => near(i).filter((k) => map.moles.has(k)).length;
+function begin(seed) { game = { seed, open: [], flags: [], time: 0, state: 'on' }; map = plan(seed); dig(map.first, true); show(); }
+function dig(i, isQuiet) {
+  if (game.state !== 'on' || game.flags.includes(i)) return;
+  if (game.open.includes(i)) { const all = near(i); if (all.filter((k) => game.flags.includes(k)).length === count(i)) all.filter((k) => !game.open.includes(k) && !game.flags.includes(k)).forEach((k) => dig(k, true)); show(); return; }
+  if (map.moles.has(i)) { game.state = 'lost'; game.hit = i; play('boom'); buzz('error'); show(); return; }
+  const list = [i]; for (const k of list) { if (game.open.includes(k)) continue; game.open.push(k); if (!count(k)) near(k).forEach((n) => { if (!game.open.includes(n) && !list.includes(n) && !game.flags.includes(n)) list.push(n); }); } if (!isQuiet) play(list.length > 3 ? 'take' : 'tap');
+  if (game.open.length === W * H - MOLES) { game.state = 'won'; if (game.seed === dayKey()) { if (!scores.post(game.time)) play('win'); } else play('win'); confetti(); }
+}
+const flag = (i) => { if (game.state !== 'on' || game.open.includes(i)) return; game.flags = game.flags.includes(i) ? game.flags.filter((k) => k !== i) : game.flags.concat(i); play('place'); buzz('tap'); show(); };
+function show() {
+  Store.set('game', game); const lawn = $('#lawn'), isOver = game.state !== 'on';
+  if (!lawn.children.length) lawn.append(...range(W * H, (i) => { const b = el('button'); let timer = 0, isLong = false; b.onpointerdown = () => { isLong = false; timer = setTimeout(() => { isLong = true; flag(i); }, 380); }; b.onpointerup = b.onpointerleave = b.onpointercancel = () => clearTimeout(timer); b.onclick = () => { if (isLong) { isLong = false; return; } if (isFlag && !game.open.includes(i)) flag(i); else { dig(i); show(); } }; b.oncontextmenu = (e) => { e.preventDefault(); }; return b; }));
+  [...lawn.children].forEach((b, i) => { const isOpen = game.open.includes(i), n = isOpen ? count(i) : 0, isMole = isOver && map.moles.has(i); b.className = isOpen ? 'dug' : isMole && game.state === 'lost' ? 'boom' : ''; b.style.color = INK[n]; const text = isOpen ? n ? String(n) : '' : isMole ? (game.state === 'won' ? '🌼' : '🐹') : game.flags.includes(i) ? '🚩' : ''; if (b.textContent !== text) b.textContent = text; b.setAttribute('aria-label', `${'ABCDEFGH'[i % W]}${Math.floor(i / W) + 1} ${text}`); });
+  stats([[t('Time'), clock(game.time)], ['🐹', number(MOLES - game.flags.length)]]);
+  $('#tools').hidden = isOver; $('#tools').replaceChildren(...['⛏️', '🚩'].map((s, i) => el('button.chip' + (isFlag === !!i ? '.on' : ''), { 'aria-pressed': String(isFlag === !!i), onclick: () => { isFlag = !!i; play('tap'); show(); } }, s)));
+  const isToday = game.seed === dayKey(); $('#status').textContent = game.state === 'won' ? t('A lovely lawn') : game.state === 'lost' ? t('You woke a mole') : ''; $('#hint').textContent = game.open.length < 30 && !isOver ? t(ABOUT) : '';
+  $('#actions').replaceChildren(...(game.state === 'lost' ? [el('button.pill', { onclick: () => begin(game.seed) }, t('Try again'))] : []), ...(isOver ? [isToday ? el('button.pill.soft', { onclick: () => begin(secret()) }, t('Another one')) : el('button.pill.soft', { onclick: () => begin(dayKey()) }, t('The one of today'))] : []));
+}
+setInterval(() => { if (game && game.state === 'on' && !document.hidden) { game.time++; stats([[t('Time'), clock(game.time)], ['🐹', number(MOLES - game.flags.length)]]); if (game.time % 5 === 0) Store.set('game', game); } }, 1000);
+const shared = Shared({ init: () => ({}), apply() {}, render() { if (game) show(); }, ready() { scores.ready(); const saved = Store.get('game', null); if (saved && saved.seed === dayKey()) { game = saved; map = plan(game.seed); } else begin(dayKey()); } });
+</script>

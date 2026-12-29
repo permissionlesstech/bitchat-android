@@ -1,0 +1,71 @@
+<!doctype html>
+<title>Melting snowman</title>
+<meta name="description" content="One picks a word, the rest guess it before the snowman melts">
+<meta name="bitchat-icon" content="⛄">
+<meta name="bitchat-players" content="2-8">
+<!--kit-->
+<style>
+  #sky { border-radius: 26px; overflow: hidden; background: linear-gradient(#a9c7d8, #dfe9ea 70%); position: relative; box-shadow: var(--shadow); transition: background 1s; }
+  #sky svg { display: block; width: 100%; max-height: 32vh; } #sun { transition: transform 1.2s var(--ease); } .part { transition: transform .9s cubic-bezier(.5, 0, .9, .5), opacity .5s .5s; }
+  #body { transition: transform 1s var(--ease); transform-origin: 160px 206px; } #puddle { transition: transform 1s var(--ease); transform-origin: 160px 208px; }
+  .flake { animation: snow 7s linear infinite; } @keyframes snow { from { transform: translateY(-20px); } to { transform: translateY(240px); } }
+  #word { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 18px; min-height: 46px; } #word span { display: inline-flex; flex-wrap: wrap; gap: 5px; }
+  #word i { font-style: normal; font-weight: 700; font-size: 26px; min-width: 28px; text-align: center; border-bottom: 3px solid var(--ink); line-height: 40px; padding: 0 3px; } #word i.gap { border: 0; min-width: 12px; } #word i.new { animation: arrive .4s var(--spring); } #word i.missed { color: var(--red); }
+  #keys { display: flex; flex-wrap: wrap; justify-content: center; gap: 3px; margin: 0 -6px; } #keys button { min-width: 48px; height: 48px; border-radius: 13px; background: var(--card); font-weight: 650; font-size: 19px; box-shadow: var(--shadow); transition: opacity .3s, transform .1s; }
+  #keys button:active { transform: scale(.9); } #keys .hit { background: var(--sage); color: #fff; } #keys .miss { opacity: .3; box-shadow: none; }
+</style>
+<main><div class="grow"></div><div id="sky"></div><div id="word"></div><div id="status" role="status"></div><div id="hint"></div><div id="keys"></div><div id="actions"></div><div class="grow"></div></main>
+<script>
+const LIVES = 8;
+const ALPHABETS = [[/[\u0400-\u04ff]/, 'абвгдежзийклмнопрстуфхцчшщьыэюя'], [/[\u0370-\u03ff]/, 'αβγδεζηθικλμνξοπρστυφχψω'], [/[\u0590-\u05ff]/, 'אבגדהוזחטיכלמנסעפצקרשת'], [/[\u0600-\u06ff]/, 'ابتثجحخدذرزسشصضطظعغفقكلمنهويپچگک'],
+  [/[\u3040-\u309f]/, 'あいうえおかきくけこさしすせそたちつてとなにぬねのはひふへほまみむめもやゆよらりるれろわん'], [/[\u30a0-\u30ff]/, 'アイウエオカキクケコサシスセソタチツテトナニヌネノハヒフヘホマミムメモヤユヨラリルレロワン'],
+  [/[\u0900-\u097f]/, 'अआइईउऊएओकखगघचछजटडतथदधनपफबभमयरलवशसह'], [/[\u0980-\u09ff]/, 'অআইঈউএওকখগঘচছজটডতথদধনপফবভমযরলশসহ'], [/[\u0b80-\u0bff]/, 'அஆஇஈஉஎஏஐஒகஙசஞடணதநபமயரலவழளறன'], [/[\u0e00-\u0e7f]/, 'กขคงจฉชซญดตถทนบปผฝพฟมยรลวสหอ'],
+  [/[\uac00-\ud7af]/, '가나다라마바사아자차카타파하거너더러머버서어저고노도로모보소오조구두루무부수우주기니디리미비시이지'], [/[\u4e00-\u9fff]/, '大小山水火木人口日月天地上下中手心花草牛马鸟鱼狗猫车门书电话水果面包茶饭房子学校太阳星雨雪风云海'], [/./, 'abcdefghijklmnopqrstuvwxyz']];
+const split = (text) => (window.Intl && Intl.Segmenter ? [...new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(text)].map((x) => x.segment) : [...text]);
+const plain = (c) => { const x = c.toLowerCase(); return /[a-zß-ÿĀ-ž]/i.test(x) && x.length <= 2 ? x.normalize('NFD').replace(/[\u0300-\u036f]/g, '') : x; };
+const isLetter = (c) => /[\p{L}\p{N}]/u.test(c);
+function keysFor(word) {
+  const own = [...new Set(split(word).filter(isLetter).map(plain))], all = ALPHABETS.find(([test]) => test.test(own.join('') || 'a'))[1];
+  if (all[0] === 'a') return [...new Set([...all, ...own])];
+  return [...new Set([...own, ...Random(word).shuffle([...new Set(all)]).slice(0, Math.max(6, 22 - own.length))])].sort();
+}
+const hidden = (s) => split(s.word).filter((c) => isLetter(c) && !s.tried.includes(plain(c)));
+const flakes = range(16, (i) => `<circle class="flake" cx="${(i * 61) % 320}" cy="0" r="${1.5 + i % 3}" fill="#fff" style="animation-delay:-${i * 0.9}s;animation-duration:${6 + i % 4}s"/>`).join('');
+$('#sky').innerHTML = `<svg viewBox="0 0 320 226" preserveAspectRatio="xMidYMax slice" role="img" aria-label="⛄"><g id="sun" style="transform:translate(290px,-10px)"><circle r="30" fill="#f2c45a"/><circle r="42" fill="#f2c45a" opacity=".25"/></g>${flakes}
+<path d="M0 206q80-26 160-14t160-6v40H0z" fill="#fff"/><ellipse id="puddle" cx="160" cy="209" rx="86" ry="10" fill="#8fb6cc" style="transform:scale(0)"/>
+<g id="body"><circle cx="160" cy="166" r="42" fill="#fdfdfb"/><path d="M160 208a42 42 0 0 0 42-42c-8 22-30 30-60 28 4 8 10 14 18 14z" fill="#dce7ea"/><circle cx="160" cy="106" r="31" fill="#fdfdfb"/><path d="M160 137a31 31 0 0 0 31-31c-7 16-22 23-44 20 3 6 8 11 13 11z" fill="#dce7ea"/><circle cx="160" cy="62" r="23" fill="#fdfdfb"/></g>
+<g class="part"><path d="M130 100L98 78M108 85l-4-13M108 85l-14 3" stroke="#7a5a3c" stroke-width="4" stroke-linecap="round" fill="none"/></g><g class="part"><path d="M190 100l32-24M213 83l2-13M213 83l14 1" stroke="#7a5a3c" stroke-width="4" stroke-linecap="round" fill="none"/></g>
+<g class="part"><circle cx="160" cy="96" r="3.5" fill="#2b2825"/><circle cx="160" cy="110" r="3.5" fill="#2b2825"/><circle cx="160" cy="124" r="3.5" fill="#2b2825"/></g>
+<g class="part"><path d="M138 78q22 13 44 0l1 8q-23 13-46 0z" fill="#c8734f"/><path d="M172 84l8 26-11 2-5-26z" fill="#b5613f"/></g>
+<g class="part"><path d="M151 71q9 6 18 0" stroke="#2b2825" stroke-width="2.5" fill="none" stroke-linecap="round"/></g><g class="part"><path d="M159 62l24 5-24 4z" fill="#e08a3c"/></g>
+<g class="part"><circle cx="152" cy="56" r="3" fill="#2b2825"/><circle cx="168" cy="56" r="3" fill="#2b2825"/></g><g class="part"><path d="M134 43h52v6h-52z" fill="#2b2825"/><path d="M143 14h34v30h-34z" fill="#2b2825"/><path d="M143 34h34v6h-34z" fill="#c8734f"/></g></svg>`;
+const parts = [...document.querySelectorAll('.part')];
+const match = Game({
+  seats: [2, 8], isFree: true, colors: undefined,
+  setup: ({ n }) => ({ n, word: '', tried: [], misses: 0, found: Array(n).fill(0), last: null }),
+  canAct: (s, seat) => (s.word ? seat > 0 : seat === 0),
+  play(s, d, seat) {
+    if (!d) return false;
+    if (typeof d.w === 'string') { const n = split(d.w).filter(isLetter).length; if (seat || s.word || n < 2 || d.w.length > 40) return false; s.word = d.w; return; }
+    if (!seat || !s.word || typeof d.l !== 'string' || d.l.length > 12 || s.tried.includes(d.l)) return false;
+    const hits = split(s.word).filter((c) => isLetter(c) && plain(c) === d.l).length;
+    s.tried.push(d.l); s.found[seat] += hits; s.isHit = hits > 0; s.last = d.l;
+    if (!hits) s.misses++;
+  },
+  result: (s) => (!s.word ? null : s.misses >= LIVES ? { winner: 0 } : hidden(s).length ? null : { winner: range(s.n).slice(1) }),
+  sound: (v) => (v.state.last === null ? 'slide' : v.state.isHit ? 'coin' : 'splash'),
+  status: (s, v) => (!s.word ? (v.seat === 0 ? t('Think of a word') : t('{0} thinks of a word', nameOf(v.players[0]))) : v.seat === 0 ? t('They are guessing') : t('Guess a letter')),
+  buttons(s, v, add) { if (v.isMine && !s.word) add(t('Think of a word'), () => ask(t('Think of a word'), { max: 30, onDone: (w) => { if (split(w).filter(isLetter).length < 2) toast(t('Use at least 2 letters')); else match.move({ w }); } })); },
+  render(v) {
+    const { state: s } = v, showsAll = v.isOver || v.seat === 0;
+    parts.forEach((p, i) => { const isGone = i >= LIVES - s.misses; p.style.transform = isGone ? `translate(${(i % 2 ? 1 : -1) * (12 + i * 5)}px, ${150 - i * 6}px) rotate(${(i % 2 ? 1 : -1) * 70}deg)` : ''; p.style.opacity = isGone ? 0 : 1; });
+    const m = s.misses / LIVES;
+    $('#body').style.transform = m === 1 ? 'scale(1.3, .06)' : `scale(${1 + m * 0.12}, ${1 - m * 0.12})`; $('#puddle').style.transform = `scale(${m})`;
+    $('#sun').style.transform = `translate(${290 - m * 40}px, ${-10 + m * 56}px)`;
+    $('#sky').style.background = m > 0.6 ? 'linear-gradient(#e6c58f, #f2e6cf 70%)' : '';
+    $('#word').replaceChildren(...s.word.split(/\s+/).filter(Boolean).map((part) => el('span', {}, split(part).map((c) => { const isOpen = !isLetter(c) || s.tried.includes(plain(c)); return el('i' + (isLetter(c) ? '' : '.gap') + (isOpen && v.isNew && plain(c) === s.last ? '.new' : '') + (!isOpen && showsAll ? '.missed' : ''), {}, isOpen || showsAll ? c.toUpperCase() : '\u00a0'); }))));
+    $('#keys').hidden = !s.word || v.seat === 0 || v.isOver;
+    $('#keys').replaceChildren(...(s.word ? keysFor(s.word) : []).map((k) => el('button' + (s.tried.includes(k) ? split(s.word).some((c) => plain(c) === k) ? '.hit' : '.miss' : ''), { disabled: !v.isMine || s.tried.includes(k), onclick: () => match.move({ l: k }) }, k.toUpperCase())));
+  }
+});
+</script>

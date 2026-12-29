@@ -1216,6 +1216,10 @@
     <string name="mini_app">Мінізастосунок</string>
     <string name="mini_apps_title">Застосунки</string>
     <string name="mini_apps_explanation">Виберіть застосунок, щоб відкрити його разом. Усе, що він надсилає, лишається в цьому чаті.</string>
+    <string name="mini_apps_for_two">Для двох</string>
+    <string name="mini_apps_for_groups">Ігри для компанії</string>
+    <string name="mini_apps_together">Разом</string>
+    <string name="mini_apps_alone">Наодинці</string>
     <string name="mini_apps_added">Додані</string>
     <string name="mini_app_add">Додати застосунок</string>
     <string name="mini_app_add_hint">HTML-файл, у якому є все потрібне, до 512 КБ</string>
@@ -1253,12 +1257,4 @@
         <item quantity="many">Тут %d людей</item>
         <item quantity="other">Тут %d людини</item>
     </plurals>
-    <string name="mini_app_chess">Шахи</string>
-    <string name="mini_app_chess_about">Для двох. У групі інші можуть дивитися.</string>
-    <string name="mini_app_four_in_a_row">Чотири в ряд</string>
-    <string name="mini_app_four_in_a_row_about">Для двох. Складіть чотири в ряд першими.</string>
-    <string name="mini_app_sea_battle">Морський бій</string>
-    <string name="mini_app_sea_battle_about">Для двох. Знайдіть усі кораблі суперника.</string>
-    <string name="mini_app_doodle_wall">Стіна малюнків</string>
-    <string name="mini_app_doodle_wall_about">Для всіх. Малюйте разом одночасно.</string>
 </resources>

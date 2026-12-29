@@ -1,346 +1,118 @@
 <!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <title>Doodle wall</title>
-<meta name="description" content="For everyone here. Draw together at the same time.">
+<meta name="description" content="One wall for everyone. Draw together at the same time.">
 <meta name="bitchat-icon" content="🎨">
-<meta name="bitchat-players" content="0">
+<meta name="bitchat-players" content="1-64">
+<!--kit-->
 <style>
-  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-  html, body { height: 100%; }
-  body { margin: 0; padding: 4px 12px 12px; display: flex; flex-direction: column; gap: 10px; background: var(--bitchat-page, #f7f4ef);
-    color: var(--bitchat-ink, #201d1a); font: 15px/1.3 system-ui, sans-serif; user-select: none; -webkit-user-select: none; }
-  #space { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; }
-  #wall { position: relative; border-radius: 16px; overflow: hidden; background: #fffdf9; box-shadow: 0 6px 20px rgba(0,0,0,.08); touch-action: none; }
-  canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
-  .tag { position: absolute; padding: 3px 8px; border-radius: 99px; background: #201d1a; color: #fff; font-size: 12px; font-weight: 600;
-    transform: translate(8px, -28px); max-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; pointer-events: none; }
-  #empty { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center; padding: 32px; color: #8a8178; pointer-events: none; }
-  .row { display: flex; align-items: center; justify-content: center; gap: 4px; }
-  .row button { flex: 1; max-width: 48px; min-width: 0; height: 48px; padding: 0; border: 0; border-radius: 14px; background: none; font-size: 24px; color: inherit; display: flex; align-items: center; justify-content: center; }
-  .row button i { width: 26px; height: 26px; border-radius: 50%; border: 1px solid var(--bitchat-faint, #9a9086); transition: transform .15s; }
-  .row button.on { background: var(--bitchat-sunken, #ebe5dc); } .row button.on i { transform: scale(1.25); }
-  #people { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
-  #people button { flex: none; min-height: 48px; padding: 0 14px; border-radius: 99px; border: 1px solid var(--bitchat-line, #e5ddd2);
-    background: var(--bitchat-card, #fff); color: inherit; font: 600 14px system-ui, sans-serif; }
-  #people button.on { background: var(--bitchat-action, #201d1a); color: var(--bitchat-on-action, #fff); }
-  #note { min-height: 0; text-align: center; color: var(--bitchat-muted, #6b635a); } #note:empty { display: none; }
+  main { gap: 10px; padding-bottom: 12px; }
+  #people { overflow-x: auto; scrollbar-width: none; margin: 0 -16px; padding: 2px 16px; } #people::-webkit-scrollbar { display: none; }
+  #people .chip { flex: none; min-height: 48px; padding: 0 14px 0 8px; box-shadow: none; transition: opacity .2s; } #people .chip b { font-variant-numeric: tabular-nums; opacity: .6; }
+  .paper { border-radius: 22px; background: #fffdf6; } .paper svg.done { will-change: transform; } .paper svg g { transition: opacity .3s; } .paper svg .off { opacity: .07; }
+  .tag { position: absolute; padding: 4px 9px; border-radius: 99px 99px 99px 4px; background: var(--of); color: #fff; font-size: 12px; font-weight: 700; transform: translate(6px, -125%); max-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; pointer-events: none; transition: left .12s linear, top .12s linear; }
+  #empty { position: absolute; inset: 0; display: grid; place-items: center; align-content: center; gap: 10px; text-align: center; padding: 40px; color: #8a8178; pointer-events: none; } #empty svg { position: static; width: 120px; height: 70px; }
+  #stamps { display: flex; direction: ltr; justify-content: space-between; margin-bottom: -8px; } #stamps button { flex: 1; min-width: 0; height: 48px; border-radius: 14px; font-size: 25px; transition: transform .2s var(--spring), background .2s; } #stamps button.on { background: var(--card); box-shadow: var(--shadow); transform: translateY(-3px) scale(1.1); }
+  .bump { transform-box: fill-box; transform-origin: center; animation: arrive .4s var(--spring); }
 </style>
-</head>
-<body>
-<div id="space"><div id="wall" dir="ltr"><canvas id="done"></canvas><canvas id="now"></canvas><div id="empty" dir="auto"></div></div></div>
-<div id="note" role="status"></div>
-<div id="people"></div>
-<div class="row" id="stamps"></div>
-<div class="row" id="colors"></div>
+<main><div id="people"></div><div id="wall"></div><div id="stamps"></div><div id="actions"></div></main>
 <script>
-'use strict';
+// A line goes out live in pieces while it is drawn, and once as a whole that everyone keeps.
+const HIGH = 1180, STAMPS = ['❤️', '😂', '⭐', '🌻', '🐈', '🍄', '👀', '🎉'];
+let stamp = -1, only = null, film = 0, sentTo = 0, sentAt = 0, stroke = 0;
+const others = new Map();
+const isStamp = (d) => isInt(d.s, 0, STAMPS.length - 1) && isInt(d.x, 0, 1000) && isInt(d.y, 0, HIGH) && isInt(d.a, -40, 40);
+const nodeOf = ({ d }) => (d.l ? lineNode(d.l) : el('text', { x: d.x, y: d.y, 'font-size': 120, 'text-anchor': 'middle', 'dominant-baseline': 'central', transform: `rotate(${d.a} ${d.x} ${d.y})` }, STAMPS[d.s]));
 
-// Every text in English and in the languages of BitChat, in the same order.
-const TEXTS = {
-  en: "You|Someone|Could not send that|Black|Draw something. Everyone here sees it as you draw.|Your part of this wall is full|Line width|Undo|Stamp|Red|Yellow|Green|Blue|Purple|Pink",
-  de: "Du|Jemand|Konnte nicht gesendet werden|Schwarz|Zeichne etwas. Alle hier sehen dir dabei zu.|Dein Teil dieser Wand ist voll|Strichstärke|Rückgängig|Stempel|Rot|Gelb|Grün|Blau|Lila|Rosa",
-  fr: "Toi|Quelqu'un|Envoi impossible|Noirs|Dessine quelque chose. Tout le monde ici te voit dessiner.|Ta part de ce mur est pleine|Épaisseur du trait|Annuler|Tampon|Rouge|Jaune|Vert|Bleu|Violet|Rose",
-  es: "Tú|Alguien|No se pudo enviar|Negras|Dibuja algo. Todos aquí lo ven mientras dibujas.|Tu parte de este muro está llena|Grosor de línea|Deshacer|Sello|Rojo|Amarillo|Verde|Azul|Morado|Rosa",
-  it: "Tu|Qualcuno|Invio non riuscito|Nero|Disegna qualcosa. Tutti qui ti vedono mentre disegni.|La tua parte di muro è piena|Spessore della linea|Annulla|Timbro|Rosso|Giallo|Verde|Blu|Viola|Rosa",
-  nl: "Jij|Iemand|Kan dat niet versturen|Zwart|Teken iets. Iedereen hier ziet het terwijl je tekent.|Jouw deel van deze muur is vol|Lijndikte|Ongedaan maken|Stempel|Rood|Geel|Groen|Blauw|Paars|Roze",
-  pl: "Ty|Ktoś|Nie udało się wysłać|Czarne|Narysuj coś. Wszyscy tutaj widzą, jak rysujesz.|Twoja część ściany jest pełna|Grubość linii|Cofnij|Stempel|Czerwony|Żółty|Zielony|Niebieski|Fioletowy|Różowy",
-  pt: "Você|Alguém|Não foi possível enviar|Pretas|Desenhe algo. Todos aqui veem enquanto desenha.|A sua parte deste mural está cheia|Espessura da linha|Anular|Carimbo|Vermelho|Amarelo|Verde|Azul|Roxo|Rosa",
-  'pt-BR': "Você|Alguém|Não foi possível enviar|Pretas|Desenhe algo. Todos aqui veem enquanto você desenha.|Sua parte deste mural está cheia|Espessura da linha|Desfazer|Carimbo|Vermelho|Amarelo|Verde|Azul|Roxo|Rosa",
-  ru: "Вы|Кто-то|Не удалось отправить|Чёрные|Нарисуйте что-нибудь. Все здесь видят, как вы рисуете.|Ваша часть стены заполнена|Толщина линии|Отменить|Штамп|Красный|Жёлтый|Зелёный|Синий|Фиолетовый|Розовый",
-  uk: "Ви|Хтось|Не вдалося надіслати|Чорні|Намалюйте щось. Усі тут бачать, як ви малюєте.|Ваша частина стіни заповнена|Товщина лінії|Скасувати|Штамп|Червоний|Жовтий|Зелений|Синій|Фіолетовий|Рожевий",
-  sv: "Du|Någon|Det gick inte att skicka|Svart|Rita något. Alla här ser det medan du ritar.|Din del av väggen är full|Linjebredd|Ångra|Stämpel|Röd|Gul|Grön|Blå|Lila|Rosa",
-  tr: "Sen|Biri|Gönderilemedi|Siyah|Bir şey çiz. Buradaki herkes çizerken görür.|Duvardaki yerin doldu|Çizgi kalınlığı|Geri al|Damga|Kırmızı|Sarı|Yeşil|Mavi|Mor|Pembe",
-  ar: "أنت|شخص ما|تعذّر الإرسال|الأسود|ارسم شيئًا. الجميع هنا يراه أثناء رسمك.|امتلأ نصيبك من هذا الجدار|سماكة الخط|تراجع|ختم|أحمر|أصفر|أخضر|أزرق|بنفسجي|وردي",
-  he: "את/ה|מישהו|לא ניתן היה לשלוח|שחור|אפשר לצייר משהו. כולם כאן רואים תוך כדי.|החלק שלך בקיר מלא|עובי הקו|ביטול|חותמת|אדום|צהוב|ירוק|כחול|סגול|ורוד",
-  fa: "شما|کسی|ارسال نشد|سیاه|چیزی بکشید. همه اینجا هم‌زمان آن را می‌بینند.|سهم شما از این دیوار پر است|ضخامت خط|واگرد|مهر|قرمز|زرد|سبز|آبی|بنفش|صورتی",
-  ja: "あなた|だれか|送信できませんでした|黒|何か描いてみましょう。描く様子がみんなに見えます。|この壁のあなたの分はいっぱいです|線の太さ|元に戻す|スタンプ|赤|黄|緑|青|紫|ピンク",
-  ko: "나|누군가|보낼 수 없습니다|흑|무언가 그려 보세요. 그리는 모습이 모두에게 보입니다.|이 벽에서 내 자리가 가득 찼습니다|선 굵기|실행 취소|도장|빨강|노랑|초록|파랑|보라|분홍",
-  zh: "你|某人|无法发送|黑方|画点什么吧。这里的人都能看到你画。|这面墙上你的份额已满|线条粗细|撤销|印章|红|黄|绿|蓝|紫|粉",
-  'zh-TW': "你|某人|無法傳送|黑方|畫點什麼吧。這裡的人都能看到你畫。|這面牆上你的份額已滿|線條粗細|復原|印章|紅|黃|綠|藍|紫|粉紅",
-  vi: "Bạn|Ai đó|Không gửi được|Đen|Hãy vẽ gì đó. Mọi người ở đây đều thấy khi bạn vẽ.|Phần của bạn trên tường đã đầy|Độ dày nét|Hoàn tác|Con dấu|Đỏ|Vàng|Xanh lá|Xanh dương|Tím|Hồng",
-  id: "Anda|Seseorang|Tidak dapat mengirim|Hitam|Gambarlah sesuatu. Semua di sini melihatnya saat Anda menggambar.|Bagian Anda di dinding ini penuh|Tebal garis|Urungkan|Stempel|Merah|Kuning|Hijau|Biru|Ungu|Merah muda",
-  ms: "Anda|Seseorang|Tidak dapat dihantar|Hitam|Lukis sesuatu. Semua di sini melihatnya semasa anda melukis.|Bahagian anda di dinding ini penuh|Tebal garisan|Buat asal|Cap|Merah|Kuning|Hijau|Biru|Ungu|Merah jambu",
-  fil: "Ikaw|May tao|Hindi maipadala|Itim|Gumuhit ng kahit ano. Nakikita ito ng lahat habang gumuguhit ka.|Puno na ang bahagi mo sa pader na ito|Kapal ng linya|I-undo|Selyo|Pula|Dilaw|Berde|Asul|Lila|Rosas",
-  th: "คุณ|ใครบางคน|ส่งไม่ได้|ดำ|วาดอะไรสักอย่าง ทุกคนที่นี่เห็นขณะที่คุณวาด|ส่วนของคุณบนกำแพงนี้เต็มแล้ว|ความหนาเส้น|เลิกทำ|ตราประทับ|แดง|เหลือง|เขียว|น้ำเงิน|ม่วง|ชมพู",
-  hi: "आप|कोई|भेजा नहीं जा सका|काला|कुछ बनाएँ। बनाते समय सब देख सकते हैं।|इस दीवार पर आपका हिस्सा भर गया|रेखा की मोटाई|वापस लें|मोहर|लाल|पीला|हरा|नीला|बैंगनी|गुलाबी",
-  bn: "আপনি|কেউ|পাঠানো যায়নি|কালো|কিছু আঁকুন। আঁকার সময়ই সবাই দেখতে পায়।|এই দেয়ালে আপনার অংশ ভরে গেছে|রেখার পুরুত্ব|ফেরান|স্ট্যাম্প|লাল|হলুদ|সবুজ|নীল|বেগুনি|গোলাপি",
-  ne: "तपाईं|कोही|पठाउन सकिएन|कालो|केही कोर्नुहोस्। कोर्दै गर्दा सबैले देख्छन्।|यो भित्तामा तपाईंको भाग भरियो|रेखाको मोटाइ|फर्काउनुहोस्|छाप|रातो|पहेँलो|हरियो|नीलो|बैजनी|गुलाबी",
-  ta: "நீங்கள்|யாரோ|அனுப்ப முடியவில்லை|கருப்பு|ஏதாவது வரையுங்கள். நீங்கள் வரையும்போதே அனைவரும் பார்ப்பார்கள்.|இந்தச் சுவரில் உங்கள் பகுதி நிரம்பிவிட்டது|கோட்டின் தடிமன்|செயல்தவிர்|முத்திரை|சிவப்பு|மஞ்சள்|பச்சை|நீலம்|ஊதா|இளஞ்சிவப்பு",
-  ur: "آپ|کوئی|بھیجا نہیں جا سکا|سیاہ|کچھ بنائیں۔ بناتے وقت سب دیکھ سکتے ہیں۔|اس دیوار پر آپ کا حصہ بھر گیا|لکیر کی موٹائی|واپس لیں|مہر|سرخ|پیلا|سبز|نیلا|جامنی|گلابی",
-  'pa-PK': "تسیں|کوئی|گھلیا نہیں جا سکیا|کالا|کجھ بݨاؤ۔ بݨاندے ویلے سارے ویکھ سکدے نیں۔|ایس کندھ تے تہاڈا حصہ بھر گیا|لکیر دی موٹائی|واپس لوو|مہر|لال|پیلا|ہرا|نیلا|جامنی|گلابی",
-  ka: "თქვენ|ვიღაც|ვერ გაიგზავნა|შავი|დახატეთ რამე. ხატვისას ყველა ხედავს.|თქვენი ნაწილი ამ კედელზე სავსეა|ხაზის სისქე|გაუქმება|შტამპი|წითელი|ყვითელი|მწვანე|ლურჯი|იისფერი|ვარდისფერი",
-  eu: "Zu|Norbait|Ezin izan da bidali|Beltzak|Marraztu zerbait. Hemengo guztiek ikusten dute marraztu ahala.|Horma honetako zure zatia beteta dago|Marraren lodiera|Desegin|Zigilua|Gorria|Horia|Berdea|Urdina|Morea|Arrosa",
-  mg: "Ianao|Olona iray|Tsy voaray ny fandefasana|Mainty|Manaova sary. Hitan'ny rehetra eto izany eo am-panaovanao.|Feno ny anjaranao amin'ity rindrina ity|Hatevin'ny tsipika|Averina|Tombo-kase|Mena|Mavo|Maitso|Manga|Volomparasy|Mavokely"
+const shared = Shared({
+  init: () => ({ items: [] }),
+  apply(s, d, from) {
+    if (d.l && isLine(d.l, HIGH) || isStamp(d)) s.items.push({ d, from });
+    else if (d.undo) { const i = s.items.findLastIndex((x) => x.from === from); if (i >= 0) s.items.splice(i, 1); }
+    else if (d.fresh && from === bitchat.host) s.items = [];
+  },
+  heard(s, m) { drop(m.from); if (m.from !== bitchat.me && m.data && m.data.s !== undefined) play('pop'); },
+  render
+});
+const pad = Pad($('#wall'), {
+  high: HIGH, widths: [9, 24, 60], canDraw: () => shared.isReady && stamp < 0 && !film,
+  onLine(l) { sentTo = 0; stroke++; sendSoon({ l }); },
+  onUndo() { if (shared.state.items.some((x) => x.from === bitchat.me)) sendSoon({ undo: 1 }); }
+});
+const done = el('svg.done', { viewBox: `0 0 1000 ${HIGH}`, 'aria-hidden': 'true' }), beside = el('svg', { viewBox: `0 0 1000 ${HIGH}`, 'aria-hidden': 'true' });
+const empty = el('div', { id: 'empty' });
+pad.paper.prepend(done, beside, empty);
+pad.onMove = (points) => {
+  empty.hidden = true;
+  const now = Date.now();
+  if (now - sentAt < 90) return;
+  sentAt = now;
+  bitchat.sendLive({ c: pad.paint, w: pad.width, n: stroke, p: points.slice(Math.max(0, sentTo - 1), sentTo + 90).flat() });
+  sentTo = Math.min(points.length, sentTo + 90);
 };
-function textLanguage() {
-  const [language, ...rest] = bitchat.language.split('-');
-  if (language === 'zh') return ['Hant', 'TW', 'HK', 'MO'].some((x) => rest.includes(x)) ? 'zh-TW' : 'zh';
-  return [`${language}-${rest[rest.length - 1]}`, language].find((x) => TEXTS[x]) || 'en';
-}
-function t(text, name) {
-  return TEXTS[textLanguage()].split('|')[TEXTS.en.split('|').indexOf(text)].replace('{0}', () => name);
-}
-function applyLanguage() {
-  document.documentElement.lang = textLanguage();
-  document.documentElement.dir = ['ar', 'fa', 'he', 'pa-PK', 'ur'].includes(textLanguage()) ? 'rtl' : 'ltr';
-}
-
-// Points go from 0 to 1000 across and 0 to 1250 down, whatever the screen is. A stroke goes out live in
-// pieces while it is drawn, and once as a whole that everyone keeps.
-
-const WIDTH = 1000, HEIGHT = 1250;
-const COLORS = ['#201d1a', '#c8553a', '#d9a13a', '#6f8f63', '#3f7f93', '#7a5a9a', '#e08fa0'];
-const WIDTHS = [6, 14, 34];
-const STAMPS = ['❤️', '😂', '⭐', '🌻', '🐈', '🎉'];
-const MAX_POINTS = 350;
-const find = (id) => document.getElementById(id);
-const wall = find('wall'), done = find('done').getContext('2d'), now = find('now').getContext('2d');
-
-let color = 1, width = 1, stamp = -1, only = null;
-let stroke = null;
-const live = new Map();
-
-// Others' data is checked before it is drawn.
-const isPoint = (n) => Number.isInteger(n) && n >= -100 && n <= HEIGHT + 100;
-const isIndex = (n, list) => Number.isInteger(n) && n >= 0 && n < list.length;
-const isPoints = (p) => Array.isArray(p) && p.length >= 2 && p.length % 2 === 0 && p.length <= MAX_POINTS * 2 && p.every(isPoint);
-const isDrawing = (d) => !!d && ((d.t === 'stroke' && isIndex(d.c, COLORS) && isIndex(d.w, WIDTHS) && isPoints(d.p)) ||
-  (d.t === 'stamp' && isIndex(d.s, STAMPS) && isPoint(d.x) && isPoint(d.y)));
-
-/** What is on the wall: every drawing in its order, without those their author has taken back. */
-function drawings() {
-  const all = [], mine = {};
-  for (const { from, data } of bitchat.messages()) {
-    if (isDrawing(data)) {
-      const drawing = { from, data, isGone: false };
-      all.push(drawing);
-      (mine[from] = mine[from] || []).push(drawing);
-    } else if (data && data.t === 'undo' && mine[from] && mine[from].length) {
-      mine[from].pop().isGone = true;
-    }
-  }
-  return all.filter((drawing) => !drawing.isGone);
-}
-
-function paint(context, data) {
-  if (data.t === 'stamp') {
-    context.font = '110px system-ui, sans-serif';
-    context.textAlign = 'center';
-    context.textBaseline = 'middle';
-    context.fillStyle = '#000';
-    context.fillText(STAMPS[data.s], data.x, data.y);
-    return;
-  }
-  const { p } = data;
-  context.strokeStyle = COLORS[data.c];
-  context.lineWidth = WIDTHS[data.w];
-  context.lineCap = context.lineJoin = 'round';
-  context.beginPath();
-  context.moveTo(p[0], p[1]);
-  if (p.length === 2) context.lineTo(p[0], p[1] + .1);
-  for (let i = 2; i < p.length - 2; i += 2) context.quadraticCurveTo(p[i], p[i + 1], (p[i] + p[i + 2]) / 2, (p[i + 1] + p[i + 3]) / 2);
-  if (p.length > 2) context.lineTo(p[p.length - 2], p[p.length - 1]);
-  context.stroke();
-}
-
-function clear(context) {
-  context.save();
-  context.resetTransform();
-  context.clearRect(0, 0, context.canvas.width, context.canvas.height);
-  context.restore();
-}
-
-function renderWall() {
-  const all = drawings();
-  if (only && !all.some((d) => d.from === only)) only = null;
-  clear(done);
-  for (const { from, data } of all) {
-    done.globalAlpha = only && only !== from ? .08 : 1;
-    paint(done, data);
-  }
-  find('empty').textContent = t('Draw something. Everyone here sees it as you draw.');
-  find('empty').hidden = all.length > 0;
-  find('empty').style.display = all.length ? 'none' : '';
-
-  const counts = new Map();
-  for (const { from } of all) counts.set(from, (counts.get(from) || 0) + 1);
-  const people = bitchat.players.filter((p) => p.here || counts.has(p.id));
-  for (const id of counts.keys()) if (!people.some((p) => p.id === id)) people.push({ id, name: t('Someone') });
-  find('people').replaceChildren(...people.map(({ id, name }) => {
-    const button = document.createElement('button');
-    button.textContent = `${id === bitchat.me ? t('You') : name}${counts.has(id) ? ' · ' + counts.get(id) : ''}`;
-    button.className = only === id ? 'on' : '';
-    button.setAttribute('aria-pressed', only === id);
-    button.onclick = () => { only = only === id ? null : id; renderWall(); };
-    return button;
-  }));
-}
-
-function renderNow() {
-  clear(now);
-  wall.querySelectorAll('.tag').forEach((tag) => tag.remove());
-  for (const [from, { data }] of live) {
-    paint(now, data);
-    const person = bitchat.player(from);
-    if (!person) continue;
-    const tag = document.createElement('div');
-    tag.className = 'tag';
-    tag.textContent = person.name;
-    tag.style.left = `${data.p[data.p.length - 2] / WIDTH * 100}%`;
-    tag.style.top = `${data.p[data.p.length - 1] / HEIGHT * 100}%`;
-    wall.append(tag);
-  }
-  if (stroke) paint(now, { t: 'stroke', c: color, w: width, p: stroke.points });
-}
-
-function renderTools() {
-  const button = (label, content, isOn, action) => {
-    const element = document.createElement('button');
-    element.setAttribute('aria-label', label);
-    element.className = isOn ? 'on' : '';
-    if (typeof content === 'string') element.textContent = content; else element.append(content);
-    element.onclick = () => { action(); renderTools(); };
-    return element;
-  };
-  const dot = (background, size) => {
-    const element = document.createElement('i');
-    element.style.background = background;
-    if (size) element.style.width = element.style.height = `${size}px`;
-    return element;
-  };
-  const names = ['Black', 'Red', 'Yellow', 'Green', 'Blue', 'Purple', 'Pink'];
-  find('colors').replaceChildren(...COLORS.map((c, i) => button(t(names[i]), dot(c), stamp < 0 && i === color, () => { color = i; stamp = -1; })));
-  find('stamps').replaceChildren(
-    button(t('Line width'), dot('currentColor', [8, 14, 24][width]), false, () => { width = (width + 1) % WIDTHS.length; }),
-    ...STAMPS.map((s, i) => button(`${t('Stamp')} ${s}`, s, i === stamp, () => { stamp = stamp === i ? -1 : i; })),
-    button(t('Undo'), '↩', false, () => { if (drawings().some((d) => d.from === bitchat.me)) send({ t: 'undo' }); })
-  );
-}
-
-/** Leaves out the points that a straight line shows as well (Ramer, Douglas and Peucker). */
-function simplify(p, tolerance) {
-  const keep = new Set([0, p.length - 2]);
-  const parts = [[0, p.length - 2]];
-  while (parts.length) {
-    const [a, b] = parts.pop();
-    const dx = p[b] - p[a], dy = p[b + 1] - p[a + 1], length = Math.hypot(dx, dy);
-    let worst = 0, at = -1;
-    for (let i = a + 2; i < b; i += 2) {
-      const x = p[i] - p[a], y = p[i + 1] - p[a + 1];
-      const distance = length ? Math.abs(x * dy - y * dx) / length : Math.hypot(x, y);
-      if (distance > worst) { worst = distance; at = i; }
-    }
-    if (worst > tolerance) { keep.add(at); parts.push([a, at], [at, b]); }
-  }
-  return [...keep].sort((a, b) => a - b).flatMap((i) => [p[i], p[i + 1]]);
-}
-
-async function send(data) {
-  try {
-    await bitchat.send(data);
-    find('note').textContent = '';
-  } catch (error) {
-    find('note').textContent = /space/.test(error.message) ? t('Your part of this wall is full') : t('Could not send that');
-  }
-}
-
-function pointOf(event) {
-  const box = wall.getBoundingClientRect();
-  const clamp = (n, max) => Math.round(Math.min(max, Math.max(0, n)));
-  return [clamp((event.clientX - box.left) / box.width * WIDTH, WIDTH), clamp((event.clientY - box.top) / box.height * HEIGHT, HEIGHT)];
-}
-
-function sendProgress() {
-  // The latest part is enough: who sees it draws it over what they already have.
-  const p = stroke.points;
-  const from = Math.max(0, stroke.sent - 2);
-  bitchat.sendLive({ i: stroke.id, c: color, w: width, p: p.slice(from, from + 160) });
-  stroke.sent = Math.min(p.length, from + 160);
-  stroke.sentAt = Date.now();
-}
-
-function finish() {
-  if (!stroke) return;
-  const { points } = stroke;
-  stroke = null;
-  let tolerance = 1.5, simple = simplify(points, tolerance);
-  while (simple.length > MAX_POINTS * 2) simple = simplify(points, tolerance *= 1.6);
-  send({ t: 'stroke', c: color, w: width, p: simple }).then(renderNow);
-}
-
-wall.addEventListener('pointerdown', (event) => {
-  if (!isReady || stroke || !event.isPrimary) return;
-  const [x, y] = pointOf(event);
-  only = null;
-  if (stamp >= 0) {
-    bitchat.haptic('tap');
-    send({ t: 'stamp', s: stamp, x, y });
-    return;
-  }
-  wall.setPointerCapture(event.pointerId);
-  stroke = { id: Math.floor(Math.random() * 1e9), points: [x, y], sent: 0, sentAt: Date.now() };
-  renderNow();
+pad.paper.addEventListener('click', (e) => {
+  if (stamp < 0 || film || !shared.isReady) return;
+  const box = pad.page.getBoundingClientRect();
+  play('pop'); buzz();
+  sendSoon({ s: stamp, x: Math.round(clamp((e.clientX - box.left) / box.width, 0, 1) * 1000), y: Math.round(clamp((e.clientY - box.top) / box.height, 0, 1) * HIGH), a: Math.floor(Math.random() * 41) - 20 });
 });
-wall.addEventListener('pointermove', (event) => {
-  if (!stroke || !event.isPrimary) return;
-  for (const part of event.getCoalescedEvents ? event.getCoalescedEvents() : [event]) {
-    const [x, y] = pointOf(part), p = stroke.points;
-    if (Math.hypot(x - p[p.length - 2], y - p[p.length - 1]) >= 4) p.push(x, y);
-  }
-  renderNow();
-  if (Date.now() - stroke.sentAt > 200) sendProgress();
-});
-wall.addEventListener('pointerup', (event) => { if (event.isPrimary) finish(); });
-wall.addEventListener('pointercancel', (event) => { if (event.isPrimary) finish(); });
 
-function fit() {
-  const space = find('space');
-  const scale = Math.min(space.clientWidth / WIDTH, space.clientHeight / HEIGHT);
-  wall.style.width = `${WIDTH * scale}px`;
-  wall.style.height = `${HEIGHT * scale}px`;
-  for (const context of [done, now]) {
-    const pixels = scale * Math.min(3, devicePixelRatio);
-    context.canvas.width = WIDTH * pixels;
-    context.canvas.height = HEIGHT * pixels;
-    context.setTransform(pixels, 0, 0, pixels, 0, 0);
-  }
-  renderWall();
-  renderNow();
-}
-
-let isReady = false;
+// Someone else's line while it grows.
+function drop(id) { const o = others.get(id); if (!o) return; others.delete(id); clearTimeout(o.timer); o.path.remove(); o.tag.remove(); }
 bitchat.on('live', ({ from, data }) => {
-  if (!data || !isIndex(data.c, COLORS) || !isIndex(data.w, WIDTHS) || !isPoints(data.p)) return;
-  const shown = live.get(from);
-  const isSame = shown && shown.id === data.i;
-  const p = isSame ? shown.data.p.concat(data.p).slice(-4000) : data.p;
-  live.set(from, { id: data.i, at: Date.now(), data: { t: 'stroke', c: data.c, w: data.w, p } });
-  renderNow();
+  if (!data || !isInt(data.n, 0, 1e6) || !isLine(data, HIGH) || from === bitchat.me) return;
+  let o = others.get(from);
+  if (o && o.n !== data.n) { drop(from); o = null; }
+  if (!o) {
+    o = { n: data.n, l: { c: data.c, w: data.w, p: [] }, path: el('path'), tag: el('div.tag', { style: { '--of': colorOf(from) } }, nameOf(from)) };
+    others.set(from, o); pad.paper.append(o.tag);
+  }
+  if (o.l.p.length < 1500) o.l.p.push(...data.p);
+  const path = lineNode(o.l), [x, y] = data.p.slice(-2);
+  o.path.replaceWith(path); if (!path.isConnected) beside.append(path);
+  o.path = path; o.tag.style.left = `${x / 10}%`; o.tag.style.top = `${y / HIGH * 100}%`;
+  empty.hidden = true;
+  clearTimeout(o.timer); o.timer = setTimeout(() => drop(from), 6000);
 });
-bitchat.on('message', ({ from }) => {
-  if (!isReady) return;
-  live.delete(from);
-  renderWall();
-  renderNow();
-});
-bitchat.on('players', () => { if (isReady) renderWall(); });
-// Someone who went out of reach in the middle of a stroke.
-setInterval(() => {
-  let isChanged = false;
-  for (const [from, { at }] of live) if (Date.now() - at > 5000) { live.delete(from); isChanged = true; }
-  if (isChanged) renderNow();
-}, 1000);
 
-bitchat.start().then(() => {
-  applyLanguage();
-  isReady = true;
-  renderTools();
-  fit();
-  new ResizeObserver(fit).observe(find('space'));
-});
+/** Paints the whole wall again from the first line on. */
+function watch() {
+  const list = shared.state.items, each = clamp(9000 / list.length, 40, 700), run = ++film;
+  only = null; render(shared.state);
+  [...done.children].forEach((node) => { node.style.visibility = 'hidden'; });
+  let i = 0;
+  (function next() {
+    if (film !== run) return;
+    const node = done.children[i++];
+    if (!node) { film = 0; render(shared.state); return; }
+    node.style.visibility = '';
+    const path = node.firstChild;
+    if (path.tagName === 'path' && !isCalm) { path.setAttribute('pathLength', 1); path.style.strokeDasharray = '1 2'; path.animate([{ strokeDashoffset: 1 }, { strokeDashoffset: 0 }], { duration: each * 1.2, easing: 'ease-out' }); } else path.classList.add('bump');
+    if (i % 2) tone(300 + (i * 97) % 500, { long: 0.08, kind: 'triangle', loud: 0.05 });
+    setTimeout(next, each);
+  })();
+}
+
+let shownItems = [];
+function render(s, isNew) {
+  const by = new Map();
+  for (const { from } of s.items) by.set(from, (by.get(from) || 0) + 1);
+  if (only && !by.has(only)) only = null;
+  if (film && isNew) film = 0;
+  // Only what is new is added, so a full wall stays quick.
+  const same = s.items.findIndex((x, i) => x !== shownItems[i]), from = same < 0 ? s.items.length : same;
+  while (done.children.length > from) done.lastChild.remove();
+  s.items.slice(from).forEach((x) => { const node = nodeOf(x); if (isNew && x.d.s !== undefined) node.classList.add('bump'); done.append(el('g', {}, node)); });
+  shownItems = s.items.slice();
+  [...done.children].forEach((g, i) => { g.classList.toggle('off', !!only && s.items[i].from !== only); if (!film) { g.style.visibility = ''; } });
+  if (isNew || !s.items.length) pad.show([]);
+  empty.hidden = s.items.length > 0 || others.size > 0;
+  if (!empty.firstChild) empty.append(el('svg', { viewBox: '0 0 120 70' }, el('path', { d: 'M8 50C20 10 34 10 38 34S58 62 66 32 88 12 90 34s14 18 22-2', fill: 'none', stroke: INKS.clay, 'stroke-width': 7, 'stroke-linecap': 'round' })), el('div', {}, t('Draw something. Everyone here sees it as you draw.')));
+  const people = bitchat.players.filter((p) => p.here || by.has(p.id)).map((p) => p.id);
+  for (const id of by.keys()) if (!people.includes(id)) people.push(id);
+  $('#people').replaceChildren(...people.map((id) => el('button.chip' + (only === id ? '.on' : ''), { 'aria-pressed': String(only === id), onclick: () => { if (!by.has(id)) return; only = only === id ? null : id; play('tap'); render(shared.state); } }, face(id), shownName(id), by.has(id) && el('b', {}, number(by.get(id))))));
+  tools();
+  $('#actions').replaceChildren(...(film ? [el('button.pill.soft', { onclick: () => { film = 0; render(shared.state); } }, t('Stop'))] : s.items.length > 2 ? [el('button.pill.soft', { onclick: watch }, t('Watch it grow')), ...(bitchat.host === bitchat.me ? [sureButton(t('New wall'), t('Tap again to confirm'), () => sendSoon({ fresh: 1 }))] : [])] : []));
+}
+const tools = () => $('#stamps').replaceChildren(...STAMPS.map((e, i) => el('button' + (i === stamp ? '.on' : ''), { 'aria-label': `${t('Stamp')} ${e}`, 'aria-pressed': String(i === stamp), onclick: () => { stamp = stamp === i ? -1 : i; play('tap'); tools(); } }, e)));
+$('#wall').addEventListener('click', (e) => { if (e.target.closest('.pots, .width') && stamp >= 0) { stamp = -1; tools(); } });
 </script>
-</body>
-</html>

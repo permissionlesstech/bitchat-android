@@ -12,17 +12,23 @@ import java.io.File
 
 class MiniAppLibraryTest {
     private val files = MemoryFiles()
+    private val opened = MemoryFiles()
     private val assets = listOf(File("src/main/assets/mini_apps"), File("app/src/main/assets/mini_apps")).first(File::isDirectory)
-    private fun library() = MiniAppLibrary({ File(assets, it).readBytes() }, files).also { it.load() }
+    private fun shipped(file: String) = File(assets, file).takeIf(File::exists)?.readBytes()
+    private fun library(shipped: (String) -> ByteArray? = ::shipped) = MiniAppLibrary(shipped, files, opened).also { it.load() }
     private val note = requireNotNull(MiniAppPackage.ofHtml("<!doctype html><title>Notes</title>".toByteArray()))
+
+    /** Text by text, with the languages in the first row. */
+    private val table = File(assets, "texts.tsv").readLines().map { it.split('\t') }
 
     @Test
     fun `every app that comes with BitChat can be shared`() {
-        val apps = library().apps.value
-        assertEquals(listOf("Chess", "Four in a row", "Sea battle", "Doodle wall"), apps.map { it.manifest.name })
-        assertEquals(listOf(2, 2, 2, 0), apps.map { it.manifest.maxPlayers })
+        val library = library()
+        val apps = library.apps.value
+        assertEquals(MiniAppShelf.entries.sumOf { it.files.size }, apps.size)
+        assertEquals(apps.size, apps.map { it.manifest.name }.toSet().size)
         apps.forEach { app ->
-            val content = requireNotNull(library().content(app.hashHex))
+            val content = requireNotNull(library.content(app.hashHex))
             assertTrue(app.manifest.icon.isNotEmpty() && app.manifest.description.isNotEmpty())
             val invite = requireNotNull(MiniAppPackage.ofHtml(content)).invite(ByteArray(16))
             assertEquals(invite, MiniAppInvite.parse(invite.encode()))
@@ -30,10 +36,30 @@ class MiniAppLibraryTest {
     }
 
     @Test
+    fun `every app file stands on one shelf`() {
+        val shelved = MiniAppShelf.entries.flatMap { it.files }
+        val shipped = assets.list().orEmpty().filter { it.endsWith(".html") }.map { it.removeSuffix(".html") }
+        assertEquals(shipped.sorted(), shelved.sorted())
+    }
+
+    @Test
+    fun `a shelf holds what its name says`() {
+        val apps = library().apps.value
+        apps.filter { it.shelf == MiniAppShelf.FOR_TWO }.forEach { assertEquals(it.manifest.name, 2, it.manifest.minPlayers) }
+        apps.filter { it.shelf == MiniAppShelf.ALONE }.forEach { assertEquals(it.manifest.name, 1, it.manifest.minPlayers) }
+        assertEquals(
+            listOf("Odd one out"),
+            apps.filter { it.manifest.minPlayers > 2 }.map { it.manifest.name }
+        )
+    }
+
+    @Test
     fun `the apps that come with BitChat load nothing from elsewhere`() {
-        library().apps.value.forEach { app ->
-            val html = requireNotNull(library().content(app.hashHex)).decodeToString()
-            assertFalse(app.manifest.name, Regex("https?://|\\bsrc=|@import|url\\(").containsMatchIn(html))
+        val library = library()
+        library.apps.value.forEach { app ->
+            val html = requireNotNull(library.content(app.hashHex)).decodeToString()
+            assertFalse(app.manifest.name, Regex("https?://|\\bsrc=|@import|url\\((?!#)").containsMatchIn(html))
+            assertFalse(app.manifest.name, "<!--kit-->" in html || "/*texts*/" in html)
         }
     }
 
@@ -42,22 +68,50 @@ class MiniAppLibraryTest {
         val res = listOf(File("src/main/res"), File("app/src/main/res")).first(File::isDirectory)
         val languages = res.list().orEmpty().filter { it.startsWith("values-") && it != "values-night" }
             .map { it.removePrefix("values-").replace("-r", "-") }.toSet() - "zh-CN" + "en"
-        library().apps.value.forEach { app ->
-            val html = requireNotNull(library().content(app.hashHex)).decodeToString()
-            val texts = Regex("^  '?([a-zA-Z-]+)'?: \"(.*)\",?$", RegexOption.MULTILINE)
-                .findAll(html.substringAfter("const TEXTS = {").substringBefore("\n};"))
-                .associate { it.groupValues[1] to it.groupValues[2].split('|') }
-            assertEquals(app.manifest.name, languages, texts.keys)
-            val english = texts.getValue("en")
-            texts.forEach { (language, own) ->
-                assertEquals("${app.manifest.name} $language", english.map { "{0}" in it }, own.map { "{0}" in it })
-                assertTrue("${app.manifest.name} $language", own.none(String::isBlank))
-            }
-            Regex("""\bt\((?:'([^']+)'|"([^"]+)")""").findAll(html).forEach {
-                val text = it.groupValues[1] + it.groupValues[2]
-                assertTrue("${app.manifest.name}: $text", text in english)
-            }
+        assertEquals("en", table.first().first())
+        assertEquals(languages, table.first().toSet())
+        table.drop(1).forEach { row ->
+            assertEquals(row.first(), table.first().size, row.size)
+            assertTrue(row.first(), row.none { it.isBlank() || '|' in it })
+            assertEquals(row.first(), setOf("{0}" in row.first()), row.map { "{0}" in it }.toSet())
         }
+        val translated = table.drop(1).map { it.first() }.toSet()
+        val used = assets.listFiles().orEmpty().filter { it.name.endsWith(".html") || it.name == "kit.js" }
+            .flatMap { MiniAppKit.textsIn(it.readText()) } +
+            library().apps.value.flatMap { listOf(it.manifest.name, it.manifest.description) }
+        assertEquals(emptySet<String>(), used.toSet() - translated)
+        assertEquals("not used any more", emptySet<String>(), translated - used.toSet())
+    }
+
+    @Test
+    fun `an app that comes with BitChat is listed in the language of its reader`() {
+        val chess = library().apps.value.first()
+        assertEquals(listOf("Chess", "Schach", "Шахматы"), listOf("en-US", "de", "ru-RU").map(chess::name))
+        assertEquals("Chess", chess.name("cy"))
+        val languages = table.first().toSet()
+        val read = mapOf("pt-BR" to "pt-BR", "pt-PT" to "pt", "pa-Arab-PK" to "pa-PK", "zh-Hant-HK" to "zh-TW", "zh-Hans-CN" to "zh")
+        read.forEach { (tag, language) -> assertEquals(tag, language, MiniAppKit.languageFor(tag, languages)) }
+    }
+
+    @Test
+    fun `an app opened before an update of BitChat can still be opened after it`() {
+        val before = library()
+        val chess = before.apps.value.first()
+        val content = requireNotNull(before.content(chess.hashHex))
+        before.keepOpened(chess.hashHex, content)
+        val after = library { file -> shipped(file)?.let { if (file == "kit.css") it + "/**/".toByteArray() else it } }
+        assertNull(after.find(chess.hashHex))
+        assertArrayEquals(content, after.content(chess.hashHex))
+    }
+
+    @Test
+    fun `only the last opened apps are kept`() {
+        val library = library()
+        library.apps.value.forEach { library.keepOpened(it.hashHex, requireNotNull(library.content(it.hashHex))) }
+        assertEquals(16, opened.names().size)
+        assertTrue(library.apps.value.last().hashHex in opened.names())
+        library.keepOpened(note.hashHex, note.content)
+        assertFalse(note.hashHex in opened.names())
     }
 
     @Test
@@ -73,7 +127,7 @@ class MiniAppLibraryTest {
     fun `an added app that cannot be read at first is there later`() {
         library().add(note)
         files.isLocked = true
-        val library = MiniAppLibrary({ File(assets, it).readBytes() }, files)
+        val library = MiniAppLibrary(::shipped, files, opened)
         assertFalse(library.load())
         assertNull(library.find(note.hashHex))
         files.isLocked = false
@@ -104,9 +158,11 @@ class MiniAppLibraryTest {
     fun `a wipe leaves only what comes with BitChat`() {
         val library = library()
         library.add(note)
+        val chess = library.apps.value.first()
+        library.keepOpened(chess.hashHex, requireNotNull(library.content(chess.hashHex)))
         library.wipe()
         assertTrue(library.apps.value.all { it.isBuiltIn })
-        assertTrue(files.names().isEmpty())
+        assertTrue(files.names().isEmpty() && opened.names().isEmpty())
     }
 }
 

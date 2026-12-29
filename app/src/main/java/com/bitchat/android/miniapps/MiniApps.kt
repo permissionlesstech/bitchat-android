@@ -41,7 +41,8 @@ class MiniApps internal constructor(
         shipped = { name ->
             runCatching { context.assets.open("${MiniAppLibrary.ASSETS}/$name").use { it.readBytes() } }.getOrNull()
         },
-        files = SealedMiniAppFiles.open(context, "library")
+        files = SealedMiniAppFiles.open(context, "library"),
+        opened = SealedMiniAppFiles.open(context, "opened")
     )
     private val _sessions = MutableStateFlow<Map<String, MiniAppSessionState>>(emptyMap())
     private var bridge: MiniAppBridge? = null
@@ -119,7 +120,7 @@ class MiniApps internal constructor(
         fetching = scope.launch {
             withContext(Dispatchers.IO) {
                 library.load()
-                library.content(invite.appHex)
+                library.content(invite.appHex)?.also { library.keepOpened(invite.appHex, it) }
             }?.let { content ->
                 main.post { onResult(content) }
                 return@launch

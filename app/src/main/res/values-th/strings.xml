@@ -1180,6 +1180,10 @@
     <string name="mini_app">มินิแอป</string>
     <string name="mini_apps_title">แอป</string>
     <string name="mini_apps_explanation">เลือกแอปเพื่อเปิดด้วยกัน สิ่งที่แอปส่งจะอยู่ในแชทนี้เท่านั้น</string>
+    <string name="mini_apps_for_two">สำหรับสองคน</string>
+    <string name="mini_apps_for_groups">เกมปาร์ตี้</string>
+    <string name="mini_apps_together">ด้วยกัน</string>
+    <string name="mini_apps_alone">เล่นคนเดียว</string>
     <string name="mini_apps_added">ที่เพิ่มไว้</string>
     <string name="mini_app_add">เพิ่มแอป</string>
     <string name="mini_app_add_hint">ไฟล์ HTML ที่มีทุกอย่างครบในตัว ไม่เกิน 512 KB</string>
@@ -1211,12 +1215,4 @@
     <plurals name="mini_app_here">
         <item quantity="other">อยู่ที่นี่ %d คน</item>
     </plurals>
-    <string name="mini_app_chess">หมากรุกสากล</string>
-    <string name="mini_app_chess_about">สำหรับสองคน คนอื่นในกลุ่มดูได้</string>
-    <string name="mini_app_four_in_a_row">เรียงสี่</string>
-    <string name="mini_app_four_in_a_row_about">สำหรับสองคน เรียงสี่ตัวให้ได้ก่อน</string>
-    <string name="mini_app_sea_battle">ยุทธนาวี</string>
-    <string name="mini_app_sea_battle_about">สำหรับสองคน หาเรือของอีกฝ่ายให้ครบ</string>
-    <string name="mini_app_doodle_wall">กำแพงวาดเล่น</string>
-    <string name="mini_app_doodle_wall_about">สำหรับทุกคน วาดด้วยกันพร้อมกัน</string>
 </resources>

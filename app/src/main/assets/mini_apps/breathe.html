@@ -1,0 +1,29 @@
+<!doctype html>
+<title>Breathe together</title>
+<meta name="description" content="One calm breath at a time, at the same moment on every phone">
+<meta name="bitchat-icon" content="🍃">
+<meta name="bitchat-players" content="1-64">
+<!--kit-->
+<style>body { background: #22394a; color: #eef3ee; } main { max-width: none; padding: 0; height: 100%; } #air { position: absolute; inset: 0; touch-action: none; } #say { position: absolute; left: 0; right: 0; top: 74%; line-height: 1.2; text-align: center; font-size: 25px; font-weight: 600; pointer-events: none; transition: opacity .6s; } #low { position: absolute; bottom: 0; left: 0; right: 0; padding: 0 16px 16px; text-align: center; pointer-events: none; } #low * { pointer-events: auto; } #hint { color: #c4d3d3; } .icon { color: #c4d3d3; }</style>
+<main><div id="air"><canvas></canvas></div><div id="say" role="status"></div><div id="low"><div id="hint"></div><div id="actions"></div></div></main>
+<script>
+// Everyone counts from the same clock, so nothing has to be sent to breathe at the same time.
+const STEPS = [['Breathe in', 4000], ['Hold', 2000], ['Breathe out', 6000]], WHOLE = 12000, here = {}; let isHeld = false, said = '', depth = 0, petals = [];
+// texts: Breathe in | Hold | Breathe out
+const ease = (x) => 0.5 - Math.cos(Math.PI * x) / 2;
+const stage = Stage($('#air canvas'), { aspect: 0, isLive: true, draw(c, w, h, ms) {
+  let t = Date.now() % WHOLE, k = 0; while (t > STEPS[k][1]) { t -= STEPS[k][1]; k++; } const x = t / STEPS[k][1], size = k === 0 ? ease(x) : k === 1 ? 1 : 1 - ease(x), now = performance.now();
+  if (said !== k) { said = k; $('#say').textContent = t1(STEPS[k][0]); if (isHeld) { buzz('tap'); if (k !== 1) tone(k ? 196 : 262, { long: STEPS[k][1] / 1000 * 0.8, loud: 0.05, to: k ? 131 : 392 }); } }
+  depth += ((isHeld ? 1 : 0) - depth) * ms / 900; const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#1d3142'); g.addColorStop(1, '#456b6b'); c.fillStyle = g; c.fillRect(0, 0, w, h);
+  const cx = w / 2, cy = h * 0.46, r = Math.min(w, h) * (0.17 + 0.2 * size), people = Object.entries(here).filter(([, at]) => Date.now() - at < 5000);
+  if (Math.random() < 0.05) petals.push({ x: Math.random() * w, y: h + 10, s: 2 + Math.random() * 4, d: Math.random() * 6 }); petals = petals.filter((p) => p.y > -20).slice(-40); for (const p of petals) { p.y -= ms * 0.018; c.fillStyle = 'rgba(255,255,255,.16)'; c.beginPath(); c.arc(p.x + Math.sin(now / 1700 + p.d) * 16, p.y, p.s, 0, 7); c.fill(); }
+  for (let layer = 3; layer >= 0; layer--) { c.save(); c.translate(cx, cy); c.rotate(now / 21000 * (layer % 2 ? 1 : -1) + layer * 0.2); for (let i = 0; i < 9; i++) { c.rotate(Math.PI * 2 / 9); c.fillStyle = ['rgba(246,226,190,.5)', 'rgba(224,178,146,.34)', 'rgba(143,185,172,.3)', 'rgba(143,185,172,.17)'][layer]; const l = r * (0.62 + layer * 0.27 * (0.55 + size * 0.45)); c.beginPath(); c.ellipse(0, -l * 0.62, l * 0.36, l * 0.62, 0, 0, 7); c.fill(); } c.restore(); }
+  c.fillStyle = '#fbf3df'; c.beginPath(); c.arc(cx, cy, r * 0.62, 0, 7); c.fill(); if (depth > 0.02) { c.strokeStyle = `rgba(251,243,223,${0.5 * depth})`; c.lineWidth = 2; c.beginPath(); c.arc(cx, cy, r * 1.75, 0, 7); c.stroke(); }
+  people.forEach(([id], i) => { const a = now / 9000 + i * Math.PI * 2 / people.length, px = cx + Math.cos(a) * r * 1.75, py = cy + Math.sin(a) * r * 1.75; c.fillStyle = colorOf(id); c.beginPath(); c.arc(px, py, 14, 0, 7); c.fill(); c.strokeStyle = '#fbf3df'; c.lineWidth = 2.5; c.stroke(); c.fillStyle = '#fff'; c.font = '700 13px system-ui, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText([...nameOf(id).replace(/^@/, '')][0].toUpperCase(), px, py + 1); });
+} });
+const t1 = (x) => t(x);
+const beat = () => { if (!isHeld) return; here[bitchat.me] = Date.now(); bitchat.sendLive({ here: 1 }); }; setInterval(beat, 2000);
+onDrag($('#air'), { down() { isHeld = true; buzz('tap'); beat(); $('#hint').style.opacity = 0; }, up() { isHeld = false; delete here[bitchat.me]; bitchat.sendLive({ here: 0 }); $('#hint').style.opacity = 1; } });
+bitchat.on('live', ({ from, data }) => { if (!data) return; if (data.here) here[from] = Date.now(); else delete here[from]; });
+const shared = Shared({ init: () => ({}), apply() {}, render() { $('#hint').textContent = t('Hold a finger on the screen to join in'); said = ''; } });
+</script>

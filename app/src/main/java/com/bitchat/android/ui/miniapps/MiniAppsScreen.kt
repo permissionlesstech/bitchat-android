@@ -5,18 +5,29 @@ import android.net.Uri
 import android.provider.OpenableColumns
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.StringRes
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -24,15 +35,21 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.bitchat.android.R
 import com.bitchat.android.core.ui.component.paper.PaperAlertDialog
 import com.bitchat.android.core.ui.component.paper.PaperButtonStyle
+import com.bitchat.android.core.ui.component.paper.PaperCard
+import com.bitchat.android.core.ui.component.paper.PaperChip
 import com.bitchat.android.core.ui.component.paper.PaperDialogAction
 import com.bitchat.android.core.ui.component.paper.PaperDivider
 import com.bitchat.android.core.ui.component.paper.PaperDropdownMenu
@@ -46,7 +63,9 @@ import com.bitchat.android.core.ui.component.paper.PaperRow
 import com.bitchat.android.core.ui.component.paper.PaperRowIcon
 import com.bitchat.android.core.ui.component.paper.PaperSectionHeader
 import com.bitchat.android.core.ui.component.paper.PaperSpacing
+import com.bitchat.android.groups.GroupIds
 import com.bitchat.android.miniapps.LibraryApp
+import com.bitchat.android.miniapps.MiniAppShelf
 import com.bitchat.android.miniapps.MiniApps
 import com.bitchat.android.model.MiniAppInvite
 import com.bitchat.android.ui.BitchatScreenContainer
@@ -80,6 +99,9 @@ internal fun MiniAppsScreen(
     var isSharing by remember { mutableStateOf(false) }
     var removing by remember { mutableStateOf<LibraryApp?>(null) }
     var problem by remember { mutableStateOf<MiniApps.AddResult?>(null) }
+    var chosenShelf by rememberSaveable { mutableStateOf<MiniAppShelf?>(null) }
+    val shelves = remember(apps, conversationID) { shelvesFor(apps, isGroup = GroupIds.isGroup(conversationID)) }
+    val columns = if (LocalDensity.current.fontScale > 1.3f) 1 else 2
 
     fun share(app: LibraryApp) {
         if (isSharing || appConversation == null) return
@@ -128,8 +150,19 @@ internal fun MiniAppsScreen(
                         modifier = Modifier.padding(horizontal = PaperSpacing.Screen).padding(bottom = 14.dp)
                     )
                 }
-                item(key = "shipped") {
-                    AppGroup(apps.filter { it.isBuiltIn }, onOpen = ::share, onRemove = null)
+                item(key = "shelves") {
+                    ShelfChips(shelves.map { it.first }, chosenShelf, onChoose = { chosenShelf = it })
+                }
+                shelves.filter { (shelf, _) -> chosenShelf == null || chosenShelf == shelf }.forEach { (shelf, shown) ->
+                    if (chosenShelf == null) item(key = shelf.name) {
+                        PaperSectionHeader(
+                            text = stringResource(shelf.title),
+                            modifier = Modifier.animateItem().padding(horizontal = PaperSpacing.Screen).padding(top = 10.dp)
+                        )
+                    }
+                    items(shown.chunked(columns), key = { it.first().hashHex }) { row ->
+                        AppCards(row, columns, onOpen = ::share, modifier = Modifier.animateItem())
+                    }
                 }
                 item(key = "added") {
                     PaperReveal(visible = apps.any { !it.isBuiltIn }) {
@@ -203,24 +236,88 @@ private fun AppGroup(apps: List<LibraryApp>, onOpen: (LibraryApp) -> Unit, onRem
     }
 }
 
-/** The apps that come with BitChat have their names and descriptions in every language. */
-@Composable
-internal fun LibraryApp.shownName(): String = when (shippedAs) {
-    "chess.html" -> stringResource(R.string.mini_app_chess)
-    "four-in-a-row.html" -> stringResource(R.string.mini_app_four_in_a_row)
-    "sea-battle.html" -> stringResource(R.string.mini_app_sea_battle)
-    "doodle-wall.html" -> stringResource(R.string.mini_app_doodle_wall)
-    else -> manifest.name
+/** What there is to play or do here, with what fits this chat best first. */
+internal fun shelvesFor(apps: List<LibraryApp>, isGroup: Boolean): List<Pair<MiniAppShelf, List<LibraryApp>>> {
+    val order = if (isGroup) {
+        listOf(MiniAppShelf.FOR_GROUPS, MiniAppShelf.TOGETHER, MiniAppShelf.FOR_TWO, MiniAppShelf.ALONE)
+    } else {
+        listOf(MiniAppShelf.FOR_TWO, MiniAppShelf.TOGETHER, MiniAppShelf.ALONE, MiniAppShelf.FOR_GROUPS)
+    }
+    return order.map { shelf -> shelf to apps.filter { it.shelf == shelf && (isGroup || it.manifest.minPlayers <= 2) } }
+        .filter { it.second.isNotEmpty() }
 }
 
+private val MiniAppShelf.title: Int
+    @StringRes get() = when (this) {
+        MiniAppShelf.FOR_TWO -> R.string.mini_apps_for_two
+        MiniAppShelf.FOR_GROUPS -> R.string.mini_apps_for_groups
+        MiniAppShelf.TOGETHER -> R.string.mini_apps_together
+        MiniAppShelf.ALONE -> R.string.mini_apps_alone
+    }
+
 @Composable
-private fun LibraryApp.shownDescription(): String = when (shippedAs) {
-    "chess.html" -> stringResource(R.string.mini_app_chess_about)
-    "four-in-a-row.html" -> stringResource(R.string.mini_app_four_in_a_row_about)
-    "sea-battle.html" -> stringResource(R.string.mini_app_sea_battle_about)
-    "doodle-wall.html" -> stringResource(R.string.mini_app_doodle_wall_about)
-    else -> manifest.description
+private fun ShelfChips(shelves: List<MiniAppShelf>, chosen: MiniAppShelf?, onChoose: (MiniAppShelf?) -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState())
+            .selectableGroup()
+            // Room for the shadow of the chips.
+            .padding(horizontal = PaperSpacing.Screen, vertical = 6.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        PaperChip(stringResource(R.string.place_feed_filter_all), chosen == null, onClick = { onChoose(null) })
+        shelves.forEach { shelf ->
+            PaperChip(stringResource(shelf.title), chosen == shelf, onClick = { onChoose(shelf) })
+        }
+    }
 }
+
+/** Cards side by side, all as high as the highest. */
+@Composable
+private fun AppCards(apps: List<LibraryApp>, columns: Int, onOpen: (LibraryApp) -> Unit, modifier: Modifier = Modifier) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = PaperSpacing.Screen, vertical = 5.dp)
+            .height(IntrinsicSize.Max),
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        apps.forEach { app ->
+            PaperCard(
+                modifier = Modifier.weight(1f).fillMaxHeight(),
+                onClick = { onOpen(app) },
+                contentPadding = PaddingValues(14.dp)
+            ) {
+                MiniAppIcon(app.manifest.icon, size = AppCardIcon)
+                Text(
+                    text = app.shownName(),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = LocalPaperPalette.current.ink,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(top = 10.dp)
+                )
+                Text(
+                    text = app.shownDescription(),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = LocalPaperPalette.current.inkMuted,
+                    maxLines = 5,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(top = 2.dp)
+                )
+            }
+        }
+        repeat(columns - apps.size) { Spacer(Modifier.weight(1f)) }
+    }
+}
+
+/** The apps that come with BitChat have their names and descriptions in every language. */
+@Composable
+internal fun LibraryApp.shownName(): String = name(LocalConfiguration.current.locales[0].toLanguageTag())
+
+@Composable
+private fun LibraryApp.shownDescription(): String = description(LocalConfiguration.current.locales[0].toLanguageTag())
 
 @Composable
 private fun AppRow(app: LibraryApp, onOpen: () -> Unit, onRemove: (() -> Unit)?) {
@@ -256,6 +353,7 @@ private fun AppRow(app: LibraryApp, onOpen: () -> Unit, onRemove: (() -> Unit)?)
     )
 }
 
+private val AppCardIcon = 48.dp
 private val AppRowIcon = 40.dp
 private val AppRowInset = PaperSpacing.Card + AppRowIcon + 14.dp
 

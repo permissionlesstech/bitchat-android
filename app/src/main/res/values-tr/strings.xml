@@ -1192,6 +1192,10 @@
     <string name="mini_app">Mini uygulama</string>
     <string name="mini_apps_title">Uygulamalar</string>
     <string name="mini_apps_explanation">Birlikte açmak için bir uygulama seç. Gönderdikleri bu sohbette kalır.</string>
+    <string name="mini_apps_for_two">İki kişilik</string>
+    <string name="mini_apps_for_groups">Parti oyunları</string>
+    <string name="mini_apps_together">Birlikte</string>
+    <string name="mini_apps_alone">Tek başına</string>
     <string name="mini_apps_added">Eklenenler</string>
     <string name="mini_app_add">Uygulama ekle</string>
     <string name="mini_app_add_hint">Her şeyi içinde olan, en fazla 512 KB\'lık bir HTML dosyası</string>
@@ -1225,12 +1229,4 @@
         <item quantity="one">%d kişi burada</item>
         <item quantity="other">%d kişi burada</item>
     </plurals>
-    <string name="mini_app_chess">Satranç</string>
-    <string name="mini_app_chess_about">İki kişilik. Gruptaki diğerleri izleyebilir.</string>
-    <string name="mini_app_four_in_a_row">Dörtlü sıra</string>
-    <string name="mini_app_four_in_a_row_about">İki kişilik. Dördü ilk sen sırala.</string>
-    <string name="mini_app_sea_battle">Amiral battı</string>
-    <string name="mini_app_sea_battle_about">İki kişilik. Diğerinin tüm gemilerini bul.</string>
-    <string name="mini_app_doodle_wall">Karalama duvarı</string>
-    <string name="mini_app_doodle_wall_about">Herkes için. Aynı anda birlikte çizin.</string>
 </resources>

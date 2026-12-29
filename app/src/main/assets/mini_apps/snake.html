@@ -1,0 +1,35 @@
+<!doctype html>
+<title>Snake</title>
+<meta name="description" content="Swipe to steer. Eat, grow and do not bite yourself.">
+<meta name="bitchat-icon" content="🐍">
+<meta name="bitchat-players" content="1-64">
+<!--kit-->
+<style>#meadow { border-radius: 24px; overflow: hidden; box-shadow: var(--shadow); touch-action: none; width: min(100%, 58vh); margin: 0 auto; }</style>
+<main><div id="stats"></div><div id="meadow"><div><canvas></canvas></div></div><div id="status" role="status"></div><div id="hint"></div><div id="actions"></div><div id="scores"></div></main>
+<script>
+const N = 15, WAYS = { left: [-1, 0], right: [1, 0], up: [0, -1], down: [0, 1] }, FOOD = ['🍎', '🍓', '🍒', '🍑', '🫐'], scores = Scores($('#scores')); let game = null, bits = [];
+const begin = () => { game = { body: [[7, 8], [6, 8], [5, 8], [4, 8]], way: 'right', next: [], score: 0, isOn: false, isOver: false, part: 0, food: null, gulps: [] }; put(); show(); stage.isLive = true; stage.redraw(); };
+const put = () => { const spots = range(N * N, (i) => [i % N, Math.floor(i / N)]).filter(([x, y]) => !game.body.some((b) => b[0] === x && b[1] === y)); game.food = [...spots[Math.floor(Math.random() * spots.length)], FOOD[Math.floor(Math.random() * FOOD.length)]]; };
+function step() {
+  const way = game.next.shift(); if (way) game.way = way; const [dx, dy] = WAYS[game.way], head = [game.body[0][0] + dx, game.body[0][1] + dy], isFood = head[0] === game.food[0] && head[1] === game.food[1], tail = isFood ? game.body : game.body.slice(0, -1);
+  if (head[0] < 0 || head[1] < 0 || head[0] >= N || head[1] >= N || tail.some((b) => b[0] === head[0] && b[1] === head[1])) { game.isOver = true; game.isOn = false; play('boom'); buzz('error'); scores.post(game.score); show(); return; }
+  game.last = game.body[game.body.length - 1]; game.body = [head, ...tail]; if (isFood) { game.score++; bits.push(...range(9, () => ({ x: head[0] + 0.5, y: head[1] + 0.5, dx: (Math.random() - 0.5) * 0.17, dy: (Math.random() - 0.5) * 0.17, l: 1 }))); play('pop'); buzz('tap'); game.gulps.push(0); put(); show(); } game.gulps = game.gulps.map((g) => g + 1).filter((g) => g < game.body.length);
+}
+const stage = Stage($('#meadow canvas'), { draw(c, w, h, ms) {
+  if (!game) return; const k = w / N; if (game.isOn) { game.part += ms / Math.max(82, 178 - game.score * 2.4); while (game.part >= 1 && game.isOn) { game.part -= 1; step(); } }
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { c.fillStyle = (x + y) % 2 ? '#a9c77e' : '#b2cf87'; c.fillRect(x * k, y * k, k + 1, k + 1); } const now = performance.now();
+  c.fillStyle = 'rgba(70,100,40,.18)'; c.beginPath(); c.ellipse((game.food[0] + 0.5) * k, (game.food[1] + 0.88) * k, k * 0.32, k * 0.13, 0, 0, 7); c.fill(); c.font = `${k * 0.86}px sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(game.food[2], (game.food[0] + 0.5) * k, (game.food[1] + 0.5 + Math.sin(now / 260) * 0.05) * k);
+  const p = game.isOver ? 0 : game.part, next = WAYS[game.way], pts = game.body.map(([x, y], i) => { const to = i ? game.body[i - 1] : [x + (game.isOver ? 0 : next[0]), y + (game.isOver ? 0 : next[1])]; return [(x + (to[0] - x) * p + 0.5) * k, (y + (to[1] - y) * p + 0.5) * k]; });
+  const cut = game.body.length > 1; c.lineCap = c.lineJoin = 'round';
+  const trimmed = (off) => { c.beginPath(); c.moveTo(pts[0][0] + off, pts[0][1] + off); for (let i = 0; i < game.body.length - (cut ? 1 : 0); i++) c.lineTo((game.body[i][0] + 0.5) * k + off, (game.body[i][1] + 0.5) * k + off); const e = pts[pts.length - 1]; c.lineTo(e[0] + off, e[1] + off); };
+  c.strokeStyle = 'rgba(60,90,30,.22)'; c.lineWidth = k * 0.72; trimmed(k * 0.09); c.stroke(); c.strokeStyle = game.isOver ? '#8d8f86' : '#4f7f8f'; c.lineWidth = k * 0.74; trimmed(0); c.stroke(); c.strokeStyle = game.isOver ? '#a5a79e' : '#6b9dab'; c.lineWidth = k * 0.3; c.setLineDash([k * 0.02, k * 0.55]); trimmed(0); c.stroke(); c.setLineDash([]);
+  game.gulps.forEach((g) => { const q = pts[Math.min(g, pts.length - 1)]; c.fillStyle = '#4f7f8f'; c.beginPath(); c.arc(q[0], q[1], k * 0.48, 0, 7); c.fill(); });
+  const [hx, hy] = pts[0], a = Math.atan2(next[1], next[0]); c.save(); c.translate(hx, hy); c.rotate(a); const near = Math.hypot(game.food[0] - game.body[0][0], game.food[1] - game.body[0][1]) < 2.6 && game.isOn; c.fillStyle = game.isOver ? '#8d8f86' : '#4f7f8f'; c.beginPath(); c.ellipse(k * 0.08, 0, k * 0.5, k * 0.44, 0, 0, 7); c.fill(); if (near) { c.fillStyle = '#b3423a'; c.beginPath(); c.moveTo(k * 0.1, 0); c.arc(k * 0.1, 0, k * 0.5, -0.5, 0.5); c.fill(); } else if (Math.sin(now / 330) > 0.6) { c.strokeStyle = '#c8553d'; c.lineWidth = k * 0.07; c.beginPath(); c.moveTo(k * 0.55, 0); c.lineTo(k * 0.78, 0); c.lineTo(k * 0.9, -k * 0.1); c.moveTo(k * 0.78, 0); c.lineTo(k * 0.9, k * 0.1); c.stroke(); }
+  for (const s of [-1, 1]) { c.fillStyle = '#fffdf2'; c.beginPath(); c.arc(k * 0.12, s * k * 0.24, k * 0.16, 0, 7); c.fill(); c.fillStyle = '#26323a'; if (game.isOver) { c.fillRect(k * 0.03, s * k * 0.24 - k * 0.03, k * 0.18, k * 0.06); } else { c.beginPath(); c.arc(k * 0.17, s * k * 0.24, k * 0.085, 0, 7); c.fill(); } } c.restore();
+  bits = bits.filter((b) => (b.l -= ms / 500) > 0); for (const b of bits) { b.x += b.dx; b.y += b.dy; c.globalAlpha = b.l; c.fillStyle = '#d96b5b'; c.beginPath(); c.arc(b.x * k, b.y * k, k * 0.09, 0, 7); c.fill(); } c.globalAlpha = 1; if (game.isOver && !bits.length) stage.isLive = false;
+} });
+function show() { stats([[t('Score'), number(game.score)], [t('Best'), number(Math.max(scores.mine || 0, game.score))]]); $('#status').textContent = game.isOver ? t('Ouch') : ''; $('#hint').textContent = game.isOn || game.isOver ? '' : t(ABOUT); $('#actions').replaceChildren(...(game.isOver ? [el('button.pill', { onclick: begin }, t('Play again'))] : [])); }
+onSwipe(document.body, (way) => { if (!game || game.isOver || $('.veil')) return; const last = game.next[game.next.length - 1] || game.way, [a, b] = [WAYS[last], WAYS[way]]; if (!game.isOn) { if (way === 'left') return; game.isOn = true; show(); if (way === 'right') return; } if (a[0] + b[0] === 0 && a[1] + b[1] === 0 || way === last || game.next.length > 2) return; game.next.push(way); });
+document.addEventListener('visibilitychange', () => { if (document.hidden && game) { game.isOn = false; show(); } });
+const shared = Shared({ init: () => ({}), apply() {}, render() { if (game) show(); }, ready() { scores.ready(); begin(); } });
+</script>

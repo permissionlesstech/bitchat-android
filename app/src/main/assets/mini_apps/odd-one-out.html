@@ -1,0 +1,46 @@
+<!doctype html>
+<title>Odd one out</title>
+<meta name="description" content="All see the same picture except one. Give a clue and find out who.">
+<meta name="bitchat-icon" content="🕵️">
+<meta name="bitchat-players" content="3-8">
+<!--kit-->
+<style>
+  #secret { align-self: center; width: 172px; height: 172px; perspective: 700px; } #secret > div { position: relative; width: 100%; height: 100%; transform-style: preserve-3d; transition: transform .5s var(--ease); } #secret.up > div { transform: rotateY(180deg); }
+  #secret span { position: absolute; inset: 0; border-radius: 32px; backface-visibility: hidden; display: grid; place-items: center; } #secret .front { background: #fffaf0; transform: rotateY(180deg); font-size: 92px; box-shadow: var(--shadow); } #secret .back { background: var(--plum); color: #fff; font-weight: 650; text-align: center; padding: 18px; box-shadow: inset 0 0 0 7px rgba(255,255,255,.14); } #secret .back::before { content: '?'; position: absolute; font-size: 120px; opacity: .13; }
+  #clues { display: flex; flex-direction: column; gap: 8px; } .clue { display: flex; align-items: center; gap: 10px; min-height: 54px; padding: 8px 14px; border-radius: 18px; background: var(--card); text-align: start; overflow-wrap: anywhere; } .clue b { flex: 1; font-size: 17px; min-width: 0; } .clue.can { box-shadow: inset 0 0 0 2px var(--line); } .clue.mine { box-shadow: inset 0 0 0 3px var(--ink); } .clue.odd { background: #c8553d; color: #fff; } .clue .votes { display: flex; gap: 3px; } .clue .was { font-size: 26px; }
+</style>
+<main><div class="grow"></div><button id="secret"><div><span class="back" data-t="Tap to look"></span><span class="front"></span></div></button><div id="status" role="status"></div><div id="hint"></div><div id="clues"></div><div id="actions"></div><div class="grow"></div></main>
+<script>
+const SETS = ['🍎🍐🍑🍒🍓', '🐶🐺🦊🐱🦁', '🚗🚌🚜🚲🛵', '🏖️🏝️🏊🚤🏄', '🎸🎻🎺🥁🎹', '🍕🌮🍔🌭🥪', '⛄🧊❄️🎿⛸️', '👑🎩🧢⛑️🪖', '🌹🌻🌷🌵🌳', '🚀✈️🚁🎈🪂', '🐘🦒🦏🐪🦛', '☕🍵🍷🍺🥤', '🐝🦋🐞🕷️🐜', '⚽🏀🎾🏐🏓', '👻🎃🧛🧟🧙', '🏰🏠⛺🏨🛖', '💍💎⌚🪙🏆', '🐟🐙🦀🐬🐳', '🎂🍦🍩🍪🍫', '🛏️🛋️🪑🚽🛁'];
+const signs = (text) => text.match(/\p{Extended_Pictographic}\uFE0F?/gu);
+const phase = (s) => (s.clues.some((c) => c === null) ? 'clue' : 'vote');
+const match = Game({
+  seats: [3, 8], isFree: true,
+  setup: ({ n, random }) => { const [a, b] = random.shuffle(signs(random.pick(SETS))); return { n, a, b, odd: random.int(n), clues: Array(n).fill(null), votes: Array(n).fill(null), first: random.int(n) }; },
+  canAct: (s, seat) => (phase(s) === 'clue' ? next(s) === seat : s.votes[seat] === null),
+  play(s, d, seat) {
+    if (!d) return false;
+    if (typeof d.c === 'string') { if (phase(s) !== 'clue' || next(s) !== seat || !d.c.trim() || d.c.length > 40) return false; s.clues[seat] = d.c; return; }
+    if (phase(s) !== 'vote' || s.votes[seat] !== null || !isInt(d.v, 0, s.n - 1) || d.v === seat) return false;
+    s.votes[seat] = d.v;
+  },
+  result(s) {
+    if (s.votes.includes(null)) return null;
+    const got = range(s.n, (i) => s.votes.filter((v) => v === i).length), top = Math.max(...got), isCaught = got[s.odd] === top && got.filter((x) => x === top).length === 1;
+    return { winner: isCaught ? range(s.n).filter((i) => i !== s.odd) : s.odd, text: isCaught ? t('Caught!') : t('Got away!') };
+  },
+  sound: 'pop',
+  status: (s, v) => (phase(s) === 'clue' ? (v.isMine ? t('Give a clue in one word') : t('{0} is thinking', nameOf(v.players[next(s)]))) : v.isMine ? t('Who saw something else?') : t('Waiting for the others')),
+  hint: (s, v) => (v.isOn && phase(s) === 'clue' ? t('It could be you. Nobody knows.') : ''),
+  buttons(s, v, add) { if (v.isMine && phase(s) === 'clue') add(t('Give a clue'), () => ask(t('Give a clue in one word'), { max: 40, onDone: (c) => match.move({ c }) })); },
+  render(v) {
+    const { state: s, seat } = v, card = $('#secret'); card.hidden = !v.isOn || seat < 0;
+    if (v.isStart) card.classList.remove('up'); if (v.isOver) card.classList.add('up');
+    $('.front', card).textContent = v.isOver ? s.a : s.odd === seat ? s.b : s.a; card.setAttribute('aria-label', t('Tap to look'));
+    card.onclick = () => { if (!v.isOver) { card.classList.toggle('up'); play('slide'); } };
+    $('#clues').replaceChildren(...(v.isOn ? range(s.n, (i) => (s.first + i) % s.n).filter((i) => s.clues[i] !== null).map((i) => el('button.clue' + (v.isMine && phase(s) === 'vote' && i !== seat ? '.can' : '') + (s.votes[seat] === i ? '.mine' : '') + (v.isOver && i === s.odd ? '.odd' : '') + (v.isNew && v.last.seat === i && v.last.data.c ? '.rise' : ''),
+      { 'aria-label': `${shownName(v.players[i])}: ${s.clues[i]}`, onclick: () => v.isMine && phase(s) === 'vote' && i !== seat && match.move({ v: i }) }, face(v.players[i]), el('b', { dir: 'auto' }, s.clues[i]), v.isOver && el('span.was', {}, i === s.odd ? s.b : ''), v.isOver && el('div.votes', {}, range(s.n).filter((k) => s.votes[k] === i).map((k) => face(v.players[k]))))) : []));
+  }
+});
+function next(s) { return range(s.n, (i) => (s.first + i) % s.n).find((i) => s.clues[i] === null); }
+</script>

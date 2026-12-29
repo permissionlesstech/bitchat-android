@@ -1180,6 +1180,10 @@
     <string name="mini_app">ミニアプリ</string>
     <string name="mini_apps_title">アプリ</string>
     <string name="mini_apps_explanation">一緒に開くアプリを選んでください。アプリが送る内容はこのチャットの中だけに留まります。</string>
+    <string name="mini_apps_for_two">ふたりで</string>
+    <string name="mini_apps_for_groups">パーティーゲーム</string>
+    <string name="mini_apps_together">みんなで</string>
+    <string name="mini_apps_alone">ひとりで</string>
     <string name="mini_apps_added">追加済み</string>
     <string name="mini_app_add">アプリを追加</string>
     <string name="mini_app_add_hint">すべてを含む1つのHTMLファイル（最大512 KB）</string>
@@ -1211,12 +1215,4 @@
     <plurals name="mini_app_here">
         <item quantity="other">%d人がここにいます</item>
     </plurals>
-    <string name="mini_app_chess">チェス</string>
-    <string name="mini_app_chess_about">2人用。グループではほかの人も観戦できます。</string>
-    <string name="mini_app_four_in_a_row">四目並べ</string>
-    <string name="mini_app_four_in_a_row_about">2人用。先に4つ並べましょう。</string>
-    <string name="mini_app_sea_battle">海戦ゲーム</string>
-    <string name="mini_app_sea_battle_about">2人用。相手の船をすべて見つけましょう。</string>
-    <string name="mini_app_doodle_wall">らくがきの壁</string>
-    <string name="mini_app_doodle_wall_about">みんなで同時に描けます。</string>
 </resources>

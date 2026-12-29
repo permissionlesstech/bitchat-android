@@ -1,0 +1,33 @@
+<!doctype html>
+<title>2048</title>
+<meta name="description" content="Swipe the tiles together until one of them says 2048">
+<meta name="bitchat-icon" content="🔢">
+<meta name="bitchat-players" content="1-64">
+<!--kit-->
+<style>
+  #board { background: #b9a98f; border-radius: 24px; padding: 9px; box-shadow: var(--shadow); width: min(100%, 56vh); margin: 0 auto; touch-action: none; } #board > .pieces { inset: 9px; } #board .cells button { margin: 4px; border-radius: 15px; background: rgba(255,250,240,.27); pointer-events: none; }
+  .tile { width: calc(100% - 8px); height: calc(100% - 8px); border-radius: 15px; display: grid; place-items: center; background: var(--of); color: var(--ink2); font-weight: 750; font-size: var(--size); font-variant-numeric: tabular-nums; box-shadow: inset 0 -4px 0 rgba(0,0,0,.1); } .piece { transition-duration: .13s; } .merged .tile { animation: pulse .22s; }
+</style>
+<main><div id="stats"></div><div id="board"></div><div id="status" role="status"></div><div id="hint"></div><div id="actions"></div><div id="scores"></div></main>
+<script>
+const TINT = { 2: '#f5ecdc', 4: '#efddb8', 8: '#e8b678', 16: '#e0925a', 32: '#d17349', 64: '#bd5638', 128: '#d9b44a', 256: '#a9b45c', 512: '#6f9a6a', 1024: '#4f8d91', 2048: '#4f7390', 4096: '#7d5f92' };
+const scores = Scores($('#scores')), board = Board($('#board'), { cols: 4, rows: 4 }); let game = null;
+const free = () => range(16).filter((i) => !game.tiles.some((x) => x.at === i));
+const add = () => { const spots = free(); if (spots.length) game.tiles.push({ id: game.next++, at: spots[Math.floor(Math.random() * spots.length)], n: Math.random() < 0.9 ? 2 : 4 }); };
+const begin = () => { game = { tiles: [], next: 1, score: 0, isOver: false }; add(); add(); show(); };
+const isStuck = () => !free().length && !game.tiles.some((a) => game.tiles.some((b) => a.n === b.n && (b.at === a.at + 1 && a.at % 4 < 3 || b.at === a.at + 4)));
+function go(way) {
+  if (!game || game.isOver) return; const lines = range(4, (r) => range(4, (k) => ({ left: r * 4 + k, right: r * 4 + 3 - k, up: k * 4 + r, down: (3 - k) * 4 + r })[way])); let isMoved = false, sum = 0; const gone = [];
+  game.tiles.forEach((x) => { x.merged = false; });
+  for (const line of lines) { let to = 0, last = null; for (const at of line) { const x = game.tiles.find((y) => y.at === at && !gone.includes(y)); if (!x) continue; if (last && last.n === x.n && !last.merged) { x.at = last.at; last.n *= 2; last.merged = true; sum += last.n; gone.push(x); isMoved = true; continue; } if (x.at !== line[to]) { x.at = line[to]; isMoved = true; } to++; last = x; } }
+  if (!isMoved) return; const top = Math.max(...game.tiles.map((x) => x.n)); game.tiles = game.tiles.filter((x) => !gone.includes(x)); game.score += sum; add(); if (sum) { tone(220 + Math.log2(sum) * 55, { long: 0.12, kind: 'triangle', loud: 0.12 }); buzz('tap'); } else play('slide');
+  if (top === 2048 && !game.isWon) { game.isWon = true; confetti(); play('win'); } if (isStuck()) { game.isOver = true; play('lose'); scores.post(game.score); } show();
+}
+function show() {
+  Store.set('game', game); board.show(game.tiles.map((x) => ({ id: x.id, x: x.at % 4, y: Math.floor(x.at / 4), class: x.merged ? 'merged' : '', html: `<div class="tile" style="--of:${TINT[x.n] || '#2b2825'};--ink2:${x.n > 4 ? '#fff' : '#5a4a3a'};--size:${x.n > 999 ? 23 : x.n > 99 ? 29 : 35}px">${x.n}</div>`, z: x.merged ? 2 : 1 })));
+  stats([[t('Score'), number(game.score)], [t('Best'), number(Math.max(scores.mine || 0, game.score))]]); $('#status').textContent = game.isOver ? t('No more moves') : ''; $('#hint').textContent = game.score ? '' : t(ABOUT);
+  $('#actions').replaceChildren(game.isOver ? el('button.pill', { onclick: begin }, t('Play again')) : sureButton(t('Start over'), t('Tap again to confirm'), () => { scores.post(game.score); begin(); }));
+}
+onSwipe($('#board'), go);
+const shared = Shared({ init: () => ({}), apply() {}, render() { if (game) show(); }, ready() { scores.ready(); game = Store.get('game', null); if (!game) begin(); } });
+</script>

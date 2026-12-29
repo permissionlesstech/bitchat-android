@@ -1,0 +1,40 @@
+<!doctype html>
+<title>Mood garden</title>
+<meta name="description" content="Plant how you feel today and see how the others are">
+<meta name="bitchat-icon" content="🌷">
+<meta name="bitchat-players" content="1-64">
+<!--kit-->
+<style>
+  #moods { display: flex; justify-content: space-between; gap: 6px; direction: ltr; } #moods button { flex: 1; min-height: 98px; border-radius: 22px; background: var(--card); box-shadow: var(--shadow); display: grid; place-items: center; padding: 8px 0 6px; font-size: 24px; transition: transform .2s var(--spring); } #moods button.on { box-shadow: inset 0 0 0 3px var(--ink); transform: translateY(-4px); } #moods svg { width: 46px; height: 52px; }
+  .bed { position: relative; } .bed .head { display: flex; align-items: center; gap: 8px; font-weight: 650; margin-bottom: 6px; } .bed .head em { margin-inline-start: auto; font-style: normal; font-weight: 500; color: var(--muted); font-size: 14px; max-width: 60%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .soil { display: flex; justify-content: flex-end; height: 92px; border-radius: 18px; background: linear-gradient(#cfe0d8 0 66%, #7a5a3f 66%); padding: 0 8px 14px; overflow: hidden; direction: ltr; } .soil div { flex: 1; min-width: 0; max-width: 48px; display: flex; align-items: flex-end; justify-content: center; } .soil svg { width: 150%; height: 80px; flex: none; transform-origin: 50% 100%; animation: sway 4s ease-in-out infinite; animation-delay: var(--at); } @keyframes sway { 50% { transform: rotate(4deg); } } .soil .new svg { animation: sprout .9s var(--spring), sway 4s 1s ease-in-out infinite; } @keyframes sprout { from { transform: scale(0); } } .soil i { width: 5px; height: 5px; border-radius: 50%; background: #5f4430; margin-bottom: 6px; }
+  #beds { display: flex; flex-direction: column; gap: 16px; }
+</style>
+<main><div id="status" role="status" data-t="How are you today?"></div><div id="moods"></div><div id="hint"></div><div id="actions"></div><div id="beds"></div></main>
+<script>
+const MOODS = ['😄', '🙂', '😐', '😔', '😣'], DAYS = 10;
+const day = (at) => Math.floor((at - new Date(at).getTimezoneOffset() * 60000) / 86400000);
+const petals = (n, r, w, h, color) => range(n, (i) => `<ellipse cx="0" cy="${-r}" rx="${w}" ry="${h}" fill="${color}" transform="rotate(${i * 360 / n})"/>`).join('');
+const stem = (d, leaf = '') => `<path d="${d}" stroke="#4c7a45" stroke-width="3.500" fill="none" stroke-linecap="round"/>${leaf}`.replace('3.500', '3.5');
+const LEAF = '<path d="M30 58q13-9 17 0q-9 8-17 0z" fill="#5f9155"/><path d="M30 64q-13-9-17 0q9 8 17 0z" fill="#5f9155"/>';
+const FLOWERS = [
+  () => stem('M30 78V26', LEAF) + `<g transform="translate(30 24)">${petals(12, 13, 4.5, 9, '#efb93c')}<circle r="9" fill="#8a5a33"/><circle r="5" fill="#6e4526"/></g>`,
+  () => stem('M30 78Q28 50 30 30', LEAF) + '<path d="M17 14q6 5 7 0 6-8 12 0 1 5 7 0 3 24-13 24T17 14z" fill="#d9697c"/><path d="M24 14q6-8 12 0-1 14-6 18-5-4-6-18z" fill="#ec95a3"/>',
+  () => stem('M30 78V34', LEAF) + `<g transform="translate(30 28)">${petals(6, 9, 6, 7, '#fbf6ea')}<circle r="5.5" fill="#e8c04a"/></g>`,
+  () => stem('M30 78Q28 40 38 30Q44 26 46 34', LEAF) + '<path d="M38 34q8-6 16 0l3 13q-3-3-5.500 0-3-4-5.500 0-3-4-5.500 0-3-3-5.500 0z" fill="#6f8fc2"/>'.replace(/\.500/g, '.5'),
+  () => stem('M30 78V40') + '<path d="M21 42q9-22 18 0v26q-9 6-18 0z" fill="#6a9a5b"/><path d="M39 54h7q3 0 3-9M21 50h-6q-3 0-3-8" stroke="#6a9a5b" stroke-width="6" stroke-linecap="round" fill="none"/><path d="M26 44v18M30 40v24M34 44v18" stroke="#4c7a45" stroke-width="1.6"/><circle cx="30" cy="30" r="4.500" fill="#d9697c"/>'.replace('4.500', '4.5')];
+const flower = (m) => { const s = el('svg', { viewBox: '0 0 60 80', 'aria-hidden': 'true' }); s.innerHTML = FLOWERS[m](); return s; };
+const shared = Shared({
+  init: () => ({ days: {} }),
+  apply(s, d, from) { if (!isInt(d.day, 20000, 60000) || !isInt(d.m, 0, 4)) return; s.days[from] = s.days[from] || {}; s.days[from][d.day] = { m: d.m, note: String(d.note || '').slice(0, 80) }; },
+  heard(s, m) { play('pop'); if (m.from === bitchat.me) buzz('success'); shared.fresh = m.from; },
+  render(s, isNew) {
+    const today = day(Date.now()), mine = (s.days[bitchat.me] || {})[today];
+    $('#moods').replaceChildren(...MOODS.map((sign, i) => el('button' + (mine && mine.m === i ? '.on' : ''), { 'aria-label': sign, onclick: () => sendSoon({ day: today, m: i, note: mine ? mine.note : '' }) }, flower(i), sign)));
+    $('#actions').replaceChildren(...(mine ? [el('button.pill.soft', { onclick: () => ask(t('Add a few words'), { max: 80, value: mine.note, onDone: (note) => sendSoon({ day: today, m: mine.m, note }) }) }, t('Add a few words'))] : []));
+    const ids = Object.keys(s.days).sort((a, b) => (b === bitchat.me) - (a === bitchat.me) || (a < b ? -1 : 1));
+    $('#beds').replaceChildren(...ids.map((id) => { const now = s.days[id][today]; return el('div.bed', {}, el('div.head', {}, face(id), shownName(id), now && now.note && el('em', { dir: 'auto' }, now.note)),
+      el('div.soil', { role: 'img', 'aria-label': range(DAYS, (i) => s.days[id][today - DAYS + 1 + i]).map((x) => (x ? MOODS[x.m] : '·')).join(' ') }, range(DAYS, (i) => { const x = s.days[id][today - DAYS + 1 + i]; return el('div' + (isNew && i === DAYS - 1 && shared.fresh === id ? '.new' : ''), { style: { '--at': -i * 0.7 + 's' } }, x ? flower(x.m) : el('i')); }))); }));
+  }
+});
+</script>

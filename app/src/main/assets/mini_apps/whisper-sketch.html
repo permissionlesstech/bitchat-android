@@ -1,0 +1,54 @@
+<!doctype html>
+<title>Whisper sketch</title>
+<meta name="description" content="Write, draw, write again. See what is left of it at the end.">
+<meta name="bitchat-icon" content="🤫">
+<meta name="bitchat-players" content="2-8">
+<!--kit-->
+<style>
+  #pad { width: min(100%, 50vh); margin: 0 auto; } #given { text-align: center; font-size: 22px; font-weight: 700; overflow-wrap: anywhere; } #given .sketch { width: min(100%, 44vh); margin: 0 auto; background: #fffdf6; border-radius: 22px; box-shadow: var(--shadow); } #own .field { font-size: 19px; text-align: center; background: var(--card); }
+  #chains { display: flex; flex-direction: column; gap: 22px; } .chain { display: flex; flex-direction: column; gap: 10px; } .link { display: flex; gap: 10px; align-items: flex-end; animation: rise .5s var(--ease) both; animation-delay: var(--at); } .link.odd { flex-direction: row-reverse; }
+  .link .say { background: var(--card); border-radius: 20px; padding: 12px 16px; font-weight: 600; font-size: 17px; overflow-wrap: anywhere; min-width: 0; } .link .sketch { width: 200px; background: #fffdf6; border-radius: 20px; box-shadow: var(--shadow); }
+</style>
+<main><div id="given"></div><div id="pad"></div><div id="own"><input class="field" maxlength="80" dir="auto" enterkeyhint="done"></div><div id="status" role="status"></div><div id="hint"></div><div id="actions"></div><div id="chains"></div><div class="grow"></div></main>
+<script>
+let view, lines = [], draftOf = '';
+const steps = (s) => Math.max(4, s.n), step = (s) => Math.min(...s.done), sheetOf = (s, seat, k) => ((seat - k) % s.n + s.n) % s.n;
+const keep = (list) => { lines = list; Store.set('draft', { id: draftOf, lines }); };
+const pad = Pad($('#pad'), { canDraw: () => view && view.isMine, onLine: () => { keep(pad.lines); match.show(); }, onUndo: () => { keep(lines.slice(0, -1)); match.show(); } });
+const isText = (k) => k % 2 === 0;
+const match = Game({
+  seats: [2, 8], isFree: true,
+  setup: ({ n }) => ({ n, done: Array(n).fill(0), sheets: range(n, () => []) }),
+  canAct: (s, seat) => s.done[seat] === step(s) && step(s) < steps(s),
+  play(s, d, seat) {
+    const k = s.done[seat], sheet = s.sheets[sheetOf(s, seat, k)];
+    if (!d || d.k !== k || k !== step(s) || k >= steps(s)) return false;
+    if (isText(k)) { if (typeof d.w !== 'string' || !d.w.trim() || d.w.length > 80) return false; sheet[k] = { w: d.w }; s.done[seat]++; return; }
+    if (!Array.isArray(d.l) || !d.l.every((l) => isLine(l))) return false;
+    sheet[k] = { l: (sheet[k] ? sheet[k].l : []).concat(d.l) };
+    if (d.end) s.done[seat]++;
+  },
+  result: (s) => (step(s) >= steps(s) ? { winner: null, text: t('So it went') } : null),
+  points: (s, seat) => (s.done[seat] > step(s) || step(s) >= steps(s) ? '✓' : ''),
+  sound: (v) => (v.last.data.w || v.last.data.end ? 'slide' : ''),
+  status: (s, v) => (!v.isMine ? t('Waiting for the others') : !step(s) ? t('Write something to draw') : isText(step(s)) ? t('What is it?') : t('Draw this')),
+  buttons(s, v, add) {
+    if (!v.isMine) return;
+    const k = step(s), field = $('#own .field');
+    add(t('Pass it on'), async () => {
+      if (isText(k)) { const w = field.value.trim(); if (!w) { field.focus(); return; } field.value = ''; match.move({ k, w }); return; }
+      if (!lines.length) { play('no'); return; }
+      const all = parcels(lines), r = match.match.round; for (let i = 0; i < all.length; i++) await sendSoon({ k: 'm', r, d: { k, l: all[i], end: i === all.length - 1 ? 1 : 0 } });
+    });
+  },
+  render(v) {
+    view = v; const { state: s } = v, k = step(s), id = `${match.match.round}.${k}`, writes = v.isMine && isText(k), draws = v.isMine && !isText(k);
+    if (draftOf !== id) { draftOf = id; const saved = Store.get('draft', {}); lines = saved.id === id ? saved.lines : []; }
+    $('#own').hidden = !writes; $('#pad').hidden = !draws; if (draws) pad.show(lines);
+    const given = v.isMine && k ? s.sheets[sheetOf(s, v.seat, k)][k - 1] : null; $('#given').hidden = !given;
+    if (given) $('#given').replaceChildren(given.w ? el('span', { dir: 'auto' }, `“${given.w}”`) : sketch(given.l));
+    $('#chains').hidden = !v.isOver;
+    if (v.isOver && (v.isNew || v.isStart || !$('#chains').children.length)) $('#chains').replaceChildren(...s.sheets.map((sheet, i) => el('div.chain', {}, sheet.map((x, at) => el('div.link' + (at % 2 ? '.odd' : ''), { style: { '--at': i * 0.3 + at * 0.6 + 's' } }, face(v.players[(i + at) % s.n]), x.w ? el('div.say', { dir: 'auto' }, x.w) : sketch(x.l))))));
+  }
+});
+</script>

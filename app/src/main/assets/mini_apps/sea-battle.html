@@ -1,458 +1,273 @@
 <!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Sea battle</title>
-<meta name="description" content="For two. Find all ships of the other.">
+<meta name="description" content="Hide your ships and find all of theirs. A hit gives you another go.">
 <meta name="bitchat-icon" content="🚢">
 <meta name="bitchat-players" content="2">
+<!--kit-->
 <style>
-  :root { --sea: #a9c3c4; --ship: #4d5a5c; --hit: #c8553a; }
-  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-  body { margin: 0; padding: 8px 16px 24px; background: var(--bitchat-page, #f7f4ef); color: var(--bitchat-ink, #201d1a);
-    font: 16px/1.35 system-ui, sans-serif; user-select: none; -webkit-user-select: none; }
-  main { max-width: 480px; margin: 0 auto; }
-  #status { text-align: center; min-height: 24px; margin: 8px 0 12px; font-weight: 600; }
-  #hint { text-align: center; color: var(--bitchat-muted, #6b635a); font-size: 14px; margin: 10px 0; }
-  .sea { display: grid; grid-template-columns: repeat(10, 1fr); gap: 2px; padding: 8px; border-radius: 18px; background: var(--bitchat-card, #fff); }
-  .sea.small { width: 62%; margin: 0 auto; gap: 1px; padding: 6px; border-radius: 14px; }
-  h2 { font-size: 14px; font-weight: 600; margin: 16px 0 6px; text-align: center; color: var(--bitchat-muted, #6b635a); }
-  .cell { position: relative; aspect-ratio: 1; border: 0; padding: 0; border-radius: 4px; background: var(--sea); min-width: 0; }
-  .cell.ship { background: var(--ship); }
-  .cell.hit { background: var(--hit); } .cell.sunk { background: #7c2f20; }
-  .cell.miss::after, .cell.hit::after { content: ''; position: absolute; inset: 34%; border-radius: 50%; background: #fff; }
-  .cell.asked { animation: ask .8s infinite alternate; } @keyframes ask { to { background: #fff; } }
-  .cell.latest { box-shadow: 0 0 0 2px var(--bitchat-ink, #201d1a); z-index: 1; }
-  .cell:focus-visible { outline: 3px solid var(--bitchat-ink, #201d1a); z-index: 2; }
-  #actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 14px; }
-  button.pill { min-height: 48px; padding: 0 20px; border: 0; border-radius: 99px; font: 600 15px system-ui, sans-serif;
-    background: var(--bitchat-sunken, #ebe5dc); color: var(--bitchat-ink, #201d1a); }
-  button.pill.main { background: var(--bitchat-action, #201d1a); color: var(--bitchat-on-action, #fff); }
+  main { gap: 10px; }
+  .sea { border-radius: 22px; overflow: hidden; box-shadow: var(--shadow); touch-action: none; background: #2f6277; } .sea canvas { position: absolute; inset: 0; }
+  #low2 { display: flex; gap: 14px; align-items: center; } #home { width: 47%; } #home .sea { border-radius: 16px; } #home .cells { pointer-events: none; }
+  #home small, #left small { display: block; font-size: 13px; font-weight: 600; color: var(--muted); margin-bottom: 6px; }
+  #side { flex: 1; min-width: 0; } #low { margin: 0 0 -10px; } #low .row { justify-content: flex-start; margin-inline-start: -12px; }
+  #low2.bare { order: 1; margin-top: auto; } .bare #low .row { justify-content: center; margin: 0; }
+  #left { display: flex; flex-direction: column; gap: 5px; }
+  .boat { display: flex; gap: 3px; height: 18px; } .boat i { width: 20px; height: 14px; background: var(--ink); opacity: .82; transition: background .4s, opacity .4s; } .boat i:first-child { border-radius: 4px 2px 2px 4px; } .boat i:last-child { border-radius: 2px 9px 9px 2px; }
+  .boat.down i { background: var(--red); opacity: .28; } .jolt { animation: shake .12s 4; }
 </style>
-</head>
-<body>
-<main>
-  <div id="status" role="status"></div>
-  <div id="seas"></div>
-  <div id="hint"></div>
-  <div id="actions"></div>
-</main>
+<main><div id="sea" class="sea"></div><div id="status" role="status"></div><div id="hint"></div><div id="low2"><div id="home"><small></small><div class="sea"></div></div><div id="side"><div id="left"></div><div id="low"></div></div></div><div id="actions"></div></main>
 <script>
-'use strict';
-
-// Every text in English and in the languages of BitChat, in the same order.
-const TEXTS = {
-  en: "You|Someone|{0} won|You won|{0}'s turn|Your turn|Waiting for someone to play|Play|Play again|Give up|Tap again to give up|{0} gave up|Could not send that|Hide your ships|Tap a ship, then where it should start. Tap it twice to turn it.|Shuffle|Ready|{0} is not ready yet|Your ships|No room there|All ships sunk|Your ships are not on this device|Waiting for the answer|The answer comes when {0} opens the app.|Every answer was honest.|{0} did not play fair. The ships do not match the answers.|hit|miss|sunk|ship",
-  de: "Du|Jemand|{0} hat gewonnen|Du hast gewonnen|{0} ist dran|Du bist dran|Warten auf jemanden zum Spielen|Spielen|Noch einmal|Aufgeben|Zum Aufgeben erneut tippen|{0} hat aufgegeben|Konnte nicht gesendet werden|Verstecke deine Schiffe|Tippe auf ein Schiff und dann dorthin, wo es beginnen soll. Zweimal tippen dreht es.|Mischen|Fertig|{0} ist noch nicht so weit|Deine Schiffe|Dort ist kein Platz|Alle Schiffe versenkt|Deine Schiffe sind nicht auf diesem Gerät|Warten auf die Antwort|Die Antwort kommt, wenn {0} die App öffnet.|Alle Antworten waren ehrlich.|{0} hat nicht fair gespielt. Die Schiffe passen nicht zu den Antworten.|Treffer|daneben|versenkt|Schiff",
-  fr: "Toi|Quelqu'un|{0} a gagné|Tu as gagné|Au tour de {0}|À toi de jouer|En attente d'un adversaire|Jouer|Rejouer|Abandonner|Touche encore pour abandonner|{0} a abandonné|Envoi impossible|Cache tes navires|Touche un navire, puis l'endroit où il doit commencer. Touche-le deux fois pour le tourner.|Mélanger|Prêt|{0} n'est pas encore prêt|Tes navires|Pas de place ici|Tous les navires sont coulés|Tes navires ne sont pas sur cet appareil|En attente de la réponse|La réponse viendra quand {0} ouvrira l'appli.|Toutes les réponses étaient honnêtes.|{0} n'a pas joué franc jeu. Les navires ne correspondent pas aux réponses.|touché|à l'eau|coulé|navire",
-  es: "Tú|Alguien|{0} ganó|Has ganado|Turno de {0}|Tu turno|Esperando a alguien para jugar|Jugar|Jugar otra vez|Rendirse|Toca otra vez para rendirte|{0} se rindió|No se pudo enviar|Esconde tus barcos|Toca un barco y luego dónde debe empezar. Tócalo dos veces para girarlo.|Mezclar|Listo|{0} aún no está listo|Tus barcos|No cabe ahí|Todos los barcos hundidos|Tus barcos no están en este dispositivo|Esperando la respuesta|La respuesta llegará cuando {0} abra la aplicación.|Todas las respuestas fueron honestas.|{0} no jugó limpio. Los barcos no coinciden con las respuestas.|tocado|agua|hundido|barco",
-  it: "Tu|Qualcuno|{0} ha vinto|Hai vinto|Tocca a {0}|Tocca a te|In attesa di qualcuno per giocare|Gioca|Gioca ancora|Arrenditi|Tocca di nuovo per arrenderti|{0} si è arreso|Invio non riuscito|Nascondi le tue navi|Tocca una nave, poi il punto in cui deve iniziare. Toccala due volte per girarla.|Mescola|Pronto|{0} non ha ancora finito|Le tue navi|Lì non c'è spazio|Tutte le navi affondate|Le tue navi non sono su questo dispositivo|In attesa della risposta|La risposta arriva quando {0} apre l'app.|Tutte le risposte erano oneste.|{0} non ha giocato pulito. Le navi non corrispondono alle risposte.|colpita|acqua|affondata|nave",
-  nl: "Jij|Iemand|{0} heeft gewonnen|Je hebt gewonnen|{0} is aan de beurt|Jij bent aan de beurt|Wachten op iemand om te spelen|Spelen|Nog een keer|Opgeven|Tik nog eens om op te geven|{0} heeft opgegeven|Kan dat niet versturen|Verstop je schepen|Tik op een schip en dan waar het moet beginnen. Tik er twee keer op om het te draaien.|Schudden|Klaar|{0} is nog niet klaar|Jouw schepen|Daar is geen plaats|Alle schepen gezonken|Je schepen staan niet op dit apparaat|Wachten op het antwoord|Het antwoord komt wanneer {0} de app opent.|Elk antwoord was eerlijk.|{0} speelde niet eerlijk. De schepen kloppen niet met de antwoorden.|raak|mis|gezonken|schip",
-  pl: "Ty|Ktoś|Wygrywa {0}|Wygrywasz|Ruch: {0}|Twój ruch|Czekamy na drugą osobę|Graj|Zagraj ponownie|Poddaj się|Dotknij ponownie, aby się poddać|{0} poddaje grę|Nie udało się wysłać|Ukryj swoje statki|Dotknij statku, a potem miejsca, gdzie ma się zaczynać. Dotknij go dwa razy, aby obrócić.|Wymieszaj|Gotowe|{0} jeszcze się przygotowuje|Twoje statki|Tam nie ma miejsca|Wszystkie statki zatopione|Twoich statków nie ma na tym urządzeniu|Czekamy na odpowiedź|Odpowiedź nadejdzie, gdy {0} otworzy aplikację.|Wszystkie odpowiedzi były uczciwe.|{0} gra nieuczciwie. Statki nie zgadzają się z odpowiedziami.|trafiony|pudło|zatopiony|statek",
-  pt: "Você|Alguém|{0} ganhou|Ganhou|Vez de {0}|É a sua vez|À espera de alguém para jogar|Jogar|Jogar de novo|Desistir|Toque de novo para desistir|{0} desistiu|Não foi possível enviar|Esconda os seus navios|Toque num navio e depois onde deve começar. Toque duas vezes para o rodar.|Baralhar|Pronto|{0} ainda se prepara|Os seus navios|Não há espaço ali|Todos os navios afundados|Os seus navios não estão neste dispositivo|À espera da resposta|A resposta chega quando {0} abrir a aplicação.|Todas as respostas foram honestas.|{0} não jogou limpo. Os navios não correspondem às respostas.|acertou|água|afundado|navio",
-  'pt-BR': "Você|Alguém|{0} ganhou|Você ganhou|Vez de {0}|Sua vez|Esperando alguém para jogar|Jogar|Jogar de novo|Desistir|Toque de novo para desistir|{0} desistiu|Não foi possível enviar|Esconda seus navios|Toque em um navio e depois onde ele deve começar. Toque duas vezes para girar.|Embaralhar|Pronto|{0} ainda está se preparando|Seus navios|Não há espaço ali|Todos os navios afundados|Seus navios não estão neste aparelho|Esperando a resposta|A resposta chega quando {0} abrir o app.|Todas as respostas foram honestas.|{0} não jogou limpo. Os navios não batem com as respostas.|acertou|água|afundado|navio",
-  ru: "Вы|Кто-то|Победа: {0}|Вы победили|Ход: {0}|Ваш ход|Ждём второго игрока|Играть|Сыграть ещё|Сдаться|Нажмите ещё раз, чтобы сдаться|{0} сдаётся|Не удалось отправить|Спрячьте свои корабли|Нажмите на корабль, потом на место, где он должен начинаться. Нажмите дважды, чтобы повернуть.|Перемешать|Готово|{0} ещё расставляет корабли|Ваши корабли|Там нет места|Все корабли потоплены|Ваших кораблей нет на этом устройстве|Ждём ответа|Ответ придёт, когда {0} откроет приложение.|Все ответы были честными.|{0} играет нечестно. Корабли не совпадают с ответами.|попадание|мимо|потоплен|корабль",
-  uk: "Ви|Хтось|Перемога: {0}|Ви перемогли|Хід: {0}|Ваш хід|Чекаємо на другого гравця|Грати|Зіграти ще|Здатися|Торкніться ще раз, щоб здатися|{0} здається|Не вдалося надіслати|Сховайте свої кораблі|Торкніться корабля, потім місця, де він має починатися. Торкніться двічі, щоб повернути.|Перемішати|Готово|{0} ще розставляє кораблі|Ваші кораблі|Там немає місця|Усі кораблі потоплено|Ваших кораблів немає на цьому пристрої|Чекаємо на відповідь|Відповідь надійде, коли {0} відкриє застосунок.|Усі відповіді були чесні.|{0} грає нечесно. Кораблі не збігаються з відповідями.|влучання|мимо|потоплено|корабель",
-  sv: "Du|Någon|{0} vann|Du vann|{0} är på tur|Din tur|Väntar på någon att spela med|Spela|Spela igen|Ge upp|Tryck igen för att ge upp|{0} gav upp|Det gick inte att skicka|Göm dina skepp|Tryck på ett skepp och sedan där det ska börja. Tryck två gånger för att vrida det.|Blanda|Klar|{0} är inte klar än|Dina skepp|Där finns ingen plats|Alla skepp sänkta|Dina skepp finns inte på den här enheten|Väntar på svaret|Svaret kommer när {0} öppnar appen.|Alla svar var ärliga.|{0} spelade inte rent. Skeppen stämmer inte med svaren.|träff|miss|sänkt|skepp",
-  tr: "Sen|Biri|{0} kazandı|Kazandın|Sıra: {0}|Sıra sende|Oynayacak biri bekleniyor|Oyna|Tekrar oyna|Pes et|Pes etmek için tekrar dokun|{0} pes etti|Gönderilemedi|Gemilerini sakla|Bir gemiye, sonra başlayacağı yere dokun. Döndürmek için iki kez dokun.|Karıştır|Hazır|{0} henüz hazır değil|Gemilerin|Orada yer yok|Tüm gemiler battı|Gemilerin bu cihazda değil|Yanıt bekleniyor|Yanıt, {0} uygulamayı açınca gelir.|Bütün yanıtlar dürüsttü.|{0} dürüst oynamadı. Gemiler yanıtlarla uyuşmuyor.|isabet|ıska|battı|gemi",
-  ar: "أنت|شخص ما|فاز {0}|لقد فزت|دور {0}|دورك|في انتظار من يلعب|العب|العب مجددًا|استسلام|اضغط مجددًا للاستسلام|استسلم {0}|تعذّر الإرسال|أخفِ سفنك|اضغط على سفينة ثم على موضع بدايتها. اضغط عليها مرتين لتدويرها.|خلط|جاهز|{0} غير جاهز بعد|سفنك|لا مكان هناك|غرقت كل السفن|سفنك ليست على هذا الجهاز|في انتظار الرد|يصل الرد عندما يفتح {0} التطبيق.|كل الردود كانت صادقة.|لم يلعب {0} بنزاهة. السفن لا تطابق الردود.|إصابة|خطأ|غرقت|سفينة",
-  he: "את/ה|מישהו|{0} ניצח/ה|ניצחת|התור של {0}|התור שלך|ממתינים למישהו שישחק|משחק|משחק נוסף|כניעה|הקשה נוספת לכניעה|{0} נכנע/ה|לא ניתן היה לשלוח|החבאת הספינות שלך|יש להקיש על ספינה ואז על המקום שבו תתחיל. הקשה כפולה מסובבת אותה.|ערבוב|מוכן|{0} עדיין בהכנות|הספינות שלך|אין שם מקום|כל הספינות טובעו|הספינות שלך לא במכשיר הזה|ממתינים לתשובה|התשובה תגיע כש{0} ייכנס/תיכנס לאפליקציה.|כל התשובות היו כנות.|{0} לא שיחק/ה הוגן. הספינות לא תואמות לתשובות.|פגיעה|החטאה|טובעה|ספינה",
-  fa: "شما|کسی|{0} برد|شما بردید|نوبت {0}|نوبت شما|در انتظار کسی برای بازی|بازی|بازی دوباره|تسلیم|برای تسلیم دوباره بزنید|{0} تسلیم شد|ارسال نشد|کشتی‌هایتان را پنهان کنید|روی یک کشتی و سپس جای شروع آن بزنید. برای چرخاندن دو بار بزنید.|به‌هم ریختن|آماده|{0} هنوز آماده نیست|کشتی‌های شما|آنجا جا نیست|همه کشتی‌ها غرق شدند|کشتی‌های شما روی این دستگاه نیستند|در انتظار پاسخ|وقتی {0} برنامه را باز کند پاسخ می‌رسد.|همه پاسخ‌ها صادقانه بود.|{0} منصفانه بازی نکرد. کشتی‌ها با پاسخ‌ها جور نیستند.|اصابت|خطا|غرق‌شده|کشتی",
-  ja: "あなた|だれか|{0}の勝ち|あなたの勝ち|{0}の番|あなたの番|対戦相手を待っています|参加する|もう一度|降参|もう一度タップで降参|{0}が降参しました|送信できませんでした|船を隠してください|船をタップし、始まりの位置をタップします。2回タップで回転します。|シャッフル|準備完了|{0}はまだ準備中です|あなたの船|そこには置けません|すべての船が沈没|この端末に船がありません|答えを待っています|{0}がアプリを開くと答えが届きます。|すべての答えは正直でした。|{0}は公正ではありませんでした。船と答えが一致しません。|命中|はずれ|沈没|船",
-  ko: "나|누군가|{0} 승리|승리했습니다|{0} 차례|내 차례|함께 할 사람을 기다리는 중|참여|다시 하기|기권|기권하려면 다시 탭하세요|{0} 기권|보낼 수 없습니다|배를 숨기세요|배를 탭한 다음 시작할 곳을 탭하세요. 두 번 탭하면 회전합니다.|섞기|준비 완료|{0} 님이 아직 준비 중|내 배|거기에는 놓을 수 없음|모든 배 격침|이 기기에 내 배가 없습니다|답을 기다리는 중|{0} 님이 앱을 열면 답이 옵니다.|모든 답이 정직했습니다.|{0} 님이 공정하게 하지 않았습니다. 배와 답이 맞지 않습니다.|명중|빗나감|격침|배",
-  zh: "你|某人|{0} 获胜|你赢了|轮到 {0}|轮到你了|正在等人加入|加入|再来一局|认输|再点一次认输|{0} 认输了|无法发送|藏好你的船|点一艘船，再点它的起点。点两次可旋转。|打乱|准备好了|{0} 还没准备好|你的船|那里放不下|所有船都沉了|你的船不在这台设备上|正在等待回答|{0} 打开应用后就会有回答。|所有回答都是诚实的。|{0} 没有公平游戏。船的位置与回答不符。|命中|未中|沉没|船",
-  'zh-TW': "你|某人|{0} 獲勝|你贏了|輪到 {0}|輪到你了|正在等人加入|加入|再玩一次|認輸|再點一次認輸|{0} 認輸了|無法傳送|藏好你的船|點一艘船，再點它的起點。點兩次可旋轉。|打亂|準備好了|{0} 還沒準備好|你的船|那裡放不下|所有船都沉了|你的船不在這部裝置上|正在等待回答|{0} 開啟應用程式後就會有回答。|所有回答都是誠實的。|{0} 沒有公平遊戲。船的位置與回答不符。|命中|未中|沉沒|船",
-  vi: "Bạn|Ai đó|{0} thắng|Bạn thắng|Lượt của {0}|Lượt của bạn|Đang chờ người chơi|Chơi|Chơi lại|Bỏ cuộc|Chạm lần nữa để bỏ cuộc|{0} đã bỏ cuộc|Không gửi được|Giấu tàu của bạn|Chạm vào một tàu, rồi chạm nơi tàu bắt đầu. Chạm hai lần để xoay.|Xáo trộn|Sẵn sàng|{0} chưa sẵn sàng|Tàu của bạn|Không đủ chỗ ở đó|Mọi tàu đã chìm|Tàu của bạn không có trên thiết bị này|Đang chờ câu trả lời|Câu trả lời sẽ đến khi {0} mở ứng dụng.|Mọi câu trả lời đều trung thực.|{0} chơi không công bằng. Tàu không khớp với các câu trả lời.|trúng|trượt|chìm|tàu",
-  id: "Anda|Seseorang|{0} menang|Anda menang|Giliran {0}|Giliran Anda|Menunggu teman bermain|Main|Main lagi|Menyerah|Ketuk lagi untuk menyerah|{0} menyerah|Tidak dapat mengirim|Sembunyikan kapal Anda|Ketuk kapal, lalu tempat awalnya. Ketuk dua kali untuk memutarnya.|Acak|Siap|{0} belum siap|Kapal Anda|Tidak muat di sana|Semua kapal tenggelam|Kapal Anda tidak ada di perangkat ini|Menunggu jawaban|Jawaban datang saat {0} membuka aplikasi.|Semua jawaban jujur.|{0} bermain curang. Kapal tidak cocok dengan jawabannya.|kena|meleset|tenggelam|kapal",
-  ms: "Anda|Seseorang|{0} menang|Anda menang|Giliran {0}|Giliran anda|Menunggu seseorang untuk bermain|Main|Main lagi|Mengalah|Ketik lagi untuk mengalah|{0} mengalah|Tidak dapat dihantar|Sembunyikan kapal anda|Ketik kapal, kemudian tempat ia bermula. Ketik dua kali untuk memusingkannya.|Rombak|Sedia|{0} belum sedia|Kapal anda|Tiada ruang di situ|Semua kapal karam|Kapal anda tiada pada peranti ini|Menunggu jawapan|Jawapan tiba apabila {0} membuka aplikasi.|Semua jawapan jujur.|{0} tidak bermain adil. Kapal tidak sepadan dengan jawapan.|kena|tersasar|karam|kapal",
-  fil: "Ikaw|May tao|Nanalo si {0}|Nanalo ka|Turno ni {0}|Turno mo|Naghihintay ng kalaro|Maglaro|Maglaro ulit|Sumuko|I-tap ulit para sumuko|Sumuko si {0}|Hindi maipadala|Itago ang mga barko mo|Mag-tap ng barko, tapos kung saan ito magsisimula. I-tap nang dalawang beses para iikot.|Haluin|Handa na|Hindi pa handa si {0}|Mga barko mo|Hindi kasya roon|Lumubog ang lahat ng barko|Wala sa device na ito ang mga barko mo|Hinihintay ang sagot|Darating ang sagot kapag binuksan ni {0} ang app.|Tapat ang lahat ng sagot.|Hindi naging patas si {0}. Hindi tugma ang mga barko sa mga sagot.|tama|mintis|lumubog|barko",
-  th: "คุณ|ใครบางคน|{0} ชนะ|คุณชนะ|ตาของ {0}|ตาของคุณ|กำลังรอคนเล่น|เล่น|เล่นอีกครั้ง|ยอมแพ้|แตะอีกครั้งเพื่อยอมแพ้|{0} ยอมแพ้|ส่งไม่ได้|ซ่อนเรือของคุณ|แตะเรือ แล้วแตะจุดเริ่มต้น แตะสองครั้งเพื่อหมุน|สุ่ม|พร้อม|{0} ยังไม่พร้อม|เรือของคุณ|ตรงนั้นไม่มีที่ว่าง|เรือจมหมดแล้ว|เรือของคุณไม่ได้อยู่ในอุปกรณ์นี้|กำลังรอคำตอบ|คำตอบจะมาเมื่อ {0} เปิดแอป|ทุกคำตอบซื่อสัตย์|{0} เล่นไม่ซื่อ เรือไม่ตรงกับคำตอบ|โดน|พลาด|จม|เรือ",
-  hi: "आप|कोई|{0} की जीत|आप जीत गए|{0} की बारी|आपकी बारी|खेलने वाले का इंतज़ार|खेलें|फिर से खेलें|हार मानें|हार मानने के लिए फिर टैप करें|{0} ने हार मानी|भेजा नहीं जा सका|अपने जहाज़ छिपाएँ|किसी जहाज़ पर टैप करें, फिर जहाँ से वह शुरू हो। घुमाने के लिए दो बार टैप करें।|फेंटें|तैयार|{0} अभी तैयार नहीं|आपके जहाज़|वहाँ जगह नहीं है|सभी जहाज़ डूब गए|आपके जहाज़ इस डिवाइस पर नहीं हैं|जवाब का इंतज़ार|जब {0} ऐप खोलेंगे तब जवाब आएगा।|हर जवाब ईमानदार था।|{0} ने ईमानदारी से नहीं खेला। जहाज़ जवाबों से मेल नहीं खाते।|निशाना लगा|चूक|डूबा|जहाज़",
-  bn: "আপনি|কেউ|{0} জিতেছেন|আপনি জিতেছেন|{0}-এর পালা|আপনার পালা|খেলার সঙ্গীর অপেক্ষা|খেলুন|আবার খেলুন|হার মানুন|হার মানতে আবার ট্যাপ করুন|{0} হার মেনেছেন|পাঠানো যায়নি|আপনার জাহাজ লুকান|একটি জাহাজে, তারপর যেখানে শুরু হবে সেখানে ট্যাপ করুন। ঘোরাতে দুবার ট্যাপ করুন।|এলোমেলো|প্রস্তুত|{0} এখনও প্রস্তুত নন|আপনার জাহাজ|ওখানে জায়গা নেই|সব জাহাজ ডুবেছে|আপনার জাহাজ এই ডিভাইসে নেই|উত্তরের অপেক্ষা|{0} অ্যাপ খুললে উত্তর আসবে।|সব উত্তর সৎ ছিল।|{0} সৎভাবে খেলেননি। জাহাজ উত্তরের সঙ্গে মেলে না।|লেগেছে|লাগেনি|ডুবেছে|জাহাজ",
-  ne: "तपाईं|कोही|{0} ले जित्नुभयो|तपाईंले जित्नुभयो|{0} को पालो|तपाईंको पालो|खेल्ने मान्छे पर्खँदै|खेल्नुहोस्|फेरि खेल्नुहोस्|हार मान्नुहोस्|हार मान्न फेरि ट्याप गर्नुहोस्|{0} ले हार मान्नुभयो|पठाउन सकिएन|आफ्ना जहाज लुकाउनुहोस्|जहाजमा, अनि सुरु हुने ठाउँमा ट्याप गर्नुहोस्। घुमाउन दुई पटक ट्याप गर्नुहोस्।|मिसाउनुहोस्|तयार|{0} अझै तयार हुनुहुन्न|तपाईंका जहाज|त्यहाँ ठाउँ छैन|सबै जहाज डुबे|तपाईंका जहाज यो यन्त्रमा छैनन्|जवाफ पर्खँदै|{0} ले एप खोल्दा जवाफ आउँछ।|सबै जवाफ इमानदार थिए।|{0} ले इमानदारीपूर्वक खेल्नुभएन। जहाज जवाफसँग मिल्दैनन्।|लाग्यो|चुक्यो|डुब्यो|जहाज",
-  ta: "நீங்கள்|யாரோ|{0} வென்றார்|நீங்கள் வென்றீர்கள்|{0} முறை|உங்கள் முறை|விளையாட ஒருவருக்காகக் காத்திருக்கிறது|விளையாடு|மீண்டும் விளையாடு|கைவிடு|கைவிட மீண்டும் தட்டவும்|{0} கைவிட்டார்|அனுப்ப முடியவில்லை|உங்கள் கப்பல்களை மறைக்கவும்|ஒரு கப்பலைத் தட்டி, அது தொடங்கும் இடத்தைத் தட்டவும். திருப்ப இருமுறை தட்டவும்.|கலை|தயார்|{0} இன்னும் தயாரில்லை|உங்கள் கப்பல்கள்|அங்கே இடமில்லை|எல்லாக் கப்பல்களும் மூழ்கின|உங்கள் கப்பல்கள் இந்தச் சாதனத்தில் இல்லை|பதிலுக்காகக் காத்திருக்கிறது|{0} ஆப்பைத் திறக்கும்போது பதில் வரும்.|எல்லாப் பதில்களும் நேர்மையானவை.|{0} நேர்மையாக விளையாடவில்லை. கப்பல்கள் பதில்களுடன் பொருந்தவில்லை.|பட்டது|தவறியது|மூழ்கியது|கப்பல்",
-  ur: "آپ|کوئی|{0} کی جیت|آپ جیت گئے|{0} کی باری|آپ کی باری|کھیلنے والے کا انتظار|کھیلیں|دوبارہ کھیلیں|ہار مانیں|ہار ماننے کے لیے دوبارہ تھپتھپائیں|{0} نے ہار مان لی|بھیجا نہیں جا سکا|اپنے جہاز چھپائیں|جہاز کو تھپتھپائیں، پھر جہاں سے وہ شروع ہو۔ گھمانے کے لیے دو بار تھپتھپائیں۔|پھینٹیں|تیار|{0} ابھی تیار نہیں|آپ کے جہاز|وہاں جگہ نہیں|تمام جہاز ڈوب گئے|آپ کے جہاز اس آلے پر نہیں ہیں|جواب کا انتظار|جب {0} ایپ کھولیں گے تو جواب آئے گا۔|ہر جواب سچا تھا۔|{0} نے ایمانداری سے نہیں کھیلا۔ جہاز جوابات سے میل نہیں کھاتے۔|نشانہ لگا|خطا|ڈوبا|جہاز",
-  'pa-PK': "تسیں|کوئی|{0} دی جِت|تسیں جِت گئے|{0} دی واری|تہاڈی واری|کھیڈݨ والے دی اڈیک|کھیڈو|فیر کھیڈو|ہار منو|ہار منݨ لئی فیر دباؤ|{0} نے ہار من لئی|گھلیا نہیں جا سکیا|اپݨے جہاز لکاؤ|جہاز نوں دباؤ، فیر جتھوں اوہ شروع ہووے۔ گھماؤݨ لئی دو وار دباؤ۔|پھینٹو|تیار|{0} اجے تیار نہیں|تہاڈے جہاز|اوتھے تھاں نہیں|سارے جہاز ڈُب گئے|تہاڈے جہاز ایس آلے تے نہیں|جواب دی اڈیک|جدوں {0} ایپ کھولے گا تاں جواب آوے گا۔|ہر جواب سچا سی۔|{0} نے ایمانداری نال نہیں کھیڈیا۔ جہاز جواباں نال نہیں ملدے۔|نشانہ لگا|خطا|ڈُبا|جہاز",
-  ka: "თქვენ|ვიღაც|{0} იმარჯვებს|თქვენ გაიმარჯვეთ|{0}: სვლის რიგი|თქვენი რიგია|ველოდებით მოთამაშეს|თამაში|კიდევ ერთხელ|დანებება|დასანებებლად კვლავ შეეხეთ|{0} დანებდა|ვერ გაიგზავნა|დამალეთ გემები|შეეხეთ გემს, შემდეგ მის საწყის ადგილს. მოსაბრუნებლად შეეხეთ ორჯერ.|არევა|მზად ვარ|{0} ჯერ არ არის მზად|თქვენი გემები|იქ ადგილი არ არის|ყველა გემი ჩაიძირა|თქვენი გემები ამ მოწყობილობაზე არ არის|ველოდებით პასუხს|პასუხი მოვა, როცა {0} აპს გახსნის.|ყველა პასუხი პატიოსანი იყო.|{0} არაპატიოსნად თამაშობდა. გემები პასუხებს არ ემთხვევა.|მოხვდა|აცდა|ჩაიძირა|გემი",
-  eu: "Zu|Norbait|{0} irabazlea|Irabazi duzu|{0}: txanda|Zure txanda|Norbait jolasteko zain|Jolastu|Berriro jolastu|Amore eman|Ukitu berriro amore emateko|{0}: amore eman du|Ezin izan da bidali|Ezkutatu zure itsasontziak|Ukitu itsasontzi bat, eta gero non hasi behar duen. Ukitu bi aldiz biratzeko.|Nahastu|Prest|{0} ez dago prest oraindik|Zure itsasontziak|Hor ez dago lekurik|Itsasontzi guztiak hondoratuta|Zure itsasontziak ez daude gailu honetan|Erantzunaren zain|Erantzuna {0} aplikazioan sartzean iritsiko da.|Erantzun guztiak zintzoak izan dira.|{0} ez da garbi aritu. Itsasontziak ez datoz bat erantzunekin.|jota|ura|hondoratuta|itsasontzia",
-  mg: "Ianao|Olona iray|Nandresy i {0}|Nandresy ianao|Anjaran'i {0}|Anjaranao|Miandry mpilalao|Hilalao|Hilalao indray|Hilavo lefona|Tsindrio indray raha hilavo lefona|Nilavo lefona i {0}|Tsy voaray ny fandefasana|Afeno ny sambonao|Tsindrio ny sambo iray, dia ny toerana hanombohany. Tsindrio indroa raha hamadika azy.|Afangaro|Vonona|Mbola tsy vonona i {0}|Ny sambonao|Tsy misy toerana eo|Rendrika daholo ny sambo|Tsy ato amin'ity fitaovana ity ny sambonao|Miandry ny valiny|Ho avy ny valiny rehefa manokatra ny fampiharana i {0}.|Marina daholo ny valiny.|Tsy nilalao ara-drariny i {0}. Tsy mifanaraka amin'ny valiny ny sambo.|voa|diso|rendrika|sambo"
-};
-function textLanguage() {
-  const [language, ...rest] = bitchat.language.split('-');
-  if (language === 'zh') return ['Hant', 'TW', 'HK', 'MO'].some((x) => rest.includes(x)) ? 'zh-TW' : 'zh';
-  return [`${language}-${rest[rest.length - 1]}`, language].find((x) => TEXTS[x]) || 'en';
-}
-function t(text, name) {
-  return TEXTS[textLanguage()].split('|')[TEXTS.en.split('|').indexOf(text)].replace('{0}', () => name);
-}
-function applyLanguage() {
-  document.documentElement.lang = textLanguage();
-  document.documentElement.dir = ['ar', 'fa', 'he', 'pa-PK', 'ur'].includes(textLanguage()) ? 'rtl' : 'ltr';
-}
-const nameOf = (id) => (bitchat.player(id) || { name: t('Someone') }).name;
-const shownName = (id) => (id === bitchat.me ? t('You') : nameOf(id));
-
-// Nobody sends where their ships are, only the hash of it with a random salt. Each shot is answered by
-// the one it was aimed at. After the game both show their ships, and everyone checks them against the
-// hash and against every answer given.
-
+// Nobody sends where their ships are, only the hash of it with a random salt. Each shot is answered by the one
+// it was aimed at. Whoever wins has to show their ships, and everyone checks them against the hash and every answer.
 const SIZE = 10, SHIPS = [5, 4, 3, 3, 2], ALL_HITS = 17;
-const find = (id) => document.getElementById(id);
+// texts: All ships sunk | {0} did not play fair
 
-// crypto.subtle is not there for a page without an origin.
-function sha256(text) {
-  const primes = [];
-  for (let n = 2; primes.length < 64; n++) if (primes.every((p) => n % p)) primes.push(n);
-  const fraction = (x) => ((x - Math.floor(x)) * 0x100000000) | 0;
-  const k = primes.map((p) => fraction(Math.cbrt(p)));
-  const h = primes.slice(0, 8).map((p) => fraction(Math.sqrt(p)));
-  const input = new TextEncoder().encode(text);
-  const bytes = new Uint8Array(((input.length + 8 >> 6) + 1) * 64);
-  bytes.set(input);
-  bytes[input.length] = 0x80;
-  const view = new DataView(bytes.buffer);
-  view.setUint32(bytes.length - 4, input.length * 8);
-  const turn = (x, n) => (x >>> n) | (x << (32 - n));
-  const w = new Int32Array(64);
-  for (let offset = 0; offset < bytes.length; offset += 64) {
-    for (let i = 0; i < 64; i++) {
-      if (i < 16) { w[i] = view.getInt32(offset + i * 4); continue; }
-      const a = w[i - 15], b = w[i - 2];
-      w[i] = w[i - 16] + (turn(a, 7) ^ turn(a, 18) ^ (a >>> 3)) + w[i - 7] + (turn(b, 17) ^ turn(b, 19) ^ (b >>> 10));
-    }
-    const v = h.slice();
-    for (let i = 0; i < 64; i++) {
-      const one = (v[7] + (turn(v[4], 6) ^ turn(v[4], 11) ^ turn(v[4], 25)) + ((v[4] & v[5]) ^ (~v[4] & v[6])) + k[i] + w[i]) | 0;
-      const two = ((turn(v[0], 2) ^ turn(v[0], 13) ^ turn(v[0], 22)) + ((v[0] & v[1]) ^ (v[0] & v[2]) ^ (v[1] & v[2]))) | 0;
-      v.pop();
-      v.unshift((one + two) | 0);
-      v[4] = (v[4] + one) | 0;
-    }
-    v.forEach((x, i) => { h[i] = (h[i] + x) | 0; });
-  }
-  return h.map((x) => (x >>> 0).toString(16).padStart(8, '0')).join('');
-}
-
-// A fleet is five of [cell, isDown], in the order of SHIPS.
-
-function cellsOf(ship, length) {
-  if (!Array.isArray(ship) || !Number.isInteger(ship[0]) || ship[0] < 0 || ship[0] > 99) return null;
-  const [start, isDown] = ship;
-  if ((isDown ? Math.floor(start / SIZE) : start % SIZE) + length > SIZE) return null;
-  return Array.from({ length }, (_, i) => start + i * (isDown ? SIZE : 1));
-}
-
-/** The cells of each ship, or null if this is no proper fleet. */
+/** The cells of each ship, or null if this is no proper fleet. A fleet is five of [cell, isDown]. */
 function layout(fleet) {
   if (!Array.isArray(fleet) || fleet.length !== SHIPS.length) return null;
-  const ships = fleet.map((ship, i) => cellsOf(ship, SHIPS[i]));
-  if (ships.some((cells) => !cells) || new Set(ships.flat()).size !== ALL_HITS) return null;
-  return ships;
-}
-
-function random(limit) {
-  return crypto.getRandomValues(new Uint32Array(1))[0] % limit;
-}
-
-function randomFleet() {
-  for (;;) {
-    const fleet = SHIPS.map(() => [random(100), random(2)]);
-    if (layout(fleet)) return fleet;
-  }
-}
-
-const sealOf = (round, player, salt, fleet) => sha256(['sea-battle', round, player, salt, JSON.stringify(fleet)].join('|'));
-
-// The game, read from the messages of the session in their order.
-
-let game;
-
-const newGame = (round, first, second) => ({
-  round, players: [first, second], seals: {}, shots: [], shown: {}, winner: null, why: null, cheat: null
-});
-
-const targetOf = (shooter) => game.players[1 - game.players.indexOf(shooter)];
-const lastShot = () => game.shots[game.shots.length - 1];
-const isWaitingForAnswer = () => game.shots.length > 0 && lastShot().hit === undefined;
-const shotsAt = (player) => game.shots.filter((shot) => shot.from !== player);
-/** Who shoots next. A hit gives another go. */
-function shooter() {
-  const last = lastShot();
-  return !last ? game.players[0] : last.hit ? last.from : targetOf(last.from);
-}
-const isRunning = () => !game.winner && game.players.every((id) => id && game.seals[id]);
-
-/** Whether what someone showed fits what they had sealed and answered. */
-function isHonest(player) {
-  const { salt, fleet } = game.shown[player];
-  const ships = layout(fleet);
-  if (!ships || sealOf(game.round, player, salt, fleet) !== game.seals[player]) return false;
-  const hits = new Set();
-  return shotsAt(player).every((shot) => {
-    if (shot.hit === undefined) return true;
-    const ship = ships.find((cells) => cells.includes(shot.at));
-    if (ship) hits.add(shot.at);
-    const sunk = ship && ship.every((cell) => hits.has(cell)) ? ship : [];
-    return shot.hit === !!ship && JSON.stringify(shot.sunk) === JSON.stringify(sunk);
+  const ships = fleet.map((ship, i) => {
+    if (!Array.isArray(ship) || !isInt(ship[0], 0, 99) || (ship[1] ? Math.floor(ship[0] / SIZE) : ship[0] % SIZE) + SHIPS[i] > SIZE) return null;
+    return range(SHIPS[i], (k) => ship[0] + k * (ship[1] ? SIZE : 1));
   });
+  return ships.some((cells) => !cells) || new Set(ships.flat()).size !== ALL_HITS ? null : ships;
+}
+function randomFleet() {
+  const random = Random(secret());
+  for (;;) { const fleet = SHIPS.map(() => [random.int(100), random.int(2)]); if (layout(fleet)) return fleet; }
+}
+const sealOf = (seat, { salt, fleet }) => sha256(['sea', seat, salt, JSON.stringify(fleet)].join('|')).slice(0, 32);
+const lastShot = (s) => s.shots[s.shots.length - 1];
+const isAsked = (s) => s.shots.length > 0 && lastShot(s).hit === undefined;
+const isRunning = (s) => s.seals.every(Boolean) && s.won < 0 && !s.end;
+const shooter = (s) => { const last = lastShot(s); return !last ? 0 : last.hit ? last.seat : 1 - last.seat; };
+const answer = (ships, shots, at) => { const ship = ships.find((cells) => cells.includes(at)), hits = new Set(shots.filter((x) => x.hit).map((x) => x.at).concat(at)); return [!!ship, ship && ship.every((c) => hits.has(c)) ? ship : []]; };
+function isHonest(s, seat, kept) {
+  const ships = layout(kept.fleet), before = [];
+  if (!ships || sealOf(seat, kept) !== s.seals[seat]) return false;
+  return s.shots.filter((x) => x.seat !== seat && x.hit !== undefined).every((x) => { const [hit, sunk] = answer(ships, before, x.at); before.push(x); return hit === x.hit && JSON.stringify(sunk) === JSON.stringify(x.sunk); });
+}
+/** What a phone owes the others without anyone tapping. */
+function duty(s, seat, kept) {
+  if (!kept || !s.seals[seat] || s.end) return null;
+  if (isRunning(s) && isAsked(s) && lastShot(s).seat !== seat) { const [hit, sunk] = answer(layout(kept.fleet), s.shots.filter((x) => x.seat !== seat), lastShot(s).at); return { n: s.shots.length - 1, hit, sunk }; }
+  return s.won === seat ? { salt: kept.salt, fleet: kept.fleet } : null;
 }
 
-function apply({ from, data }) {
-  if (!data || typeof data !== 'object') return;
-  if (data.t === 'sit') {
-    if (!game.players.includes(from)) { const free = game.players.indexOf(null); if (free >= 0) game.players[free] = from; }
+// Our ships stay on this phone until the end. Those of a practice game are not kept at all.
+let view, draft = null, trial = null, held = null, aim = -1, sent = '', shotAt = 0;
+const robots = {}, effects = [];
+const ours = () => { const kept = match.isPractice ? trial : Store.get('fleet'); return kept && view.seat >= 0 && kept.seal && kept.seal === view.state.seals[view.seat] ? kept : null; };
+const foe = () => (view.seat < 0 ? 1 : 1 - view.seat);
+const isHiding = () => view.seat >= 0 && view.isOn && !view.isOver && !view.state.seals[view.seat];
+const shotsAt = (seat) => view.state.shots.filter((x) => x.seat !== seat);
+const canShoot = () => view.seat >= 0 && !view.isOver && isRunning(view.state) && !isAsked(view.state) && shooter(view.state) === view.seat;
+
+function hull(c, S, start, length, isDown, look) {
+  c.save();
+  c.translate((start % SIZE) * S, Math.floor(start / SIZE) * S);
+  if (isDown) { c.translate(S, 0); c.rotate(Math.PI / 2); }
+  const L = length * S, body = (inset) => { const a = S * (0.07 + inset), b = L - S * (0.05 + inset * 1.6), t = S * (0.17 + inset), u = S * (0.83 - inset); c.beginPath(); c.moveTo(a, t + S * 0.09); c.quadraticCurveTo(a, t, a + S * 0.12, t); c.lineTo(b - S * 0.62, t); c.quadraticCurveTo(b - S * 0.12, t + S * 0.06, b, S / 2); c.quadraticCurveTo(b - S * 0.12, u - S * 0.06, b - S * 0.62, u); c.lineTo(a + S * 0.12, u); c.quadraticCurveTo(a, u, a, u - S * 0.09); c.closePath(); };
+  const [dark, mid, light] = look === 'bad' ? ['#8c2f22', '#c8553d', '#e08a72'] : look === 'sunk' ? ['#2c2522', '#4a3d37', '#5e4e46'] : ['#3b474d', '#8d9a9c', '#b6c0bf'];
+  if (look === 'held') { c.shadowColor = 'rgba(0,0,0,.45)'; c.shadowBlur = 14; c.shadowOffsetY = 7; }
+  body(0); c.fillStyle = dark; c.fill(); c.shadowColor = 'transparent';
+  body(0.06); c.fillStyle = mid; c.fill(); body(0.15); c.fillStyle = light; c.fill();
+  c.fillStyle = dark;
+  const guns = length > 3 ? [0.75, length - 1.35] : length === 3 ? [length - 1.3] : [];
+  for (const g of guns) { c.beginPath(); c.arc(g * S, S / 2, S * 0.15, 0, 7); c.fill(); c.fillRect(g * S, S * 0.465, S * 0.36, S * 0.07); }
+  const mast = (length > 3 ? length / 2 - 0.3 : 0.62) * S; c.fillStyle = mid; c.beginPath(); c.roundRect(mast, S * 0.33, S * 0.5, S * 0.34, S * 0.08); c.fill(); c.fillStyle = dark; c.beginPath(); c.roundRect(mast + S * 0.12, S * 0.41, S * 0.2, S * 0.18, S * 0.05); c.fill();
+  c.restore();
+}
+function water(c, w, S) {
+  const g = c.createLinearGradient(0, 0, w, w); g.addColorStop(0, '#3f7d92'); g.addColorStop(1, '#28566b'); c.fillStyle = g; c.fillRect(0, 0, w, w);
+  const now = performance.now() / 1000;
+  c.strokeStyle = 'rgba(255,255,255,.13)'; c.lineWidth = Math.max(1, S * 0.05); c.lineCap = 'round';
+  for (let i = 0; i < 26; i++) { const x = ((i * 0.377 + now * 0.012 * (1 + i % 3)) % 1.1 - 0.05) * w, y = (i * 0.613 % 1) * w + Math.sin(now + i) * S * 0.1, l = S * (0.3 + i % 4 * 0.1); c.globalAlpha = 0.5 + 0.5 * Math.sin(now * 1.3 + i * 2); c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x + l / 2, y - S * 0.13, x + l, y); c.stroke(); }
+  c.globalAlpha = 1; c.strokeStyle = 'rgba(255,255,255,.1)'; c.lineWidth = 1; c.beginPath(); for (let i = 1; i < SIZE; i++) { c.moveTo(i * S, 0); c.lineTo(i * S, w); c.moveTo(0, i * S); c.lineTo(w, i * S); } c.stroke();
+}
+const middle = (at, S) => [(at % SIZE + 0.5) * S, (Math.floor(at / SIZE) + 0.5) * S];
+function fire(c, x, y, S, seed) {
+  const now = performance.now() / 1000 + seed;
+  c.fillStyle = 'rgba(30,18,12,.55)'; c.beginPath(); c.arc(x, y, S * 0.33, 0, 7); c.fill();
+  for (let i = 0; i < 3; i++) { const p = (now * 0.45 + i / 3) % 1; c.fillStyle = `rgba(60,52,48,${0.34 * (1 - p)})`; c.beginPath(); c.arc(x + Math.sin(now + i * 2) * S * 0.12, y - p * S * 0.85, S * (0.12 + p * 0.22), 0, 7); c.fill(); }
+  for (const [r, color] of [[0.27, '#d8532f'], [0.19, '#f0913a'], [0.1, '#ffe08a']]) { const f = S * r * (1 + 0.16 * Math.sin(now * 9 + r * 40)); c.fillStyle = color; c.beginPath(); c.moveTo(x, y - f * 1.75); c.quadraticCurveTo(x + f * 1.25, y - f * 0.1, x + f * 0.8, y + f * 0.55); c.quadraticCurveTo(x, y + f * 1.2, x - f * 0.8, y + f * 0.55); c.quadraticCurveTo(x - f * 1.25, y - f * 0.1, x, y - f * 1.75); c.fill(); }
+}
+function drawSea(c, w, seat) {
+  if (!view) return;
+  const S = w / SIZE, s = view.state, isMain = seat === foe() || isHiding();
+  water(c, w, S);
+  if (isMain && isHiding()) {
+    draft.forEach((ship, i) => { if (!held || held.i !== i) hull(c, S, ship[0], SHIPS[i], ship[1]); });
+    if (held) hull(c, S, held.ship[0], SHIPS[held.i], held.ship[1], held.isFree ? 'held' : 'bad');
     return;
   }
-  if (!game.players.includes(from) || data.g !== game.round) return;
-  switch (data.t) {
-    case 'seal':
-      if (!game.seals[from] && !game.winner && typeof data.seal === 'string') game.seals[from] = data.seal;
-      break;
-    case 'shot':
-      if (!isRunning() || isWaitingForAnswer() || shooter() !== from || data.n !== game.shots.length) return;
-      if (!Number.isInteger(data.at) || data.at < 0 || data.at > 99) return;
-      if (game.shots.some((shot) => shot.from === from && shot.at === data.at)) return;
-      game.shots.push({ from, at: data.at, hit: undefined, sunk: [] });
-      break;
-    case 'answer': {
-      if (!isRunning() || !isWaitingForAnswer() || lastShot().from === from || data.n !== game.shots.length - 1) return;
-      const shot = lastShot();
-      const sunk = Array.isArray(data.sunk) ? data.sunk.filter((c) => Number.isInteger(c) && c >= 0 && c < 100).slice(0, 5) : [];
-      shot.hit = data.hit === true;
-      shot.sunk = shot.hit ? sunk : [];
-      if (game.shots.filter((s) => s.from === shot.from && s.hit).length === ALL_HITS) {
-        game.winner = shot.from;
-        game.why = ['All ships sunk'];
-      }
-      break;
-    }
-    case 'resign':
-      if (game.winner || !targetOf(from)) return;
-      game.winner = targetOf(from);
-      game.why = ['{0} gave up', from];
-      break;
-    case 'show':
-      if (!game.winner || game.shown[from] || !game.seals[from]) return;
-      game.shown[from] = { salt: String(data.salt), fleet: data.fleet };
-      if (!isHonest(from)) game.cheat = from;
-      break;
-    case 'again':
-      if (game.winner) game = newGame(game.round + 1, game.players[1], game.players[0]);
-      break;
-  }
-}
-
-function replay() {
-  const opponent = bitchat.kind === 'direct' && bitchat.players.find((p) => p.id !== bitchat.host);
-  game = newGame(0, bitchat.host, opponent ? opponent.id : null);
-  for (const message of bitchat.messages()) apply(message);
-}
-
-// Our own side.
-
-const isPlaying = () => game.players.includes(bitchat.me);
-/** Our ships and salt of this round. They are kept on this device only, until the game is over. */
-const secret = () => (bitchat.saved && bitchat.saved.round === game.round ? bitchat.saved : null);
-let draft = null;
-let picked = -1;
-let isSending = false;
-let problem = '';
-
-async function send(data) {
-  if (isSending) return;
-  isSending = true;
-  problem = '';
-  try {
-    await bitchat.send({ ...data, g: game.round });
-  } catch (error) {
-    problem = t('Could not send that');
-  }
-  isSending = false;
-  update();
-}
-
-async function seal() {
-  if (isSending) return;
-  const salt = [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, '0')).join('');
-  const kept = { round: game.round, salt, fleet: draft };
-  try {
-    // Kept first: once the seal is out, only these ships fit it.
-    await bitchat.save(kept);
-  } catch (error) {
-    problem = t('Could not send that');
-    return update();
-  }
-  await send({ t: 'seal', seal: sealOf(game.round, bitchat.me, salt, draft) });
-}
-
-/** What the app owes the others without anyone tapping. */
-function duty() {
-  const own = secret();
-  if (!isPlaying() || !own || !game.seals[bitchat.me]) return null;
-  if (isRunning() && isWaitingForAnswer() && lastShot().from !== bitchat.me) {
-    const { at } = lastShot();
-    const ship = layout(own.fleet).find((cells) => cells.includes(at));
-    const hits = new Set(shotsAt(bitchat.me).filter((shot) => shot.hit).map((shot) => shot.at).concat(at));
-    return { t: 'answer', n: game.shots.length - 1, hit: !!ship, sunk: ship && ship.every((cell) => hits.has(cell)) ? ship : [] };
-  }
-  if (game.winner && !game.shown[bitchat.me]) return { t: 'show', salt: own.salt, fleet: own.fleet };
-  return null;
-}
-
-function update() {
-  const owed = duty();
-  render();
-  if (owed && !isSending && !problem) send(owed);
-}
-
-// What is on screen.
-
-function sea(player, isSmall, onTap, ships) {
-  const element = document.createElement('div');
-  element.dir = 'ltr';
-  element.className = 'sea' + (isSmall ? ' small' : '');
-  const shots = shotsAt(player);
-  const latest = shots[shots.length - 1];
-  const sunk = new Set(shots.flatMap((shot) => shot.sunk));
-  const whole = new Set((ships || []).flat());
-  for (let i = 0; i < 100; i++) {
-    const shot = shots.find((s) => s.at === i);
-    const cell = document.createElement(onTap ? 'button' : 'div');
-    const what = !shot ? '' : shot.hit === undefined ? 'asked' : shot.hit ? (sunk.has(i) ? 'hit sunk' : 'hit') : 'miss';
-    cell.className = `cell ${whole.has(i) ? 'ship' : ''} ${what}${shot && shot === latest ? ' latest' : ''}`;
-    if (onTap) {
-      const label = !shot ? whole.has(i) && 'ship' : shot.hit === undefined ? '' : !shot.hit ? 'miss' : sunk.has(i) ? 'sunk' : 'hit';
-      cell.onclick = () => onTap(i);
-      cell.setAttribute('aria-label', `${'ABCDEFGHIJ'[i % 10]}${Math.floor(i / 10) + 1}${label ? ', ' + t(label) : ''}`);
-    }
-    element.append(cell);
-  }
-  return element;
-}
-
-function place(cell) {
-  const ships = layout(draft);
-  const touched = ships.findIndex((cells) => cells.includes(cell));
-  const move = (i, ship) => {
-    const changed = draft.map((old, j) => (i === j ? ship : old));
-    if (!layout(changed)) return false;
-    draft = changed;
-    return true;
-  };
-  if (picked < 0) {
-    picked = touched;
-  } else if (touched === picked) {
-    // A second tap turns it, around the first cell that leaves room.
-    const [start, isDown] = draft[picked];
-    const turned = Array.from({ length: SHIPS[picked] }, (_, i) => start - i * (isDown ? 1 : SIZE)).some((s) => move(picked, [s, isDown ? 0 : 1]));
-    if (!turned) problem = t('No room there');
-    picked = -1;
-  } else if (touched >= 0) {
-    picked = touched;
-  } else {
-    if (!move(picked, [cell, draft[picked][1]])) problem = t('No room there');
-    picked = -1;
-  }
-  bitchat.haptic(problem ? 'error' : 'tap');
-  render();
-  problem = '';
-}
-
-function title(text) {
-  const element = document.createElement('h2');
-  element.textContent = text;
-  return element;
-}
-
-function render() {
-  const seas = [], actions = [];
-  let status = '', hint = '';
-  const { me } = bitchat;
-  const [first, second] = game.players;
-  const own = secret();
-  const shownShips = (id) => (game.shown[id] ? layout(game.shown[id].fleet) : null);
-
-  if (!isPlaying()) {
-    status = !second || !first ? t('Waiting for someone to play') : game.winner ? t('{0} won', nameOf(game.winner)) :
-      !isRunning() ? t('{0} is not ready yet', nameOf(game.players.find((id) => !game.seals[id]))) : t("{0}'s turn", nameOf(shooter()));
-    if (!first || !second) actions.push([t('Play'), () => send({ t: 'sit' }), true]);
-    else game.players.forEach((id) => seas.push(title(nameOf(id)), sea(id, true, null, shownShips(id))));
-  } else if (!game.seals[me] && !game.winner) {
-    if (!draft) draft = randomFleet();
-    status = t('Hide your ships');
-    hint = t('Tap a ship, then where it should start. Tap it twice to turn it.');
-    const element = sea(null, false, place, layout(draft));
-    if (picked >= 0) layout(draft)[picked].forEach((i) => element.children[i].classList.add('latest'));
-    seas.push(element);
-    actions.push([t('Shuffle'), () => { draft = randomFleet(); picked = -1; render(); }], [t('Ready'), seal, true]);
-  } else {
-    const opponent = targetOf(me);
-    const isMine = isRunning() && !isWaitingForAnswer() && shooter() === me;
-    if (game.winner) status = `${game.winner === me ? t('You won') : t('{0} won', nameOf(game.winner))} · ${t(game.why[0], nameOf(game.why[1]))}`;
-    else if (!opponent) status = t('Waiting for someone to play');
-    else if (!isRunning()) status = t('{0} is not ready yet', nameOf(opponent));
-    else if (!own) status = t('Your ships are not on this device');
-    else if (isWaitingForAnswer()) status = lastShot().from === me ? t('Waiting for the answer') : t("{0}'s turn", nameOf(opponent));
-    else status = isMine ? t('Your turn') : t("{0}'s turn", nameOf(opponent));
-    if (isWaitingForAnswer() && !game.winner && lastShot().from === me) {
-      const person = bitchat.player(opponent);
-      if (person && !person.here) hint = t('The answer comes when {0} opens the app.', person.name);
-    }
-    if (opponent && (isRunning() || game.winner)) {
-      seas.push(title(nameOf(opponent)), sea(opponent, false, (at) => {
-        if (isMine && !game.shots.some((shot) => shot.from === me && shot.at === at)) send({ t: 'shot', n: game.shots.length, at });
-      }, shownShips(opponent)));
-    }
-    seas.push(title(t('Your ships')), sea(me, true, null, own ? layout(own.fleet) : shownShips(me)));
-    if (game.winner) {
-      if (opponent && game.shown[opponent] && !game.cheat) hint = t('Every answer was honest.');
-      actions.push([t('Play again'), () => { draft = null; send({ t: 'again' }); }, true]);
-    } else if (isRunning()) {
-      let isSure = false;
-      actions.push([t('Give up'), (button) => {
-        if (isSure) return send({ t: 'resign' });
-        isSure = true;
-        button.textContent = t('Tap again to give up');
-      }]);
+  const shots = shotsAt(seat), sunk = shots.filter((x) => x.sunk.length).map((x) => x.sunk), kept = seat === view.seat ? ours() : null;
+  const fleet = kept ? kept.fleet : s.shown[seat];
+  if (fleet) { const cells = layout(fleet), down = new Set(sunk.flat()); fleet.forEach((ship, i) => hull(c, S, ship[0], SHIPS[i], ship[1], cells[i].every((x) => down.has(x)) ? 'sunk' : '')); }
+  else for (const cells of sunk) hull(c, S, cells[0], cells.length, cells[1] - cells[0] === SIZE, 'sunk');
+  const now = performance.now();
+  for (const x of shots) {
+    const [px, py] = middle(x.at, S), e = effects.find((f) => f.seat === seat && f.at === x.at), age = e ? (now - e.from) / 900 : 9;
+    if (x.hit === undefined) {
+      const p = (now / 700) % 1; c.strokeStyle = `rgba(255,255,255,${1 - p})`; c.lineWidth = S * 0.07; c.beginPath(); c.arc(px, py, S * (0.12 + p * 0.36), 0, 7); c.stroke();
+      const fall = clamp((now - shotAt) / 420, 0, 1); c.fillStyle = '#211c19'; c.beginPath(); c.arc(px, py - (1 - fall) * w * 0.5, S * (0.3 - 0.14 * fall), 0, 7); c.fill();
+    } else if (x.hit) fire(c, px, py, S, x.at);
+    else { c.fillStyle = 'rgba(255,255,255,.82)'; c.beginPath(); c.arc(px, py, S * 0.13, 0, 7); c.fill(); c.strokeStyle = 'rgba(255,255,255,.3)'; c.lineWidth = S * 0.05; c.beginPath(); c.arc(px, py, S * 0.28, 0, 7); c.stroke(); }
+    if (age < 1) for (let i = 0; i < 16; i++) {
+      const a = i * 0.393 + x.at, far = S * (x.hit ? 1.5 : 1) * (0.5 + (i * 7 % 5) / 5) * (1 - (1 - age) ** 3);
+      c.fillStyle = x.hit ? ['#ffe08a', '#f0913a', '#d8532f', '#4a3d37'][i % 4] : 'rgba(255,255,255,.9)'; c.globalAlpha = 1 - age;
+      c.beginPath(); c.arc(px + Math.cos(a) * far, py + Math.sin(a) * far * 0.8 - Math.sin(age * Math.PI) * S * 0.7, S * 0.13 * (1.4 - age), 0, 7); c.fill(); c.globalAlpha = 1;
     }
   }
-  if (game.cheat) hint = t('{0} did not play fair. The ships do not match the answers.', nameOf(game.cheat));
-
-  find('status').textContent = problem || status;
-  find('hint').textContent = hint;
-  find('seas').replaceChildren(...seas);
-  find('actions').replaceChildren(...actions.map(([text, action, isMain]) => {
-    const button = document.createElement('button');
-    button.className = 'pill' + (isMain ? ' main' : '');
-    button.textContent = text;
-    button.onclick = () => action(button);
-    return button;
-  }));
+  if (isMain && aim >= 0) {
+    const [px, py] = middle(aim, S), isFree = !shots.some((x) => x.at === aim);
+    c.fillStyle = 'rgba(255,255,255,.13)'; c.fillRect(0, py - S / 2, w, S); c.fillRect(px - S / 2, 0, S, w);
+    c.strokeStyle = isFree ? '#ffe08a' : 'rgba(255,255,255,.4)'; c.lineWidth = S * 0.08; c.beginPath(); c.arc(px, py, S * 0.42, 0, 7); for (const [x, y] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { c.moveTo(px + x * S * 0.24, py + y * S * 0.24); c.lineTo(px + x * S * 0.62, py + y * S * 0.62); } c.stroke();
+  }
 }
 
-let isReady = false;
-bitchat.on('message', (message) => {
-  if (!isReady) return;
-  const { round } = game;
-  problem = '';
-  if (message.late) replay(); else apply(message);
-  if (game.round !== round) { draft = null; picked = -1; }
-  const last = lastShot();
-  if (last && last.hit && message.data && message.data.t === 'answer') bitchat.haptic(last.from === bitchat.me ? 'success' : 'error');
-  update();
+const label = (seat) => (x, y) => { const at = y * SIZE + x, shot = view && view.state.shots.find((z) => z.seat !== seat() && z.at === at); return `${'ABCDEFGHIJ'[x]}${y + 1}${!shot || shot.hit === undefined ? '' : `, ${shot.hit ? t('hit') : t('miss')}`}`; };
+const main = $('#sea'), home = $('#home .sea');
+const big = Board(main, { cols: SIZE, rows: SIZE, tap: (x, y, i) => (isHiding() ? turnAt(i) : shoot(i)), label: label(() => foe()) }), little = Board(home, { cols: SIZE, rows: SIZE, label: label(() => 1 - foe()) });
+const stages = [[main, () => (isHiding() ? view.seat : foe())], [home, () => 1 - foe()]].map(([node, seat]) => { const canvas = el('canvas'); node.prepend(canvas); return Stage(canvas, { isLive: !isCalm, draw: (c, w) => view && drawSea(c, w, seat()) }); });
+stages[0].canvas.parentElement.style.position = 'relative';
+
+const cellAt = (e) => { const [x, y] = stages[0].at(e); return x < 0 || x >= 1 || y < 0 || y >= 1 ? -1 : Math.floor(y * SIZE) * SIZE + Math.floor(x * SIZE); };
+const shipAt = (cell) => layout(draft).findIndex((cells) => cells.includes(cell));
+const swap = (i, ship) => draft.map((old, k) => (k === i ? ship : old));
+function turnAt(cell) {
+  const i = shipAt(cell);
+  if (i < 0) return;
+  const [start, isDown] = draft[i], way = isDown ? 1 : SIZE;
+  const fit = range(SHIPS[i]).map((k) => start - k * way).concat(range(100)).map((at) => [at, isDown ? 0 : 1]).find((ship) => layout(swap(i, ship)));
+  if (fit) { draft = swap(i, fit); play('slide'); buzz(); }
+  stages[0].redraw();
+}
+function shoot(at) {
+  if (!canShoot() || at < 0 || view.state.shots.some((x) => x.seat === view.seat && x.at === at)) return;
+  shotAt = performance.now(); match.move({ n: view.state.shots.length, at });
+}
+onDrag(main, {
+  down(e) {
+    const cell = cellAt(e);
+    if (view && isHiding()) { const i = shipAt(cell); if (i < 0) return false; held = { i, ship: draft[i], from: cell, isFree: true, hasMoved: false }; } else if (view && canShoot()) aim = cell; else return false;
+    stages[0].redraw();
+  },
+  move(e) {
+    const cell = cellAt(e);
+    if (held) {
+      if (cell < 0 || cell === held.from && !held.hasMoved) return;
+      const [start, isDown] = draft[held.i], dx = cell % SIZE - held.from % SIZE, dy = Math.floor(cell / SIZE) - Math.floor(held.from / SIZE), long = SIZE - SHIPS[held.i];
+      const x = clamp(start % SIZE + dx, 0, isDown ? 9 : long), y = clamp(Math.floor(start / SIZE) + dy, 0, isDown ? long : 9), at = y * SIZE + x;
+      if (at !== held.ship[0]) { held.hasMoved = true; held.ship = [at, isDown]; held.isFree = !!layout(swap(held.i, held.ship)); play('tap'); }
+    } else if (cell !== aim) { aim = cell; if (cell >= 0) buzz(); }
+    stages[0].redraw();
+  },
+  up(e) {
+    if (held) { const { i, ship, from, isFree, hasMoved } = held; held = null; if (!hasMoved) turnAt(from); else if (isFree) { draft = swap(i, ship); play('place'); } else play('no'); }
+    else { const at = aim; aim = -1; if (e.type === 'pointerup') shoot(at); }
+    stages[0].redraw();
+  }
 });
-bitchat.on('players', () => {
-  if (!isReady) return;
-  problem = '';
-  update();
-});
-bitchat.start().then(() => {
-  applyLanguage();
-  isReady = true;
-  replay();
-  update();
+
+async function hide() {
+  const kept = { salt: secret() + secret(), fleet: draft };
+  kept.seal = sealOf(view.seat, kept);
+  // Kept first: once the seal is out, only these ships fit it.
+  if (match.isPractice) trial = kept; else { Store.set('fleet', kept); await Store.flush(); }
+  draft = null; match.move({ seal: kept.seal });
+}
+function owe(d) {
+  const key = JSON.stringify(d) + match.match.count;
+  if (sent === key) return;
+  sent = key;
+  setTimeout(async () => { while (isSending) await wait(40); const before = match.match.count; await match.move(d); if (match.match.count === before) sent = ''; }, match.isPractice ? 520 : 60);
+}
+/** Where a ship is likely to be, by counting every way the ones left could lie. */
+function guess(s, seat, random) {
+  const shots = s.shots.filter((x) => x.seat === seat), sunk = new Set(shots.flatMap((x) => x.sunk)), known = new Map(shots.map((x) => [x.at, x.hit])), open = new Set(shots.filter((x) => x.hit && !sunk.has(x.at)).map((x) => x.at));
+  const left = SHIPS.slice(); shots.forEach((x) => { if (x.sunk.length) left.splice(left.indexOf(x.sunk.length), 1); });
+  const heat = Array(100).fill(0);
+  for (const length of left) for (const way of [1, SIZE]) for (let at = 0; at < 100; at++) {
+    if ((way === 1 ? at % SIZE : Math.floor(at / SIZE)) + length > SIZE) continue;
+    const cells = range(length, (k) => at + k * way), hits = cells.filter((x) => open.has(x)).length;
+    if (cells.some((x) => sunk.has(x) || known.get(x) === false) || open.size && !hits) continue;
+    cells.forEach((x) => { if (!known.has(x)) heat[x] += 1 + hits * hits * 40; });
+  }
+  const most = Math.max(...heat), good = range(100).filter((x) => heat[x] >= most * 0.86 && heat[x] > 0);
+  return random.pick(good.length ? good : range(100).filter((x) => !known.has(x)));
+}
+
+const match = Game({
+  seats: 2, isFree: true, botWait: 750, colors: [INKS.clay, INKS.teal],
+  setup: () => ({ seals: [null, null], shots: [], shown: [null, null], won: -1, end: null }),
+  canAct: (s, seat) => (!s.seals.every(Boolean) ? !s.seals[seat] : isRunning(s) && !isAsked(s) && shooter(s) === seat),
+  play(s, d, seat, { players }) {
+    if (!d || typeof d !== 'object') return false;
+    if (typeof d.seal === 'string') { if (s.seals[seat]) return false; s.seals[seat] = d.seal; return; }
+    if (d.fleet) {
+      if (s.won !== seat) return false;
+      const kept = { salt: String(d.salt), fleet: d.fleet };
+      if (isHonest(s, seat, kept)) { s.shown[seat] = d.fleet; s.end = { winner: seat, why: 'All ships sunk' }; } else s.end = { winner: 1 - seat, why: ['{0} did not play fair', players[seat]] };
+      return;
+    }
+    if (!isRunning(s)) return false;
+    if (d.at !== undefined) {
+      if (isAsked(s) || shooter(s) !== seat || d.n !== s.shots.length || !isInt(d.at, 0, 99) || s.shots.some((x) => x.seat === seat && x.at === d.at)) return false;
+      s.shots.push({ seat, at: d.at, sunk: [] });
+      return;
+    }
+    if (!isAsked(s) || lastShot(s).seat === seat || d.n !== s.shots.length - 1 || typeof d.hit !== 'boolean') return false;
+    const shot = lastShot(s);
+    shot.hit = d.hit;
+    shot.sunk = d.hit && Array.isArray(d.sunk) && d.sunk.length <= 5 && d.sunk.every((x) => isInt(x, 0, 99)) ? d.sunk : [];
+    if (s.shots.filter((x) => x.seat === shot.seat && x.hit).length === ALL_HITS) s.won = shot.seat;
+  },
+  result: (s) => s.end,
+  points: (s, seat) => s.shots.filter((x) => x.seat === seat && x.sunk.length).length,
+  bot(s, seat, random) {
+    if (!s.seals[seat]) { robots[seat] = { salt: secret(), fleet: randomFleet() }; return { seal: sealOf(seat, robots[seat]) }; }
+    const owed = duty(s, seat, robots[seat]);
+    return owed || (isRunning(s) && !isAsked(s) && shooter(s) === seat ? { n: s.shots.length, at: guess(s, seat, random) } : null);
+  },
+  sound(v) { const { data } = v.last; return data.at !== undefined ? 'whoosh' : data.hit === undefined ? 'place' : data.hit ? 'boom' : 'splash'; },
+  status(s, v) {
+    view = v;
+    if (v.seat >= 0 && isHiding()) return t('Hide your ships');
+    if (!s.seals.every(Boolean)) return t('Waiting for {0}', nameOf(v.players[s.seals.indexOf(null)]));
+    if (v.seat >= 0 && !ours() && !match.isPractice && s.won < 0) return t('Your ships are not on this phone');
+    if (s.won >= 0) return '';
+    const who = isAsked(s) ? lastShot(s).seat : shooter(s), last = lastShot(s);
+    if (last && last.sunk.length && last.seat === v.seat) return t('You sank a ship!');
+    return who === v.seat ? t('Your turn') : t("{0}'s turn", nameOf(v.players[who]));
+  },
+  hint(s, v) {
+    view = v;
+    if (v.seat >= 0 && isHiding()) return t('Drag a ship to move it. Tap it to turn it.');
+    const last = lastShot(s);
+    if (isAsked(s) && last.seat === v.seat && !match.isPractice && !(bitchat.player(v.players[1 - v.seat]) || {}).here) return t('The answer comes when {0} opens the app', nameOf(v.players[1 - v.seat]));
+    return s.shots.length === 0 && canShoot() ? t('Slide your finger to aim, let go to shoot') : '';
+  },
+  buttons(s, v, add) { view = v; if (v.seat >= 0 && isHiding()) { add(t('Shuffle'), () => { draft = randomFleet(); play('dice'); stages[0].redraw(); }, 'button.pill.soft'); add(t('Ready'), hide); } },
+  render(v) {
+    view = v;
+    const { state: s, seat } = v;
+    if (isHiding()) { if (!draft) draft = randomFleet(); } else { draft = null; held = null; }
+    if (!canShoot()) aim = -1;
+    const own = seat >= 0 ? ours() : null, last = lastShot(s);
+    if (v.isStart) effects.length = 0;
+    if (v.isNew && v.last.data.at !== undefined && v.last.seat !== seat) shotAt = performance.now();
+    if (v.isNew && typeof v.last.data.hit === 'boolean') {
+      effects.push({ seat: 1 - last.seat, at: last.at, from: performance.now() });
+      if (last.hit && last.seat !== seat && seat >= 0) { buzz('error'); home.classList.remove('jolt'); void home.offsetWidth; home.classList.add('jolt'); } else if (last.hit) buzz('success');
+    }
+    const isBare = !s.seals.every(Boolean); $('#home').hidden = $('#left').hidden = isBare; $('#low2').classList.toggle('bare', isBare);
+    $('#home small').textContent = seat >= 0 ? t('Your ships') : v.players.length > 1 ? nameOf(v.players[0]) : '';
+    const sunk = shotsAt(foe()).filter((x) => x.sunk.length).map((x) => x.sunk.length);
+    $('#left').replaceChildren(el('small', {}, seat >= 0 ? t('Still to find') : v.players[1] ? nameOf(v.players[1]) : ''), ...SHIPS.map((n) => { const k = sunk.indexOf(n); if (k >= 0) sunk.splice(k, 1); return el('div.boat' + (k >= 0 ? '.down' : ''), { role: 'img', 'aria-label': `${n}${k >= 0 ? ', ' + t('sunk') : ''}` }, range(n, () => el('i'))); }));
+    big.show([]); little.show([]);
+    stages.forEach((stage) => stage.redraw());
+    const owed = seat >= 0 && v.isOn && !v.isOver && duty(s, seat, own);
+    if (owed) owe(owed);
+  }
 });
 </script>
-</body>
-</html>

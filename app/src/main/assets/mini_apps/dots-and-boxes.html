@@ -1,0 +1,67 @@
+<!doctype html>
+<title>Dots and boxes</title>
+<meta name="description" content="Draw a line. Close a box and go again.">
+<meta name="bitchat-icon" content="🔲">
+<meta name="bitchat-players" content="2-4">
+<!--kit-->
+<style>
+  #sheet { padding: 14px; border-radius: 6px; background: #fdfaf2; box-shadow: var(--shadow);
+    background-image: linear-gradient(rgba(79,115,144,.13) 1px, transparent 1px), linear-gradient(90deg, rgba(79,115,144,.13) 1px, transparent 1px); background-size: 18px 18px; }
+  svg { display: block; width: 100%; direction: ltr; overflow: visible; }
+  .line { stroke-width: 7; stroke-linecap: round; fill: none; transition: stroke .2s; }
+  .line.free { stroke: rgba(0,0,0,.05); } .line.new { stroke-dasharray: 100; animation: draw .3s ease-out; } @keyframes draw { from { stroke-dashoffset: 100; } }
+  .hit { stroke: transparent; stroke-width: 34; } .hit:active + .line.free { stroke: rgba(0,0,0,.3); }
+  .dot { fill: #38332c; } .box { font: 700 34px system-ui; fill: var(--of); text-anchor: middle; }
+  .fill { fill: var(--of); opacity: .2; } .inn { animation: arrive .35s var(--spring); transform-box: fill-box; transform-origin: center; }
+</style>
+<main><div class="grow"></div><div id="sheet"></div><div id="status" role="status"></div><div id="hint"></div><div id="actions"></div><div class="grow"></div></main>
+<script>
+// Lines 0..: across, row by row, then down. A box keeps who closed it.
+const N = 5, ACROSS = N * (N + 1), ALL = 2 * ACROSS, STEP = 90;
+const sides = (b) => { const x = b % N, y = Math.floor(b / N); return [y * N + x, (y + 1) * N + x, ACROSS + y * (N + 1) + x, ACROSS + y * (N + 1) + x + 1]; };
+const boxesOf = range(ALL, (l) => range(N * N).filter((b) => sides(b).includes(l)));
+const ends = (l) => (l < ACROSS ? [l % N, Math.floor(l / N), l % N + 1, Math.floor(l / N)] : [(l - ACROSS) % (N + 1), Math.floor((l - ACROSS) / (N + 1)), (l - ACROSS) % (N + 1), Math.floor((l - ACROSS) / (N + 1)) + 1]);
+const sidesLeft = (s, b) => sides(b).filter((l) => s.lines[l] === null).length;
+const count = (s, seat) => s.boxes.filter((x) => x === seat).length;
+const match = Game({
+  seats: [2, 4], bots: 1,
+  setup: ({ n }) => ({ n, turn: 0, last: -1, lines: Array(ALL).fill(null), boxes: Array(N * N).fill(null) }),
+  play(s, l, seat) {
+    if (!isInt(l, 0, ALL - 1) || s.lines[l] !== null) return false;
+    s.lines[l] = seat; s.last = l;
+    const closed = boxesOf[l].filter((b) => !sidesLeft(s, b));
+    closed.forEach((b) => { s.boxes[b] = seat; });
+    s.closed = closed;
+    if (!closed.length) s.turn = (seat + 1) % s.n;
+  },
+  result(s) {
+    if (s.boxes.includes(null)) return null;
+    const points = range(s.n, (seat) => count(s, seat)), top = Math.max(...points), winner = range(s.n).filter((seat) => points[seat] === top);
+    return { winner: winner.length === s.n ? -1 : winner };
+  },
+  bot(s, seat, random) {
+    const free = random.shuffle(range(ALL).filter((l) => s.lines[l] === null));
+    const cost = (l) => boxesOf[l].filter((b) => sidesLeft(s, b) === 2).length - 9 * boxesOf[l].filter((b) => sidesLeft(s, b) === 1).length;
+    return free.sort((a, b) => cost(a) - cost(b))[0];
+  },
+  points: count,
+  sound: (v) => (v.state.closed && v.state.closed.length ? 'coin' : 'slide'),
+  render(v) {
+    const s = v.state, color = (seat) => (v.players[seat] ? colorOf(v.players[seat]) : INKS.clay);
+    const view = el('svg', { viewBox: `-12 -12 ${N * STEP + 24} ${N * STEP + 24}` });
+    s.boxes.forEach((seat, b) => {
+      if (seat === null) return;
+      const x = b % N * STEP, y = Math.floor(b / N) * STEP, isNew = v.isNew && s.closed.includes(b);
+      view.append(el('g' + (isNew ? '.inn' : ''), { style: { '--of': color(seat) } }, el('rect.fill', { x: x + 5, y: y + 5, width: STEP - 10, height: STEP - 10, rx: 10 }),
+        el('text.box', { x: x + STEP / 2, y: y + STEP / 2 + 12 }, [...nameOf(v.players[seat]).replace(/^@/, '')][0].toUpperCase())));
+    });
+    s.lines.forEach((seat, l) => {
+      const [a, b, c, d] = ends(l), place = { d: `M${a * STEP} ${b * STEP}L${c * STEP} ${d * STEP}`, pathLength: 100 };
+      if (seat === null && v.isMine) view.append(el('path.hit', { ...place, onclick: () => match.move(l), tabindex: 0, role: 'button', 'aria-label': `${String.fromCharCode(65 + a)}${b + 1}${String.fromCharCode(65 + c)}${d + 1}` }));
+      view.append(el('path.line' + (seat === null ? '.free' : '') + (v.isNew && l === s.last ? '.new' : ''), { ...place, style: seat === null ? 'pointer-events:none' : `stroke:${color(seat)};pointer-events:none` }));
+    });
+    range((N + 1) ** 2, (i) => view.append(el('circle.dot', { cx: i % (N + 1) * STEP, cy: Math.floor(i / (N + 1)) * STEP, r: 6.5, style: 'pointer-events:none' })));
+    $('#sheet').replaceChildren(view);
+  }
+});
+</script>

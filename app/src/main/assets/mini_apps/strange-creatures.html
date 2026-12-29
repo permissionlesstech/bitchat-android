@@ -1,0 +1,60 @@
+<!doctype html>
+<title>Strange creatures</title>
+<meta name="description" content="Draw a head, pass it on, and never see what became of it until the end">
+<meta name="bitchat-icon" content="👹">
+<meta name="bitchat-players" content="2-6">
+<!--kit-->
+<style>
+  #pad { width: min(100%, 60vh); margin: 0 auto; } #steps { display: flex; justify-content: center; gap: 8px; } #steps i { width: 34px; height: 30px; border-radius: 9px; background: var(--sunken); display: grid; place-items: center; font-style: normal; font-weight: 700; color: var(--muted); } #steps i.on { background: var(--action); color: var(--on-action); } #steps i.done { background: var(--sage); color: #fff; }
+  #show { display: flex; gap: 14px; overflow-x: auto; scroll-snap-type: x mandatory; margin: 0 -16px; padding: 4px 16px 14px; scrollbar-width: none; } #show::-webkit-scrollbar { display: none; }
+  .beast { flex: 0 0 72%; max-width: 270px; scroll-snap-align: center; background: #fffdf6; border-radius: 22px; box-shadow: var(--shadow); overflow: hidden; color: #2b2825; } .beast .by { display: flex; gap: 8px; padding: 10px 14px; border-top: 1px solid #ece6d8; justify-content: center; }
+  .beast svg { animation: open 1.2s var(--ease) both; animation-delay: var(--at); } @keyframes open { from { clip-path: inset(0 0 100% 0); } to { clip-path: inset(0 0 0 0); } }
+</style>
+<main><div id="steps"></div><div id="pad"></div><div id="show"></div><div id="status" role="status"></div><div id="hint"></div><div id="actions"></div><div class="grow"></div></main>
+<script>
+// texts: Draw a head | Draw a body | Draw the legs
+// Sheet i gets part k from seat i + k. Neighbours see the last strip of each other's part.
+const HIGH = 660, PEEK = 60, TASKS = ['Draw a head', 'Draw a body', 'Draw the legs'];
+let view, lines = [], draftOf = '';
+const step = (s) => s.done.reduce((low, n) => Math.min(low, n), 3);
+const sheetOf = (s, seat, k) => ((seat - k) % s.n + s.n) % s.n;
+const peek = () => {
+  const { state: s, seat } = view, k = step(s), out = [];
+  if (seat < 0 || k > 2) return out;
+  if (k) out.push(...s.sheets[sheetOf(s, seat, k)][k - 1].filter((l) => l.p.some((y, i) => i % 2 && y > HIGH - PEEK - 20)).map((l) => { const node = lineNode({ ...l, p: l.p.map((x, i) => (i % 2 ? x - HIGH + PEEK : x)) }); node.setAttribute('opacity', 0.55); return node; }));
+  if (k) out.push(el('path', { d: `M0 ${PEEK}h1000`, stroke: '#cbbfa8', 'stroke-width': 4, 'stroke-dasharray': '14 16', fill: 'none' }));
+  if (k < 2) out.push(el('path', { d: `M0 ${HIGH - PEEK}h1000`, stroke: '#cbbfa8', 'stroke-width': 4, 'stroke-dasharray': '14 16', fill: 'none' }));
+  return out;
+};
+const keep = (list) => { lines = list; Store.set('draft', { id: draftOf, lines }); };
+const pad = Pad($('#pad'), { high: HIGH, under: peek, canDraw: () => view && view.isMine, onLine: () => { keep(pad.lines); match.show(); }, onUndo: () => { keep(lines.slice(0, -1)); match.show(); } });
+const match = Game({
+  seats: [2, 6], isFree: true,
+  setup: ({ n }) => ({ n, done: Array(n).fill(0), sheets: range(n, () => [[], [], []]) }),
+  canAct: (s, seat) => s.done[seat] === step(s) && step(s) < 3,
+  play(s, d, seat) {
+    const k = s.done[seat];
+    if (!d || d.k !== k || k !== step(s) || !Array.isArray(d.l) || !d.l.every((l) => isLine(l, HIGH))) return false;
+    s.sheets[sheetOf(s, seat, k)][k].push(...d.l);
+    if (d.end) s.done[seat]++;
+  },
+  result: (s) => (step(s) === 3 ? { winner: null, text: t('Meet your creatures') } : null),
+  points: (s, seat) => (s.done[seat] > step(s) || step(s) === 3 ? '✓' : ''),
+  sound: (v) => (v.last.data.end ? 'slide' : ''),
+  status: (s, v) => (v.isMine ? t(TASKS[step(s)]) : t('Waiting for the others')),
+  hint: (s, v) => (v.isMine && step(s) < 2 ? t('Let lines cross the dashed line') : ''),
+  buttons(s, v, add) { if (v.isMine && lines.length) add(t('Pass it on'), async () => { const all = parcels(lines), k = step(s), r = match.match.round; for (let i = 0; i < all.length; i++) await sendSoon({ k: 'm', r, d: { k, l: all[i], end: i === all.length - 1 ? 1 : 0 } }); }); },
+  render(v) {
+    view = v; const { state: s } = v, id = `${match.match.round}.${step(s)}`;
+    if (draftOf !== id) { draftOf = id; const saved = Store.get('draft', {}); lines = saved.id === id ? saved.lines : []; }
+    $('#steps').hidden = v.isOver || !v.isOn; $('#steps').replaceChildren(...range(3, (i) => el('i' + (i < step(s) ? '.done' : i === step(s) ? '.on' : ''), {}, String(i + 1))));
+    $('#pad').hidden = v.isOver; $('#show').hidden = !v.isOver;
+    $('.tools', $('#pad')).style.visibility = v.isMine ? '' : 'hidden'; pad.paper.style.opacity = v.isMine ? 1 : 0.35;
+    if (!v.isOver) pad.show(v.isMine ? lines : []);
+    else $('#show').replaceChildren(...s.sheets.map((parts, i) => {
+      const all = parts.flatMap((part, k) => part.map((l) => ({ ...l, p: l.p.map((x, at) => (at % 2 ? x + k * (HIGH - PEEK) : x)) })));
+      return el('div.beast', { style: { '--at': i * 0.25 + 0.2 + 's' } }, sketch(all, HIGH * 3 - PEEK * 2), el('div.by', {}, range(3, (k) => face(v.players[(i + k) % s.n]))));
+    }));
+  }
+});
+</script>

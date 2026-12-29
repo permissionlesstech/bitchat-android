@@ -1,0 +1,63 @@
+<!doctype html>
+<title>Five in a row</title>
+<meta name="description" content="Five stones in any line win">
+<meta name="bitchat-icon" content="⚪">
+<meta name="bitchat-players" content="2">
+<!--kit-->
+<style>
+  #board { padding: 6px; border-radius: 14px; background: #dcb67c; box-shadow: inset 0 0 0 2px rgba(110,75,35,.25), var(--shadow); } #board .pieces { inset: 6px; }
+  .cells button { position: relative; }
+  .cells button::before, .cells button::after { content: ''; position: absolute; background: rgba(75,50,22,.55); }
+  .cells button::before { left: 0; right: 0; top: calc(50% - .5px); height: 1px; } .cells button::after { top: 0; bottom: 0; left: calc(50% - .5px); width: 1px; }
+  .cells .w::before { left: 50%; } .cells .e::before { right: 50%; } .cells .n::after { top: 50%; } .cells .s::after { bottom: 50%; }
+  .stone { width: 90%; aspect-ratio: 1; border-radius: 50%; box-shadow: 0 2px 3px rgba(60,35,10,.45); display: grid; place-items: center; }
+  .a .stone { background: radial-gradient(circle at 35% 30%, #5d5850, #1e1b18 60%); } .b .stone { background: radial-gradient(circle at 35% 30%, #fff, #e6dfd0 75%); }
+  .last .stone::after { content: ''; width: 26%; aspect-ratio: 1; border-radius: 50%; background: var(--clay); }
+  .won .stone { animation: pulse 1s infinite; box-shadow: 0 0 0 3px var(--clay); }
+</style>
+<main><div class="grow"></div><div id="board"></div><div id="status" role="status"></div><div id="hint"></div><div id="actions"></div><div class="grow"></div></main>
+<script>
+const N = 13, WAYS = [[1, 0], [0, 1], [1, 1], [1, -1]];
+let view;
+const board = Board($('#board'), { cols: N, rows: N, tap: (x, y, i) => { if (view.isMine && view.state.b[i] === null) match.move(i); },
+  cellClass: (x, y) => `${x ? '' : 'w '}${x === N - 1 ? 'e ' : ''}${y ? '' : 'n '}${y === N - 1 ? 's' : ''}`,
+  label: (x, y, i) => { const p = view && view.state.b[i]; return `${String.fromCharCode(65 + x)}${y + 1}${p === 0 ? ', ' + t('Black') : p === 1 ? ', ' + t('White') : ''}`; } });
+const get = (b, x, y) => (x >= 0 && y >= 0 && x < N && y < N ? b[y * N + x] : undefined);
+function lineAt(b, i) {
+  const x = i % N, y = Math.floor(i / N), who = b[i];
+  for (const [dx, dy] of WAYS) {
+    const line = [i];
+    for (const way of [1, -1]) for (let k = way; get(b, x + k * dx, y + k * dy) === who; k += way) line.push((y + k * dy) * N + x + k * dx);
+    if (line.length >= 5) return line;
+  }
+  return null;
+}
+/** What a stone of `seat` at `i` would be worth: how long the lines through it get, and how open they are. */
+function worth(b, i, seat) {
+  const x = i % N, y = Math.floor(i / N);
+  let sum = 0;
+  for (const [dx, dy] of WAYS) {
+    let long = 1, open = 0;
+    for (const way of [1, -1]) { let k = way; while (get(b, x + k * dx, y + k * dy) === seat) { long++; k += way; } if (get(b, x + k * dx, y + k * dy) === null) open++; }
+    sum += long >= 5 ? 1e5 : [0, 1, 12, 130, 1500][long] * [0.05, 1, 4][open];
+  }
+  return sum;
+}
+const match = Game({
+  seats: 2, colors: ['#26231f', '#b9ab92'],
+  setup: () => ({ turn: 0, count: 0, last: -1, b: Array(N * N).fill(null) }),
+  play(s, i, seat) { if (!isInt(i, 0, N * N - 1) || s.b[i] !== null) return false; s.b[i] = seat; s.last = i; s.count++; s.turn = 1 - seat; },
+  result: (s) => (s.last >= 0 && lineAt(s.b, s.last) ? { winner: s.b[s.last] } : s.count === N * N ? { winner: -1 } : null),
+  bot(s, seat, random) {
+    if (!s.count) return 84;
+    const free = range(N * N).filter((i) => s.b[i] === null);
+    const value = (i) => worth(s.b, i, seat) * 1.1 + worth(s.b, i, 1 - seat) - (Math.abs(i % N - 6) + Math.abs(Math.floor(i / N) - 6)) * 0.1 + random.next();
+    return free.map((i) => [value(i), i]).sort((a, b) => b[0] - a[0])[0][1];
+  },
+  render(v) {
+    view = v;
+    const line = v.isOver && v.state.last >= 0 && lineAt(v.state.b, v.state.last) || [];
+    board.show(v.state.b.map((p, i) => p !== null && { id: i, x: i % N, y: Math.floor(i / N), html: '<div class="stone"></div>', class: `${p ? 'b' : 'a'} ${i === v.state.last ? 'last' : ''} ${line.includes(i) ? 'won' : ''}` }).filter(Boolean), v.isStart);
+  }
+});
+</script>
