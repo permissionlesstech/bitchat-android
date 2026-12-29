@@ -1,7 +1,11 @@
 package com.bitchat.android.services.meshgraph
 
 import android.util.Log
+import com.bitchat.android.protocol.BitchatPacket
+import com.bitchat.android.protocol.SpecialRecipients
 import com.bitchat.android.util.AppConstants
+import com.bitchat.android.util.hexPeerIdToByteArray
+import com.bitchat.android.util.toHexString
 import java.util.ArrayDeque
 
 /**
@@ -78,5 +82,35 @@ object RoutePlanner {
         path.reverse()
         Log.d(TAG, "Computed path $path")
         return path
+    }
+
+    /**
+     * Attach a TTL-bounded source route for addressed packets, clearing any
+     * stale route when TTL is 0 or no multi-hop path fits within bounds.
+     */
+    fun applyRoute(srcPeerID: String, packet: BitchatPacket): BitchatPacket = try {
+        val recipient = packet.recipientID
+        if (recipient == null || recipient.contentEquals(SpecialRecipients.BROADCAST)) {
+            packet
+        } else {
+            val maxRelays = minOf(packet.ttl.toInt(), AppConstants.MESSAGE_TTL_HOPS.toInt())
+            val path = if (maxRelays > 0) {
+                shortestPath(srcPeerID, recipient.toHexString(), maxRelays = maxRelays)
+            } else {
+                null
+            }
+            if (path != null && path.size >= 3) {
+                packet.copy(
+                    route = path.subList(1, path.size - 1).map(::hexPeerIdToByteArray),
+                    version = 2u
+                )
+            } else if (packet.route != null) {
+                packet.copy(route = null)
+            } else {
+                packet
+            }
+        }
+    } catch (_: Exception) {
+        packet
     }
 }
