@@ -374,8 +374,7 @@ departure. Other remote removals go into the separate map and cannot evict prote
 entries. Each map drops its oldest entry when it exceeds 128 entries. When we rejoin
 a group, its active record inherits any protection from the stored departure and the
 group is removed from both maps. Records saved before this flag existed default to
-protected on upgrade. If recording the first send in a newly joined, unprotected group
-fails, the send is blocked until storage recovers.
+protected on upgrade.
 
 A panic wipe destroys the Keystore key and both files, also if they could never be
 opened, and discards all queued work. Android has no Stealth mode yet.

@@ -283,22 +283,14 @@ class GroupStore internal constructor(
 
     private fun save(record: GroupRecord): Boolean {
         val id = record.group.peerID
-        val departed = if ((snapshot.departedEpochs[id] ?: Long.MAX_VALUE) < record.group.epoch) {
-            snapshot.departedEpochs - id
-        } else {
-            snapshot.departedEpochs
-        }
-        val unsolicitedDeparted =
-            if ((snapshot.unsolicitedDepartedEpochs[id] ?: Long.MAX_VALUE) < record.group.epoch) {
-                snapshot.unsolicitedDepartedEpochs - id
-            } else {
-                snapshot.unsolicitedDepartedEpochs
-            }
+        val epoch = record.group.epoch
+        fun Map<String, Long>.withoutOlder(): Map<String, Long> =
+            if ((this[id] ?: Long.MAX_VALUE) < epoch) this - id else this
         return commit(
             snapshot.copy(
                 records = snapshot.records + (id to record),
-                departedEpochs = departed,
-                unsolicitedDepartedEpochs = unsolicitedDeparted
+                departedEpochs = snapshot.departedEpochs.withoutOlder(),
+                unsolicitedDepartedEpochs = snapshot.unsolicitedDepartedEpochs.withoutOlder()
             )
         )
     }
