@@ -10,6 +10,7 @@ import com.bitchat.android.mesh.MeshService
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.NoisePayloadType
 import com.bitchat.android.model.mediaFileName
+import com.bitchat.android.nostr.AccountNostrConversations
 import com.bitchat.android.nostr.DmRelayListResolver
 import com.bitchat.android.nostr.NostrEmbeddedBitChat
 import com.bitchat.android.nostr.NostrIdentity
@@ -65,18 +66,25 @@ class AndroidGroupEnvironment internal constructor(
     override fun contacts(): List<GroupContact> {
         val ownFingerprint = myFingerprint()
         val contacts = meshContacts()
-        favorites().filter { it.isFavorite }.forEach { favorite ->
+        favorites().filter { it.isFavorite || it.theyFavoritedUs }.forEach { favorite ->
             val fingerprint = fingerprintOf(favorite)
             val pubkeyHex = nostrPubkeyHex(favorite) ?: return@forEach
             if (fingerprint in contacts) return@forEach
             val proven = identities().getAuthenticatedPeerState(fingerprint)
+            val signingKey = proven?.signingPublicKey ?: favorite.peerSigningPublicKey
             contacts[fingerprint] = GroupContact(
                 fingerprint,
-                proven?.signingPublicKey,
-                favorite.peerNickname,
-                GroupSupport.from(proven?.capabilities, hasVerifiedAnnouncement = false),
+                signingKey,
+                favorite.peerNickname.takeUnless { it.equals("Unknown", ignoreCase = true) }
+                    ?: AccountNostrConversations.shortNpub(pubkeyHex)
+                    ?: favorite.peerNickname,
+                // Every version that signs invites with this key has private groups, also if they had
+                // none when we last met.
+                if (signingKey != null && signingKey.contentEquals(favorite.peerSigningPublicKey)) GroupSupport.SUPPORTED
+                else GroupSupport.from(proven?.capabilities, hasVerifiedAnnouncement = false),
                 isOnMesh = false,
-                nostrPubkeyHex = pubkeyHex
+                nostrPubkeyHex = pubkeyHex,
+                isInviteReply = !favorite.isFavorite
             )
         }
         return contacts.values.filter { it.fingerprint != ownFingerprint && !isBlocked(it.fingerprint) }

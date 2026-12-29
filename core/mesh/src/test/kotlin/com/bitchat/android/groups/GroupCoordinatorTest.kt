@@ -105,6 +105,8 @@ class GroupCoordinatorTest {
 
         assertTrue(alice.coordinator.inviteByName(group, "@${bob.person.nickname}").success)
         assertFalse(alice.coordinator.inviteByName(group, "@nobody").success)
+        alice.environment.inviteReplies += carol.fingerprint
+        assertFalse(alice.coordinator.inviteByName(group, "@${carol.person.nickname}").success)
         assertTrue(alice.coordinator.removeByName(group, bob.person.nickname).success)
         assertEquals(1, alice.group.members.size)
     }
