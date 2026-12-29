@@ -291,6 +291,8 @@ await bitchat.send({ move: 'e2e4' });
 <meta name="bitchat-players" content="2">
 ```
 
+`bitchat-players` is how many can take part: `2`, or `3-8` if it takes at least three. The invite carries the larger number.
+
 ## Writing an app
 
 An app is one HTML file of up to 512 KB, UTF-8, with its scripts, styles and pictures inside
@@ -325,14 +327,18 @@ the same order, so everyone has the same game, also after closing the app or joi
 - **Dice.** Nobody should roll alone. Let each player send the hash of a random number, then the numbers, and add them up.
 - **Bluetooth is slow.** Send what someone does, not the state after it, and one message for a whole stroke.
 
-The apps that come with BitChat are in `app/src/main/assets/mini_apps/`:
+The apps that come with BitChat are in `app/src/main/assets/mini_apps/`. They share a kit for turns, fair dice,
+practice, sound and look, which [has its own page](MINI_APPS_KIT.md). Some to learn from:
 
 | App | For | Shows how to |
 |---|---|---|
-| Chess | Two, others watch | Keep the rules in every copy, let a second player sit down |
-| Four in a row | Two | The smallest complete game |
-| Sea battle | Two | Hide something without a referee, answer for the player |
-| Doodle wall | A group | Mix live drawing with strokes that stay |
+| `four-in-a-row` | Two | Write a complete game with the kit |
+| `chess` | Two, others watch | Keep long rules in every copy |
+| `sea-battle` | Two | Hide something without a referee, answer for the player |
+| `ping-pong` | Two | Play at once although messages take time |
+| `liars-dice` | Two to six | Roll dice nobody can load or see too early |
+| `doodle-wall` | Any number | Mix live drawing with strokes that stay |
+| `our-pet` | Any number | Let time pass the same way for everyone |
 
 ## Sandbox
 
