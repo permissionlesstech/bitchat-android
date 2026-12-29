@@ -476,8 +476,9 @@ object FriendInviteSupport {
      * `[FAVORITED]` acceptance DM) may bind `(noiseKey, signingKey)` to `nostrNpub`.
      *
      * Mirrors iOS `canBindNostrIdentityFromUnauthenticatedChannel`:
-     * - Rejects any `npub` already bound to a different `noiseKey`, or any `noiseKey` already
-     *   bound to a different `npub`.
+     * - Rejects any `npub` whose holder already signed for a different `noiseKey`, or any `noiseKey`
+     *   already bound to a different `npub`. Someone who only named the `npub` does not count: the
+     *   caller has verified that its holder signed for `(noiseKey, signingKey)`.
      * - Rejects any `signingKey` that conflicts with an already-authenticated signing key.
      * - If we already have to do with `noiseKey` without a bound `npub` (e.g., a BLE-only contact,
      *   BLE favorite, or BLE DM peer), requires a verified Ed25519 co-signature matching the
@@ -507,7 +508,7 @@ object FriendInviteSupport {
             ?.let(ContactIdentityResolver::nostrPubkeyHex)
             ?: return false
 
-        val existingOwner = favorites.findNoiseKey(nostrNpub)
+        val existingOwner = favorites.findProvenNoiseKey(nostrNpub)
         if (existingOwner != null && !existingOwner.contentEquals(noiseKey)) {
             return false
         }

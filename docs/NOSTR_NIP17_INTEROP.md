@@ -43,6 +43,11 @@ BitChat Android supports two distinct private-envelope formats for kind-`1059` g
   - Inside `LEGACY_V2` -> records `BITCHAT_LEGACY_V2`. Outbound traffic stays on `LEGACY_V2`.
 - **Signed invites:** every app that makes a friend or group invite reads `NIP44_V2`, so a valid one records `BITCHAT_NIP44_V2`, unless the peer was seen to use `LEGACY_V2`.
 - **Favorites:** a peer in `BITCHAT_NIP44_V2` gets the signed `[FAVORITED]` message, others the plain `[FAVORITED]:<npub>`. Android up to 2.2.0 drops private messages over 255 bytes, which the signed one is. Accepting an invite always sends the signed one.
+- **Who an npub belongs to:** anybody can name any npub in the plain message, so it only says where its sender wants to be reached. Messages from an npub count as those of a Noise key only if
+  - the holder of the npub signed for that key (a signed `[FAVORITED]` over a Noise session, an accepted invite, or a signed `[FAVORITED]` over Nostr), or
+  - nobody signed for the npub yet, and we made the person who named it a favorite. Android up to 2.2.0 sends only the plain message.
+
+  A signature takes the npub from everyone who only named it. A second signature for another Noise key is refused.
 - **Observed account-mailbox non-`bitchat1:` plaintext traffic:**
   - Drops `verify:` prefixes, blank bodies, or bodies exceeding `16,384` UTF-8 bytes.
   - Records `STANDARD_NIP17_PLAINTEXT` and maps `nostr_<16hex> -> <64hex>` as an account DM alias.

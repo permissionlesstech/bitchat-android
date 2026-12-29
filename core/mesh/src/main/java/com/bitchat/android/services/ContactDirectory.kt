@@ -61,10 +61,8 @@ object ContactDirectory {
         }
 
         if (ContactIdentityResolver.isNostrAlias(value)) {
-            nostrPubkeyHexForAlias(value)?.let { pubHex ->
-                findFavoriteByNostrHex(pubHex)?.peerNoisePublicKey?.let {
-                    return ContactIdentityResolver.contactConversationIdForNoiseKey(it)
-                }
+            nostrPubkeyHexForAlias(value)?.let(::noiseKeyForNostrHex)?.let {
+                return ContactIdentityResolver.contactConversationIdForNoiseKey(it)
             }
         }
 
@@ -92,12 +90,13 @@ object ContactDirectory {
             conversationID = conversationID,
             meshPeerID = liveMeshPeerID,
             noisePublicKey = noiseKey ?: liveMeshPeerID?.let { meshProvider?.invoke()?.getPeerInfo(it)?.noisePublicKey },
-            nostrPubkey = favorite?.peerNostrPublicKey
-                ?: liveMeshPeerID?.let {
-                    runCatching {
-                        FavoritesPersistenceService.shared.findNostrPubkeyForPeerID(it)
-                    }.getOrNull()
-                },
+            // This decides which chats we merge and whom we block, so an npub of someone else that
+            // they only named must not show up here.
+            nostrPubkey = favorite?.let {
+                runCatching {
+                    FavoritesPersistenceService.shared.findTrustedNostrPubkey(it.peerNoisePublicKey)
+                }.getOrNull()
+            },
             // A connected peer's current announcement is authoritative. Favorite and fingerprint
             // records are offline fallbacks and can legitimately contain an older nickname.
             displayName = liveMeshPeerID?.let { meshProvider?.invoke()?.getPeerInfo(it)?.nickname }
@@ -198,16 +197,8 @@ object ContactDirectory {
             null
         }
 
-    private fun findFavoriteByNostrHex(pubHex: String): FavoriteRelationship? =
-        try {
-            FavoritesPersistenceService.shared.getAllRelationships().firstOrNull {
-                it.peerNostrPublicKey
-                    ?.let { npub -> ContactIdentityResolver.nostrPubkeyHex(npub) }
-                    ?.equals(pubHex, ignoreCase = true) == true
-            }
-        } catch (_: Exception) {
-            null
-        }
+    private fun noiseKeyForNostrHex(pubHex: String): ByteArray? =
+        runCatching { FavoritesPersistenceService.shared.findNoiseKey(pubHex) }.getOrNull()
 
     private fun nostrPubkeyHexForAlias(alias: String): String? {
         accountDmPubkeyProvider(alias)?.let { return it.lowercase() }

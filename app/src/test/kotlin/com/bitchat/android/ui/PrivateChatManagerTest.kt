@@ -439,6 +439,23 @@ class PrivateChatManagerTest {
     }
 
     @Test
+    fun `a block of a stranger does not hit the owner of the npub that the stranger named`() {
+        val app = RuntimeEnvironment.getApplication()
+        val favPrefs = app.getSharedPreferences("pcm-claim-${UUID.randomUUID()}", Context.MODE_PRIVATE)
+        FavoritesPersistenceService.initializeForTesting(SecureIdentityStateManager(favPrefs, testOnly = true))
+        ContactDirectory.initialize(app) { null }
+
+        val strangerKey = ByteArray(32) { 0x55 }
+        val owner = NostrIdentity.generate()
+        FavoritesPersistenceService.shared.updateNostrPublicKey(strangerKey, owner.npub)
+
+        assertEquals(
+            emptySet<String>(),
+            manager.nostrPubkeysOf(ContactIdentityResolver.contactConversationIdForNoiseKey(strangerKey))
+        )
+    }
+
+    @Test
     fun `DataManager persists consecutive block and unblock mutations with defensive copies safely under concurrency`() {
         val app = RuntimeEnvironment.getApplication()
         val dm = DataManager(app)

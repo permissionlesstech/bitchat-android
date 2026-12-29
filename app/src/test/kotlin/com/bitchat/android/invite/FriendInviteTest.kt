@@ -360,6 +360,51 @@ class FriendInviteTest {
     }
 
     @Test
+    fun `an invite wins over people who only named its npub, but not over an earlier invite`() {
+        val prefs = RuntimeEnvironment.getApplication()
+            .getSharedPreferences("invite-npub-claim-test", Context.MODE_PRIVATE)
+        prefs.edit().clear().commit()
+        val identityManager = SecureIdentityStateManager(prefs, testOnly = true)
+        FavoritesPersistenceService.initializeForTesting(identityManager)
+        val favorites = FavoritesPersistenceService.shared
+
+        val nostr = NostrIdentity.generate()
+        fun inviteFor(seed: Byte): FriendInvite {
+            val (edPriv, edPub) = makeEd25519KeyPair(seed)
+            val noiseKey = ByteArray(32) { (it + seed).toByte() }
+            return requireNotNull(
+                FriendInvite.makeSigned("alice", noiseKey, edPub, nostr) { signEd25519(edPriv, it) }
+            )
+        }
+        fun canBind(invite: FriendInvite) =
+            FriendInviteSupport.canBindNostrIdentityFromUnauthenticatedChannel(
+                noiseKey = invite.noisePublicKey,
+                signingKey = invite.signingPublicKey,
+                nostrNpub = invite.nostrNpub,
+                hasVerifiedEd25519Binding = invite.hasVerifiedEd25519Binding,
+                favorites = favorites,
+                identityManager = identityManager
+            )
+
+        val invite = inviteFor(0x10)
+        val stranger = ByteArray(32) { 0x55 }
+        val ownFavorite = ByteArray(32) { 0x66 }
+        favorites.updateFavoriteStatus(ownFavorite, "bob", true)
+        favorites.updateNostrPublicKey(stranger, invite.nostrNpub)
+        favorites.updateNostrPublicKey(ownFavorite, invite.nostrNpub)
+
+        assertTrue(canBind(invite))
+        favorites.establishFavorite(
+            invite.noisePublicKey, invite.nostrNpub, "alice", invite.signingPublicKey, isMutual = true
+        )
+        assertEquals(invite.noisePublicKey.toList(), favorites.findNoiseKey(invite.nostrNpub)?.toList())
+        assertNull(favorites.findNostrPubkey(stranger))
+        assertNull(favorites.findNostrPubkey(ownFavorite))
+
+        assertFalse(canBind(inviteFor(0x20)))
+    }
+
+    @Test
     fun `a name cannot turn the text around it or break the line`() {
         assertEquals("alice", FriendInvite.sanitizedNickname("\u202Eal\u2066i\nce\u0000\u200F"))
         assertEquals("friend", FriendInvite.sanitizedNickname("\u202E\n"))
