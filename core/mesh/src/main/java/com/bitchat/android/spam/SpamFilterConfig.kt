@@ -43,6 +43,12 @@ data class SpamFilterConfig(
         capacity = 30.0,
         refillPerSecond = 30.0 / 600.0
     ),
+    /**
+     * How many near-copies among a sender's recent messages such a message may have, however far
+     * apart they claim to be: made-up times could otherwise keep copies outside
+     * [RepetitionConfig.historyWindowMs].
+     */
+    val syncedHistoryAllowedRepeats: Int = 2,
     /** Least recently active senders beyond this are forgotten. */
     val maxTrackedSenders: Int = 1_000,
     /** Verdicts remembered by message ID so multi-transport duplicates are judged once. */

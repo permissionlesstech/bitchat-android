@@ -86,6 +86,18 @@ class SpamFilterSyncWindowTest {
     }
 
     @Test
+    fun `made-up times do not let one text through again and again`() {
+        // 25 copies in one burst, each claiming to be 11 minutes after the last.
+        val copies = (0 until 25).map {
+            send("is anyone around the camp tonight${"!".repeat(it % 3)}", minutesAgo = 350.0 - it * 11)
+        }
+        assertEquals(3, copies.count { it == SpamVerdict.ALLOWED })
+        assertTrue(copies.drop(3).all { it == SpamVerdict.REPEATED_MESSAGE })
+        // Their other messages are still shown.
+        assertEquals(SpamVerdict.ALLOWED, send(lines[0], minutesAgo = 70.0))
+    }
+
+    @Test
     fun `the same phrase from four people hours apart is shown`() {
         val verdicts = listOf(300.0, 240.0, 180.0, 120.0).mapIndexed { i, ago ->
             send("good morning everyone, how is it going", sender = "mesh:person$i", minutesAgo = ago)

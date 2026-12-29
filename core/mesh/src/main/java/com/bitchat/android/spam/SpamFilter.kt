@@ -144,6 +144,8 @@ class SpamFilter(
             val oldestTrusted = now -
                 if (mayBeSyncedHistory) config.syncedHistoryBackdateMs else config.maxBackdateMs
             val time = timestampMs.coerceIn(oldestTrusted, now)
+            // The sender chose the time, and beyond the usual window it buys room for more messages.
+            val isSyncedHistory = mayBeSyncedHistory && now - time > config.maxBackdateMs
             val state = senders.getOrPut(senderKey) { SenderState() }
             state.rate.prune(oldestTrusted)
 
@@ -152,10 +154,10 @@ class SpamFilter(
             val fingerprint = text?.let { fingerprint(it, time) }
             val verdict = when {
                 text != null && hasRepeatedCharacters(text) -> SpamVerdict.REPEATED_CHARACTERS
-                text != null && repeatsHistory(state, text.size, fingerprint!!) -> SpamVerdict.REPEATED_MESSAGE
+                text != null && repeatsHistory(state, text.size, fingerprint!!, isSyncedHistory) -> SpamVerdict.REPEATED_MESSAGE
                 text != null && repeatsOtherSenders(senderKey, text.size, fingerprint!!) ->
                     SpamVerdict.REPEATED_ACROSS_USERS
-                else -> admitRate(state, content, time, now, isText, mayBeSyncedHistory)
+                else -> admitRate(state, content, time, now, isText, isSyncedHistory)
             }
 
             if (text != null && fingerprint != null) {
@@ -193,11 +195,18 @@ class SpamFilter(
         return Fingerprint(timeMs, compared, RepetitionDetector.trigrams(compared))
     }
 
-    private fun repeatsHistory(state: SenderState, length: Int, message: Fingerprint): Boolean {
+    private fun repeatsHistory(
+        state: SenderState,
+        length: Int,
+        message: Fingerprint,
+        isSyncedHistory: Boolean
+    ): Boolean {
         val repetition = config.repetition
         if (length < repetition.minRepeatedMessageLength) return false
         val copies = state.history.count { isNearCopy(it, message) }
-        return copies > repetition.allowedRepeats
+        if (copies > repetition.allowedRepeats) return true
+        return isSyncedHistory &&
+            state.history.count { hasSameText(it, message) } > config.syncedHistoryAllowedRepeats
     }
 
     private fun repeatsOtherSenders(senderKey: String, length: Int, message: Fingerprint): Boolean {
@@ -211,10 +220,13 @@ class SpamFilter(
         return false
     }
 
-    private fun isNearCopy(earlier: Fingerprint, message: Fingerprint): Boolean {
+    private fun isNearCopy(earlier: Fingerprint, message: Fingerprint): Boolean =
+        abs(earlier.timeMs - message.timeMs) <= config.repetition.historyWindowMs &&
+            hasSameText(earlier, message)
+
+    private fun hasSameText(earlier: Fingerprint, message: Fingerprint): Boolean {
         val repetition = config.repetition
-        return abs(earlier.timeMs - message.timeMs) <= repetition.historyWindowMs &&
-            lengthsCanMatch(earlier.text.size, message.text.size) &&
+        return lengthsCanMatch(earlier.text.size, message.text.size) &&
             RepetitionDetector.trigramOverlap(earlier.trigrams, message.trigrams) >= repetition.minSharedTrigrams &&
             RepetitionDetector.crossSimilarity(
                 earlier.text,
@@ -234,11 +246,10 @@ class SpamFilter(
         timeMs: Long,
         nowMs: Long,
         isText: Boolean,
-        mayBeSyncedHistory: Boolean
+        isSyncedHistory: Boolean
     ): SpamVerdict {
-        // Synced history is judged on its message time, which the sender chose, so it also
-        // spends an arrival-time budget: backdating then buys little over the live rate.
-        val isSyncedHistory = mayBeSyncedHistory && nowMs - timeMs > config.maxBackdateMs
+        // Synced history also spends an arrival-time budget, so that backdating buys little over
+        // the live rate.
         if (isSyncedHistory) {
             val bucket = config.syncedHistoryBucket
             if (state.syncedHistoryRefilledAtMs >= 0 && nowMs > state.syncedHistoryRefilledAtMs) {
