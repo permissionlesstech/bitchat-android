@@ -1206,4 +1206,40 @@
     <string name="photo_capture_failed">Couldn\'t take the photo</string>
     <string name="cd_shutter">Take a photo or record video</string>
     <string name="cd_stop_recording">Stop recording</string>
+    <string name="friend_invite_title">Invite and add friends</string>
+    <string name="friend_invite_tab_my_invite">My invite</string>
+    <string name="friend_invite_tab_add_friend">Add friend</string>
+    <string name="friend_invite_qr_title">Scan to add me</string>
+    <string name="friend_invite_subtitle">Share this link or QR with a friend. Tapping it connects you over end-to-end encryption — online via Nostr and offline via Bluetooth mesh.</string>
+    <string name="friend_invite_share">Share invite link</string>
+    <string name="friend_invite_copy">Copy invite link</string>
+    <string name="friend_invite_paste_label">Or paste an invite link</string>
+    <string name="friend_invite_paste_placeholder" translatable="false">https://bitchat.free/invite#…</string>
+    <string name="friend_invite_add">Add</string>
+    <string name="friend_invite_share_payload">Add me (@%1$s) on bitchat to chat privately — even offline:\n%2$s\n\nGet bitchat: %3$s / %4$s</string>
+    <string name="friend_invite_error_invalid">That doesn\'t look like a valid bitchat invite link.</string>
+    <string name="friend_invite_error_identity_unavailable">Your identity keys are not ready yet. Try again in a moment.</string>
+    <string name="friend_invite_error_self">That\'s your own invite link — share it with a friend instead.</string>
+    <string name="friend_invite_error_blocked">You blocked this person. Unblock them in Settings first.</string>
+    <string name="friend_invite_error_conflict">This link doesn\'t match the person you already know. Ask them for a new one.</string>
+    <string name="friend_invite_confirm">%1$s invites you to chat. You become each other\'s favorites.</string>
+    <!-- Invites to a private group -->
+    <string name="group_invite_link">Invite with a link</string>
+    <!-- %1$s is group_add_members -->
+    <string name="group_invite_explanation">Share this with whoever should join. Once they accept, add them under “%1$s”.</string>
+    <string name="group_invite_qr_title">Scan to join</string>
+    <!-- %1$s group name, %2$s link, %3$s and %4$s stores -->
+    <string name="group_invite_share_payload">Join “%1$s” on bitchat:\n%2$s\n\nGet bitchat: %3$s / %4$s</string>
+    <!-- Heading of people who added us as a favorite, for example with our invite -->
+    <string name="group_invite_replies">Added you</string>
+    <string name="group_invite_confirm">%1$s invites you to this group. Accept, and they can add you.</string>
+    <string name="group_invite_accept">Accept</string>
+    <!-- %1$s group name, %2$s inviter -->
+    <string name="group_invite_accepted">You accepted the invite to %1$s. %2$s can add you now.</string>
+    <string name="group_invite_error_member">You are already in this group.</string>
+    <string name="channel_share_action">Share channel</string>
+    <string name="channel_share_payload">Join the #%1$s channel on bitchat: bitchat://geohash/%1$s — new to bitchat? Get it at %2$s / %3$s then type #%1$s under location channels.</string>
+    <string name="channel_share_precision_title">Share a precise location channel?</string>
+    <string name="channel_share_precision_message">This channel covers a small area. An invite sent over SMS is visible to the carrier and both handsets — it discloses interest in that place, not only that someone uses bitchat.</string>
+    <string name="channel_share_precision_confirm">Share anyway</string>
 </resources>

@@ -8,7 +8,7 @@ more than one screen there, not here.
 ## Pages and sheets
 
 - **Pages** (`BitchatScreenContainer`): Messages, private chats, the overview of a person or group, what
-  was shared in a chat, profile, settings, Channels, Place Feed, Notices, verification and debug.
+  was shared in a chat, profile, settings, Channels, Place Feed, Notices, verification, friend invites and debug.
 - **Sheets**: user actions, the security check, walkie-talkie, new group, adding members, Crew Radar.
 
 ## Permissions, startup and recovery
@@ -82,9 +82,16 @@ more than one screen there, not here.
   end too, and its `#` is the mark in front of its name. The avatar opens the profile at once. Two
   more quick taps on the same spot ask to erase everything (`QuickTaps`), whatever page has opened
   there.
-- **Your profile** holds your nickname, your QR code, the scanner and Settings. A tap on the code
+- **Your profile** holds your nickname, your QR code, Invite and add friends, the scanner and Settings. A tap on the code
   fills the screen with it on white, at full brightness, in every theme. "Erase everything" is
   the last row of Settings, in red.
+- **Invite and add friends** is also in the top-bar island of Messages. "My invite" shows a signed
+  multi-key QR code and link, with **Copy invite link** before **Share invite link**. "Add friend"
+  scans an invite QR or takes a pasted link. As soon as there is a valid invite, scanned, pasted or
+  opened from another app, one page asks (`InviteConfirmation`): the avatar and name of the person or
+  group, who invites, what accepting does, Cancel and Add or Accept. Nothing is accepted before that,
+  and an opened link never starts the camera. Accepting tells the other person and opens the chat with
+  them, where a line says that they can add you now if it was for a group. The verification scanner hands off here too.
 - **The scanner always answers.** A code that is not ours, has expired, is your own or belongs to
   someone who is not around says so in a card (`QrScanCard`), as do the check of a good one, its
   result, and 20 seconds without an answer. A camera or hotspot permission that Android no longer
@@ -100,6 +107,9 @@ more than one screen there, not here.
 - **A person** goes on with Message and Walkie-talkie, Verify and Favorite, Shared, the groups in
   common, and Mute above Block. **A group** goes on with Crew radar and Walkie-talkie, Shared, its
   members, and Mute above Leave. Members lead to their profile, whose Message opens a chat; admins also get the ⋮ menu to manage them. Going back retraces the pages.
+- **Below the members**, admins have Add members and Invite with a link while there is room. The link's
+  sheet (`GroupInviteSheet`) has the code, Copy and Share. The link does not let anyone in: whoever accepts shows up
+  in Add members under "Added you", above the people we know, and an admin adds them.
 - **Shared** is one line of the latest photos, videos and files (`SharedMediaStrip`). When there are
   more, its label leads to all of them: photos and videos as a grid, files as a list. A video tile
   carries its length. Sections with nothing in them
@@ -173,7 +183,9 @@ more than one screen there, not here.
 
 - "Mesh" with its transport comes first, then one card with a row for each place around you, wider
   with every row. A row shows the level and the name of the place, or the geohash while the name is
-  unknown. A people count is shown only when there is one.
+  unknown, with share and bookmark buttons at the end. Sharing a neighborhood or smaller geohash
+  (length 6 or more) warns first that an SMS invite discloses interest in that place; a `bitchat://geohash/…`
+  link opens that location channel directly. A people count is shown only when there is one.
 - **Teleport** opens the map. Its geohash is a text field, so a place can also be typed.
   Any other move of the map replaces the typed text, so the button always names the place shown.
 - Place Feed is a row of this page, not a header button. Notices is one too, in the card of "Mesh",
