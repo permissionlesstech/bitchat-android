@@ -97,9 +97,6 @@
     </plurals>
     <string name="crew_alert_sos">%1$s نے SOS بھیجا ہے</string>
     <string name="crew_alert_need_help">%1$s کو مدد چاہیے</string>
-    <string name="crew_alert_show_position">راستہ دیکھنے کے لیے میرا مقام دکھائیں</string>
-    <string name="crew_show_position">میرا مقام دکھائیں</string>
-    <string name="crew_show_position_note">صرف اس فون پر۔ شیئر نہیں ہوتا۔</string>
     <string name="crew_offer_share_title">اپنا مقام شیئر کریں؟</string>
     <string name="crew_offer_share_text">تاکہ #%1$s آپ کو ڈھونڈ سکے۔ آپ کسی بھی وقت روک سکتے ہیں۔</string>
     <string name="crew_offer_share_confirm">شیئر کریں</string>
@@ -108,6 +105,7 @@
     <string name="crew_compass">قطب نما</string>
     <string name="cd_crew_compass">قطب نما، ریڈار کو آپ کے فون کے ساتھ گھماتا ہے</string>
     <string name="crew_radar_one_pin">صرف %1$s مقام شیئر کر رہے ہیں۔</string>
+    <string name="crew_radar_one_seen">%1$s کہاں تھے، یہ دیکھنے کے لیے اپنا مقام دکھائیں۔</string>
     <string name="crew_radar_center_local">مرکز آپ ہیں · شیئر نہیں ہو رہا</string>
     <string name="crew_radar_center_member">%1$s سے فاصلے</string>
     <string name="crew_radar_center_middle">مرکز ساتھیوں کے درمیان</string>
@@ -183,7 +181,12 @@
     <string name="crew_distance_meters">%1$d میٹر</string>
     <string name="crew_distance_kilometers">%1$s کلومیٹر</string>
     <string name="cd_crew_battery">بیٹری %1$d فیصد</string>
-    <string name="crew_privacy_footer">انکرپٹڈ · صرف میموری میں</string>
+    <string name="crew_findable_title">میری ٹیم مجھے ڈھونڈ سکے</string>
+    <string name="crew_findable_note">سگنل یا GPS نہ ہو تب بھی قریبی فون بتاتے ہیں کہ آپ کہاں ہیں۔</string>
+    <string name="crew_help_find_title">دوسروں کو ڈھونڈنے میں مدد کریں</string>
+    <string name="crew_help_find_note">آپ کا مقام انکرپٹ ہو کر صرف قریبی شخص کی ٹیم سے شیئر ہوتا ہے۔</string>
+    <string name="crew_last_seen">آخری بار دیکھا گیا</string>
+    <string name="crew_privacy_footer">انکرپٹڈ · آخری مقام 24 گھنٹے رہتا ہے</string>
     <string name="crew_direction_n">شمال</string>
     <string name="crew_direction_ne">ش مش</string>
     <string name="crew_direction_e">مشرق</string>
@@ -205,7 +208,6 @@
     <string name="cd_messages_unread">پیغامات، کچھ نہیں پڑھے گئے</string>
     <string name="profile_title">پروفائل</string>
     <string name="person_mute">خاموش کریں</string>
-    <string name="person_muted">خاموش ہے</string>
     <string name="person_message">پیغام</string>
     <string name="person_groups_in_common">مشترکہ گروپس</string>
     <string name="shared_media_title">شیئر کردہ</string>
@@ -1191,4 +1193,34 @@
     <string name="photo_capture_failed">تصویر نہیں لی جا سکی</string>
     <string name="cd_shutter">تصویر لیں یا ویڈیو ریکارڈ کریں</string>
     <string name="cd_stop_recording">ریکارڈنگ بند کریں</string>
+    <string name="friend_invite_title">دوستوں کو مدعو اور شامل کریں</string>
+    <string name="friend_invite_tab_my_invite">میرا دعوت نامہ</string>
+    <string name="friend_invite_tab_add_friend">دوست شامل کریں</string>
+    <string name="friend_invite_qr_title">مجھے شامل کرنے کے لیے اسکین کریں</string>
+    <string name="friend_invite_subtitle">یہ لنک یا QR کسی دوست کے ساتھ شیئر کریں۔ اس پر ٹیپ کرنے سے آپ اینڈ ٹو اینڈ انکرپشن پر جڑ جاتے ہیں — آن لائن Nostr اور آف لائن Bluetooth میش کے ذریعے۔</string>
+    <string name="friend_invite_share">دعوت نامہ لنک شیئر کریں</string>
+    <string name="friend_invite_copy">دعوت نامہ لنک نقل کریں</string>
+    <string name="friend_invite_paste_label">یا دعوت نامہ لنک پیسٹ کریں</string>
+    <string name="friend_invite_add">شامل کریں</string>
+    <string name="friend_invite_share_payload">نجی چیٹ کے لیے مجھے (@%1$s) bitchat پر شامل کریں — آف لائن بھی:\n%2$s\n\nbitchat حاصل کریں: %3$s / %4$s</string>
+    <string name="friend_invite_error_invalid">یہ درست bitchat دعوت نامہ لنک معلوم نہیں ہوتا۔</string>
+    <string name="friend_invite_error_identity_unavailable">آپ کی شناختی کلیدیں ابھی تیار نہیں ہیں۔ لمحے بعد دوبارہ کوشش کریں۔</string>
+    <string name="friend_invite_error_self">یہ آپ کا اپنا دعوت نامہ لنک ہے — اسے کسی دوست کے ساتھ شیئر کریں۔</string>
+    <string name="friend_invite_error_blocked">آپ نے اس شخص کو بلاک کیا ہے۔ پہلے سیٹنگز میں ان بلاک کریں۔</string>
+    <string name="friend_invite_confirm">%1$s آپ کو چیٹ کی دعوت دے رہے ہیں۔ آپ دونوں ایک دوسرے کے پسندیدہ بن جائیں گے۔</string>
+    <string name="group_invite_link">لنک سے دعوت دیں</string>
+    <string name="group_invite_explanation">اسے ان کے ساتھ شیئر کریں جنہیں شامل ہونا ہے۔ قبول کرنے کے بعد انہیں “%1$s” سے شامل کریں۔</string>
+    <string name="group_invite_qr_title">شامل ہونے کے لیے اسکین کریں</string>
+    <string name="group_invite_share_payload">bitchat پر “%1$s” میں شامل ہوں:\n%2$s\n\nbitchat حاصل کریں: %3$s / %4$s</string>
+    <string name="group_invite_replies">آپ کو شامل کیا</string>
+    <string name="group_invite_confirm">%1$s آپ کو اس گروپ کی دعوت دے رہے ہیں۔ قبول کریں تاکہ وہ آپ کو شامل کر سکیں۔</string>
+    <string name="group_invite_accept">قبول کریں</string>
+    <string name="group_invite_accepted">آپ نے %1$s کی دعوت قبول کر لی۔ اب %2$s آپ کو شامل کر سکتے ہیں۔</string>
+    <string name="group_invite_error_member">آپ پہلے سے اس گروپ میں ہیں۔</string>
+    <string name="friend_invite_error_conflict">یہ لنک اس شخص سے مطابقت نہیں رکھتا جسے آپ پہلے سے جانتے ہیں۔ ان سے نیا لنک مانگیں۔</string>
+    <string name="channel_share_action">چینل شیئر کریں</string>
+    <string name="channel_share_payload">bitchat پر #%1$s چینل میں شامل ہوں: bitchat://geohash/%1$s — bitchat نئے ہیں؟ %2$s / %3$s سے حاصل کریں، پھر لوکیشن چینلز میں #%1$s ٹائپ کریں۔</string>
+    <string name="channel_share_precision_title">درست لوکیشن چینل شیئر کریں؟</string>
+    <string name="channel_share_precision_message">یہ چینل چھوٹے علاقے کا احاطہ کرتا ہے۔ SMS پر بھیجی گئی دعوت کیریئر اور دونوں ہینڈسیٹس کو نظر آتی ہے — اس سے صرف bitchat کا استعمال نہیں بلکہ اس جگہ میں دلچسپی بھی ظاہر ہوتی ہے۔</string>
+    <string name="channel_share_precision_confirm">پھر بھی شیئر کریں</string>
 </resources>

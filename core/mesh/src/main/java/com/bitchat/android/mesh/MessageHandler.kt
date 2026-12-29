@@ -99,13 +99,9 @@ class MessageHandler(private val myPeerID: String, private val appContext: andro
                     val privateMessage = com.bitchat.android.model.PrivateMessagePacket.decode(noisePayload.data)
                     if (privateMessage != null) {
                         // Handle favorite/unfavorite notifications embedded as PMs
-                        val favoriteControl = FavoriteControlMessage.parse(privateMessage.content)
-                        if (favoriteControl != null) {
-                            handleFavoriteNotificationFromMesh(
-                                control = favoriteControl,
-                                fromPeerID = peerID,
-                                authenticatedNoiseKey = decryption.authenticatedSession.remoteStaticKey
-                            )
+                        val pmContent = privateMessage.content
+                        if (FavoriteControlMessage.parse(pmContent) != null) {
+                            handleFavoriteNotificationFromMesh(pmContent, peerID)
                             // Acknowledge delivery for UX parity
                             sendDeliveryAck(privateMessage.messageID, peerID)
                             return true
@@ -855,60 +851,72 @@ class MessageHandler(private val myPeerID: String, private val appContext: andro
 
     /**
      * Handle favorite/unfavorite notification received over mesh as a private message.
-     * Content format: "[FAVORITED]:npub:k:s:b" (signed proof) or "[UNFAVORITED]:npub".
+     * Content format: "[FAVORITED]:npub..." or "[UNFAVORITED]:npub..."
      */
-    private fun handleFavoriteNotificationFromMesh(
-        control: FavoriteControlMessage,
-        fromPeerID: String,
-        authenticatedNoiseKey: ByteArray
-    ) {
+    private fun handleFavoriteNotificationFromMesh(content: String, fromPeerID: String) {
         try {
-            if (authenticatedNoiseKey.size != 32) return
+            val control = FavoriteControlMessage.parse(content) ?: return
 
             val peerInfo = delegate?.getPeerInfo(fromPeerID)
-            val senderNickname = peerInfo?.nickname
-                ?: delegate?.getPeerNickname(fromPeerID)
-                ?: "Unknown"
-
-            val changed = com.bitchat.android.favorites.FavoritesPersistenceService.shared
-                .updatePeerFavoritedUs(authenticatedNoiseKey, control.isFavorite)
-            if (control.isFavorite && control.npub != null) {
-                if (control.verifyMeshBinding(authenticatedNoiseKey, peerInfo?.signingPublicKey)) {
-                    com.bitchat.android.favorites.FavoritesPersistenceService.shared
-                        .updateNostrPublicKey(authenticatedNoiseKey, control.npub)
-                } else {
-                    Log.w(TAG, "Ignoring mesh [FAVORITED] npub without valid ownership proof from ${fromPeerID.take(8)}…")
+            val noiseKey = peerInfo?.noisePublicKey
+            if (noiseKey != null) {
+                val favorites = com.bitchat.android.favorites.FavoritesPersistenceService.shared
+                val validNpub = control.npub?.takeIf { candidateNpub ->
+                    val isSigned = FavoriteControlMessage.hasSignedIdentityBundle(content)
+                    if (isSigned && !FavoriteControlMessage.verifyAcceptanceBundle(content, noiseKey)) {
+                        return@takeIf false
+                    }
+                    val candidateHex = com.bitchat.android.services.ContactIdentityResolver.nostrPubkeyHex(candidateNpub)
+                        ?: return@takeIf false
+                    val existingOwner = favorites.findNoiseKey(candidateNpub)
+                    if (existingOwner != null && !existingOwner.contentEquals(noiseKey)) {
+                        return@takeIf false
+                    }
+                    // The session and the signature together prove the pair. What is stored may come
+                    // from somebody who claimed this Noise key over Nostr before we met its owner.
+                    if (isSigned) return@takeIf true
+                    val storedForPeer = favorites.findNostrPubkey(noiseKey)
+                        ?.let { com.bitchat.android.services.ContactIdentityResolver.nostrPubkeyHex(it) }
+                    storedForPeer == null || storedForPeer == candidateHex
                 }
-            }
-            // A repeated control (e.g. re-sent on reconnect) changes nothing worth announcing.
-            if (!changed) return
-
-            val rel = com.bitchat.android.favorites.FavoritesPersistenceService.shared
-                .getFavoriteStatus(authenticatedNoiseKey)
-            val notice = delegate?.favoriteNotice(control, senderNickname, weFavoriteThem = rel?.isFavorite == true)
-                ?: return
-            val sys = com.bitchat.android.model.BitchatMessage.appNotice(notice)
-            delegate?.onMessageReceived(sys)
-
-            // Mirror the notice into the private conversation so it's visible while chatting
-            try {
-                val conversationID = com.bitchat.android.services.ContactIdentityResolver
-                    .contactConversationIdForNoiseKey(authenticatedNoiseKey)
-                val sysPrivate = com.bitchat.android.model.BitchatMessage.appNotice(
-                    content = notice,
-                    isPrivate = true,
-                    senderPeerID = conversationID
-                )
-                delegate?.onMessageReceived(sysPrivate)
-                if (control.isFavorite) {
-                    delegate?.onPeerFavoritedUs(
-                        conversationID = conversationID,
-                        senderNickname = senderNickname,
-                        isMutual = rel?.isFavorite == true
+                // The session proves who favorited us, so that counts even if their npub does not.
+                val changed = favorites.updatePeerFavoritedUs(noiseKey, control.isFavorite)
+                if (validNpub != null) {
+                    favorites.updateNostrPublicKey(
+                        noisePublicKey = noiseKey,
+                        nostrPubkey = validNpub,
+                        isProven = FavoriteControlMessage.hasSignedIdentityBundle(content)
                     )
                 }
-            } catch (_: Exception) {
-                // Best-effort; public notice already delivered
+                // A repeated control (e.g. re-sent on reconnect) changes nothing worth announcing.
+                if (!changed) return
+
+                val rel = com.bitchat.android.favorites.FavoritesPersistenceService.shared.getFavoriteStatus(noiseKey)
+                val notice = delegate?.favoriteNotice(control, peerInfo.nickname, weFavoriteThem = rel?.isFavorite == true)
+                    ?: return
+                val sys = com.bitchat.android.model.BitchatMessage.appNotice(notice)
+                delegate?.onMessageReceived(sys)
+
+                // Mirror the notice into the private conversation so it's visible while chatting
+                try {
+                    val conversationID = com.bitchat.android.services.ContactDirectory
+                        .canonicalConversationId(fromPeerID)
+                    val sysPrivate = com.bitchat.android.model.BitchatMessage.appNotice(
+                        content = notice,
+                        isPrivate = true,
+                        senderPeerID = conversationID
+                    )
+                    delegate?.onMessageReceived(sysPrivate)
+                    if (control.isFavorite) {
+                        delegate?.onPeerFavoritedUs(
+                            conversationID = conversationID,
+                            senderNickname = peerInfo.nickname,
+                            isMutual = rel?.isFavorite == true
+                        )
+                    }
+                } catch (_: Exception) {
+                    // Best-effort; public notice already delivered
+                }
             }
         } catch (_: Exception) {
             // Best-effort; ignore errors

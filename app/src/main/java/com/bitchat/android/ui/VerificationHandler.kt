@@ -54,7 +54,7 @@ class VerificationHandler(
     private val notificationManager: NotificationManager,
     private val messageManager: MessageManager,
     private val findNoiseKeyByNostrPubkey: (String) -> ByteArray? = {
-        FavoritesPersistenceService.shared.findFavoriteNoiseKey(it)
+        FavoritesPersistenceService.shared.findNoiseKey(it)
     }
 ) {
     // Helper to get current mesh service (may change after panic clear)
@@ -289,7 +289,9 @@ class VerificationHandler(
                 }
                 peerID.startsWith("nostr_") -> {
                     val pubHex = GeohashAliasRegistry.get(peerID)
-                    val noiseKey = pubHex?.let(findNoiseKeyByNostrPubkey)
+                    val noiseKey = pubHex?.let {
+                        FavoritesPersistenceService.shared.findNoiseKey(it)
+                    }
                     noiseKey?.let {
                         val noiseHex = it.hexEncodedString()
                         identityManager.getCachedNoiseFingerprint(noiseHex) ?: fingerprintFromNoiseBytes(it)

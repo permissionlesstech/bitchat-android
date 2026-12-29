@@ -99,9 +99,6 @@
     </plurals>
     <string name="crew_alert_sos">%1$s ha inviato un SOS</string>
     <string name="crew_alert_need_help">%1$s ha bisogno di aiuto</string>
-    <string name="crew_alert_show_position">Mostra la mia posizione per vedere la direzione</string>
-    <string name="crew_show_position">Mostra la mia posizione</string>
-    <string name="crew_show_position_note">Solo su questo telefono. Non viene condivisa.</string>
     <string name="crew_offer_share_title">Condividere la tua posizione?</string>
     <string name="crew_offer_share_text">Così #%1$s può trovarti. Puoi interrompere in qualsiasi momento.</string>
     <string name="crew_offer_share_confirm">Condividi</string>
@@ -110,6 +107,7 @@
     <string name="crew_compass">Bussola</string>
     <string name="cd_crew_compass">Bussola, ruota il radar insieme al telefono</string>
     <string name="crew_radar_one_pin">Solo %1$s condivide la posizione.</string>
+    <string name="crew_radar_one_seen">Mostra la tua posizione per vedere dov’era %1$s.</string>
     <string name="crew_radar_center_local">Centrato su di te · non condiviso</string>
     <string name="crew_radar_center_member">Distanze da %1$s</string>
     <string name="crew_radar_center_middle">Centrato sul gruppo</string>
@@ -191,7 +189,12 @@
     <string name="crew_distance_meters">%1$d m</string>
     <string name="crew_distance_kilometers">%1$s km</string>
     <string name="cd_crew_battery">Batteria al %1$d percento</string>
-    <string name="crew_privacy_footer">Crittografato · solo in memoria</string>
+    <string name="crew_findable_title">Fatti trovare dal gruppo</string>
+    <string name="crew_findable_note">I telefoni vicini comunicano dove sei, anche senza rete o GPS.</string>
+    <string name="crew_help_find_title">Aiuta a ritrovare gli altri</string>
+    <string name="crew_help_find_note">Condivide la tua posizione, crittografata, solo con il gruppo di chi ti è vicino.</string>
+    <string name="crew_last_seen">Ultimo avvistamento</string>
+    <string name="crew_privacy_footer">Crittografato · ultima posizione per 24 h</string>
     <string name="crew_direction_n">N</string>
     <string name="crew_direction_ne">NE</string>
     <string name="crew_direction_e">E</string>
@@ -213,7 +216,6 @@
     <string name="cd_messages_unread">Messaggi, non letti</string>
     <string name="profile_title">Profilo</string>
     <string name="person_mute">Silenzia</string>
-    <string name="person_muted">Silenziato</string>
     <string name="person_message">Messaggio</string>
     <string name="person_groups_in_common">Gruppi in comune</string>
     <string name="shared_media_title">Condivisi</string>
@@ -1203,4 +1205,34 @@
     <string name="photo_capture_failed">Impossibile scattare la foto</string>
     <string name="cd_shutter">Scatta una foto o registra un video</string>
     <string name="cd_stop_recording">Interrompi registrazione</string>
+    <string name="friend_invite_title">Invita e aggiungi amici</string>
+    <string name="friend_invite_tab_my_invite">Il mio invito</string>
+    <string name="friend_invite_tab_add_friend">Aggiungi amico</string>
+    <string name="friend_invite_qr_title">Scansiona per aggiungermi</string>
+    <string name="friend_invite_subtitle">Condividi questo link o QR con un amico. Toccandolo vi collegherete con crittografia end-to-end — online tramite Nostr e offline tramite rete mesh Bluetooth.</string>
+    <string name="friend_invite_share">Condividi link di invito</string>
+    <string name="friend_invite_copy">Copia link di invito</string>
+    <string name="friend_invite_paste_label">Oppure incolla un link di invito</string>
+    <string name="friend_invite_add">Aggiungi</string>
+    <string name="friend_invite_share_payload">Aggiungimi (@%1$s) su bitchat per chattare in privato — anche offline:\n%2$s\n\nScarica bitchat: %3$s / %4$s</string>
+    <string name="friend_invite_error_invalid">Questo non sembra un link di invito bitchat valido.</string>
+    <string name="friend_invite_error_identity_unavailable">Le tue chiavi di identità non sono ancora pronte. Riprova tra un attimo.</string>
+    <string name="friend_invite_error_self">Questo è il tuo link di invito — condividilo invece con un amico.</string>
+    <string name="friend_invite_error_blocked">Hai bloccato questa persona. Sbloccala prima nelle Impostazioni.</string>
+    <string name="friend_invite_confirm">%1$s ti invita a chattare. Sarete l\'uno tra i preferiti dell\'altro.</string>
+    <string name="group_invite_link">Invita con un link</string>
+    <string name="group_invite_explanation">Condividilo con chi deve unirsi. Quando accetta, aggiungilo da “%1$s”.</string>
+    <string name="group_invite_qr_title">Scansiona per unirti</string>
+    <string name="group_invite_share_payload">Unisciti a “%1$s” su bitchat:\n%2$s\n\nScarica bitchat: %3$s / %4$s</string>
+    <string name="group_invite_replies">Ti hanno aggiunto</string>
+    <string name="group_invite_confirm">%1$s ti invita in questo gruppo. Se accetti, potrà aggiungerti.</string>
+    <string name="group_invite_accept">Accetta</string>
+    <string name="group_invite_accepted">Hai accettato l\'invito a %1$s. Ora %2$s può aggiungerti.</string>
+    <string name="group_invite_error_member">Sei già in questo gruppo.</string>
+    <string name="friend_invite_error_conflict">Questo link non corrisponde alla persona che conosci già. Chiedine uno nuovo.</string>
+    <string name="channel_share_action">Condividi canale</string>
+    <string name="channel_share_payload">Entra nel canale #%1$s su bitchat: bitchat://geohash/%1$s — nuovo su bitchat? Scaricalo da %2$s / %3$s e poi digita #%1$s nei canali posizione.</string>
+    <string name="channel_share_precision_title">Condividere un canale di posizione precisa?</string>
+    <string name="channel_share_precision_message">Questo canale copre un’area piccola. Un invito inviato via SMS è visibile all’operatore e a entrambi i telefoni — rivela interesse per quel luogo, non solo che qualcuno usa bitchat.</string>
+    <string name="channel_share_precision_confirm">Condividi comunque</string>
 </resources>

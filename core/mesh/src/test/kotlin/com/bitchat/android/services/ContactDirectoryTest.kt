@@ -2,6 +2,7 @@ package com.bitchat.android.services
 
 import android.content.Context
 import android.os.Build
+import com.bitchat.android.favorites.FavoritesPersistenceService
 import com.bitchat.android.identity.SecureIdentityStateManager
 import com.bitchat.android.mesh.MeshService
 import com.bitchat.android.mesh.PeerInfo
@@ -83,72 +84,75 @@ class ContactDirectoryTest {
     }
 
     @Test
-    fun `an entry in the retired peer ID index routes nobody and is deleted`() {
-        val attackerPeerID = "1122334455667788"
-        val npub = requireNotNull(ContactIdentityResolver.npubFromHex(
-            "f9308a019258c31049344f85f89d5229b531c845836f99b08601f113bce036f9"
-        ))
-        identityManager.storeSecureValue("favorite_peerid_index", """{"$attackerPeerID":"$npub"}""")
+    fun `a claimed Nostr key joins no chats and does not keep its owner from proving it`() = withFavorites { favorites ->
+        favorites.updateNostrPublicKey(strangerKey, npub, isProven = false)
 
-        com.bitchat.android.favorites.FavoritesPersistenceService.initializeForTesting(identityManager)
-        try {
-            val favorites = com.bitchat.android.favorites.FavoritesPersistenceService.shared
-            assertNull(favorites.findNostrPubkeyForPeerID(attackerPeerID))
-            assertNull(favorites.findPeerIDForNostrPubkey(npub))
-            assertNull(identityManager.getSecureValue("favorite_peerid_index"))
-        } finally {
-            com.bitchat.android.favorites.FavoritesPersistenceService.resetForTesting()
-        }
+        assertEquals(alias, ContactDirectory.canonicalConversationId(alias))
+        assertNull(ContactDirectory.resolve(strangerContact).nostrPubkey)
+
+        favorites.updateNostrPublicKey(ownerKey, npub)
+        favorites.updateFavoriteStatus(strangerKey, "stranger", isFavorite = true)
+
+        assertNull(favorites.findNostrPubkey(strangerKey))
+        assertEquals(
+            ContactIdentityResolver.contactConversationIdForNoiseKey(ownerKey),
+            ContactDirectory.canonicalConversationId(alias)
+        )
     }
 
     @Test
-    fun `non-favorite Nostr relationship does not canonicalize alias or steal favorited npub`() {
-        com.bitchat.android.favorites.FavoritesPersistenceService.initializeForTesting(identityManager)
-        val pubHex = "f9308a019258c31049344f85f89d5229b531c845836f99b08601f113bce036f9"
-        val npub = requireNotNull(ContactIdentityResolver.npubFromHex(pubHex))
-        val alias = "nostr_${pubHex.take(16)}"
-        val strangerKey = ByteArray(32) { 0x55 }
-        val friendKey = ByteArray(32) { 0x66 }
-        val strangerPeerID = ContactIdentityResolver.peerIdForNoiseKey(strangerKey)
+    fun `a proven Nostr key joins the chats of somebody we have not favorited`() = withFavorites { favorites ->
+        favorites.updateNostrPublicKey(strangerKey, npub)
+
+        assertEquals(strangerContact, ContactDirectory.canonicalConversationId(alias))
+    }
+
+    @Test
+    fun `an update keeps the Nostr keys of favorites and turns the others into claims`() = withFavorites { favorites ->
+        val friendNpub = requireNotNull(ContactIdentityResolver.npubFromHex("22".repeat(32)))
+        favorites.updateNostrPublicKey(ownerKey, friendNpub)
+        favorites.updateFavoriteStatus(ownerKey, "friend", isFavorite = true)
+        favorites.updateNostrPublicKey(strangerKey, npub)
+        identityManager.storeSecureValue("favorite_peerid_index", "{}")
+
+        FavoritesPersistenceService.initializeForTesting(identityManager)
+        val updated = FavoritesPersistenceService.shared
+        assertEquals(friendNpub, updated.findNostrPubkey(ownerKey))
+        assertNull(updated.findNostrPubkey(strangerKey))
+        assertNull(identityManager.getSecureValue("favorite_peerid_index"))
+
+        // The claim is stored, and only the first start after the update takes keys away.
+        FavoritesPersistenceService.initializeForTesting(identityManager)
+        FavoritesPersistenceService.shared.updateFavoriteStatus(strangerKey, "stranger", isFavorite = true)
+        assertEquals(npub, FavoritesPersistenceService.shared.findNostrPubkey(strangerKey))
+    }
+
+    @Test
+    fun `an update leaves favorites that cannot be read alone`() = withFavorites { _ ->
+        identityManager.storeSecureValue("favorite_relationships", "unreadable")
+        identityManager.storeSecureValue("favorite_peerid_index", "{}")
+
+        FavoritesPersistenceService.initializeForTesting(identityManager)
+
+        assertEquals("unreadable", identityManager.getSecureValue("favorite_relationships"))
+        assertEquals("{}", identityManager.getSecureValue("favorite_peerid_index"))
+    }
+
+    private val pubHex = "11".repeat(32)
+    private val npub = requireNotNull(ContactIdentityResolver.npubFromHex(pubHex))
+    private val alias = "nostr_${pubHex.take(16)}"
+    private val strangerKey = ByteArray(32) { 0x55 }
+    private val strangerContact = ContactIdentityResolver.contactConversationIdForNoiseKey(strangerKey)
+    private val ownerKey = ByteArray(32) { 0x66 }
+
+    private fun withFavorites(test: (FavoritesPersistenceService) -> Unit) {
+        FavoritesPersistenceService.initializeForTesting(identityManager)
         ContactDirectory.accountDmPubkeyProvider = { if (it == alias) pubHex else null }
-
         try {
-            // Unfavorited relationship (isFavorite = false) must not hijack canonicalConversationId or findFavoriteNoiseKey.
-            com.bitchat.android.favorites.FavoritesPersistenceService.shared.updatePeerFavoritedUs(strangerKey, true)
-            org.junit.Assert.assertTrue(
-                com.bitchat.android.favorites.FavoritesPersistenceService.shared.updateNostrPublicKey(strangerKey, npub)
-            )
-            assertEquals(alias, ContactDirectory.canonicalConversationId(alias))
-            assertNull(com.bitchat.android.favorites.FavoritesPersistenceService.shared.findFavoriteNoiseKey(pubHex))
-
-            // 1:1 uniqueness blocks a second Noise key from binding the same npub.
-            org.junit.Assert.assertFalse(
-                com.bitchat.android.favorites.FavoritesPersistenceService.shared.updateNostrPublicKey(friendKey, npub)
-            )
-
-            // Once favorited by us (isFavorite = true), canonicalConversationId and findFavoriteNoiseKey resolve it.
-            com.bitchat.android.favorites.FavoritesPersistenceService.shared.updateFavoriteStatus(strangerKey, "Friend", true)
-            assertEquals(
-                ContactIdentityResolver.contactConversationIdForNoiseKey(strangerKey),
-                ContactDirectory.canonicalConversationId(alias)
-            )
-            org.junit.Assert.assertTrue(
-                com.bitchat.android.favorites.FavoritesPersistenceService.shared
-                    .findFavoriteNoiseKey(pubHex)?.contentEquals(strangerKey) == true
-            )
-            // Unrelated peerID must never inherit another peer's FavoriteRelationship.
-            assertNull(
-                com.bitchat.android.favorites.FavoritesPersistenceService.shared
-                    .getFavoriteStatus(ContactIdentityResolver.peerIdForNoiseKey(friendKey))
-            )
-            assertEquals(
-                true,
-                com.bitchat.android.favorites.FavoritesPersistenceService.shared
-                    .getFavoriteStatus(strangerPeerID)?.isFavorite
-            )
+            test(FavoritesPersistenceService.shared)
         } finally {
             ContactDirectory.accountDmPubkeyProvider = { null }
-            com.bitchat.android.favorites.FavoritesPersistenceService.resetForTesting()
+            FavoritesPersistenceService.resetForTesting()
         }
     }
 }

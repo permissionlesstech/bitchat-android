@@ -47,7 +47,8 @@ class CrewRadarScreenTest {
             onFollowsWatchChange = { events += "follows $it" },
             onCheckIn = { events += "check in $it" },
             onSosHeld = { events += "sos held" },
-            onSosClick = { events += "sos click" }
+            onSosClick = { events += "sos click" },
+            onFindableChange = { events += "findable $it" }
         )
         ui.show {
             BitchatWearTheme { AppScaffold { CrewRadarContent(state, actions, heading = { 0f }) } }
@@ -163,6 +164,26 @@ class CrewRadarScreenTest {
         ui.drag(120f, steps = 6, lift = false)
         ui.frames(SOS_HOLD_MS / 16 + 20)
         assertTrue(events.isEmpty())
+    }
+
+    @Test
+    fun `someone who was only seen a while ago is not shown as live`() {
+        show(shared.copy(pins = shared.pins + CrewTestData.seen("satoshi", 90.0, -110.0, minutesAgo = 125)))
+        assertNotNull(
+            ui.boundsOf(
+                "Crew radar. alice, 118 m to the northeast; bob, 126 m to the west; " +
+                    "nightowl, 75 m to the southeast; satoshi, last seen about 142 m to the southeast"
+            )
+        )
+        scrollTo("satoshi, about 142 m to the southeast, Seen 2 h ago, battery 21 percent")
+    }
+
+    @Test
+    fun `letting the crew find us takes one tap`() {
+        show(shared)
+        scrollTo("Let crew find me")
+        ui.press("Let crew find me")
+        assertEquals(listOf("findable true"), events)
     }
 
     private companion object {

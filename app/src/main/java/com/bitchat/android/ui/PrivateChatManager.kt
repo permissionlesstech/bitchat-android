@@ -191,6 +191,11 @@ class PrivateChatManager(
                 ?.let { add(it.lowercase()) }
             resolution?.nostrPubkey?.let(ContactIdentityResolver::nostrPubkeyHex)
                 ?.let { add(it.lowercase()) }
+            resolution?.let {
+                runCatching {
+                    FavoritesPersistenceService.shared.findNostrPubkeyOrClaim(it.conversationID)
+                }.getOrNull()
+            }?.let(ContactIdentityResolver::nostrPubkeyHex)?.let { add(it.lowercase()) }
             GeohashAliasRegistry.get(peerID)?.let(ContactIdentityResolver::nostrPubkeyHex)
                 ?.let { add(it.lowercase()) }
         }
@@ -288,14 +293,13 @@ class PrivateChatManager(
                     ContactIdentityResolver.fingerprintHex(it)
                 }
             } else {
-                noiseKeyOfNostrChat(peerID)?.let(ContactIdentityResolver::fingerprintHex)
+                nostrPubkeysOf(peerID).firstNotNullOfOrNull { pubkey ->
+                    runCatching {
+                        FavoritesPersistenceService.shared.findNoiseKeyOrClaimant(pubkey)
+                    }.getOrNull()
+                }?.let(ContactIdentityResolver::fingerprintHex)
             }
     }
-
-    /** Chats join only for favorites, but a block must reach anyone whose Noise key we know. */
-    private fun noiseKeyOfNostrChat(peerID: String): ByteArray? = runCatching {
-        nostrPubkeysOf(peerID).firstNotNullOfOrNull(FavoritesPersistenceService.shared::findNoiseKey)
-    }.getOrNull()
 
     /** Set [announces] to false where the screen itself shows that the person is blocked. */
     fun blockPeer(peerID: String, meshService: MeshService, announces: Boolean = true): Boolean {

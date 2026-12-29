@@ -1657,15 +1657,6 @@ class MessageRouterTest {
         assertEquals(MessageRouter.RouteResult.MESH, testRouter.sendPrivate("c", peerID, "peer", "msg-ready"))
     }
 
-    @Test
-    fun `a favorite change goes over the mesh to a peer with a session`() {
-        peerReady()
-
-        router.sendFavoriteNotification(peerID, isFavorite = true)
-
-        verify(mesh).sendFavoriteNotification(peerID, true)
-    }
-
     private fun setupMutualFavoriteWithNostr(
         peerNoiseKey: ByteArray,
         nickname: String

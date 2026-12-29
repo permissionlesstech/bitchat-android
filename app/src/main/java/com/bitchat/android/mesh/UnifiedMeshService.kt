@@ -2,7 +2,7 @@ package com.bitchat.android.mesh
 
 import android.content.Context
 import android.util.Log
-import com.bitchat.android.favorites.FavoriteControlMessage
+import com.bitchat.android.invite.FriendInviteSupport
 import com.bitchat.android.model.BitchatFilePacket
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.PeerCapabilities
@@ -133,22 +133,15 @@ class UnifiedMeshService(
     }
 
     override fun sendFavoriteNotification(peerID: String, isFavorite: Boolean) {
-        val myIdentity = try {
-            com.bitchat.android.nostr.NostrIdentityBridge.getCurrentNostrIdentity(context)
+        val myNpub = try {
+            com.bitchat.android.nostr.NostrIdentityBridge.getCurrentNostrIdentity(context)?.npub
         } catch (_: Exception) {
             null
         }
-        val content = FavoriteControlMessage.encodeSigned(
-            isFavorite = isFavorite,
-            npub = myIdentity?.npub,
-            privateKeyHex = myIdentity?.privateKeyHex,
-            noisePublicKey = getStaticNoisePublicKey(),
-            signingPublicKey = getSigningPublicKey()
-        )
         val nickname = getPeerNicknames()[peerID] ?: peerID
-        if (hasEstablishedSession(peerID)) {
-            sendPrivateMessage(content, peerID, nickname, java.util.UUID.randomUUID().toString())
-        }
+        if (!hasEstablishedSession(peerID)) return
+        val content = FriendInviteSupport.meshFavoriteControl(context, this, peerID, isFavorite, myNpub)
+        sendPrivateMessage(content, peerID, nickname, java.util.UUID.randomUUID().toString())
     }
 
     override fun sendVerifyChallenge(peerID: String, noiseKeyHex: String, nonceA: ByteArray) {
@@ -186,6 +179,14 @@ class UnifiedMeshService(
         when {
             isBleEnabled() -> bluetooth.broadcastGroupMessage(payload, recordForGossip)
             else -> wifiService()?.broadcastGroupMessage(payload, recordForGossip)
+        }
+    }
+
+    override fun broadcastCrewBeacon(payload: ByteArray, senderID: ByteArray) {
+        if (isBleEnabled()) {
+            bluetooth.broadcastCrewBeacon(payload, senderID)
+        } else {
+            wifiService()?.broadcastCrewBeacon(payload, senderID)
         }
     }
 

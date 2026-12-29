@@ -37,9 +37,11 @@ only by the authenticated Noise-session callback. A known peer's signing key
 also cannot change based on an announcement or merely because some session for
 that peer ID is active. Rotation requires an authenticated peer-state proof
 tied to the exact Noise channel; ambient session presence is not enough.
-A Nostr key is stored only with the Noise key it was proven for. The 16-hex
-mesh ID is derived from that Noise key, so there is no separate routing index
-that an unproven announcement could write.
+A Nostr key is bound to a Noise key only if the peer signed for it, or if we
+favorited the peer. Android up to 2.2.0 names its key without a signature. Such
+a claim is kept aside, joins no chats and takes the key from nobody until we
+favorite the peer. Only blocks follow it. The 16-hex mesh ID follows from the
+Noise key, so there is no separate routing index.
 
 Generation-sensitive consumers use the 32-byte Noise handshake hash as a local
 session token. The hash is cloned before handshake-state zeroization, and

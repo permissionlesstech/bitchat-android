@@ -1,12 +1,16 @@
 package com.bitchat.android.mesh
 
 import android.os.Build
+import com.bitchat.android.favorites.FavoriteControlMessage
+import com.bitchat.android.favorites.FavoritesPersistenceService
+import com.bitchat.android.identity.SecureIdentityStateManager
 import com.bitchat.android.model.IdentityAnnouncement
 import com.bitchat.android.model.AuthenticatedPeerState
 import com.bitchat.android.model.BitchatFilePacket
 import com.bitchat.android.model.NoisePayload
 import com.bitchat.android.model.NoisePayloadType
 import com.bitchat.android.model.PeerCapabilities
+import com.bitchat.android.model.PrivateMessagePacket
 import com.bitchat.android.model.RoutedPacket
 import com.bitchat.android.noise.NoisePeerIdentity
 import com.bitchat.android.noise.AuthenticatedNoiseSession
@@ -14,6 +18,7 @@ import com.bitchat.android.noise.NoiseDecryptionResult
 import com.bitchat.android.protocol.BitchatPacket
 import com.bitchat.android.protocol.MessageType
 import com.bitchat.android.protocol.SpecialRecipients
+import com.bitchat.android.services.ContactIdentityResolver
 import com.bitchat.android.services.meshgraph.MeshGraphService
 import com.bitchat.android.util.AppConstants
 import kotlinx.coroutines.runBlocking
@@ -1202,152 +1207,77 @@ class MessageHandlerTest {
     }
 
     @Test
-    fun `mesh FAVORITED without Nostr ownership proof does not bind npub or hijack contact routing`() = runBlocking {
-        val app = RuntimeEnvironment.getApplication()
-        val favPrefs = app.getSharedPreferences(
-            "favorites-mesh-hijack-${java.util.UUID.randomUUID()}",
-            android.content.Context.MODE_PRIVATE
-        )
-        com.bitchat.android.favorites.FavoritesPersistenceService.initializeForTesting(
-            com.bitchat.android.identity.SecureIdentityStateManager(favPrefs, testOnly = true)
-        )
-        val aliceIdentity = com.bitchat.android.nostr.NostrIdentity.generate()
-        val aliceAlias = "nostr_${aliceIdentity.publicKeyHex.take(16)}"
-        val malloryNoiseKey = ByteArray(32) { 0x2B }
-        val malloryPeerID = NoisePeerIdentity.derivePeerID(malloryNoiseKey)!!
-        val mallorySigningKey = ByteArray(32) { 0x3C }
-        val mallorySession = AuthenticatedNoiseSession(malloryNoiseKey, ByteArray(32) { 0x4D })
-        com.bitchat.android.services.ContactDirectory.accountDmPubkeyProvider = { alias ->
-            if (alias == aliceAlias) aliceIdentity.publicKeyHex else null
-        }
-
+    fun `a signed npub over a session replaces one somebody else claimed, a plain one does not`() {
+        val prefs = RuntimeEnvironment.getApplication()
+            .getSharedPreferences("mesh-favorite-test", android.content.Context.MODE_PRIVATE)
+        prefs.edit().clear().commit()
+        FavoritesPersistenceService.initializeForTesting(SecureIdentityStateManager(prefs, testOnly = true))
+        val verifierBefore = FavoriteControlMessage.acceptanceVerifier
         try {
-            whenever(delegate.getPeerInfo(malloryPeerID)).thenReturn(
-                PeerInfo(
-                    id = malloryPeerID,
-                    nickname = "mallory",
-                    isConnected = true,
-                    isDirectConnection = true,
-                    noisePublicKey = malloryNoiseKey,
-                    signingPublicKey = mallorySigningKey,
-                    isVerifiedNickname = false,
-                    lastSeen = System.currentTimeMillis()
-                )
-            )
-            val pmPayload = com.bitchat.android.model.PrivateMessagePacket(
-                messageID = "mesh-fav-spoof-1",
-                content = "[FAVORITED]:${aliceIdentity.npub}"
-            ).encode()!!
-            val noiseBytes = NoisePayload(NoisePayloadType.PRIVATE_MESSAGE, pmPayload).encode()
-            whenever(delegate.decryptFromPeer(any(), eq(malloryPeerID))).thenReturn(
-                NoiseDecryptionResult(noiseBytes, mallorySession)
-            )
+            val favorites = FavoritesPersistenceService.shared
+            val (claimed, own, other) = listOf("11", "22", "33").map {
+                requireNotNull(ContactIdentityResolver.npubFromHex(it.repeat(32)))
+            }
+            whenever(delegate.getPeerInfo(peerID)).thenReturn(verifiedPeerInfo())
+            fun signed(npub: String) = "[FAVORITED]:$npub:k:s:b"
 
-            val packet = BitchatPacket(
-                version = 1u,
-                type = MessageType.NOISE_ENCRYPTED.value,
-                senderID = malloryPeerID.hexToBytes(),
-                recipientID = myPeerID.hexToBytes(),
-                timestamp = System.currentTimeMillis().toULong(),
-                payload = byteArrayOf(1, 2, 3),
-                signature = null,
-                ttl = 5u
-            )
-            handler.handleNoiseEncrypted(RoutedPacket(packet, malloryPeerID, "direct-link"))
+            favorites.updateNostrPublicKey(noiseKey, claimed)
+            FavoriteControlMessage.acceptanceVerifier = { _, _ -> true }
+            receivePrivateMessage("[FAVORITED]:$own")
+            assertEquals(claimed, favorites.findNostrPubkey(noiseKey))
+            assertTrue(favorites.getFavoriteStatus(noiseKey)?.theyFavoritedUs == true)
 
-            // Unauthenticated bare npub must not bind to Mallory or hijack Alice's Nostr DM alias.
-            assertNull(
-                "Bare mesh [FAVORITED]:npub without proof must not bind Nostr key",
-                com.bitchat.android.favorites.FavoritesPersistenceService.shared.findNostrPubkey(malloryNoiseKey)
-            )
-            assertEquals(
-                "Alice's Nostr alias must not be hijacked to Mallory's contact ID",
-                aliceAlias,
-                com.bitchat.android.services.ContactDirectory.canonicalConversationId(aliceAlias)
-            )
+            receivePrivateMessage(signed(own))
+            assertEquals(own, favorites.findNostrPubkey(noiseKey))
 
-            // Even when Alice is already a mutual favorite, Mallory's peerID must not resolve to Alice's favorite status.
-            val aliceNoiseKey = ByteArray(32) { 0x1A }
-            com.bitchat.android.favorites.FavoritesPersistenceService.shared.updateFavoriteStatus(
-                aliceNoiseKey, "Alice", true
-            )
-            com.bitchat.android.favorites.FavoritesPersistenceService.shared.updatePeerFavoritedUs(
-                aliceNoiseKey, true
-            )
-            com.bitchat.android.favorites.FavoritesPersistenceService.shared.updateNostrPublicKey(
-                aliceNoiseKey, aliceIdentity.npub
-            )
-            handler.handleNoiseEncrypted(RoutedPacket(packet, malloryPeerID, "direct-link"))
+            FavoriteControlMessage.acceptanceVerifier = { _, _ -> false }
+            receivePrivateMessage(signed(other))
+            FavoriteControlMessage.acceptanceVerifier = null
+            receivePrivateMessage(signed(other))
+            assertEquals(own, favorites.findNostrPubkey(noiseKey))
 
-            val malloryStatus = com.bitchat.android.favorites.FavoritesPersistenceService.shared
-                .getFavoriteStatus(malloryPeerID)
-            assertFalse(
-                "Mallory's peerID must never inherit Alice's isFavorite=true status",
-                malloryStatus?.isFavorite == true
-            )
-            assertTrue(
-                "Alice's npub must remain bound to Alice's Noise key",
-                com.bitchat.android.favorites.FavoritesPersistenceService.shared
-                    .findNoiseKey(aliceIdentity.npub)?.contentEquals(aliceNoiseKey) == true
-            )
-
-            // Valid signed proof binds to Alice's own Noise session, but replaying it over Mallory's session fails.
-            val aliceSigningKey = ByteArray(32) { 0x5E }
-            val signedContent = com.bitchat.android.favorites.FavoriteControlMessage.encodeSigned(
-                isFavorite = true,
-                npub = aliceIdentity.npub,
-                privateKeyHex = aliceIdentity.privateKeyHex,
-                noisePublicKey = aliceNoiseKey,
-                signingPublicKey = aliceSigningKey
-            )
-            val replayPm = com.bitchat.android.model.PrivateMessagePacket("mesh-fav-replay", signedContent).encode()!!
-            whenever(delegate.decryptFromPeer(any(), eq(malloryPeerID))).thenReturn(
-                NoiseDecryptionResult(NoisePayload(NoisePayloadType.PRIVATE_MESSAGE, replayPm).encode(), mallorySession)
-            )
-            handler.handleNoiseEncrypted(RoutedPacket(packet, malloryPeerID, "direct-link"))
-            assertNull(
-                "Replaying Alice's signed proof over Mallory's Noise session must not bind Alice's npub to Mallory",
-                com.bitchat.android.favorites.FavoritesPersistenceService.shared.findNostrPubkey(malloryNoiseKey)
-            )
-
-            // Fresh peer with valid signed proof binds cleanly over its own authenticated Noise session.
-            val carolIdentity = com.bitchat.android.nostr.NostrIdentity.generate()
-            val carolNoiseKey = ByteArray(32) { 0x6F }
-            val carolSigningKey = ByteArray(32) { 0x7A }
-            val carolPeerID = NoisePeerIdentity.derivePeerID(carolNoiseKey)!!
-            val carolSession = AuthenticatedNoiseSession(carolNoiseKey, ByteArray(32) { 0x8B.toByte() })
-            whenever(delegate.getPeerInfo(carolPeerID)).thenReturn(
-                PeerInfo(
-                    id = carolPeerID,
-                    nickname = "carol",
-                    isConnected = true,
-                    isDirectConnection = true,
-                    noisePublicKey = carolNoiseKey,
-                    signingPublicKey = carolSigningKey,
-                    isVerifiedNickname = false,
-                    lastSeen = System.currentTimeMillis()
-                )
-            )
-            val carolSigned = com.bitchat.android.favorites.FavoriteControlMessage.encodeSigned(
-                isFavorite = true,
-                npub = carolIdentity.npub,
-                privateKeyHex = carolIdentity.privateKeyHex,
-                noisePublicKey = carolNoiseKey,
-                signingPublicKey = carolSigningKey
-            )
-            val carolPm = com.bitchat.android.model.PrivateMessagePacket("mesh-fav-valid", carolSigned).encode()!!
-            whenever(delegate.decryptFromPeer(any(), eq(carolPeerID))).thenReturn(
-                NoiseDecryptionResult(NoisePayload(NoisePayloadType.PRIVATE_MESSAGE, carolPm).encode(), carolSession)
-            )
-            val carolPacket = packet.copy(senderID = carolPeerID.hexToBytes())
-            handler.handleNoiseEncrypted(RoutedPacket(carolPacket, carolPeerID, "direct-link"))
-            assertEquals(
-                carolIdentity.npub,
-                com.bitchat.android.favorites.FavoritesPersistenceService.shared.findNostrPubkey(carolNoiseKey)
-            )
+            // Nor can they take the npub of someone else.
+            FavoriteControlMessage.acceptanceVerifier = { _, _ -> true }
+            favorites.updateNostrPublicKey(ByteArray(32) { 0x0C }, other)
+            receivePrivateMessage(signed(other))
+            assertEquals(own, favorites.findNostrPubkey(noiseKey))
         } finally {
-            com.bitchat.android.services.ContactDirectory.accountDmPubkeyProvider = { null }
-            com.bitchat.android.favorites.FavoritesPersistenceService.resetForTesting()
+            FavoriteControlMessage.acceptanceVerifier = verifierBefore
+            FavoritesPersistenceService.resetForTesting()
         }
+    }
+
+    @Test
+    fun `an unsigned npub counts only once we favorite whoever claims it`() {
+        val prefs = RuntimeEnvironment.getApplication()
+            .getSharedPreferences("mesh-favorite-claim-test", android.content.Context.MODE_PRIVATE)
+        prefs.edit().clear().commit()
+        FavoritesPersistenceService.initializeForTesting(SecureIdentityStateManager(prefs, testOnly = true))
+        try {
+            val favorites = FavoritesPersistenceService.shared
+            val npub = requireNotNull(ContactIdentityResolver.npubFromHex("44".repeat(32)))
+            whenever(delegate.getPeerInfo(peerID)).thenReturn(verifiedPeerInfo())
+
+            receivePrivateMessage("[FAVORITED]:$npub")
+            assertTrue(favorites.getFavoriteStatus(noiseKey)?.theyFavoritedUs == true)
+            assertNull(favorites.findNostrPubkey(noiseKey))
+            assertNull(favorites.findNoiseKey(npub))
+
+            favorites.updateFavoriteStatus(noiseKey, "peer", isFavorite = true)
+            assertEquals(npub, favorites.findNostrPubkey(noiseKey))
+        } finally {
+            FavoritesPersistenceService.resetForTesting()
+        }
+    }
+
+    private fun receivePrivateMessage(content: String) = runBlocking {
+        val message = requireNotNull(PrivateMessagePacket("message-id", content).encode())
+        whenever(delegate.decryptFromPeer(any(), eq(peerID))).thenReturn(
+            NoiseDecryptionResult(
+                NoisePayload(NoisePayloadType.PRIVATE_MESSAGE, message).encode(),
+                authenticatedSession
+            )
+        )
+        handler.handleNoiseEncrypted(RoutedPacket(encryptedPacket(), peerID, "direct-link"))
     }
 }

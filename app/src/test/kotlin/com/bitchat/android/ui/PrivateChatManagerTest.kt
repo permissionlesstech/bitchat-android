@@ -359,26 +359,29 @@ class PrivateChatManagerTest {
     }
 
     @Test
-    fun `blocking the Nostr chat of someone we have not favorited also blocks them on mesh`() {
+    fun `a block reaches both sides of someone whose Nostr key is only claimed`() {
         val app = RuntimeEnvironment.getApplication()
-        FavoritesPersistenceService.initializeForTesting(
-            SecureIdentityStateManager(
-                app.getSharedPreferences("block-nostr-chat", Context.MODE_PRIVATE),
-                testOnly = true
-            )
-        )
+        val prefs = app.getSharedPreferences("pcm-claim-${UUID.randomUUID()}", Context.MODE_PRIVATE)
+        FavoritesPersistenceService.initializeForTesting(SecureIdentityStateManager(prefs, testOnly = true))
+        val favorites = FavoritesPersistenceService.shared
         val noiseKey = ByteArray(32) { 0x51 }
-        val nostrPubkey = NostrIdentity.generate().publicKeyHex
-        FavoritesPersistenceService.shared.updateNostrPublicKey(noiseKey, nostrPubkey)
-        val conversationID = "nostr_${nostrPubkey.take(16)}"
-        GeohashAliasRegistry.put(conversationID, nostrPubkey)
         val fingerprint = ContactIdentityResolver.fingerprintHex(noiseKey)
+        val contactID = ContactIdentityResolver.contactConversationIdForNoiseKey(noiseKey)
+        val nostrPubkey = NostrIdentity.generate().publicKeyHex
+        val nostrChatID = "nostr_${nostrPubkey.take(16)}"
+        GeohashAliasRegistry.put(nostrChatID, nostrPubkey)
+        favorites.updateNostrPublicKey(noiseKey, nostrPubkey, isProven = false)
 
-        assertTrue(manager.blockPeer(conversationID, mock()))
+        assertEquals(setOf(nostrPubkey), manager.nostrPubkeysOf(contactID))
+        assertTrue(manager.blockPeer(nostrChatID, mock()))
         assertTrue(dataManager.isUserBlocked(fingerprint))
+        assertTrue(manager.isPeerBlocked(nostrChatID))
 
-        assertTrue(manager.unblockPeer(conversationID, mock()))
-        assertFalse(dataManager.isUserBlocked(fingerprint))
+        // Once the owner has proven the key, a block of the claimant leaves them alone.
+        favorites.updateNostrPublicKey(ByteArray(32) { 0x52 }, nostrPubkey)
+        assertTrue(manager.isPeerBlocked(contactID))
+        assertFalse(manager.isPeerBlocked(nostrChatID))
+        assertTrue(manager.nostrPubkeysOf(contactID).isEmpty())
     }
 
     @Test

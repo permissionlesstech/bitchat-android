@@ -23,9 +23,16 @@ interface LocationProvider {
      * Request continuous location updates.
      * @param intervalMs Desired interval in milliseconds.
      * @param minDistanceMeters Minimum distance in meters.
+     * @param savePower Asks for rougher locations, from Wi-Fi and cell towers rather than GPS where
+     *   the device can.
      * @param callback Called when location updates.
      */
-    fun requestLocationUpdates(intervalMs: Long, minDistanceMeters: Float, callback: (Location) -> Unit)
+    fun requestLocationUpdates(
+        intervalMs: Long,
+        minDistanceMeters: Float,
+        savePower: Boolean = false,
+        callback: (Location) -> Unit
+    )
 
     /**
      * Stop location updates.
