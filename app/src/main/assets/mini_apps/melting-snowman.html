@@ -6,7 +6,7 @@
 <!--kit-->
 <style>
   #sky { border-radius: 26px; overflow: hidden; background: linear-gradient(#a9c7d8, #dfe9ea 70%); position: relative; box-shadow: var(--shadow); transition: background 1s; }
-  #sky svg { display: block; width: 100%; max-height: 32vh; } #sun { transition: transform 1.2s var(--ease); } .part { transition: transform .9s cubic-bezier(.5, 0, .9, .5), opacity .5s .5s; }
+  #sky svg { display: block; width: 100%; max-height: calc(32 * var(--vh)); } #sun { transition: transform 1.2s var(--ease); } .part { transition: transform .9s cubic-bezier(.5, 0, .9, .5), opacity .5s .5s; }
   #body { transition: transform 1s var(--ease); transform-origin: 160px 206px; } #puddle { transition: transform 1s var(--ease); transform-origin: 160px 208px; }
   .flake { animation: snow 7s linear infinite; } @keyframes snow { from { transform: translateY(-20px); } to { transform: translateY(240px); } }
   #word { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 18px; min-height: 46px; } #word span { display: inline-flex; flex-wrap: wrap; gap: 5px; }
@@ -14,7 +14,7 @@
   #keys { display: flex; flex-wrap: wrap; justify-content: center; gap: 3px; margin: 0 -6px; } #keys button { min-width: 48px; height: 48px; border-radius: 13px; background: var(--card); font-weight: 650; font-size: 19px; box-shadow: var(--shadow); transition: opacity .3s, transform .1s; }
   #keys button:active { transform: scale(.9); } #keys .hit { background: var(--sage); color: #fff; } #keys .miss { opacity: .3; box-shadow: none; }
 </style>
-<main><div class="grow"></div><div id="sky"></div><div id="word"></div><div id="status" role="status"></div><div id="hint"></div><div id="keys"></div><div id="actions"></div><div class="grow"></div></main>
+<main><div class="grow"></div><div id="sky"></div><div id="word"></div><div id="words"><div id="status" role="status"></div><div id="hint"></div></div><div class="swap"><div id="keys"></div><div id="actions"></div></div><div class="grow"></div></main>
 <script>
 const LIVES = 8;
 const ALPHABETS = [[/[\u0400-\u04ff]/, 'абвгдежзийклмнопрстуфхцчшщьыэюя'], [/[\u0370-\u03ff]/, 'αβγδεζηθικλμνξοπρστυφχψω'], [/[\u0590-\u05ff]/, 'אבגדהוזחטיכלמנסעפצקרשת'], [/[\u0600-\u06ff]/, 'ابتثجحخدذرزسشصضطظعغفقكلمنهويپچگک'],
@@ -31,7 +31,7 @@ function keysFor(word) {
 }
 const hidden = (s) => split(s.word).filter((c) => isLetter(c) && !s.tried.includes(plain(c)));
 const flakes = range(16, (i) => `<circle class="flake" cx="${(i * 61) % 320}" cy="0" r="${1.5 + i % 3}" fill="#fff" style="animation-delay:-${i * 0.9}s;animation-duration:${6 + i % 4}s"/>`).join('');
-$('#sky').innerHTML = `<svg viewBox="0 0 320 226" preserveAspectRatio="xMidYMax slice" role="img" aria-label="⛄"><g id="sun" style="transform:translate(290px,-10px)"><circle r="30" fill="#f2c45a"/><circle r="42" fill="#f2c45a" opacity=".25"/></g>${flakes}
+$('#sky').innerHTML = `<svg viewBox="0 -18 320 244" preserveAspectRatio="xMidYMax slice" role="img" aria-label="⛄"><g id="sun" style="transform:translate(290px,-10px)"><circle r="30" fill="#f2c45a"/><circle r="42" fill="#f2c45a" opacity=".25"/></g>${flakes}
 <path d="M0 206q80-26 160-14t160-6v40H0z" fill="#fff"/><ellipse id="puddle" cx="160" cy="209" rx="86" ry="10" fill="#8fb6cc" style="transform:scale(0)"/>
 <g id="body"><circle cx="160" cy="166" r="42" fill="#fdfdfb"/><path d="M160 208a42 42 0 0 0 42-42c-8 22-30 30-60 28 4 8 10 14 18 14z" fill="#dce7ea"/><circle cx="160" cy="106" r="31" fill="#fdfdfb"/><path d="M160 137a31 31 0 0 0 31-31c-7 16-22 23-44 20 3 6 8 11 13 11z" fill="#dce7ea"/><circle cx="160" cy="62" r="23" fill="#fdfdfb"/></g>
 <g class="part"><path d="M130 100L98 78M108 85l-4-13M108 85l-14 3" stroke="#7a5a3c" stroke-width="4" stroke-linecap="round" fill="none"/></g><g class="part"><path d="M190 100l32-24M213 83l2-13M213 83l14 1" stroke="#7a5a3c" stroke-width="4" stroke-linecap="round" fill="none"/></g>
@@ -64,7 +64,7 @@ const match = Game({
     $('#sun').style.transform = `translate(${290 - m * 40}px, ${-10 + m * 56}px)`;
     $('#sky').style.background = m > 0.6 ? 'linear-gradient(#e6c58f, #f2e6cf 70%)' : '';
     $('#word').replaceChildren(...s.word.split(/\s+/).filter(Boolean).map((part) => el('span', {}, split(part).map((c) => { const isOpen = !isLetter(c) || s.tried.includes(plain(c)); return el('i' + (isLetter(c) ? '' : '.gap') + (isOpen && v.isNew && plain(c) === s.last ? '.new' : '') + (!isOpen && showsAll ? '.missed' : ''), {}, isOpen || showsAll ? c.toUpperCase() : '\u00a0'); }))));
-    $('#keys').hidden = !s.word || v.seat === 0 || v.isOver;
+    setShown($('#keys'), !!s.word && v.seat !== 0 && !v.isOver);
     $('#keys').replaceChildren(...(s.word ? keysFor(s.word) : []).map((k) => el('button' + (s.tried.includes(k) ? split(s.word).some((c) => plain(c) === k) ? '.hit' : '.miss' : ''), { disabled: !v.isMine || s.tried.includes(k), onclick: () => match.move({ l: k }) }, k.toUpperCase())));
   }
 });

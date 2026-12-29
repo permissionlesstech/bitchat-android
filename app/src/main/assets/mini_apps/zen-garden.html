@@ -4,8 +4,8 @@
 <meta name="bitchat-icon" content="🪨">
 <meta name="bitchat-players" content="1-64">
 <!--kit-->
-<style>#sand { height: 66vh; border-radius: 10px; overflow: hidden; box-shadow: 0 0 0 9px #7a5a3f, 0 0 0 11px #5f4430, 0 10px 22px rgba(40,25,10,.3); margin: 11px; touch-action: none; } #tools { display: flex; justify-content: center; gap: 10px; } #tools button { width: 58px; height: 58px; border-radius: 19px; background: var(--card); box-shadow: var(--shadow); font-size: 27px; display: grid; place-items: center; } #tools button.on { box-shadow: inset 0 0 0 3px var(--ink); } #tools svg { width: 32px; height: 32px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; }</style>
-<main><div id="sand"><canvas></canvas></div><div id="tools"></div><div id="hint"></div><div id="actions"></div></main>
+<style>#sand { height: calc(var(--room) + 54px); border-radius: 10px; overflow: hidden; box-shadow: 0 0 0 9px #7a5a3f, 0 0 0 11px #5f4430, 0 10px 22px rgba(40,25,10,.3); margin: 11px; touch-action: none; } #tools { display: flex; justify-content: center; gap: 10px; } #tools button { width: 58px; height: 58px; border-radius: 19px; background: var(--card); box-shadow: var(--shadow); font-size: 27px; display: grid; place-items: center; } #tools button.on { box-shadow: inset 0 0 0 3px var(--ink); } #tools svg { width: 32px; height: 32px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; } #hint { min-height: 40px; }</style>
+<main><div id="sand"><canvas></canvas></div><div id="tools"></div><div id="hint"></div></main>
 <script>
 const TOOLS = [['rake', '<svg viewBox="0 0 32 32"><path d="M16 4v14M6 18h20M6 18v9M11 18v9M16 18v9M21 18v9M26 18v9"/></svg>'], ['stone', '🪨'], ['moss', '🌿'], ['leaf', '🍁']], TINES = [-26, -13, 0, 13, 26]; let tool = 0, points = null, back = null, drawn = 0, others = {};
 /** Grooves of a rake as a light and a dark side, around stones like water. */
@@ -33,7 +33,7 @@ const shared = Shared({
   init: () => ({ done: [], wave: 0 }),
   apply(s, d, from) { if (d.clear) { s.done = []; s.wave++; return; } if (Array.isArray(d.p) && d.p.length <= 700 && d.p.length >= 4 && d.p.length % 2 === 0 && d.p.every(isSpot)) { const p = range(d.p.length / 2, (i) => [d.p[i * 2], d.p[i * 2 + 1]]); s.done.push({ p, from }); } else if (['stone', 'moss', 'leaf'].includes(d.t) && isSpot(d.x) && isSpot(d.y)) { const at = s.done.findIndex((q) => q.t && Math.hypot(q.x - d.x, q.y - d.y) < 55); if (at >= 0) s.done.splice(at, 1); else s.done.push({ t: d.t, x: d.x, y: d.y, from }); } if (s.done.length > 600) s.done.shift(); },
   heard(s, m) { delete others[m.from]; if (m.data.clear || drawn > s.done.length || !m.data.p) { back = null; } if (m.data.t) play('place'); if (m.data.clear) play('whoosh'); },
-  render(s) { stage.redraw(); $('#tools').replaceChildren(...TOOLS.map(([name, sign], i) => el('button' + (i === tool ? '.on' : ''), { 'aria-pressed': String(i === tool), 'aria-label': name === 'rake' ? '〰' : sign, html: sign, onclick: () => { tool = i; play('tap'); shared.show(); } }))); $('#hint').textContent = s.done.length ? '' : t(ABOUT); $('#actions').replaceChildren(...(s.done.length ? [sureButton(t('Smooth the sand'), t('Tap again to confirm'), () => sendSoon({ clear: 1 }))] : [])); }
+  render(s) { stage.redraw(); $('#tools').replaceChildren(...TOOLS.map(([name, sign], i) => el('button' + (i === tool ? '.on' : ''), { 'aria-pressed': String(i === tool), 'aria-label': name === 'rake' ? '〰' : sign, html: sign, onclick: () => { tool = i; play('tap'); shared.show(); } }))); $('#hint').textContent = s.done.length ? '' : t(ABOUT); setFoot(s.done.length > 0 && sureButton(t('Smooth the sand'), t('Tap again to confirm'), () => sendSoon({ clear: 1 }), 'button.quiet')); }
 });
 const spot = (e) => { const [x, y] = stage.at(e); return [Math.round(clamp(x, 0, 1) * 1000), Math.round(clamp(y, 0, 1) * 1000 * stage.h / stage.w)]; };
 onDrag($('#sand'), {

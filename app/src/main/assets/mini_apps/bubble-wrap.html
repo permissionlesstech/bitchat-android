@@ -5,7 +5,7 @@
 <meta name="bitchat-players" content="1-64">
 <!--kit-->
 <style>#wrap { border-radius: 24px; overflow: hidden; box-shadow: var(--shadow); touch-action: none; } #count { display: flex; justify-content: center; gap: 14px; flex-wrap: wrap; min-height: 30px; } #count span { display: inline-flex; align-items: center; gap: 6px; font-weight: 650; font-variant-numeric: tabular-nums; }</style>
-<main><div id="count"></div><div id="wrap"><canvas></canvas></div><div id="status" role="status"></div><div id="hint"></div><div id="actions"></div><div class="grow"></div></main>
+<main><div id="count"></div><div id="wrap"><canvas></canvas></div><div id="words"><div id="status" role="status"></div><div id="hint"></div></div><div id="actions"></div><div class="grow"></div></main>
 <script>
 const COLS = 8, ROWS = 10, N = 75, own = new Set(), popped = new Map(); let batch = [], timer = 0;
 const spot = (i) => { const two = Math.floor(i / 15), k = i % 15, isOdd = k >= COLS; return [isOdd ? k - COLS + 1 : k + 0.5, (two * 2 + (isOdd ? 1 : 0)) * 0.87 + 0.55]; };

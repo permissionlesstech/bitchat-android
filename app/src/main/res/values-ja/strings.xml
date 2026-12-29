@@ -1182,6 +1182,7 @@
     <string name="mini_apps_explanation">一緒に開くアプリを選んでください。アプリが送る内容はこのチャットの中だけに留まります。</string>
     <string name="mini_apps_for_two">ふたりで</string>
     <string name="mini_apps_for_groups">パーティーゲーム</string>
+    <string name="mini_apps_useful">便利ツール</string>
     <string name="mini_apps_together">みんなで</string>
     <string name="mini_apps_alone">ひとりで</string>
     <string name="mini_apps_added">追加済み</string>

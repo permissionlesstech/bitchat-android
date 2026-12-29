@@ -5,11 +5,11 @@
 <meta name="bitchat-players" content="3-8">
 <!--kit-->
 <style>
-  #secret { align-self: center; width: 172px; height: 172px; perspective: 700px; } #secret > div { position: relative; width: 100%; height: 100%; transform-style: preserve-3d; transition: transform .5s var(--ease); } #secret.up > div { transform: rotateY(180deg); }
+  #secret { align-self: center; width: min(156px, calc(21 * var(--vh))); height: min(156px, calc(21 * var(--vh))); perspective: 700px; } #secret > div { position: relative; width: 100%; height: 100%; transform-style: preserve-3d; transition: transform .5s var(--ease); } #secret.up > div { transform: rotateY(180deg); }
   #secret span { position: absolute; inset: 0; border-radius: 32px; backface-visibility: hidden; display: grid; place-items: center; } #secret .front { background: #fffaf0; transform: rotateY(180deg); font-size: 92px; box-shadow: var(--shadow); } #secret .back { background: var(--plum); color: #fff; font-weight: 650; text-align: center; padding: 18px; box-shadow: inset 0 0 0 7px rgba(255,255,255,.14); } #secret .back::before { content: '?'; position: absolute; font-size: 120px; opacity: .13; }
-  #clues { display: flex; flex-direction: column; gap: 8px; } .clue { display: flex; align-items: center; gap: 10px; min-height: 54px; padding: 8px 14px; border-radius: 18px; background: var(--card); text-align: start; overflow-wrap: anywhere; } .clue b { flex: 1; font-size: 17px; min-width: 0; } .clue.can { box-shadow: inset 0 0 0 2px var(--line); } .clue.mine { box-shadow: inset 0 0 0 3px var(--ink); } .clue.odd { background: #c8553d; color: #fff; } .clue .votes { display: flex; gap: 3px; } .clue .was { font-size: 26px; }
+  #clues { display: grid; gap: 8px; } #clues.many { grid-template-columns: 1fr 1fr; } .clue { display: flex; align-items: center; gap: 10px; min-height: 54px; min-width: 0; padding: 8px 14px; border-radius: 18px; background: var(--card); text-align: start; overflow-wrap: anywhere; } .clue b { flex: 1; font-size: 17px; min-width: 0; } .clue.yet { background: none; box-shadow: inset 0 0 0 2px var(--line); } .clue.yet .face { opacity: .45; } .clue.can { box-shadow: inset 0 0 0 2px var(--line); } .clue.mine { box-shadow: inset 0 0 0 3px var(--ink); } .clue.odd { background: #c8553d; color: #fff; } .clue { position: relative; } .clue .votes { position: absolute; bottom: -9px; inset-inline-end: 10px; display: flex; gap: 2px; } .clue .votes .face { width: 24px; height: 24px; font-size: 11px; box-shadow: 0 0 0 2px var(--page); } .clue .was { font-size: 26px; }
 </style>
-<main><div class="grow"></div><button id="secret"><div><span class="back" data-t="Tap to look"></span><span class="front"></span></div></button><div id="status" role="status"></div><div id="hint"></div><div id="clues"></div><div id="actions"></div><div class="grow"></div></main>
+<main><button id="secret"><div><span class="back" data-t="Tap to look"></span><span class="front"></span></div></button><div id="clues"></div><div id="words"><div id="status" role="status"></div><div id="hint"></div></div><div id="actions"></div></main>
 <script>
 const SETS = ['🍎🍐🍑🍒🍓', '🐶🐺🦊🐱🦁', '🚗🚌🚜🚲🛵', '🏖️🏝️🏊🚤🏄', '🎸🎻🎺🥁🎹', '🍕🌮🍔🌭🥪', '⛄🧊❄️🎿⛸️', '👑🎩🧢⛑️🪖', '🌹🌻🌷🌵🌳', '🚀✈️🚁🎈🪂', '🐘🦒🦏🐪🦛', '☕🍵🍷🍺🥤', '🐝🦋🐞🕷️🐜', '⚽🏀🎾🏐🏓', '👻🎃🧛🧟🧙', '🏰🏠⛺🏨🛖', '💍💎⌚🪙🏆', '🐟🐙🦀🐬🐳', '🎂🍦🍩🍪🍫', '🛏️🛋️🪑🚽🛁'];
 const signs = (text) => text.match(/\p{Extended_Pictographic}\uFE0F?/gu);
@@ -34,12 +34,12 @@ const match = Game({
   hint: (s, v) => (v.isOn && phase(s) === 'clue' ? t('It could be you. Nobody knows.') : ''),
   buttons(s, v, add) { if (v.isMine && phase(s) === 'clue') add(t('Give a clue'), () => ask(t('Give a clue in one word'), { max: 40, onDone: (c) => match.move({ c }) })); },
   render(v) {
-    const { state: s, seat } = v, card = $('#secret'); card.hidden = !v.isOn || seat < 0;
+    const { state: s, seat } = v, card = $('#secret'); setShown(card, v.isOn && seat >= 0); $('#clues').className = s.n > 3 ? 'many' : '';
     if (v.isStart) card.classList.remove('up'); if (v.isOver) card.classList.add('up');
     $('.front', card).textContent = v.isOver ? s.a : s.odd === seat ? s.b : s.a; card.setAttribute('aria-label', t('Tap to look'));
     card.onclick = () => { if (!v.isOver) { card.classList.toggle('up'); play('slide'); } };
-    $('#clues').replaceChildren(...(v.isOn ? range(s.n, (i) => (s.first + i) % s.n).filter((i) => s.clues[i] !== null).map((i) => el('button.clue' + (v.isMine && phase(s) === 'vote' && i !== seat ? '.can' : '') + (s.votes[seat] === i ? '.mine' : '') + (v.isOver && i === s.odd ? '.odd' : '') + (v.isNew && v.last.seat === i && v.last.data.c ? '.rise' : ''),
-      { 'aria-label': `${shownName(v.players[i])}: ${s.clues[i]}`, onclick: () => v.isMine && phase(s) === 'vote' && i !== seat && match.move({ v: i }) }, face(v.players[i]), el('b', { dir: 'auto' }, s.clues[i]), v.isOver && el('span.was', {}, i === s.odd ? s.b : ''), v.isOver && el('div.votes', {}, range(s.n).filter((k) => s.votes[k] === i).map((k) => face(v.players[k]))))) : []));
+    $('#clues').replaceChildren(...(v.isOn ? range(s.n, (i) => (s.first + i) % s.n).map((i) => (s.clues[i] === null ? el('div.clue.yet', {}, face(v.players[i]), el('b.muted', {}, '…')) : el('button.clue' + (v.isMine && phase(s) === 'vote' && i !== seat ? '.can' : '') + (s.votes[seat] === i ? '.mine' : '') + (v.isOver && i === s.odd ? '.odd' : '') + (v.isNew && v.last.seat === i && v.last.data.c ? '.rise' : ''),
+      { 'aria-label': `${shownName(v.players[i])}: ${s.clues[i]}`, onclick: () => v.isMine && phase(s) === 'vote' && i !== seat && match.move({ v: i }) }, face(v.players[i]), el('b', { dir: 'auto' }, s.clues[i]), v.isOver && el('span.was', {}, i === s.odd ? s.b : ''), v.isOver && el('div.votes', {}, range(s.n).filter((k) => s.votes[k] === i).map((k) => face(v.players[k])))))) : []));
   }
 });
 function next(s) { return range(s.n, (i) => (s.first + i) % s.n).find((i) => s.clues[i] === null); }

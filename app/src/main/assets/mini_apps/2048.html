@@ -5,10 +5,10 @@
 <meta name="bitchat-players" content="1-64">
 <!--kit-->
 <style>
-  #board { background: #b9a98f; border-radius: 24px; padding: 9px; box-shadow: var(--shadow); width: min(100%, 56vh); margin: 0 auto; touch-action: none; } #board > .pieces { inset: 9px; } #board .cells button { margin: 4px; border-radius: 15px; background: rgba(255,250,240,.27); pointer-events: none; }
+  #board { background: #b9a98f; border-radius: 24px; padding: 9px; box-shadow: var(--shadow); width: min(100%, calc(var(--room) - 14px)); margin: 0 auto; touch-action: none; } #board > .pieces { inset: 9px; } #board .cells button { margin: 4px; border-radius: 15px; background: rgba(255,250,240,.27); pointer-events: none; }
   .tile { width: calc(100% - 8px); height: calc(100% - 8px); border-radius: 15px; display: grid; place-items: center; background: var(--of); color: var(--ink2); font-weight: 750; font-size: var(--size); font-variant-numeric: tabular-nums; box-shadow: inset 0 -4px 0 rgba(0,0,0,.1); } .piece { transition-duration: .13s; } .merged .tile { animation: pulse .22s; }
 </style>
-<main><div id="stats"></div><div id="board"></div><div id="status" role="status"></div><div id="hint"></div><div id="actions"></div><div id="scores"></div></main>
+<main><div id="stats"></div><div id="board"></div><div id="words"><div id="status" role="status"></div><div id="hint"></div></div><div id="actions"></div><div id="scores"></div></main>
 <script>
 const TINT = { 2: '#f5ecdc', 4: '#efddb8', 8: '#e8b678', 16: '#e0925a', 32: '#d17349', 64: '#bd5638', 128: '#d9b44a', 256: '#a9b45c', 512: '#6f9a6a', 1024: '#4f8d91', 2048: '#4f7390', 4096: '#7d5f92' };
 const scores = Scores($('#scores')), board = Board($('#board'), { cols: 4, rows: 4 }); let game = null;
@@ -26,7 +26,7 @@ function go(way) {
 function show() {
   Store.set('game', game); board.show(game.tiles.map((x) => ({ id: x.id, x: x.at % 4, y: Math.floor(x.at / 4), class: x.merged ? 'merged' : '', html: `<div class="tile" style="--of:${TINT[x.n] || '#2b2825'};--ink2:${x.n > 4 ? '#fff' : '#5a4a3a'};--size:${x.n > 999 ? 23 : x.n > 99 ? 29 : 35}px">${x.n}</div>`, z: x.merged ? 2 : 1 })));
   stats([[t('Score'), number(game.score)], [t('Best'), number(Math.max(scores.mine || 0, game.score))]]); $('#status').textContent = game.isOver ? t('No more moves') : ''; $('#hint').textContent = game.score ? '' : t(ABOUT);
-  $('#actions').replaceChildren(game.isOver ? el('button.pill', { onclick: begin }, t('Play again')) : sureButton(t('Start over'), t('Tap again to confirm'), () => { scores.post(game.score); begin(); }));
+  $('#actions').replaceChildren(...(game.isOver ? [el('button.pill', { onclick: begin }, t('Play again'))] : [])); setFoot(!game.isOver && game.score > 0 && sureButton(t('Start over'), t('Tap again to confirm'), () => { scores.post(game.score); begin(); }, 'button.quiet'));
 }
 onSwipe($('#board'), go);
 const shared = Shared({ init: () => ({}), apply() {}, render() { if (game) show(); }, ready() { scores.ready(); game = Store.get('game', null); if (!game) begin(); } });

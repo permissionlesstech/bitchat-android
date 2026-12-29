@@ -15,7 +15,7 @@
   .drawn path, .drawn circle { stroke-dasharray: 60; animation: ink .3s ease-out both; } .drawn path + path { animation-delay: .15s; } @keyframes ink { from { stroke-dashoffset: 60; } }
   .seal { position: absolute; inset: 0; display: grid; place-items: center; border-radius: 16px; background: var(--card); } .seal svg { width: 82%; stroke-width: 3.4; } .seal.none { background: transparent; pointer-events: none; }
 </style>
-<main><div class="grow"></div><div id="field"></div><div id="status" role="status"></div><div id="hint"></div><div id="actions"></div><div class="grow"></div></main>
+<main><div class="grow"></div><div id="field"></div><div id="words"><div id="status" role="status"></div><div id="hint"></div></div><div id="actions"></div><div class="grow"></div></main>
 <script>
 const LINES = [[0, 1, 2], [3, 4, 5], [6, 7, 8], [0, 3, 6], [1, 4, 7], [2, 5, 8], [0, 4, 8], [2, 4, 6]];
 const won = (b) => { const l = LINES.find((x) => b[x[0]] !== null && b[x[0]] !== 2 && x.every((i) => b[i] === b[x[0]])); return l ? b[l[0]] : b.includes(null) ? null : 2; };

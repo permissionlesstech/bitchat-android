@@ -18,7 +18,7 @@
   .snail { position: absolute; width: 11.7%; height: 11.7%; transition: left .5s var(--ease), top .5s var(--ease); z-index: 5; pointer-events: none; display: grid; place-items: center; }
   .snail svg { width: 88%; }
 </style>
-<main><div class="grow"></div><div id="garden"><div id="ground"></div></div><div id="status" role="status"></div><div id="hint"></div><div id="actions"></div><div class="grow"></div></main>
+<main><div class="grow"></div><div id="garden"><div id="ground"></div></div><div id="words"><div id="status" role="status"></div><div id="hint"></div></div><div id="actions"></div><div class="grow"></div></main>
 <script>
 const N = 7, STEP = 14.7, WALLS = 6, ground = $('#ground');
 let view, plan = null;
@@ -95,7 +95,7 @@ const match = Game({
   },
   points: (s, seat) => '🌿' + s.left[seat],
   sound: (v) => (v.last.data.length === 3 ? 'place' : 'slide'),
-  buttons(s, v, add) { if (plan && v.isMine && canPlant(s, plan)) add(t('Plant hedge'), () => { const d = plan; plan = null; match.move(d); }); },
+  buttons(s, v, add) { if (v.isOn && !v.isOver && v.seat >= 0) add(t('Plant hedge'), plan && v.isMine && canPlant(s, plan) && (() => { const d = plan; plan = null; match.move(d); })); },
   render(v) { if (view && v.state !== view.state || !v.isMine) plan = null; if (v.isNew) plan = null; view = v; paint(); }
 });
 </script>

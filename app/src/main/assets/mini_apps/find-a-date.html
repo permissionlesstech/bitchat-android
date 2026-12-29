@@ -1,0 +1,70 @@
+<!doctype html>
+<title>Find a date</title>
+<meta name="description" content="Offer a few days, see who can when, and settle on one">
+<meta name="bitchat-icon" content="📅">
+<meta name="bitchat-players" content="2-64">
+<!--kit-->
+<style>
+  .when { display: flex; align-items: center; gap: 12px; padding: 8px; margin: 8px -8px 0; border-radius: 18px; border: 2px solid transparent; } .when.top { background: var(--sunken); } .when.fixed { border-color: var(--green); } .settled .when:not(.fixed) { opacity: .5; }
+  .when .mid { flex: 1; min-width: 0; } .when .mid b { display: block; font-size: 17px; font-variant-numeric: tabular-nums; } .when .faces { min-height: 28px; flex-wrap: wrap; } .when .faces .maybe { opacity: .4; }
+  .say { display: flex; gap: 4px; } .say button { width: 48px; height: 48px; border-radius: 15px; background: var(--page); color: var(--muted); font-size: 18px; font-weight: 700; } .say .on { color: #fff; } .say .on.s2 { background: #2f7a45; } .say .on.s1 { background: #8d6b14; } .say .on.s0 { background: #b3261e; }
+</style>
+<main class="tool"><div class="list"></div><div id="actions"></div></main>
+<script>
+// Answers are 2 for yes, 1 for maybe and 0 for no. An answer names its day, so days can be answered one by one.
+const SAY = [[2, '✓', 'I can'], [1, '?', 'Maybe'], [0, '✗', 'I cannot']];
+// texts: I can | Maybe | I cannot
+const worth = (p, day) => Object.values(p.says).reduce((a, x) => a + (x[day] === 2 ? 100 : x[day] === 1 ? 40 : x[day] === 0 ? -100 : 0), 0);
+const best = (p) => p.days.slice().sort((a, b) => worth(p, b) - worth(p, a))[0];
+const shared = Shared({
+  init: () => ({ plans: [] }),
+  apply(s, d, from) {
+    if (isWritten(d.what, 80) && isWritten(d.id, 20) && Array.isArray(d.days) && d.days.length && d.days.length <= 12 && d.days.every(isDay) && !s.plans.some((p) => p.id === d.id)) {
+      s.plans.push({ id: d.id, from, what: d.what, time: isWritten(d.time, 20) ? d.time : '', days: [...new Set(d.days)].sort(), says: {}, fixed: null });
+      return;
+    }
+    const p = s.plans.find((x) => x.id === d.plan);
+    if (!p) return;
+    if (p.days.includes(d.day) && isInt(d.say, 0, 2) && !p.fixed) p.says[from] = { ...p.says[from], [d.day]: d.say };
+    if (from !== p.from && from !== bitchat.host) return;
+    if (d.fix === null || p.days.includes(d.fix)) p.fixed = d.fix;
+    if (d.gone) s.plans = s.plans.filter((x) => x !== p);
+  },
+  heard(s, m) { play(m.data.what ? 'coin' : m.data.fix ? 'win' : 'pop'); if (m.data.fix) confetti(); },
+  render(s, isNew) {
+    $('.list').replaceChildren(...(s.plans.length ? s.plans.slice().reverse().map((p, i) => card(p, isNew && !i && !Object.keys(p.says).length)) : [nothing(t('Nothing here yet'), ABOUT, '📅')]));
+    $('#actions').replaceChildren(el('button.pill', { onclick: offer }, t('Offer days')));
+  }
+});
+function card(p, isFresh) {
+  const mine = p.says[bitchat.me] || {}, said = Object.keys(p.says), top = said.length > 0 && best(p), isOwn = p.from === bitchat.me || bitchat.me === bitchat.host;
+  const who = (day, n) => said.filter((id) => p.says[id][day] === n);
+  return el('div.card' + (isFresh ? '.rise' : '') + (p.fixed ? '.settled' : ''), {}, el('div.by', {}, face(p.from), shownName(p.from), el('span.end', {}, p.time)), el('h2', { dir: 'auto' }, p.what),
+    p.days.map((day) => el('div.when' + (day === p.fixed ? '.fixed' : day === top && !p.fixed ? '.top' : ''), {}, dayTile(day),
+      el('div.mid', {}, el('b', {}, `${number(who(day, 2).length)} ✓`), el('div.faces', {}, who(day, 2).slice(0, 5).map((id) => face(id)), who(day, 1).slice(0, 2).map((id) => { const f = face(id); f.classList.add('maybe'); return f; }))),
+      p.fixed ? day === p.fixed && el('b', { style: { color: 'var(--green)', padding: '0 10px' } }, dayFromNow(daysUntil(day))) : el('div.say', { role: 'group', 'aria-label': dayText(day) }, SAY.map(([n, sign, name]) => el(`button.s${n}` + (mine[day] === n ? '.on' : ''), { 'aria-label': t(name), 'aria-pressed': String(mine[day] === n), onclick: () => { buzz('tap'); sendSoon({ plan: p.id, day, say: n }); } }, sign))))),
+    el('div.under', {}, el('button.quiet', { onclick: () => answers(p) }, t('Answered: {0}', ratio(said.length, Math.max(said.length, bitchat.players.length)))),
+      isOwn && (p.fixed ? el('button.quiet', { onclick: () => sendSoon({ plan: p.id, fix: null }) }, t('Open again')) : el('button.quiet', { disabled: !said.length, onclick: () => fixing(p) }, t('Settle on a day')))));
+}
+function fixing(p) {
+  sheet(t('Settle on a day'), (close) => el('div.part', {}, p.days.slice().sort((a, b) => worth(p, b) - worth(p, a)).map((day) => el('button.card.line', { style: { padding: '10px 14px' }, onclick: () => { close(); sendSoon({ plan: p.id, fix: day }); } }, dayTile(day), el('div.what', {}, dayText(day, { dateStyle: 'full' })), el('b', {}, `${number(Object.values(p.says).filter((x) => x[day] === 2).length)} ✓`)))));
+}
+/** Who can when, and who has not said. */
+function answers(p) {
+  sheet(p.what, (close) => {
+    const rest = bitchat.players.map((x) => x.id).filter((id) => !p.says[id]), line = (id, text) => el('div.line', {}, face(id), el('div.what', {}, shownName(id), text && el('small', {}, text)));
+    return [Object.keys(p.says).length > 0 && el('div.card.lines', {}, Object.entries(p.says).map(([id, x]) => line(id, p.days.filter((day) => x[day] > 0).map((day) => dayText(day) + (x[day] === 1 ? ' ?' : '')).join(', ') || '✗'))),
+      ...(rest.length ? [caption(t('Not yet')), el('div.card.lines', {}, rest.map((id) => line(id)))] : []),
+      (p.from === bitchat.me || bitchat.me === bitchat.host) && sureButton(t('Remove'), t('Tap again to confirm'), () => { close(); sendSoon({ plan: p.id, gone: 1 }); })];
+  });
+}
+function offer() {
+  sheet(t('Offer days'), (close) => {
+    const days = [], what = field(t('What are you planning?')), time = field(t('At what time?'), { max: 20 }), done = el('button.pill', { disabled: true, onclick: () => {
+      if (!what.value.trim()) { what.focus(); play('no'); return; }
+      close(); sendSoon({ id: newId(), what: what.value.trim(), time: time.value.trim(), days });
+    } }, t('Offer days'));
+    return [what, calendar(days, { onchange: () => { done.disabled = !days.length; } }), time, done];
+  });
+}
+</script>

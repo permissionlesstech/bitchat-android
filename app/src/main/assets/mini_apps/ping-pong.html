@@ -5,12 +5,12 @@
 <meta name="bitchat-players" content="2">
 <!--kit-->
 <style>
-  #table { position: relative; width: min(100%, 54vh * .74); margin: 0 auto; border-radius: 0 0 26px 26px; overflow: hidden; box-shadow: var(--shadow); }
+  #table { position: relative; width: min(100%, calc(var(--room) - 60px) * .74); margin: 0 auto; border-radius: 0 0 26px 26px; overflow: hidden; box-shadow: var(--shadow); }
   #trip { display: flex; align-items: center; gap: 12px; direction: ltr; justify-content: center; }
   #trip .phone { width: 26px; height: 40px; border-radius: 6px; background: var(--of); box-shadow: inset 0 0 0 3px rgba(0,0,0,.12); display: grid; place-items: center; color: #fff; font-weight: 700; font-size: 13px; }
   #trip .way { position: relative; width: 130px; height: 24px; border-bottom: 2px dashed var(--line); } #trip .way i { position: absolute; width: 12px; height: 12px; border-radius: 50%; background: var(--clay); bottom: -7px; left: var(--at); transition: left .6s linear; }
 </style>
-<main><div class="grow"></div><div id="trip"></div><div id="table"><canvas></canvas></div><div id="status" role="status"></div><div id="hint"></div><div id="actions"></div><div class="grow"></div></main>
+<main><div class="grow"></div><div id="trip"></div><div id="table"><canvas></canvas></div><div id="words"><div id="status" role="status"></div><div id="hint"></div></div><div id="actions"></div><div class="grow"></div></main>
 <script>
 // The table is 740 wide and 1000 deep. Whoever the ball flies to says if it was hit.
 const W = 740, H = 1000, GOAL = 7, PAD = 78, LINE = 880, COLORS = [INKS.clay, INKS.slate];

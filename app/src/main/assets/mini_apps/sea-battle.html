@@ -6,16 +6,15 @@
 <!--kit-->
 <style>
   main { gap: 10px; }
-  .sea { border-radius: 22px; overflow: hidden; box-shadow: var(--shadow); touch-action: none; background: #2f6277; } .sea canvas { position: absolute; inset: 0; }
-  #low2 { display: flex; gap: 14px; align-items: center; } #home { width: 47%; } #home .sea { border-radius: 16px; } #home .cells { pointer-events: none; }
+  #sea { width: min(100%, calc(var(--room) - 128px)); margin: 0 auto; } .sea { border-radius: 22px; overflow: hidden; box-shadow: var(--shadow); touch-action: none; background: #2f6277; } .sea canvas { position: absolute; inset: 0; }
+  #low2 { display: flex; gap: 14px; align-items: center; } #home { width: 168px; } .short #home { width: 142px; } #home .sea { border-radius: 16px; } #home .cells { pointer-events: none; }
   #home small, #left small { display: block; font-size: 13px; font-weight: 600; color: var(--muted); margin-bottom: 6px; }
-  #side { flex: 1; min-width: 0; } #low { margin: 0 0 -10px; } #low .row { justify-content: flex-start; margin-inline-start: -12px; }
-  #low2.bare { order: 1; margin-top: auto; } .bare #low .row { justify-content: center; margin: 0; }
+  #side { flex: 1; min-width: 0; } .swap #actions { align-self: center; }
   #left { display: flex; flex-direction: column; gap: 5px; }
   .boat { display: flex; gap: 3px; height: 18px; } .boat i { width: 20px; height: 14px; background: var(--ink); opacity: .82; transition: background .4s, opacity .4s; } .boat i:first-child { border-radius: 4px 2px 2px 4px; } .boat i:last-child { border-radius: 2px 9px 9px 2px; }
   .boat.down i { background: var(--red); opacity: .28; } .jolt { animation: shake .12s 4; }
 </style>
-<main><div id="sea" class="sea"></div><div id="status" role="status"></div><div id="hint"></div><div id="low2"><div id="home"><small></small><div class="sea"></div></div><div id="side"><div id="left"></div><div id="low"></div></div></div><div id="actions"></div></main>
+<main><div id="sea" class="sea"></div><div id="words"><div id="status" role="status"></div><div id="hint"></div></div><div class="swap"><div id="low2"><div id="home"><small></small><div class="sea"></div></div><div id="side"><div id="left"></div></div></div><div id="actions"></div></div></main>
 <script>
 // Nobody sends where their ships are, only the hash of it with a random salt. Each shot is answered by the one
 // it was aimed at. Whoever wins has to show their ships, and everyone checks them against the hash and every answer.
@@ -96,7 +95,7 @@ function drawSea(c, w, seat) {
   const S = w / SIZE, s = view.state, isMain = seat === foe() || isHiding();
   water(c, w, S);
   if (isMain && isHiding()) {
-    draft.forEach((ship, i) => { if (!held || held.i !== i) hull(c, S, ship[0], SHIPS[i], ship[1]); });
+    (draft || []).forEach((ship, i) => { if (!held || held.i !== i) hull(c, S, ship[0], SHIPS[i], ship[1]); });
     if (held) hull(c, S, held.ship[0], SHIPS[held.i], held.ship[1], held.isFree ? 'held' : 'bad');
     return;
   }
@@ -260,7 +259,7 @@ const match = Game({
       effects.push({ seat: 1 - last.seat, at: last.at, from: performance.now() });
       if (last.hit && last.seat !== seat && seat >= 0) { buzz('error'); home.classList.remove('jolt'); void home.offsetWidth; home.classList.add('jolt'); } else if (last.hit) buzz('success');
     }
-    const isBare = !s.seals.every(Boolean); $('#home').hidden = $('#left').hidden = isBare; $('#low2').classList.toggle('bare', isBare);
+    const isBare = !s.seals.every(Boolean); setShown($('#low2'), !isBare && !v.isOver); setShown($('#actions'), isBare || v.isOver);
     $('#home small').textContent = seat >= 0 ? t('Your ships') : v.players.length > 1 ? nameOf(v.players[0]) : '';
     const sunk = shotsAt(foe()).filter((x) => x.sunk.length).map((x) => x.sunk.length);
     $('#left').replaceChildren(el('small', {}, seat >= 0 ? t('Still to find') : v.players[1] ? nameOf(v.players[1]) : ''), ...SHIPS.map((n) => { const k = sunk.indexOf(n); if (k >= 0) sunk.splice(k, 1); return el('div.boat' + (k >= 0 ? '.down' : ''), { role: 'img', 'aria-label': `${n}${k >= 0 ? ', ' + t('sunk') : ''}` }, range(n, () => el('i'))); }));

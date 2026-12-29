@@ -9,6 +9,8 @@ const range = (n, map = (i) => i) => Array.from({ length: n }, (_, i) => map(i))
 const isInt = (x, low, high) => Number.isInteger(x) && x >= low && x <= high;
 const wait = (ms) => new Promise((done) => setTimeout(done, ms));
 const isCalm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+/** Shows or takes away a part of the page. Its place stays, so nothing around it moves. */
+const setShown = (node, isShown) => { node.classList.toggle('away', !isShown); return node; };
 const css = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 const HUES = ['clay', 'slate', 'sage', 'ochre', 'plum', 'teal', 'rose', 'cocoa'];
 const INKS = { clay: '#c8734f', ochre: '#d9b44a', sage: '#6f8f63', slate: '#4f7390', plum: '#7d5f92', rose: '#d98a9a', teal: '#4f918b', cocoa: '#8a6a52' };
@@ -56,7 +58,10 @@ function t(text, name) {
 }
 const ABOUT = ($('meta[name=description]') || { content: '' }).content;
 const number = (n) => Number(n).toLocaleString(bitchat.language || 'en');
-const nameOf = (id) => (id === 'bot' || /^bot\d/.test(id) ? '🤖' : (bitchat.player(id) || { name: t('Someone') }).name);
+/** Such as 2 / 6, in this order and on one line in every language. */
+const ratio = (part, all) => `\u2066${number(part)}\u00a0/\u00a0${number(all)}\u2069`;
+// Somebody who is not in the chat is written as a plus and their name, see withGuests().
+const nameOf = (id) => (id[0] === '+' ? id.slice(1) : id === 'bot' || /^bot\d/.test(id) ? '🤖' : (bitchat.player(id) || { name: t('Someone') }).name);
 const shownName = (id) => (id === bitchat.me ? t('You') : nameOf(id));
 
 // People
@@ -263,12 +268,13 @@ function confetti(colors = Object.values(INKS), count = 110) {
 
 /** A button that has to be tapped twice. */
 function sureButton(label, sure, onclick, tag = 'button.pill.soft') {
-  const button = el(tag, {}, label);
+  const texts = [el('span', {}, label), el('span.away', {}, sure)], button = el(tag + '.sure', {}, texts);
   let timer = 0;
+  const turn = (isSure) => texts.forEach((node, i) => setShown(node, isSure === !!i));
   button.onclick = () => {
     if (timer) { clearTimeout(timer); timer = 0; onclick(); return; }
-    button.textContent = sure;
-    timer = setTimeout(() => { timer = 0; button.textContent = label; }, 3000);
+    turn(true);
+    timer = setTimeout(() => { timer = 0; turn(false); }, 3000);
   };
   return button;
 }
@@ -481,18 +487,40 @@ function Shared({ init, apply, render, heard, ready }) {
     if (ready) ready(shared.state);
     soundButton();
     shared.show();
+    $('main').classList.add('ready');
   });
   return shared;
 }
 
 function soundButton() {
-  const place = $('#low') || $('main');
-  if ($('#sound') || !place) return;
+  const foot = $('#foot') || el('div', { id: 'foot' });
+  if ($('#sound')) return;
   const button = el('button.icon', { id: 'sound', onclick: () => { Store.set('sound', !Sound.isOn); Sound.wake(); look(); play('tap'); } });
   const look = () => { button.replaceChildren(icon(Sound.isOn ? 'sound' : 'mute')); button.setAttribute('aria-label', t('Sound')); button.setAttribute('aria-pressed', String(Sound.isOn)); };
   look();
-  place.append(el('div.row', { style: { 'margin-top': 'auto' } }, button));
+  foot.prepend(button);
+  if (foot.isConnected) return;
+  // Lists grow at the end of a page, so they come after it and push nothing away.
+  const list = $('main > #scores, main > .below');
+  if (list) { foot.style.marginTop = 0; list.before(foot); } else ($('#low') || $('main')).append(foot);
 }
+
+/** What is rarely needed, such as clearing everything, goes into the last row next to the sound. */
+function setFoot(...nodes) { const foot = $('#foot'); if (foot) foot.replaceChildren($('#sound'), ...nodes.filter(Boolean)); }
+/** What a list shows while there is nothing in it. */
+const nothing = (title, text = '', sign = '') => el('div.empty', {}, sign && el('span.sign', { 'aria-hidden': 'true' }, sign), title && el('b', {}, title), text);
+
+/** One `--vh` is a hundredth of the page, and stays that while a keyboard covers half of it. */
+let page = [0, 0];
+function measure() {
+  const isTyping = document.activeElement && document.activeElement.matches('input, textarea');
+  if (page[0] === innerWidth && (isTyping || innerHeight === page[1])) return;
+  page = [innerWidth, innerHeight];
+  document.documentElement.style.setProperty('--vh', innerHeight / 100 + 'px');
+  document.documentElement.classList.toggle('short', innerHeight <= 700);
+}
+measure();
+addEventListener('resize', measure);
 
 /**
  * Best results of everyone in the chat. Put `post(value)` where a game ends. With `day: true` every day
@@ -738,23 +766,26 @@ function Game(game) {
     const hint = $('#hint');
     if (hint) hint.textContent = busy || match.result ? '' : (game.hint && game.hint(state, view)) || (match.count < 2 && ABOUT ? t(ABOUT) : '');
 
-    const buttons = [];
-    const add = (text, onclick, tag = 'button.pill') => buttons.push(el(tag, { onclick }, text));
+    const buttons = [], quiet = [];
+    let leave = null;
+    /** Without `onclick` the button is there, but cannot be tapped yet. A `button.quiet` goes into the last row. */
+    const add = (text, onclick, tag = 'button.pill') => (tag === 'button.quiet' ? quiet : buttons).push(el(tag, { onclick, disabled: !onclick }, text));
     const canSit = seat < 0 && !match.waiting.includes(bitchat.me) && (match.isOn ? !isDuel && match.players.length < max : match.players.length < max);
     if (canSit) add(t('Play'), () => act({ k: 'sit' }));
     if (!match.isOn && seat >= 0 && match.players.length >= min) add(t('Start'), () => act({ k: 'go' }));
     if (match.result && seat >= 0) add(t('Play again'), () => (practice ? practise() : act({ k: 'again' })));
     if (game.buttons) game.buttons(state, view, add);
-    if (practice) add(t('Stop practice'), () => { practice = null; clearTimeout(botTimer); show(); }, 'button.pill.soft');
+    if (practice) leave = el('button.quiet', { onclick: () => { practice = null; clearTimeout(botTimer); show(); } }, t('Stop practice'));
     else {
       const isAlone = !match.players.some((id) => id !== bitchat.me && (bitchat.player(id) || {}).here);
       if (canPractise && !match.result && (seat < 0 || !match.isOn || isAlone && !match.count)) add(t('Practice'), practise, 'button.pill.soft');
       if (match.isOn && !match.result && seat >= 0 && match.count) {
-        if (isDuel) buttons.push(sureButton(t('Give up'), t('Tap again to give up'), () => act({ k: 'quit' })));
-        else if (!isMine || game.isFree) buttons.push(sureButton(t('New round'), t('Tap again to confirm'), () => act({ k: 'lobby' })));
+        if (isDuel) leave = sureButton(t('Give up'), t('Tap again to give up'), () => act({ k: 'quit' }), 'button.quiet');
+        else leave = sureButton(t('New round'), t('Tap again to confirm'), () => act({ k: 'lobby' }), 'button.quiet');
       }
     }
     $('#actions').replaceChildren(...(busy ? [] : buttons));
+    setFoot(...quiet, leave);
 
     game.render(view);
     if (isNew && busy) play(typeof game.sound === 'function' ? game.sound(view) : game.sound || 'place');
@@ -773,3 +804,92 @@ function Game(game) {
   }
   return { show, move, act, practise, suggest, get match() { return practice || shared.state; }, get isPractice() { return !!practice; } };
 }
+
+// Useful things for groups: lists of things that everyone adds to
+
+const newId = () => secret().slice(0, 12);
+/** Whether [x] is something that a person has written, no longer than it may be. */
+const isWritten = (x, max) => typeof x === 'string' && x.trim() !== '' && x.length <= max;
+const field = (hint, { max = 80, ...more } = {}) => el('input.field', { maxLength: max, placeholder: hint, 'aria-label': hint, dir: 'auto', enterkeyhint: 'done', ...more });
+/** A line above a part of a list or of a sheet. */
+const caption = (text) => el('div.caption', {}, text);
+/** The faces of a few people next to each other. */
+const faces = (ids, most = 5) => el('div.faces', {}, ids.slice(0, most).map((id) => face(id)), ids.length > most && el('small', {}, `+${number(ids.length - most)}`));
+/** Removes something once it is tapped twice. Does not change its size. */
+function binButton(onclick) {
+  let timer = 0;
+  const button = el('button.icon', { 'aria-label': t('Remove'), onclick: () => {
+    if (timer) { clearTimeout(timer); timer = 0; onclick(); return; }
+    button.classList.add('sure-of-it'); toast(t('Tap again to confirm'));
+    timer = setTimeout(() => { timer = 0; button.classList.remove('sure-of-it'); }, 3000);
+  } }, icon('trash'));
+  return button;
+}
+/** A few choices in one row, of which one is on. `options` are `[value, text, label]`. */
+const tabs = (options, chosen, onpick) => el('div.tabs', { role: 'group' }, options.map(([value, text, name]) => el('button' + (value === chosen ? '.on' : ''), { 'aria-pressed': String(value === chosen), 'aria-label': name, onclick: () => { play('tap'); onpick(value); } }, text)));
+/** A number between a minus and a plus. */
+function stepper(value, low, high, onchange, format = number) {
+  const node = el('div.stepper');
+  const show = () => node.replaceChildren(
+    el('button.icon', { disabled: value <= low, 'aria-label': '−', onclick: () => { value--; play('tap'); show(); onchange(value); } }, '−'), el('b', {}, format(value)),
+    el('button.icon', { disabled: value >= high, 'aria-label': '+', onclick: () => { value++; play('tap'); show(); onchange(value); } }, '+'));
+  show();
+  return node;
+}
+/** People to choose from, as chips. With `guests`, somebody who is not in the chat can be added by name. */
+function peopleChips(chosen, { one = false, guests = false, all = [], onchange = () => {} } = {}) {
+  const node = el('div.chips'), known = [...new Set(bitchat.players.map((p) => p.id).concat(all, chosen))];
+  const show = () => node.replaceChildren(...known.map((id) => el('button.chip' + (chosen.includes(id) ? '.on' : ''), { 'aria-pressed': String(chosen.includes(id)), onclick: () => {
+    const next = one ? [id] : chosen.includes(id) ? chosen.filter((x) => x !== id) : chosen.concat(id);
+    chosen.splice(0, chosen.length, ...next); play('tap'); show(); onchange();
+  } }, face(id), shownName(id))), guests && el('button.chip', { onclick: () => ask(t('Add a name'), { max: 24, onDone: (name) => {
+    const id = '+' + name; if (!known.includes(id)) known.push(id); if (one) chosen.length = 0; if (!chosen.includes(id)) chosen.push(id); show(); onchange();
+  } }) }, '+ ' + t('Add a name')));
+  show();
+  return node;
+}
+/** Whether [x] can be the id of a person or the name of a guest. */
+const isPerson = (x) => typeof x === 'string' && x.length > 1 && x.length < 40;
+
+// Days are text such as 2026-08-24, so they are the same day wherever somebody reads them
+const isDay = (x) => typeof x === 'string' && /^\d{4}-\d\d-\d\d$/.test(x) && !isNaN(new Date(x + 'T12:00'));
+const dayText = (day, options = { weekday: 'short', day: 'numeric', month: 'short' }) => new Date(day + 'T12:00').toLocaleDateString(bitchat.language || 'en', options);
+const daysUntil = (day) => Math.round((new Date(day + 'T12:00') - new Date(dayKey() + 'T12:00')) / 86400000);
+/** Such as "tomorrow", "in 5 days" or "3 days ago". */
+const dayFromNow = (days) => new Intl.RelativeTimeFormat(bitchat.language || 'en', { numeric: 'auto' }).format(days, 'day');
+/** A day the way a calendar on the wall shows it. */
+const dayTile = (day) => el('div.day', { 'aria-label': dayText(day, { dateStyle: 'full' }) }, el('small', {}, dayText(day, { month: 'short' })), el('b', {}, dayText(day, { day: 'numeric' })), el('small', {}, dayText(day, { weekday: 'short' })));
+/** A month to tap days in. Always six weeks high, so nothing moves from month to month. */
+function calendar(chosen, { one = false, most = 12, onchange = () => {} } = {}) {
+  const node = el('div.calendar'), first = new Date((chosen[0] || dayKey()) + 'T12:00'), language = bitchat.language || 'en';
+  let year = first.getFullYear(), month = first.getMonth();
+  const start = (() => { try { const l = new Intl.Locale(language); return ((l.getWeekInfo ? l.getWeekInfo() : l.weekInfo) || {}).firstDay % 7; } catch (e) { return 1; } })() || 0;
+  const turn = (by) => { const d = new Date(year, month + by, 1, 12); year = d.getFullYear(); month = d.getMonth(); play('tap'); show(); };
+  const show = () => {
+    const at = new Date(year, month, 1, 12), before = (at.getDay() - start + 7) % 7;
+    node.replaceChildren(
+      el('button.icon', { 'aria-label': '‹', disabled: at <= new Date(), onclick: () => turn(-1) }, '‹'), el('b.month', {}, at.toLocaleDateString(language, { month: 'long', year: 'numeric' })), el('button.icon', { 'aria-label': '›', onclick: () => turn(1) }, '›'),
+      ...range(7, (i) => el('small', {}, new Date(2023, 0, 1 + start + i, 12).toLocaleDateString(language, { weekday: 'narrow' }))),
+      ...range(42, (i) => {
+        const date = new Date(year, month, 1 - before + i, 12), day = dayKey(date), isOn = chosen.includes(day);
+        return el('button' + (isOn ? '.on' : '') + (date.getMonth() === month ? '' : '.other') + (day === dayKey() ? '.today' : ''), { disabled: day < dayKey(), 'aria-pressed': String(isOn), 'aria-label': dayText(day, { dateStyle: 'full' }), onclick: () => {
+          if (!isOn && !one && chosen.length >= most) { play('no'); return; }
+          const next = one ? [day] : isOn ? chosen.filter((x) => x !== day) : chosen.concat(day).sort();
+          chosen.splice(0, chosen.length, ...next); play('tap'); show(); onchange();
+        } }, date.toLocaleDateString(language, { day: 'numeric' }).replace(/[^\p{Nd}]/gu, ''));
+      }));
+  };
+  show();
+  return node;
+}
+
+// Money is in hundredths, as whole numbers
+const money = (n) => (n / 100).toLocaleString(bitchat.language || 'en', { minimumFractionDigits: n % 100 ? 2 : 0, maximumFractionDigits: 2 });
+/** Reads what somebody typed, in their own digits and with a comma or a point. Null if it is no amount. */
+function cents(text) {
+  const plain = text.replace(/[٠-٩]/g, (c) => c.charCodeAt(0) - 1632).replace(/[۰-۹]/g, (c) => c.charCodeAt(0) - 1776).replace(/[०-९]/g, (c) => c.charCodeAt(0) - 2406).replace(/[০-৯]/g, (c) => c.charCodeAt(0) - 2534)
+    .replace(/[^\d.,٫]/g, '').replace(/[,٫](?=\d{1,2}$)/, '.').replace(/,/g, '');
+  const n = Math.round(parseFloat(plain) * 100);
+  return isInt(n, 1, 1e10) ? n : null;
+}
+const moneyField = (hint, value) => field(hint, { max: 14, inputMode: 'decimal', value: value ? String(value / 100) : '', dir: 'ltr' });

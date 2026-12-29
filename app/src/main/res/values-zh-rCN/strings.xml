@@ -1182,6 +1182,7 @@
     <string name="mini_apps_explanation">选择一个应用一起打开。它发送的内容只留在此聊天中。</string>
     <string name="mini_apps_for_two">两人玩</string>
     <string name="mini_apps_for_groups">聚会游戏</string>
+    <string name="mini_apps_useful">实用工具</string>
     <string name="mini_apps_together">一起玩</string>
     <string name="mini_apps_alone">自己玩</string>
     <string name="mini_apps_added">已添加</string>

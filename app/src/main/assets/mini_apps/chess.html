@@ -6,7 +6,7 @@
 <!--kit-->
 <style>
   main { gap: 10px; }
-  #board { padding: 10px; border-radius: 20px; background: #6b4c38; touch-action: none; box-shadow: var(--shadow); } #board .pieces { inset: 10px; }
+  #board { width: min(100%, calc(var(--room) - 134px)); margin: 0 auto; padding: 10px; border-radius: 20px; background: #6b4c38; touch-action: none; box-shadow: var(--shadow); } #board .pieces { inset: 10px; }
   .cells { border-radius: 9px; overflow: hidden; }
   .cells button { position: relative; } .cells .l { background: #efe3cd; } .cells .d { background: #b18d6b; }
   .cells .last { box-shadow: inset 0 0 0 99px rgba(217, 180, 74, .42); } .cells .from { box-shadow: inset 0 0 0 99px rgba(200, 115, 79, .72); }
@@ -19,14 +19,14 @@
   .piece svg { width: 94%; height: 94%; filter: drop-shadow(0 2px 1.5px rgba(40, 24, 10, .35)); transition: transform .15s var(--ease); }
   .piece.up { z-index: 5 !important; } .piece.up svg { transform: scale(1.12) translateY(-4%); } .piece.held { transition: none; } .piece.held svg { transform: scale(1.5) translateY(-22%); }
   .fallen svg { transform: rotate(78deg) translate(6%, 6%); transition-duration: .7s; }
-  .tray { height: 24px; display: flex; align-items: center; padding: 0 6px; direction: ltr; } .tray svg { width: 22px; height: 22px; margin-right: -8px; animation: arrive .3s var(--spring); filter: drop-shadow(0 0 .7px var(--muted)) drop-shadow(0 0 .7px var(--muted)); }
+  .tray { height: 22px; display: flex; align-items: center; padding: 0 6px; direction: ltr; } .tray svg { width: 22px; height: 22px; margin-right: -8px; animation: arrive .3s var(--spring); filter: drop-shadow(0 0 .7px var(--muted)) drop-shadow(0 0 .7px var(--muted)); }
   .tray svg.gap { margin-right: 0; } .tray b { margin-left: 14px; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
-  #moves { display: flex; gap: 6px; overflow-x: auto; margin: 0 -16px; padding: 2px 16px; scrollbar-width: none; direction: ltr; } #moves::-webkit-scrollbar { display: none; } #moves:empty { display: none; }
+  #moves { display: flex; gap: 6px; overflow-x: auto; margin: 0 -16px; padding: 0 16px; scrollbar-width: none; direction: ltr; } #moves::-webkit-scrollbar { display: none; } #moves { min-height: 48px; }
   #moves button { flex: none; min-height: 48px; min-width: 48px; padding: 0 10px; font: 600 14px ui-monospace, monospace; border-radius: 14px; color: var(--muted); } #moves button small { opacity: .6; margin-right: 5px; }
   #moves button.on { background: var(--card); color: var(--ink); box-shadow: var(--shadow); }
   .choice { display: flex; justify-content: center; gap: 8px; } .choice button { flex: 1; max-width: 84px; aspect-ratio: 1; padding: 6px; border-radius: 18px; background: #b18d6b; }
 </style>
-<main><div class="tray" id="theirs"></div><div id="board"></div><div class="tray" id="mine"></div><div id="status" role="status"></div><div id="hint"></div><div id="actions"></div><div id="moves"></div></main>
+<main><div class="tray" id="theirs"></div><div id="board"></div><div class="tray" id="mine"></div><div id="words"><div id="status" role="status"></div><div id="hint"></div></div><div id="actions"></div><div id="moves"></div></main>
 <script>
 // texts: Checkmate | Stalemate | Nobody can win | The same position three times | Fifty moves without progress | pawn | rook | knight | bishop | queen | king
 // The rules. Squares count from 0 (a8) to 63 (h1). A piece is a letter, upper case for white.
@@ -334,7 +334,7 @@ const match = Game({
   },
   hint: (s, v) => (s.offer >= 0 && s.offer === v.seat ? t('You offered a draw') : s.offer >= 0 ? t('{0} offers a draw', nameOf(v.players[s.offer])) : inCheck(s.at, s.at.turn) ? t('Check') : ''),
   buttons(s, v, add) {
-    if (v.isMine && s.played.length > 1 && s.offer !== v.seat && !match.isPractice) add(s.offer >= 0 ? t('Accept draw') : t('Offer draw'), () => match.move('draw'), 'button.pill.soft');
+    if (v.isMine && s.played.length > 1 && s.offer !== v.seat && !match.isPractice) add(s.offer >= 0 ? t('Accept draw') : t('Offer draw'), () => match.move('draw'), s.offer >= 0 ? 'button.pill' : 'button.quiet');
   },
   sound: (v) => (v.last.data === 'draw' ? 'turn' : v.state.at.taken ? 'take' : 'place'),
   render(v) { view = v; chosen = -1; looking = -1; over = -1; paint(v.isStart); if (v.isNew && !v.isOver && inCheck(v.state.at, v.state.at.turn)) buzz('error'); }

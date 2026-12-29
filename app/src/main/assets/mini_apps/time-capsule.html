@@ -9,7 +9,7 @@
   #list { display: flex; flex-direction: column; gap: 10px; } .item { display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 10px 14px; border-radius: 20px; background: var(--card); text-align: start; } .item b { display: block; } .item small { color: var(--muted); font-size: 14px; } .item > div { flex: 1; min-width: 0; } .item .sign { font-size: 26px; } .item p { margin: 4px 0 0; overflow-wrap: anywhere; white-space: pre-wrap; }
   #when { display: flex; gap: 8px; flex-wrap: wrap; } .letter { background: #fbf3df; color: #3a3027; border-radius: 10px; padding: 22px; font: 20px/1.5 Georgia, 'Noto Serif', serif; overflow-wrap: anywhere; white-space: pre-wrap; animation: rise .7s var(--ease); }
 </style>
-<main><div id="hill"></div><div id="status" role="status"></div><div id="hint"></div><div id="actions"></div><div id="list"></div></main>
+<main><div id="hill"></div><div id="words"><div id="status" role="status"></div><div id="hint"></div></div><div id="actions"></div><div id="list" class="below"></div></main>
 <script>
 const DAY = 86400000, SPANS = [[1, 'day', DAY], [1, 'week', 7 * DAY], [1, 'month', 30 * DAY], [1, 'year', 365 * DAY]], lang = () => bitchat.language || 'en';
 const until = (at) => { const ms = at - Date.now(), [n, unit] = ms > 45 * DAY ? [ms / 30.4 / DAY, 'month'] : ms > 1.5 * DAY ? [ms / DAY, 'day'] : ms > 5400000 ? [ms / 3600000, 'hour'] : [Math.max(1, ms / 60000), 'minute']; return new Intl.RelativeTimeFormat(lang(), { numeric: 'always' }).format(Math.round(n), unit); };

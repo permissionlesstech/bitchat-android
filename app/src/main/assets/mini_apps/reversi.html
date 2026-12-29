@@ -17,7 +17,7 @@
   .flip i:last-child { background: #fbf6ea; transform: rotateY(180deg); box-shadow: inset 0 -3px 0 rgba(120,100,70,.25), 0 2px 3px rgba(0,0,0,.3); }
   .piece.light .flip { transform: rotateY(180deg); }
 </style>
-<main><div class="grow"></div><div id="board"></div><div id="status" role="status"></div><div id="hint"></div><div id="actions"></div><div class="grow"></div></main>
+<main><div class="grow"></div><div id="board"></div><div id="words"><div id="status" role="status"></div><div id="hint"></div></div><div id="actions"></div><div class="grow"></div></main>
 <script>
 const WAYS = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
 const board = Board($('#board'), { cols: 8, rows: 8, tap: (x, y, i) => { if (view.isMine && turned(view.state, i, view.seat).length) match.move(i); },

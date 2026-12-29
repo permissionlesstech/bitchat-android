@@ -1,0 +1,42 @@
+<!doctype html>
+<title>Idea board</title>
+<meta name="description" content="Pin up ideas and put hearts on the best ones">
+<meta name="bitchat-icon" content="💡">
+<meta name="bitchat-players" content="1-64">
+<!--kit-->
+<style>
+  .list { padding-top: 16px !important; } #notes { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-items: start; } .note { position: relative; display: flex; flex-direction: column; min-height: 150px; padding: 16px 12px 4px 14px; background: var(--of); color: #2f2a24; border-radius: 3px 3px 18px 3px; box-shadow: 0 2px 3px rgba(40,30,20,.14), 0 8px 16px rgba(40,30,20,.1); }
+  .note p { flex: 1; margin: 0 0 8px; font-weight: 600; font-size: 16px; line-height: 1.3; overflow-wrap: anywhere; } .note .low { display: flex; align-items: center; justify-content: space-between; } .note .face { width: 24px; height: 24px; font-size: 11px; } .heart { display: flex; align-items: center; gap: 5px; min-width: 56px; min-height: 48px; justify-content: flex-end; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .heart svg { width: 24px; height: 24px; fill: none; stroke: #8d3a45; stroke-width: 2; transition: fill .2s, transform .2s var(--spring); } .heart.on svg { fill: #c23b50; stroke: #c23b50; } .heart:active svg { transform: scale(1.3); } .note.best::after { content: '⭐'; position: absolute; top: -9px; inset-inline-end: 8px; font-size: 21px; } #sort { flex: none; }
+</style>
+<main class="tool"><div id="sort"></div><div class="list"></div><div id="actions"></div></main>
+<script>
+const PAPER = ['#fbe7a1', '#f6cdb8', '#cfe3c4', '#c9dcea', '#e2d0ea', '#f4cfd8'];
+let isBest = false;
+const shared = Shared({
+  init: () => ({ ideas: [] }),
+  apply(s, d, from) {
+    if (isWritten(d.text, 140) && isWritten(d.id, 20) && s.ideas.length < 300 && !s.ideas.some((x) => x.id === d.id)) { s.ideas.push({ id: d.id, from, text: d.text, color: PAPER[parseInt(sha256(d.id).slice(0, 4), 16) % PAPER.length], likes: [] }); return; }
+    const x = s.ideas.find((y) => y.id === d.idea);
+    if (!x) return;
+    if (d.like !== undefined) x.likes = x.likes.filter((id) => id !== from).concat(d.like ? from : []);
+    if (d.gone && (from === x.from || from === bitchat.host)) s.ideas = s.ideas.filter((y) => y !== x);
+  },
+  heard(s, m) { play(m.data.text ? 'slide' : 'pop'); },
+  render(s, isNew) {
+    const most = Math.max(1, ...s.ideas.map((x) => x.likes.length)), list = s.ideas.slice().reverse();
+    if (isBest) list.sort((a, b) => b.likes.length - a.likes.length);
+    $('#sort').replaceChildren(tabs([[false, t('Newest first')], [true, t('Best first')]], isBest, (x) => { isBest = x; shared.show(); $('.list').scrollTop = 0; }));
+    $('.list').replaceChildren(s.ideas.length ? el('div', { id: 'notes' }, list.map((x, i) => {
+      const isMine = x.likes.includes(bitchat.me);
+      return el('div.note' + (x.likes.length === most ? '.best' : '') + (isNew && !isBest && !i && !x.likes.length ? '.rise' : ''), { style: { '--of': x.color } }, el('p', { dir: 'auto', onclick: () => read(x) }, x.text),
+        el('div.low', {}, face(x.from), el('button.heart' + (isMine ? '.on' : ''), { 'aria-pressed': String(isMine), 'aria-label': `♥ ${x.text}`, onclick: () => { buzz('tap'); sendSoon({ idea: x.id, like: isMine ? 0 : 1 }); } }, x.likes.length ? number(x.likes.length) : '', el('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true' }, el('path', { d: 'M12 20.5C5 15.5 3 12 3 8.7A4.7 4.7 0 0 1 12 6.5a4.7 4.7 0 0 1 9 2.2c0 3.3-2 6.8-9 11.8z' })))));
+    })) : nothing(t('Nothing here yet'), ABOUT, '💡'));
+    $('#actions').replaceChildren(el('button.pill', { onclick: () => ask(t('Your idea'), { max: 140, long: true, onDone: (text) => sendSoon({ id: newId(), text }) }) }, t('Pin up an idea')));
+  }
+});
+function read(x) {
+  sheet(x.text, (close) => [el('div.by', {}, face(x.from), shownName(x.from), el('span.end', {}, `♥ ${number(x.likes.length)}`)), x.likes.length > 0 && el('div.card.lines', {}, x.likes.map((id) => el('div.line', {}, face(id), el('div.what', {}, shownName(id))))),
+    (x.from === bitchat.me || bitchat.me === bitchat.host) && sureButton(t('Remove'), t('Tap again to confirm'), () => { close(); sendSoon({ idea: x.id, gone: 1 }); })]);
+}
+</script>

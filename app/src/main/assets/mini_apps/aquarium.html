@@ -4,8 +4,8 @@
 <meta name="bitchat-icon" content="🐠">
 <meta name="bitchat-players" content="1-64">
 <!--kit-->
-<style>#tank { border-radius: 28px; overflow: hidden; box-shadow: var(--shadow), 0 0 0 5px var(--card); height: 58vh; position: relative; touch-action: none; } #tag { position: absolute; transform: translate(-50%, -100%); padding: 6px 14px 6px 7px; border-radius: 99px; background: #fffdf6; color: #2b2825; font-weight: 650; font-size: 14px; display: flex; gap: 8px; align-items: center; pointer-events: none; white-space: nowrap; box-shadow: var(--shadow); }</style>
-<main><div id="tank"><canvas></canvas><div id="tag" hidden></div></div><div id="status" role="status"></div><div id="hint"></div><div id="actions"></div><div class="grow"></div></main>
+<style>#tank { border-radius: 28px; overflow: hidden; box-shadow: var(--shadow), 0 0 0 5px var(--card); height: calc(var(--room) + 60px); position: relative; touch-action: none; } #tag { position: absolute; transform: translate(-50%, -100%); padding: 6px 14px 6px 7px; border-radius: 99px; background: #fffdf6; color: #2b2825; font-weight: 650; font-size: 14px; display: flex; gap: 8px; align-items: center; pointer-events: none; white-space: nowrap; box-shadow: var(--shadow); }</style>
+<main><div id="tank"><canvas></canvas><div id="tag" hidden></div></div><div id="words"><div id="status" role="status"></div><div id="hint"></div></div><div id="actions"></div><div class="grow"></div></main>
 <script>
 const swimmers = new Map(), bubbles = [], flakes = []; let picked = null;
 /** The fish as a picture, cut to what was drawn. */

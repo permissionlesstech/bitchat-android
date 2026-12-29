@@ -5,16 +5,18 @@
 <meta name="bitchat-players" content="2-8">
 <!--kit-->
 <style>
-  #pad { width: min(100%, 50vh); margin: 0 auto; } #given { text-align: center; font-size: 22px; font-weight: 700; overflow-wrap: anywhere; } #given .sketch { width: min(100%, 44vh); margin: 0 auto; background: #fffdf6; border-radius: 22px; box-shadow: var(--shadow); } #own .field { font-size: 19px; text-align: center; background: var(--card); }
-  #chains { display: flex; flex-direction: column; gap: 22px; } .chain { display: flex; flex-direction: column; gap: 10px; } .link { display: flex; gap: 10px; align-items: flex-end; animation: rise .5s var(--ease) both; animation-delay: var(--at); } .link.odd { flex-direction: row-reverse; }
+  /* The same three places in every round: the words, the paper, and paints or a field below it. */
+  #desk { display: flex; flex-direction: column; gap: 10px; } #given { min-height: 32px; text-align: center; font-size: 21px; line-height: 32px; font-weight: 700; overflow-wrap: anywhere; } #pad { display: grid; width: min(100%, calc(var(--room) - 110px)); margin: 0 auto; } #pad .paper { grid-area: 1 / 1; transition: opacity .2s; } #pad .tools, #own { grid-area: 2 / 1; margin-top: 10px; min-width: 0; } #own .field { font-size: 19px; text-align: center; background: var(--card); }
+  .swap { flex: none; } #chains { position: absolute; inset: 0 -16px; padding: 4px 16px; overflow-y: auto; display: flex; flex-direction: column; gap: 22px; } .swap { position: relative; } .chain { display: flex; flex-direction: column; gap: 10px; } .link { display: flex; gap: 10px; align-items: flex-end; animation: rise .5s var(--ease) both; animation-delay: var(--at); } .link.odd { flex-direction: row-reverse; }
   .link .say { background: var(--card); border-radius: 20px; padding: 12px 16px; font-weight: 600; font-size: 17px; overflow-wrap: anywhere; min-width: 0; } .link .sketch { width: 200px; background: #fffdf6; border-radius: 20px; box-shadow: var(--shadow); }
 </style>
-<main><div id="given"></div><div id="pad"></div><div id="own"><input class="field" maxlength="80" dir="auto" enterkeyhint="done"></div><div id="status" role="status"></div><div id="hint"></div><div id="actions"></div><div id="chains"></div><div class="grow"></div></main>
+<main><div class="swap"><div id="desk"><div id="given"></div><div id="pad"></div></div><div id="chains" class="away"></div></div><div id="own"><input class="field" maxlength="80" dir="auto" enterkeyhint="done"></div><div id="words"><div id="status" role="status"></div><div id="hint"></div></div><div id="actions"></div><div class="grow"></div></main>
 <script>
 let view, lines = [], draftOf = '';
 const steps = (s) => Math.max(4, s.n), step = (s) => Math.min(...s.done), sheetOf = (s, seat, k) => ((seat - k) % s.n + s.n) % s.n;
-const keep = (list) => { lines = list; Store.set('draft', { id: draftOf, lines }); };
-const pad = Pad($('#pad'), { canDraw: () => view && view.isMine, onLine: () => { keep(pad.lines); match.show(); }, onUndo: () => { keep(lines.slice(0, -1)); match.show(); } });
+const stash = (list) => { lines = list; Store.set('draft', { id: draftOf, lines }); };
+const pad = Pad($('#pad'), { canDraw: () => view && view.isMine, onLine: () => { stash(pad.lines); match.show(); }, onUndo: () => { stash(lines.slice(0, -1)); match.show(); } });
+$('#pad').append($('#own'));
 const isText = (k) => k % 2 === 0;
 const match = Game({
   seats: [2, 8], isFree: true,
@@ -44,10 +46,11 @@ const match = Game({
   render(v) {
     view = v; const { state: s } = v, k = step(s), id = `${match.match.round}.${k}`, writes = v.isMine && isText(k), draws = v.isMine && !isText(k);
     if (draftOf !== id) { draftOf = id; const saved = Store.get('draft', {}); lines = saved.id === id ? saved.lines : []; }
-    $('#own').hidden = !writes; $('#pad').hidden = !draws; if (draws) pad.show(lines);
-    const given = v.isMine && k ? s.sheets[sheetOf(s, v.seat, k)][k - 1] : null; $('#given').hidden = !given;
-    if (given) $('#given').replaceChildren(given.w ? el('span', { dir: 'auto' }, `“${given.w}”`) : sketch(given.l));
-    $('#chains').hidden = !v.isOver;
+    const given = v.isMine && k ? s.sheets[sheetOf(s, v.seat, k)][k - 1] : null;
+    setShown($('#own'), writes); setShown($('.tools', $('#pad')), draws); pad.paper.style.opacity = draws || given ? 1 : 0.4;
+    pad.show(draws ? lines : given && given.l || []);
+    $('#given').replaceChildren(el('span', { dir: 'auto' }, given && given.w ? `“${given.w}”` : ''));
+    setShown($('#desk'), !v.isOver); setShown($('#chains'), v.isOver);
     if (v.isOver && (v.isNew || v.isStart || !$('#chains').children.length)) $('#chains').replaceChildren(...s.sheets.map((sheet, i) => el('div.chain', {}, sheet.map((x, at) => el('div.link' + (at % 2 ? '.odd' : ''), { style: { '--at': i * 0.3 + at * 0.6 + 's' } }, face(v.players[(i + at) % s.n]), x.w ? el('div.say', { dir: 'auto' }, x.w) : sketch(x.l))))));
   }
 });

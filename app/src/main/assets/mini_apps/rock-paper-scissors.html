@@ -6,7 +6,7 @@
 <!--kit-->
 <style>
   #ring { display: flex; flex-direction: column; gap: 10px; }
-  .side { position: relative; height: min(172px, 23vh); border-radius: 28px; display: grid; place-items: center; background: var(--of); overflow: hidden; transition: filter .4s; }
+  .side { position: relative; height: min(172px, calc((var(--room) - 110px) / 2)); border-radius: 28px; display: grid; place-items: center; background: var(--of); overflow: hidden; transition: filter .4s; }
   .side::before { content: ''; position: absolute; width: 220px; height: 220px; border-radius: 50%; background: rgba(255,255,255,.13); }
   .side .hand { position: relative; font-size: 88px; line-height: 1; filter: drop-shadow(0 6px 6px rgba(0,0,0,.18)); }
   .side.top .hand { transform: rotate(180deg) scaleX(-1); }
@@ -20,7 +20,7 @@
   #hands button { flex: 1; height: 84px; border-radius: 22px; background: var(--card); box-shadow: var(--shadow); font-size: 42px; transition: transform .2s var(--spring), opacity .2s; }
   #hands button:active { transform: scale(.92); } #hands button[disabled] { opacity: .45; } #hands button.on { opacity: 1; box-shadow: inset 0 0 0 3px var(--ink); transform: translateY(-4px); }
 </style>
-<main><div class="grow"></div><div id="ring"></div><div id="status" role="status"></div><div id="hint"></div><div id="hands"></div><div id="actions"></div><div class="grow"></div></main>
+<main><div class="grow"></div><div id="ring"></div><div id="words"><div id="status" role="status"></div><div id="hint"></div></div><div id="hands"></div><div id="actions"></div><div class="grow"></div></main>
 <script>
 // Each sends a hash first and shows the hand once both have. Nobody can wait and see.
 const HANDS = ['✊', '✋', '✌️'], NAMES = ['Rock', 'Paper', 'Scissors'], GOAL = 5;
@@ -65,7 +65,7 @@ const match = Game({
     };
     $('#ring').replaceChildren(side(1 - me), side(me));
     if (v.flight) range(3, (i) => setTimeout(() => play('place'), 150 + i * 300));
-    $('#hands').hidden = seat < 0;
+    setShown($('#hands'), seat >= 0);
     $('#hands').replaceChildren(...HANDS.map((h, i) => el('button' + (mine && mine.v === i ? '.on' : ''), { disabled: !v.isMine, 'aria-label': t(NAMES[i]), onclick: async () => {
       const key = secret(); Store.set('choice', { round: match.match.round, n: s.round, v: i, key }); await Store.flush(); match.move({ n: s.round, h: sealed(s.round, i, key) });
     } }, h)));

@@ -181,12 +181,14 @@ more than one screen there, not here.
 
 ## Mini apps
 
-- The gamepad in the header of a private chat or group opens Apps. Those that come with BitChat stand on four
-  shelves, two cards to a row: For two, Party games, Together and On your own. The shelf that fits the chat comes first,
+- The gamepad in the header of a private chat or group opens Apps. Those that come with BitChat stand on five
+  shelves, two cards to a row: For two, Party games, Useful, Together and On your own. The shelf that fits the chat comes first,
   and chips at the top show one shelf alone. A private chat leaves out what takes three people. From font scale 1.3 up there is one card to a row.
 - Below them is one card with the apps that were added, and a row to add an HTML file. A tap invites the chat and opens the app.
 - The apps are paper too: flat colours, wood and card instead of gloss, pieces that glide and land, sounds
   made on the spot with a switch at the bottom of every page ([the kit](MINI_APPS_KIT.md)).
+- Nothing jumps. Every part has one place for good, buttons are disabled rather than removed, and what comes and goes
+  keeps its room. The rules for a page are in the [design guidelines](MINI_APPS_KIT.md#design-guidelines).
 - An invite is a raised ticket in the chat with the app's own emoji, its name and one line: how many have
   joined, "Something new", or what is missing. All of it is one target. The button says Join until we have been in.
 - An app fills the page under our header, which always names the app and says who is here. The header is

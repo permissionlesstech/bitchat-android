@@ -17,11 +17,16 @@ enum class MiniAppShelf(val files: List<String>) {
             "two-truths", "whisper-sketch", "odd-one-out"
         )
     ),
+    USEFUL(
+        listOf(
+            "vote", "split-the-bill", "find-a-date", "who-is-coming", "shared-list", "who-brings-what", "whose-turn",
+            "group-order", "teams", "scorekeeper", "idea-board", "secret-draw", "countdown", "speaking-turns", "wheel"
+        )
+    ),
     TOGETHER(
         listOf(
             "doodle-wall", "our-pet", "aquarium", "beat-box", "night-sky", "pixel-patch", "one-line-each", "harp",
-            "mood-garden", "show-of-hands", "shared-list", "kitty", "wheel", "time-capsule", "zen-garden", "breathe",
-            "bubble-wrap"
+            "mood-garden", "time-capsule", "zen-garden", "breathe", "bubble-wrap"
         )
     ),
     ALONE(

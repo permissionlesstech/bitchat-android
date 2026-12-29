@@ -1,0 +1,55 @@
+<!doctype html>
+<title>Scorekeeper</title>
+<meta name="description" content="Keep the score of any game, round by round">
+<meta name="bitchat-icon" content="🏆">
+<meta name="bitchat-players" content="1-64">
+<!--kit-->
+<style>
+  #table { overflow-x: auto; scrollbar-width: none; padding: 6px 0; } #table table { border-collapse: collapse; min-width: 100%; font-variant-numeric: tabular-nums; } td, th { min-width: 48px; height: 54px; padding: 0 8px; text-align: center; font-weight: 500; } th { height: 48px; color: var(--muted); font-size: 14px; font-weight: 600; }
+  tr + tr td { border-top: 1px solid var(--line); } td:first-child, th:first-child { position: sticky; inset-inline-start: 0; background: var(--card); text-align: start; padding-inline-start: 16px; z-index: 1; } td:last-child, th:last-child { position: sticky; inset-inline-end: 0; background: var(--card); font-weight: 750; font-size: 21px; padding-inline-end: 16px; z-index: 1; }
+  .name { display: flex; align-items: center; gap: 9px; max-width: 136px; font-weight: 600; } .name span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } th button { min-width: 48px; min-height: 48px; font-weight: 600; } .first td:last-child { color: var(--green); }
+  .give { display: flex; align-items: center; gap: 8px; } .give span { flex: 1; min-width: 0; font-weight: 600; overflow: hidden; text-overflow: ellipsis; } .give .field { width: 84px; text-align: center; font-size: 19px; font-weight: 700; padding-inline: 4px; } .give .icon { background: var(--sunken); color: var(--ink); }
+</style>
+<main class="tool"><div class="list"></div><div id="actions"></div></main>
+<script>
+const shared = Shared({
+  init: () => ({ who: [], rounds: [], isLow: false }),
+  apply(s, d) {
+    if (Array.isArray(d.who) && d.who.length && d.who.length <= 16 && d.who.every(isPerson)) { s.who = [...new Set(d.who)]; s.rounds = []; s.isLow = !!d.low; return; }
+    if (isWritten(d.round, 20) && Array.isArray(d.got) && d.got.length === s.who.length && d.got.every((n) => isInt(n, -99999, 99999))) { const old = s.rounds.find((r) => r.id === d.round); if (old) old.got = d.got; else if (s.rounds.length < 200) s.rounds.push({ id: d.round, got: d.got }); }
+    if (d.gone) s.rounds = s.rounds.filter((r) => r.id !== d.gone);
+  },
+  heard(s, m) { play(m.data.got ? 'coin' : 'slide'); },
+  render(s, isNew) {
+    const sums = s.who.map((_, i) => s.rounds.reduce((a, r) => a + r.got[i], 0)), top = s.isLow ? Math.min(...sums) : Math.max(...sums), isOn = s.rounds.length > 0;
+    if (!s.who.length) $('.list').replaceChildren(nothing(t('What are you playing?'), ABOUT, '🏆'));
+    else {
+      $('.list').replaceChildren(el('div.card', { id: 'table' }, el('table', {}, el('tr', {}, el('th', {}, s.isLow ? '↓' : '↑'), s.rounds.map((r, i) => el('th', {}, el('button', { 'aria-label': t('Round {0}', number(i + 1)), onclick: () => round(r, i) }, number(i + 1)))), el('th', {}, '')),
+        s.who.map((id, i) => el('tr' + (isOn && sums[i] === top ? '.first' : ''), {}, el('td', {}, el('div.name', {}, face(id), el('span', {}, (isOn && sums[i] === top ? '👑 ' : '') + shownName(id)))), s.rounds.map((r) => el('td', {}, number(r.got[i]))), el('td', {}, number(sums[i])))))));
+      if (isNew) $('#table').scrollLeft = document.documentElement.dir === 'rtl' ? -1e6 : 1e6;
+    }
+    $('#actions').replaceChildren(el('button.pill', { onclick: () => (s.who.length ? round() : begin()) }, s.who.length ? t('Add a round') : t('New game')));
+    setFoot(s.who.length > 0 && el('button.quiet', { onclick: begin }, t('New game')));
+  }
+});
+function begin() {
+  sheet(t('New game'), (close) => {
+    const who = shared.state.who.length ? shared.state.who.slice() : bitchat.players.map((p) => p.id).slice(0, 16), way = el('div');
+    let isLow = shared.state.isLow;
+    const look = () => way.replaceChildren(tabs([[false, t('Most points win')], [true, t('Fewest points win')]], isLow, (x) => { isLow = x; look(); })); look();
+    return [caption(t('Who takes part?')), peopleChips(who, { guests: true, all: who }), way, el('button.pill', { onclick: () => { if (!who.length) { play('no'); return; } close(); sendSoon({ who: who.slice(0, 16), low: isLow ? 1 : 0 }); } }, t('Start'))];
+  });
+}
+function round(old, at = shared.state.rounds.length) {
+  const { who } = shared.state;
+  sheet(t('Round {0}', number(at + 1)), (close) => {
+    const got = who.map((_, i) => (old ? old.got[i] : 0));
+    const line = (id, i) => {
+      const f = field(shownName(id), { max: 6, inputMode: 'numeric', dir: 'ltr', value: old ? String(got[i]) : '', placeholder: '0' }), set = (n) => { got[i] = clamp(n, -99999, 99999); f.value = String(got[i]); play('tap'); };
+      f.oninput = () => { const n = parseInt(f.value.replace('−', '-'), 10); got[i] = isInt(n, -99999, 99999) ? n : 0; };
+      return el('div.give', {}, face(id), el('span', {}, shownName(id)), el('button.icon', { 'aria-label': `− ${shownName(id)}`, onclick: () => set(got[i] - 1) }, '−'), f, el('button.icon', { 'aria-label': `+ ${shownName(id)}`, onclick: () => set(got[i] + 1) }, '+'));
+    };
+    return [...who.map(line), el('button.pill', { onclick: () => { close(); sendSoon({ round: old ? old.id : newId(), got }); } }, t('Done')), old && sureButton(t('Remove'), t('Tap again to confirm'), () => { close(); sendSoon({ gone: old.id }); })];
+  });
+}
+</script>

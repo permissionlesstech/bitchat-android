@@ -1,0 +1,50 @@
+<!doctype html>
+<title>Who brings what</title>
+<meta name="description" content="Write down what you need, and everyone takes something">
+<meta name="bitchat-icon" content="🧺">
+<meta name="bitchat-players" content="2-64">
+<!--kit-->
+<style>
+  .thing { flex-wrap: wrap; } .thing .what { font-size: 17px; } .bar { flex: 1 0 100%; height: 8px; border-radius: 9px; background: var(--sunken); overflow: hidden; margin-bottom: 8px; display: flex; } .bar i { background: var(--of); width: var(--part); transition: width .4s var(--ease); }
+  .thing.full .what { color: var(--green); } .icon.go { background: var(--action); color: var(--on-action); margin: 0; } .icon.less { background: var(--sunken); color: var(--ink); margin: 0; } .thing .icon[disabled] { opacity: .3; } .count { min-width: 3.2em; text-align: center; }
+</style>
+<main class="tool"><div class="list"></div><div id="actions"></div></main>
+<script>
+// Everyone says how many of a thing they bring. More than are needed is fine, somebody may be hungry.
+const taken = (x) => Object.values(x.by).reduce((a, n) => a + n, 0);
+const shared = Shared({
+  init: () => ({ things: [] }),
+  apply(s, d, from) {
+    if (isWritten(d.what, 60) && isWritten(d.id, 20) && isInt(d.n, 1, 99) && s.things.length < 200 && !s.things.some((x) => x.id === d.id)) { s.things.push({ id: d.id, from, what: d.what, n: d.n, by: {} }); return; }
+    const x = s.things.find((y) => y.id === d.thing);
+    if (!x) return;
+    if (isInt(d.bring, 0, 99)) { if (d.bring) x.by[from] = d.bring; else delete x.by[from]; }
+    if (d.gone && (from === x.from || from === bitchat.host)) s.things = s.things.filter((y) => y !== x);
+  },
+  heard(s, m) { play(m.data.what ? 'slide' : m.data.bring ? 'coin' : 'tap'); },
+  render(s, isNew) {
+    const open = s.things.reduce((a, x) => a + Math.max(0, x.n - taken(x)), 0);
+    $('.list').replaceChildren(...(s.things.length ? [caption(open ? t('Still needed: {0}', number(open)) : t('Everything is taken care of')), el('div.card.lines', {}, s.things.map((x, i) => line(x, isNew && i === s.things.length - 1 && !taken(x))))] : [nothing(t('Nothing here yet'), ABOUT, '🧺')]));
+    $('#actions').replaceChildren(el('button.pill', { onclick: add }, t('Add something')));
+  }
+});
+function line(x, isFresh) {
+  const mine = x.by[bitchat.me] || 0, n = taken(x), bring = (k) => { buzz('tap'); sendSoon({ thing: x.id, bring: k }); };
+  return el('div.line.thing' + (n >= x.n ? '.full' : '') + (isFresh ? '.rise' : ''), {}, el('button.what', { dir: 'auto', style: { 'text-align': 'start', 'min-height': '48px' }, onclick: () => who(x) }, x.what, el('small', {}, Object.keys(x.by).map((id) => shownName(id) + (x.by[id] > 1 ? ` ${number(x.by[id])}` : '')).join(', ') || '\u00a0')),
+    el('button.icon.less', { disabled: !mine, 'aria-label': '−', onclick: () => bring(mine - 1) }, '−'), el('b.count', {}, ratio(n, x.n)), el('button.icon.go', { 'aria-label': `${t('I bring it')}: ${x.what}`, onclick: () => bring(Math.min(99, mine + 1)) }, '+'),
+    el('div.bar', { 'aria-hidden': 'true' }, Object.entries(x.by).map(([id, k]) => el('i', { style: { '--of': colorOf(id), '--part': 100 * k / Math.max(n, x.n) + '%' } }))));
+}
+function who(x) {
+  sheet(x.what, (close) => [el('div.card.lines', {}, Object.entries(x.by).map(([id, k]) => el('div.line', {}, face(id), el('div.what', {}, shownName(id)), el('b', {}, number(k)))), el('div.line', {}, el('div.what.muted', {}, t('Still needed: {0}', number(Math.max(0, x.n - taken(x))))))),
+    (x.from === bitchat.me || bitchat.me === bitchat.host) && sureButton(t('Remove'), t('Tap again to confirm'), () => { close(); sendSoon({ thing: x.id, gone: 1 }); })]);
+}
+function add() {
+  sheet(t('What do you need?'), (close) => {
+    let n = 1, isMine = false;
+    const what = field(t('What do you need?'), { max: 60 }), me = el('button.chip', { 'aria-pressed': 'false', onclick: () => { isMine = !isMine; me.classList.toggle('on', isMine); me.setAttribute('aria-pressed', String(isMine)); play('tap'); } }, t('I bring it'));
+    const done = () => { if (!what.value.trim()) { what.focus(); play('no'); return; } close(); const id = newId(); sendSoon({ id, what: what.value.trim(), n }); if (isMine) sendSoon({ thing: id, bring: n }); };
+    what.onkeydown = (e) => { if (e.key === 'Enter') done(); }; setTimeout(() => what.focus(), 60);
+    return [what, el('div.row', { style: { 'justify-content': 'space-between' } }, t('How many'), stepper(1, 1, 99, (x) => { n = x; })), el('div', {}, me), el('button.pill', { onclick: done }, t('Add'))];
+  });
+}
+</script>

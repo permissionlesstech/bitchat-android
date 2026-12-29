@@ -5,13 +5,13 @@
 <meta name="bitchat-players" content="2-6">
 <!--kit-->
 <style>
-  #board { display: grid; grid-template-columns: repeat(4, 1fr); gap: 9px; direction: ltr; width: min(100%, 64vh * .78); margin: 0 auto; }
+  #board { display: grid; grid-template-columns: repeat(4, 1fr); gap: 9px; direction: ltr; width: min(100%, calc(var(--room)) * .79); margin: 0 auto; }
   .card3 { aspect-ratio: 1; perspective: 600px; } .card3 > div { position: relative; width: 100%; height: 100%; transform-style: preserve-3d; transition: transform .45s var(--ease); } .card3.up > div { transform: rotateY(180deg); }
   .card3 span { position: absolute; inset: 0; border-radius: 18px; backface-visibility: hidden; display: grid; place-items: center; font-size: 36px; }
   .card3 .back { background: var(--back) center/22px 22px; background-image: radial-gradient(circle at 25% 25%, rgba(255,255,255,.28) 2.5px, transparent 3px), radial-gradient(circle at 75% 75%, rgba(255,255,255,.28) 2.5px, transparent 3px); box-shadow: inset 0 0 0 5px rgba(255,255,255,.16), var(--shadow); }
   .card3 .front { background: #fffaf0; transform: rotateY(180deg); box-shadow: inset 0 0 0 4px var(--of, #eadfc8); } .card3.done { transition: opacity .4s .3s; opacity: .42; } .card3:not(.up):active > div { transform: scale(.94); }
 </style>
-<main><div class="grow"></div><div id="board"></div><div id="status" role="status"></div><div id="hint"></div><div id="actions"></div><div class="grow"></div></main>
+<main><div class="grow"></div><div id="board"></div><div id="words"><div id="status" role="status"></div><div id="hint"></div></div><div id="actions"></div><div class="grow"></div></main>
 <script>
 const SETS = ['🦊🐙🦉🐢🦋🐌🦔🐳🦩🐝🦀🐧', '🍓🥑🍋🥐🍄🌶️🍩🥨🍇🥥🧀🍉', '🚲⛵🎈🚂🛸🚀🛶🚜🛴🚁🛵🏎️', '🌵🌻🍁🌊🔥🌙⭐🌈❄️🌷🍀⚡'], BACKS = [INKS.slate, INKS.plum, INKS.teal, INKS.clay], known = {};
 const signs = (text) => text.match(/\p{Extended_Pictographic}\uFE0F?/gu);

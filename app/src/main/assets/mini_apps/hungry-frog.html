@@ -5,10 +5,10 @@
 <meta name="bitchat-players" content="2-8">
 <!--kit-->
 <style>
-  #pond { position: relative; border-radius: 28px; overflow: hidden; box-shadow: var(--shadow); touch-action: none; }
+  #pond { position: relative; width: min(100%, calc((var(--room) - 124px) * (700 / 760))); margin: 0 auto; border-radius: 28px; overflow: hidden; box-shadow: var(--shadow); touch-action: none; }
   #times { display: flex; flex-direction: column; gap: 4px; min-height: 40px; } .time { display: flex; align-items: center; gap: 10px; min-height: 32px; font-weight: 600; } .time b { margin-inline-start: auto; font-variant-numeric: tabular-nums; } .time.first { color: var(--green); }
 </style>
-<main><div id="pond"><canvas></canvas></div><div id="status" role="status"></div><div id="hint"></div><div id="actions"></div><div id="times"></div><div class="grow"></div></main>
+<main><div id="pond"><canvas></canvas></div><div id="words"><div id="status" role="status"></div><div id="hint"></div></div><div id="actions"></div><div id="times"></div><div class="grow"></div></main>
 <script>
 // Each phone shows the fly after the same wait and measures its own finger, so a slow link costs nobody anything.
 const ROUNDS = 5, W = 700, H = 760, FROG = [350, 640], LATE = 4000;
@@ -79,6 +79,7 @@ const match = Game({
     if (!v.isOn || v.isOver || s.ready.includes(false)) bout = null;
     else if (seat >= 0 && s.times[seat] === null && (!bout || bout.id !== id)) bout = { id, n: s.n, start: performance.now(), plan: plan(s) };
     const last = s.past[s.past.length - 1];
+    $('#times').style.minHeight = v.isOn ? s.size * 36 + 'px' : '';
     $('#times').replaceChildren(...(last && s.ready.includes(false) ? range(s.size).sort((a, b) => last[a] - last[b]).map((i, k) => el('div.time' + (k ? '' : '.first') + (v.isNew && v.last.data.ms ? '.rise' : ''), {}, face(v.players[i]), shownName(v.players[i]), el('b', {}, last[i] >= LATE ? '–' : `${number(last[i])} ms`))) : []));
   }
 });

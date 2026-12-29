@@ -4,8 +4,8 @@
 <meta name="bitchat-icon" content="🍰">
 <meta name="bitchat-players" content="1-64">
 <!--kit-->
-<style>#cake { position: relative; border-radius: 28px; overflow: hidden; box-shadow: var(--shadow); height: 62vh; touch-action: manipulation; } #high { position: absolute; top: 18px; left: 0; right: 0; text-align: center; font-size: 60px; font-weight: 800; color: rgba(90,55,45,.62); pointer-events: none; font-variant-numeric: tabular-nums; } #high.up { animation: pulse .3s; }</style>
-<main><div id="cake"><canvas></canvas><div id="high"></div></div><div id="status" role="status"></div><div id="hint"></div><div id="actions"></div><div id="scores"></div></main>
+<style>#cake { position: relative; border-radius: 28px; overflow: hidden; box-shadow: var(--shadow); height: calc(var(--room) + 60px); touch-action: manipulation; } #high { position: absolute; top: 18px; left: 0; right: 0; text-align: center; font-size: 60px; font-weight: 800; color: rgba(90,55,45,.62); pointer-events: none; font-variant-numeric: tabular-nums; } #high.up { animation: pulse .3s; }</style>
+<main><div id="cake"><canvas></canvas><div id="high"></div></div><div id="words"><div id="status" role="status"></div><div id="hint"></div></div><div id="actions"></div><div id="scores"></div></main>
 <script>
 const TINT = ['#e9a6a6', '#f3d9a4', '#a98367', '#b9cf9a', '#cbb0d8', '#8fc0c4', '#f0b98a'], HIGH = 34, scores = Scores($('#scores')); let game = null, crumbs = [], view = 0, glow = 0;
 const begin = () => { game = { layers: [{ x: 0, w: 200 }], x: -170, way: 1, isOver: false, isOn: true, row: 0 }; crumbs = []; show(); };

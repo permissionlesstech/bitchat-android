@@ -10,13 +10,24 @@
 }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body { height: 100%; }
+/* As high as the page was before a keyboard came up, so nothing moves when it does. The kit sets it. */
+:root { --vh: 1vh; --gap: 14px; --room: calc(100 * var(--vh) - 290px); }
+/* --room is the height that a game has if there are people above it, and words, a button and the last row below. */
+:root.short { --gap: 7px; --room: calc(100 * var(--vh) - 254px); }
 body { margin: 0; background: var(--page); color: var(--ink); font: 16px/1.4 system-ui, sans-serif;
   user-select: none; -webkit-user-select: none; overflow-x: hidden; overscroll-behavior: none; }
-main { min-height: 100%; max-width: 520px; margin: 0 auto; padding: 8px 16px 20px; display: flex; flex-direction: column; gap: 14px; }
+/* Nothing is seen before the whole page is there. */
+main:not(.ready) { visibility: hidden; }
+main { min-height: calc(100 * var(--vh)); max-width: 520px; margin: 0 auto; padding: 8px 16px 8px; display: flex; flex-direction: column; gap: var(--gap); }
+main > .grow:empty { margin-top: calc(-1 * var(--gap)); }
 button, input, textarea { font: inherit; color: inherit; }
 button { border: 0; background: none; padding: 0; touch-action: manipulation; }
 button:focus-visible, [tabindex]:focus-visible { outline: 3px solid var(--slate); outline-offset: 2px; }
 [hidden] { display: none !important; }
+/* Leaves the page but keeps its place, see setShown(). Parts in one .swap take turns in the same place. */
+.away { visibility: hidden !important; pointer-events: none; }
+.swap { display: grid; align-items: start; } .swap > * { grid-area: 1 / 1; min-width: 0; }
+.part { display: flex; flex-direction: column; gap: 8px; }
 .row { display: flex; align-items: center; justify-content: center; gap: 8px; flex-wrap: wrap; }
 .grow { flex: 1; min-height: 0; min-width: 0; }
 .muted { color: var(--muted); } .small { font-size: 14px; } .center { text-align: center; }
@@ -25,7 +36,7 @@ button:focus-visible, [tabindex]:focus-visible { outline: 3px solid var(--slate)
   transition: transform .15s var(--ease), opacity .2s; }
 .pill:active, .icon:active, .chip:active { transform: scale(.95); }
 .pill.soft { background: var(--sunken); color: var(--ink); }
-.pill[disabled] { opacity: .4; }
+.pill[disabled] { opacity: .35; }
 .icon { width: 48px; height: 48px; border-radius: 50%; display: inline-grid; place-items: center; font-size: 22px; color: var(--muted); transition: transform .15s; }
 .icon svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .chip { min-height: 48px; padding: 0 14px; border-radius: 99px; background: var(--card); box-shadow: var(--shadow); font-weight: 600; font-size: 14px;
@@ -38,8 +49,7 @@ button:focus-visible, [tabindex]:focus-visible { outline: 3px solid var(--slate)
   position: relative; background: var(--of, var(--slate)); }
 .face { box-shadow: inset 0 0 0 1px rgba(255,255,255,.22); }
 .face.here::after { content: ''; position: absolute; right: -1px; bottom: -1px; width: 9px; height: 9px; border-radius: 50%; background: var(--green); border: 2px solid var(--card); }
-#people { display: flex; gap: 8px; }
-#people:empty { display: none; }
+#people { display: flex; gap: 8px; min-height: 52px; }
 .person { flex: 1 1 0; min-width: 0; display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 8px 12px; border-radius: 16px; background: var(--card);
   box-shadow: inset 0 0 0 0 var(--ink); transition: box-shadow .25s, opacity .25s; }
 .person.on { box-shadow: inset 0 0 0 2px var(--ink); }
@@ -48,10 +58,21 @@ button:focus-visible, [tabindex]:focus-visible { outline: 3px solid var(--slate)
 .person b { font-variant-numeric: tabular-nums; }
 #people.many { flex-wrap: wrap; } #people.many .person { flex: 1 1 28%; padding: 6px 9px; gap: 6px; } #people.many .face { width: 26px; height: 26px; } #people.many span { font-size: 14px; }
 #people.many.two .person { flex-basis: 44%; }
-#status { min-height: 26px; text-align: center; font-weight: 650; font-size: 18px; }
-#hint { min-height: 20px; margin-top: -10px; text-align: center; color: var(--muted); font-size: 14px; }
-#hint:empty { display: none; }
-#actions { display: flex; justify-content: center; align-items: center; gap: 8px; flex-wrap: wrap; min-height: 48px; }
+/* What is said has the room of a line and two short ones, whether something is said or not. */
+#words { min-height: 70px; display: flex; flex-direction: column; gap: 4px; }
+#status { min-height: 26px; text-align: center; font-weight: 650; font-size: 18px; text-wrap: balance; }
+#hint { text-align: center; color: var(--muted); font-size: 14px; text-wrap: balance; }
+#actions { display: flex; justify-content: center; align-items: center; gap: 8px; min-height: 48px; }
+/* It may lie over what takes turns with it, which has to stay in reach. */
+#actions { pointer-events: none; } #actions > * { pointer-events: auto; }
+#actions .pill { min-width: 0; padding: 0 20px; line-height: 1.15; }
+/* Where a list will be, while there is nothing in it. */
+.empty { padding: 28px 18px; text-align: center; color: var(--muted); text-wrap: balance; } .empty b { display: block; color: var(--ink); font-size: 18px; margin-bottom: 4px; }
+/* The last row, for what is rarely needed: the sound in one corner, leaving in the other. */
+#foot { display: flex; justify-content: space-between; align-items: center; min-height: 48px; margin: auto -8px 0; }
+.quiet { min-height: 48px; padding: 0 12px; border-radius: 99px; color: var(--muted); font-weight: 600; font-size: 14px; line-height: 1.15; }
+/* As wide as the longer of its two texts. */
+.sure { display: inline-grid; align-items: center; justify-items: center; } .sure > span { grid-area: 1 / 1; } .quiet.sure { justify-items: end; }
 .board { position: relative; width: 100%; direction: ltr; touch-action: manipulation; }
 .board > .cells { display: grid; width: 100%; height: 100%; }
 .board .cells button, .board .cells i { display: block; min-width: 0; min-height: 0; }
@@ -93,4 +114,27 @@ canvas { display: block; touch-action: none; }
 .sketch { display: block; } .tools { display: flex; align-items: center; gap: 4px; margin-top: 10px; direction: ltr; } .tools .pots { flex: 1; display: flex; overflow-x: auto; scrollbar-width: none; padding: 4px 0; } .tools .pots::-webkit-scrollbar { display: none; }
 .pots button { flex: none; width: 48px; height: 48px; display: grid; place-items: center; } .pots button::after { content: ''; width: 34px; height: 34px; border-radius: 50%; background: var(--of); box-shadow: inset 0 0 0 1px rgba(128,128,128,.45); transition: transform .2s var(--spring), box-shadow .2s; }
 .pots button.on::after { transform: scale(1.12); box-shadow: 0 0 0 3px var(--page), 0 0 0 5px var(--ink); } .width { flex: none; width: 48px; height: 48px; border-radius: 50%; background: #fffdf6; display: grid; place-items: center; box-shadow: var(--shadow); } .width i { aspect-ratio: 1; border-radius: 50%; }
-@media (max-height: 700px) { main { gap: 8px; padding: 6px 14px 8px; } .person { min-height: 40px; padding: 5px 12px; } #hint { margin-top: -6px; } .card { padding: 12px; } .stat { padding: 6px 14px; } }
+/* A short screen. Not a media query, because a keyboard would switch it on. */
+.short main { padding: 6px 16px 4px; } .short .person { min-height: 40px; padding: 5px 12px; } .short #words { min-height: 64px; gap: 0; } .short .card { padding: 12px; } .short .stat { padding: 6px 14px; }
+/* An app that is a list, such as a vote: only the list scrolls, and what one can do stays in its place below it. */
+main.tool { height: calc(100 * var(--vh)); min-height: 0; gap: 6px; }
+.tool > .list { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; margin: -8px -16px 0; padding: 12px 16px 16px; display: flex; flex-direction: column; gap: 12px; }
+.tool > .list::-webkit-scrollbar { display: none; }
+.tool > .list > * { flex: none; } .tool > .list > .empty { margin: auto; max-width: 300px; } .empty .sign { display: block; font-size: 64px; line-height: 1.2; margin-bottom: 8px; }
+.tool > #actions .pill { flex: 1; max-width: 360px; }
+:where(.tool, .sheet) .caption { font-size: 14px; font-weight: 600; color: var(--muted); margin: 4px 4px -4px; }
+:where(.tool, .sheet) .card h2 { margin: 0; font-size: 20px; line-height: 1.25; overflow-wrap: anywhere; }
+:where(.tool, .sheet) .by { display: flex; align-items: center; gap: 8px; min-height: 28px; color: var(--muted); font-size: 14px; font-weight: 600; } :where(.tool, .sheet) .by .face { width: 24px; height: 24px; font-size: 11px; } :where(.tool, .sheet) .by .end { margin-inline-start: auto; }
+:where(.tool, .sheet) .lines { padding: 4px 16px; } :where(.tool, .sheet) .line { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 60px; padding: 6px 0; text-align: start; } :where(.tool, .sheet) .line + .line { border-top: 1px solid var(--line); }
+:where(.tool, .sheet) .line .what { flex: 1; min-width: 0; font-weight: 600; overflow-wrap: anywhere; } :where(.tool, .sheet) .line small { display: block; color: var(--muted); font-weight: 500; font-size: 14px; } :where(.tool, .sheet) .line > b { font-variant-numeric: tabular-nums; }
+:where(.tool, .sheet) .line .icon { margin-inline-end: -12px; }
+:where(.tool, .sheet) .faces { display: flex; align-items: center; } :where(.tool, .sheet) .faces .face { width: 26px; height: 26px; font-size: 12px; box-shadow: 0 0 0 2px var(--card); } :where(.tool, .sheet) .faces .face + .face { margin-inline-start: -7px; } :where(.tool, .sheet) .faces small { margin-inline-start: 4px; color: var(--muted); font-weight: 600; }
+:where(.tool, .sheet) .under { display: flex; align-items: center; justify-content: space-between; min-height: 48px; margin: 4px -8px -10px; } :where(.tool, .sheet) .under .quiet { padding: 0 8px; }
+:where(.tool, .sheet) .tabs { display: flex; gap: 4px; padding: 4px; border-radius: 18px; background: var(--sunken); } :where(.tool, .sheet) .tabs button { flex: 1; min-width: 0; min-height: 48px; padding: 0 6px; border-radius: 14px; font-weight: 600; font-size: 15px; line-height: 1.15; color: var(--muted); transition: background .2s, color .2s; } :where(.tool, .sheet) .tabs .on { background: var(--card); color: var(--ink); box-shadow: var(--shadow); }
+:where(.tool, .sheet) .chips { display: flex; flex-wrap: wrap; gap: 8px; } :where(.tool, .sheet) .chips .chip { padding-inline: 10px 14px; }
+:where(.tool, .sheet) .stepper { display: flex; align-items: center; } :where(.tool, .sheet) .stepper b { min-width: 2em; text-align: center; font-size: 18px; font-variant-numeric: tabular-nums; } :where(.tool, .sheet) .stepper .icon { background: var(--sunken); color: var(--ink); margin: 0; } :where(.tool, .sheet) .stepper .icon[disabled] { opacity: .35; }
+:where(.tool, .sheet) .sure-of-it { color: var(--red); animation: shake .12s 2; }
+:where(.tool, .sheet) .day { flex: none; width: 54px; border-radius: 14px; overflow: hidden; background: var(--card); box-shadow: inset 0 0 0 1.5px var(--line); text-align: center; padding-bottom: 5px; } :where(.tool, .sheet) .day small { display: block; font-size: 12px; font-weight: 600; color: var(--muted); line-height: 1.3; margin: 0; white-space: nowrap; } :where(.tool, .sheet) .day small:first-child { background: var(--clay); color: #fff; padding: 2px 0; } :where(.tool, .sheet) .day b { display: block; font-size: 21px; line-height: 1.2; font-variant-numeric: tabular-nums; }
+:where(.tool, .sheet) .calendar { display: grid; grid-template-columns: repeat(7, 1fr); justify-items: center; align-items: center; } :where(.tool, .sheet) .calendar .month { grid-column: 2 / 7; } :where(.tool, .sheet) .calendar small { color: var(--muted); font-size: 13px; font-weight: 600; padding: 4px 0; } :where(.tool, .sheet) .calendar button:not(.icon) { width: 100%; max-width: 48px; height: 42px; border-radius: 13px; font-weight: 600; font-variant-numeric: tabular-nums; } :where(.tool, .sheet) .calendar .other { opacity: .5; } :where(.tool, .sheet) .calendar button[disabled] { opacity: .22; } :where(.tool, .sheet) .calendar .today { box-shadow: inset 0 0 0 1.5px var(--line); } :where(.tool, .sheet) .calendar .on { background: var(--action); color: var(--on-action); opacity: 1; }
+/* What finishes a sheet can always be reached, however long the sheet is. */
+.sheet > .pill { flex: none; } .sheet > .pill:not(.sure) { position: sticky; bottom: 0; z-index: 2; box-shadow: 0 10px 0 14px var(--page); } .sheet > .pill[disabled] { opacity: 1; background: var(--sunken); color: var(--faint); }

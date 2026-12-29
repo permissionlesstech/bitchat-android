@@ -17,7 +17,7 @@
   .piece.won .disc { box-shadow: inset 0 0 0 5px #fff; animation: pulse 1.1s infinite; }
   #ghost { position: absolute; top: -42px; width: 12%; aspect-ratio: 1; border-radius: 50%; background: var(--of); transition: left .18s var(--ease), opacity .2s; opacity: 0; box-shadow: inset 0 -3px 0 rgba(0,0,0,.18); }
 </style>
-<main><div class="grow"></div><div id="board"></div><div id="status" role="status"></div><div id="hint"></div><div id="actions"></div><div class="grow"></div></main>
+<main><div class="grow"></div><div id="board"></div><div id="words"><div id="status" role="status"></div><div id="hint"></div></div><div id="actions"></div><div class="grow"></div></main>
 <script>
 const W = 7, H = 6, board = Board($('#board'), { cols: W, rows: H, tap: (x) => drop(x), label: (x, y) => `${t('Column {0}', x + 1)}` });
 const ghost = $('#board').appendChild(el('i', { id: 'ghost' }));

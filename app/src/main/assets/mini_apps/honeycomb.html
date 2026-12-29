@@ -11,7 +11,7 @@
   .cell.new { animation: arrive .35s var(--spring); transform-box: fill-box; transform-origin: center; } .cell.way { animation: glow 1s infinite alternate; } @keyframes glow { to { fill: #fff3cf; } }
   .edge { fill: none; stroke-width: 10; stroke-linecap: round; stroke-linejoin: round; } .shine { fill: rgba(255,255,255,.25); pointer-events: none; }
 </style>
-<main><div class="grow"></div><div id="hive"></div><div id="status" role="status"></div><div id="hint"></div><div id="actions"></div><div class="grow"></div></main>
+<main><div class="grow"></div><div id="hive"></div><div id="words"><div id="status" role="status"></div><div id="hint"></div></div><div id="actions"></div><div class="grow"></div></main>
 <script>
 // The first seat joins top and bottom, the second left and right.
 const N = 8, R = 24, W = R * Math.sqrt(3);

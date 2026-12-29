@@ -5,7 +5,7 @@
 <meta name="bitchat-players" content="2">
 <!--kit-->
 <style>#field { border-radius: 24px; overflow: hidden; box-shadow: var(--shadow); } #wind { display: flex; justify-content: center; align-items: center; gap: 8px; color: var(--muted); font-size: 14px; font-weight: 600; direction: ltr; min-height: 22px; }</style>
-<main><div class="grow"></div><div id="wind"></div><div id="field"><canvas></canvas></div><div id="status" role="status"></div><div id="hint"></div><div id="actions"></div><div class="grow"></div></main>
+<main><div class="grow"></div><div id="wind"></div><div id="field"><canvas></canvas></div><div id="words"><div id="status" role="status"></div><div id="hint"></div></div><div id="actions"></div><div class="grow"></div></main>
 <script>
 // A field of 1000 by 900. Heights are whole numbers and flights use plain sums, so every phone sees the same hit.
 const W = 1000, H = 900, N = 200, CELL = W / N, COLORS = [INKS.clay, INKS.slate], BLAST = 62;

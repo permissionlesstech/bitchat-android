@@ -5,17 +5,18 @@
 <meta name="bitchat-players" content="2-6">
 <!--kit-->
 <style>
-  #tray { display: flex; justify-content: center; gap: 10px; padding: 18px 12px; border-radius: 24px; background: #3f7d6c; box-shadow: inset 0 0 0 5px #35695b, inset 0 6px 16px rgba(0,0,0,.25); direction: ltr; min-height: 98px; align-items: center; }
+  #tray { display: flex; justify-content: center; gap: 10px; padding: 14px 12px; border-radius: 24px; background: #3f7d6c; box-shadow: inset 0 0 0 5px #35695b, inset 0 6px 16px rgba(0,0,0,.25); direction: ltr; min-height: 84px; align-items: center; }
   #tray button { width: 16.5%; max-width: 58px; transition: transform .25s var(--spring); } #tray button.kept { transform: translateY(-9px); } #tray button.kept .die { box-shadow: 0 0 0 4px var(--ochre), 0 8px 10px rgba(0,0,0,.25); }
   #tray button.roll .die { animation: tumble .55s var(--ease) both; } @keyframes tumble { from { transform: translateY(-46px) rotate(calc(var(--turn) * 1deg)) scale(1.2); } 60% { transform: translateY(0) rotate(calc(var(--turn) * -.12deg)); } }
   #tray.idle button { opacity: .3; }
   #paper { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 10px; padding: 12px; direction: ltr; }
-  .slot { display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 10px; border-radius: 13px; background: transparent; }
+  .slot { display: flex; align-items: center; gap: 8px; min-height: clamp(33px, calc((100 * var(--vh) - 440px) / 8), 48px); padding: 0 10px; border-radius: 13px; background: transparent; }
   .slot b { margin-inline-start: auto; font-size: 19px; font-variant-numeric: tabular-nums; } .slot.can { background: var(--sunken); } .slot.can b { color: var(--muted); font-weight: 500; } .slot.full b { color: var(--ink); } .slot.new { animation: pulse .5s; background: var(--sunken); }
   .slot .set { display: flex; gap: 2px; } .slot .die { width: 17px; box-shadow: 0 0 0 1px rgba(120,100,80,.35); } .slot .one .die { width: 28px; } .slot em { font-style: normal; font-weight: 700; font-size: 17px; }
   #whose { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; font-weight: 600; } #whose b { margin-inline-start: auto; font-size: 20px; }
+  .short #tray { min-height: 70px; padding-block: 8px; }
 </style>
-<main><div id="tray"></div><div id="status" role="status"></div><div id="hint"></div><div id="actions"></div><div id="paper" class="card"></div></main>
+<main><div id="tray"></div><div id="words"><div id="status" role="status"></div><div id="hint"></div></div><div id="actions"></div><div id="paper" class="card"></div></main>
 <script>
 const total = (d) => d.reduce((a, b) => a + b, 0), counts = (d) => range(6, (i) => d.filter((x) => x === i + 1).length);
 const run = (d) => { let best = 0, now = 0; counts(d).forEach((n) => { now = n ? now + 1 : 0; best = Math.max(best, now); }); return best; };
@@ -48,7 +49,7 @@ const match = Game({
     return { keep: s.dice.map((x) => x === top) };
   },
   sound: (v) => (v.state.put ? 'coin' : 'dice'),
-  buttons(s, v, add) { if (v.isMine && s.rolls < 3 && !(s.rolls && keep.every(Boolean))) add(s.rolls ? t('Roll again') : t('Roll'), () => { const d = { keep: s.rolls ? keep : Array(5).fill(false) }; match.move(d); }); },
+  buttons(s, v, add) { if (v.isOn && !v.isOver && v.seat >= 0) add(v.isMine && s.rolls ? t('Roll again') : t('Roll'), v.isMine && s.rolls < 3 && !(s.rolls && keep.every(Boolean)) && (() => { const d = { keep: s.rolls ? keep : Array(5).fill(false) }; match.move(d); })); },
   status: (s, v) => (v.isMine && s.rolls ? t('Tap dice to keep them') : ''),
   render(v) {
     const { state: s, isMine } = v;

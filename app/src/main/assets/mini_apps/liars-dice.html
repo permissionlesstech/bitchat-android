@@ -6,14 +6,14 @@
 <!--kit-->
 <style>
   #table { border-radius: 28px; background: radial-gradient(circle at 50% 30%, #8a4b40, #6c372f); padding: 16px; display: flex; flex-direction: column; gap: 14px; box-shadow: var(--shadow), inset 0 0 0 5px rgba(0,0,0,.12); color: #fbf3e4; direction: ltr; }
-  #cups { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px 16px; min-height: 92px; } .cup { display: flex; flex-direction: column; align-items: center; gap: 5px; font-size: 13px; font-weight: 600; max-width: 140px; }
-  .cup .box { height: 54px; display: flex; align-items: flex-end; gap: 3px; } .cup svg { width: 50px; } .cup .die { width: 25px; } .cup .die.hit { box-shadow: 0 0 0 3px var(--ochre); } .cup.turn { color: #ffdf9a; } .cup.turn svg { animation: pulse 1.4s infinite; } .cup.gone { opacity: .4; }
+  #cups { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; --die: 25px; } #cups.many { grid-template-columns: repeat(3, 1fr); --die: 16px; } .cup { display: flex; flex-direction: column; align-items: center; gap: 5px; font-size: 13px; font-weight: 600; min-width: 0; }
+  .cup .box { height: 54px; display: flex; align-items: flex-end; gap: 3px; } .cup svg { width: 50px; } .cup .die { width: var(--die); } .cup .die.hit { box-shadow: 0 0 0 3px var(--ochre); } .cup.turn { color: #ffdf9a; } .cup.turn svg { animation: pulse 1.4s infinite; } .cup.gone { opacity: .4; }
   .cup .box.open .die { animation: arrive .35s var(--spring) both; }
   #bid { align-self: center; display: flex; align-items: center; gap: 12px; min-height: 66px; padding: 8px 20px; border-radius: 99px; background: rgba(0,0,0,.22); font-size: 34px; font-weight: 750; } #bid .die { width: 46px; } #bid:empty { visibility: hidden; }
-  #own { display: flex; justify-content: center; gap: 8px; } #own .die { width: 48px; } #own.rolling .die { animation: tumble .5s var(--ease) both; } @keyframes tumble { from { transform: translateY(-30px) rotate(220deg); opacity: 0; } }
+  #own { min-height: 48px; display: flex; justify-content: center; gap: 8px; } #own .die { width: 48px; } #own.rolling .die { animation: tumble .5s var(--ease) both; } @keyframes tumble { from { transform: translateY(-30px) rotate(220deg); opacity: 0; } }
   #make { display: flex; justify-content: center; align-items: center; gap: 6px; direction: ltr; } #make .die { width: 46px; } #make b { font-size: 28px; min-width: 40px; text-align: center; font-variant-numeric: tabular-nums; } #make .icon { background: var(--sunken); color: var(--ink); }
 </style>
-<main><div class="grow"></div><div id="table"><div id="cups"></div><div id="bid"></div><div id="own"></div></div><div id="status" role="status"></div><div id="hint"></div><div id="make"></div><div id="actions"></div><div class="grow"></div></main>
+<main><div class="grow"></div><div id="table"><div id="cups"></div><div id="bid"></div><div id="own"></div></div><div id="words"><div id="status" role="status"></div><div id="hint"></div></div><div id="make"></div><div id="actions"></div><div class="grow"></div></main>
 <script>
 // Everyone first sends the hash of a secret. The dice of each follow from their own secret and all hashes, so nobody
 // can choose them or see those of others, and when somebody calls the liar all secrets are shown and checked.
@@ -71,12 +71,13 @@ const match = Game({
   buttons(s, v, add) {
     if (!v.isMine) return;
     add(t('Bid'), () => { if (isHigher(bid, s.bid)) match.move({ n: s.deal, bid }); else { play('no'); toast(t('Bid higher than before')); } });
-    if (s.bid) add(t('Liar!'), () => match.move({ n: s.deal, liar: 1 }), 'button.pill.soft');
+    add(t('Liar!'), s.bid && (() => match.move({ n: s.deal, liar: 1 })), 'button.pill.soft');
   },
   render(v) {
     const { state: s, seat, isMine } = v, p = s.past, shows = v.flight && p, me = seat >= 0 && s.left[seat] > 0;
     if (shows) setTimeout(() => { $('#status').textContent = p.n >= p.bid[0] ? t('The bid was right') : t('The bid was a lie'); play(p.n >= p.bid[0] ? 'coin' : 'lose'); }, 900);
-    $('#cups').replaceChildren(...range(s.n).filter((i) => i !== seat || shows).map((i) => {
+    $('#cups').className = s.n > 4 ? 'many' : '';
+    $('#cups').replaceChildren(...range(s.n).map((i) => {
       const open = shows ? p.open[i] : null;
       return el('div.cup' + (!shows && isSealed(s) && s.turn === i && s.call === null ? '.turn' : '') + (!s.left[i] && !open ? '.gone' : ''), {},
         el('div.box' + (open ? '.open' : ''), {}, open ? open.map((n, k) => { const d = die(n, { style: { 'animation-delay': (i * 0.2 + k * 0.05) + 's' } }); if (n === p.bid[1]) d.classList.add('hit'); return d; }) : el('div', { html: '<svg viewBox="0 0 50 54"><path d="M9 6h32l6 42q-22 8-44 0z" fill="#c69a63"/><ellipse cx="25" cy="7" rx="16" ry="5" fill="#dcb67c"/><path d="M6 36q19 7 38 0l1 6q-20 7-40 0z" fill="#8f6a45"/></svg>' })),
@@ -85,11 +86,11 @@ const match = Game({
     const now = shows ? p.bid : s.bid;
     $('#bid').replaceChildren(...(now ? [`${now[0]} ×`, die(now[1])] : []));
     const own = me && s.seals[seat] && isSealed(s) ? roll(s, seat, keyOf(match.match.round, s.deal)) : [];
-    $('#own').hidden = !!shows; $('#own').className = v.isNew && v.last.data.h && own.length ? 'rolling' : '';
+    setShown($('#own'), !shows); $('#own').className = v.isNew && v.last.data.h && own.length ? 'rolling' : '';
     $('#own').replaceChildren(...own.map((n) => die(n)));
     if (isMine && !isHigher(bid, s.bid)) bid = s.bid[1] < 6 ? [s.bid[0], s.bid[1] + 1] : [s.bid[0] + 1, 1]; else if (isMine && !s.bid && v.isNew) bid = [1, own[0] || 1];
     const button = (name, label, change) => el('button.icon', { 'aria-label': label, onclick: () => { bid = change(bid); play('tap'); match.show(); } }, name);
-    $('#make').hidden = !isMine;
+    setShown($('#make'), isMine);
     $('#make').replaceChildren(button('−', '−', ([a, b]) => [Math.max(1, a - 1), b]), el('b', {}, String(bid[0])), button('+', '+', ([a, b]) => [Math.min(total(s), a + 1), b]), el('b', {}, '×'), button('‹', '‹', ([a, b]) => [a, b > 1 ? b - 1 : 6]), die(bid[1]), button('›', '›', ([a, b]) => [a, b % 6 + 1]));
     // My own hash and secret go out by themselves.
     if (!me || !v.isOn || v.result || v.flight) return;

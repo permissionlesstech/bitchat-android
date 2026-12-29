@@ -328,7 +328,8 @@ the same order, so everyone has the same game, also after closing the app or joi
 - **Bluetooth is slow.** Send what someone does, not the state after it, and one message for a whole stroke.
 
 The apps that come with BitChat are in `app/src/main/assets/mini_apps/`. They share a kit for turns, fair dice,
-practice, sound and look, which [has its own page](MINI_APPS_KIT.md). Some to learn from:
+practice, sound and look, which [has its own page](MINI_APPS_KIT.md), with [design guidelines](MINI_APPS_KIT.md#design-guidelines) that help with
+any mini app. Some to learn from:
 
 | App | For | Shows how to |
 |---|---|---|
@@ -338,6 +339,8 @@ practice, sound and look, which [has its own page](MINI_APPS_KIT.md). Some to le
 | `ping-pong` | Two | Play at once although messages take time |
 | `liars-dice` | Two to six | Roll dice nobody can load or see too early |
 | `doodle-wall` | Any number | Mix live drawing with strokes that stay |
+| `vote` | A group | Keep a list that everyone adds to and can change their mind about |
+| `secret-draw` | Three or more | Send something that only one person can read |
 | `our-pet` | Any number | Let time pass the same way for everyone |
 
 ## Sandbox

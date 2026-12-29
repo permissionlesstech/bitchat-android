@@ -14,7 +14,7 @@
   .dot { fill: #38332c; } .box { font: 700 34px system-ui; fill: var(--of); text-anchor: middle; }
   .fill { fill: var(--of); opacity: .2; } .inn { animation: arrive .35s var(--spring); transform-box: fill-box; transform-origin: center; }
 </style>
-<main><div class="grow"></div><div id="sheet"></div><div id="status" role="status"></div><div id="hint"></div><div id="actions"></div><div class="grow"></div></main>
+<main><div class="grow"></div><div id="sheet"></div><div id="words"><div id="status" role="status"></div><div id="hint"></div></div><div id="actions"></div><div class="grow"></div></main>
 <script>
 // Lines 0..: across, row by row, then down. A box keeps who closed it.
 const N = 5, ACROSS = N * (N + 1), ALL = 2 * ACROSS, STEP = 90;

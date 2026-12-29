@@ -1,0 +1,52 @@
+<!doctype html>
+<title>Who is coming</title>
+<meta name="description" content="Invite everyone and see who is in">
+<meta name="bitchat-icon" content="🎈">
+<meta name="bitchat-players" content="2-64">
+<!--kit-->
+<style>
+  .top2 { display: flex; gap: 14px; align-items: flex-start; } .top2 > div:last-child { flex: 1; min-width: 0; } .top2 p { margin: 4px 0 0; color: var(--muted); overflow-wrap: anywhere; } .past { opacity: .6; }
+  .in { display: flex; align-items: center; gap: 10px; min-height: 56px; margin-top: 12px; } .in b { font-size: 34px; line-height: 1; font-variant-numeric: tabular-nums; min-width: 1.2em; text-align: center; } .in .faces { flex: 1; }
+  .more { display: flex; align-items: center; justify-content: space-between; margin-top: 8px; min-height: 48px; font-weight: 600; } .tabs .on.yes { background: #2f7a45; color: #fff; }
+</style>
+<main class="tool"><div class="list"></div><div id="actions"></div></main>
+<script>
+const COMING = 2, MAYBE = 1, NOT = 0;
+const shared = Shared({
+  init: () => ({ events: [] }),
+  apply(s, d, from) {
+    if (isWritten(d.what, 80) && isWritten(d.id, 20) && isDay(d.day) && !s.events.some((e) => e.id === d.id)) { s.events.push({ id: d.id, from, what: d.what, day: d.day, time: isWritten(d.time, 20) ? d.time : '', where: isWritten(d.where, 80) ? d.where : '', says: {} }); return; }
+    const e = s.events.find((x) => x.id === d.event);
+    if (!e) return;
+    if (isInt(d.say, 0, 2)) e.says[from] = { say: d.say, with: isInt(d.with, 0, 20) && d.say === COMING ? d.with : 0 };
+    if (d.gone && (from === e.from || from === bitchat.host)) s.events = s.events.filter((x) => x !== e);
+  },
+  heard(s, m) { play(m.data.what ? 'coin' : m.data.say === COMING ? 'win' : 'pop'); },
+  render(s, isNew) {
+    const sorted = s.events.slice().sort((a, b) => (daysUntil(a.day) < 0) - (daysUntil(b.day) < 0) || (a.day < b.day ? -1 : a.day > b.day ? 1 : 0));
+    $('.list').replaceChildren(...(sorted.length ? sorted.map((e) => card(e, isNew && !Object.keys(e.says).length)) : [nothing(t('Nothing here yet'), ABOUT, '🎈')]));
+    $('#actions').replaceChildren(el('button.pill', { onclick: invite }, t('Invite everyone')));
+  }
+});
+function card(e, isFresh) {
+  const of = (n) => Object.keys(e.says).filter((id) => e.says[id].say === n), coming = of(COMING), mine = e.says[bitchat.me] || {}, all = coming.reduce((a, id) => a + 1 + e.says[id].with, 0), say = (n, extra = 0) => sendSoon({ event: e.id, say: n, with: extra });
+  const choices = tabs([[COMING, t('Coming')], [MAYBE, t('Maybe')], [NOT, t('Not coming')]], mine.say, (n) => { if (n === COMING && mine.say !== COMING) buzz('success'); say(n, n === COMING ? mine.with || 0 : 0); });
+  if (mine.say === COMING) choices.firstChild.classList.add('yes');
+  return el('div.card' + (isFresh ? '.rise' : '') + (daysUntil(e.day) < 0 ? '.past' : ''), {}, el('div.top2', {}, dayTile(e.day), el('div', {}, el('h2', { dir: 'auto' }, e.what), el('p', {}, [e.time, dayFromNow(daysUntil(e.day))].filter(Boolean).join(' · ')), e.where && el('p', { dir: 'auto' }, '📍 ' + e.where))),
+    el('div.in', {}, el('b', {}, number(all)), faces(coming, 6), el('button.quiet', { onclick: () => guests(e) }, t('Everyone'))), choices,
+    el('div.more', {}, t('Guests you bring'), mine.say === COMING ? stepper(mine.with, 0, 20, (n) => say(COMING, n)) : stepper(0, 0, 0, () => {})));
+}
+function guests(e) {
+  sheet(e.what, (close) => {
+    const all = Object.keys(e.says), part = (title, ids) => (ids.length ? [caption(title), el('div.card.lines', {}, ids.map((id) => el('div.line', {}, face(id), el('div.what', {}, shownName(id)), e.says[id] && e.says[id].with ? el('b', {}, '+' + number(e.says[id].with)) : null)))] : []);
+    return [...[[COMING, t('Coming')], [MAYBE, t('Maybe')], [NOT, t('Not coming')]].flatMap(([n, title]) => part(title, all.filter((id) => e.says[id].say === n))), ...part(t('Not yet'), bitchat.players.map((p) => p.id).filter((id) => !e.says[id])),
+      (e.from === bitchat.me || bitchat.me === bitchat.host) && sureButton(t('Remove'), t('Tap again to confirm'), () => { close(); sendSoon({ event: e.id, gone: 1 }); })];
+  });
+}
+function invite() {
+  sheet(t('Invite everyone'), (close) => {
+    const days = [dayKey()], what = field(t('What are you planning?')), time = field(t('At what time?'), { max: 20 }), where = field(t('Where?'));
+    return [what, calendar(days, { one: true }), time, where, el('button.pill', { onclick: () => { if (!what.value.trim()) { what.focus(); play('no'); return; } close(); sendSoon({ id: newId(), what: what.value.trim(), day: days[0], time: time.value.trim(), where: where.value.trim() }); } }, t('Invite everyone'))];
+  });
+}
+</script>

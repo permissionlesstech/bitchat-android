@@ -4,8 +4,8 @@
 <meta name="bitchat-icon" content="🎶">
 <meta name="bitchat-players" content="1-64">
 <!--kit-->
-<style>#harp { height: 64vh; border-radius: 30px; overflow: hidden; box-shadow: var(--shadow); touch-action: none; } #scales { display: flex; justify-content: center; gap: 10px; } #scales button { width: 54px; height: 54px; border-radius: 50%; font-size: 26px; background: var(--card); box-shadow: var(--shadow); } #scales button.on { box-shadow: inset 0 0 0 3px var(--ink); }</style>
-<main><div id="harp"><canvas></canvas></div><div id="scales"></div><div id="status" role="status"></div><div id="hint"></div><div id="actions"></div></main>
+<style>#harp { height: calc(var(--room) - 4px); border-radius: 30px; overflow: hidden; box-shadow: var(--shadow); touch-action: none; } #scales { display: flex; justify-content: center; gap: 10px; } #scales button { width: 54px; height: 54px; border-radius: 50%; font-size: 26px; background: var(--card); box-shadow: var(--shadow); } #scales button.on { box-shadow: inset 0 0 0 3px var(--ink); }</style>
+<main><div id="harp"><canvas></canvas></div><div id="scales"></div><div id="words"><div id="status" role="status"></div><div id="hint"></div></div><div id="actions"></div></main>
 <script>
 const N = 15, MODES = [['🌞', [0, 2, 4, 7, 9]], ['🌙', [0, 3, 5, 7, 10]], ['🏯', [0, 1, 5, 7, 8]], ['🌊', [0, 2, 4, 6, 9]]]; let mode = 0, last = {}, batch = [], timer = 0, sparks = [];
 const strings = range(N, () => ({ amp: 0, color: '#f3dfb0', at: 0 }));

@@ -5,7 +5,7 @@
 <meta name="bitchat-players" content="2">
 <!--kit-->
 <style>
-  #tray { position: relative; width: min(76%, 62vh * .54); margin: 0 auto; aspect-ratio: 4 / 7.4; border-radius: 60px; background: #b07f52; box-shadow: inset 0 0 0 4px rgba(255,255,255,.12), inset 0 -8px 0 rgba(60,35,10,.2), var(--shadow); direction: ltr; }
+  #tray { position: relative; width: min(76%, calc(var(--room) - 12px) * .54); margin: 0 auto; aspect-ratio: 4 / 7.4; border-radius: 60px; background: #b07f52; box-shadow: inset 0 0 0 4px rgba(255,255,255,.12), inset 0 -8px 0 rgba(60,35,10,.2), var(--shadow); direction: ltr; }
   .pit { position: absolute; border-radius: 50%; background: #8c6039; box-shadow: inset 0 6px 10px rgba(50,25,5,.4); transform: translate(-50%, -50%); display: grid; transition: box-shadow .2s; }
   .pit.store { border-radius: 40px; }
   .pit.can { box-shadow: inset 0 6px 10px rgba(50,25,5,.4), 0 0 0 3px #f0d9ab; }
@@ -13,7 +13,7 @@
   .pit.l b { left: -30px; top: calc(50% - 11px); } .pit.r b { right: -30px; top: calc(50% - 11px); } .pit.store b { left: calc(50% - 12px); bottom: -11px; } .pit.store.top b { bottom: auto; top: -11px; }
   .seed { position: absolute; width: 5.6%; aspect-ratio: 1.25; border-radius: 50%; transition: left .32s var(--ease), top .32s var(--ease); pointer-events: none; box-shadow: inset 0 -2px 0 rgba(0,0,0,.22), inset 0 1px 0 rgba(255,255,255,.4), 0 1px 2px rgba(0,0,0,.35); }
 </style>
-<main><div class="grow"></div><div id="tray"></div><div id="status" role="status"></div><div id="hint"></div><div id="actions"></div><div class="grow"></div></main>
+<main><div class="grow"></div><div id="tray"></div><div id="words"><div id="status" role="status"></div><div id="hint"></div></div><div id="actions"></div><div class="grow"></div></main>
 <script>
 // Pits 0-5 and store 6 belong to the first seat, 7-12 and 13 to the second. Each holds the numbers of its seeds.
 const tray = $('#tray'), SEEDS = 48, TONES = ['#d9b44a', '#c8734f', '#f0e2c4', '#7a9a6a', '#5f86a3', '#d98a9a'];

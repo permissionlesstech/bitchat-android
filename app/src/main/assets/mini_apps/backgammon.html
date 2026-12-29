@@ -6,7 +6,7 @@
 <!--kit-->
 <style>
   #board { direction: ltr; border-radius: 20px; background: #7a5236; padding: 9px; box-shadow: var(--shadow), inset 0 0 0 2px #8f6545; position: relative; }
-  #field { position: relative; background: #ecdcc2; border-radius: 10px; height: min(54vh, 470px); overflow: hidden; }
+  #field { position: relative; background: #ecdcc2; border-radius: 10px; height: min(calc(var(--room) - 62px), 470px); overflow: hidden; }
   .point { position: absolute; width: 50%; height: 7.4%; display: block; } .point::before { content: ''; position: absolute; inset: 4% 7% 4% 0; background: var(--c); clip-path: polygon(0 0, 100% 50%, 0 100%); }
   .point.right::before { inset: 4% 0 4% 7%; clip-path: polygon(100% 0, 0 50%, 100% 100%); }
   .point.can::after, .tray.can::after { content: ''; position: absolute; inset: 3px; border-radius: 99px; box-shadow: inset 0 0 0 3px var(--green); background: rgba(47,122,69,.18); animation: fade .2s; }
@@ -15,7 +15,7 @@
   .man.up { box-shadow: 0 0 0 3px var(--green), 0 5px 8px rgba(40,20,0,.4); }
   #trays { display: flex; justify-content: space-between; padding: 8px 4px 0; } .tray { position: relative; display: flex; align-items: center; gap: 2px; width: 46%; height: 34px; border-radius: 9px; background: rgba(0,0,0,.2); padding: 0 6px; } .tray i { width: 6px; height: 22px; border-radius: 2px; background: var(--of); }
 </style>
-<main><div class="grow"></div><div id="board"><div id="field"></div><div id="trays"></div></div><div id="status" role="status"></div><div id="hint"></div><div id="actions"></div><div class="grow"></div></main>
+<main><div class="grow"></div><div id="board"><div id="field"></div><div id="trays"></div></div><div id="words"><div id="status" role="status"></div><div id="hint"></div></div><div id="actions"></div><div class="grow"></div></main>
 <script>
 // Points go from 1 to 24 for whoever is to move and 25 is the bar. The second seat counts from the other end.
 const COLORS = ['#f7eedb', '#3a332c'], other = (p) => 25 - p;
@@ -62,7 +62,7 @@ const match = Game({
   },
   sound: (v) => (v.last.data === 'roll' ? 'dice' : v.state.isHit ? 'take' : 'place'),
   status: (s, v) => (s.stuck === null || s.stuck === undefined || v.isOver ? '' : s.stuck === v.seat ? t('No move for you') : t('No move for {0}', nameOf(v.players[s.stuck]))),
-  buttons(s, v, add) { if (v.isMine && !s.dice.length) add(t('Roll'), () => match.move('roll')); },
+  buttons(s, v, add) { if (v.isOn && !v.isOver && v.seat >= 0) add(t('Roll'), v.isMine && !s.dice.length && (() => match.move('roll'))); },
   render(v) { if (!view || v.state !== view.state || v.isNew) from = null; view = v; paint(); }
 });
 /** Where a point is drawn, seen by `me`: 1 to 12 up the right side, 13 to 24 down the left. */

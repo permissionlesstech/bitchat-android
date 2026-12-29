@@ -239,9 +239,9 @@ private fun AppGroup(apps: List<LibraryApp>, onOpen: (LibraryApp) -> Unit, onRem
 /** What there is to play or do here, with what fits this chat best first. */
 internal fun shelvesFor(apps: List<LibraryApp>, isGroup: Boolean): List<Pair<MiniAppShelf, List<LibraryApp>>> {
     val order = if (isGroup) {
-        listOf(MiniAppShelf.FOR_GROUPS, MiniAppShelf.TOGETHER, MiniAppShelf.FOR_TWO, MiniAppShelf.ALONE)
+        listOf(MiniAppShelf.USEFUL, MiniAppShelf.FOR_GROUPS, MiniAppShelf.TOGETHER, MiniAppShelf.FOR_TWO, MiniAppShelf.ALONE)
     } else {
-        listOf(MiniAppShelf.FOR_TWO, MiniAppShelf.TOGETHER, MiniAppShelf.ALONE, MiniAppShelf.FOR_GROUPS)
+        listOf(MiniAppShelf.FOR_TWO, MiniAppShelf.TOGETHER, MiniAppShelf.USEFUL, MiniAppShelf.ALONE, MiniAppShelf.FOR_GROUPS)
     }
     return order.map { shelf -> shelf to apps.filter { it.shelf == shelf && (isGroup || it.manifest.minPlayers <= 2) } }
         .filter { it.second.isNotEmpty() }
@@ -251,6 +251,7 @@ private val MiniAppShelf.title: Int
     @StringRes get() = when (this) {
         MiniAppShelf.FOR_TWO -> R.string.mini_apps_for_two
         MiniAppShelf.FOR_GROUPS -> R.string.mini_apps_for_groups
+        MiniAppShelf.USEFUL -> R.string.mini_apps_useful
         MiniAppShelf.TOGETHER -> R.string.mini_apps_together
         MiniAppShelf.ALONE -> R.string.mini_apps_alone
     }

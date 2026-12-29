@@ -13,7 +13,7 @@ class MiniAppShelvesTest {
 
     private val apps = listOf(
         app("chess", MiniAppShelf.FOR_TWO, 2), app("frog", MiniAppShelf.FOR_GROUPS, 2), app("odd", MiniAppShelf.FOR_GROUPS, 3),
-        app("wall", MiniAppShelf.TOGETHER), app("added", null)
+        app("wall", MiniAppShelf.TOGETHER), app("vote", MiniAppShelf.USEFUL, 2), app("added", null)
     )
 
     private fun named(isGroup: Boolean) = shelvesFor(apps, isGroup).map { (shelf, own) -> shelf to own.map { it.hashHex } }
@@ -22,17 +22,18 @@ class MiniAppShelvesTest {
     fun `a private chat shows the games for two first and none that need a third`() {
         assertEquals(
             listOf(
-                MiniAppShelf.FOR_TWO to listOf("chess"), MiniAppShelf.TOGETHER to listOf("wall"), MiniAppShelf.FOR_GROUPS to listOf("frog")
+                MiniAppShelf.FOR_TWO to listOf("chess"), MiniAppShelf.TOGETHER to listOf("wall"), MiniAppShelf.USEFUL to listOf("vote"),
+                MiniAppShelf.FOR_GROUPS to listOf("frog")
             ),
             named(isGroup = false)
         )
     }
 
     @Test
-    fun `a group shows the party games first`() {
+    fun `a group shows what is useful to it and the party games first`() {
         assertEquals(
             listOf(
-                MiniAppShelf.FOR_GROUPS to listOf("frog", "odd"), MiniAppShelf.TOGETHER to listOf("wall"), MiniAppShelf.FOR_TWO to listOf("chess")
+                MiniAppShelf.USEFUL to listOf("vote"), MiniAppShelf.FOR_GROUPS to listOf("frog", "odd"), MiniAppShelf.TOGETHER to listOf("wall"), MiniAppShelf.FOR_TWO to listOf("chess")
             ),
             named(isGroup = true)
         )

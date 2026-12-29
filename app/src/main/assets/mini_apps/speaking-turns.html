@@ -1,0 +1,39 @@
+<!doctype html>
+<title>Speaking turns</title>
+<meta name="description" content="Put your hand up, and everyone gets to speak">
+<meta name="bitchat-icon" content="✋">
+<meta name="bitchat-players" content="2-64">
+<!--kit-->
+<style>
+  #now { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 18px 0 6px; } #now .face { width: 116px; height: 116px; font-size: 52px; box-shadow: 0 0 0 7px var(--page), 0 0 0 10px var(--of); } #now.talks .face { animation: talk 1.6s ease-in-out infinite; } @keyframes talk { 50% { box-shadow: 0 0 0 7px var(--page), 0 0 0 16px var(--of); } } #now .none { background: var(--sunken); color: var(--muted); --of: var(--line); font-style: normal; } #now b { font-size: 22px; margin-top: 14px; min-height: 31px; } #time { font-size: 32px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--muted); }
+  .line .bar { height: 6px; border-radius: 6px; background: var(--of); width: var(--part); margin-top: 5px; min-width: 6px; }
+</style>
+<main class="tool"><div class="list"></div><div id="actions"></div></main>
+<script>
+// Phones do not have the same time, so how long somebody has spoken is measured by whoever ends the turn.
+let since = 0, talker = null;
+const shared = Shared({
+  init: () => ({ queue: [], now: null, spoken: {}, turn: 0 }),
+  apply(s, d, from) {
+    if (d.hand === 1 && !s.queue.includes(from) && s.now !== from) s.queue.push(from);
+    if (d.hand === 0) s.queue = s.queue.filter((id) => id !== from);
+    if (d.next === s.turn && s.now) { s.spoken[s.now] = (s.spoken[s.now] || 0) + (isInt(d.long, 0, 36000) ? d.long : 0); s.now = null; s.turn++; }
+    if (d.fresh) { s.spoken = {}; }
+    if (!s.now && s.queue.length) s.now = s.queue.shift();
+  },
+  heard(s, m) { if (s.now === bitchat.me && talker !== bitchat.me) { play('turn'); buzz('success'); } else play(m.data.hand ? 'pop' : 'slide'); },
+  render(s) {
+    if (s.now !== talker) { talker = s.now; since = Date.now(); }
+    const isMe = s.now === bitchat.me, place = s.queue.indexOf(bitchat.me), most = Math.max(1, ...Object.values(s.spoken)), spoken = Object.entries(s.spoken).sort((a, b) => b[1] - a[1]);
+    $('.list').replaceChildren(el('div' + (s.now ? '.talks' : ''), { id: 'now' }, s.now ? face(s.now) : el('i.face.none', {}, '…'), el('b', {}, s.now ? shownName(s.now) : t('Nobody is speaking')), el('div', { id: 'time' }, '')),
+      caption(t('Hands up')), el('div.card.lines', {}, s.queue.length ? s.queue.map((id, i) => el('div.line', {}, el('b', {}, number(i + 1)), face(id), el('div.what', {}, shownName(id)))) : el('div.line', {}, el('div.what.muted', {}, '–'))),
+      ...(spoken.length ? [caption(t('Spoken so far')), el('div.card.lines', {}, spoken.map(([id, n]) => el('div.line', {}, face(id), el('div.what', {}, shownName(id), el('div.bar', { style: { '--of': colorOf(id), '--part': 100 * n / most + '%' } })), el('b', {}, clock(n)))))] : []));
+    $('#actions').replaceChildren(isMe ? el('button.pill', { onclick: next }, t('I am done')) : place >= 0 ? el('button.pill.soft', { onclick: () => sendSoon({ hand: 0 }) }, t('Put my hand down')) : el('button.pill', { onclick: () => { buzz('tap'); sendSoon({ hand: 1 }); } }, t('I want to speak')));
+    setFoot(spoken.length > 0 && sureButton(t('Start over'), t('Tap again to confirm'), () => sendSoon({ fresh: 1 }), 'button.quiet'), !isMe && el('button.quiet', { disabled: !s.now, onclick: next }, t('Next one')));
+    tick();
+  }
+});
+const next = () => sendSoon({ next: shared.state.turn, long: Math.min(36000, Math.round((Date.now() - since) / 1000)) });
+function tick() { const node = $('#time'); if (node) node.textContent = talker ? clock((Date.now() - since) / 1000) : '\u00a0'; }
+setInterval(tick, 500);
+</script>

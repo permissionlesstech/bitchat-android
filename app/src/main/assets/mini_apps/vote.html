@@ -1,0 +1,92 @@
+<!doctype html>
+<title>Vote</title>
+<meta name="description" content="Ask the group and count the votes, with one answer or several">
+<meta name="bitchat-icon" content="🗳️">
+<meta name="bitchat-players" content="2-64">
+<!--kit-->
+<style>
+  .choice { position: relative; width: 100%; min-height: 54px; padding: 8px 14px; border-radius: 16px; background: var(--sunken); overflow: hidden; display: flex; align-items: center; gap: 11px; text-align: start; margin-top: 8px; }
+  .choice::before { content: ''; position: absolute; inset-block: 0; inset-inline-start: 0; width: var(--part); background: var(--of); opacity: .3; transition: width .6s var(--ease); }
+  .choice > * { position: relative; } .choice b { flex: 1; min-width: 0; font-weight: 600; overflow-wrap: anywhere; } .choice em { font-style: normal; font-weight: 750; min-width: 1.6em; text-align: end; font-variant-numeric: tabular-nums; }
+  .choice .mark { flex: none; width: 24px; height: 24px; border-radius: 50%; border: 2px solid var(--faint); display: grid; place-items: center; color: transparent; } .many .mark { border-radius: 8px; } .choice .mark .icon2 { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 3.5; stroke-linecap: round; stroke-linejoin: round; }
+  .choice.mine .mark { background: var(--ink); border-color: var(--ink); color: var(--page); } .choice.most { box-shadow: inset 0 0 0 2.5px var(--of); } .shut .choice:not(.most) { opacity: .6; } .shut .mark { visibility: hidden; }
+</style>
+<main class="tool"><div class="list"></div><div id="actions"></div></main>
+<script>
+// A vote says everything somebody has chosen, so the last one counts and nothing is counted twice.
+const TINT = [INKS.clay, INKS.slate, INKS.sage, INKS.ochre, INKS.plum, INKS.teal, INKS.rose, INKS.cocoa];
+const canEnd = (p) => p.from === bitchat.me || bitchat.me === bitchat.host;
+const voters = (p) => Object.keys(p.votes).filter((id) => p.votes[id].length);
+const shared = Shared({
+  init: () => ({ polls: [] }),
+  apply(s, d, from) {
+    if (isWritten(d.ask, 160) && isWritten(d.id, 20) && Array.isArray(d.of) && d.of.length >= 2 && d.of.length <= 8 && d.of.every((x) => isWritten(x, 80)) && !s.polls.some((p) => p.id === d.id)) {
+      s.polls.push({ id: d.id, from, ask: d.ask, of: d.of, many: !!d.many, votes: {}, isShut: false });
+      return;
+    }
+    const p = s.polls.find((x) => x.id === d.poll), mayEnd = p && (from === p.from || from === bitchat.host);
+    if (!p) return;
+    if (Array.isArray(d.v) && !p.isShut && d.v.length <= (p.many ? 8 : 1) && d.v.every((v) => isInt(v, 0, p.of.length - 1))) p.votes[from] = [...new Set(d.v)];
+    if (d.shut !== undefined && mayEnd) p.isShut = !!d.shut;
+    if (d.gone && mayEnd) s.polls = s.polls.filter((x) => x !== p);
+  },
+  heard(s, m) { play(m.data.ask ? 'coin' : m.data.shut ? 'win' : 'pop'); },
+  render(s, isNew) {
+    const list = $('.list');
+    if (!s.polls.length) list.replaceChildren(nothing(t('No questions yet'), ABOUT, '🗳️'));
+    else {
+      const old = new Map([...list.children].map((n) => [n.dataset.id, n]));
+      list.replaceChildren(...s.polls.slice().reverse().map((p) => fill(old.get(p.id) || card(p, isNew), p)));
+    }
+    $('#actions').replaceChildren(el('button.pill', { onclick: asking }, t('Ask something')));
+  }
+});
+function card(p, isNew) {
+  const own = () => shared.state.polls.find((x) => x.id === p.id);
+  return el('div.card' + (isNew ? '.rise' : '') + (p.many ? '.many' : ''), { 'data-id': p.id }, el('div.by', {}, face(p.from), shownName(p.from), el('span.end')), el('h2', { dir: 'auto' }, p.ask),
+    p.of.map((x, k) => el('button.choice', { style: { '--of': TINT[k] }, onclick: () => {
+      const now = own(), mine = now.votes[bitchat.me] || [];
+      if (now.isShut) { votesOf(now); return; }
+      buzz('tap'); sendSoon({ poll: p.id, v: mine.includes(k) ? mine.filter((v) => v !== k) : p.many ? mine.concat(k) : [k] });
+    } }, el('span.mark', { html: `<svg class="icon2" viewBox="0 0 24 24">${ICONS.check}</svg>` }), el('b', { dir: 'auto' }, x), el('div.who'), el('em'))), el('div.under'));
+}
+function fill(node, p) {
+  const all = voters(p), counts = p.of.map((_, k) => all.filter((id) => p.votes[id].includes(k)).length), most = Math.max(...counts);
+  node.classList.toggle('shut', p.isShut);
+  $('.end', node).textContent = p.isShut ? t('Closed') : '';
+  node.querySelectorAll('.choice').forEach((button, k) => {
+    const isMine = (p.votes[bitchat.me] || []).includes(k);
+    button.classList.toggle('mine', isMine); button.classList.toggle('most', most > 0 && counts[k] === most); button.setAttribute('aria-pressed', String(isMine));
+    button.style.setProperty('--part', (all.length ? 100 * counts[k] / all.length : 0) + '%');
+    $('em', button).textContent = number(counts[k]);
+    $('.who', button).replaceChildren(faces(all.filter((id) => p.votes[id].includes(k)), 3));
+  });
+  $('.under', node).replaceChildren(el('button.quiet', { onclick: () => votesOf(p) }, t('Voted: {0}', ratio(all.length, Math.max(all.length, bitchat.players.length)))),
+    canEnd(p) && (p.isShut ? el('button.quiet', { onclick: () => sendSoon({ poll: p.id, shut: 0 }) }, t('Open again')) : sureButton(t('Close the vote'), t('Tap again to confirm'), () => sendSoon({ poll: p.id, shut: 1 }), 'button.quiet')));
+  return node;
+}
+/** Who has voted for what, and who has not. */
+function votesOf(p) {
+  sheet(p.ask, (close) => {
+    const all = voters(p), rest = bitchat.players.map((x) => x.id).filter((id) => !all.includes(id));
+    const part = (title, ids) => ids.length > 0 && [caption(title), el('div.card.lines', {}, ids.map((id) => el('div.line', {}, face(id), el('div.what', {}, shownName(id)))))];
+    return [...p.of.flatMap((x, k) => part(x, all.filter((id) => p.votes[id].includes(k))) || []), ...(part(t('Not yet'), rest) || []), canEnd(p) && sureButton(t('Remove'), t('Tap again to confirm'), () => { close(); sendSoon({ poll: p.id, gone: 1 }); })].filter(Boolean);
+  });
+}
+function asking() {
+  sheet(t('Ask something'), (close) => {
+    const question = field(t('Your question'), { max: 160 }), list = el('div.part');
+    let many = false;
+    const more = () => { const f = field(number(list.children.length + 1)); f.oninput = () => { if (f === list.lastChild && f.value && list.children.length < 8) more(); }; list.append(f); };
+    range(3, more);
+    const which = el('div'), look = () => which.replaceChildren(tabs([[false, t('One answer')], [true, t('Several answers')]], many, (x) => { many = x; look(); }));
+    look(); setTimeout(() => question.focus(), 60);
+    return [question, list, which, el('button.pill', { onclick: () => {
+      const of = [...list.children].map((f) => f.value.trim()).filter(Boolean), text = question.value.trim();
+      if (!text) { question.focus(); play('no'); return; }
+      if (of.length < 2) { toast(t('Give at least two answers')); return; }
+      close(); sendSoon({ id: newId(), ask: text, of, many: many ? 1 : 0 });
+    } }, t('Ask'))];
+  });
+}
+</script>

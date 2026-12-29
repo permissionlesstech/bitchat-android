@@ -16,7 +16,7 @@
   .last .stone::after { content: ''; width: 26%; aspect-ratio: 1; border-radius: 50%; background: var(--clay); }
   .land { width: 30%; aspect-ratio: 1; border-radius: 3px; background: var(--of); box-shadow: 0 0 0 1px rgba(75,50,22,.4); }
 </style>
-<main><div class="grow"></div><div id="board"></div><div id="status" role="status"></div><div id="hint"></div><div id="actions"></div><div class="grow"></div></main>
+<main><div class="grow"></div><div id="board"></div><div id="words"><div id="status" role="status"></div><div id="hint"></div></div><div id="actions"></div><div class="grow"></div></main>
 <script>
 const N = 9, KOMI = 5.5, NEAR = range(N * N, (i) => [i % N ? i - 1 : -1, i % N < N - 1 ? i + 1 : -1, i - N, i + N].filter((k) => k >= 0 && k < N * N));
 let view;
@@ -78,7 +78,7 @@ const match = Game({
   points: (s, seat) => (s.passes >= 2 ? points(s, seat) : s.taken[seat]),
   sound: (v) => (v.last.data < 0 ? 'slide' : v.state.took ? 'take' : 'place'),
   status: (s, v) => (s.passes === 1 && !v.isOver ? `${t('{0} passed', shownName(v.last.from))} · ${v.isMine ? t('Your turn') : t("{0}'s turn", nameOf(v.players[s.turn]))}` : ''),
-  buttons(s, v, add) { if (v.isMine) add(t('Pass'), () => match.move(-1), 'button.pill.soft'); },
+  buttons(s, v, add) { if (v.isOn && !v.isOver && v.seat >= 0) add(t('Pass'), v.isMine && (() => match.move(-1)), 'button.pill.soft'); },
   render(v) {
     view = v;
     const own = v.isOver ? land(v.state.b) : [];

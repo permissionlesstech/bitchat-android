@@ -9,7 +9,7 @@
   #care { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; } #care button { position: relative; min-height: 84px; border-radius: 22px; background: var(--card); box-shadow: var(--shadow); font-size: 32px; overflow: hidden; display: grid; place-items: center; transition: transform .15s var(--spring); } #care button:active { transform: scale(.93); } #care button::before { content: ''; position: absolute; inset: auto 0 0; height: calc(var(--full) * 100%); background: var(--of); opacity: .26; transition: height .8s var(--ease); } #care span { position: relative; }
   #log { display: flex; flex-direction: column; gap: 6px; } #log div { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 15px; } #log time { margin-inline-start: auto; font-size: 13px; }
 </style>
-<main><button id="name"></button><div id="home"><canvas></canvas></div><div id="status" role="status"></div><div id="hint"></div><div id="care"></div><div id="actions"></div><div id="log"></div></main>
+<main><button id="name"></button><div id="home"><canvas></canvas></div><div id="words"><div id="status" role="status"></div><div id="hint"></div></div><div id="care"></div><div id="log" class="below"></div></main>
 <script>
 // Each need runs out over hours, counted from when somebody last took care of it.
 const NEEDS = [['eat', '🥕', INKS.ochre, 10], ['wash', '🧼', INKS.teal, 30], ['play', '🧶', INKS.clay, 14], ['pet', '💗', INKS.rose, 8]], SKINS = ['#8fb98a', '#8fb0cf', '#e0a98a', '#b79fce', '#e3c26b'];

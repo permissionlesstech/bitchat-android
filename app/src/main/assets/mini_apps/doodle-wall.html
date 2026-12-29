@@ -8,7 +8,7 @@
   main { gap: 10px; padding-bottom: 12px; }
   #people { overflow-x: auto; scrollbar-width: none; margin: 0 -16px; padding: 2px 16px; } #people::-webkit-scrollbar { display: none; }
   #people .chip { flex: none; min-height: 48px; padding: 0 14px 0 8px; box-shadow: none; transition: opacity .2s; } #people .chip b { font-variant-numeric: tabular-nums; opacity: .6; }
-  .paper { border-radius: 22px; background: #fffdf6; } .paper svg.done { will-change: transform; } .paper svg g { transition: opacity .3s; } .paper svg .off { opacity: .07; }
+  .paper { border-radius: 22px; background: #fffdf6; } .paper svg.done { will-change: transform; } .paper svg g { transition: opacity .3s; } .paper svg .off { opacity: .07; } .short #wall .paper { width: 84%; margin: 0 auto; }
   .tag { position: absolute; padding: 4px 9px; border-radius: 99px 99px 99px 4px; background: var(--of); color: #fff; font-size: 12px; font-weight: 700; transform: translate(6px, -125%); max-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; pointer-events: none; transition: left .12s linear, top .12s linear; }
   #empty { position: absolute; inset: 0; display: grid; place-items: center; align-content: center; gap: 10px; text-align: center; padding: 40px; color: #8a8178; pointer-events: none; } #empty svg { position: static; width: 120px; height: 70px; }
   #stamps { display: flex; direction: ltr; justify-content: space-between; margin-bottom: -8px; } #stamps button { flex: 1; min-width: 0; height: 48px; border-radius: 14px; font-size: 25px; transition: transform .2s var(--spring), background .2s; } #stamps button.on { background: var(--card); box-shadow: var(--shadow); transform: translateY(-3px) scale(1.1); }
@@ -111,7 +111,8 @@ function render(s, isNew) {
   for (const id of by.keys()) if (!people.includes(id)) people.push(id);
   $('#people').replaceChildren(...people.map((id) => el('button.chip' + (only === id ? '.on' : ''), { 'aria-pressed': String(only === id), onclick: () => { if (!by.has(id)) return; only = only === id ? null : id; play('tap'); render(shared.state); } }, face(id), shownName(id), by.has(id) && el('b', {}, number(by.get(id))))));
   tools();
-  $('#actions').replaceChildren(...(film ? [el('button.pill.soft', { onclick: () => { film = 0; render(shared.state); } }, t('Stop'))] : s.items.length > 2 ? [el('button.pill.soft', { onclick: watch }, t('Watch it grow')), ...(bitchat.host === bitchat.me ? [sureButton(t('New wall'), t('Tap again to confirm'), () => sendSoon({ fresh: 1 }))] : [])] : []));
+  $('#actions').replaceChildren(...(film ? [el('button.pill.soft', { onclick: () => { film = 0; render(shared.state); } }, t('Stop'))] : [el('button.pill.soft', { onclick: watch, disabled: s.items.length < 3 }, t('Watch it grow'))]));
+  setFoot(!film && s.items.length > 2 && bitchat.host === bitchat.me && sureButton(t('New wall'), t('Tap again to confirm'), () => sendSoon({ fresh: 1 }), 'button.quiet'));
 }
 const tools = () => $('#stamps').replaceChildren(...STAMPS.map((e, i) => el('button' + (i === stamp ? '.on' : ''), { 'aria-label': `${t('Stamp')} ${e}`, 'aria-pressed': String(i === stamp), onclick: () => { stamp = stamp === i ? -1 : i; play('tap'); tools(); } }, e)));
 $('#wall').addEventListener('click', (e) => { if (e.target.closest('.pots, .width') && stamp >= 0) { stamp = -1; tools(); } });

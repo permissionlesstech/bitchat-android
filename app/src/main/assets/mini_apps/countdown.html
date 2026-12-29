@@ -1,0 +1,40 @@
+<!doctype html>
+<title>Countdown</title>
+<meta name="description" content="Count the days to what you all look forward to">
+<meta name="bitchat-icon" content="⏳">
+<meta name="bitchat-players" content="1-64">
+<!--kit-->
+<style>
+  .event { display: flex; align-items: center; gap: 16px; padding: 14px 16px; background: var(--of); color: #fff; min-height: 116px; } .event .left { flex: none; width: 96px; text-align: center; } .event .left b { display: block; font-size: 46px; line-height: 1; font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: -1px; } .event .left small { font-size: 14px; font-weight: 600; } .event .mid { flex: 1; min-width: 0; } .event h2 { font-size: 19px; } .event p { margin: 4px 0 0; font-size: 14px; font-weight: 500; } .event .icon { color: #fff; margin-inline-end: -10px; align-self: flex-end; } .event.was { filter: saturate(.3); } .event.now b { animation: pulse 1.4s ease-in-out infinite; font-size: 52px; } .event .sure-of-it { background: #b3261e; }
+</style>
+<main class="tool"><div class="list"></div><div id="actions"></div></main>
+<script>
+const COLORS = ['#b05a37', '#4a6b86', '#587649', '#7d5f92', '#3f7a75', '#8a5c3b', '#a34d60'];
+let isDone = '';
+/** A number of days in words, such as "days" for 5, without the number. */
+const unit = (n) => new Intl.NumberFormat(bitchat.language || 'en', { style: 'unit', unit: 'day', unitDisplay: 'long' }).formatToParts(n).filter((p) => p.type === 'unit').map((p) => p.value).join('');
+const shared = Shared({
+  init: () => ({ events: [] }),
+  apply(s, d, from) {
+    if (isWritten(d.what, 60) && isWritten(d.id, 20) && isDay(d.day) && s.events.length < 100 && !s.events.some((e) => e.id === d.id)) s.events.push({ id: d.id, from, what: d.what, day: d.day });
+    if (d.gone) s.events = s.events.filter((e) => e.id !== d.gone || (e.from !== from && from !== bitchat.host));
+  },
+  heard(s, m) { play(m.data.what ? 'coin' : 'whoosh'); },
+  render(s, isNew) {
+    const list = s.events.map((e) => ({ ...e, left: daysUntil(e.day) })).sort((a, b) => (a.left < 0) - (b.left < 0) || Math.abs(a.left) - Math.abs(b.left));
+    $('.list').replaceChildren(...(list.length ? list.map((e) => el('div.card.event' + (e.left < 0 ? '.was' : e.left ? '' : '.now'), { style: { '--of': COLORS[parseInt(sha256(e.id).slice(0, 4), 16) % COLORS.length] } },
+      el('div.left', {}, el('b', {}, e.left ? number(Math.abs(e.left)) : '🎉'), el('small', {}, e.left ? unit(Math.abs(e.left)) : dayFromNow(0))), el('div.mid', {}, el('h2', { dir: 'auto' }, e.what), el('p', {}, dayText(e.day, { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric' })), e.left < 0 && el('p', {}, dayFromNow(e.left))),
+      (e.from === bitchat.me || bitchat.me === bitchat.host) && binButton(() => sendSoon({ gone: e.id })))) : [nothing(t('Nothing here yet'), ABOUT, '⏳')]));
+    if (list.length && !list[0].left && isDone !== dayKey()) { isDone = dayKey(); confetti(); }
+    $('#actions').replaceChildren(el('button.pill', { onclick: add }, t('Add something')));
+  }
+});
+// Another day may have begun while the app was away.
+document.addEventListener('visibilitychange', () => { if (!document.hidden) shared.show(); });
+function add() {
+  sheet(t('Add something'), (close) => {
+    const days = [dayKey()], what = field(t('What do you look forward to?'), { max: 60 });
+    return [what, calendar(days, { one: true }), el('button.pill', { onclick: () => { if (!what.value.trim()) { what.focus(); play('no'); return; } close(); sendSoon({ id: newId(), what: what.value.trim(), day: days[0] }); } }, t('Add'))];
+  });
+}
+</script>

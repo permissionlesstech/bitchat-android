@@ -48,8 +48,8 @@ class MiniAppLibraryTest {
         apps.filter { it.shelf == MiniAppShelf.FOR_TWO }.forEach { assertEquals(it.manifest.name, 2, it.manifest.minPlayers) }
         apps.filter { it.shelf == MiniAppShelf.ALONE }.forEach { assertEquals(it.manifest.name, 1, it.manifest.minPlayers) }
         assertEquals(
-            listOf("Odd one out"),
-            apps.filter { it.manifest.minPlayers > 2 }.map { it.manifest.name }
+            setOf("Odd one out", "Secret draw"),
+            apps.filter { it.manifest.minPlayers > 2 }.map { it.manifest.name }.toSet()
         )
     }
 

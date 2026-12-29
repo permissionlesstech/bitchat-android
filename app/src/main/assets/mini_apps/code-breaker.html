@@ -5,18 +5,18 @@
 <meta name="bitchat-players" content="2-6">
 <!--kit-->
 <style>
-  #safe { background: var(--card); border-radius: 26px; padding: 14px; box-shadow: var(--shadow); display: flex; flex-direction: column; gap: 4px; direction: ltr; }
-  .try { display: flex; align-items: center; gap: 8px; min-height: 40px; border-radius: 14px; padding: 0 6px; } .try.now { background: var(--sunken); min-height: 56px; }
-  .try.new { animation: rise .4s var(--ease); }
-  .pegs { flex: 1; display: flex; justify-content: center; gap: 10px; }
-  .peg { width: 32px; height: 32px; border-radius: 50%; background: var(--of, var(--sunken)); box-shadow: inset 0 -3px 0 rgba(0,0,0,.18), inset 0 2px 0 rgba(255,255,255,.25); display: grid; place-items: center; font-size: 15px; }
-  .now .peg { width: 44px; height: 44px; } .peg.none { box-shadow: inset 0 0 0 2px var(--line); background: transparent; }
-  .told { width: 44px; display: grid; grid-template-columns: repeat(2, 14px); gap: 4px; justify-content: center; }
-  .told i { width: 14px; height: 14px; border-radius: 50%; box-shadow: inset 0 0 0 2px var(--line); } .told i.full { background: var(--ink); box-shadow: none; } .told i.half { box-shadow: inset 0 0 0 3px var(--ink); }
-  #paint { display: flex; justify-content: center; gap: 6px; direction: ltr; } #paint button { width: 48px; height: 48px; border-radius: 50%; background: var(--of); box-shadow: inset 0 -4px 0 rgba(0,0,0,.18); color: #fff; font-size: 19px; transition: transform .15s; } #paint button:active { transform: scale(.88); }
-  .who { width: 30px; } #lid { display: flex; justify-content: center; gap: 10px; padding: 8px 0 10px; border-bottom: 2px dashed var(--line); margin-bottom: 6px; } #lid .peg { background: var(--sunken); color: var(--muted); font-weight: 700; } #lid.open .peg { background: var(--of); animation: arrive .4s var(--spring) both; }
+  #safe { background: var(--card); border-radius: 26px; padding: 14px; box-shadow: var(--shadow); display: grid; grid-template-rows: auto repeat(9, 1fr); height: min(calc(var(--room) - 62px), 470px); direction: ltr; }
+  .try { display: flex; align-items: center; gap: 8px; min-height: 0; border-radius: 12px; padding: 0 6px; transition: background .2s; } .try.now { background: var(--sunken); }
+  .try.yet .pegs { opacity: .45; } .try.new { animation: rise .4s var(--ease); }
+  .pegs { flex: 1; display: flex; justify-content: center; align-items: center; gap: 12px; height: 100%; }
+  .peg { height: min(86%, 34px); aspect-ratio: 1; border-radius: 50%; background: var(--of, var(--sunken)); box-shadow: inset 0 -3px 0 rgba(0,0,0,.18), inset 0 2px 0 rgba(255,255,255,.25); display: grid; place-items: center; font-size: 15px; }
+  .peg.none { box-shadow: inset 0 0 0 2px var(--line); background: transparent; }
+  .told { width: 44px; display: grid; grid-template-columns: repeat(2, 11px); gap: 3px; justify-content: center; }
+  .told i { width: 11px; height: 11px; border-radius: 50%; box-shadow: inset 0 0 0 2px var(--line); } .told i.full { background: var(--ink); box-shadow: none; } .told i.half { box-shadow: inset 0 0 0 3px var(--ink); }
+  #paint { display: flex; justify-content: center; gap: 6px; direction: ltr; } #paint button { width: 48px; height: 48px; border-radius: 50%; background: var(--of); box-shadow: inset 0 -4px 0 rgba(0,0,0,.18); color: #fff; font-size: 19px; transition: transform .15s; } #paint button:active { transform: scale(.88); } #paint.idle button { opacity: .35; }
+  .who { width: 30px; } #lid { display: flex; justify-content: center; align-items: center; gap: 12px; height: 46px; padding-bottom: 8px; border-bottom: 2px dashed var(--line); margin-bottom: 4px; } #lid .peg { background: var(--sunken); color: var(--muted); font-weight: 700; } #lid.open .peg { background: var(--of); animation: arrive .4s var(--spring) both; }
 </style>
-<main><div class="grow"></div><div id="safe"></div><div id="paint"></div><div id="status" role="status"></div><div id="hint"></div><div id="actions"></div><div class="grow"></div></main>
+<main><div class="grow"></div><div id="safe"></div><div id="paint"></div><div id="words"><div id="status" role="status"></div><div id="hint"></div></div><div id="actions"></div><div class="grow"></div></main>
 <script>
 // Colours have a sign too, for whoever cannot tell them apart.
 const PAINT = [INKS.clay, INKS.ochre, INKS.sage, INKS.slate, INKS.plum, '#4a433c'], SIGNS = ['●', '▲', '■', '✚', '◆', '★'], WIDE = 4, ROWS = 9;
@@ -45,7 +45,7 @@ const match = Game({
     return s.tries.length < 3 && random.next() < 0.5 ? range(WIDE, () => random.int(PAINT.length)) : random.pick(fits);
   },
   sound: 'pop',
-  buttons(s, v, add) { if (v.isMine && draft.length === WIDE) add(t('Guess'), () => { const d = draft; draft = []; match.move(d); }); },
+  buttons(s, v, add) { if (v.isOn && !v.isOver && v.seat >= 0) add(t('Guess'), v.isMine && draft.length === WIDE && (() => { const d = draft; draft = []; match.move(d); })); },
   render(v) {
     const { state: s, isMine } = v;
     if (!isMine) draft = [];
@@ -53,9 +53,9 @@ const match = Game({
       el('div' + (v.isOver ? '.open' : ''), { id: 'lid' }, s.code.map((c, i) => (v.isOver ? peg(c, { style: { 'animation-delay': i * 0.1 + 's' } }) : el('div.peg', {}, '?')))),
       ...s.tries.map((x, i) => el('div.try' + (v.isNew && i === s.tries.length - 1 ? '.new' : ''), {}, el('div.who', {}, v.players[x.seat] && face(v.players[x.seat])), el('div.pegs', {}, x.d.map((c) => peg(c))),
         el('div.told', { role: 'img', 'aria-label': `${x.told[0]} + ${x.told[1]}` }, range(WIDE, (k) => el('i' + (k < x.told[0] ? '.full' : k < x.told[0] + x.told[1] ? '.half' : '')))))),
-      ...(isMine ? [el('div.try.now', { onclick: () => { draft.pop(); play('slide'); match.show(); } }, el('div.who'), el('div.pegs', {}, range(WIDE, (i) => peg(draft[i]))), el('div.told'))] : []));
-    $('#paint').hidden = !isMine;
-    $('#paint').replaceChildren(...PAINT.map((c, i) => el('button', { style: { '--of': c }, 'aria-label': SIGNS[i], onclick: () => { if (draft.length < WIDE) { draft.push(i); play('tap'); match.show(); } } }, SIGNS[i])));
+      ...range(ROWS - s.tries.length, (k) => { const isNow = !k && isMine; return el('div.try' + (isNow ? '.now' : '.yet'), { onclick: isNow && (() => { draft.pop(); play('slide'); match.show(); }) }, el('div.who'), el('div.pegs', {}, range(WIDE, (i) => peg(isNow ? draft[i] : undefined))), el('div.told')); }));
+    $('#paint').classList.toggle('idle', !isMine);
+    $('#paint').replaceChildren(...PAINT.map((c, i) => el('button', { style: { '--of': c }, 'aria-label': SIGNS[i], disabled: !isMine, onclick: () => { if (draft.length < WIDE) { draft.push(i); play('tap'); match.show(); } } }, SIGNS[i])));
   },
   hint: (s) => (s.tries.length === 1 || s.tries.length === 2 ? t('● right place, ○ right color') : '')
 });
