@@ -91,4 +91,14 @@ class CashuMintListTest {
         CashuWallet.owe(context, "cashuBone", null)
         assertEquals(mapOf("cashuBtwo" to "https://other.example"), CashuWallet.owed(context))
     }
+
+    @Test fun aMissedLimitIsNotReusedForALongerOne() {
+        val missed = CashuWallet.Probe(at = 1_000, limit = 2_000, answer = false)
+        assertEquals(false, missed.reused(2_000, now = 11_000))
+        assertEquals(null, missed.reused(6_000, now = 1_001))
+        assertEquals(null, missed.reused(2_000, now = 11_001))
+        val answered = CashuWallet.Probe(at = 1_000, limit = 2_000, answer = true)
+        assertEquals(true, answered.reused(6_000, now = 11_000))
+        assertEquals(null, answered.reused(6_000, now = 11_001))
+    }
 }

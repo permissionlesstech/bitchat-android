@@ -1303,12 +1303,14 @@
     <string name="wallet_pending">+ %1$d sat received offline, settles when online</string>
     <string name="wallet_unconfirmed">%1$d sat unconfirmed until the mint settles it</string>
     <string name="wallet_nearby_visible_offline">Visible nearby as %1$s. Your mint doesn\'t answer: only people who turned on offline sending can pay you, up to %2$s sat.</string>
+    <string name="wallet_nearby_visible_iphones">Visible nearby as %1$s. Your mint doesn\'t answer: only iPhones with offline sending on can pay you, up to %2$s sat. Go online once so that Android phones can too.</string>
     <string name="wallet_nearby_received_pending">received %1$s sat from %2$s, settles when online</string>
     <string name="wallet_nearby_received_uncounted">%1$s sat from %2$s, not counted until the mint settles it</string>
     <string name="wallet_nearby_offline">%1$s · offline</string>
     <string name="wallet_nearby_offline_off">%1$s has no internet. Turn on offline sending in the wallet to pay them.</string>
     <string name="wallet_nearby_offline_limit">%1$s has no internet and takes at most %2$s sat right now.</string>
     <string name="wallet_nearby_offline_evidence">%1$s has no internet and this device can\'t prove itself to them right now.</string>
+    <string name="wallet_nearby_offline_receiver">%1$s has no internet and can\'t check Android phones right now. They need to go online once.</string>
     <string name="wallet_nearby_offline_refused">%1$s refused the payment. It was already sent and cannot be taken back.</string>
     <string name="wallet_nearby_paid_pending">paid %1$s sat to %2$s. They settle it when they are online.</string>
     <string name="wallet_nearby_paid_uncounted">sent %1$s sat to %2$s. They count it once their mint confirms it.</string>

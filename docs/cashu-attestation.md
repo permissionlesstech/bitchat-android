@@ -58,7 +58,9 @@ the evidence form, and the evidence form says the payer reads the two states.
   clock; at most 64 are open).
 - The receiver reaches a mint when the mint itself answered a request within
   2 seconds; keys served from the wallet's cache do not count. The answer is
-  reused for 10 seconds so a peer cannot make a device poll the mint. While
+  reused for 10 seconds so a peer cannot make a device poll the mint; a missed
+  limit is not reused for a longer one, and not after the user asks for a sync
+  or the network returns. While
   any of its mints answers, the request lists those mints and has no `att`.
   Only when none answers does it carry `att`.
 - `exp` is not sent: both sides time the exchange themselves. A payer honours
@@ -67,7 +69,9 @@ the evidence form, and the evidence form says the payer reads the two states.
   the evidence-backed ecash it has not settled yet, at most 1 023 per
   payment.
 - `f` lists what can be verified now: `android-rkp` only while the revocation
-  list is fresh, then `apple-appattest`.
+  list is fresh, then `apple-appattest`. Without `android-rkp` the receiver's
+  screen says that only iPhones can pay it, and an Android payer is told that
+  the receiver has to go online once.
 - `m` then lists the wallet's mints whose keys the receiver has cached, at
   most 8; the payer pays from the first one it also uses and holds the exact
   amount at.
@@ -210,8 +214,9 @@ two states, which the receipt carries:
 - `unconfirmed` – refused evidence, over the limit, or a keyset whose keys are
   not cached. It is shown as not counted.
 
-Both settle at launch, when the wallet is opened, on `/wallet` and after a
-payment arrives: for every mint that answers within 6 seconds the wallet
+Both settle at launch, when the wallet is opened, on `/wallet`, after a
+payment arrives and when the network returns. While something still waits, the
+wallet tries again after 5, 15, 30, 60, 120 and 300 seconds. For every mint that answers within 6 seconds the wallet
 fetches new keysets, re-checks every signature, asks the mint which proofs
 are spent and swaps the rest in one batch. Ecash the mint did not sign or has
 already redeemed is marked failed and shown to the user.
@@ -274,7 +279,9 @@ Everything else is still checked. Release builds cannot switch it on.
 
 ## Security data and offline window
 
-`/wallet` refreshes Google's revocation list from
+The wallet refreshes Google's revocation list when it is opened and on
+`/wallet`, and, once the list is a day old, at launch, when the network returns
+and with the tries that settle ecash. It comes from
 `https://android.googleapis.com/attestation/status` and stores the validated
 snapshot with its fetch time. A listed serial, a missing snapshot, one older
 than seven days or one more than five minutes in the future refuses Android

@@ -15,6 +15,7 @@ import com.bitchat.android.util.hexEncodedString
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestCoroutineScheduler
 import org.junit.Assert.assertEquals
@@ -63,7 +64,16 @@ class CashuPaymentsTest {
         override fun offlineSending() = optin
         override suspend fun offlineMints() = cached
         override suspend fun headroom() = room
-        override suspend fun formats() = listOf(CashuEvidence.ANDROID, CashuEvidence.APPLE)
+        /** Whether this device has a network, a current revocation list, and gets one when it asks. */
+        val network = MutableStateFlow(true)
+        var listed = true
+        var renews = true
+        var tries = 0
+        override fun online() = network
+        override fun forgetFailedProbes() = Unit
+        override suspend fun waiting() = kept.isNotEmpty()
+        override suspend fun renewRevocations() = listed || renews.also { listed = it }
+        override suspend fun formats() = listOfNotNull(CashuEvidence.ANDROID.takeIf { listed }, CashuEvidence.APPLE)
         override suspend fun seal(amount: Long, mints: List<String>, peer: String, id: String, k: ByteArray): CashuEnvelope.Sealed {
             if (noEvidence) throw CashuAttestationException("no key attestation")
             return CashuEnvelope.seal(payload(amount, mints.first()).encode(), k).also { debited += amount }
@@ -74,10 +84,13 @@ class CashuPaymentsTest {
             return CashuWallet.Accepted(payload.proofs.sumOf { it.amount }, attested, null)
         }
         override suspend fun fee(payload: CashuPayload) = 1L
-        override suspend fun settle() =
-            if (!online) CashuWallet.Settled(0, emptySet(), emptySet())
-            else if (mintRefuses) CashuWallet.Settled(0, emptySet(), kept.toSet())
-            else CashuWallet.Settled(kept.size.toLong(), kept.toSet(), emptySet())
+        override suspend fun settle(): CashuWallet.Settled {
+            tries++
+            if (!online) return CashuWallet.Settled(0, emptySet(), emptySet(), "a mint did not answer")
+            val ids = kept.toSet()
+            kept.clear()
+            return if (mintRefuses) CashuWallet.Settled(0, emptySet(), ids) else CashuWallet.Settled(ids.size.toLong(), ids, emptySet())
+        }
         override suspend fun refused() = emptyList<CashuWallet.Pending>()
         fun payload(amount: Long, mint: String = this.mint) = CashuPayload("p", mint, listOf(CashuProof(amount, "00ab", "secret-$amount", "02cd")))
         /** `token-<sats>` is ecash of [mint], `token-other-<sats>` of another mint, anything else unreadable. */
@@ -638,6 +651,58 @@ class CashuPaymentsTest {
         assertNull(asked().att)
     }
 
+    @Test fun withoutARevocationListTheReceiverSaysThatOnlyIphonesCanPay() {
+        money.online = false
+        money.listed = false
+        money.renews = false
+        ask(300)
+        assertEquals(listOf(CashuEvidence.APPLE), asked().att!!.f)
+        assertTrue(engine.asking.value!!.iphonesOnly)
+        // The list arrives while the request is open.
+        money.listed = true
+        scheduler.advanceTimeBy(3_500)
+        scheduler.runCurrent()
+        assertEquals(listOf(CashuEvidence.ANDROID, CashuEvidence.APPLE), asked().att!!.f)
+        assertTrue(engine.asking.value!!.visible && !engine.asking.value!!.iphonesOnly)
+    }
+
+    @Test fun keptEcashSettlesAndTheRevocationListIsRenewedOnceTheNetworkReturns() {
+        scheduler.runCurrent()
+        money.network.value = false
+        money.online = false
+        money.listed = false
+        val id = ask(300)
+        evidence(id, asked().att!!.k)
+        val before = money.tries
+        // Nothing is tried without a network.
+        scheduler.advanceTimeBy(600_000)
+        assertEquals(before, money.tries)
+        assertEquals(1, money.kept.size)
+
+        // The mint is not in reach at once: tried again on its own.
+        money.network.value = true
+        scheduler.runCurrent()
+        assertEquals(before + 1, money.tries)
+        assertTrue(money.listed)
+        money.online = true
+        scheduler.advanceTimeBy(5_001)
+        assertTrue(money.kept.isEmpty())
+        assertEquals(before + 2, money.tries)
+        // Done: no more tries.
+        scheduler.advanceTimeBy(600_000)
+        assertEquals(before + 2, money.tries)
+    }
+
+    @Test fun aMintThatStaysAwayIsNotAskedForever() {
+        scheduler.runCurrent()
+        money.online = false
+        val id = ask(300)
+        evidence(id, asked().att!!.k)
+        val before = money.tries
+        scheduler.advanceTimeBy(3_600_000)
+        assertEquals(before + 6, money.tries)
+    }
+
     @Test fun evidenceIsKeptAsPendingAndClosesTheRequest() {
         money.online = false
         val id = ask(300)
@@ -745,8 +810,9 @@ class CashuPaymentsTest {
         money.optin = true
         payAlice(offline, amount = 501)
         assertEquals(CashuPayments.Outcome("refused:limit", 501, "false", "wallet_nearby_offline_limit alice 500"), outcome())
+        // The receiver's phone is the one that has to do something.
         payAlice(offline.copy(f = listOf(CashuEvidence.APPLE)))
-        assertEquals("refused:evidence", outcome().result)
+        assertEquals("refused:receiver" to "wallet_nearby_offline_receiver alice", outcome().let { it.result to it.words })
         money.noEvidence = true
         payAlice(offline)
         assertEquals(CashuPayments.Outcome("refused:evidence", 40, "false", "wallet_nearby_offline_evidence alice"), outcome())

@@ -367,7 +367,8 @@ more than one screen there, not here.
   before the switch: the ecash moves to this phone only and the recovery phrase no longer restores
   it. The phrase's row then says that it does not cover ecash kept on this device.
 - While the mint doesn't answer, Receive's Nearby tab says that only people who turned on offline
-  sending can pay, and up to how much. Ecash received that way is a line below the balance until
+  sending can pay, and up to how much. Without a current security list it says that only iPhones can,
+  and that going online once fixes it. Ecash received that way is a line below the balance until
   the mint settles it; ecash the mint has not confirmed yet is a line in orange.
 
 ## Still to check on a device

@@ -61,6 +61,9 @@ object CashuTrust {
 }
 
 data class CashuRevocations(val fetchedAt: Long, val serials: Set<String>) {
+    /** Fetched within the last day: no reason to ask for it again. */
+    fun isRecent(now: Long) = now - fetchedAt in -300_000..24 * 60 * 60_000L
+
     fun check(chain: List<X509Certificate>, now: Long) {
         if (fetchedAt > now + 300_000 || now - fetchedAt > CashuTrust.MAX_OFFLINE_MS) throw CashuAttestationException("security data expired; open wallet online")
         if (chain.any { it.serialNumber.toString(16) in serials }) throw CashuAttestationException("revoked attestation certificate")
@@ -86,7 +89,7 @@ data class CashuRevocations(val fetchedAt: Long, val serials: Set<String>) {
             parse(saved.getString("body"), saved.getLong("fetchedAt"))
         }.getOrNull()
 
-        /** Called only by /wallet; payment verification never waits for the network. */
+        /** Called by a wallet sync and when the network returns; payment verification never waits for the network. */
         fun refresh(context: Context) {
             // bitchat's client, which goes through Tor while bitchat is set to use it.
             val client = OkHttpProvider.httpClient().newBuilder().callTimeout(15, TimeUnit.SECONDS).followRedirects(false).build()

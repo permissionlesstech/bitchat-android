@@ -409,7 +409,17 @@ object CashuWallet {
         }
     }
 
-    private val probes = java.util.concurrent.ConcurrentHashMap<String, Pair<Long, Boolean>>()
+    /** What a mint answered [at] a time, when it had [limit] ms to do so. */
+    internal class Probe(private val at: Long, private val limit: Long, private val answer: Boolean) {
+        /** The answer, if it still holds for a caller that waits [ms]. A mint that missed a shorter limit may keep a longer one. */
+        fun reused(ms: Long, now: Long): Boolean? = answer.takeIf { now - at <= 10_000 && (answer || limit >= ms) }
+        val failed get() = !answer
+    }
+
+    private val probes = java.util.concurrent.ConcurrentHashMap<String, Probe>()
+
+    /** The network came back or the user asks for a sync: a mint that did not answer before is asked again. Never for a peer. */
+    fun forgetFailedProbes() { probes.values.removeIf { it.failed } }
 
     /** Set by the debug hook only: every mint counts as out of reach, as on a phone without internet. */
     @Volatile
@@ -419,11 +429,12 @@ object CashuWallet {
     /**
      * Whether the mint answers within [ms], or within four times that through Tor, where a new
      * circuit alone takes a few seconds. A slow or captive network counts as offline. The answer
-     * is reused for 10 seconds, so a peer asking repeatedly cannot make this device poll the mint.
+     * is reused for 10 seconds, so a peer asking repeatedly cannot make this device poll the mint;
+     * a missed limit is not reused for a longer one.
      */
     suspend fun reachable(mint: String, ms: Long = 2000): Boolean {
         if (playOffline) return false
-        probes[mint]?.let { (at, answer) -> if (android.os.SystemClock.elapsedRealtime() - at <= 10_000) return answer }
+        probes[mint]?.reused(ms, android.os.SystemClock.elapsedRealtime())?.let { return it }
         val tor = ArtiTorManager.getInstance()
         val viaTor = tor.currentSocksAddress() != null
         // Without a network Tor cannot answer: the mint is out of reach now, as it is for a direct request.
@@ -442,7 +453,7 @@ object CashuWallet {
                     .use { it.isSuccessful && JSONObject(it.body.string()).length() > 0 }
             }.getOrDefault(false)
         }
-        return (withTimeoutOrNull(limit) { answer.await() } ?: false).also { probes[mint] = android.os.SystemClock.elapsedRealtime() to it }
+        return (withTimeoutOrNull(limit) { answer.await() } ?: false).also { probes[mint] = Probe(android.os.SystemClock.elapsedRealtime(), ms, it) }
     }
 
     /** Returns a bolt11 invoice at [mint]; paying it lets [claimFunding] mint the ecash. */
@@ -780,18 +791,27 @@ object CashuWallet {
         var amount = 0L
         val ids = mutableSetOf<String>()
         val refused = mutableSetOf<String>()
+        var problem: String? = null
         for (mint in mints(context)) {
             // Probe first: offline, a swap attempt would hold the wallet until the HTTP timeout.
             // Patient: a phone that just came back online needs more than 2 s for its first connection.
-            if (!reachable(mint, 6_000)) continue
+            if (!reachable(mint, 6_000)) {
+                problem = "a mint did not answer"
+                continue
+            }
             for (o in runCatching { mutex.withLock { stores(context, mint) } }.getOrDefault(emptyList())) {
-                val settled = runCatching { settle(o) }.getOrNull() ?: continue
+                val settled = runCatching { settle(o) }.onFailure { problem = it.toString() }.getOrNull() ?: continue
                 amount += settled.amount
                 ids += settled.ids
                 refused += settled.refused
             }
         }
-        return Settled(amount, ids, refused)
+        return Settled(amount, ids, refused, problem)
+    }
+
+    /** Whether ecash waits for its mint to settle it. */
+    suspend fun waiting(context: Context): Boolean = mutex.withLock {
+        every(context).any { o -> pendingTokens(o).any { !it.doubleSpent } }
     }
 
     private suspend fun settle(o: Opened): Settled = mutex.withLock {
@@ -825,8 +845,8 @@ object CashuWallet {
         Settled(received.value.toLong(), live.map { it.id }.toSet(), refused)
     }
 
-    /** What one [settle] did: sats that landed in the balance, the payments swapped and the ones the mint refused. */
-    class Settled(val amount: Long, val ids: Set<String>, val refused: Set<String>)
+    /** What one [settle] did: sats that landed in the balance, the payments swapped, the ones the mint refused and, for the debug log, what failed. */
+    class Settled(val amount: Long, val ids: Set<String>, val refused: Set<String>, val problem: String? = null)
 
     // endregion
 

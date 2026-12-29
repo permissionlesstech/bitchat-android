@@ -80,6 +80,16 @@ class WalletViewModel @Inject constructor(
         }
     }
 
+    init {
+        // Ecash that settled on its own, after the network returned.
+        viewModelScope.launch {
+            payments.settledLater.collect { settled ->
+                load()
+                if (settled.amount > 0) _state.update { it.copy(notice = Notice(context.getString(R.string.wallet_settled, settled.amount), true)) }
+            }
+        }
+    }
+
     /** The wallet screen closed: a preview's made-up state goes with it. */
     fun endPreview() {
         if (preview != null) {

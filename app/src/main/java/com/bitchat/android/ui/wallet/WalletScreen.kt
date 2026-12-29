@@ -474,7 +474,10 @@ private fun ReceiveNearby(asking: CashuPayments.Asking?, viewModel: WalletViewMo
                 asking?.matched == true -> Waiting(stringResource(R.string.wallet_nearby_matched, asking.payer.orEmpty()))
                 asking?.payer != null && !asking.failed -> Waiting(stringResource(R.string.wallet_nearby_connected, asking.payer))
                 asking?.visible == true && asking.offline != null ->
-                    Waiting(stringResource(R.string.wallet_nearby_visible_offline, viewModel.nickname, sats(asking.offline)))
+                    Waiting(stringResource(
+                        if (asking.iphonesOnly) R.string.wallet_nearby_visible_iphones else R.string.wallet_nearby_visible_offline,
+                        viewModel.nickname, sats(asking.offline)
+                    ))
                 asking?.visible == true -> Waiting(stringResource(R.string.wallet_nearby_visible, viewModel.nickname))
                 asking?.hidden == "bluetooth" -> Hint(stringResource(R.string.wallet_nearby_receive_bluetooth))
                 asking?.hidden == "mint" -> Hint(stringResource(R.string.wallet_nearby_no_mint))
