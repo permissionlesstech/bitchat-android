@@ -51,6 +51,8 @@ import com.bitchat.android.core.ui.component.sheet.LocalPresentation
 import com.bitchat.android.core.ui.component.sheet.Presentation
 import com.bitchat.android.core.ui.component.paper.PaperButtonStyle
 import com.bitchat.android.core.ui.component.paper.PaperIconButton
+import com.bitchat.android.core.ui.component.paper.PaperIsland
+import com.bitchat.android.core.ui.component.paper.PaperIslandAction
 import com.bitchat.android.core.ui.component.paper.PaperRowIcon
 import com.bitchat.android.core.ui.component.paper.PaperShapes
 import com.bitchat.android.core.ui.component.paper.PaperSpacing
@@ -135,6 +137,7 @@ fun MeshPeerListSheet(
     onDismiss: () -> Unit,
     onShowVerification: () -> Unit,
     modifier: Modifier = Modifier,
+    onShowAddFriend: () -> Unit = {},
     /** Opens at the people around instead of at the newest conversation. */
     startsAtPeople: Boolean = false
 ) {
@@ -490,15 +493,19 @@ fun MeshPeerListSheet(
             title = { BitchatSheetTitle(text = stringResource(id = R.string.messages_title)) },
             backgroundAlpha = topBarAlpha,
             actions = {
-                if (!isLocationChannel) {
-                    PaperIconButton(
-                        icon = PaperIcons.QrCode,
-                        contentDescription = stringResource(R.string.verify_title),
-                        onClick = onShowVerification,
-                        size = 36.dp,
-                        iconSize = 18.dp,
-                        modifier = Modifier.padding(end = 6.dp)
+                PaperIsland {
+                    PaperIslandAction(
+                        icon = PaperIcons.UserPlus,
+                        contentDescription = stringResource(R.string.friend_invite_title),
+                        onClick = onShowAddFriend
                     )
+                    if (!isLocationChannel) {
+                        PaperIslandAction(
+                            icon = PaperIcons.QrCode,
+                            contentDescription = stringResource(R.string.verify_title),
+                            onClick = onShowVerification
+                        )
+                    }
                 }
             },
             onClose = {

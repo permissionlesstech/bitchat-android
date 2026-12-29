@@ -250,6 +250,8 @@ internal class TestEnvironment(
     val groupSupport = mutableMapOf<String, GroupSupport>()
     /** Fingerprints of favorites, whose Nostr key is known without any group. */
     val favorites = mutableSetOf<String>()
+    /** Fingerprints of people who answered an invite and are no favorites. */
+    val inviteReplies = mutableSetOf<String>()
     val blocked = mutableSetOf<String>()
     val messages = mutableMapOf<String, MutableList<BitchatMessage>>()
     val statuses = mutableMapOf<String, DeliveryStatus>()
@@ -288,7 +290,8 @@ internal class TestEnvironment(
             it.nickname,
             groupSupport[it.fingerprint] ?: GroupSupport.SUPPORTED,
             network.isLinked(phone, it.fingerprint),
-            favoriteNostrPubkeyHex(it.fingerprint)
+            favoriteNostrPubkeyHex(it.fingerprint),
+            isInviteReply = it.fingerprint in inviteReplies
         )
     }
 

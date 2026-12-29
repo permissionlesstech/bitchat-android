@@ -1229,4 +1229,34 @@
         <item quantity="one">%d जना यहाँ</item>
         <item quantity="other">%d जना यहाँ</item>
     </plurals>
+    <string name="friend_invite_title">साथी निमन्त्रणा र थप्नुहोस्</string>
+    <string name="friend_invite_tab_my_invite">मेरो निमन्त्रणा</string>
+    <string name="friend_invite_tab_add_friend">साथी थप्नुहोस्</string>
+    <string name="friend_invite_qr_title">मलाई थप्न स्क्यान गर्नुहोस्</string>
+    <string name="friend_invite_subtitle">यो लिङ्क वा QR साथीसँग साझा गर्नुहोस्। यसमा ट्याप गर्दा एन्ड-टु-एन्ड एन्क्रिप्सनमार्फत जोडिन्छ — अनलाइन Nostr बाट र अफलाइन ब्लुटुथ मेशबाट।</string>
+    <string name="friend_invite_share">निमन्त्रणा लिङ्क साझा गर्नुहोस्</string>
+    <string name="friend_invite_copy">निमन्त्रणा लिङ्क प्रतिलिपि गर्नुहोस्</string>
+    <string name="friend_invite_paste_label">वा निमन्त्रणा लिङ्क टाँस्नुहोस्</string>
+    <string name="friend_invite_add">थप्नुहोस्</string>
+    <string name="friend_invite_share_payload">निजी च्याटका लागि मलाई (@%1$s) bitchat मा थप्नुहोस् — अफलाइनमा पनि:\n%2$s\n\nbitchat प्राप्त गर्नुहोस्: %3$s / %4$s</string>
+    <string name="friend_invite_error_invalid">यो मान्य bitchat निमन्त्रणा लिङ्क जस्तो देखिँदैन।</string>
+    <string name="friend_invite_error_identity_unavailable">तपाईंको पहिचान कुञ्जीहरू अझै तयार छैनन्। एकैछिनमा फेरि प्रयास गर्नुहोस्।</string>
+    <string name="friend_invite_error_self">यो तपाईंको आफ्नै निमन्त्रणा लिङ्क हो — यसको सट्टा साथीसँग साझा गर्नुहोस्।</string>
+    <string name="friend_invite_error_blocked">तपाईंले यस व्यक्तिलाई ब्लक गर्नुभएको छ। पहिले सेटिङमा अनब्लक गर्नुहोस्।</string>
+    <string name="friend_invite_confirm">%1$s ले तपाईंलाई च्याटमा निम्तो दिनुभएको छ। तपाईंहरू एकअर्काको मनपर्नेमा थपिनुहुनेछ।</string>
+    <string name="group_invite_link">लिङ्कबाट निम्तो दिनुहोस्</string>
+    <string name="group_invite_explanation">सामेल हुनुपर्नेसँग यो साझा गर्नुहोस्। उहाँले स्वीकार गरेपछि “%1$s” बाट थप्नुहोस्।</string>
+    <string name="group_invite_qr_title">सामेल हुन स्क्यान गर्नुहोस्</string>
+    <string name="group_invite_share_payload">bitchat मा “%1$s” मा सामेल हुनुहोस्:\n%2$s\n\nbitchat प्राप्त गर्नुहोस्: %3$s / %4$s</string>
+    <string name="group_invite_replies">तपाईंलाई थपेका</string>
+    <string name="group_invite_confirm">%1$s ले तपाईंलाई यो समूहमा निम्तो दिनुभएको छ। स्वीकार गर्नुहोस्, अनि उहाँले थप्न सक्नुहुन्छ।</string>
+    <string name="group_invite_accept">स्वीकार गर्नुहोस्</string>
+    <string name="group_invite_accepted">तपाईंले %1$s को निम्तो स्वीकार गर्नुभयो। अब %2$s ले तपाईंलाई थप्न सक्नुहुन्छ।</string>
+    <string name="group_invite_error_member">तपाईं पहिले नै यो समूहमा हुनुहुन्छ।</string>
+    <string name="friend_invite_error_conflict">यो लिङ्क तपाईंले चिनिसकेको व्यक्तिसँग मेल खाँदैन। उहाँसँग नयाँ लिङ्क माग्नुहोस्।</string>
+    <string name="channel_share_action">च्यानल सेयर गर्नुहोस्</string>
+    <string name="channel_share_payload">bitchat मा #%1$s च्यानलमा सामेल हुनुहोस्: bitchat://geohash/%1$s — bitchat मा नयाँ? %2$s / %3$s बाट लिनुहोस्, त्यसपछि स्थान च्यानलमा #%1$s टाइप गर्नुहोस्।</string>
+    <string name="channel_share_precision_title">सटीक स्थान च्यानल सेयर गर्ने?</string>
+    <string name="channel_share_precision_message">यो च्यानल सानो क्षेत्र समेट्छ। SMS मार्फत पठाइएको निमन्त्रणा क्यारियर र दुवै ह्यान्डसेटमा देखिन्छ — यसले bitchat प्रयोग मात्र होइन, त्यो ठाउँप्रति चासो पनि खुलाउँछ।</string>
+    <string name="channel_share_precision_confirm">तैपनि सेयर गर्नुहोस्</string>
 </resources>

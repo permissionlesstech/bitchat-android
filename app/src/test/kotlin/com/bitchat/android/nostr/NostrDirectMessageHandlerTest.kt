@@ -753,6 +753,207 @@ class NostrDirectMessageHandlerTest {
         }
     }
 
+    @Test
+    fun `remote Nostr invite acceptance from unknown sender binds Noise identity and rejects spoofed npub`() {
+        val application = RuntimeEnvironment.getApplication()
+        val prefs = application.getSharedPreferences("nostr-dm-invite-test", android.content.Context.MODE_PRIVATE)
+        prefs.edit().clear().commit()
+        val identityManager = com.bitchat.android.identity.SecureIdentityStateManager(prefs, testOnly = true)
+        com.bitchat.android.favorites.FavoritesPersistenceService.initializeForTesting(identityManager)
+        // The mesh has not started, so our own key comes from the store.
+        val myNoiseKey = ByteArray(32) { (it + 0x71).toByte() }
+        identityManager.saveStaticKey(ByteArray(32) { 5 }, myNoiseKey)
+        try {
+            val state = ChatState(scope).apply { setNickname("inviter") }
+            val dataManager = DataManager(application)
+            val messageManager = MessageManager(state)
+            val privateChatManager = PrivateChatManager(
+                state = state,
+                messageManager = messageManager,
+                dataManager = dataManager,
+                noiseSessionDelegate = mock<NoiseSessionDelegate>(),
+                strings = EnglishStrings
+            )
+            val seenStore = mock<SeenMessageStore>()
+            whenever(seenStore.hasDelivered(any())).thenReturn(false)
+            whenever(seenStore.hasBeenReadLocally(any())).thenReturn(false)
+            val nostrTransport = mock<NostrTransport>()
+            val handler = NostrDirectMessageHandler(
+                application = application,
+                state = state,
+                privateChatManager = privateChatManager,
+                updateDeliveryStatus = { _, _ -> },
+                scope = scope,
+                repo = GeohashRepository(application, state, dataManager, scope),
+                dataManager = dataManager,
+                seenStoreProvider = { seenStore },
+                nostrTransportProvider = { nostrTransport },
+                strings = EnglishStrings
+            )
+
+            val inviteeNostr = NostrIdentity.generate()
+            val inviterNostr = NostrIdentity.generate()
+            val inviteeNoise = ByteArray(32) { (it + 0x31).toByte() }
+            val edPriv = org.bouncycastle.crypto.params.Ed25519PrivateKeyParameters(
+                ByteArray(32) { (it + 0x41).toByte() },
+                0
+            )
+            val edPub = edPriv.generatePublicKey().encoded
+            val invite = requireNotNull(
+                com.bitchat.android.invite.FriendInvite.makeSigned(
+                    nickname = "invitee",
+                    noisePublicKey = inviteeNoise,
+                    signingPublicKey = edPub,
+                    nostrIdentity = inviteeNostr,
+                    signWithEd25519 = { msg ->
+                        org.bouncycastle.crypto.signers.Ed25519Signer().run {
+                            init(true, edPriv)
+                            update(msg, 0, msg.size)
+                            generateSignature()
+                        }
+                    }
+                )
+            )
+            val now = (System.currentTimeMillis() / 1000).toInt()
+
+            // 1. Spoofed sender sending someone else's signed invite bundle is rejected (no ACK, no favorite).
+            val spoofSender = NostrIdentity.generate()
+            val spoofWrap = privateMessageGiftWrap(
+                content = requireNotNull(
+                    NostrEmbeddedBitChat.encodePMForNostr(
+                        content = invite.favoriteAcceptancePayload(includeEd25519Binding = true),
+                        messageID = "spoof-fav",
+                        recipientPeerID = "0011223344556677",
+                        senderPeerID = invite.shortPeerID
+                    )
+                ),
+                sender = spoofSender,
+                recipient = inviterNostr,
+                rumorCreatedAt = now,
+                giftWrapCreatedAt = now
+            )
+            handler.onGiftWrap(spoofWrap, geohash = "", identity = inviterNostr)
+            org.junit.Assert.assertNull(
+                com.bitchat.android.favorites.FavoritesPersistenceService.shared.getFavoriteStatus(inviteeNoise)
+            )
+
+            // 2. Geohash DM carrying a favorite bundle is rejected.
+            val geohashWrap = privateMessageGiftWrap(
+                content = requireNotNull(
+                    NostrEmbeddedBitChat.encodePMForNostr(
+                        content = invite.favoriteAcceptancePayload(includeEd25519Binding = true),
+                        messageID = "geohash-fav",
+                        recipientPeerID = "0011223344556677",
+                        senderPeerID = invite.shortPeerID
+                    )
+                ),
+                sender = inviteeNostr,
+                recipient = inviterNostr,
+                rumorCreatedAt = now,
+                giftWrapCreatedAt = now
+            )
+            handler.onGiftWrap(geohashWrap, geohash = "u4pru", identity = inviterNostr)
+            org.junit.Assert.assertNull(
+                com.bitchat.android.favorites.FavoritesPersistenceService.shared.getFavoriteStatus(inviteeNoise)
+            )
+
+            // 3. Authenticated account DM from inviteeNostr registers Noise key, sets theyFavoritedUs, and posts notice under contact_<fp>.
+            val validWrap = privateMessageGiftWrap(
+                content = requireNotNull(
+                    NostrEmbeddedBitChat.encodePMForNostr(
+                        content = invite.favoriteAcceptancePayload(includeEd25519Binding = true),
+                        messageID = "valid-fav",
+                        recipientPeerID = "0011223344556677",
+                        senderPeerID = invite.shortPeerID
+                    )
+                ),
+                sender = inviteeNostr,
+                recipient = inviterNostr,
+                rumorCreatedAt = now,
+                giftWrapCreatedAt = now
+            )
+            // Blocked by their Noise identity, they reach us no better with a Nostr key we never saw.
+            dataManager.addBlockedUser(invite.noiseFingerprint)
+            val blockedWrap = privateMessageGiftWrap(
+                content = requireNotNull(
+                    NostrEmbeddedBitChat.encodePMForNostr(
+                        content = invite.favoriteAcceptancePayload(includeEd25519Binding = true),
+                        messageID = "blocked-fav",
+                        recipientPeerID = "0011223344556677",
+                        senderPeerID = invite.shortPeerID
+                    )
+                ),
+                sender = inviteeNostr,
+                recipient = inviterNostr,
+                rumorCreatedAt = now,
+                giftWrapCreatedAt = now
+            )
+            handler.onGiftWrap(blockedWrap, geohash = "", identity = inviterNostr)
+            org.junit.Assert.assertNull(
+                com.bitchat.android.favorites.FavoritesPersistenceService.shared.getFavoriteStatus(inviteeNoise)
+            )
+            dataManager.removeBlockedUser(invite.noiseFingerprint)
+            handler.onGiftWrap(validWrap, geohash = "", identity = inviterNostr)
+
+            val rel = com.bitchat.android.favorites.FavoritesPersistenceService.shared.getFavoriteStatus(inviteeNoise)
+            org.junit.Assert.assertNotNull(rel)
+            org.junit.Assert.assertTrue(rel!!.theyFavoritedUs)
+            // Enough to offer them for a group, by the name they gave.
+            org.junit.Assert.assertFalse(rel.isFavorite)
+            assertEquals("invitee", rel.peerNickname)
+            org.junit.Assert.assertArrayEquals(edPub, rel.peerSigningPublicKey)
+            assertEquals(invite.nostrNpub, rel.peerNostrPublicKey)
+            assertEquals(
+                invite.nostrNpub,
+                com.bitchat.android.favorites.FavoritesPersistenceService.shared.findNostrPubkeyForPeerID(invite.shortPeerID)
+            )
+            kotlinx.coroutines.runBlocking {
+                withTimeout(5_000) {
+                    while (state.getPrivateChatsValue()[invite.contactConversationID].orEmpty().isEmpty()) {
+                        delay(10)
+                    }
+                }
+            }
+            org.junit.Assert.assertTrue(
+                state.getPrivateChatsValue()[invite.contactConversationID].orEmpty().isNotEmpty()
+            )
+
+            fun receive(content: String, messageID: String, sender: NostrIdentity) = handler.onGiftWrap(
+                privateMessageGiftWrap(
+                    content = requireNotNull(
+                        NostrEmbeddedBitChat.encodePMForNostr(content, messageID, "0011223344556677", invite.shortPeerID)
+                    ),
+                    sender = sender,
+                    recipient = inviterNostr,
+                    rumorCreatedAt = now,
+                    giftWrapCreatedAt = now
+                ),
+                geohash = "",
+                identity = inviterNostr
+            )
+
+            // 4. Blocked since then, they change nothing with a plain message either.
+            dataManager.addBlockedUser(invite.noiseFingerprint)
+            receive("[UNFAVORITED]:${invite.nostrNpub}", "blocked-unfav", inviteeNostr)
+            org.junit.Assert.assertTrue(
+                com.bitchat.android.favorites.FavoritesPersistenceService.shared
+                    .getFavoriteStatus(inviteeNoise)!!.theyFavoritedUs
+            )
+
+            // 5. Nobody becomes a contact under our own Noise key.
+            val impostor = NostrIdentity.generate()
+            val ownKeyClaim = requireNotNull(
+                com.bitchat.android.invite.FriendInvite.makeSigned("me", myNoiseKey, edPub, impostor)
+            )
+            receive(ownKeyClaim.favoriteAcceptancePayload(includeEd25519Binding = false), "own-key", impostor)
+            org.junit.Assert.assertNull(
+                com.bitchat.android.favorites.FavoritesPersistenceService.shared.getFavoriteStatus(myNoiseKey)
+            )
+        } finally {
+            com.bitchat.android.favorites.FavoritesPersistenceService.resetForTesting()
+        }
+    }
+
     private fun privateMessageGiftWrap(
         content: String,
         sender: NostrIdentity,

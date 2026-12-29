@@ -141,6 +141,45 @@ An admin answers each request that is newer than the last one they answered from
 person, with at most six answers a minute for each person. Someone removed since the
 admin's app started gets their removal notice as the answer.
 
+### Invite link
+
+An admin makes the link on the group's page. It introduces the inviter and names the group, and
+**holds no key**: nobody can join or read anything with the link alone. It is
+`https://bitchat.free/crew#…`, or `bitchat://crew?…` in QR codes. Readers also take the `https` link
+with `?`. The parameters are percent-encoded; a `+` is a plus.
+
+| Parameter | Content |
+|---|---|
+| `v` | `1` |
+| `g` | Group ID, base64url like all bytes here |
+| `gn` | Group name |
+| `c` | Crew Mode, `0` or `1` |
+| `n` | Inviter's nickname. Not signed |
+| `k`, `s`, `p` | Inviter's Noise key, Ed25519 key and npub |
+| `t` | Random, 8 bytes |
+| `b` | BIP-340 signature with the key in `p` over the SHA-256 of the text below |
+| `e` | Optional Ed25519 signature with the key in `s`, see below |
+
+```text
+b: "bitchat-crew-invite-v1" ‖ groupID ‖ SHA256(name) ‖ crewMode(1) ‖ Noise key ‖ Ed25519 key ‖ t
+e: the SHA-256 of the same with "bitchat-crew-invite-ed25519-v1" in front and the x-only Nostr key after it
+```
+
+A link with a missing or wrong signature is no invite; only `e` may be missing.
+
+1. Whoever opens the link sees the group and the inviter, and nothing happens before they accept.
+2. Accepting makes the inviter a favorite, unless their keys contradict what is known, they are
+   blocked, or we are in the group already. A contact without a known npub also needs `e`, from the
+   key a Noise session has proven. Someone merely seen nearby needs only `e`. Android then sends them
+   the signed `[FAVORITED]` message of a friend invite. Over Nostr it ends with `:name=` and the
+   nickname in base64url, which iOS skips. **iOS accepts without telling the inviter**, who has to
+   know the person by other means.
+3. The inviter's app stores the Ed25519 key of a message that has both signatures. That key stays: a
+   later invite or acceptance with another one is refused, unless a Noise session has proven it.
+   *Add members* lists people who favorited us, but are not our favorites, under *Added you*. They
+   chose their name themselves, so commands that take a name never pick them.
+4. An admin adds them, and they get the group state like anyone else.
+
 ### Older iOS signatures
 
 Message signature v1 and state signatures v1 and v2 cover fewer fields. With message
@@ -394,15 +433,17 @@ any other person.
 
 ## Not supported on Android
 
-- Crew invite links (`bitchat://crew`), ultra-wideband ranging,
-  and Stealth mode, which on iOS turns Crew Mode pins off.
+- Ultra-wideband ranging and Stealth mode, which on iOS turns Crew Mode pins off.
 - Files other than photos and voice notes in groups.
 
 Capability bit 3 in the announcement (see `ANNOUNCEMENT_GOSSIP.md`) says that a device
-supports groups. Invites are offered only to people with that bit.
+supports groups. Invites are offered only to people with that bit, and to people whose invite or
+acceptance was signed with their Ed25519 key: every version that does so supports groups.
 
 ## Tests
 
+- `GroupInviteTest`: invite links made by iOS, every form of the link, and that changing or leaving out
+  anything signed makes it invalid.
 - `GroupProtocolTest`: payloads produced by iOS, digests of Android payloads that iOS
   verified, forged and malformed input.
 - `GroupCoordinatorTest`: several simulated phones with mesh links and relays.

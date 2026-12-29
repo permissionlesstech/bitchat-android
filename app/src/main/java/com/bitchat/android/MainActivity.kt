@@ -49,11 +49,14 @@ import com.bitchat.android.geohash.ChannelID
 import com.bitchat.android.geohash.GeohashChannel
 import com.bitchat.android.geohash.GeohashChannelLevel
 import com.bitchat.android.groups.GroupIds
+import com.bitchat.android.invite.ChannelShare
+import com.bitchat.android.invite.InviteLink
 import com.bitchat.android.navigation.AboutRoute
 import com.bitchat.android.navigation.AppNavigator
 import com.bitchat.android.navigation.BitchatNavDisplay
 import com.bitchat.android.navigation.ChatRoute
 import com.bitchat.android.navigation.DebugSettingsRoute
+import com.bitchat.android.navigation.FriendInviteRoute
 import com.bitchat.android.navigation.LocationChannelsRoute
 import com.bitchat.android.navigation.MeshPeerListRoute
 import com.bitchat.android.navigation.PeopleRoute
@@ -90,10 +93,12 @@ import com.bitchat.android.service.ForegroundServiceStartRetry
 import com.bitchat.android.service.MeshForegroundService
 import com.bitchat.android.services.ContactDirectory
 import com.bitchat.android.ui.AboutSheet
+import com.bitchat.android.ui.AddFriendSheet
 import com.bitchat.android.ui.ChatScreen
 import com.bitchat.android.ui.ChatViewModel
 import com.bitchat.android.ui.LocationChannelsSheet
 import com.bitchat.android.ui.MeshPeerListSheet
+import com.bitchat.android.ui.geohashLevelForLength
 import com.bitchat.android.service.notifications.NotificationFocusState
 import com.bitchat.android.service.notifications.NotificationManager
 import com.bitchat.android.ui.OrientationAwareActivity
@@ -306,7 +311,7 @@ class MainActivity : OrientationAwareActivity() {
                         val pending = launchIntentState.consumePendingIntent()
                         if (pending != null) {
                             handleNotificationIntent(pending, navigator)
-                            handleVerificationIntent(pending, navigator)
+                            handleExternalUriIntent(pending, navigator)
                         }
                     }
                 }
@@ -478,7 +483,8 @@ class MainActivity : OrientationAwareActivity() {
                                 viewModel = chatViewModel,
                                 accessPrompts = accessPrompts,
                                 onDismiss = { navigator.remove(MeshPeerListRoute) },
-                                onShowVerification = { navigator.goTo(VerificationRoute()) }
+                                onShowVerification = { navigator.goTo(VerificationRoute()) },
+                                onShowAddFriend = { navigator.goTo(FriendInviteRoute()) }
                             )
                         }
 
@@ -489,6 +495,7 @@ class MainActivity : OrientationAwareActivity() {
                                 accessPrompts = accessPrompts,
                                 onDismiss = { navigator.remove(PeopleRoute) },
                                 onShowVerification = { navigator.goTo(VerificationRoute()) },
+                                onShowAddFriend = { navigator.goTo(FriendInviteRoute()) },
                                 startsAtPeople = true
                             )
                         }
@@ -579,7 +586,8 @@ class MainActivity : OrientationAwareActivity() {
                                 viewModel = chatViewModel,
                                 onDismiss = { navigator.remove(ProfileRoute) },
                                 onScan = { navigator.goTo(VerificationRoute(scans = true)) },
-                                onOpenSettings = { navigator.goTo(AboutRoute) }
+                                onOpenSettings = { navigator.goTo(AboutRoute) },
+                                onInviteFriends = { navigator.goTo(FriendInviteRoute()) }
                             )
                         }
 
@@ -643,7 +651,28 @@ class MainActivity : OrientationAwareActivity() {
                                 onDismiss = { navigator.remove(route) },
                                 viewModel = chatViewModel,
                                 targetPeerID = route.peerID,
-                                startsScanning = route.scans
+                                startsScanning = route.scans,
+                                onInviteScanned = { code ->
+                                    navigator.remove(route)
+                                    navigator.goTo(
+                                        FriendInviteRoute(initialInput = code, opensAddTab = true)
+                                    )
+                                }
+                            )
+                        }
+
+                        entry<FriendInviteRoute> { route ->
+                            AddFriendSheet(
+                                viewModel = chatViewModel,
+                                initialInput = route.initialInput,
+                                startsOnAddTab = route.opensAddTab,
+                                onDismiss = { navigator.remove(route) },
+                                onInviteAccepted = { conversationID ->
+                                    // Remove before starting the pending open so navigator.onUserNavigation
+                                    // does not cancel the newly started private-chat transition.
+                                    navigator.remove(route)
+                                    chatViewModel.showPrivateChatSheet(conversationID)
+                                }
                             )
                         }
 
@@ -757,7 +786,7 @@ class MainActivity : OrientationAwareActivity() {
         if (canDeliver) {
             val pending = activeSession.launchIntentState.consumePendingIntent() ?: return
             handleNotificationIntent(pending, activeSession.navigator)
-            handleVerificationIntent(pending, activeSession.navigator)
+            handleExternalUriIntent(pending, activeSession.navigator)
         }
     }
 
@@ -928,22 +957,67 @@ class MainActivity : OrientationAwareActivity() {
         }
     }
 
-    private fun handleVerificationIntent(intent: Intent, navigator: AppNavigator) {
+    private fun handleExternalUriIntent(intent: Intent, navigator: AppNavigator) {
         val uri = intent.data ?: return
-        if (uri.scheme != "bitchat" || uri.host != "verify") return
-
-        // Never push verification over the startup error or an uninitialized stack; always unwind
-        // cleanly to ChatRoute first and pass peerID = null so stale private-chat selection
-        // cannot bleed into an external verification deep link.
-        if (!navigator.popTo(ChatRoute)) return
-        navigator.goTo(VerificationRoute(peerID = null))
-        chatViewModel.scanQR(uri.toString())
+        routeExternalDeepLink(
+            rawUri = uri.toString(),
+            scheme = uri.scheme,
+            host = uri.host,
+            navigator = navigator,
+            onVerifyScan = chatViewModel::scanQR,
+            onEndPrivateChat = chatViewModel::endPrivateChat,
+            onSelectGeohash = { geohash ->
+                val channel = GeohashChannel(geohashLevelForLength(geohash.length), geohash)
+                chatViewModel.selectLocationChannel(ChannelID.Location(channel))
+                chatViewModel.setCurrentGeohash(geohash)
+                chatViewModel.clearNotificationsForGeohash(geohash)
+            }
+        )
     }
 
     companion object {
         private const val TAG = "MainActivity"
         private const val KEY_NAV_BACK_STACK = "nav_back_stack"
     }
+}
+
+internal fun routeExternalDeepLink(
+    rawUri: String,
+    scheme: String?,
+    host: String?,
+    navigator: AppNavigator,
+    onVerifyScan: (String) -> Unit,
+    onEndPrivateChat: () -> Unit,
+    onSelectGeohash: (String) -> Unit
+): Boolean {
+    if (scheme.equals("bitchat", ignoreCase = true) && host.equals("verify", ignoreCase = true)) {
+        // Never push verification over the startup error or an uninitialized stack; always unwind
+        // cleanly to ChatRoute first and pass peerID = null so stale private-chat selection
+        // cannot bleed into an external verification deep link.
+        if (!navigator.popTo(ChatRoute)) return false
+        navigator.goTo(VerificationRoute(peerID = null))
+        onVerifyScan(rawUri)
+        return true
+    }
+
+    if (InviteLink.parse(rawUri) != null) {
+        // External invites never auto-accept silently: unwind to ChatRoute and ask first (without
+        // starting the camera scanner).
+        if (!navigator.popTo(ChatRoute)) return false
+        onEndPrivateChat()
+        navigator.goTo(FriendInviteRoute(initialInput = rawUri, opensAddTab = true))
+        return true
+    }
+
+    val geohash = ChannelShare.parseGeohashDeepLink(rawUri)
+    if (geohash != null) {
+        if (!navigator.popTo(ChatRoute)) return false
+        onEndPrivateChat()
+        onSelectGeohash(geohash)
+        return true
+    }
+
+    return false
 }
 
 private fun WalkieTarget.toRoute(): WalkieTalkieRoute = when (this) {

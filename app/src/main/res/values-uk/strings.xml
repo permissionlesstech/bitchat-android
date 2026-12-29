@@ -1257,4 +1257,34 @@
         <item quantity="many">Тут %d людей</item>
         <item quantity="other">Тут %d людини</item>
     </plurals>
+    <string name="friend_invite_title">Запросити й додати друзів</string>
+    <string name="friend_invite_tab_my_invite">Моє запрошення</string>
+    <string name="friend_invite_tab_add_friend">Додати друга</string>
+    <string name="friend_invite_qr_title">Відскануйте, щоб додати мене</string>
+    <string name="friend_invite_subtitle">Поділіться цим посиланням або QR-кодом із другом. Перехід за ним з’єднає вас із наскрізним шифруванням — онлайн через Nostr і офлайн через Bluetooth mesh.</string>
+    <string name="friend_invite_share">Поділитися запрошенням</string>
+    <string name="friend_invite_copy">Скопіювати посилання</string>
+    <string name="friend_invite_paste_label">Або вставте посилання-запрошення</string>
+    <string name="friend_invite_add">Додати</string>
+    <string name="friend_invite_share_payload">Додай мене (@%1$s) у bitchat, щоб спілкуватися приватно — навіть офлайн:\n%2$s\n\nЗавантажити bitchat: %3$s / %4$s</string>
+    <string name="friend_invite_error_invalid">Це не схоже на дійсне посилання-запрошення bitchat.</string>
+    <string name="friend_invite_error_identity_unavailable">Ваші ключі ідентичності ще не готові. Спробуйте знову за мить.</string>
+    <string name="friend_invite_error_self">Це ваше власне посилання-запрошення — натомість поділіться ним із другом.</string>
+    <string name="friend_invite_error_blocked">Ви заблокували цю людину. Спочатку розблокуйте її в налаштуваннях.</string>
+    <string name="friend_invite_confirm">%1$s запрошує вас до чату. Ви станете обраними одне в одного.</string>
+    <string name="group_invite_link">Запросити за посиланням</string>
+    <string name="group_invite_explanation">Поділіться цим із тими, хто має приєднатися. Коли вони приймуть запрошення, додайте їх через «%1$s».</string>
+    <string name="group_invite_qr_title">Відскануйте, щоб приєднатися</string>
+    <string name="group_invite_share_payload">Приєднуйтеся до «%1$s» у bitchat:\n%2$s\n\nЗавантажити bitchat: %3$s / %4$s</string>
+    <string name="group_invite_replies">Додали вас</string>
+    <string name="group_invite_confirm">%1$s запрошує вас до цієї групи. Прийміть запрошення, щоб вас могли додати.</string>
+    <string name="group_invite_accept">Прийняти</string>
+    <string name="group_invite_accepted">Ви прийняли запрошення до %1$s. Тепер %2$s може вас додати.</string>
+    <string name="group_invite_error_member">Ви вже в цій групі.</string>
+    <string name="friend_invite_error_conflict">Це посилання не збігається з людиною, яку ви вже знаєте. Попросіть у неї нове.</string>
+    <string name="channel_share_action">Поділитися каналом</string>
+    <string name="channel_share_payload">Приєднуйся до каналу #%1$s у bitchat: bitchat://geohash/%1$s — вперше в bitchat? Завантаж на %2$s / %3$s, потім введи #%1$s у каналах локації.</string>
+    <string name="channel_share_precision_title">Поділитися точним каналом локації?</string>
+    <string name="channel_share_precision_message">Цей канал покриває невелику ділянку. Запрошення через SMS бачать оператор і обидва пристрої — воно розкриває інтерес до цього місця, а не лише те, що хтось користується bitchat.</string>
+    <string name="channel_share_precision_confirm">Все одно поділитися</string>
 </resources>
