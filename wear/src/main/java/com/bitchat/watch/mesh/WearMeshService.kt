@@ -252,8 +252,7 @@ class WearMeshService private constructor(private val context: Context) : GroupM
                 try { onPrivateMessage?.invoke(message) } catch (_: Exception) { }
                 true
             }
-            !message.isAppNotice &&
-                SpamFilter.shared.shouldHide(message, SpamFilter.meshSenderKey(message)) -> false
+            !message.isAppNotice && SpamFilter.shared.shouldHideFromMesh(message) -> false
             message.channel != null -> {
                 val channel = message.channel ?: return false
                 AppStateStore.addChannelMessage(channel, message)
