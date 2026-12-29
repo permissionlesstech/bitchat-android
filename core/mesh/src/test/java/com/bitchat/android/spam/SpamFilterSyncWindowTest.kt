@@ -156,4 +156,69 @@ class SpamFilterSyncWindowTest {
         }
         assertTrue(verdicts.all { it == SpamVerdict.ALLOWED })
     }
+
+    @Test
+    fun `long texts and links in synced history are capped on arrival`() {
+        // 25 posts of 1,000 characters, and 25 with a link, 11 minutes apart by their own times.
+        val posts = prose(25 * 25).chunked(25) { it.joinToString("").take(1_000) }
+        val long = posts.mapIndexed { i, post -> send(post, minutesAgo = 350.0 - i * 11) }
+        assertEquals(12, long.count { it == SpamVerdict.ALLOWED })
+        assertTrue(long.drop(12).all { it == SpamVerdict.CHARACTER_RATE })
+
+        val links = prose(25).mapIndexed { i, line ->
+            send("$line https://example.com/$i", sender = "mesh:bob", minutesAgo = 350.0 - i * 11)
+        }
+        assertEquals(10, links.count { it == SpamVerdict.ALLOWED })
+        assertTrue(links.drop(10).all { it == SpamVerdict.LINK_RATE })
+    }
+
+    @Test
+    fun `made-up times add at most half the live rate for someone who also writes live`() {
+        val lines = prose(1_200)
+        var next = 0
+        fun allowed(timestampMs: Long) = filter.check(
+            "mesh:mallory", "c$next", lines[next++], timestampMs, mayBeSyncedHistory = true
+        ) == SpamVerdict.ALLOWED
+        val start = now
+        var live = 0
+        var backdated = 0
+        repeat(600) { second ->
+            now = start + second * 1_000L
+            if (allowed(now)) live++
+            if (allowed(start - 5 * 60 * 60 * 1000L + second * 10_000L)) backdated++
+        }
+        assertTrue("live=$live", live in 65..66)
+        // The burst of 30, and 30 more in the 10 minutes.
+        assertTrue("backdated=$backdated", backdated in 58..60)
+    }
+
+    @Test
+    fun `the arrival budgets begin just past one hour`() {
+        val hour = 60 * 60 * 1000L
+        fun countAllowed(sender: String, ageMs: Long): Int = prose(40).withIndex().count { (i, line) ->
+            // One identity with enough room by message time, so that only arrival can limit it.
+            roomy.check(sender, "$sender$i", line, now - ageMs, mayBeSyncedHistory = true) == SpamVerdict.ALLOWED
+        }
+        assertEquals(40, countAllowed("mesh:a", ageMs = hour))
+        assertEquals(30, countAllowed("mesh:b", ageMs = hour + 1))
+        assertEquals(30, countAllowed("mesh:c", ageMs = 6 * hour))
+    }
+
+    private val roomy = SpamFilter(
+        SpamFilterConfig(
+            messageBucket = TokenBucketConfig(100.0, 1.0),
+            characterBucket = TokenBucketConfig(100_000.0, 1.0)
+        ),
+        clock = { now }
+    )
+
+    @Test
+    fun `history is shown newest first too, and a second delivery costs nothing`() {
+        val messages = prose(30).mapIndexed { i, line -> Triple("n$i", line, now - (350 - i * 9) * 60_000L) }
+        repeat(2) {
+            for ((id, line, time) in messages.reversed()) {
+                assertEquals(SpamVerdict.ALLOWED, filter.check("mesh:alice", id, line, time, mayBeSyncedHistory = true))
+            }
+        }
+    }
 }

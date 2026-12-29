@@ -52,6 +52,7 @@ class IncomingMessageAdmissionTest {
 
     @After
     fun tearDown() {
+        SpamFilter.shared.reset()
         AppStateStore.resumePrivateConversationsAfterPanic()
         AppStateStore.clear()
         AppStateStore.setConversationRepositoryForTest(null)
@@ -408,7 +409,6 @@ class IncomingMessageAdmissionTest {
                 )
             )
         }
-        SpamFilter.shared.reset()
         assertEquals(List(words.size) { true }, admitted)
     }
 

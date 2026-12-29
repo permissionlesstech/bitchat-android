@@ -97,7 +97,7 @@ Encode/Decode implementation: `com.bitchat.android.model.RequestSyncPacket` and 
 
 - **Broadcast ingress bounds** (`BroadcastPacketPolicy`, enforced in `PacketProcessor`, `MessageHandler`, and `GossipSyncManager`):
   - Broadcast `MESSAGE` and `GROUP_MESSAGE`: drop packets older than 6 hours or more than 2 minutes in the future.
-    - The spam filter judges mesh messages up to 6 hours old on their own time, so that synced history does not count as one burst. The sender chose that time, so messages over 1 hour old also spend from a per-sender budget counted on arrival: 30 at once, then 30 every 10 minutes. Of near-copies of one text, however far apart they claim to be, 3 are shown. Geohash and bridge messages are trusted for 1 hour only.
+    - The spam filter judges mesh messages up to 6 hours old on their own time, so that synced history does not count as one burst. The sender chose that time, so messages over 1 hour old also spend from per-sender budgets counted on arrival: 30 messages, 12,000 characters and 10 links at once, then 30, 6,000 and 10 every 10 minutes. Of near-copies of one text, however far apart they claim to be, 3 are shown. Geohash and bridge messages are trusted for 1 hour only.
   - Broadcast `FRAGMENT` and `FILE_TRANSFER`: drop packets older than 15 minutes or more than 2 minutes in the future. Fragments of a `BOARD_POST` may be up to 7 days and 1 hour old.
 - **Announcement staleness & historical key retention**:
   - Store the most recent live `ANNOUNCE` per peer ID within `STALE_PEER_TIMEOUT_MS` (3 minutes).

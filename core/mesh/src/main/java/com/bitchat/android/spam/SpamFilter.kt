@@ -73,9 +73,29 @@ class SpamFilter(
         )
         val history = ArrayDeque<Fingerprint>()
 
-        /** Arrival-time budget for synced history ([SpamFilterConfig.syncedHistoryBucket]). */
-        var syncedHistoryTokens = config.syncedHistoryBucket.capacity
-        var syncedHistoryRefilledAtMs = -1L
+        val syncedHistory = ArrivalBudget(
+            listOf(config.syncedHistoryBucket, config.syncedHistoryCharacterBucket, config.syncedHistoryLinkBucket)
+        )
+    }
+
+    /** What synced history may cost by the time it arrives, in the order of [SenderState.rate]. */
+    private class ArrivalBudget(private val buckets: List<TokenBucketConfig>) {
+        private val tokens = DoubleArray(buckets.size) { buckets[it].capacity }
+        private var refilledAtMs: Long? = null
+
+        /** The first bucket that cannot pay [costs], or -1. */
+        fun firstShort(nowMs: Long, costs: DoubleArray): Int {
+            val seconds = refilledAtMs?.let { (nowMs - it).coerceAtLeast(0L) / 1000.0 } ?: 0.0
+            refilledAtMs = nowMs
+            for (b in buckets.indices) {
+                tokens[b] = minOf(buckets[b].capacity, tokens[b] + seconds * buckets[b].refillPerSecond)
+            }
+            return buckets.indices.firstOrNull { tokens[it] < costs[it] } ?: -1
+        }
+
+        fun spend(costs: DoubleArray) {
+            for (b in buckets.indices) tokens[b] -= costs[b]
+        }
     }
 
     private val senders = object : LinkedHashMap<String, SenderState>(64, 0.75f, true) {
@@ -111,6 +131,10 @@ class SpamFilter(
         }
         return false
     }
+
+    /** [shouldHide] for a public or channel message from a mesh transport, live or synced. */
+    fun shouldHideFromMesh(message: BitchatMessage): Boolean =
+        shouldHide(message, meshSenderKey(message), mayBeSyncedHistory = true)
 
     /** Checks a received message; [senderKey] must identify the author stably within a transport. */
     fun check(
@@ -205,8 +229,8 @@ class SpamFilter(
         if (length < repetition.minRepeatedMessageLength) return false
         val copies = state.history.count { isNearCopy(it, message) }
         if (copies > repetition.allowedRepeats) return true
-        return isSyncedHistory &&
-            state.history.count { hasSameText(it, message) } > config.syncedHistoryAllowedRepeats
+        return isSyncedHistory && state.history.count { hasSameText(it, message) } >
+            maxOf(config.syncedHistoryAllowedRepeats, repetition.allowedRepeats)
     }
 
     private fun repeatsOtherSenders(senderKey: String, length: Int, message: Fingerprint): Boolean {
@@ -248,24 +272,17 @@ class SpamFilter(
         isText: Boolean,
         isSyncedHistory: Boolean
     ): SpamVerdict {
-        // Synced history also spends an arrival-time budget, so that backdating buys little over
-        // the live rate.
-        if (isSyncedHistory) {
-            val bucket = config.syncedHistoryBucket
-            if (state.syncedHistoryRefilledAtMs >= 0 && nowMs > state.syncedHistoryRefilledAtMs) {
-                val refill = (nowMs - state.syncedHistoryRefilledAtMs) / 1000.0 * bucket.refillPerSecond
-                state.syncedHistoryTokens = minOf(bucket.capacity, state.syncedHistoryTokens + refill)
-            }
-            state.syncedHistoryRefilledAtMs = nowMs
-            if (state.syncedHistoryTokens < 1.0) return SpamVerdict.MESSAGE_RATE
-        }
         val characters = if (isText) content.codePointCount(0, content.length).toDouble() else 0.0
         val links = if (isText) LinkCounter.count(content).toDouble() else 0.0
-        return when (state.rate.tryAdmit(timeMs, doubleArrayOf(1.0, characters, links))) {
-            -1 -> {
-                if (isSyncedHistory) state.syncedHistoryTokens -= 1.0
-                SpamVerdict.ALLOWED
-            }
+        val costs = doubleArrayOf(1.0, characters, links)
+        // Synced history also pays on arrival, so that made-up times buy little over the live rate.
+        var exceeded = if (isSyncedHistory) state.syncedHistory.firstShort(nowMs, costs) else -1
+        if (exceeded == -1) {
+            exceeded = state.rate.tryAdmit(timeMs, costs)
+            if (exceeded == -1 && isSyncedHistory) state.syncedHistory.spend(costs)
+        }
+        return when (exceeded) {
+            -1 -> SpamVerdict.ALLOWED
             0 -> SpamVerdict.MESSAGE_RATE
             1 -> SpamVerdict.CHARACTER_RATE
             else -> SpamVerdict.LINK_RATE

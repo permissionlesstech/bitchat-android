@@ -36,12 +36,23 @@ data class SpamFilterConfig(
     val syncedHistoryBackdateMs: Long = BroadcastPacketPolicy.PUBLIC_MESSAGE_MAX_AGE_MS,
     /**
      * The sender chose the time of a message, so everything judged further back than
-     * [maxBackdateMs] also spends from this budget, counted on arrival: a burst of 30, then 30
-     * every 10 minutes. Backdating then buys little over the live rate.
+     * [maxBackdateMs] also spends from three budgets counted on arrival: messages, characters and
+     * links. Each allows a burst and then half the live rate, which is all that made-up times can
+     * add. Messages: 30, then 30 every 10 minutes.
      */
     val syncedHistoryBucket: TokenBucketConfig = TokenBucketConfig(
         capacity = 30.0,
         refillPerSecond = 30.0 / 600.0
+    ),
+    /** Characters of synced history: 12,000, then 6,000 every 10 minutes. */
+    val syncedHistoryCharacterBucket: TokenBucketConfig = TokenBucketConfig(
+        capacity = 12_000.0,
+        refillPerSecond = 6_000.0 / 600.0
+    ),
+    /** Links in synced history: 10, then 10 every 10 minutes. */
+    val syncedHistoryLinkBucket: TokenBucketConfig = TokenBucketConfig(
+        capacity = 10.0,
+        refillPerSecond = 10.0 / 600.0
     ),
     /**
      * How many near-copies among a sender's recent messages such a message may have, however far
