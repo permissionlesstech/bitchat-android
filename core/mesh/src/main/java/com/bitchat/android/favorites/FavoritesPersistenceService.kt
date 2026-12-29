@@ -304,7 +304,7 @@ class FavoritesPersistenceService private constructor(
                 theyFavoritedUs = isMutual || existing?.theyFavoritedUs == true,
                 favoritedAt = if (existing?.isFavorite == true) existing.favoritedAt else now,
                 lastUpdated = now,
-                peerSigningPublicKey = peerSigningPublicKey?.copyOf() ?: existing?.peerSigningPublicKey
+                peerSigningPublicKey = existing?.peerSigningPublicKey ?: peerSigningPublicKey?.copyOf()
             )
             saveFavoritesLocked()
             if (ContactIdentityResolver.isMeshPeerId(shortPeerID)) {
@@ -317,7 +317,7 @@ class FavoritesPersistenceService private constructor(
 
     /**
      * Keeps what someone we already know told us about themselves when they accepted our invite. A
-     * name we have stays.
+     * name or signing key we have stays.
      */
     fun updateFromInvite(noisePublicKey: ByteArray, nickname: String?, signingPublicKey: ByteArray) {
         val keyHex = ContactIdentityResolver.noiseKeyHex(noisePublicKey)
@@ -326,7 +326,7 @@ class FavoritesPersistenceService private constructor(
             val updated = existing.copy(
                 peerNickname = nickname?.takeIf { existing.peerNickname.equals("Unknown", ignoreCase = true) }
                     ?: existing.peerNickname,
-                peerSigningPublicKey = signingPublicKey.copyOf()
+                peerSigningPublicKey = existing.peerSigningPublicKey ?: signingPublicKey.copyOf()
             )
             if (updated == existing) return@synchronized false
             favorites[keyHex] = updated.copy(lastUpdated = Date())

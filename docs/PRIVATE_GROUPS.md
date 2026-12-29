@@ -170,9 +170,10 @@ A link with a missing or wrong signature is no invite; only `e` may be missing.
    blocked, or we are in the group already. Android then sends them the signed `[FAVORITED]` message of a friend
    invite. Over Nostr it ends with `:name=` and the nickname in base64url, which iOS skips. **iOS
    accepts without telling the inviter**, who has to know the person by other means.
-3. The inviter's app stores the Ed25519 key of a message that has both signatures. *Add members*
-   lists people who favorited us, but are not our favorites, under *Added you*. They chose
-   their name themselves, so commands that take a name never pick them.
+3. The inviter's app stores the Ed25519 key of a message that has both signatures. That key stays: a
+   later invite or acceptance with another one is refused, unless a Noise session has proven it.
+   *Add members* lists people who favorited us, but are not our favorites, under *Added you*. They
+   chose their name themselves, so commands that take a name never pick them.
 4. An admin adds them, and they get the group state like anyone else.
 
 ### Older iOS signatures
@@ -432,8 +433,8 @@ any other person.
 - Files other than photos and voice notes in groups.
 
 Capability bit 3 in the announcement (see `ANNOUNCEMENT_GOSSIP.md`) says that a device
-supports groups. Invites are offered only to people with that bit, and to people we never met whose
-invite or acceptance was signed with their Ed25519 key: every version that does so supports groups.
+supports groups. Invites are offered only to people with that bit, and to people whose invite or
+acceptance was signed with their Ed25519 key: every version that does so supports groups.
 
 ## Tests
 

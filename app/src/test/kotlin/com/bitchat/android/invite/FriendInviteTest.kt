@@ -1,10 +1,14 @@
 package com.bitchat.android.invite
 
+import com.bitchat.android.favorites.FavoriteControlMessage
 import com.bitchat.android.favorites.FavoritesPersistenceService
 import com.bitchat.android.identity.SecureIdentityStateManager
+import com.bitchat.android.mesh.MeshService
+import com.bitchat.android.mesh.PeerInfo
 import com.bitchat.android.model.AuthenticatedPeerState
 import com.bitchat.android.model.PeerCapabilities
 import com.bitchat.android.nostr.NostrIdentity
+import com.bitchat.android.nostr.NostrIdentityBridge
 import org.bouncycastle.crypto.params.Ed25519PrivateKeyParameters
 import org.bouncycastle.crypto.signers.Ed25519Signer
 import org.junit.After
@@ -15,6 +19,10 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.mockito.Mockito
+import org.mockito.kotlin.any
+import org.mockito.kotlin.mock
+import org.mockito.kotlin.whenever
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
@@ -295,5 +303,96 @@ class FriendInviteTest {
         assertEquals("zoë: the 2nd", nameIn(payload))
         assertEquals("sender", nameIn(payload.substringBefore(":name=")))
         assertEquals("sender", nameIn(payload.substringBefore(":name=") + ":name=%%%"))
+    }
+
+    @Test
+    fun `the signing key of an earlier invite is neither replaced nor contradicted`() {
+        val app = RuntimeEnvironment.getApplication()
+        val prefs = app.getSharedPreferences("invite-key-test", Context.MODE_PRIVATE)
+        prefs.edit().clear().commit()
+        val identityManager = SecureIdentityStateManager(prefs, testOnly = true)
+        FavoritesPersistenceService.initializeForTesting(identityManager)
+        val favorites = FavoritesPersistenceService.shared
+
+        val noiseKey = ByteArray(32) { (it + 0x10).toByte() }
+        val nostr = NostrIdentity.generate()
+        fun signedWith(seed: Byte): FriendInvite {
+            val (edPriv, edPub) = makeEd25519KeyPair(seed)
+            return requireNotNull(
+                FriendInvite.makeSigned("alice", noiseKey, edPub, nostr) { signEd25519(edPriv, it) }
+            )
+        }
+        fun canBind(invite: FriendInvite) =
+            FriendInviteSupport.canBindNostrIdentityFromUnauthenticatedChannel(
+                noiseKey = invite.noisePublicKey,
+                signingKey = invite.signingPublicKey,
+                nostrNpub = invite.nostrNpub,
+                hasVerifiedEd25519Binding = invite.hasVerifiedEd25519Binding,
+                favorites = FavoritesPersistenceService.shared,
+                identityManager = identityManager
+            )
+
+        val first = signedWith(0x60)
+        val other = signedWith(0x70)
+        assertTrue(canBind(first))
+        favorites.establishFavorite(noiseKey, first.nostrNpub, "alice", first.signingPublicKey, isMutual = false)
+        assertTrue(canBind(first))
+        assertFalse(canBind(other))
+
+        favorites.updateFromInvite(noiseKey, "alice", other.signingPublicKey)
+        favorites.establishFavorite(noiseKey, other.nostrNpub, "alice", other.signingPublicKey, isMutual = false)
+        fun keptKey() = FavoritesPersistenceService.shared.getFavoriteStatus(noiseKey)?.peerSigningPublicKey?.toList()
+        assertEquals(first.signingPublicKey.toList(), keptKey())
+        // Also after a restart.
+        FavoritesPersistenceService.resetForTesting()
+        FavoritesPersistenceService.initializeForTesting(identityManager)
+        assertEquals(first.signingPublicKey.toList(), keptKey())
+
+        // A Noise session is proof of another key.
+        identityManager.storeAuthenticatedPeerState(
+            first.noiseFingerprint,
+            AuthenticatedPeerState(PeerCapabilities.NONE, other.signingPublicKey)
+        )
+        assertTrue(canBind(other))
+        assertFalse(canBind(first))
+    }
+
+    @Test
+    fun `a name cannot turn the text around it or break the line`() {
+        assertEquals("alice", FriendInvite.sanitizedNickname("\u202Eal\u2066i\nce\u0000\u200F"))
+        assertEquals("friend", FriendInvite.sanitizedNickname("\u202E\n"))
+        // Joiners hold emoji together.
+        assertEquals("👩\u200D🚀", FriendInvite.sanitizedNickname("👩\u200D🚀"))
+    }
+
+    @Test
+    fun `only peers with private groups get the signed favorite over the mesh`() {
+        val context = RuntimeEnvironment.getApplication()
+        val npub = NostrIdentity.generate().npub
+        val (edPriv, edPub) = makeEd25519KeyPair(0x21)
+        val mesh = mock<MeshService>()
+        whenever(mesh.getStaticNoisePublicKey()).thenReturn(ByteArray(32) { (it + 1).toByte() })
+        whenever(mesh.getSigningPublicKey()).thenReturn(edPub)
+        whenever(mesh.signData(any())).thenAnswer { signEd25519(edPriv, it.getArgument(0)) }
+        fun peer(id: String, capabilities: PeerCapabilities?) = whenever(mesh.getPeerInfo(id)).thenReturn(
+            PeerInfo(id, id, true, true, null, null, true, 0L, capabilities)
+        )
+        peer("new", PeerCapabilities.GROUPS)
+        peer("old", PeerCapabilities.NONE)
+        fun control(peerID: String, isFavorite: Boolean) =
+            FriendInviteSupport.meshFavoriteControl(context, mesh, peerID, isFavorite, npub)
+
+        val plain = FavoriteControlMessage.encode(true, npub)
+        assertEquals(plain, control("old", true))
+        assertEquals(plain, control("stranger", true))
+        // Our Nostr identity is stored with the AndroidKeyStore, which JVM tests lack.
+        Mockito.mockConstruction(SecureIdentityStateManager::class.java).use {
+            try {
+                assertTrue(FavoriteControlMessage.hasSignedIdentityBundle(control("new", true)))
+            } finally {
+                NostrIdentityBridge.clearAllAssociations(context)
+            }
+        }
+        assertEquals(FavoriteControlMessage.encode(false, npub), control("new", false))
     }
 }

@@ -287,6 +287,7 @@ internal fun GroupInfoPage(
     var showsRadar by rememberSaveable { mutableStateOf(false) }
     val myFingerprint = remember { viewModel.getMyFingerprint().lowercase() }
     val canManage = group.isAdmin(myFingerprint)
+    val canInvite = canManage && group.members.size < BitchatGroup.MAX_MEMBERS
     val loadedRoutes = memberRoutes(group, viewModel)
     val routes = loadedRoutes.orEmpty()
     // They arrive while the page still slides in, and what they add is then simply there.
@@ -396,7 +397,7 @@ internal fun GroupInfoPage(
                         )
                     }
                 }
-                PaperReveal(canManage && group.members.size < BitchatGroup.MAX_MEMBERS) {
+                PaperReveal(canInvite) {
                     Column {
                         PaperDivider(startInset = GroupPersonDividerInset)
                         MembersActionRow(
@@ -450,7 +451,12 @@ internal fun GroupInfoPage(
         )
     }
     if (isInviting) {
-        GroupInviteSheet(group, viewModel::buildGroupInvite, onDismiss = { isInviting = false })
+        GroupInviteSheet(
+            group = group,
+            buildInvite = viewModel::buildGroupInvite,
+            onDismiss = { isInviting = false },
+            isOpen = canInvite && !isGone
+        )
     }
     removing?.let { member ->
         ConfirmationDialog(

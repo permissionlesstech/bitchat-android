@@ -168,8 +168,16 @@
                     android:path="/crew" />
                 <data
                     android:scheme="https"
+                    android:host="bitchat.free"
+                    android:path="/crew/" />
+                <data
+                    android:scheme="https"
                     android:host="www.bitchat.free"
                     android:path="/crew" />
+                <data
+                    android:scheme="https"
+                    android:host="www.bitchat.free"
+                    android:path="/crew/" />
             </intent-filter>
         </activity>
 

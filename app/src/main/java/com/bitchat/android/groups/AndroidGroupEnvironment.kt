@@ -71,14 +71,16 @@ class AndroidGroupEnvironment internal constructor(
             val pubkeyHex = nostrPubkeyHex(favorite) ?: return@forEach
             if (fingerprint in contacts) return@forEach
             val proven = identities().getAuthenticatedPeerState(fingerprint)
+            val signingKey = proven?.signingPublicKey ?: favorite.peerSigningPublicKey
             contacts[fingerprint] = GroupContact(
                 fingerprint,
-                proven?.signingPublicKey ?: favorite.peerSigningPublicKey,
+                signingKey,
                 favorite.peerNickname.takeUnless { it.equals("Unknown", ignoreCase = true) }
                     ?: AccountNostrConversations.shortNpub(pubkeyHex)
                     ?: favorite.peerNickname,
-                // Every version that signs invites with this key has private groups.
-                if (proven == null && favorite.peerSigningPublicKey != null) GroupSupport.SUPPORTED
+                // Every version that signs invites with this key has private groups, also if they had
+                // none when we last met.
+                if (signingKey != null && signingKey.contentEquals(favorite.peerSigningPublicKey)) GroupSupport.SUPPORTED
                 else GroupSupport.from(proven?.capabilities, hasVerifiedAnnouncement = false),
                 isOnMesh = false,
                 nostrPubkeyHex = pubkeyHex,

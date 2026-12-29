@@ -163,4 +163,34 @@ class AddFriendSheetTest {
         compose.onNodeWithText("Cancel").performScrollTo().performClick()
         assertEquals(true, isDismissed)
     }
+
+    @Test
+    fun `two quick taps on Accept add the person once`() {
+        val invite = requireNotNull(FriendInvite.parse(goldenInviteUrl))
+        var accepted = 0
+        compose.setContent {
+            val resources = EnglishResources(RuntimeEnvironment.getApplication().resources)
+            CompositionLocalProvider(LocalResources provides resources) {
+                BitchatTheme {
+                    AddFriendSheetContent(
+                        nickname = "bob",
+                        myInvite = null,
+                        initialInput = "bitchat://crew?${GroupInviteTest.TRIP}",
+                        startsOnAddTab = true,
+                        onAcceptInvite = {
+                            accepted++
+                            FriendInviteAcceptResult.Accepted(invite, invite.contactConversationID)
+                        },
+                        onDismiss = {},
+                        onInviteAccepted = {}
+                    )
+                }
+            }
+        }
+
+        val accept = compose.onNodeWithText("Accept").performScrollTo()
+        accept.performClick()
+        accept.performClick()
+        assertEquals(1, accepted)
+    }
 }

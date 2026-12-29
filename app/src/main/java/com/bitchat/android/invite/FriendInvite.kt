@@ -6,6 +6,7 @@ import com.bitchat.android.favorites.FavoritesPersistenceService
 import com.bitchat.android.groups.GroupRuntime
 import com.bitchat.android.identity.SecureIdentityStateManager
 import com.bitchat.android.mesh.MeshService
+import com.bitchat.android.model.PeerCapabilities
 import com.bitchat.android.nostr.NostrCrypto
 import com.bitchat.android.nostr.NostrIdentity
 import com.bitchat.android.nostr.NostrIdentityBridge
@@ -163,6 +164,8 @@ class FriendInvite(
         const val CURRENT_VERSION = "1"
         private const val NAME = "invite"
         private const val NAME_FIELD = "name="
+        /** They can turn the text around them. Joiners stay, since emoji need them. */
+        private const val BIDI_CONTROLS = "\u061C\u200E\u200F\u202A\u202B\u202C\u202D\u202E\u2066\u2067\u2068\u2069"
         const val MAX_NICKNAME_LENGTH = 32
 
         private val BINDING_DOMAIN = "bitchat-invite-v1".toByteArray(Charsets.UTF_8)
@@ -380,7 +383,8 @@ class FriendInvite(
         }
 
         internal fun sanitizedNickname(raw: String): String {
-            val trimmed = raw.trim()
+            // Nobody signs the name in a link, and it stands in the question whether to accept.
+            val trimmed = raw.filterNot { it.isISOControl() || it in BIDI_CONTROLS }.trim()
             if (trimmed.isEmpty()) return "friend"
             val codePoints = trimmed.codePointCount(0, trimmed.length)
             if (codePoints <= MAX_NICKNAME_LENGTH) return trimmed
@@ -445,20 +449,27 @@ object FriendInviteSupport {
     }
 
     /**
-     * What tells a peer on the mesh that we favorite them. Android versions without invites read an
-     * npub only from the plain message, and iOS trusts one only in the signed message, so both go
-     * out. The signed one leaves out the Ed25519 signature to fit into 255 bytes.
+     * What tells [peerID] on the mesh that we favorite them. iOS trusts an npub only in the signed
+     * message, and Android up to 2.2.0 reads it only from the plain one. That Android has no private
+     * groups, which tells the two apart; both messages would show it two notices. The signed one
+     * leaves out the Ed25519 signature to fit into 255 bytes.
      */
-    fun meshFavoriteControls(
+    fun meshFavoriteControl(
         context: Context,
         meshService: MeshService,
+        peerID: String,
         isFavorite: Boolean,
         myNpub: String?
-    ): List<String> = listOfNotNull(
-        FavoriteControlMessage.encode(isFavorite, myNpub),
-        if (isFavorite) buildMyFavoriteAcceptancePayload(context, meshService, includeEd25519Binding = false)
-        else null
-    )
+    ): String {
+        val readsSigned = meshService.getPeerInfo(peerID)?.capabilities
+            ?.contains(PeerCapabilities.GROUPS) == true
+        val signed = if (isFavorite && readsSigned) {
+            buildMyFavoriteAcceptancePayload(context, meshService, includeEd25519Binding = false)
+        } else {
+            null
+        }
+        return signed ?: FavoriteControlMessage.encode(isFavorite, myNpub)
+    }
 
     /**
      * Validates whether an unauthenticated-for-Noise channel (a `FriendInvite` link or a Nostr
@@ -506,6 +517,14 @@ object FriendInviteSupport {
         val shortPeerID = ContactIdentityResolver.peerIdForNoiseKey(noiseKey)
         val authSigningKey = identityManager.getAuthenticatedSigningKey(fingerprint)
         if (authSigningKey != null && !authSigningKey.contentEquals(signingKey)) {
+            return false
+        }
+        // The key of an earlier signed invite stays, or whoever got hold of the Nostr key alone could
+        // take the person's place in groups. Only a Noise session proves another one.
+        val invitedSigningKey = favorites.getFavoriteStatus(noiseKey)?.peerSigningPublicKey
+        if (authSigningKey == null && invitedSigningKey != null &&
+            !invitedSigningKey.contentEquals(signingKey)
+        ) {
             return false
         }
         val liveMeshSigningKey = meshService?.getPeerInfo(shortPeerID)

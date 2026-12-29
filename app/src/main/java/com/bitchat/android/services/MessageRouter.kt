@@ -811,9 +811,8 @@ class MessageRouter private constructor(
         if (meshTarget != null && mesh.getPeerInfo(meshTarget)?.isConnected == true && mesh.hasEstablishedSession(meshTarget)) {
             val myNpub = try { com.bitchat.android.nostr.NostrIdentityBridge.getCurrentNostrIdentity(context)?.npub } catch (_: Exception) { null }
             val nickname = mesh.getPeerNicknames()[meshTarget] ?: meshTarget
-            FriendInviteSupport.meshFavoriteControls(context, mesh, isFavorite, myNpub).forEach { content ->
-                mesh.sendPrivateMessage(content, meshTarget, nickname, null)
-            }
+            val content = FriendInviteSupport.meshFavoriteControl(context, mesh, meshTarget, isFavorite, myNpub)
+            mesh.sendPrivateMessage(content, meshTarget, nickname, null)
         } else {
             nostr.sendFavoriteNotification(
                 to = resolution.noiseKeyHex ?: toPeerID,

@@ -136,6 +136,9 @@ internal fun AddFriendSheetContent(
     var inviteInput by rememberSaveable(initialInput) { mutableStateOf(initialInput) }
     var errorRes by rememberSaveable(initialInput) { mutableStateOf<Int?>(null) }
 
+    // The page is on its way out, and a second tap must not tell them twice.
+    var isAccepted by remember { mutableStateOf(false) }
+
     // As soon as there is an invite, it takes the place of everything else.
     val invite = remember(inviteInput) { InviteLink.parse(inviteInput) }
 
@@ -145,9 +148,11 @@ internal fun AddFriendSheetContent(
     }
 
     fun submitCandidate(raw: String) {
+        if (isAccepted) return
         when (val result = onAcceptInvite(raw)) {
             is FriendInviteAcceptResult.Accepted -> {
                 errorRes = null
+                isAccepted = true
                 onInviteAccepted(result.conversationID)
             }
             is FriendInviteAcceptResult.Failed -> {
@@ -182,7 +187,8 @@ internal fun AddFriendSheetContent(
                     InviteConfirmation(
                         invite = shownInvite,
                         errorRes = errorRes,
-                        onAccept = { submitCandidate(inviteInput) },
+                        // Not while it fades out after Cancel.
+                        onAccept = { if (invite != null) submitCandidate(inviteInput) },
                         onCancel = {
                             if (opensWithInviteLink) onDismiss() else enter("")
                         }

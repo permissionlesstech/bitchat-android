@@ -140,9 +140,8 @@ class UnifiedMeshService(
         }
         val nickname = getPeerNicknames()[peerID] ?: peerID
         if (!hasEstablishedSession(peerID)) return
-        FriendInviteSupport.meshFavoriteControls(context, this, isFavorite, myNpub).forEach { content ->
-            sendPrivateMessage(content, peerID, nickname, java.util.UUID.randomUUID().toString())
-        }
+        val content = FriendInviteSupport.meshFavoriteControl(context, this, peerID, isFavorite, myNpub)
+        sendPrivateMessage(content, peerID, nickname, java.util.UUID.randomUUID().toString())
     }
 
     override fun sendVerifyChallenge(peerID: String, noiseKeyHex: String, nonceA: ByteArray) {

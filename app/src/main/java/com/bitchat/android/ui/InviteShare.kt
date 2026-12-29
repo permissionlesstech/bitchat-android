@@ -153,7 +153,9 @@ private fun InviteActions(invite: SharedInvite) {
 internal fun GroupInviteSheet(
     group: BitchatGroup,
     buildInvite: suspend (BitchatGroup) -> GroupInvite?,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    /** False once we can add nobody, which is what the link would lead to. */
+    isOpen: Boolean = true
 ) {
     val shareFormat = stringResource(R.string.group_invite_share_payload)
     // Only what the invite says about the group. Someone who joins meanwhile makes no new one.
@@ -166,7 +168,7 @@ internal fun GroupInviteSheet(
             )
         } ?: SharedInviteState.Unavailable
     }
-    GroupSheet(title = R.string.group_invite_link, onDismiss = onDismiss) {
+    GroupSheet(title = R.string.group_invite_link, onDismiss = onDismiss, isOpen = isOpen) {
         item {
             InviteShareContent(
                 state = state,

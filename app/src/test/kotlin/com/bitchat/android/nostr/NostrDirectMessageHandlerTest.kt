@@ -861,6 +861,27 @@ class NostrDirectMessageHandlerTest {
                 rumorCreatedAt = now,
                 giftWrapCreatedAt = now
             )
+            // Blocked by their Noise identity, they reach us no better with a Nostr key we never saw.
+            dataManager.addBlockedUser(invite.noiseFingerprint)
+            val blockedWrap = privateMessageGiftWrap(
+                content = requireNotNull(
+                    NostrEmbeddedBitChat.encodePMForNostr(
+                        content = invite.favoriteAcceptancePayload(includeEd25519Binding = true),
+                        messageID = "blocked-fav",
+                        recipientPeerID = "0011223344556677",
+                        senderPeerID = invite.shortPeerID
+                    )
+                ),
+                sender = inviteeNostr,
+                recipient = inviterNostr,
+                rumorCreatedAt = now,
+                giftWrapCreatedAt = now
+            )
+            handler.onGiftWrap(blockedWrap, geohash = "", identity = inviterNostr)
+            org.junit.Assert.assertNull(
+                com.bitchat.android.favorites.FavoritesPersistenceService.shared.getFavoriteStatus(inviteeNoise)
+            )
+            dataManager.removeBlockedUser(invite.noiseFingerprint)
             handler.onGiftWrap(validWrap, geohash = "", identity = inviterNostr)
 
             val rel = com.bitchat.android.favorites.FavoritesPersistenceService.shared.getFavoriteStatus(inviteeNoise)
