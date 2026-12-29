@@ -18,7 +18,11 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onFirst
 import java.io.File
+import com.bitchat.android.ui.media.PhotoCaption
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.ExternalResource
@@ -66,8 +70,32 @@ class SharedMediaStripTest {
     }
 
     @Test
+    fun `the others glide along when a new photo arrives`() {
+        val older = photo("older", Color.RED)
+        val newer = photo("newer", Color.BLUE)
+        var media by mutableStateOf(listOf(older))
+        show { media }
+        waitForTiles(Color.RED)
+        fun lefts() = compose.onAllNodesWithContentDescription("label").fetchSemanticsNodes()
+            .map { it.boundsInRoot.left }
+        val first = lefts().single()
+
+        compose.mainClock.autoAdvance = false
+        compose.runOnUiThread { media = listOf(newer, older) }
+        val frames = List(60) {
+            compose.mainClock.advanceTimeByFrame()
+            lefts().max()
+        }
+
+        assertEquals("the new one is first", first, lefts().min(), 1f)
+        val steps = (listOf(first) + frames).zipWithNext { a, b -> b - a }
+        assertTrue("$first, $frames", steps.max() < (frames.last() - first) * 0.4f)
+        assertTrue(frames.last() > first)
+    }
+
+    @Test
     fun `a photo replaces one that could not be read`() {
-        val broken = SharedMediaItem("broken", folder.newFile("broken.png").path, isPhoto = true, sentAt = 0)
+        val broken = SharedMediaItem("broken", folder.newFile("broken.png").path, isPhoto = true, caption = PhotoCaption(sender = null, sentAtMs = 0))
         var media by mutableStateOf(listOf(broken))
         show { media }
         waitUntilFailed()
@@ -75,6 +103,27 @@ class SharedMediaStripTest {
         media = listOf(photo("readable", Color.BLUE))
 
         waitForTiles(Color.BLUE)
+    }
+
+    @Test
+    fun `an open photo stays when it or another one is deleted`() {
+        val older = photo("older", Color.RED)
+        val newer = photo("newer", Color.BLUE)
+        var media by mutableStateOf(listOf(newer, older))
+        lateinit var opener: SharedMediaOpener
+        compose.setContent {
+            CompositionLocalProvider(LocalResources provides labelResources()) {
+                opener = rememberSharedMediaOpener(media)
+            }
+        }
+        compose.runOnIdle { opener.open(older) }
+        compose.waitForIdle()
+
+        media = listOf(newer)
+        compose.waitForIdle()
+
+        compose.onAllNodesWithContentDescription("label").onFirst().assertExists()
+        assertEquals(older, opener.openedPicture)
     }
 
     private fun show(media: () -> List<SharedMediaItem>) = compose.setContent {
@@ -109,7 +158,7 @@ class SharedMediaStripTest {
         val file: File = folder.newFile("$id.png")
         val bitmap = Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888).apply { eraseColor(color) }
         file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
-        return SharedMediaItem(id, file.path, isPhoto = true, sentAt = 0)
+        return SharedMediaItem(id, file.path, isPhoto = true, caption = PhotoCaption(sender = null, sentAtMs = 0))
     }
 
     /** Local JVM tests do not package app resources, so every label resolves to a placeholder. */

@@ -11,6 +11,13 @@ interface MeshGroupTrafficHandler {
     fun onGroupInvite(remoteStaticKey: ByteArray, payload: ByteArray)
     fun onGroupKeyUpdate(remoteStaticKey: ByteArray, payload: ByteArray)
     fun onGroupMessage(payload: ByteArray)
+
+    /** Someone nearby, of any crew, wants to be found; see [MeshCrewBeacons]. */
+    fun onCrewBeacon(beacon: HeardCrewBeacon) = Unit
+
+    /** A new link to someone nearby can carry packets now. Who it is may not be known yet. */
+    fun onLinkReady() = Unit
+
     /**
      * Where a live voice frame that names [groupID] belongs, or null if it must be dropped: we are
      * not in that group, or the sender is not, or they are blocked. Asked for every frame, so that
@@ -29,7 +36,7 @@ data class GroupVoiceRoute(
 )
 
 object MeshGroupTraffic {
-    /** Null in apps without private groups, such as Wear, which only relay group messages. */
+    /** Null until the app runs private groups; group messages are only relayed then. */
     @Volatile
     var handler: MeshGroupTrafficHandler? = null
 }

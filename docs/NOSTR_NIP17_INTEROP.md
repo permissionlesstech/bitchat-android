@@ -41,6 +41,8 @@ BitChat Android supports two distinct private-envelope formats for kind-`1059` g
   - Inside `NIP44_V2` -> records `BITCHAT_NIP44_V2`. Outbound 1:1 DMs, ACKs, and private group deliveries to that peer use `NIP44_V2`.
     - A BitChat payload too large for a NIP-44 v2 layer (more than 65,535 plaintext bytes, e.g. a maximum-length group message) is sent as `LEGACY_V2` instead, which BitChat receivers still accept. The receiver then records `BITCHAT_LEGACY_V2` for that sender until its next `NIP44_V2` envelope.
   - Inside `LEGACY_V2` -> records `BITCHAT_LEGACY_V2`. Outbound traffic stays on `LEGACY_V2`.
+- **Signed invites:** every app that makes a friend or group invite reads `NIP44_V2`, so a valid one records `BITCHAT_NIP44_V2`, unless the peer was seen to use `LEGACY_V2`.
+- **Favorites:** a peer in `BITCHAT_NIP44_V2` gets the signed `[FAVORITED]` message, others the plain `[FAVORITED]:<npub>`. Android up to 2.2.0 drops private messages over 255 bytes, which the signed one is. Accepting an invite always sends the signed one.
 - **Observed account-mailbox non-`bitchat1:` plaintext traffic:**
   - Drops `verify:` prefixes, blank bodies, or bodies exceeding `16,384` UTF-8 bytes.
   - Records `STANDARD_NIP17_PLAINTEXT` and maps `nostr_<16hex> -> <64hex>` as an account DM alias.

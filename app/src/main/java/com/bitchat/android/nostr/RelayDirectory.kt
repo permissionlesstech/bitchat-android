@@ -197,12 +197,11 @@ object RelayDirectory {
                 }
 
                 val ok = try {
-                    // Wait for Tor route if Tor is enabled and still bootstrapping.
-                    val tor = com.bitchat.android.net.ArtiTorManager.getInstance()
-                    if (tor.currentSocksAddress() != null && !tor.isProxyEnabled()) {
-                        tor.awaitSelectedRoute(30_000L)
+                    if (com.bitchat.android.net.ArtiTorManager.getInstance().awaitSelectedRoute(30_000L)) {
+                        fetchAndMaybeSwap(application)
+                    } else {
+                        false
                     }
-                    fetchAndMaybeSwap(application)
                 } catch (e: kotlinx.coroutines.CancellationException) {
                     throw e
                 } catch (e: Exception) {

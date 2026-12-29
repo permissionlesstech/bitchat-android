@@ -60,8 +60,8 @@ class QuotedRepliesTest {
     }
 
     @Test
-    fun `system lines and reactions cannot be replied to`() {
-        assertNull(QuotedReplies.target(message("system", "Tor started"), labels))
+    fun `app notices and reactions cannot be replied to`() {
+        assertNull(QuotedReplies.target(BitchatMessage.appNotice("Tor started"), labels))
         assertNull(QuotedReplies.target(message("alice", "[react:abcd1234:👍]"), labels))
     }
 
@@ -110,7 +110,9 @@ class QuotedRepliesTest {
         val photo = message("alice", "/files/x.jpg", BitchatMessageType.Image)
         val english = message("bob", "> @alice: Photo\nnice")
         val german = message("bob", "> @alice: Foto\nschön")
-        val germanLabels = ReplyPreviewLabels(photo = "Foto", voice = "Sprachnachricht", file = "Datei")
+        val germanLabels = ReplyPreviewLabels(
+            photo = "Foto", voice = "Sprachnachricht", video = "Video", file = "Datei"
+        )
         val messages = listOf(photo, english, german)
 
         assertSame(
@@ -120,6 +122,21 @@ class QuotedRepliesTest {
         assertSame(
             photo,
             QuotedReplies.findQuoted(messages, german, MessageReplyCodec.parse(german.content)!!, germanLabels)
+        )
+    }
+
+    @Test
+    fun `a quoted video names itself, not the file it is stored in`() {
+        val video = message("alice", "/files/clip.mp4", BitchatMessageType.Video)
+        val quote = QuotedReplies.target(video, labels)!!
+        val reply = message("bob", MessageReplyCodec.encode(quote, "nice"))
+
+        assertEquals("Video", quote.snippet)
+        assertSame(
+            video,
+            QuotedReplies.findQuoted(
+                listOf(video, reply), reply, MessageReplyCodec.parse(reply.content)!!, labels
+            )
         )
     }
 
@@ -136,28 +153,29 @@ class QuotedRepliesTest {
 
     @Test
     fun `an open reply quotes the text, but never a command`() {
-        val replies = ComposerReplies()
         val target = ReplyTarget("m", "alice", "hi")
-        replies.set("c", target)
 
-        assertEquals("> @alice: hi\nhello", replies.payload("c", "hello"))
-        assertEquals("/who", replies.payload("c", "/who"))
-        assertEquals("hello", replies.payload("other", "hello"))
+        assertEquals("> @alice: hi\nhello", ComposerReplies.payload(target, "hello"))
+        assertEquals("/who", ComposerReplies.payload(target, "/who"))
+        assertEquals("hello", ComposerReplies.payload(null, "hello"))
     }
 
     @Test
-    fun `sending ends the reply unless another one was chosen meanwhile`() {
+    fun `a refused reply comes back unless another one was chosen meanwhile`() {
         val replies = ComposerReplies()
         val first = ReplyTarget("m1", "alice", "hi")
         val second = ReplyTarget("m2", "bob", "yo")
-
         replies.set("c", first)
-        replies.set("c", second)
-        replies.sent("c", first)
-        assertEquals(second, replies.targets.value["c"])
 
-        replies.sent("c", second)
+        assertEquals(first, replies.take("c"))
         assertNull(replies.targets.value["c"])
+        replies.putBack("c", first)
+        assertEquals(first, replies.targets.value["c"])
+
+        replies.take("c")
+        replies.set("c", second)
+        replies.putBack("c", first)
+        assertEquals(second, replies.targets.value["c"])
     }
 
     @Test

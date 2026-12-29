@@ -1,5 +1,6 @@
 package com.bitchat.android.ui
 
+import com.bitchat.android.R
 import android.app.Application
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
@@ -54,7 +55,8 @@ class CommandProcessorTest {
     state = chatState,
     messageManager = messageManager,
     dataManager = DataManager(context = context),
-    coroutineScope = testScope
+    coroutineScope = testScope,
+    strings = EnglishStrings
   )
 
   private val meshService: MeshService = mock()
@@ -70,8 +72,10 @@ class CommandProcessorTest {
         state = chatState,
         messageManager = messageManager,
         dataManager = DataManager(context = context),
-        noiseSessionDelegate = mock<NoiseSessionDelegate>()
-      )
+        noiseSessionDelegate = mock<NoiseSessionDelegate>(),
+        strings = EnglishStrings
+      ),
+      strings = EnglishStrings
     )
   }
 
@@ -133,7 +137,7 @@ class CommandProcessorTest {
 
     execute("/unknown")
 
-    assertEquals("unknown command: /unknown. type / to see available commands.", chatState.getChannelMessagesValue()["#synthetic"]?.single()?.content)
+    assertEquals(EnglishStrings.get(R.string.cmd_unknown, "\u2066/unknown\u2069"), chatState.getChannelMessagesValue()["#synthetic"]?.single()?.content)
     assertTrue(chatState.getChannelMessagesValue()["geo:000000"].orEmpty().isEmpty())
     assertTrue(chatState.getMessagesValue().isEmpty())
   }
@@ -150,7 +154,6 @@ class CommandProcessorTest {
     execute("/unknown")
 
     assertEquals(1, chatState.getPrivateChatsValue()[peer]?.size)
-    assertTrue(chatState.getUnreadPrivateMessagesValue().isEmpty())
     assertTrue(chatState.getChannelMessagesValue()["#synthetic"].orEmpty().isEmpty())
     assertTrue(chatState.getChannelMessagesValue()["geo:000000"].orEmpty().isEmpty())
   }
@@ -226,23 +229,22 @@ class CommandProcessorTest {
   }
 
   @Test
-  fun `command feedback stays in selected private chat without marking unread`() {
+  fun `command feedback stays in selected private chat`() {
     val peer = "0102030405060708"
     chatState.setSelectedPrivateChatPeer(peer)
     execute("/unknown")
     assertEquals(1, chatState.getPrivateChatsValue()[peer]?.size)
-    assertTrue(chatState.getUnreadPrivateMessagesValue().isEmpty())
     assertTrue(chatState.getMessagesValue().isEmpty())
   }
 
   @Test
   fun `join help includes the optional password`() {
     execute("/join")
-    assertEquals("usage: /join <channel> [password]", chatState.getMessagesValue().single().content)
+    assertEquals("usage: \u2066/join <channel> [password]\u2069", chatState.getMessagesValue().single().content)
   }
 
   private fun execute(command: String) {
-    commandProcessor.processCommand(command, meshService, "self", { _, _, _, _ -> })
+    commandProcessor.processCommand(command, meshService, "self", { _, _, _, _, _ -> })
   }
 
   @Ignore // Temporarily disabled due to Mockito final class issues
@@ -254,7 +256,7 @@ class CommandProcessorTest {
       command = "/j $channel",
       meshService = meshService,
       myPeerID = "peer-id",
-      onSendMessage = { _, _, _, _ -> },
+      onSendMessage = { _, _, _, _, _ -> },
       host = null
     )
 
@@ -270,7 +272,7 @@ class CommandProcessorTest {
       command = "/JOIN $channel",
       meshService = meshService,
       myPeerID = "peer-id",
-      onSendMessage = { _, _, _, _ -> },
+      onSendMessage = { _, _, _, _, _ -> },
       host = null
     )
 
@@ -284,14 +286,14 @@ class CommandProcessorTest {
 
     val result = commandProcessor.processCommand(
       command = "/wtfjoin $channel", meshService = meshService, myPeerID = "peer-id",
-      onSendMessage = { _, _, _, _ -> }, host = null
+      onSendMessage = { _, _, _, _, _ -> }, host = null
     )
 
     assertEquals(result, true)
   }
 
   @Test
-  fun `msg command persists incoming messages as locally read through shared chat opening`() {
+  fun `msg command defers local read until the opened chat is actually viewed`() {
     val peerID = "0102030405060708"
     val message = BitchatMessage(
       id = "message-opened-by-command",
@@ -305,27 +307,35 @@ class CommandProcessorTest {
     chatState.setPrivateChats(mapOf(peerID to listOf(message)))
     whenever(meshService.getPeerNicknames()).thenReturn(mapOf(peerID to "alice"))
 
+    val privateChatManager = PrivateChatManager(
+      state = chatState,
+      messageManager = messageManager,
+      dataManager = DataManager(context = context),
+      noiseSessionDelegate = mock<NoiseSessionDelegate>(),
+      markMessageReadLocally = locallyRead::add,
+      strings = EnglishStrings
+    )
     commandProcessor = CommandProcessor(
       state = chatState,
       messageManager = messageManager,
       channelManager = channelManager,
-      privateChatManager = PrivateChatManager(
-        state = chatState,
-        messageManager = messageManager,
-        dataManager = DataManager(context = context),
-        noiseSessionDelegate = mock<NoiseSessionDelegate>(),
-        markMessageReadLocally = locallyRead::add
-      )
+      privateChatManager = privateChatManager,
+      strings = EnglishStrings
     )
 
     commandProcessor.processCommand(
       command = "/msg alice",
       meshService = meshService,
       myPeerID = "self",
-      onSendMessage = { _, _, _, _ -> },
+      onSendMessage = { _, _, _, _, _ -> },
       host = null
     )
 
+    // Pre-open selection must not mark unseen messages read if navigation is cancelled.
+    assertTrue(locallyRead.isEmpty())
+
+    // Once the screen actually becomes visible, incoming messages are marked locally read.
+    privateChatManager.onConversationViewed(peerID, meshService)
     assertTrue(locallyRead.contains(message.id))
   }
 
@@ -384,8 +394,10 @@ class CommandProcessorTest {
         state = chatState,
         messageManager = messageManager,
         dataManager = dataManager,
-        noiseSessionDelegate = mock<NoiseSessionDelegate>()
-      )
+        noiseSessionDelegate = mock<NoiseSessionDelegate>(),
+        strings = EnglishStrings
+      ),
+      strings = EnglishStrings
     )
 
     processMessageCommand("/msg mallory")
@@ -399,7 +411,7 @@ class CommandProcessorTest {
       command = command,
       meshService = meshService,
       myPeerID = "self",
-      onSendMessage = { _, _, _, _ -> },
+      onSendMessage = { _, _, _, _, _ -> },
       host = null
     )
   }
@@ -415,7 +427,7 @@ class CommandProcessorTest {
         command = "$command @anon#a1b2",
         meshService = meshService,
         myPeerID = "self",
-        onSendMessage = { _, _, _, _ -> error("blocking must not publish a message") },
+        onSendMessage = { _, _, _, _, _ -> error("blocking must not publish a message") },
         host = host
       ))
     }
@@ -437,7 +449,7 @@ class CommandProcessorTest {
         command = "$command @anon#a1b2",
         meshService = meshService,
         myPeerID = "self",
-        onSendMessage = { _, _, _, _ -> error("blocking must not publish a message") },
+        onSendMessage = { _, _, _, _, _ -> error("blocking must not publish a message") },
         host = host
       ))
     }
@@ -457,15 +469,61 @@ class CommandProcessorTest {
       command = "/pay invalid",
       meshService = meshService,
       myPeerID = "peer-id",
-      onSendMessage = { _, _, _, _ -> },
+      onSendMessage = { _, _, _, _, _ -> },
       host = null
     )
 
     assertEquals(
-      "invalid cashu token — not sending it",
+      EnglishStrings.get(R.string.cmd_pay_invalid),
       chatState.getChannelMessagesValue()["geo:$geohash"]?.single()?.content
     )
     assertEquals(0, chatState.getMessagesValue().size)
+  }
+
+  private val cashuToken = "cashuA" + java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(
+    """{"token":[{"mint":"https://mint.example","proofs":[{"amount":2,"id":"a","secret":"s","C":"c"}]}],"unit":"sat"}"""
+      .toByteArray()
+  )
+
+  /** Runs [command] in a location channel whose sends end in [isSent]; returns what is reported. */
+  private fun resultInLocationChannel(command: String, isSent: Boolean): List<Boolean> {
+    val results = mutableListOf<Boolean>()
+    chatState.setSelectedLocationChannel(
+      ChannelID.Location(GeohashChannel(GeohashChannelLevel.PROVINCE, "u0nd"))
+    )
+    whenever(meshService.getPeerNicknames()).thenReturn(emptyMap())
+    commandProcessor.processCommand(
+      command = command,
+      meshService = meshService,
+      myPeerID = "peer-id",
+      onSendMessage = { _, _, _, _, onSent -> onSent(isSent) },
+      onAccepted = { results += it }
+    )
+    return results
+  }
+
+  @Test
+  fun `a command reports whether its message went out`() {
+    for (command in listOf("/hug fixture-otter", "/slap fixture-otter", "/pay $cashuToken public")) {
+      assertEquals(command, listOf(true), resultInLocationChannel(command, isSent = true))
+      assertEquals(command, listOf(false), resultInLocationChannel(command, isSent = false))
+    }
+    // Nothing went out, and there is something in these that would be a pity to type again.
+    for (command in listOf("/pay $cashuToken", "/pay invalid", "/msg nobody-here hello")) {
+      assertEquals(command, listOf(false), resultInLocationChannel(command, isSent = true))
+    }
+    for (command in listOf("/w", "/msg nobody-here", "/hug", "/pay", "/nonsense")) {
+      assertEquals(command, listOf(true), resultInLocationChannel(command, isSent = false))
+    }
+  }
+
+  @Test
+  fun `a payment is only called sent once it was`() {
+    resultInLocationChannel("/pay $cashuToken public", isSent = false)
+    assertEquals(emptyList<BitchatMessage>(), chatState.getChannelMessagesValue()["geo:u0nd"].orEmpty())
+
+    resultInLocationChannel("/pay $cashuToken public", isSent = true)
+    assertEquals(1, chatState.getChannelMessagesValue()["geo:u0nd"]?.size)
   }
 
   @Test
@@ -478,7 +536,7 @@ class CommandProcessorTest {
       command = "/join backchannel",
       meshService = meshService,
       myPeerID = "peer-id",
-      onSendMessage = { _, _, _, _ -> },
+      onSendMessage = { _, _, _, _, _ -> },
       host = null
     )
 
@@ -510,7 +568,8 @@ class CommandProcessorTest {
       contactFavorites = mock(),
       meshAccess = meshAccess,
       sessionScope = sessionScope,
-      mediaSendingManager = mock()
+      mediaSendingManager = mock(),
+      conversationListPreferences = mock()
     )
     val nostrTransport: NostrTransport = mock()
     val outboxFile = File(context.cacheDir, "cmd-route-result-${UUID.randomUUID()}.sealed")
@@ -529,7 +588,7 @@ class CommandProcessorTest {
         command = "/msg alice over nostr",
         meshService = meshService,
         myPeerID = "1111222233334444",
-        onSendMessage = { _, _, _, _ -> },
+        onSendMessage = { _, _, _, _, _ -> },
         host = messageSender
       )
       val nostrMsg = chatState.getPrivateChatsValue()[nostrAlias]?.single()
@@ -541,7 +600,7 @@ class CommandProcessorTest {
         command = "/msg alice blocked drop",
         meshService = meshService,
         myPeerID = "1111222233334444",
-        onSendMessage = { _, _, _, _ -> },
+        onSendMessage = { _, _, _, _, _ -> },
         host = messageSender
       )
       val droppedMsg = chatState.getPrivateChatsValue()[nostrAlias]?.last()

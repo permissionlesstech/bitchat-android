@@ -25,7 +25,10 @@ class WalkieTransmitterTest {
     private class FakeRecorder(
         private val file: File?,
         override val isLive: Boolean = true,
-        private val amplitude: Int = 8_000
+        private val amplitude: Int = 8_000,
+        override val burstIDHex: String? = null,
+        override val lastDurationMs: Long = 0L,
+        override val streamedLiveOverMesh: Boolean = isLive
     ) : WalkieRecorder {
         var starts = 0
         val stops = mutableListOf<Boolean>()
@@ -208,5 +211,80 @@ class WalkieTransmitterTest {
         assertTrue(sent.isEmpty())
         assertFalse(file.exists())
         assertEquals(WalkieTransmitState.Idle, transmitter.state.value)
+    }
+
+    @Test
+    fun onSendClipReceivesRecordedClipMetadataForInternetAndMeshSessions() = runTest {
+        val internetFile = note()
+        val internetRecorder = FakeRecorder(
+            file = internetFile,
+            isLive = false,
+            burstIDHex = "0102030405060708",
+            lastDurationMs = 2_350L,
+            streamedLiveOverMesh = false
+        )
+        val legacySent = mutableListOf<String>()
+        val clips = mutableListOf<WalkieRecordedClip>()
+        val transmitter = WalkieTransmitter(
+            scope = backgroundScope,
+            recorderFactory = { internetRecorder },
+            onSend = { legacySent += it },
+            ioDispatcher = StandardTestDispatcher(testScheduler),
+            clock = { testScheduler.currentTime },
+            onSendClip = { clips += it }
+        )
+
+        transmitter.press()
+        runCurrent()
+        advanceTimeBy(2_000)
+        transmitter.release(cancel = false)
+        advanceTimeBy(WalkieTalkieRules.RELEASE_TAIL_MS + 1)
+        runCurrent()
+
+        assertTrue("onSendClip supersedes legacy onSend", legacySent.isEmpty())
+        assertEquals(
+            listOf(
+                WalkieRecordedClip(
+                    filePath = internetFile.absolutePath,
+                    burstIDHex = "0102030405060708",
+                    durationMs = 2_350L,
+                    streamedLiveOverMesh = false
+                )
+            ),
+            clips
+        )
+    }
+
+    @Test
+    fun onSendClipFallsBackToElapsedHoldDurationWhenRecorderReportsZero() = runTest {
+        val file = note()
+        val recorder = FakeRecorder(
+            file = file,
+            isLive = true,
+            burstIDHex = "aabbccddeeff0011",
+            lastDurationMs = 0L,
+            streamedLiveOverMesh = true
+        )
+        val clips = mutableListOf<WalkieRecordedClip>()
+        val transmitter = WalkieTransmitter(
+            scope = backgroundScope,
+            recorderFactory = { recorder },
+            ioDispatcher = StandardTestDispatcher(testScheduler),
+            clock = { testScheduler.currentTime },
+            onSendClip = { clips += it }
+        )
+
+        transmitter.press()
+        runCurrent()
+        advanceTimeBy(1_500)
+        transmitter.release(cancel = false)
+        advanceTimeBy(WalkieTalkieRules.RELEASE_TAIL_MS + 1)
+        runCurrent()
+
+        val clip = clips.single()
+        assertEquals(file.absolutePath, clip.filePath)
+        assertEquals("aabbccddeeff0011", clip.burstIDHex)
+        assertTrue(clip.streamedLiveOverMesh)
+        assertTrue("fallback duration should reflect hold time", clip.durationMs >= 1_500L)
     }
 }

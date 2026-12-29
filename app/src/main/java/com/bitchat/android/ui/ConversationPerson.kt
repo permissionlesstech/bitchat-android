@@ -1,5 +1,7 @@
 package com.bitchat.android.ui
 
+import androidx.compose.ui.res.stringResource
+import com.bitchat.android.R
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
@@ -46,6 +48,8 @@ internal data class ConversationPerson(
     val isDirect: Boolean,
     val isWifiAware: Boolean,
     val isReachedOverNostr: Boolean,
+    /** A mutual favorite whose Nostr key we know: Nostr carries the chat while the mesh cannot. */
+    val hasNostrFallback: Boolean,
     val sessionState: String?,
     val isFavorite: Boolean,
     val theyFavoritedUs: Boolean,
@@ -53,6 +57,15 @@ internal data class ConversationPerson(
 ) {
     val color: Color
         @Composable get() = colorForPeer(identity, LocalPaperPalette.current)
+
+    /** How they are reached right now, in a few words. */
+    val reachability: String
+        @Composable get() = reachabilityDescription(
+            isConnected = isConnected && !isReachedOverNostr,
+            isReachableOverNostr = isReachedOverNostr,
+            isWifiAware = isWifiAware,
+            isDirect = isDirect
+        )
 
     /** A mesh session does not matter while Nostr carries the chat. */
     val hasFailedSession: Boolean
@@ -93,17 +106,18 @@ internal fun rememberConversationPerson(peerID: String, viewModel: ChatViewModel
 
     val isDirect = meshPeerID?.let { peerDirectMap[it] } == true || peerDirectMap[peerID] == true
     val isConnected = meshPeerID?.let { it in connectedPeers } == true || peerID in connectedPeers || isDirect
-    val isReachedOverNostr = isNostrPeer ||
-        (!isConnected && favorite?.isMutual == true && favorite.peerNostrPublicKey != null)
+    val hasNostrFallback = favorite?.isMutual == true && favorite.peerNostrPublicKey != null
+    val isReachedOverNostr = isNostrPeer || (!isConnected && hasNostrFallback)
 
     val isLocationContact = isNostrPeer && accountNostrPubkey == null
     val geohash = if (isLocationContact) GeohashConversationRegistry.get(peerID) ?: "geohash" else null
-    val name = remember(peerID, peerNicknames, contact, favoriteName, geohash) {
+    val unknownName = stringResource(R.string.unknown)
+    val name = remember(peerID, peerNicknames, contact, favoriteName, geohash, unknownName) {
         if (geohash != null) {
             GeohashConversationRegistry.pubkey(peerID)?.takeIf(String::isNotEmpty)
                 ?.let { viewModel.displayNameForGeohashConversation(it, geohash) }
                 ?: peerNicknames[peerID]
-                ?: "Unknown"
+                ?: unknownName
         } else {
             val known = contact.displayName ?: favoriteName
             val account = accountNostrPubkey?.let { known ?: AccountNostrConversations.shortNpub(it) }
@@ -151,6 +165,7 @@ internal fun rememberConversationPerson(peerID: String, viewModel: ChatViewModel
         isDirect = isDirect,
         isWifiAware = meshPeerID in wifiAwareConnected.keys || peerID in wifiAwareConnected.keys,
         isReachedOverNostr = isReachedOverNostr,
+        hasNostrFallback = hasNostrFallback,
         sessionState = resolveConversationSessionState(
             conversationID = peerID,
             activeMeshPeerID = meshPeerID,

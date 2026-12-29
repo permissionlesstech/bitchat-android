@@ -5,6 +5,7 @@ import androidx.annotation.XmlRes
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.os.LocaleListCompat
 import com.bitchat.android.R
+import com.bitchat.android.language.LocalizedApplication
 import org.xmlpull.v1.XmlPullParser
 import java.util.Locale
 
@@ -17,10 +18,10 @@ object LanguagePreferenceManager {
     fun currentLanguageTag(): String =
         AppCompatDelegate.getApplicationLocales().toLanguageTags()
 
-    fun setLanguage(languageTag: String) {
-        AppCompatDelegate.setApplicationLocales(
-            LocaleListCompat.forLanguageTags(languageTag)
-        )
+    fun setLanguage(context: Context, languageTag: String) {
+        val locales = LocaleListCompat.forLanguageTags(languageTag)
+        (context.applicationContext as? LocalizedApplication)?.onLanguageChosen(locales)
+        AppCompatDelegate.setApplicationLocales(locales)
     }
 
     fun supportedLanguages(

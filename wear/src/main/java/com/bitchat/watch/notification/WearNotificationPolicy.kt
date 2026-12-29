@@ -6,13 +6,20 @@ package com.bitchat.watch.notification
 object WearNotificationPolicy {
     fun shouldNotifyPrivateMessage(
         senderPeerID: String,
-        senderIsSystem: Boolean,
+        isAppNotice: Boolean,
         appInForeground: Boolean,
         openDmPeer: String?
     ): Boolean {
-        if (senderIsSystem) return false
+        if (isAppNotice) return false
         return !appInForeground || openDmPeer != senderPeerID
     }
+
+    /**
+     * A call for help breaks through an open chat, where it is easily missed between messages.
+     * Only the radar itself makes it plain enough.
+     */
+    fun shouldNotifyCrewCheckIn(isUrgent: Boolean, isChatVisible: Boolean, isRadarVisible: Boolean): Boolean =
+        !isRadarVisible && (isUrgent || !isChatVisible)
 
     fun activePeerCount(peers: Collection<String>): Int = peers.distinct().size
 }

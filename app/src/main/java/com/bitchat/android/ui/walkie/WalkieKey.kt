@@ -62,6 +62,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
+import com.bitchat.android.core.ui.component.paper.PaperReveal
+import com.bitchat.android.core.ui.component.paper.PaperRevealStyle
 import com.bitchat.android.ui.theme.BitchatFontFamily
 import com.bitchat.android.ui.theme.BitchatMotion
 import kotlinx.coroutines.flow.StateFlow
@@ -254,7 +256,15 @@ internal fun WalkieKey(
                 }
             }
     ) {
+        val ring by animateFloatAsState(
+            targetValue = if (transmitting) 1f else 0f,
+            animationSpec = tween(BitchatMotion.STANDARD_MS),
+            label = "walkieKeyRing"
+        )
+        // What was left of the ring stays while it fades out.
+        val lastProgress = remember { floatArrayOf(0f) }
         Canvas(Modifier.fillMaxWidth().height(WalkieKeyHeight)) {
+            if (transmitting) lastProgress[0] = progress().coerceIn(0f, 1f)
             drawKey(
                 colors = colors,
                 accent = glowColor,
@@ -262,8 +272,8 @@ internal fun WalkieKey(
                 lit = lit,
                 cancel = cancel,
                 level = meter.value,
-                progress = if (transmitting) progress().coerceIn(0f, 1f) else 0f,
-                ringsOn = if (transmitting) 1f else 0f,
+                progress = lastProgress[0],
+                ring = ring,
                 breath = if (mode == KeyMode.IDLE && !fingerDown) breath else 1f,
                 climb = climb,
                 sent = sentPulse(),
@@ -314,9 +324,9 @@ private fun Readout(readout: KeyReadout, valueColor: Color, colors: WalkieDeckCo
             .clearAndSetSemantics { },
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        if (readout.value.isNotEmpty()) {
+        PaperReveal(readout.value.takeIf { it.isNotEmpty() }, style = PaperRevealStyle.Overlay) { value ->
             Text(
-                text = readout.value,
+                text = value,
                 fontFamily = BitchatFontFamily,
                 fontWeight = FontWeight.SemiBold,
                 fontSize = 17.sp,
@@ -347,7 +357,7 @@ private fun DrawScope.drawKey(
     cancel: Float,
     level: Float,
     progress: Float,
-    ringsOn: Float,
+    ring: Float,
     breath: Float,
     climb: Float,
     sent: Float,
@@ -408,10 +418,10 @@ private fun DrawScope.drawKey(
             center = center,
             style = Stroke(width = RingThickness.toPx())
         )
-        val remaining = 360f * (1f - progress) * ringsOn * (1f - cancel)
-        if (remaining > 0.5f) {
+        val remaining = 360f * (1f - progress) * (1f - cancel)
+        if (remaining > 0.5f && ring > 0f) {
             drawArc(
-                color = accent,
+                color = accent.copy(alpha = accent.alpha * ring),
                 startAngle = -90f + 360f * progress,
                 sweepAngle = remaining,
                 useCenter = false,

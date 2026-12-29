@@ -1,5 +1,7 @@
 package com.bitchat.android.ui
 
+import com.bitchat.android.core.ui.component.paper.itemMotion
+import com.bitchat.android.core.ui.component.paper.ArrangedItems
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
@@ -12,6 +14,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -24,6 +27,7 @@ import com.bitchat.android.core.ui.component.paper.PaperButton
 import com.bitchat.android.core.ui.component.paper.PaperButtonStyle
 import com.bitchat.android.core.ui.component.paper.PaperCardSlice
 import com.bitchat.android.core.ui.component.paper.PaperDivider
+import com.bitchat.android.core.ui.component.paper.PaperReveal
 import com.bitchat.android.core.ui.component.paper.PaperRow
 import com.bitchat.android.core.ui.component.paper.PaperSectionHeader
 import com.bitchat.android.core.ui.component.paper.PaperSpacing
@@ -94,13 +98,14 @@ internal fun rememberBlockedPeople(viewModel: ChatViewModel): List<BlockedPerson
 /** The people we blocked, each with the way to unblock them. Nothing at all while there is nobody. */
 internal fun LazyListScope.blockedPeopleItems(
     people: List<BlockedPerson>,
+    arranged: ArrangedItems<*>,
     onUnblock: (BlockedPerson) -> Unit
 ) {
     if (people.isEmpty()) return
     item(key = "blocked") {
         PaperSectionHeader(
             text = stringResource(R.string.place_feed_settings_blocked),
-            modifier = Modifier
+            modifier = itemMotion(arranged)
                 .padding(horizontal = PaperSpacing.Screen)
                 .padding(top = PaperSpacing.Group)
         )
@@ -109,10 +114,12 @@ internal fun LazyListScope.blockedPeopleItems(
         PaperCardSlice(
             isFirst = index == 0,
             isLast = index == people.lastIndex,
-            modifier = Modifier.animateItem()
+            modifier = itemMotion(arranged)
         ) {
             Column {
-                if (index > 0) PaperDivider(startInset = PaperSpacing.Card + PeerAvatarSize + 14.dp)
+                PaperReveal(index > 0) {
+                    PaperDivider(startInset = PaperSpacing.Card + PeerAvatarSize + 14.dp)
+                }
                 BlockedPersonRow(person, onUnblock = { onUnblock(person) })
             }
         }
@@ -127,6 +134,17 @@ private fun BlockedPersonRow(person: BlockedPerson, onUnblock: () -> Unit) {
         ?: person.shortID.takeIf { person.fingerprint == null }
         ?: unknownPersonLabel(context)
     val unblock = stringResource(R.string.person_unblock)
+    val button: @Composable (Modifier) -> Unit = { modifier ->
+        PaperButton(
+            text = unblock,
+            onClick = onUnblock,
+            style = PaperButtonStyle.Tonal,
+            compact = true,
+            modifier = modifier.semantics { contentDescription = "$unblock $name" }
+        )
+    }
+    // Beside large text the button would leave no room for the name.
+    val isLargeText = LocalDensity.current.fontScale >= 1.5f
     PaperRow(
         title = name,
         subtitle = person.shortID.takeUnless { it == name },
@@ -138,14 +156,9 @@ private fun BlockedPersonRow(person: BlockedPerson, onUnblock: () -> Unit) {
                 modifier = Modifier.clearAndSetSemantics { }
             )
         },
-        trailing = {
-            PaperButton(
-                text = unblock,
-                onClick = onUnblock,
-                style = PaperButtonStyle.Tonal,
-                compact = true,
-                modifier = Modifier.semantics { contentDescription = "$unblock $name" }
-            )
-        }
+        trailing = if (isLargeText) null else { { button(Modifier) } }
     )
+    if (isLargeText) {
+        button(Modifier.padding(start = PaperSpacing.Card + PeerAvatarSize + 14.dp, bottom = 12.dp))
+    }
 }

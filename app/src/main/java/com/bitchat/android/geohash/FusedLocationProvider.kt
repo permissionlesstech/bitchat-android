@@ -100,6 +100,7 @@ internal class FusedLocationProvider(
     override fun requestLocationUpdates(
         intervalMs: Long,
         minDistanceMeters: Float,
+        savePower: Boolean,
         callback: (Location) -> Unit
     ) {
         if (!hasLocationPermission()) return
@@ -107,7 +108,9 @@ internal class FusedLocationProvider(
         try {
             val request = LocationRequest.Builder(intervalMs)
                 .setMinUpdateDistanceMeters(minDistanceMeters)
-                .setPriority(Priority.PRIORITY_HIGH_ACCURACY)
+                .setPriority(
+                    if (savePower) Priority.PRIORITY_BALANCED_POWER_ACCURACY else Priority.PRIORITY_HIGH_ACCURACY
+                )
                 .build()
 
             val locationCallback = object : LocationCallback() {

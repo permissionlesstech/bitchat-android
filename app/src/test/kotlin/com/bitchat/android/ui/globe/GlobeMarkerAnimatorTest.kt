@@ -98,6 +98,25 @@ class GlobeMarkerAnimatorTest {
     }
 
     @Test
+    fun ringOfTheSelection_fadesAndComesToRest() {
+        val animator = GlobeMarkerAnimator()
+        val markers = listOf(marker(100f, 100f, 10f, "u0"))
+        animator.frame(markers, 1 * ms)
+        animator.frame(markers, 300 * ms)
+        animator.frame(markers, 316 * ms)
+
+        // A long rest, then the crosshair enters its cell.
+        val rings = (0..15).map {
+            animator.frame(markers, (5_000 + it * 16) * ms, selectedGeohash = "u0").single().ring
+        }
+
+        assertTrue("$rings", rings.first() < 0.2f)
+        assertTrue("$rings", rings.zipWithNext { a, b -> b - a }.max() < 0.3f)
+        assertEquals(1f, rings.last(), 0f)
+        assertFalse(animator.isAnimating)
+    }
+
+    @Test
     fun removeAnimations_makesEveryChangeInstant() {
         val animator = GlobeMarkerAnimator(durationScale = 0f)
         val a = marker(100f, 100f, 10f, "u0")

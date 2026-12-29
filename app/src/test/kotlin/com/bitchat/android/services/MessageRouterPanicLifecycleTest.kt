@@ -1,5 +1,6 @@
 package com.bitchat.android.services
 
+import com.bitchat.android.ui.EnglishApplication
 import android.app.Application
 import android.content.Context
 import android.os.Build
@@ -46,7 +47,7 @@ import java.io.File
 import java.util.UUID
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [Build.VERSION_CODES.P], manifest = Config.NONE)
+@Config(sdk = [Build.VERSION_CODES.P], manifest = Config.NONE, application = EnglishApplication::class)
 @OptIn(ExperimentalCoroutinesApi::class)
 class MessageRouterPanicLifecycleTest {
 
