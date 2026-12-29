@@ -29,6 +29,7 @@ import com.bitchat.android.groups.WalkiePttPayload
 import com.bitchat.android.identity.SecureIdentityStateManager
 import com.bitchat.android.invite.FriendInvite
 import com.bitchat.android.invite.FriendInviteAcceptResult
+import com.bitchat.android.invite.GroupInvite
 import com.bitchat.android.mesh.BluetoothMeshService
 import com.bitchat.android.mesh.MeshService
 import com.bitchat.android.mesh.PeerInfo
@@ -805,8 +806,22 @@ class ChatViewModel @Inject constructor(
     internal fun canFavorite(peerID: String): Boolean = privateChatManager.canFavorite(peerID)
     internal fun canBlock(peerID: String): Boolean = privateChatManager.canBlock(peerID)
     fun buildMyFriendInvite(): FriendInvite? = contactFavorites.buildMyFriendInvite()
-    fun acceptFriendInvite(rawText: String): FriendInviteAcceptResult =
-        contactFavorites.acceptFriendInvite(rawText)
+    suspend fun buildGroupInvite(group: BitchatGroup): GroupInvite? = contactFavorites.buildGroupInvite(group)
+    fun acceptInvite(rawText: String): FriendInviteAcceptResult {
+        val result = contactFavorites.acceptInvite(rawText)
+        val invite = (result as? FriendInviteAcceptResult.Accepted)?.invite as? GroupInvite ?: return result
+        // The chat with the inviter opens next. Without this it would look as if we had joined.
+        messageManager.addPrivateMessageNoUnread(
+            result.conversationID,
+            BitchatMessage.appNotice(
+                content = getApplication<Application>().appStrings()
+                    .get(R.string.group_invite_accepted, invite.groupName, invite.nickname),
+                isPrivate = true,
+                senderPeerID = result.conversationID
+            )
+        )
+        return result
+    }
 
     // MARK: - Notifications & Sheet Visibility
     fun setCurrentPrivateChatPeer(peerID: String?) = notificationManager.setCurrentPrivateChatPeer(peerID)

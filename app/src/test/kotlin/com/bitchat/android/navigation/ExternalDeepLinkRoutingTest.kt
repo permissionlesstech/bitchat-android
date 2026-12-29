@@ -1,5 +1,6 @@
 package com.bitchat.android.navigation
 
+import com.bitchat.android.invite.GroupInviteTest
 import com.bitchat.android.routeExternalDeepLink
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -14,10 +15,12 @@ class ExternalDeepLinkRoutingTest {
         "bitchat://invite?v=1&n=alice%20%26%20bob&k=AQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyA&s=5_FioQvsVZr-oZXk3OhLaVaNXSywlj60RsBoXisX8vA&p=npub10slsg2tkssm6jsh3sx80zctvvzdh5mv23hfytcteerqg8rnaz6wsvj0ehv&b=brS-4XuVdXA0yxhqXyZg__15Sj6NQPfrj8TOU2vfOHR8tBTF6StqyyOXgk-FqddZmfYMuWBf3eXYv77nmQ2IhA&e=qqUxc1hcLEciYiIjRXkFn4_qLPs8TIL2Oa2en6kp4LM5DlVbcSWO4cmECtRvg9AlV1lTZ8M4q81PfVSgz2BRCQ"
 
     @Test
-    fun `universal and custom friend invite links unwind to chat and open Add Friend confirmation`() {
+    fun `friend and group invite links unwind to chat and open Add Friend confirmation`() {
         for ((url, scheme, host) in listOf(
             Triple(goldenUniversalInvite, "https", "bitchat.free"),
-            Triple(goldenCustomInvite, "bitchat", "invite")
+            Triple(goldenCustomInvite, "bitchat", "invite"),
+            Triple("https://bitchat.free/crew#${GroupInviteTest.TRIP}", "https", "bitchat.free"),
+            Triple("bitchat://crew?${GroupInviteTest.TRIP}", "bitchat", "crew")
         )) {
             val nav = AppNavigator().apply {
                 initializeIfEmpty(ChatRoute)

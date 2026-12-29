@@ -1201,6 +1201,17 @@
     <string name="friend_invite_error_identity_unavailable">Dina identitetsnycklar är inte redo än. Försök igen om en stund.</string>
     <string name="friend_invite_error_self">Det är din egen inbjudningslänk — dela den med en vän istället.</string>
     <string name="friend_invite_error_blocked">Du har blockerat den här personen. Avblockera personen i Inställningar först.</string>
+    <string name="friend_invite_confirm">%1$s bjuder in dig att chatta. Ni blir varandras favoriter.</string>
+    <string name="group_invite_link">Bjud in med en länk</string>
+    <string name="group_invite_explanation">Dela det här med dem som ska gå med. När de har accepterat lägger du till dem under ”%1$s”.</string>
+    <string name="group_invite_qr_title">Skanna för att gå med</string>
+    <string name="group_invite_share_payload">Gå med i ”%1$s” på bitchat:\n%2$s\n\nSkaffa bitchat: %3$s / %4$s</string>
+    <string name="group_invite_replies">Har lagt till dig</string>
+    <string name="group_invite_confirm">%1$s bjuder in dig till gruppen. Acceptera så att du kan läggas till.</string>
+    <string name="group_invite_accept">Acceptera</string>
+    <string name="group_invite_accepted">Du har accepterat inbjudan till %1$s. Nu kan %2$s lägga till dig.</string>
+    <string name="group_invite_error_member">Du är redan med i gruppen.</string>
+    <string name="friend_invite_error_conflict">Länken stämmer inte med personen du redan känner. Be om en ny.</string>
     <string name="channel_share_action">Dela kanal</string>
     <string name="channel_share_payload">Gå med i #%1$s-kanalen på bitchat: bitchat://geohash/%1$s — ny på bitchat? Hämta den på %2$s / %3$s och skriv sedan #%1$s under platskanaler.</string>
     <string name="channel_share_precision_title">Dela en precis platskanal?</string>

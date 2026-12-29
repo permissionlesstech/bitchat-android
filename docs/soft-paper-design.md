@@ -87,10 +87,11 @@ more than one screen there, not here.
   the last row of Settings, in red.
 - **Invite and add friends** is also in the top-bar island of Messages. "My invite" shows a signed
   multi-key QR code and link, with **Copy invite link** before **Share invite link**. "Add friend"
-  scans a friend's invite QR or accepts a pasted link, establishes a mutual favorite, sends a signed
-  acceptance bundle, and opens the private chat. Opening an external invite URL (`https://bitchat.free/invite#…`
-  or `bitchat://invite?…`) lands on "Add friend" with the link filled in and never auto-accepts or
-  starts the camera. Scanning an invite QR from the verification scanner hands off here too.
+  scans an invite QR or takes a pasted link. As soon as there is a valid invite, scanned, pasted or
+  opened from another app, one page asks (`InviteConfirmation`): the avatar and name of the person or
+  group, who invites, what accepting does, Cancel and Add or Accept. Nothing is accepted before that,
+  and an opened link never starts the camera. Accepting tells the other person and opens the chat with
+  them, where a line says that they can add you now if it was for a group. The verification scanner hands off here too.
 - **The scanner always answers.** A code that is not ours, has expired, is your own or belongs to
   someone who is not around says so in a card (`QrScanCard`), as do the check of a good one, its
   result, and 20 seconds without an answer. A camera or hotspot permission that Android no longer
@@ -106,6 +107,9 @@ more than one screen there, not here.
 - **A person** goes on with Message and Walkie-talkie, Verify and Favorite, Shared, the groups in
   common, and Mute above Block. **A group** goes on with Crew radar and Walkie-talkie, Shared, its
   members, and Mute above Leave. Members lead to their profile, whose Message opens a chat; admins also get the ⋮ menu to manage them. Going back retraces the pages.
+- **Below the members**, admins have Add members and Invite with a link while there is room. The link's
+  sheet (`GroupInviteSheet`) has the code, Copy and Share. The link does not let anyone in: whoever accepts shows up
+  in Add members under "Added you", above the people we know, and an admin adds them.
 - **Shared** is one line of the latest photos, videos and files (`SharedMediaStrip`). When there are
   more, its label leads to all of them: photos and videos as a grid, files as a list. A video tile
   carries its length. Sections with nothing in them

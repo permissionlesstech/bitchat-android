@@ -1213,6 +1213,17 @@
     <string name="friend_invite_error_identity_unavailable">מפתחות הזהות שלך עדיין אינם מוכנים. נסה שוב בעוד רגע.</string>
     <string name="friend_invite_error_self">זה קישור ההזמנה שלך — שתף אותו עם חבר במקום זאת.</string>
     <string name="friend_invite_error_blocked">חסמת את האדם הזה. יש לבטל קודם את החסימה בהגדרות.</string>
+    <string name="friend_invite_confirm">הוזמנת לצ׳אט על ידי %1$s. תהיו במועדפים זה של זה.</string>
+    <string name="group_invite_link">הזמנה עם קישור</string>
+    <string name="group_invite_explanation">אפשר לשתף את זה עם מי שאמור להצטרף. אחרי האישור, מוסיפים דרך “%1$s”.</string>
+    <string name="group_invite_qr_title">יש לסרוק כדי להצטרף</string>
+    <string name="group_invite_share_payload">הצטרפות אל “%1$s” ב-bitchat:\n%2$s\n\nהורד את bitchat: %3$s / %4$s</string>
+    <string name="group_invite_replies">הוסיפו אותך</string>
+    <string name="group_invite_confirm">הוזמנת לקבוצה הזאת על ידי %1$s. אחרי האישור יהיה אפשר להוסיף אותך.</string>
+    <string name="group_invite_accept">אישור</string>
+    <string name="group_invite_accepted">אישרת את ההזמנה אל %1$s. עכשיו אפשר להוסיף אותך דרך %2$s.</string>
+    <string name="group_invite_error_member">כבר יש לך מקום בקבוצה הזאת.</string>
+    <string name="friend_invite_error_conflict">הקישור לא תואם לאדם שכבר מוכר לך. יש לבקש ממנו קישור חדש.</string>
     <string name="channel_share_action">שתף ערוץ</string>
     <string name="channel_share_payload">הצטרף לערוץ #%1$s ב-bitchat: bitchat://geohash/%1$s — חדש ב-bitchat? הורד מ-%2$s / %3$s ואז הקלד #%1$s תחת ערוצי מיקום.</string>
     <string name="channel_share_precision_title">לשתף ערוץ מיקום מדויק?</string>

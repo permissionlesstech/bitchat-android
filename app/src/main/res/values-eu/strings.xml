@@ -1201,6 +1201,17 @@
     <string name="friend_invite_error_identity_unavailable">Zure identitate-gakoak ez daude prest oraindik. Saiatu berriro une batean.</string>
     <string name="friend_invite_error_self">Hori zure gonbidapen-esteka da — partekatu lagun batekin horren ordez.</string>
     <string name="friend_invite_error_blocked">Pertsona hau blokeatu duzu. Desblokeatu lehenik Ezarpenetan.</string>
+    <string name="friend_invite_confirm">%1$s erabiltzaileak txateatzera gonbidatu zaitu. Elkarren gogoko izango zarete.</string>
+    <string name="group_invite_link">Gonbidatu esteka batekin</string>
+    <string name="group_invite_explanation">Partekatu hau sartu behar dutenekin. Onartzen dutenean, gehitu “%1$s” atalean.</string>
+    <string name="group_invite_qr_title">Eskaneatu sartzeko</string>
+    <string name="group_invite_share_payload">Sartu “%1$s” taldean bitchat-en:\n%2$s\n\nLortu bitchat: %3$s / %4$s</string>
+    <string name="group_invite_replies">Gehitu zaituzte</string>
+    <string name="group_invite_confirm">%1$s erabiltzaileak talde honetara gonbidatu zaitu. Onartu, eta gehitu ahal izango zaitu.</string>
+    <string name="group_invite_accept">Onartu</string>
+    <string name="group_invite_accepted">%1$s talderako gonbidapena onartu duzu. %2$s erabiltzaileak gehitu zaitzake orain.</string>
+    <string name="group_invite_error_member">Talde honetan zaude dagoeneko.</string>
+    <string name="friend_invite_error_conflict">Esteka hau ez dator bat lehendik ezagutzen duzun pertsonarekin. Eskatu berri bat.</string>
     <string name="channel_share_action">Partekatu kanala</string>
     <string name="channel_share_payload">Sartu bitchat-eko #%1$s kanalean: bitchat://geohash/%1$s — berria zara bitchat-en? Lortu hemen: %2$s / %3$s eta idatzi #%1$s kokapen-kanaletan.</string>
     <string name="channel_share_precision_title">Kokapen zehatzeko kanal bat partekatu?</string>

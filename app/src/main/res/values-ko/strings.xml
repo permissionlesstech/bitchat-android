@@ -1189,6 +1189,17 @@
     <string name="friend_invite_error_identity_unavailable">신원 키가 아직 준비되지 않았습니다. 잠시 후 다시 시도해 주세요.</string>
     <string name="friend_invite_error_self">본인의 초대 링크입니다 — 대신 친구에게 공유해 보세요.</string>
     <string name="friend_invite_error_blocked">차단한 사람입니다. 먼저 설정에서 차단을 해제하세요.</string>
+    <string name="friend_invite_confirm">%1$s 님이 채팅에 초대했습니다. 서로의 즐겨찾기에 추가됩니다.</string>
+    <string name="group_invite_link">링크로 초대</string>
+    <string name="group_invite_explanation">참여할 사람에게 공유하세요. 상대가 수락하면 “%1$s”에서 추가하세요.</string>
+    <string name="group_invite_qr_title">스캔하여 참여</string>
+    <string name="group_invite_share_payload">bitchat에서 “%1$s”에 참여하세요:\n%2$s\n\nbitchat 받기: %3$s / %4$s</string>
+    <string name="group_invite_replies">나를 추가한 사람</string>
+    <string name="group_invite_confirm">%1$s 님이 이 그룹에 초대했습니다. 수락하면 상대가 나를 추가할 수 있습니다.</string>
+    <string name="group_invite_accept">수락</string>
+    <string name="group_invite_accepted">%1$s 초대를 수락했습니다. 이제 %2$s 님이 나를 추가할 수 있습니다.</string>
+    <string name="group_invite_error_member">이미 이 그룹에 있습니다.</string>
+    <string name="friend_invite_error_conflict">이 링크는 이미 알고 있는 사람과 일치하지 않습니다. 새 링크를 요청하세요.</string>
     <string name="channel_share_action">채널 공유</string>
     <string name="channel_share_payload">bitchat의 #%1$s 채널에 참여하세요: bitchat://geohash/%1$s — bitchat이 처음이신가요? %2$s / %3$s 에서 받은 뒤 위치 채널에서 #%1$s을(를) 입력하세요.</string>
     <string name="channel_share_precision_title">정밀한 위치 채널을 공유할까요?</string>

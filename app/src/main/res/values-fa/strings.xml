@@ -1201,6 +1201,17 @@
     <string name="friend_invite_error_identity_unavailable">کلیدهای هویت شما هنوز آماده نیستند. کمی بعد دوباره امتحان کنید.</string>
     <string name="friend_invite_error_self">این لینک دعوت خودتان است — به‌جای آن، آن را با یک دوست به اشتراک بگذارید.</string>
     <string name="friend_invite_error_blocked">شما این شخص را مسدود کرده‌اید. ابتدا در تنظیمات رفع مسدودیت کنید.</string>
+    <string name="friend_invite_confirm">%1$s شما را به گفتگو دعوت کرده است. هر دو به علاقه‌مندی‌های یکدیگر اضافه می‌شوید.</string>
+    <string name="group_invite_link">دعوت با لینک</string>
+    <string name="group_invite_explanation">این را با هر کس که باید بپیوندد به اشتراک بگذارید. وقتی پذیرفت، از «%1$s» اضافه‌اش کنید.</string>
+    <string name="group_invite_qr_title">برای پیوستن اسکن کنید</string>
+    <string name="group_invite_share_payload">در bitchat به «%1$s» بپیوندید:\n%2$s\n\nدریافت bitchat: %3$s / %4$s</string>
+    <string name="group_invite_replies">شما را اضافه کرده‌اند</string>
+    <string name="group_invite_confirm">%1$s شما را به این گروه دعوت کرده است. بپذیرید تا بتواند شما را اضافه کند.</string>
+    <string name="group_invite_accept">پذیرفتن</string>
+    <string name="group_invite_accepted">دعوت به %1$s را پذیرفتید. اکنون %2$s می‌تواند شما را اضافه کند.</string>
+    <string name="group_invite_error_member">شما از قبل در این گروه هستید.</string>
+    <string name="friend_invite_error_conflict">این لینک با شخصی که از قبل می‌شناسید مطابقت ندارد. از او لینک تازه‌ای بخواهید.</string>
     <string name="channel_share_action">اشتراک‌گذاری کانال</string>
     <string name="channel_share_payload">به کانال #%1$s در bitchat بپیوندید: bitchat://geohash/%1$s — تازه‌واردید؟ از %2$s / %3$s بگیرید و سپس #%1$s را در کانال‌های موقعیت وارد کنید.</string>
     <string name="channel_share_precision_title">کانال موقعیت دقیق به اشتراک گذاشته شود؟</string>

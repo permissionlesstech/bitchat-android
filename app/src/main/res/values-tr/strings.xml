@@ -1201,6 +1201,17 @@
     <string name="friend_invite_error_identity_unavailable">Kimlik anahtarlarınız henüz hazır değil. Birazdan tekrar deneyin.</string>
     <string name="friend_invite_error_self">Bu sizin kendi davet bağlantınız — bunun yerine bir arkadaşınızla paylaşın.</string>
     <string name="friend_invite_error_blocked">Bu kişiyi engelledin. Önce Ayarlar\'dan engeli kaldır.</string>
+    <string name="friend_invite_confirm">%1$s seni sohbete davet ediyor. Birbirinizin favorisi olacaksınız.</string>
+    <string name="group_invite_link">Bağlantıyla davet et</string>
+    <string name="group_invite_explanation">Bunu katılması gerekenlerle paylaş. Kabul ettiklerinde “%1$s” üzerinden ekle.</string>
+    <string name="group_invite_qr_title">Katılmak için tara</string>
+    <string name="group_invite_share_payload">bitchat\'te “%1$s” grubuna katıl:\n%2$s\n\nbitchat\'i indir: %3$s / %4$s</string>
+    <string name="group_invite_replies">Seni ekleyenler</string>
+    <string name="group_invite_confirm">%1$s seni bu gruba davet ediyor. Kabul edersen seni ekleyebilir.</string>
+    <string name="group_invite_accept">Kabul et</string>
+    <string name="group_invite_accepted">%1$s davetini kabul ettin. %2$s artık seni ekleyebilir.</string>
+    <string name="group_invite_error_member">Zaten bu gruptasın.</string>
+    <string name="friend_invite_error_conflict">Bu bağlantı zaten tanıdığın kişiyle eşleşmiyor. Ondan yeni bir bağlantı iste.</string>
     <string name="channel_share_action">Kanalı paylaş</string>
     <string name="channel_share_payload">bitchat\'te #%1$s kanalına katıl: bitchat://geohash/%1$s — bitchat\'te yeni misin? %2$s / %3$s adresinden indir, sonra konum kanallarında #%1$s yaz.</string>
     <string name="channel_share_precision_title">Hassas bir konum kanalı paylaşılsın mı?</string>

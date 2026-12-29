@@ -1201,6 +1201,17 @@
     <string name="friend_invite_error_identity_unavailable">Hindi pa handa ang iyong mga identity key. Subukan muli pagkalipas ng ilang sandali.</string>
     <string name="friend_invite_error_self">Sarili mong link ng imbitasyon iyan — ibahagi ito sa isang kaibigan sa halip.</string>
     <string name="friend_invite_error_blocked">Na-block mo ang taong ito. I-unblock muna siya sa Mga setting.</string>
+    <string name="friend_invite_confirm">Iniimbitahan ka ni %1$s na mag-chat. Magiging paborito ninyo ang isa\'t isa.</string>
+    <string name="group_invite_link">Mag-imbita gamit ang link</string>
+    <string name="group_invite_explanation">Ibahagi ito sa mga dapat sumali. Kapag tinanggap nila, idagdag sila sa “%1$s”.</string>
+    <string name="group_invite_qr_title">I-scan para sumali</string>
+    <string name="group_invite_share_payload">Sumali sa “%1$s” sa bitchat:\n%2$s\n\nKunin ang bitchat: %3$s / %4$s</string>
+    <string name="group_invite_replies">Nagdagdag sa iyo</string>
+    <string name="group_invite_confirm">Iniimbitahan ka ni %1$s sa grupong ito. Tanggapin para maidagdag ka niya.</string>
+    <string name="group_invite_accept">Tanggapin</string>
+    <string name="group_invite_accepted">Tinanggap mo ang imbitasyon sa %1$s. Maaari ka nang idagdag ni %2$s.</string>
+    <string name="group_invite_error_member">Nasa grupong ito ka na.</string>
+    <string name="friend_invite_error_conflict">Hindi tugma ang link na ito sa taong kilala mo na. Humingi sa kanya ng bago.</string>
     <string name="channel_share_action">I-share ang channel</string>
     <string name="channel_share_payload">Sumali sa #%1$s channel sa bitchat: bitchat://geohash/%1$s — bago sa bitchat? Kunin ito sa %2$s / %3$s tapos i-type ang #%1$s sa mga channel ng lokasyon.</string>
     <string name="channel_share_precision_title">I-share ang isang precise na location channel?</string>

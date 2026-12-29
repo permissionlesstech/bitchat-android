@@ -7,6 +7,8 @@ import com.bitchat.android.identity.SecureIdentityStateManager
 import com.bitchat.android.invite.FriendInvite
 import com.bitchat.android.invite.FriendInviteAcceptResult
 import com.bitchat.android.invite.FriendInviteError
+import com.bitchat.android.invite.GroupInvite
+import com.bitchat.android.invite.GroupInviteTest
 import com.bitchat.android.mesh.BluetoothMeshService
 import com.bitchat.android.mesh.MeshService
 import com.bitchat.android.nostr.NostrIdentity
@@ -25,10 +27,13 @@ import kotlinx.coroutines.cancel
 import org.bouncycastle.crypto.params.Ed25519PrivateKeyParameters
 import org.bouncycastle.crypto.signers.Ed25519Signer
 import org.junit.After
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -112,7 +117,7 @@ class ContactFavoritesInviteTest {
     }
 
     @Test
-    fun `acceptFriendInvite syncs both favorite stores, caches NIP-44 v2 mode, and sends co-signed acceptance`() {
+    fun `acceptInvite syncs both favorite stores, caches NIP-44 v2 mode, and sends co-signed acceptance`() {
         val myNoise = ByteArray(32) { (it + 0x11).toByte() }
         val (myEdPriv, myEdPub) = makeEd25519KeyPair(0x21)
         val myNostr = NostrIdentity.generate()
@@ -141,7 +146,7 @@ class ContactFavoritesInviteTest {
         var dispatchedNpub: String? = null
         var dispatchedPayload: String? = null
 
-        val result = subject.acceptFriendInvite(
+        val result = subject.acceptInvite(
             rawText = peerInvite.sharePayloadText(),
             favorites = FavoritesPersistenceService.shared,
             peerInteropStore = peerInteropStore,
@@ -204,7 +209,7 @@ class ContactFavoritesInviteTest {
     }
 
     @Test
-    fun `acceptFriendInvite rejects self, missing identity, blocked mesh or Nostr peer, and invalid links`() {
+    fun `acceptInvite rejects self, missing identity, blocked mesh or Nostr peer, and invalid links`() {
         val myNoise = ByteArray(32) { (it + 0x51).toByte() }
         val (myEdPriv, myEdPub) = makeEd25519KeyPair(0x61)
         val myNostr = NostrIdentity.generate()
@@ -228,14 +233,14 @@ class ContactFavoritesInviteTest {
         val subject = createSubject(myNoise, myEdPriv, myEdPub, dataManager)
         assertEquals(
             FriendInviteAcceptResult.Failed(FriendInviteError.INVALID_LINK),
-            subject.acceptFriendInvite("https://example.com/not-an-invite", isKnownGroupMember = { false })
+            subject.acceptInvite("https://example.com/not-an-invite", isKnownGroupMember = { false })
         )
 
         // 2. Missing own identity
         val noIdentitySubject = createSubject(null, null, null, dataManager)
         assertEquals(
             FriendInviteAcceptResult.Failed(FriendInviteError.MISSING_OWN_IDENTITY),
-            noIdentitySubject.acceptFriendInvite(peerUrl, isKnownGroupMember = { false })
+            noIdentitySubject.acceptInvite(peerUrl, isKnownGroupMember = { false })
         )
 
         // 3. Self invite
@@ -244,14 +249,14 @@ class ContactFavoritesInviteTest {
         )
         assertEquals(
             FriendInviteAcceptResult.Failed(FriendInviteError.CANNOT_INVITE_SELF),
-            subject.acceptFriendInvite(requireNotNull(selfInvite.universalUrl()), isKnownGroupMember = { false })
+            subject.acceptInvite(requireNotNull(selfInvite.universalUrl()), isKnownGroupMember = { false })
         )
 
         // 4. Mesh-blocked contact
         dataManager.addBlockedUser(peerInvite.noiseFingerprint)
         assertEquals(
             FriendInviteAcceptResult.Failed(FriendInviteError.BLOCKED_CONTACT),
-            subject.acceptFriendInvite(peerUrl, isKnownGroupMember = { false })
+            subject.acceptInvite(peerUrl, isKnownGroupMember = { false })
         )
         assertNull(FavoritesPersistenceService.shared.getFavoriteStatus(peerNoise))
         dataManager.removeBlockedUser(peerInvite.noiseFingerprint)
@@ -260,8 +265,69 @@ class ContactFavoritesInviteTest {
         dataManager.addGeohashBlockedUser(peerNostr.publicKeyHex.lowercase())
         assertEquals(
             FriendInviteAcceptResult.Failed(FriendInviteError.BLOCKED_CONTACT),
-            subject.acceptFriendInvite(peerUrl, isKnownGroupMember = { false })
+            subject.acceptInvite(peerUrl, isKnownGroupMember = { false })
         )
         assertNull(FavoritesPersistenceService.shared.getFavoriteStatus(peerNoise))
     }
+
+    @Test
+    fun `accepting a group invite favorites the inviter, who has yet to decide, and tells them who we are`() {
+        val (myEdPriv, myEdPub) = makeEd25519KeyPair(0x61)
+        val myNostr = NostrIdentity.generate()
+        val invite = requireNotNull(GroupInvite.parse(groupLink))
+        val subject = createSubject(ByteArray(32) { (it + 0x51).toByte() }, myEdPriv, myEdPub)
+        var payload: String? = null
+
+        val result = subject.acceptInvite(
+            rawText = groupLink,
+            peerInteropStore = peerInteropStore,
+            nostrIdentityProvider = { myNostr },
+            isKnownGroupMember = { false },
+            isInGroup = { false },
+            dispatchFavoriteNotification = { _, _, sent -> payload = sent }
+        )
+
+        assertEquals(
+            invite.contactConversationID,
+            (result as FriendInviteAcceptResult.Accepted).conversationID
+        )
+        val inviter = requireNotNull(FavoritesPersistenceService.shared.getFavoriteStatus(invite.noisePublicKey))
+        assertTrue(inviter.isFavorite)
+        assertFalse(inviter.theyFavoritedUs)
+        assertArrayEquals(invite.signingPublicKey, inviter.peerSigningPublicKey)
+        val acceptance = requireNotNull(
+            FriendInvite.parseFavoriteAcceptancePayload(requireNotNull(payload), myNostr.publicKeyHex, "")
+        )
+        assertEquals("bob", acceptance.nickname)
+        assertTrue(acceptance.hasVerifiedEd25519Binding)
+    }
+
+    @Test
+    fun `an invite to a group we are in, or from someone known with another key, changes nothing`() {
+        val (myEdPriv, myEdPub) = makeEd25519KeyPair(0x61)
+        val invite = requireNotNull(GroupInvite.parse(groupLink))
+        val subject = createSubject(ByteArray(32) { (it + 0x51).toByte() }, myEdPriv, myEdPub)
+        fun accept(isInGroup: Boolean) = subject.acceptInvite(
+            rawText = groupLink,
+            peerInteropStore = peerInteropStore,
+            nostrIdentityProvider = { NostrIdentity.generate() },
+            isKnownGroupMember = { false },
+            isInGroup = { it == invite.groupConversationID && isInGroup },
+            dispatchFavoriteNotification = { _, _, _ -> fail("nobody is told") }
+        )
+
+        assertEquals(FriendInviteAcceptResult.Failed(FriendInviteError.ALREADY_IN_GROUP), accept(isInGroup = true))
+        assertNull(FavoritesPersistenceService.shared.getFavoriteStatus(invite.noisePublicKey))
+
+        FavoritesPersistenceService.shared.updateNostrPublicKey(
+            invite.noisePublicKey, NostrIdentity.generate().npub
+        )
+        assertEquals(
+            FriendInviteAcceptResult.Failed(FriendInviteError.KNOWN_WITH_OTHER_KEYS),
+            accept(isInGroup = false)
+        )
+        assertFalse(FavoritesPersistenceService.shared.getFavoriteStatus(invite.noisePublicKey)?.isFavorite == true)
+    }
+
+    private val groupLink = "https://bitchat.free/crew#${GroupInviteTest.TRIP}"
 }

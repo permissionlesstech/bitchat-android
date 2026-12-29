@@ -1189,6 +1189,17 @@
     <string name="friend_invite_error_identity_unavailable">你的身分金鑰尚未就緒，請稍後再試。</string>
     <string name="friend_invite_error_self">這是你自己的邀請連結 — 請改為分享給好友。</string>
     <string name="friend_invite_error_blocked">你已封鎖此人。請先在「設定」中解除封鎖。</string>
+    <string name="friend_invite_confirm">%1$s 邀請你聊天。你們會互相加入收藏。</string>
+    <string name="group_invite_link">用連結邀請</string>
+    <string name="group_invite_explanation">把它分享給想邀請的人。對方接受後，在「%1$s」中加入。</string>
+    <string name="group_invite_qr_title">掃描以加入群組</string>
+    <string name="group_invite_share_payload">在 bitchat 上加入「%1$s」：\n%2$s\n\n下載 bitchat： %3$s / %4$s</string>
+    <string name="group_invite_replies">已加入你</string>
+    <string name="group_invite_confirm">%1$s 邀請你加入這個群組。接受後，對方就可以加入你。</string>
+    <string name="group_invite_accept">接受</string>
+    <string name="group_invite_accepted">你已接受 %1$s 的邀請。%2$s 現在可以加入你了。</string>
+    <string name="group_invite_error_member">你已經在這個群組中。</string>
+    <string name="friend_invite_error_conflict">此連結與你已認識的人不符。請向對方索取新連結。</string>
     <string name="channel_share_action">分享頻道</string>
     <string name="channel_share_payload">加入 bitchat 上的 #%1$s 頻道：bitchat://geohash/%1$s — 初次使用 bitchat？前往 %2$s / %3$s 取得，然後在位置頻道中輸入 #%1$s。</string>
     <string name="channel_share_precision_title">分享精確的位置頻道？</string>

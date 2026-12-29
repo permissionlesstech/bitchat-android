@@ -141,6 +141,7 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="bitchat" android:host="invite" />
+                <data android:scheme="bitchat" android:host="crew" />
             </intent-filter>
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
@@ -161,6 +162,14 @@
                     android:scheme="https"
                     android:host="www.bitchat.free"
                     android:pathPrefix="/invite" />
+                <data
+                    android:scheme="https"
+                    android:host="bitchat.free"
+                    android:path="/crew" />
+                <data
+                    android:scheme="https"
+                    android:host="www.bitchat.free"
+                    android:path="/crew" />
             </intent-filter>
         </activity>
 

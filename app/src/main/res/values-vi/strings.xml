@@ -1189,6 +1189,17 @@
     <string name="friend_invite_error_identity_unavailable">Khóa danh tính của bạn chưa sẵn sàng. Hãy thử lại sau giây lát.</string>
     <string name="friend_invite_error_self">Đây là liên kết mời của chính bạn — hãy chia sẻ nó với bạn bè.</string>
     <string name="friend_invite_error_blocked">Bạn đã chặn người này. Hãy bỏ chặn trong Cài đặt trước.</string>
+    <string name="friend_invite_confirm">%1$s mời bạn trò chuyện. Hai bạn sẽ thành mục yêu thích của nhau.</string>
+    <string name="group_invite_link">Mời bằng liên kết</string>
+    <string name="group_invite_explanation">Chia sẻ với người cần tham gia. Khi họ chấp nhận, hãy thêm họ ở “%1$s”.</string>
+    <string name="group_invite_qr_title">Quét để tham gia</string>
+    <string name="group_invite_share_payload">Tham gia “%1$s” trên bitchat:\n%2$s\n\nTải bitchat: %3$s / %4$s</string>
+    <string name="group_invite_replies">Đã thêm bạn</string>
+    <string name="group_invite_confirm">%1$s mời bạn vào nhóm này. Chấp nhận để họ có thể thêm bạn.</string>
+    <string name="group_invite_accept">Chấp nhận</string>
+    <string name="group_invite_accepted">Bạn đã chấp nhận lời mời vào %1$s. Giờ %2$s có thể thêm bạn.</string>
+    <string name="group_invite_error_member">Bạn đã ở trong nhóm này.</string>
+    <string name="friend_invite_error_conflict">Liên kết này không khớp với người bạn đã biết. Hãy xin họ liên kết mới.</string>
     <string name="channel_share_action">Chia sẻ kênh</string>
     <string name="channel_share_payload">Tham gia kênh #%1$s trên bitchat: bitchat://geohash/%1$s — mới dùng bitchat? Tải tại %2$s / %3$s rồi nhập #%1$s trong kênh vị trí.</string>
     <string name="channel_share_precision_title">Chia sẻ kênh vị trí chính xác?</string>

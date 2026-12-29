@@ -1189,6 +1189,17 @@
     <string name="friend_invite_error_identity_unavailable">กุญแจประจำตัวของคุณยังไม่พร้อม กรุณาลองใหม่อีกครั้งในอีกสักครู่</string>
     <string name="friend_invite_error_self">นี่คือลิงก์เชิญของคุณเอง — แชร์ให้เพื่อนแทน</string>
     <string name="friend_invite_error_blocked">คุณบล็อกคนนี้ไว้ เลิกบล็อกในการตั้งค่าก่อน</string>
+    <string name="friend_invite_confirm">%1$s ชวนคุณแชท คุณทั้งสองจะเป็นรายการโปรดของกันและกัน</string>
+    <string name="group_invite_link">เชิญด้วยลิงก์</string>
+    <string name="group_invite_explanation">แชร์ให้คนที่ควรเข้าร่วม เมื่อเขาตอบรับแล้ว ให้เพิ่มที่ “%1$s”</string>
+    <string name="group_invite_qr_title">สแกนเพื่อเข้าร่วม</string>
+    <string name="group_invite_share_payload">เข้าร่วม “%1$s” บน bitchat:\n%2$s\n\nดาวน์โหลด bitchat: %3$s / %4$s</string>
+    <string name="group_invite_replies">เพิ่มคุณแล้ว</string>
+    <string name="group_invite_confirm">%1$s เชิญคุณเข้ากลุ่มนี้ ตอบรับเพื่อให้เขาเพิ่มคุณได้</string>
+    <string name="group_invite_accept">ตอบรับ</string>
+    <string name="group_invite_accepted">คุณตอบรับคำเชิญเข้า %1$s แล้ว ตอนนี้ %2$s เพิ่มคุณได้</string>
+    <string name="group_invite_error_member">คุณอยู่ในกลุ่มนี้แล้ว</string>
+    <string name="friend_invite_error_conflict">ลิงก์นี้ไม่ตรงกับคนที่คุณรู้จักอยู่แล้ว ขอลิงก์ใหม่จากเขา</string>
     <string name="channel_share_action">แชร์ช่อง</string>
     <string name="channel_share_payload">เข้าร่วมช่อง #%1$s บน bitchat: bitchat://geohash/%1$s — ใหม่กับ bitchat? ดาวน์โหลดที่ %2$s / %3$s แล้วพิมพ์ #%1$s ในช่องตามตำแหน่ง</string>
     <string name="channel_share_precision_title">แชร์ช่องตำแหน่งที่แม่นยำ?</string>

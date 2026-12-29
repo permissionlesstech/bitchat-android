@@ -1189,6 +1189,17 @@
     <string name="friend_invite_error_identity_unavailable">Kunci identiti anda belum bersedia lagi. Cuba lagi sebentar lagi.</string>
     <string name="friend_invite_error_self">Itu pautan jemputan anda sendiri — kongsikan dengan rakan anda.</string>
     <string name="friend_invite_error_blocked">Anda telah menyekat orang ini. Nyahsekat dahulu dalam Tetapan.</string>
+    <string name="friend_invite_confirm">%1$s menjemput anda berbual. Anda berdua akan menjadi kegemaran masing-masing.</string>
+    <string name="group_invite_link">Jemput dengan pautan</string>
+    <string name="group_invite_explanation">Kongsikan ini dengan sesiapa yang patut sertai. Selepas mereka terima, tambah mereka di “%1$s”.</string>
+    <string name="group_invite_qr_title">Imbas untuk sertai</string>
+    <string name="group_invite_share_payload">Sertai “%1$s” di bitchat:\n%2$s\n\nDapatkan bitchat: %3$s / %4$s</string>
+    <string name="group_invite_replies">Menambah anda</string>
+    <string name="group_invite_confirm">%1$s menjemput anda ke kumpulan ini. Terima supaya anda boleh ditambah.</string>
+    <string name="group_invite_accept">Terima</string>
+    <string name="group_invite_accepted">Anda menerima jemputan ke %1$s. %2$s kini boleh menambah anda.</string>
+    <string name="group_invite_error_member">Anda sudah berada dalam kumpulan ini.</string>
+    <string name="friend_invite_error_conflict">Pautan ini tidak sepadan dengan orang yang sudah anda kenali. Minta pautan baharu.</string>
     <string name="channel_share_action">Kongsi saluran</string>
     <string name="channel_share_payload">Sertai saluran #%1$s di bitchat: bitchat://geohash/%1$s — baharu di bitchat? Dapatkannya di %2$s / %3$s kemudian taip #%1$s di bawah kanal lokasi.</string>
     <string name="channel_share_precision_title">Kongsi saluran lokasi yang tepat?</string>

@@ -16,17 +16,17 @@ import com.bitchat.android.services.ContactIdentityResolver
 import com.bitchat.android.services.DataManager
 import com.bitchat.android.util.dataFromHexString
 import com.bitchat.android.util.hexEncodedString
-import java.io.ByteArrayOutputStream
 import java.security.MessageDigest
 import java.util.Locale
-import org.bouncycastle.crypto.params.Ed25519PublicKeyParameters
-import org.bouncycastle.crypto.signers.Ed25519Signer
 
 enum class FriendInviteError {
     INVALID_LINK,
     MISSING_OWN_IDENTITY,
     CANNOT_INVITE_SELF,
-    BLOCKED_CONTACT
+    BLOCKED_CONTACT,
+    /** Its keys contradict what we know about the person, or cannot be tied to it. */
+    KNOWN_WITH_OTHER_KEYS,
+    ALREADY_IN_GROUP
 }
 
 /**
@@ -43,24 +43,24 @@ enum class FriendInviteError {
  * over `SHA256("bitchat-invite-ed25519-v1" || noisePublicKey || signingPublicKey || xonlyPubkey)`.
  */
 class FriendInvite(
-    val nickname: String,
+    override val nickname: String,
     noisePublicKey: ByteArray,
     signingPublicKey: ByteArray,
-    val nostrNpub: String,
+    override val nostrNpub: String,
     bindingSignature: ByteArray,
     ed25519BindingSignature: ByteArray? = null
-) {
+) : InviteIdentity {
     private val _noisePublicKey: ByteArray = noisePublicKey.copyOf()
     private val _signingPublicKey: ByteArray = signingPublicKey.copyOf()
     private val _bindingSignature: ByteArray = bindingSignature.copyOf()
     private val _ed25519BindingSignature: ByteArray? = ed25519BindingSignature?.copyOf()
 
-    val noisePublicKey: ByteArray get() = _noisePublicKey.copyOf()
-    val signingPublicKey: ByteArray get() = _signingPublicKey.copyOf()
+    override val noisePublicKey: ByteArray get() = _noisePublicKey.copyOf()
+    override val signingPublicKey: ByteArray get() = _signingPublicKey.copyOf()
     val bindingSignature: ByteArray get() = _bindingSignature.copyOf()
     val ed25519BindingSignature: ByteArray? get() = _ed25519BindingSignature?.copyOf()
 
-    val hasVerifiedEd25519Binding: Boolean
+    override val hasVerifiedEd25519Binding: Boolean
         get() {
             val edSig = _ed25519BindingSignature ?: return false
             return verifyEd25519Binding(
@@ -71,26 +71,11 @@ class FriendInvite(
             )
         }
 
-    val noiseFingerprint: String
-        get() = ContactIdentityResolver.fingerprintHex(_noisePublicKey)
-
-    val noiseKeyHex: String
-        get() = ContactIdentityResolver.noiseKeyHex(_noisePublicKey)
-
-    val shortPeerID: String
-        get() = ContactIdentityResolver.peerIdForNoiseKey(_noisePublicKey)
-
-    val contactConversationID: String
-        get() = ContactIdentityResolver.contactConversationIdForNoiseKey(_noisePublicKey)
-
-    val nostrPubkeyHex: String?
-        get() = ContactIdentityResolver.nostrPubkeyHex(nostrNpub)
-
     fun universalUrl(useFragment: Boolean = true): String? =
-        buildUrl(scheme = "https", host = UNIVERSAL_HOST, path = PATH, useFragment = useFragment)
+        signedParameters()?.let { InviteLink.universalUrl(NAME, it, useFragment) }
 
     val deepLinkUrl: String?
-        get() = buildUrl(scheme = "bitchat", host = "invite", path = "", useFragment = false)
+        get() = signedParameters()?.let { InviteLink.customSchemeUrl(NAME, it) }
 
     val qrCodeUrl: String?
         get() = deepLinkUrl ?: universalUrl(useFragment = true)
@@ -101,8 +86,10 @@ class FriendInvite(
     }
 
     /**
-     * Encodes `[FAVORITED]:<npub>:<k>:<s>:<b>[:ed25519=<e>]`, matching iOS
-     * `FriendInvite.favoriteAcceptancePayload(includeEd25519Binding:)`.
+     * Encodes `[FAVORITED]:<npub>:<k>:<s>:<b>[:ed25519=<e>:name=<nickname>]`, matching iOS
+     * `FriendInvite.favoriteAcceptancePayload(includeEd25519Binding:)`. Only Android sends the name:
+     * whoever made the invite has never met us, and would otherwise see an npub. iOS skips fields it
+     * does not know. The short form has no room for it.
      */
     fun favoriteAcceptancePayload(includeEd25519Binding: Boolean = true): String {
         val k = Base64UrlCoding.encode(_noisePublicKey)
@@ -111,17 +98,14 @@ class FriendInvite(
         val edSig = _ed25519BindingSignature
         if (includeEd25519Binding && edSig != null && edSig.size == 64) {
             val e = Base64UrlCoding.encode(edSig)
-            return "[FAVORITED]:$nostrNpub:$k:$s:$b:ed25519=$e"
+            val name = Base64UrlCoding.encode(nickname.toByteArray(Charsets.UTF_8))
+            return "[FAVORITED]:$nostrNpub:$k:$s:$b:ed25519=$e:$NAME_FIELD$name"
         }
         return "[FAVORITED]:$nostrNpub:$k:$s:$b"
     }
 
-    private fun buildUrl(
-        scheme: String,
-        host: String,
-        path: String,
-        useFragment: Boolean
-    ): String? {
+    /** What a link carries, or null if a signature in it is wrong. */
+    private fun signedParameters(): List<Pair<String, String>>? {
         if (_noisePublicKey.size != 32 ||
             _signingPublicKey.size != 32 ||
             normalizeNostrNpub(nostrNpub) == null ||
@@ -148,11 +132,7 @@ class FriendInvite(
         if (edSig != null) {
             items.add("e" to Base64UrlCoding.encode(edSig))
         }
-        val encodedQuery = items.joinToString("&") { (key, value) ->
-            "${percentEncodeComponent(key)}=${percentEncodeComponent(value)}"
-        }
-        val separator = if (useFragment) "#" else "?"
-        return "$scheme://$host$path$separator$encodedQuery"
+        return items
     }
 
     override fun equals(other: Any?): Boolean {
@@ -181,21 +161,14 @@ class FriendInvite(
 
     companion object {
         const val CURRENT_VERSION = "1"
-        const val UNIVERSAL_HOST = "bitchat.free"
-        const val PATH = "/invite"
+        private const val NAME = "invite"
+        private const val NAME_FIELD = "name="
         const val MAX_NICKNAME_LENGTH = 32
 
         private val BINDING_DOMAIN = "bitchat-invite-v1".toByteArray(Charsets.UTF_8)
         private val ED25519_BINDING_DOMAIN = "bitchat-invite-ed25519-v1".toByteArray(Charsets.UTF_8)
         private const val DEFAULT_SHARE_FORMAT =
             "Add me (@%1\$s) on bitchat to chat privately — even offline:\n%2\$s\n\nGet bitchat: %3\$s / %4\$s"
-
-        private val LINK_TRIM_CHARS = charArrayOf(
-            ' ', '\t', '\n', '\r',
-            '.', ',', ';', '!', '?', '(', ')', '[', ']', '<', '>', '"', '\'',
-            '\u200E', '\u200F', '\u202A', '\u202B', '\u202C', '\u202D', '\u202E',
-            '\u2066', '\u2067', '\u2068', '\u2069'
-        )
 
         fun normalizeNostrNpub(raw: String?): String? {
             val trimmed = raw?.trim()?.takeIf { it.isNotEmpty() } ?: return null
@@ -293,16 +266,9 @@ class FriendInvite(
             nostrNpub: String,
             signature: ByteArray
         ): Boolean {
-            if (signingPublicKey.size != 32 || signature.size != 64) return false
             val digest = ed25519BindingDigest(noisePublicKey, signingPublicKey, nostrNpub)
                 ?: return false
-            return runCatching {
-                val pubKeyParams = Ed25519PublicKeyParameters(signingPublicKey, 0)
-                val verifier = Ed25519Signer()
-                verifier.init(false, pubKeyParams)
-                verifier.update(digest, 0, digest.size)
-                verifier.verifySignature(signature)
-            }.getOrDefault(false)
+            return InviteLink.verifyEd25519(signingPublicKey, digest, signature)
         }
 
         fun sharePayloadText(
@@ -343,7 +309,15 @@ class FriendInvite(
             }
 
             var edSignature: ByteArray? = null
+            var name = nickname
             for (trailing in parts.drop(5)) {
+                if (trailing.startsWith(NAME_FIELD)) {
+                    name = Base64UrlCoding.decode(trailing.removePrefix(NAME_FIELD))
+                        ?.toString(Charsets.UTF_8)
+                        ?.filterNot(Char::isISOControl)
+                        ?.takeIf(String::isNotBlank)
+                        ?: name
+                }
                 if (trailing.startsWith("ed25519=")) {
                     if (edSignature != null) return null
                     val decoded = Base64UrlCoding.decode(trailing.removePrefix("ed25519="))
@@ -357,7 +331,7 @@ class FriendInvite(
             }
 
             return FriendInvite(
-                nickname = sanitizedNickname(nickname),
+                nickname = sanitizedNickname(name),
                 noisePublicKey = noiseKey,
                 signingPublicKey = signingKey,
                 nostrNpub = normalizedNpub,
@@ -366,55 +340,10 @@ class FriendInvite(
             )
         }
 
-        fun parse(rawText: String): FriendInvite? {
-            val trimmed = rawText.trim(*LINK_TRIM_CHARS)
-            if (trimmed.isEmpty()) return null
-
-            parseUrl(trimmed)?.let { return it }
-
-            for (token in trimmed.split(Regex("\\s+"))) {
-                val cleaned = token.trim(*LINK_TRIM_CHARS)
-                if (cleaned.isNotEmpty()) {
-                    parseUrl(cleaned)?.let { return it }
-                }
-            }
-            return null
-        }
+        fun parse(rawText: String): FriendInvite? = InviteLink.findIn(rawText, ::parseUrl)
 
         fun parseUrl(rawUrl: String): FriendInvite? {
-            val schemeSep = rawUrl.indexOf("://")
-            if (schemeSep <= 0) return null
-            val scheme = rawUrl.substring(0, schemeSep).lowercase(Locale.ROOT)
-            val rest = rawUrl.substring(schemeSep + 3)
-
-            val hashIdx = rest.indexOf('#')
-            val encodedFragment = if (hashIdx >= 0) rest.substring(hashIdx + 1) else null
-            val beforeHash = if (hashIdx >= 0) rest.substring(0, hashIdx) else rest
-
-            val queryIdx = beforeHash.indexOf('?')
-            val encodedQuery = if (queryIdx >= 0) beforeHash.substring(queryIdx + 1) else null
-            val authorityAndPath = if (queryIdx >= 0) beforeHash.substring(0, queryIdx) else beforeHash
-
-            val slashIdx = authorityAndPath.indexOf('/')
-            val host = (if (slashIdx >= 0) authorityAndPath.substring(0, slashIdx) else authorityAndPath)
-                .lowercase(Locale.ROOT)
-            val path = (if (slashIdx >= 0) authorityAndPath.substring(slashIdx) else "")
-                .lowercase(Locale.ROOT)
-
-            val isCustomScheme = scheme == "bitchat" && host == "invite" && (path.isEmpty() || path == "/")
-            val isUniversalLink = scheme == "https" &&
-                (host == UNIVERSAL_HOST || host == "www.$UNIVERSAL_HOST") &&
-                (path == PATH || path == "$PATH/")
-            if (!isCustomScheme && !isUniversalLink) return null
-
-            val fragmentParams = encodedFragment?.takeIf { it.isNotEmpty() }?.let(::decodeQueryParameters)
-            // Only an invite carrying `b` in `#` overrides `?`, so stray anchors like `#source=msg`
-            // never hide legacy `?` query invites.
-            val params = if (fragmentParams != null && fragmentParams.containsKey("b")) {
-                fragmentParams
-            } else {
-                encodedQuery?.let(::decodeQueryParameters).orEmpty()
-            }
+            val params = InviteLink.parameters(rawUrl, NAME) ?: return null
 
             val version = params["v"]
             if (version != null && version != CURRENT_VERSION) return null
@@ -458,68 +387,12 @@ class FriendInvite(
             val endIndex = trimmed.offsetByCodePoints(0, MAX_NICKNAME_LENGTH)
             return trimmed.substring(0, endIndex)
         }
-
-        private fun decodeQueryParameters(raw: String): Map<String, String> {
-            if (raw.isEmpty()) return emptyMap()
-            val params = LinkedHashMap<String, String>()
-            for (part in raw.split('&')) {
-                if (part.isEmpty()) continue
-                val eq = part.indexOf('=')
-                if (eq <= 0) continue
-                val key = percentDecodeComponent(part.substring(0, eq)) ?: continue
-                val value = percentDecodeComponent(part.substring(eq + 1)) ?: continue
-                params.putIfAbsent(key, value)
-            }
-            return params
-        }
-
-        private fun percentEncodeComponent(value: String): String {
-            val bytes = value.toByteArray(Charsets.UTF_8)
-            val sb = StringBuilder(bytes.size)
-            for (b in bytes) {
-                val c = b.toInt() and 0xFF
-                val unreserved = (c in 'A'.code..'Z'.code) ||
-                    (c in 'a'.code..'z'.code) ||
-                    (c in '0'.code..'9'.code) ||
-                    c == '-'.code || c == '_'.code || c == '.'.code || c == '~'.code
-                if (unreserved) {
-                    sb.append(c.toChar())
-                } else {
-                    sb.append('%')
-                    sb.append(HEX_UPPER[c ushr 4])
-                    sb.append(HEX_UPPER[c and 0x0F])
-                }
-            }
-            return sb.toString()
-        }
-
-        private fun percentDecodeComponent(encoded: String): String? {
-            val out = ByteArrayOutputStream(encoded.length)
-            var i = 0
-            while (i < encoded.length) {
-                val ch = encoded[i]
-                if (ch == '%') {
-                    if (i + 2 >= encoded.length) return null
-                    val hi = Character.digit(encoded[i + 1], 16)
-                    val lo = Character.digit(encoded[i + 2], 16)
-                    if (hi < 0 || lo < 0) return null
-                    out.write((hi shl 4) or lo)
-                    i += 3
-                } else {
-                    val utf8 = ch.toString().toByteArray(Charsets.UTF_8)
-                    out.write(utf8, 0, utf8.size)
-                    i += 1
-                }
-            }
-            return String(out.toByteArray(), Charsets.UTF_8)
-        }
-
-        private val HEX_UPPER = "0123456789ABCDEF".toCharArray()
     }
 }
 
 sealed interface FriendInviteAcceptResult {
-    data class Accepted(val invite: FriendInvite, val conversationID: String) : FriendInviteAcceptResult
+    /** The chat with the person who sent the invite is [conversationID]. */
+    data class Accepted(val invite: InviteIdentity, val conversationID: String) : FriendInviteAcceptResult
     data class Failed(val error: FriendInviteError) : FriendInviteAcceptResult
 }
 
@@ -566,9 +439,26 @@ object FriendInviteSupport {
         includeEd25519Binding: Boolean
     ): String? {
         val mesh = meshService ?: return null
-        return buildMyInvite(context, nickname = "friend", meshService = mesh)
+        val nickname = AppStateStore.nickname.value.ifBlank { DataManager(context).loadNickname() }
+        return buildMyInvite(context, nickname, meshService = mesh)
             ?.favoriteAcceptancePayload(includeEd25519Binding = includeEd25519Binding)
     }
+
+    /**
+     * What tells a peer on the mesh that we favorite them. Android versions without invites read an
+     * npub only from the plain message, and iOS trusts one only in the signed message, so both go
+     * out. The signed one leaves out the Ed25519 signature to fit into 255 bytes.
+     */
+    fun meshFavoriteControls(
+        context: Context,
+        meshService: MeshService,
+        isFavorite: Boolean,
+        myNpub: String?
+    ): List<String> = listOfNotNull(
+        FavoriteControlMessage.encode(isFavorite, myNpub),
+        if (isFavorite) buildMyFavoriteAcceptancePayload(context, meshService, includeEd25519Binding = false)
+        else null
+    )
 
     /**
      * Validates whether an unauthenticated-for-Noise channel (a `FriendInvite` link or a Nostr
@@ -646,7 +536,7 @@ object FriendInviteSupport {
     }
 
     fun cacheVerifiedInviteIdentity(
-        invite: FriendInvite,
+        invite: InviteIdentity,
         identityManager: SecureIdentityStateManager,
         peerInteropStore: NostrPeerInteropStore = NostrPeerInteropStore.shared
     ) {

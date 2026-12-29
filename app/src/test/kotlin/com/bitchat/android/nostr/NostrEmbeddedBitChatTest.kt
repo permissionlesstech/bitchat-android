@@ -162,7 +162,8 @@ class NostrEmbeddedBitChatTest {
         val payload = NoisePayload.decode(packet.payload)!!
         assertEquals(signedPayload, PrivateMessagePacket.decode(payload.data)!!.content)
 
-        val forged = signedPayload.dropLast(4) + "AAAA"
+        val signature = signedPayload.substringAfter(":ed25519=").substringBefore(':')
+        val forged = signedPayload.replace(signature, signature.dropLast(4) + "AAAA")
         assertNull(
             NostrEmbeddedBitChat.encodePMForNostr(
                 content = forged,

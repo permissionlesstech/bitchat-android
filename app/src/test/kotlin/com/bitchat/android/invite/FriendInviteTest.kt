@@ -258,7 +258,10 @@ class FriendInviteTest {
         assertEquals(expectedUniversalUrl, parsed.universalUrl(useFragment = true))
         assertEquals(expectedLegacyUrl, parsed.universalUrl(useFragment = false))
         assertEquals(expectedDeepLinkUrl, parsed.deepLinkUrl)
-        assertEquals(expectedFullAcceptance, parsed.favoriteAcceptancePayload(includeEd25519Binding = true))
+        assertEquals(
+            "$expectedFullAcceptance:name=" + Base64UrlCoding.encode("alice & bob".toByteArray()),
+            parsed.favoriteAcceptancePayload(includeEd25519Binding = true)
+        )
         assertEquals(expectedMeshAcceptance, parsed.favoriteAcceptancePayload(includeEd25519Binding = false))
         assertEquals(parsed, FriendInvite.parse(expectedLegacyUrl))
         assertEquals(parsed, FriendInvite.parse(expectedDeepLinkUrl))
@@ -270,5 +273,27 @@ class FriendInviteTest {
                 nickname = "alice & bob"
             )
         )
+    }
+
+    @Test
+    fun `acceptance over Nostr says who accepted, and older ones without a name still count`() {
+        val (edPriv, edPub) = makeEd25519KeyPair(0x21)
+        val nostr = NostrIdentity.generate()
+        val invite = requireNotNull(
+            FriendInvite.makeSigned(
+                nickname = "zoë: the 2nd",
+                noisePublicKey = ByteArray(32) { (it + 1).toByte() },
+                signingPublicKey = edPub,
+                nostrIdentity = nostr,
+                signWithEd25519 = { signEd25519(edPriv, it) }
+            )
+        )
+        fun nameIn(payload: String) =
+            FriendInvite.parseFavoriteAcceptancePayload(payload, nostr.publicKeyHex, "sender")?.nickname
+
+        val payload = invite.favoriteAcceptancePayload(includeEd25519Binding = true)
+        assertEquals("zoë: the 2nd", nameIn(payload))
+        assertEquals("sender", nameIn(payload.substringBefore(":name=")))
+        assertEquals("sender", nameIn(payload.substringBefore(":name=") + ":name=%%%"))
     }
 }

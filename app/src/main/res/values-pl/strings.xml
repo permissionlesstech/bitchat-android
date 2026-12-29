@@ -1225,6 +1225,17 @@
     <string name="friend_invite_error_identity_unavailable">Twoje klucze tożsamości nie są jeszcze gotowe. Spróbuj ponownie za chwilę.</string>
     <string name="friend_invite_error_self">To Twój własny link zaproszenia — zamiast tego udostępnij go znajomemu.</string>
     <string name="friend_invite_error_blocked">Zablokowałeś tę osobę. Najpierw odblokuj ją w Ustawieniach.</string>
+    <string name="friend_invite_confirm">%1$s zaprasza Cię do rozmowy. Dodacie się nawzajem do ulubionych.</string>
+    <string name="group_invite_link">Zaproś linkiem</string>
+    <string name="group_invite_explanation">Udostępnij to osobom, które mają dołączyć. Gdy zaakceptują, dodaj je przez „%1$s”.</string>
+    <string name="group_invite_qr_title">Zeskanuj, aby dołączyć</string>
+    <string name="group_invite_share_payload">Dołącz do „%1$s” w bitchat:\n%2$s\n\nPobierz bitchat: %3$s / %4$s</string>
+    <string name="group_invite_replies">Dodali Cię</string>
+    <string name="group_invite_confirm">%1$s zaprasza Cię do tej grupy. Zaakceptuj, aby można było Cię dodać.</string>
+    <string name="group_invite_accept">Akceptuj</string>
+    <string name="group_invite_accepted">Zaproszenie do %1$s przyjęte. %2$s może Cię teraz dodać.</string>
+    <string name="group_invite_error_member">Jesteś już w tej grupie.</string>
+    <string name="friend_invite_error_conflict">Ten link nie pasuje do osoby, którą już znasz. Poproś ją o nowy.</string>
     <string name="channel_share_action">Udostępnij kanał</string>
     <string name="channel_share_payload">Dołącz do kanału #%1$s w bitchat: bitchat://geohash/%1$s — nowość w bitchat? Pobierz z %2$s / %3$s, a potem wpisz #%1$s w kanałach lokalizacji.</string>
     <string name="channel_share_precision_title">Udostępnić precyzyjny kanał lokalizacji?</string>

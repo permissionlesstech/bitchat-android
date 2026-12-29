@@ -1,7 +1,5 @@
 package com.bitchat.android.ui
 
-import android.content.ClipData
-import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import androidx.annotation.StringRes
@@ -42,7 +40,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -55,11 +52,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -72,10 +66,10 @@ import com.bitchat.android.R
 import com.bitchat.android.core.ui.component.paper.PaperButton
 import com.bitchat.android.core.ui.component.paper.PaperButtonStyle
 import com.bitchat.android.core.ui.component.paper.PaperCard
-import com.bitchat.android.core.ui.component.paper.PaperEmptyIconSize
 import com.bitchat.android.core.ui.component.paper.PaperHeroIcon
 import com.bitchat.android.core.ui.component.paper.PaperIcons
 import com.bitchat.android.core.ui.component.paper.PaperReveal
+import com.bitchat.android.core.ui.component.paper.PaperRevealStyle
 import com.bitchat.android.core.ui.component.paper.PaperSectionHeader
 import com.bitchat.android.core.ui.component.paper.PaperSegmented
 import com.bitchat.android.core.ui.component.paper.PaperShapes
@@ -87,20 +81,19 @@ import com.bitchat.android.core.ui.component.sheet.BitchatSheetTopBar
 import com.bitchat.android.invite.FriendInvite
 import com.bitchat.android.invite.FriendInviteAcceptResult
 import com.bitchat.android.invite.FriendInviteError
+import com.bitchat.android.invite.InviteLink
 import com.bitchat.android.onboarding.CameraPermission
 import com.bitchat.android.onboarding.rememberPermissionRequester
 import com.bitchat.android.ui.theme.BitchatMotion
 import com.bitchat.android.ui.theme.LocalPaperPalette
 import com.bitchat.android.util.RtlBidiHelper
-import kotlinx.coroutines.delay
 
 /**
  * Two-tab page for sharing your personal invite link or QR code and adding a friend from a
- * scanned QR or pasted link.
+ * scanned QR or pasted link. An invite to a group is accepted here too.
  *
- * When opened from an external invite URL ([initialInput] non-blank), opens directly on the
- * confirmation tab without instantiating the camera scanner so confirming a link never requests
- * camera access.
+ * Every invite is confirmed first ([InviteConfirmation]). An external invite URL ([initialInput]
+ * non-blank) opens that at once, and the camera stays off.
  */
 @Composable
 fun AddFriendSheet(
@@ -116,7 +109,7 @@ fun AddFriendSheet(
     AddFriendSheetContent(
         nickname = nickname,
         myInvite = myInvite,
-        onAcceptInvite = viewModel::acceptFriendInvite,
+        onAcceptInvite = viewModel::acceptInvite,
         onDismiss = onDismiss,
         onInviteAccepted = onInviteAccepted,
         modifier = modifier,
@@ -143,6 +136,14 @@ internal fun AddFriendSheetContent(
     var inviteInput by rememberSaveable(initialInput) { mutableStateOf(initialInput) }
     var errorRes by rememberSaveable(initialInput) { mutableStateOf<Int?>(null) }
 
+    // As soon as there is an invite, it takes the place of everything else.
+    val invite = remember(inviteInput) { InviteLink.parse(inviteInput) }
+
+    fun enter(input: String) {
+        inviteInput = input
+        errorRes = null
+    }
+
     fun submitCandidate(raw: String) {
         when (val result = onAcceptInvite(raw)) {
             is FriendInviteAcceptResult.Accepted -> {
@@ -163,42 +164,67 @@ internal fun AddFriendSheetContent(
         ) {
             BitchatSheetTopBar(
                 onClose = onDismiss,
-                title = { BitchatSheetTitle(text = stringResource(R.string.friend_invite_title)) },
+                title = {
+                    // The confirmation has its own heading: who or what the invite is about.
+                    PaperReveal(invite == null, style = PaperRevealStyle.Overlay) {
+                        BitchatSheetTitle(text = stringResource(R.string.friend_invite_title))
+                    }
+                },
                 modifier = Modifier.padding(bottom = 8.dp)
             )
 
-            PaperSegmented(
-                options = listOf(0, 1),
-                selected = selectedTab,
-                onSelect = { selectedTab = it },
-                label = { tab ->
-                    stringResource(
-                        if (tab == 0) R.string.friend_invite_tab_my_invite
-                        else R.string.friend_invite_tab_add_friend
-                    )
-                },
-                modifier = Modifier.padding(horizontal = PaperSpacing.Screen)
-            )
-
-            Spacer(modifier = Modifier.height(PaperSpacing.Group))
-
-            Crossfade(
-                targetState = selectedTab,
-                label = "FriendInviteTabCrossfade",
-                modifier = Modifier.weight(1f)
-            ) { tab ->
-                when (tab) {
-                    0 -> MyInviteTabContent(invite = myInvite, fallbackNickname = nickname)
-                    1 -> AddFriendTabContent(
-                        inviteInput = inviteInput,
-                        onInviteInputChange = {
-                            inviteInput = it
-                            if (errorRes != null) errorRes = null
-                        },
+            PaperSwap(
+                state = invite,
+                modifier = Modifier.weight(1f),
+                contentKey = { it != null }
+            ) { shownInvite ->
+                if (shownInvite != null) {
+                    InviteConfirmation(
+                        invite = shownInvite,
                         errorRes = errorRes,
-                        showScanner = !opensWithInviteLink,
-                        onSubmit = ::submitCandidate
+                        onAccept = { submitCandidate(inviteInput) },
+                        onCancel = {
+                            if (opensWithInviteLink) onDismiss() else enter("")
+                        }
                     )
+                    return@PaperSwap
+                }
+                Column {
+                    PaperSegmented(
+                        options = listOf(0, 1),
+                        selected = selectedTab,
+                        onSelect = { selectedTab = it },
+                        label = { tab ->
+                            stringResource(
+                                if (tab == 0) R.string.friend_invite_tab_my_invite
+                                else R.string.friend_invite_tab_add_friend
+                            )
+                        },
+                        modifier = Modifier.padding(horizontal = PaperSpacing.Screen)
+                    )
+
+                    Spacer(modifier = Modifier.height(PaperSpacing.Group))
+
+                    Crossfade(
+                        targetState = selectedTab,
+                        label = "FriendInviteTabCrossfade",
+                        modifier = Modifier.weight(1f)
+                    ) { tab ->
+                        when (tab) {
+                            0 -> MyInviteTabContent(invite = myInvite, fallbackNickname = nickname)
+                            1 -> AddFriendTabContent(
+                                inviteInput = inviteInput,
+                                onInviteInputChange = ::enter,
+                                errorRes = errorRes,
+                                showScanner = !opensWithInviteLink,
+                                onScan = { code ->
+                                    // An invite waits for a tap. Anything else says at once that it is none.
+                                    if (InviteLink.parse(code) != null) enter(code) else submitCandidate(code)
+                                },
+                                onSubmit = ::submitCandidate
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -210,115 +236,24 @@ private fun MyInviteTabContent(
     invite: FriendInvite?,
     fallbackNickname: String
 ) {
-    val palette = LocalPaperPalette.current
-    val context = LocalContext.current
     val shareFormat = stringResource(R.string.friend_invite_share_payload)
-    var copied by remember { mutableStateOf(false) }
-
-    LaunchedEffect(copied) {
-        if (copied) {
-            delay(2_000L)
-            copied = false
-        }
-    }
-
     val navPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-    Column(
+    InviteShareContent(
+        state = remember(invite, shareFormat) {
+            val qrUrl = invite?.qrCodeUrl
+            val link = invite?.universalUrl(useFragment = true) ?: invite?.deepLinkUrl
+            if (qrUrl == null || link == null) SharedInviteState.Unavailable
+            else SharedInviteState.Ready(SharedInvite(qrUrl, link, invite.sharePayloadText(shareFormat)))
+        },
+        explanation = stringResource(R.string.friend_invite_subtitle),
+        name = RtlBidiHelper.isolateLtr("@${invite?.nickname ?: fallbackNickname}"),
+        qrTitle = R.string.friend_invite_qr_title,
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
             .padding(horizontal = PaperSpacing.Screen)
-            .padding(bottom = 24.dp + navPadding),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Text(
-            text = stringResource(R.string.friend_invite_subtitle),
-            style = MaterialTheme.typography.bodyMedium,
-            color = palette.inkMuted,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.fillMaxWidth()
-        )
-
-        Spacer(modifier = Modifier.height(PaperSpacing.Group))
-
-        val qrUrl = invite?.qrCodeUrl
-        val shareLink = invite?.universalUrl(useFragment = true) ?: invite?.deepLinkUrl
-        val displayHandle = RtlBidiHelper.isolateLtr("@${invite?.nickname ?: fallbackNickname}")
-
-        PaperSwap(
-            state = qrUrl,
-            alignment = Alignment.TopCenter,
-            contentKey = { !it.isNullOrBlank() }
-        ) { shownQr ->
-            if (!shownQr.isNullOrBlank()) {
-                QrCard(
-                    data = shownQr,
-                    nickname = displayHandle,
-                    titleRes = R.string.friend_invite_qr_title
-                )
-            } else {
-                Column(
-                    modifier = Modifier
-                        .size(280.dp)
-                        .background(palette.sunken, PaperShapes.Card)
-                        .padding(horizontal = 24.dp),
-                    verticalArrangement = Arrangement.Center,
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    PaperHeroIcon(
-                        icon = PaperIcons.QrCode,
-                        tint = palette.inkFaint,
-                        size = PaperEmptyIconSize
-                    )
-                    Spacer(modifier = Modifier.height(10.dp))
-                    Text(
-                        text = stringResource(R.string.friend_invite_error_identity_unavailable),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = palette.inkMuted,
-                        textAlign = TextAlign.Center
-                    )
-                }
-            }
-        }
-
-        if (invite != null && !shareLink.isNullOrBlank()) {
-            Spacer(modifier = Modifier.height(20.dp))
-            Text(
-                text = displayHandle,
-                style = MaterialTheme.typography.headlineSmall,
-                color = palette.ink,
-                textAlign = TextAlign.Center
-            )
-
-            Spacer(modifier = Modifier.height(PaperSpacing.Group))
-
-            // Secondary action first, primary action last, per Soft Paper button order.
-            PaperButton(
-                text = stringResource(
-                    if (copied) R.string.place_feed_copied else R.string.friend_invite_copy
-                ),
-                onClick = {
-                    copyTextToClipboard(context, shareLink)
-                    copied = true
-                },
-                style = PaperButtonStyle.Secondary,
-                leadingIcon = if (copied) PaperIcons.Check else PaperIcons.Copy,
-                modifier = Modifier.fillMaxWidth()
-            )
-
-            Spacer(modifier = Modifier.height(10.dp))
-
-            PaperButton(
-                text = stringResource(R.string.friend_invite_share),
-                onClick = {
-                    sharePlainText(context, invite.sharePayloadText(shareFormat))
-                },
-                style = PaperButtonStyle.Primary,
-                leadingIcon = PaperIcons.Share,
-                modifier = Modifier.fillMaxWidth()
-            )
-        }
-    }
+            .padding(bottom = 24.dp + navPadding)
+    )
 }
 
 @Composable
@@ -327,6 +262,7 @@ private fun AddFriendTabContent(
     onInviteInputChange: (String) -> Unit,
     @StringRes errorRes: Int?,
     showScanner: Boolean,
+    onScan: (String) -> Unit,
     onSubmit: (String) -> Unit
 ) {
     val palette = LocalPaperPalette.current
@@ -341,7 +277,7 @@ private fun AddFriendTabContent(
             .padding(bottom = 24.dp + navPadding)
     ) {
         if (showScanner) {
-            FriendInviteScannerCard(onScan = onSubmit)
+            FriendInviteScannerCard(onScan = onScan)
             Spacer(modifier = Modifier.height(PaperSpacing.Group))
         }
 
@@ -358,31 +294,7 @@ private fun AddFriendTabContent(
             }
         )
 
-        PaperReveal(errorRes) { shownErrorRes ->
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 12.dp)
-                    .background(palette.sunken, PaperShapes.CardSmall)
-                    .padding(horizontal = 14.dp, vertical = 12.dp)
-                    .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Icon(
-                    imageVector = PaperIcons.CircleAlert,
-                    contentDescription = null,
-                    tint = palette.accentRed,
-                    modifier = Modifier.size(18.dp)
-                )
-                Text(
-                    text = stringResource(shownErrorRes),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = palette.ink,
-                    modifier = Modifier.weight(1f)
-                )
-            }
-        }
+        InviteError(errorRes)
 
         Spacer(modifier = Modifier.height(16.dp))
 
@@ -581,11 +493,8 @@ internal fun FriendInviteError.toMessageRes(): Int = when (this) {
     FriendInviteError.MISSING_OWN_IDENTITY -> R.string.friend_invite_error_identity_unavailable
     FriendInviteError.CANNOT_INVITE_SELF -> R.string.friend_invite_error_self
     FriendInviteError.BLOCKED_CONTACT -> R.string.friend_invite_error_blocked
-}
-
-private fun copyTextToClipboard(context: Context, text: String) {
-    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return
-    clipboard.setPrimaryClip(ClipData.newPlainText("bitchat", text))
+    FriendInviteError.KNOWN_WITH_OTHER_KEYS -> R.string.friend_invite_error_conflict
+    FriendInviteError.ALREADY_IN_GROUP -> R.string.group_invite_error_member
 }
 
 internal fun sharePlainText(context: Context, text: String) {

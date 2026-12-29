@@ -16,6 +16,7 @@ import androidx.compose.ui.unit.dp
 import com.bitchat.android.invite.FriendInvite
 import com.bitchat.android.invite.FriendInviteAcceptResult
 import com.bitchat.android.invite.FriendInviteError
+import com.bitchat.android.invite.GroupInviteTest
 import com.bitchat.android.ui.theme.BitchatTheme
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -123,5 +124,43 @@ class AddFriendSheetTest {
             .performTextReplacement(goldenInviteUrl)
         compose.onNodeWithText("Add").performScrollTo().performClick()
         assertEquals(acceptedInvite.contactConversationID, acceptedConversationID)
+    }
+
+    @Test
+    fun `a link to a group says who invites to what and joins nothing before Accept`() {
+        val link = "bitchat://crew?${GroupInviteTest.TRIP}"
+        val accepted = mutableListOf<String>()
+        var isDismissed = false
+        compose.setContent {
+            val resources = EnglishResources(RuntimeEnvironment.getApplication().resources)
+            CompositionLocalProvider(LocalResources provides resources) {
+                BitchatTheme {
+                    AddFriendSheetContent(
+                        nickname = "bob",
+                        myInvite = null,
+                        initialInput = link,
+                        startsOnAddTab = true,
+                        onAcceptInvite = {
+                            accepted += it
+                            FriendInviteAcceptResult.Failed(FriendInviteError.ALREADY_IN_GROUP)
+                        },
+                        onDismiss = { isDismissed = true },
+                        onInviteAccepted = {}
+                    )
+                }
+            }
+        }
+
+        compose.onNodeWithText("Weekend Trip").assertIsDisplayed()
+        compose.onNodeWithText("alice", substring = true).assertIsDisplayed()
+        compose.onNode(hasSetTextAction()).assertDoesNotExist()
+        assertEquals(emptyList<String>(), accepted)
+
+        compose.onNodeWithText("Accept").performScrollTo().performClick()
+        assertEquals(listOf(link), accepted)
+        compose.onNodeWithText("You are already in this group.").performScrollTo().assertIsDisplayed()
+
+        compose.onNodeWithText("Cancel").performScrollTo().performClick()
+        assertEquals(true, isDismissed)
     }
 }

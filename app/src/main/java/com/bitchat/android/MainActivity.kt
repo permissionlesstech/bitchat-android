@@ -48,7 +48,7 @@ import com.bitchat.android.geohash.GeohashChannel
 import com.bitchat.android.geohash.GeohashChannelLevel
 import com.bitchat.android.groups.GroupIds
 import com.bitchat.android.invite.ChannelShare
-import com.bitchat.android.invite.FriendInvite
+import com.bitchat.android.invite.InviteLink
 import com.bitchat.android.navigation.AboutRoute
 import com.bitchat.android.navigation.AppNavigator
 import com.bitchat.android.navigation.BitchatNavDisplay
@@ -619,7 +619,7 @@ class MainActivity : OrientationAwareActivity() {
                                 viewModel = chatViewModel,
                                 targetPeerID = route.peerID,
                                 startsScanning = route.scans,
-                                onFriendInviteScanned = { code ->
+                                onInviteScanned = { code ->
                                     navigator.remove(route)
                                     navigator.goTo(
                                         FriendInviteRoute(initialInput = code, opensAddTab = true)
@@ -967,9 +967,9 @@ internal fun routeExternalDeepLink(
         return true
     }
 
-    if (FriendInvite.parse(rawUri) != null) {
-        // External friend invites never auto-accept silently: unwind to ChatRoute and open the
-        // confirmation tab pre-filled with the link (without starting the camera scanner).
+    if (InviteLink.parse(rawUri) != null) {
+        // External invites never auto-accept silently: unwind to ChatRoute and ask first (without
+        // starting the camera scanner).
         if (!navigator.popTo(ChatRoute)) return false
         onEndPrivateChat()
         navigator.goTo(FriendInviteRoute(initialInput = rawUri, opensAddTab = true))

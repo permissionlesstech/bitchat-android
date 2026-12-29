@@ -1189,6 +1189,17 @@
     <string name="friend_invite_error_identity_unavailable">Kunci identitas Anda belum siap. Coba lagi sebentar lagi.</string>
     <string name="friend_invite_error_self">Itu tautan undangan Anda sendiri — bagikan kepada teman.</string>
     <string name="friend_invite_error_blocked">Anda memblokir orang ini. Buka blokir terlebih dahulu di Pengaturan.</string>
+    <string name="friend_invite_confirm">%1$s mengundang Anda untuk mengobrol. Kalian akan saling menjadi favorit.</string>
+    <string name="group_invite_link">Undang dengan tautan</string>
+    <string name="group_invite_explanation">Bagikan ini kepada yang perlu bergabung. Setelah mereka menerima, tambahkan lewat “%1$s”.</string>
+    <string name="group_invite_qr_title">Pindai untuk bergabung</string>
+    <string name="group_invite_share_payload">Bergabunglah dengan “%1$s” di bitchat:\n%2$s\n\nDapatkan bitchat: %3$s / %4$s</string>
+    <string name="group_invite_replies">Menambahkan Anda</string>
+    <string name="group_invite_confirm">%1$s mengundang Anda ke grup ini. Terima agar Anda dapat ditambahkan.</string>
+    <string name="group_invite_accept">Terima</string>
+    <string name="group_invite_accepted">Anda menerima undangan ke %1$s. %2$s sekarang dapat menambahkan Anda.</string>
+    <string name="group_invite_error_member">Anda sudah ada di grup ini.</string>
+    <string name="friend_invite_error_conflict">Tautan ini tidak cocok dengan orang yang sudah Anda kenal. Minta tautan baru.</string>
     <string name="channel_share_action">Bagikan kanal</string>
     <string name="channel_share_payload">Gabung ke kanal #%1$s di bitchat: bitchat://geohash/%1$s — baru di bitchat? Unduh di %2$s / %3$s lalu ketik #%1$s di kanal lokasi.</string>
     <string name="channel_share_precision_title">Bagikan kanal lokasi yang tepat?</string>

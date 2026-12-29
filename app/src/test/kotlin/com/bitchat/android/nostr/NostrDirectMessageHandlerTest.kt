@@ -866,6 +866,10 @@ class NostrDirectMessageHandlerTest {
             val rel = com.bitchat.android.favorites.FavoritesPersistenceService.shared.getFavoriteStatus(inviteeNoise)
             org.junit.Assert.assertNotNull(rel)
             org.junit.Assert.assertTrue(rel!!.theyFavoritedUs)
+            // Enough to offer them for a group, by the name they gave.
+            org.junit.Assert.assertFalse(rel.isFavorite)
+            assertEquals("invitee", rel.peerNickname)
+            org.junit.Assert.assertArrayEquals(edPub, rel.peerSigningPublicKey)
             assertEquals(invite.nostrNpub, rel.peerNostrPublicKey)
             assertEquals(
                 invite.nostrNpub,

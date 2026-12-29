@@ -41,6 +41,7 @@ class ChannelShareTest {
         val goldenInviteUrl =
             "https://bitchat.free/invite#v=1&n=alice%20%26%20bob&k=AQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyA&s=5_FioQvsVZr-oZXk3OhLaVaNXSywlj60RsBoXisX8vA&p=npub10slsg2tkssm6jsh3sx80zctvvzdh5mv23hfytcteerqg8rnaz6wsvj0ehv&b=brS-4XuVdXA0yxhqXyZg__15Sj6NQPfrj8TOU2vfOHR8tBTF6StqyyOXgk-FqddZmfYMuWBf3eXYv77nmQ2IhA&e=qqUxc1hcLEciYiIjRXkFn4_qLPs8TIL2Oa2en6kp4LM5DlVbcSWO4cmECtRvg9AlV1lTZ8M4q81PfVSgz2BRCQ"
         val goldenInvite = requireNotNull(FriendInvite.parse(goldenInviteUrl))
+        val goldenGroupInvite = requireNotNull(GroupInvite.parse("https://bitchat.free/crew#${GroupInviteTest.TRIP}"))
         val bidiIsolates = charArrayOf('\u2066', '\u2067', '\u2068', '\u2069')
 
         for (dir in stringFiles) {
@@ -70,6 +71,14 @@ class ChannelShareTest {
             assertTrue("${dir.name}: Play Store link missing", inviteText.contains(ChannelShare.PLAY_STORE_URL))
             assertFalse("${dir.name}: unexpected BiDi isolate in friend invite", inviteText.any { it in bidiIsolates })
             assertEquals("${dir.name}: invite failed to round-trip", goldenInvite, FriendInvite.parse(inviteText))
+
+            val groupFormat = requireNotNull(map["group_invite_share_payload"]) { "${dir.name} missing group_invite_share_payload" }
+                .replace("\\n", "\n")
+                .replace("\\'", "'")
+            val groupText = goldenGroupInvite.sharePayloadText(groupFormat)
+            assertTrue("${dir.name}: group link missing", groupText.contains(goldenGroupInvite.universalUrl()))
+            assertTrue("${dir.name}: Play Store link missing", groupText.contains(ChannelShare.PLAY_STORE_URL))
+            assertEquals("${dir.name}: group link lost", "Weekend Trip", GroupInvite.parse(groupText)?.groupName)
         }
     }
 

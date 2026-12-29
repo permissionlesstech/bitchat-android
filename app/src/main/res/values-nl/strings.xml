@@ -1201,6 +1201,17 @@
     <string name="friend_invite_error_identity_unavailable">Je identiteitssleutels zijn nog niet gereed. Probeer het over een moment opnieuw.</string>
     <string name="friend_invite_error_self">Dat is je eigen uitnodigingslink — deel deze in plaats daarvan met een vriend.</string>
     <string name="friend_invite_error_blocked">Je hebt deze persoon geblokkeerd. Deblokkeer de persoon eerst in Instellingen.</string>
+    <string name="friend_invite_confirm">%1$s nodigt je uit om te chatten. Jullie worden elkaars favorieten.</string>
+    <string name="group_invite_link">Uitnodigen met een link</string>
+    <string name="group_invite_explanation">Deel dit met wie erbij moet. Voeg ze na het accepteren toe via ‘%1$s’.</string>
+    <string name="group_invite_qr_title">Scan om mee te doen</string>
+    <string name="group_invite_share_payload">Doe mee met ‘%1$s’ op bitchat:\n%2$s\n\nDownload bitchat: %3$s / %4$s</string>
+    <string name="group_invite_replies">Hebben je toegevoegd</string>
+    <string name="group_invite_confirm">%1$s nodigt je uit voor deze groep. Accepteer, dan kun je worden toegevoegd.</string>
+    <string name="group_invite_accept">Accepteren</string>
+    <string name="group_invite_accepted">Je hebt de uitnodiging voor %1$s geaccepteerd. %2$s kan je nu toevoegen.</string>
+    <string name="group_invite_error_member">Je zit al in deze groep.</string>
+    <string name="friend_invite_error_conflict">Deze link past niet bij de persoon die je al kent. Vraag om een nieuwe.</string>
     <string name="channel_share_action">Kanaal delen</string>
     <string name="channel_share_payload">Doe mee met het #%1$s-kanaal op bitchat: bitchat://geohash/%1$s — nieuw bij bitchat? Haal het op %2$s / %3$s en typ daarna #%1$s onder locatiekanalen.</string>
     <string name="channel_share_precision_title">Een precies locatiekanaal delen?</string>

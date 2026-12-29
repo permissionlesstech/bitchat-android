@@ -20,7 +20,12 @@ data class FavoriteRelationship(
     val isFavorite: Boolean,              // We favorited them
     val theyFavoritedUs: Boolean,         // They favorited us
     val favoritedAt: Date,
-    val lastUpdated: Date
+    val lastUpdated: Date,
+    /**
+     * Ed25519 key from an invite that both this key and [peerNostrPublicKey] signed. It lets us add
+     * someone we never met on the mesh to a group. A key proven in a Noise session goes before it.
+     */
+    val peerSigningPublicKey: ByteArray? = null
 ) {
     val isMutual: Boolean get() = isFavorite && theyFavoritedUs
 
@@ -35,6 +40,7 @@ data class FavoriteRelationship(
         if (peerNickname != other.peerNickname) return false
         if (isFavorite != other.isFavorite) return false
         if (theyFavoritedUs != other.theyFavoritedUs) return false
+        if (!peerSigningPublicKey.contentEquals(other.peerSigningPublicKey)) return false
 
         return true
     }
@@ -45,6 +51,7 @@ data class FavoriteRelationship(
         result = 31 * result + peerNickname.hashCode()
         result = 31 * result + isFavorite.hashCode()
         result = 31 * result + theyFavoritedUs.hashCode()
+        result = 31 * result + peerSigningPublicKey.contentHashCode()
         return result
     }
 }
@@ -259,13 +266,16 @@ class FavoritesPersistenceService private constructor(
     }
 
     /**
-     * Atomically records a mutual favorite relationship when accepting a verified
-     * [FriendInvite], persisting the peer's Noise static key, Nostr npub, and mesh peerID index.
+     * Atomically makes whoever sent a verified invite our favorite, with their Noise static key,
+     * Nostr npub, and mesh peerID index. [isMutual] says that the invite itself makes us theirs, as
+     * a friend invite does.
      */
-    fun establishMutualFavorite(
+    fun establishFavorite(
         peerNoisePublicKey: ByteArray,
         peerNostrPublicKey: String,
-        peerNickname: String
+        peerNickname: String,
+        peerSigningPublicKey: ByteArray? = null,
+        isMutual: Boolean
     ) {
         if (peerNoisePublicKey.size != 32) return
         val noiseCopy = peerNoisePublicKey.copyOf()
@@ -291,9 +301,10 @@ class FavoritesPersistenceService private constructor(
                 peerNostrPublicKey = normalizedNpub,
                 peerNickname = resolvedName,
                 isFavorite = true,
-                theyFavoritedUs = true,
+                theyFavoritedUs = isMutual || existing?.theyFavoritedUs == true,
                 favoritedAt = if (existing?.isFavorite == true) existing.favoritedAt else now,
-                lastUpdated = now
+                lastUpdated = now,
+                peerSigningPublicKey = peerSigningPublicKey?.copyOf() ?: existing?.peerSigningPublicKey
             )
             saveFavoritesLocked()
             if (ContactIdentityResolver.isMeshPeerId(shortPeerID)) {
@@ -302,6 +313,27 @@ class FavoritesPersistenceService private constructor(
             }
         }
         notifyChanged(keyHex)
+    }
+
+    /**
+     * Keeps what someone we already know told us about themselves when they accepted our invite. A
+     * name we have stays.
+     */
+    fun updateFromInvite(noisePublicKey: ByteArray, nickname: String?, signingPublicKey: ByteArray) {
+        val keyHex = ContactIdentityResolver.noiseKeyHex(noisePublicKey)
+        val changed = synchronized(dataLock) {
+            val existing = favorites[keyHex] ?: return
+            val updated = existing.copy(
+                peerNickname = nickname?.takeIf { existing.peerNickname.equals("Unknown", ignoreCase = true) }
+                    ?: existing.peerNickname,
+                peerSigningPublicKey = signingPublicKey.copyOf()
+            )
+            if (updated == existing) return@synchronized false
+            favorites[keyHex] = updated.copy(lastUpdated = Date())
+            saveFavoritesLocked()
+            true
+        }
+        if (changed) notifyChanged(keyHex)
     }
 
     /** Update favorite status */
@@ -488,7 +520,9 @@ private data class FavoriteRelationshipData(
     val isFavorite: Boolean,
     val theyFavoritedUs: Boolean,
     val favoritedAt: Long,
-    val lastUpdated: Long
+    val lastUpdated: Long,
+    /** Absent in what older versions stored. */
+    val peerSigningPublicKeyHex: String? = null
 ) {
     companion object {
         fun fromFavoriteRelationship(relationship: FavoriteRelationship): FavoriteRelationshipData {
@@ -499,7 +533,9 @@ private data class FavoriteRelationshipData(
                 isFavorite = relationship.isFavorite,
                 theyFavoritedUs = relationship.theyFavoritedUs,
                 favoritedAt = relationship.favoritedAt.time,
-                lastUpdated = relationship.lastUpdated.time
+                lastUpdated = relationship.lastUpdated.time,
+                peerSigningPublicKeyHex = relationship.peerSigningPublicKey
+                    ?.let(ContactIdentityResolver::noiseKeyHex)
             )
         }
     }
@@ -513,7 +549,10 @@ private data class FavoriteRelationshipData(
             isFavorite = isFavorite,
             theyFavoritedUs = theyFavoritedUs,
             favoritedAt = Date(favoritedAt),
-            lastUpdated = Date(lastUpdated)
+            lastUpdated = Date(lastUpdated),
+            peerSigningPublicKey = peerSigningPublicKeyHex
+                ?.let(ContactIdentityResolver::bytesFromHex)
+                ?.takeIf { it.size == 32 }
         )
     }
 }

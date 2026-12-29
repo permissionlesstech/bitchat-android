@@ -2,7 +2,7 @@ package com.bitchat.android.mesh
 
 import android.content.Context
 import android.util.Log
-import com.bitchat.android.favorites.FavoriteControlMessage
+import com.bitchat.android.invite.FriendInviteSupport
 import com.bitchat.android.model.BitchatFilePacket
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.PeerCapabilities
@@ -138,17 +138,9 @@ class UnifiedMeshService(
         } catch (_: Exception) {
             null
         }
-        val content = if (isFavorite) {
-            com.bitchat.android.invite.FriendInviteSupport.buildMyFavoriteAcceptancePayload(
-                context = context,
-                meshService = this,
-                includeEd25519Binding = false
-            ) ?: FavoriteControlMessage.encode(true, myNpub)
-        } else {
-            FavoriteControlMessage.encode(false, myNpub)
-        }
         val nickname = getPeerNicknames()[peerID] ?: peerID
-        if (hasEstablishedSession(peerID)) {
+        if (!hasEstablishedSession(peerID)) return
+        FriendInviteSupport.meshFavoriteControls(context, this, isFavorite, myNpub).forEach { content ->
             sendPrivateMessage(content, peerID, nickname, java.util.UUID.randomUUID().toString())
         }
     }

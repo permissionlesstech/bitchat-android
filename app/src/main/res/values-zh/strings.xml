@@ -1189,6 +1189,17 @@
     <string name="friend_invite_error_identity_unavailable">你的身份密钥尚未就绪，请稍后再试。</string>
     <string name="friend_invite_error_self">这是你自己的邀请链接 — 请将它分享给好友。</string>
     <string name="friend_invite_error_blocked">你已屏蔽此人。请先在“设置”中取消屏蔽。</string>
+    <string name="friend_invite_confirm">%1$s 邀请你聊天。你们将互相收藏。</string>
+    <string name="group_invite_link">通过链接邀请</string>
+    <string name="group_invite_explanation">把它分享给想邀请的人。对方接受后，在“%1$s”中添加。</string>
+    <string name="group_invite_qr_title">扫描以加入</string>
+    <string name="group_invite_share_payload">在 bitchat 上加入“%1$s”：\n%2$s\n\n获取 bitchat： %3$s / %4$s</string>
+    <string name="group_invite_replies">已添加你</string>
+    <string name="group_invite_confirm">%1$s 邀请你加入这个群组。接受后，对方就可以添加你。</string>
+    <string name="group_invite_accept">接受</string>
+    <string name="group_invite_accepted">你已接受 %1$s 的邀请。%2$s 现在可以添加你了。</string>
+    <string name="group_invite_error_member">你已经在这个群组中。</string>
+    <string name="friend_invite_error_conflict">此链接与你已认识的人不符。请向对方索取新链接。</string>
     <string name="channel_share_action">分享频道</string>
     <string name="channel_share_payload">加入 bitchat 上的 #%1$s 频道：bitchat://geohash/%1$s — 初次使用 bitchat？前往 %2$s / %3$s 获取，然后在位置频道中输入 #%1$s。</string>
     <string name="channel_share_precision_title">分享精确的位置频道？</string>

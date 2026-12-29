@@ -1,5 +1,7 @@
 package com.bitchat.android.nostr
 
+import com.bitchat.android.invite.FriendInvite
+import com.bitchat.android.invite.FriendInviteSupport
 import com.bitchat.android.ui.AppStrings
 import com.bitchat.android.ui.appStrings
 import com.bitchat.android.ui.notice
@@ -681,16 +683,19 @@ class NostrDirectMessageHandler(
             }
 
             val senderNpub = controlNpub ?: ContactIdentityResolver.npubFromHex(normalizedSenderHex)
+            var acceptedInvite: FriendInvite? = null
             var noiseKey = senderNpub?.let { FavoritesPersistenceService.shared.findNoiseKey(it) }
                 ?: FavoritesPersistenceService.shared.findNoiseKey(normalizedSenderHex)
 
-            if (noiseKey == null && control.isFavorite) {
-                val verifiedInvite = com.bitchat.android.invite.FriendInvite.parseFavoriteAcceptancePayload(
+            if (control.isFavorite) {
+                val verifiedInvite = FriendInvite.parseFavoriteAcceptancePayload(
                     content = rawContent.trim(),
                     expectedSenderPubkeyHex = normalizedSenderHex,
                     nickname = senderNickname
                 )
-                if (verifiedInvite != null) {
+                val isAboutSomeoneElse = noiseKey != null &&
+                    verifiedInvite?.noisePublicKey?.contentEquals(noiseKey) == false
+                if (verifiedInvite != null && !isAboutSomeoneElse) {
                     val myNoiseKey = MeshServiceHolder.unifiedMeshService?.getStaticNoisePublicKey()
                     val identityManager = FavoritesPersistenceService.shared.identityStateManager
                     val fingerprint = verifiedInvite.noiseFingerprint
@@ -699,7 +704,7 @@ class NostrDirectMessageHandler(
                         dataManager.isGeohashUserBlocked(normalizedSenderHex)
                     val canBind = !isSelf &&
                         !isBlocked &&
-                        com.bitchat.android.invite.FriendInviteSupport.canBindNostrIdentityFromUnauthenticatedChannel(
+                        FriendInviteSupport.canBindNostrIdentityFromUnauthenticatedChannel(
                             noiseKey = verifiedInvite.noisePublicKey,
                             signingKey = verifiedInvite.signingPublicKey,
                             nostrNpub = verifiedInvite.nostrNpub,
@@ -708,14 +713,14 @@ class NostrDirectMessageHandler(
                             identityManager = identityManager,
                             meshService = MeshServiceHolder.unifiedMeshService,
                             isKnownGroupMember = { fp ->
-                                com.bitchat.android.invite.FriendInviteSupport.isGroupMemberKnown(application, fp)
+                                FriendInviteSupport.isGroupMemberKnown(application, fp)
                             }
                         )
                     if (!canBind) {
                         Log.w(TAG, "Rejecting Nostr invite acceptance bundle due to policy/conflict")
                         return false
                     }
-                    com.bitchat.android.invite.FriendInviteSupport.cacheVerifiedInviteIdentity(
+                    FriendInviteSupport.cacheVerifiedInviteIdentity(
                         invite = verifiedInvite,
                         identityManager = identityManager,
                         peerInteropStore = peerInteropStore
@@ -725,6 +730,7 @@ class NostrDirectMessageHandler(
                         verifiedInvite.nostrNpub
                     )
                     noiseKey = verifiedInvite.noisePublicKey
+                    acceptedInvite = verifiedInvite
                 }
             }
 
@@ -735,6 +741,9 @@ class NostrDirectMessageHandler(
 
             val changed = FavoritesPersistenceService.shared.updatePeerFavoritedUs(noiseKey, control.isFavorite)
             senderNpub?.let { FavoritesPersistenceService.shared.updateNostrPublicKey(noiseKey, it) }
+            acceptedInvite?.takeIf { it.hasVerifiedEd25519Binding }?.let {
+                FavoritesPersistenceService.shared.updateFromInvite(noiseKey, it.nickname, it.signingPublicKey)
+            }
             val peerFavoritedSet = FavoritesPersistenceService.shared
                 .getAllRelationships()
                 .filter { it.theyFavoritedUs }

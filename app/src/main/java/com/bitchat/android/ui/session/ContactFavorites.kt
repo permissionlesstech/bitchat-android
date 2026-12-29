@@ -3,11 +3,15 @@ package com.bitchat.android.ui.session
 import android.app.Application
 import android.util.Log
 import com.bitchat.android.favorites.FavoritesPersistenceService
+import com.bitchat.android.groups.BitchatGroup
+import com.bitchat.android.groups.GroupRuntime
 import com.bitchat.android.identity.SecureIdentityStateManager
 import com.bitchat.android.invite.FriendInvite
 import com.bitchat.android.invite.FriendInviteAcceptResult
 import com.bitchat.android.invite.FriendInviteError
 import com.bitchat.android.invite.FriendInviteSupport
+import com.bitchat.android.invite.GroupInvite
+import com.bitchat.android.invite.InviteLink
 import com.bitchat.android.nostr.NostrIdentity
 import com.bitchat.android.nostr.NostrIdentityBridge
 import com.bitchat.android.nostr.NostrPeerInteropStore
@@ -20,6 +24,8 @@ import com.bitchat.android.ui.PrivateChatManager
 import com.bitchat.android.ui.uniquePeerIDForNickname
 import dagger.hilt.android.scopes.ActivityRetainedScoped
 import javax.inject.Inject
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /**
  * Manages favorite relationships, reciprocal favorite state, and peer nickname lookup.
@@ -117,7 +123,27 @@ class ContactFavorites @Inject constructor(
         )
     }
 
-    fun acceptFriendInvite(
+    /** Null while our keys are not ready. */
+    suspend fun buildGroupInvite(group: BitchatGroup): GroupInvite? = withContext(Dispatchers.IO) {
+        val mesh = meshAccess.unified
+        val nostrIdentity = runCatching {
+            NostrIdentityBridge.getCurrentNostrIdentity(application)
+        }.getOrNull() ?: return@withContext null
+        GroupInvite.makeSigned(
+            group = group,
+            nickname = state.getNicknameValue(),
+            noisePublicKey = mesh.getStaticNoisePublicKey() ?: return@withContext null,
+            signingPublicKey = mesh.getSigningPublicKey() ?: return@withContext null,
+            nostrIdentity = nostrIdentity,
+            signWithEd25519 = mesh::signData
+        )
+    }
+
+    /**
+     * Accepts the invite in [rawText]. A friend's makes both of us favorites. A group's makes the
+     * inviter our favorite and tells them who we are, so that they can add us.
+     */
+    fun acceptInvite(
         rawText: String,
         favorites: FavoritesPersistenceService = FavoritesPersistenceService.shared,
         peerInteropStore: NostrPeerInteropStore = NostrPeerInteropStore.shared,
@@ -126,6 +152,9 @@ class ContactFavorites @Inject constructor(
         },
         isKnownGroupMember: (String) -> Boolean = { fp ->
             FriendInviteSupport.isGroupMemberKnown(application, fp)
+        },
+        isInGroup: (conversationID: String) -> Boolean = { id ->
+            GroupRuntime.getInstance(application).groups.value.any { it.peerID == id }
         },
         dispatchFavoriteNotification: (
             toPeerID: String,
@@ -144,7 +173,7 @@ class ContactFavorites @Inject constructor(
             }
         }
     ): FriendInviteAcceptResult {
-        val invite = FriendInvite.parse(rawText)
+        val invite = InviteLink.parse(rawText)
             ?: return FriendInviteAcceptResult.Failed(FriendInviteError.INVALID_LINK)
 
         val mesh = meshAccess.unified
@@ -162,6 +191,10 @@ class ContactFavorites @Inject constructor(
             return FriendInviteAcceptResult.Failed(FriendInviteError.BLOCKED_CONTACT)
         }
 
+        if (invite is GroupInvite && isInGroup(invite.groupConversationID)) {
+            return FriendInviteAcceptResult.Failed(FriendInviteError.ALREADY_IN_GROUP)
+        }
+
         val canBind = FriendInviteSupport.canBindNostrIdentityFromUnauthenticatedChannel(
             noiseKey = invite.noisePublicKey,
             signingKey = invite.signingPublicKey,
@@ -173,7 +206,7 @@ class ContactFavorites @Inject constructor(
             isKnownGroupMember = isKnownGroupMember
         )
         if (!canBind) {
-            return FriendInviteAcceptResult.Failed(FriendInviteError.INVALID_LINK)
+            return FriendInviteAcceptResult.Failed(FriendInviteError.KNOWN_WITH_OTHER_KEYS)
         }
 
         FriendInviteSupport.cacheVerifiedInviteIdentity(
@@ -181,10 +214,13 @@ class ContactFavorites @Inject constructor(
             identityManager = identityManager,
             peerInteropStore = peerInteropStore
         )
-        favorites.establishMutualFavorite(
+        favorites.establishFavorite(
             peerNoisePublicKey = invite.noisePublicKey,
             peerNostrPublicKey = invite.nostrNpub,
-            peerNickname = invite.nickname
+            peerNickname = invite.nickname,
+            peerSigningPublicKey = invite.signingPublicKey.takeIf { invite.hasVerifiedEd25519Binding },
+            // Whoever sent a group's link has yet to decide about us.
+            isMutual = invite is FriendInvite
         )
         dataManager.addFavorite(fingerprint)
         state.setFavoritePeers(dataManager.favoritePeers.toSet())
@@ -192,7 +228,7 @@ class ContactFavorites @Inject constructor(
 
         val acceptancePayload = buildMyFriendInvite(nostrIdentityProvider)
             ?.favoriteAcceptancePayload(
-                includeEd25519Binding = invite.ed25519BindingSignature != null
+                includeEd25519Binding = invite.hasVerifiedEd25519Binding
             )
         dispatchFavoriteNotification(
             invite.contactConversationID,
