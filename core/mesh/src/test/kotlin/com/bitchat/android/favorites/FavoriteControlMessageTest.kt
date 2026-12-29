@@ -42,4 +42,19 @@ class FavoriteControlMessageTest {
 
         assertNull(FavoriteControlMessage.parse("hello world"))
     }
+
+    @Test
+    fun `a signed bundle proves nothing while no one can check it`() {
+        val bundle = "[FAVORITED]:$sampleNpub:noiseKeyB64:signKeyB64:sigB64"
+        val sender = ByteArray(32)
+        val before = FavoriteControlMessage.acceptanceVerifier
+        try {
+            FavoriteControlMessage.acceptanceVerifier = null
+            assertFalse(FavoriteControlMessage.verifyAcceptanceBundle(bundle, sender))
+            FavoriteControlMessage.acceptanceVerifier = { _, _ -> true }
+            assertTrue(FavoriteControlMessage.verifyAcceptanceBundle(bundle, sender))
+        } finally {
+            FavoriteControlMessage.acceptanceVerifier = before
+        }
+    }
 }

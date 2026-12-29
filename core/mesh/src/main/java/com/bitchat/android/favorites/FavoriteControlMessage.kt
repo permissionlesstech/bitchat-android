@@ -23,7 +23,8 @@ data class FavoriteControlMessage(
 
         /**
          * Verifies a signed multi-field `[FAVORITED]:<npub>:<k>:<s>:<b>[:ed25519=<e>]`
-         * payload received over a mesh Noise session against [senderNoisePublicKey].
+         * payload received over a mesh Noise session. An app that installs none, such as the watch,
+         * which has no use for Nostr keys, takes no npub from such a payload.
          */
         @Volatile
         var acceptanceVerifier: ((content: String, senderNoisePublicKey: ByteArray) -> Boolean)? = null
@@ -50,7 +51,7 @@ data class FavoriteControlMessage(
         }
 
         fun verifyAcceptanceBundle(content: String, senderNoisePublicKey: ByteArray): Boolean {
-            val verifier = acceptanceVerifier ?: return true
+            val verifier = acceptanceVerifier ?: return false
             return verifier(content.trim(), senderNoisePublicKey)
         }
 

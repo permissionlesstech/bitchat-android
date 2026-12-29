@@ -877,9 +877,7 @@ class MessageHandler(private val myPeerID: String, private val appContext: andro
                         ?.let { com.bitchat.android.services.ContactIdentityResolver.nostrPubkeyHex(it) }
                     storedForPeer == null || storedForPeer == candidateHex
                 }
-                if (FavoriteControlMessage.hasSignedIdentityBundle(content) && validNpub == null) {
-                    return
-                }
+                // The session proves who favorited us, so that counts even if their npub does not.
                 val changed = favorites.updatePeerFavoritedUs(noiseKey, control.isFavorite)
                 if (validNpub != null) {
                     favorites.updateNostrPublicKey(noiseKey, validNpub)
