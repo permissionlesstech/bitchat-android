@@ -11,11 +11,6 @@ class AdaptivePhyControllerTest {
     private fun controller() = AdaptivePhyController { tuning }
 
     @Test
-    fun `adaptive is the default mode`() {
-        assertEquals(BleLongRangeMode.ADAPTIVE, BleLongRangeMode.DEFAULT)
-    }
-
-    @Test
     fun `weak signal moves to coded only after it is confirmed`() {
         val c = controller()
 

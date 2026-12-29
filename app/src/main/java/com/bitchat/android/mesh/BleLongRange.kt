@@ -25,8 +25,7 @@ enum class BleLongRangeMode {
     MAX_RANGE;
 
     companion object {
-        /** Adaptive keeps long-range discovery and 1M throughput at short range. */
-        val DEFAULT = ADAPTIVE
+        val DEFAULT = OFF
 
         fun fromName(name: String?): BleLongRangeMode =
             entries.firstOrNull { it.name == name } ?: DEFAULT

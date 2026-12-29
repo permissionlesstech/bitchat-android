@@ -12,14 +12,11 @@ stored in the `ble_long_range_mode` preference.
 
 | Mode | Discovery | Established links |
 | --- | --- | --- |
-| `OFF` | Legacy advertising and legacy scan (stock behavior) | No PHY requests |
-| `ADAPTIVE` (default) | Legacy + Coded advertising, extended scan on all PHYs | Each connection stays on 1M while the signal is good and moves to Coded quickly when it weakens; see [Adaptive mode](#adaptive-mode) |
+| `OFF` (default) | Legacy advertising and legacy scan (stock behavior) | No PHY requests |
+| `ADAPTIVE` | Legacy + Coded advertising, extended scan on all PHYs | Each connection stays on 1M while the signal is good and moves to Coded quickly when it weakens; see [Adaptive mode](#adaptive-mode) |
 | `MAX_RANGE` | Legacy + Coded advertising, extended scan on all PHYs | Both ends request Coded after setup, with one bounded retry |
 
-`ADAPTIVE` is the default because Coded S=8 is 8× slower than 1M and occupies
-the radio ~8× longer per packet. Using it on short links costs media and voice
-throughput, battery and channel airtime for no range benefit. Discovery is
-long-range in both modes.
+Select `ADAPTIVE` or `MAX_RANGE` to enable long-range discovery.
 
 ### Adaptive mode
 
@@ -176,6 +173,6 @@ addresses and links.
 
 Coded S=8 carries 125 kbit/s, an eighth of 1M. Text messages, announcements,
 and Noise handshakes aren't noticeably affected. Media and voice transfers
-over a Coded link are proportionally slower. `ADAPTIVE` (the default) keeps
+over a Coded link are proportionally slower. `ADAPTIVE` keeps
 short-range links on 1M; `MAX_RANGE` trades that throughput for range on every
 link.

@@ -91,9 +91,10 @@ class BleLongRangePolicyTest {
     }
 
     @Test
-    fun `unknown persisted mode falls back to default`() {
-        assertEquals(BleLongRangeMode.DEFAULT, BleLongRangeMode.fromName("bogus"))
-        assertEquals(BleLongRangeMode.DEFAULT, BleLongRangeMode.fromName(null))
+    fun `long range requires an explicit saved mode`() {
+        assertEquals(BleLongRangeMode.OFF, BleLongRangeMode.fromName("bogus"))
+        assertEquals(BleLongRangeMode.OFF, BleLongRangeMode.fromName(null))
+        assertEquals(BleLongRangeMode.MAX_RANGE, BleLongRangeMode.fromName("MAX_RANGE"))
         assertEquals(BleLongRangeMode.ADAPTIVE, BleLongRangeMode.fromName("ADAPTIVE"))
     }
 }
