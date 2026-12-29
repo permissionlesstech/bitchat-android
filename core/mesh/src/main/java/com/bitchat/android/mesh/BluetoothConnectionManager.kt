@@ -2,6 +2,7 @@ package com.bitchat.android.mesh
 
 import android.bluetooth.*
 import android.content.Context
+import android.os.Build
 import android.util.Log
 import java.util.concurrent.atomic.AtomicLong
 import com.bitchat.android.diagnostics.DebugSettingsManager
@@ -38,7 +39,7 @@ class BluetoothConnectionManager internal constructor(
         context: Context,
         myPeerID: String,
         fragmentManager: FragmentManager? = null,
-        requireLocationPermission: Boolean = true,
+        requireLocationPermission: Boolean = Build.VERSION.SDK_INT < Build.VERSION_CODES.S,
     ) : this(
         context,
         myPeerID,
@@ -50,6 +51,9 @@ class BluetoothConnectionManager internal constructor(
 
     companion object {
         private const val TAG = "BluetoothConnectionManager"
+        private const val LINK_PRIORITY_FIRST_REPEAT_MS = 1_000L
+        private const val LINK_PRIORITY_SECOND_REPEAT_MS = 2_000L
+        private const val LINK_PRIORITY_REPEAT_MS = 10_000L
     }
 
     /** One time that Bluetooth mesh was asked for, on one time that the phone's Bluetooth was on. */
@@ -110,6 +114,10 @@ class BluetoothConnectionManager internal constructor(
             // Trigger limit enforcement immediately upon any new connection
             enforceStrictLimits()
             delegate?.onDeviceConnected(device, linkID, isClient)
+            // Whoever connected to us hears nothing until they subscribed, which is told separately.
+            val isSubscribed = linkID?.let { connectionTracker.getDeviceConnection(device.address, it) }
+                ?.isSubscribed == true
+            if (isClient || isSubscribed) MeshGroupTraffic.handler?.onLinkReady()
         }
 
         override fun onDeviceDisconnected(device: BluetoothDevice, linkID: String?, peerID: String?) {
@@ -334,12 +342,99 @@ class BluetoothConnectionManager internal constructor(
         return connectionScope.isActive
     }
     
+    private var linkPriorityJob: kotlinx.coroutines.Job? = null
+
+    /**
+     * Requests high (or balanced) connection priority and 2M PHY on the links that carry live
+     * media, and pauses scan churn meanwhile. A priority request is sometimes refused or lost,
+     * and links come and go, so it is repeated while the media flows.
+     */
+    @Synchronized
+    fun setLinkPriority(high: Boolean) {
+        linkPriorityJob?.cancel()
+        linkPriorityJob = null
+        applyLinkPriority(high, repeat = false)
+        clientManager.setLiveMediaBoost(high)
+        if (!high) return
+        linkPriorityJob = connectionScope.launch {
+            delay(LINK_PRIORITY_FIRST_REPEAT_MS)
+            applyLinkPriority(high = true, repeat = true)
+            delay(LINK_PRIORITY_SECOND_REPEAT_MS)
+            applyLinkPriority(high = true, repeat = true)
+            while (isActive) {
+                delay(LINK_PRIORITY_REPEAT_MS)
+                applyLinkPriority(high = true, repeat = true)
+            }
+        }
+    }
+
+    @android.annotation.SuppressLint("MissingPermission")
+    private fun applyLinkPriority(high: Boolean, repeat: Boolean) {
+        if (high && !LiveMediaLinkBoost.isActive) return
+        val request2M = high && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O &&
+            runCatching { bluetoothAdapter?.isLe2MPhySupported == true }.getOrDefault(false)
+        val wanted = LiveMediaLinkBoost.targets()
+        // A named peer without a direct link is reached through a neighbor: speed up every link.
+        val directPeers = connectionTracker.getAddressPeerSnapshot().values.toSet()
+        val everyLink = wanted == null || wanted.any { it !in directPeers }
+        connectionTracker.getClientConnections().forEach { connection ->
+            val peer = connection.observedPeerID
+                ?: connectionTracker.getObservedPeerForAddress(connection.device.address)
+            val fast = high && (everyLink || (peer != null && wanted != null && peer in wanted))
+            if (!fast) {
+                // Slowing a link down again is asked once; only the fast request is repeated.
+                if (!repeat) {
+                    runCatching {
+                        connection.gatt?.requestConnectionPriority(
+                            android.bluetooth.BluetoothGatt.CONNECTION_PRIORITY_BALANCED
+                        )
+                    }
+                }
+                return@forEach
+            }
+            runCatching {
+                connection.gatt?.requestConnectionPriority(android.bluetooth.BluetoothGatt.CONNECTION_PRIORITY_HIGH)
+            }
+            if (request2M && !repeat) {
+                runCatching {
+                    connection.gatt?.setPreferredPhy(
+                        android.bluetooth.BluetoothDevice.PHY_LE_2M_MASK,
+                        android.bluetooth.BluetoothDevice.PHY_LE_2M_MASK,
+                        android.bluetooth.BluetoothDevice.PHY_OPTION_NO_PREFERRED
+                    )
+                }
+            }
+        }
+    }
+
+    /**
+     * Packets per second BLE live video may send before any viewer has reported how the link is
+     * doing: scaled by 2M PHY and broadcast fan-out. Viewer reports move the rate from there.
+     */
+    fun bleLivePacketBudget(isBroadcast: Boolean = false): Int {
+        val supports2M = android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O &&
+            runCatching { bluetoothAdapter?.isLe2MPhySupported == true }.getOrDefault(false)
+        val base = if (supports2M) 48 else 24
+        if (!isBroadcast) return base
+        val directPeers = connectionTracker.getAddressPeerSnapshot().values.distinct().size.coerceAtLeast(1)
+        return (base / directPeers).coerceAtLeast(6)
+    }
+
+    /** Deepest per-link GATT send queue, in packets. */
+    fun deepestLinkBacklog(): Int = packetBroadcaster.deepestLinkBacklog()
+
+    /** Diagnostics: completed sends, their bytes, and live sends dropped as stale, since start. */
+    fun sendCounters(): LongArray = packetBroadcaster.sendCounters()
+
     /**
      * Broadcast packet to connected devices with connection limit enforcement
      * Automatically fragments large packets to fit within BLE MTU limits
      */
     fun broadcastPacket(routed: RoutedPacket): Boolean {
-        if (!isActive) return false
+        if (!isActive) {
+            routed.transferId?.let(TransferProgressManager::unsent)
+            return false
+        }
 
         return packetBroadcaster.broadcastPacket(
             routed,

@@ -1,5 +1,8 @@
 package com.bitchat.android.ui
 
+import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.text.buildAnnotatedString
+import com.bitchat.android.core.ui.component.text.AnnotatedClickableText
 import android.content.res.Resources
 import androidx.compose.ui.platform.LocalResources
 import com.bitchat.android.R
@@ -32,6 +35,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.unit.dp
 import com.bitchat.android.mesh.MeshService
 import com.bitchat.android.model.BitchatMessage
+import com.bitchat.android.model.MessageAuthor
 import com.bitchat.android.model.DeliveryStatus
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -90,7 +94,6 @@ class MessageAccessibilityTest {
             selectIncomingAnnouncementTarget(
                 messages = listOf(ownRenamed),
                 enteringIds = setOf(ownRenamed.id),
-                currentUserNickname = "alex",
                 myPeerId = myPeerId,
             ),
         )
@@ -98,7 +101,6 @@ class MessageAccessibilityTest {
         val selected = selectIncomingAnnouncementTarget(
             messages = listOf(ownRenamed, peerWithSameNick),
             enteringIds = setOf(ownRenamed.id, peerWithSameNick.id),
-            currentUserNickname = "alex",
             myPeerId = myPeerId,
         )
         assertEquals(peerWithSameNick.id, selected?.id)
@@ -113,26 +115,26 @@ class MessageAccessibilityTest {
             content = "my geohash post",
             timestamp = Date(3_000L),
             senderPeerID = "geohash:s0000",
+            author = MessageAuthor.Me,
         )
         val earlierPeer = BitchatMessage(
             id = "g-peer-1",
             sender = "sam#5678",
             content = "first",
             timestamp = Date(1_000L),
-            senderPeerID = "geohash:s0000",
+            senderPeerID = "nostr:synthetic",
         )
         val latestPeer = BitchatMessage(
             id = "g-peer-2",
             sender = "sam#5678",
             content = "second",
             timestamp = Date(2_000L),
-            senderPeerID = "geohash:s0000",
+            senderPeerID = "nostr:synthetic",
         )
 
         val selected = selectIncomingAnnouncementTarget(
             messages = listOf(earlierPeer, latestPeer, geohashSelf),
             enteringIds = setOf(earlierPeer.id, latestPeer.id, geohashSelf.id),
-            currentUserNickname = "alex",
             myPeerId = myPeerId,
         )
         assertEquals(latestPeer.id, selected?.id)
@@ -242,6 +244,54 @@ class MessageAccessibilityTest {
 
         assertEquals(listOf("hello there"), opened)
         assertEquals(listOf(HapticFeedbackType.LongPress), haptics)
+    }
+
+    @Test
+    fun `a screen reader finds the links in a message and can open them`() {
+        val text = buildAnnotatedString {
+            append("see ")
+            pushStringAnnotation("url_click", "https://example.org")
+            append("example.org")
+            pop()
+        }
+        val opened = mutableListOf<String>()
+        compose.setContent {
+            AnnotatedClickableText(
+                text = text,
+                annotationTags = listOf("url_click"),
+                onAnnotationClick = { _, item -> opened.add(item) },
+            )
+        }
+
+        val spoken = compose.onNodeWithText("see example.org").fetchSemanticsNode()
+            .config[SemanticsProperties.Text].single()
+        val range = spoken.getLinkAnnotations(0, spoken.length).single()
+        assertEquals("example.org", spoken.text.substring(range.start, range.end))
+        val link = range.item as LinkAnnotation.Clickable
+        compose.runOnUiThread { link.linkInteractionListener?.onClick(link) }
+        assertEquals(listOf("https://example.org"), opened)
+    }
+
+    @Test
+    fun `a name is a button for a screen reader`() {
+        val mentioned = mutableListOf<String>()
+        compose.setContent {
+            AnnotatedClickableText(
+                text = buildAnnotatedString {
+                    pushStringAnnotation("nickname_click", "sam#1234")
+                    append("sam")
+                    pop()
+                },
+                annotationTags = listOf("nickname_click"),
+                onAnnotationClick = { _, item -> mentioned.add(item) },
+                clickLabel = "Mention sam",
+            )
+        }
+
+        val action = compose.onNodeWithText("sam").fetchSemanticsNode().config[SemanticsActions.OnClick]
+        assertEquals("Mention sam", action.label)
+        compose.onNodeWithText("sam").performSemanticsAction(SemanticsActions.OnClick)
+        assertEquals(listOf("sam#1234"), mentioned)
     }
 
     private fun showMessage(

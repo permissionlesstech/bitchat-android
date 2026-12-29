@@ -7,6 +7,7 @@ import com.bitchat.android.favorites.FavoritesPersistenceService
 import com.bitchat.android.identity.SecureIdentityStateManager
 import com.bitchat.android.mesh.BluetoothMeshService
 import com.bitchat.android.mesh.MeshService
+import com.bitchat.android.mesh.PeerInfo
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.nostr.GeohashAliasRegistry
 import com.bitchat.android.nostr.NostrBackgroundRuntime
@@ -46,7 +47,7 @@ import org.robolectric.annotation.Config
 
 /** Blocking from a person's profile. All people, keys and places are synthetic. */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [Build.VERSION_CODES.P], manifest = Config.NONE)
+@Config(sdk = [Build.VERSION_CODES.P], manifest = Config.NONE, application = EnglishApplication::class)
 @OptIn(ExperimentalCoroutinesApi::class)
 class BlockConversationTest {
     private val geohash = "s00000"
@@ -153,7 +154,7 @@ class BlockConversationTest {
         viewModel.sendMessage("/unblock fixture-friend")
         assertFalse(viewModel.isGeohashPubkeyBlocked(nostr.publicKeyHex))
         assertFalse(viewModel.privateChatManager.isPeerBlocked(contactID))
-        assertEquals("unblocked user fixture-friend", viewModel.messages.value.last().content)
+        assertEquals("unblocked fixture-friend", viewModel.messages.value.last().content)
 
         // Blocked in a location channel only, so there is no mesh block to find.
         viewModel.blockPlaceFeedAuthor(nostr.publicKeyHex)
@@ -192,5 +193,39 @@ class BlockConversationTest {
         assertFalse(viewModel.canFavorite(stranger))
         assertFalse(viewModel.canBlock(stranger))
         assertFalse(viewModel.blockConversation(stranger))
+    }
+
+    @Test
+    fun `someone who left the mesh is still blocked from their message`() {
+        val noiseKey = ByteArray(32) { 0x47 }
+        val peerID = ContactIdentityResolver.fingerprintHex(noiseKey).take(16)
+        // The view model has set up its own. This mesh lists nobody, and we never had a session.
+        ContactDirectory.initialize(application) { mesh }
+        whenever(mesh.getHistoricalPeerInfo(peerID)).thenReturn(
+            PeerInfo(
+                id = peerID, nickname = "fixture-friend", isConnected = false, isDirectConnection = false,
+                noisePublicKey = noiseKey, signingPublicKey = null, isVerifiedNickname = true, lastSeen = 0L
+            )
+        )
+        val message = BitchatMessage(
+            sender = "fixture-friend", content = "synthetic", timestamp = Date(0), senderPeerID = peerID
+        )
+        val actions = MessageUserActions(viewModel, message)
+
+        assertTrue(actions.canBlock)
+        actions.block()
+
+        assertTrue(
+            DataManager(application).apply { loadBlockedUsers() }
+                .isUserBlocked(ContactIdentityResolver.fingerprintHex(noiseKey))
+        )
+        assertEquals("blocked fixture-friend", viewModel.messages.value.last().content)
+    }
+
+    @Test
+    fun `a block that finds no identity does not claim to have worked`() {
+        viewModel.blockMeshUser("fixture-stranger", "nostr_0123456789abcdef")
+
+        assertTrue(viewModel.messages.value.isEmpty())
     }
 }

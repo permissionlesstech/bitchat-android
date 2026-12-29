@@ -8,6 +8,8 @@ import com.bitchat.android.geohash.ChannelID
 import com.bitchat.android.geohash.LocationChannelManager
 import com.bitchat.android.identity.SecureIdentityStateManager
 import com.bitchat.android.services.SeenMessageStore
+import com.bitchat.android.ui.AppStrings
+import com.bitchat.android.ui.appStrings
 import com.bitchat.android.ui.ChannelManager
 import com.bitchat.android.ui.ChatState
 import com.bitchat.android.ui.ChatViewModelUtils
@@ -61,17 +63,23 @@ object ChatSessionModule {
 
     @Provides
     @ActivityRetainedScoped
+    fun provideAppStrings(application: Application): AppStrings = application.appStrings()
+
+    @Provides
+    @ActivityRetainedScoped
     fun provideChannelManager(
         state: ChatState,
         messageManager: MessageManager,
         dataManager: DataManager,
         sessionScope: ChatSessionScope,
+        strings: AppStrings,
         locationChannelManager: Lazy<LocationChannelManager>
     ): ChannelManager = ChannelManager(
         state = state,
         messageManager = messageManager,
         dataManager = dataManager,
         coroutineScope = sessionScope.scope,
+        strings = strings,
         onSwitchToMeshLocation = {
             runCatching { locationChannelManager.get().select(ChannelID.Mesh) }
         }
@@ -105,12 +113,14 @@ object ChatSessionModule {
         messageManager: MessageManager,
         dataManager: DataManager,
         noiseSessionDelegate: NoiseSessionDelegate,
+        strings: AppStrings,
         seenMessageStore: SeenMessageStore
     ): PrivateChatManager = PrivateChatManager(
         state = state,
         messageManager = messageManager,
         dataManager = dataManager,
         noiseSessionDelegate = noiseSessionDelegate,
+        strings = strings,
         hasReadReceiptBeenSent = { messageID ->
             seenMessageStore.hasReadReceiptBeenSent(messageID)
         },
@@ -126,12 +136,14 @@ object ChatSessionModule {
         messageManager: MessageManager,
         channelManager: ChannelManager,
         privateChatManager: PrivateChatManager,
+        strings: AppStrings,
         sessionScope: ChatSessionScope
     ): CommandProcessor = CommandProcessor(
         state = state,
         messageManager = messageManager,
         channelManager = channelManager,
         privateChatManager = privateChatManager,
+        strings = strings,
         coroutineScope = sessionScope.scope
     )
 
@@ -176,7 +188,7 @@ object ChatSessionModule {
         channelManager = channelManager,
         scope = sessionScope.scope,
         internetMedia = remoteMediaService,
-        getString = application::getString,
+        getString = application.appStrings()::get,
         getMeshService = { meshAccess.unified }
     )
 
@@ -202,6 +214,7 @@ object ChatSessionModule {
         onHapticFeedback = { ChatViewModelUtils.triggerHapticFeedback(application.applicationContext) },
         getMyPeerID = { meshAccess.myPeerID },
         getMeshService = { meshAccess.unified },
+        strings = application.appStrings(),
         markMessageReadLocally = { messageID ->
             seenMessageStore.markReadLocally(messageID)
         }

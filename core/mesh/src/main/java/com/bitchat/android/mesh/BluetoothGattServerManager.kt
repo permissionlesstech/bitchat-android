@@ -175,6 +175,18 @@ class BluetoothGattServerManager(
                             connectionTracker.removeDeviceConnectionIfCurrent(device.address, linkID)
                             return
                         }
+                        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O &&
+                            runCatching { bluetoothAdapter?.isLe2MPhySupported == true }.getOrDefault(false)
+                        ) {
+                            runCatching {
+                                gattServer?.setPreferredPhy(
+                                    device,
+                                    BluetoothDevice.PHY_LE_2M_MASK,
+                                    BluetoothDevice.PHY_LE_2M_MASK,
+                                    BluetoothDevice.PHY_OPTION_NO_PREFERRED
+                                )
+                            }
+                        }
 
                         run.launch {
                             delay(1000)

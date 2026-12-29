@@ -3,17 +3,18 @@ package com.bitchat.android.mesh
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
+import android.os.Build
 import androidx.core.app.ActivityCompat
 
 /**
  * Handles Bluetooth runtime permission checks.
  *
- * Phone builds check location permissions alongside Bluetooth for legacy BLE scanning;
- * Wear OS declares `BLUETOOTH_SCAN` with `neverForLocation` and sets [requireLocation] = false.
+ * Both apps declare `BLUETOOTH_SCAN` with `neverForLocation`, so scanning only needs location on
+ * Android 11 and older, where it is the scan permission.
  */
 class BluetoothPermissionManager(
     private val context: Context,
-    private val requireLocation: Boolean = true,
+    private val requireLocation: Boolean = Build.VERSION.SDK_INT < Build.VERSION_CODES.S,
 ) {
     
     /**
@@ -22,7 +23,7 @@ class BluetoothPermissionManager(
     fun hasBluetoothPermissions(): Boolean {
         val permissions = mutableListOf<String>()
         
-        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             permissions.addAll(listOf(
                 Manifest.permission.BLUETOOTH_ADVERTISE,
                 Manifest.permission.BLUETOOTH_CONNECT,

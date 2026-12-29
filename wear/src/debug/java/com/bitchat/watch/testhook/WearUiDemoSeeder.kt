@@ -10,6 +10,7 @@ import androidx.core.graphics.createBitmap
 import com.bitchat.android.features.voice.VoiceWaveformCache
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.BitchatMessageType
+import com.bitchat.android.model.MessageAuthor
 import com.bitchat.android.services.AppStateStore
 import com.bitchat.watch.mesh.WearMeshService
 import com.bitchat.watch.ui.WearChatState
@@ -68,7 +69,7 @@ internal object WearUiDemoSeeder {
             BitchatMessage(sender = peers.getValue(peer), senderPeerID = peer, content = text, timestamp = at())
         )
         fun mine(text: String) = AppStateStore.addPublicMessage(
-            BitchatMessage(sender = myNick, senderPeerID = me, content = text, timestamp = at())
+            BitchatMessage(sender = myNick, senderPeerID = me, content = text, timestamp = at(), author = MessageAuthor.Me)
         )
 
         pub("a11ce0000000a11c", "anyone near the north entrance?")
@@ -107,7 +108,8 @@ internal object WearUiDemoSeeder {
                 content = text,
                 timestamp = at(),
                 isPrivate = true,
-                recipientNickname = if (fromMe) peers.getValue(alice) else myNick
+                recipientNickname = if (fromMe) peers.getValue(alice) else myNick,
+                author = if (fromMe) MessageAuthor.Me else MessageAuthor.Other
             ),
             forceRead = true
         )

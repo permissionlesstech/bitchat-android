@@ -94,8 +94,8 @@ class MessageGroupingTest {
     }
 
     @Test
-    fun `system messages never group in either direction`() {
-        val system = message(sender = "system", senderPeerId = null, content = "tor started")
+    fun `app notices never group in either direction`() {
+        val system = BitchatMessage.appNotice("tor started", timestamp = message().timestamp)
         val user = message(offsetMs = 1_000)
 
         assertFalse(MessageGrouping.shouldGroup(system, user))

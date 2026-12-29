@@ -5,6 +5,7 @@ import com.bitchat.android.mesh.AnnouncementIdentityValidator
 import com.bitchat.android.mesh.BroadcastPacketPolicy
 import com.bitchat.android.mesh.PeerManager
 import com.bitchat.android.model.BitchatMessage
+import com.bitchat.android.model.MessageAuthor
 import com.bitchat.android.model.IdentityAnnouncement
 import com.bitchat.android.model.PeerNickname
 import com.bitchat.android.protocol.BitchatPacket
@@ -188,7 +189,8 @@ class GossipArchiveRestoreCoordinator(
                 sender = senderName,
                 content = String(packet.payload, Charsets.UTF_8),
                 senderPeerID = sender,
-                timestamp = Date(packet.timestamp.toLong())
+                timestamp = Date(packet.timestamp.toLong()),
+                author = if (sender == myPeerKey) MessageAuthor.Me else MessageAuthor.Other
             )
             if (sender != myPeerKey && effectiveSpamFilterCheck(message)) continue
             projected.add(message)

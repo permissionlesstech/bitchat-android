@@ -139,22 +139,33 @@ object VerificationService {
         return out
     }
 
-    fun verifyScannedQR(
+    /** What a scanned code turned out to be. Only [Valid] may be acted on. */
+    sealed interface ScannedQR {
+        data class Valid(val qr: VerificationQR) : ScannedQR
+
+        /** Properly signed, but its time is too far from this phone's clock, either way. */
+        data object Expired : ScannedQR
+
+        /** Something else, or a code that was tampered with. */
+        data object Invalid : ScannedQR
+    }
+
+    fun readScannedQR(
         urlString: String,
         maxAgeSeconds: Long = AppConstants.Verification.QR_MAX_AGE_SECONDS
-    ): VerificationQR? {
-        val service = encryptionServiceRef?.get() ?: return null
-        val qr = VerificationQR.fromUrlString(urlString) ?: return null
+    ): ScannedQR {
+        val service = encryptionServiceRef?.get() ?: return ScannedQR.Invalid
+        val qr = VerificationQR.fromUrlString(urlString) ?: return ScannedQR.Invalid
+        val sig = qr.sigHex.dataFromHexString() ?: return ScannedQR.Invalid
+        val signKey = qr.signKeyHex.dataFromHexString() ?: return ScannedQR.Invalid
+        if (!service.verifyEd25519Signature(sig, qr.canonicalBytes(), signKey)) return ScannedQR.Invalid
+
         val now = System.currentTimeMillis() / 1000L
         // Freshness in both directions: a future-dated timestamp must not
         // buy a QR a longer validity window than a fresh one gets. Extreme
         // timestamps saturate the skew instead of wrapping into an accepted age.
-        if (verificationTimestampSkewSeconds(now, qr.ts) > maxAgeSeconds) return null
-
-        val sig = qr.sigHex.dataFromHexString() ?: return null
-        val signKey = qr.signKeyHex.dataFromHexString() ?: return null
-        val ok = service.verifyEd25519Signature(sig, qr.canonicalBytes(), signKey)
-        return if (ok) qr else null
+        if (verificationTimestampSkewSeconds(now, qr.ts) > maxAgeSeconds) return ScannedQR.Expired
+        return ScannedQR.Valid(qr)
     }
 
     fun buildVerifyChallenge(noiseKeyHex: String, nonceA: ByteArray): ByteArray {

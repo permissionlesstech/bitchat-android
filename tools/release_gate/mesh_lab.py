@@ -25,6 +25,7 @@ import hashlib
 import json
 import random
 import shlex
+import string
 import subprocess
 import sys
 import tempfile
@@ -1565,6 +1566,46 @@ def scenario_bridge_gateway(a: Device, b: Device) -> dict:
     }
 
 
+def scenario_notices(a: Device, b: Device) -> dict:
+    """Notices on the mesh board: live, days-old and in fragments through sync, deletion, restart."""
+    token = uuid.uuid4().hex[:8]
+    live, late = f"live {token}", f"late {token}"
+    # As long as a notice can be, and random, so that compression cannot spare it the fragments.
+    late_text = (late + " " + "".join(random.choices(string.ascii_letters + string.digits, k=512)))[:512]
+
+    with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+        recv = pool.submit(b.cmd_ok, "notice_wait", 60_000, contains=live)
+        time.sleep(2)
+        a.cmd_ok("notice_post", content=live, urgent=True)
+        received = recv.result()["notices"][0]
+    assert received["content"] == live and received["urgent"], received
+    assert received["nickname"] == whoami(a)["nickname"], received
+
+    # Posted three days ago, while B was away. Only sync can deliver it.
+    b.force_stop()
+    a.cmd_ok("notice_post", content=late_text, age_ms=3 * 86_400_000, lifetime_ms=7 * 86_400_000)
+    b.launch()
+    b.cmd_ok("start")
+    started = time.monotonic()
+    received = b.cmd_ok("notice_wait", 180_000, contains=late)["notices"][0]
+    synced_after_s = round(time.monotonic() - started, 1)
+    assert received["content"] == late_text, received
+    b.cmd_ok("notice_wait", 5_000, contains=live)  # survived the restart
+
+    a.cmd_ok("notice_delete", contains=live)
+    b.cmd_ok("notice_wait", 90_000, contains=live, gone=True)
+
+    # Deleted while B is away.
+    b.force_stop()
+    a.cmd_ok("notice_delete", contains=late)
+    b.launch()
+    b.cmd_ok("start")
+    b.cmd_ok("notice_wait", 180_000, contains=late, gone=True)
+    left = [n for d in (a, b) for n in d.cmd_ok("notice_list")["notices"] if token in n["content"]]
+    assert not left, left
+    return {"synced_after_s": synced_after_s}
+
+
 SCENARIOS = {
     "dm": scenario_dm,
     "favorite_verification": scenario_favorite_verification,
@@ -1596,6 +1637,7 @@ SCENARIOS = {
     "identity_reset": scenario_identity_reset,
     "group": scenario_group,
     "crew": scenario_crew,
+    "notices": scenario_notices,
     "bridge_gateway": scenario_bridge_gateway,
 }
 

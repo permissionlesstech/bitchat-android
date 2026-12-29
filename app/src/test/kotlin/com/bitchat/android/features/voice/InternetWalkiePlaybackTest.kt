@@ -1,6 +1,9 @@
 package com.bitchat.android.features.voice
 
 import android.app.Application
+import android.content.Intent
+import android.media.AudioManager
+import android.os.Looper
 import com.bitchat.android.groups.GroupIds
 import com.bitchat.android.mesh.GroupVoiceRoute
 import com.bitchat.android.model.BitchatMessage
@@ -22,6 +25,7 @@ import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
 import java.io.File
 import java.util.Base64
 import java.util.Date
@@ -85,7 +89,12 @@ class InternetWalkiePlaybackTest {
     }
 
     private val application: Application = RuntimeEnvironment.getApplication()
-    private val liveVoice = LiveVoiceManager.getInstance(application)
+    /** Made anew, since the one of an earlier test listens to the headphones of its application. */
+    private val liveVoice = run {
+        LiveVoiceManager::class.java.getDeclaredField("instance")
+            .apply { isAccessible = true }.set(null, null)
+        LiveVoiceManager.getInstance(application)
+    }
     private val talker = "aabbccddeeff0011"
     private val groupID = ByteArray(16) { (0xB0 + it).toByte() }
     private val group = GroupIds.peerID(groupID)
@@ -804,5 +813,61 @@ class InternetWalkiePlaybackTest {
 
         assertTrue(recovered.isEmpty())
         assertFalse(liveVoice.claimInternetGroupBurst(talker, group, burstHex))
+    }
+
+    @Test
+    fun takingOffTheHeadphonesSilencesTheVoiceBeingHeardButNotTheNextOne() {
+        liveVoice.setAppForeground(true)
+        liveVoice.tuneWalkie(LiveVoiceScope.GROUP, group)
+        sendBle(startPacket(), framesPacket(1))
+        livePlayers.single().emitLevel(0.7f)
+        // Its whole recording is there too, and would play if the stream turned out incomplete.
+        val recording = audioFile()
+        assertFalse(liveVoice.playInternetGroupBurst(talker, "alice", group, burstHex, recording))
+
+        removeHeadphones()
+
+        assertTrue(livePlayers.single().stopCalls > 0)
+        assertEquals(0f, liveVoice.playbackLevel.value, 0f)
+        // Still received, so that it can be played from its row.
+        assertEquals(1, liveVoice.activeTalkers.value.size)
+        sendBle(framesPacket(3), endPacket(3))
+        liveVoice.absorbFinalizedGroupNote(group, groupNote())
+        assertFalse(liveVoice.playInternetGroupBurst(talker, "alice", group, burstHex, recording))
+        assertFalse(liveVoice.canAutoplayInternetGroupBurst(talker, group, burstHex))
+        assertTrue(createdPlayers.isEmpty())
+
+        sendBle(startPacket(burstID2), framesPacket(1, burstID2))
+        assertEquals(2, livePlayers.size)
+        assertEquals(0, livePlayers.last().stopCalls)
+    }
+
+    @Test
+    fun takingOffTheHeadphonesSilencesClipsThatPlayWaitOrDownload() {
+        val thirdBurst = "3030303030303030"
+        liveVoice.setAppForeground(true)
+        liveVoice.tuneWalkie(LiveVoiceScope.GROUP, group)
+        assertTrue(liveVoice.playInternetGroupBurst(talker, "alice", group, burstHex, audioFile()))
+        val waiting = audioFile("voice_$burstHex2.m4a")
+        assertTrue(liveVoice.playInternetGroupBurst(talker, "alice", group, burstHex2, waiting))
+        assertTrue(liveVoice.claimInternetGroupBurst(talker, group, thirdBurst))
+
+        removeHeadphones()
+
+        assertEquals(1, createdPlayers.single().stopCalls)
+        assertTrue(liveVoice.activeTalkers.value.isEmpty())
+        val downloaded = audioFile("voice_$thirdBurst.m4a")
+        assertFalse(
+            liveVoice.playInternetGroupBurst(talker, "alice", group, thirdBurst, downloaded, requireClaim = true)
+        )
+        assertFalse(liveVoice.canAutoplayInternetGroupBurst(talker, group, thirdBurst))
+        assertFalse(liveVoice.canAutoplayInternetGroupBurst(talker, group, burstHex2))
+        assertEquals(1, createdPlayers.size)
+    }
+
+    /** What Android says when headphones are unplugged or their Bluetooth connection ends. */
+    private fun removeHeadphones() {
+        application.sendBroadcast(Intent(AudioManager.ACTION_AUDIO_BECOMING_NOISY))
+        shadowOf(Looper.getMainLooper()).idle()
     }
 }

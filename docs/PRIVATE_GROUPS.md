@@ -139,6 +139,45 @@ An admin answers each request that is newer than the last one they answered from
 person, with at most six answers a minute for each person. Someone removed since the
 admin's app started gets their removal notice as the answer.
 
+### Invite link
+
+An admin makes the link on the group's page. It introduces the inviter and names the group, and
+**holds no key**: nobody can join or read anything with the link alone. It is
+`https://bitchat.free/crew#…`, or `bitchat://crew?…` in QR codes. Readers also take the `https` link
+with `?`. The parameters are percent-encoded; a `+` is a plus.
+
+| Parameter | Content |
+|---|---|
+| `v` | `1` |
+| `g` | Group ID, base64url like all bytes here |
+| `gn` | Group name |
+| `c` | Crew Mode, `0` or `1` |
+| `n` | Inviter's nickname. Not signed |
+| `k`, `s`, `p` | Inviter's Noise key, Ed25519 key and npub |
+| `t` | Random, 8 bytes |
+| `b` | BIP-340 signature with the key in `p` over the SHA-256 of the text below |
+| `e` | Optional Ed25519 signature with the key in `s`, see below |
+
+```text
+b: "bitchat-crew-invite-v1" ‖ groupID ‖ SHA256(name) ‖ crewMode(1) ‖ Noise key ‖ Ed25519 key ‖ t
+e: the SHA-256 of the same with "bitchat-crew-invite-ed25519-v1" in front and the x-only Nostr key after it
+```
+
+A link with a missing or wrong signature is no invite; only `e` may be missing.
+
+1. Whoever opens the link sees the group and the inviter, and nothing happens before they accept.
+2. Accepting makes the inviter a favorite, unless their keys contradict what is known, they are
+   blocked, or we are in the group already. A contact without a known npub also needs `e`, from the
+   key a Noise session has proven. Someone merely seen nearby needs only `e`. Android then sends them
+   the signed `[FAVORITED]` message of a friend invite. Over Nostr it ends with `:name=` and the
+   nickname in base64url, which iOS skips. **iOS accepts without telling the inviter**, who has to
+   know the person by other means.
+3. The inviter's app stores the Ed25519 key of a message that has both signatures. That key stays: a
+   later invite or acceptance with another one is refused, unless a Noise session has proven it.
+   *Add members* lists people who favorited us, but are not our favorites, under *Added you*. They
+   chose their name themselves, so commands that take a name never pick them.
+4. An admin adds them, and they get the group state like anyone else.
+
 ### Older iOS signatures
 
 Message signature v1 and state signatures v1 and v2 cover fewer fields. With message
@@ -186,24 +225,37 @@ still shown.
   store, so live pins neither outlive their short TTL nor evict group chat messages.
 - **Live sharing.** Android shares a live location rather than single pins. The user
   turns sharing on per group for 1 hour (the default), 3 hours, 8 hours or until
-  they stop. While a share lasts, the device asks for a location update every 10
-  seconds and sends a pin every 10 seconds, with a fix at most 30 seconds old. The
+  they stop. While a share lasts, the device asks for a location update every 30
+  seconds and sends a pin with it, over the relays at most every 60 seconds. After 3 minutes
+  within 30 meters (up to 100 for vague fixes) it does both every 60 seconds, and asks for
+  positions from Wi-Fi and cell towers instead of GPS. Those are only used to tell whether the
+  device is still there, and the pin keeps the last precise position. A short walk of up to
+  about 100 meters can go unnoticed. The GPS is back at once when one shows that the device has
+  moved on, when none of use (at most 100 meters vague) comes for 90 seconds, and while a radar
+  that shows our position is open. This saves battery. The watch and phones without Play
+  services do the same with the system's own providers. A pin carries a fix, or one confirmed
+  like this, at most 90 seconds old. The
   first pin goes out as soon as there is a fix, waiting up to 30 seconds. Each pin
-  lives 2 minutes, never longer than the share, but at least the 60 seconds receivers
-  accept, so it disappears soon after sharing ends. Sharing runs in the group runtime
-  rather than the screen, so it goes on with the radar closed. With the screen off it
-  relies on the foreground service, which holds the location service type while a share
-  is active—even when background BLE mesh is disabled or Bluetooth permission is denied;
-  Android asks for no background location permission. A
+  lives 3 minutes, never longer than the share, but at least the 60 seconds receivers
+  accept, so it disappears soon after sharing ends. If a share breaks off instead, the last
+  place stays for a day, see [Finding crew members](CREW_FIND_MY.md). Sharing runs in the group runtime
+  rather than the screen, so it goes on with the radar closed. With the app closed it
+  relies on the foreground service, which holds the location service type only while a
+  share runs or finding is on (Android 11 and older also need it to scan). The service runs for a share
+  even when background BLE mesh is disabled or Bluetooth permission is denied, sending
+  over the relays. Android asks for no background location permission. A
   share ends at its time, when the user stops, on leaving or removal from the group,
   on a panic wipe and when the app process ends.
 - **Consent.** Sending needs the location permission, device location and the per-group
-  *Share live location* switch; Crew Mode never turns on or changes the app's location
-  channels setting. The location is readable on the device in two cases: while at least
-  one group shares, and while a crew radar is shown and the app's location setting (the
-  one in the location channels sheet) is on, to center the radar on us. A position read
-  for the radar is never sent: only a share sends pins. As soon as neither case holds
-  (the last share ends, the radar closes, the app's location setting is turned off, or
+  *Share live location* switch; Crew Mode neither uses nor changes the app's location
+  channels setting. The location is readable on the device in three cases: while at least
+  one group shares; to center the radar on us, while a crew radar is shown and someone else
+  in its group shares their location or was last seen somewhere; and for a single reading
+  now and then while *Let my crew find me* or *Help others be found* is on. Sharing and
+  finding are off by default. Centering the radar needs no switch on the phone. The
+  watch has *Show me* for it instead, off by default and for every group. A position read for
+  the radar is never sent. As soon as
+  none of them holds (the last share ends, the radar closes, nobody else is on it any more, or
   the permission or device location goes away) and on a panic wipe, updates and a
   pending request are cancelled, a fix that arrives later is refused and the last fix is
   forgotten.
@@ -211,10 +263,15 @@ still shown.
   attached, in English as on iOS, so clients without Crew Mode show it as a message.
   While sharing, it carries our latest fix (at most 2 minutes old) as a pin that, like
   a live one, does not outlive the share.
-  *Need help* and *SOS* are confirmed before they are sent.
+  *Need help* and *SOS* are confirmed before they are sent. If we do not share our
+  location, the app then offers to; the message has already gone out.
   Incoming check-ins post a dedicated Crew Check-in notification that opens the group's
   Crew Radar; urgent check-ins (*Need help* and *SOS*) alert at maximum priority on the
-  Crew Check-ins channel and are not silenced by soft conversation mute.
+  Crew Check-ins channel and are not silenced by soft conversation mute, nor by the open
+  chat: only the group's radar on screen silences them. Routine ones are not shown while
+  the chat is open or muted. Each member has one notification per group, about their
+  latest check-in: a newer one replaces it, or takes it down when it is not shown itself,
+  and one that arrives after a newer one does not count as a check-in.
 - **Delivery.** Anything with coordinates is sent once and is never written to the
   outbox or retried: a late location is wrong, and a stored one outlives its purpose.
   Live pins go out on the mesh every time and to each member's relay at most every 30
@@ -223,8 +280,10 @@ still shown.
 - **Radar.** The sheet shows anyone who sent *SOS* or *Need help* first, then our own
   sharing: a card with the switch and the duration while off, and one row with the
   time left and the switch while on. The radar follows, centered on our own last pin, or,
-  while we do not share, on our position read on the device if the app's location
-  setting allows it. Without a position of ours it still shows the crew around one
+  while we do not share, on our position read on the device as soon as someone else
+  shares or was last seen somewhere.
+  Both need precise location: Android refreshes an approximate one every few minutes at
+  best, so the sheet asks for precise access first. Without a position of ours it still shows the crew around one
   another, centered on whoever asked for help (an *SOS* before *Need help*, then the
   latest), else on a lone located member, else on the middle of the located members; it
   says what it is centered on, gives distances from that center, and shows no
@@ -235,12 +294,18 @@ still shown.
   the ping it sets off on each member it passes, are decoration: they do not mean that
   anything was sent or received, and rest while the system's animations are off. Below the
   radar, one list holds our own status, the buttons that change it and the crew.
+- **Finding members.** A member who lets the crew find them sends small encrypted beacons
+  over the mesh, also without a connection or a location. Whoever hears one can add where
+  they are: members at once, and the phones of others through Nostr if their owners agreed
+  to help. The radar then shows where the member was last seen, as a hollow mark with its
+  age. See [Finding crew members](CREW_FIND_MY.md).
 - **Radar store.** Receivers keep the latest pin and check-in of each member in memory only,
   by group and fingerprint. A newer one replaces an older one, and a pin and a
   check-in merge. A pin expires after its lifetime, a check-in after 30 minutes. They
   are cleared when a member leaves the roster, when we leave or are removed, and on a
   panic wipe. Whether and until when this device shares is in memory only as well, so
-  sharing is off after a restart.
+  sharing is off after a restart. Where members were last seen is kept in an encrypted file
+  for at most 24 hours.
 - Distance and direction on the radar are computed offline (haversine, initial bearing). No map is loaded.
 
 ## Delivery
@@ -360,19 +425,42 @@ were received are stored with the other private conversations.
 A panic wipe destroys the Keystore key and both files, also if they could never be
 opened, and discards all queued work. Android has no Stealth mode yet.
 
+## Wear OS
+
+The watch takes part in groups with the same engine as the phone (`GroupEngine` in `:core:mesh`,
+connected by `WearGroupRuntime`). It is a member with an identity of its own, so it is invited like
+any other person.
+
+- **Bluetooth only.** The watch has no internet permission. It reaches the members on the mesh; the
+  outbox keeps text for those who come into range within 24 hours.
+- **Joining.** The watch joins the groups it is added to, shows their chat and members, and can leave.
+  Creating a group and changing its members need a phone.
+- **Voice** is live only, because the voice note that a phone sends along travels over the internet.
+  A recording that nobody was there to hear is deleted, and the chat says so. The walkie-talkie does
+  not go on air for a group with no one in range.
+- **Photos and voice notes** from others show as a line that says to open them on the phone.
+- **Crew Mode** is complete: the radar around the watch's own position or, without one, around the
+  others, turning with the watch's compass; sharing the live location; all check-ins and SOS. The
+  location comes from the watch's system (fused, GPS or network) and needs no Play services. It is
+  asked for only when someone turns on their own position or shares it. While it is shared, the mesh
+  service runs with the `location` type, and its notification says so and has a button to stop. Quitting
+  the app ends sharing too. The watch sends beacons to be found like a phone does and learns from
+  those it hears, but leaves helping others and looking up reports to phones.
+- **Notifications.** A check-in opens the radar. Need help and SOS break through the open chat too.
+
 ## Not supported on Android
 
-- Crew invite links (`bitchat://crew`), Crew Mode on Wear OS, ultra-wideband ranging,
-  and Stealth mode, which on iOS turns Crew Mode pins off.
+- Ultra-wideband ranging and Stealth mode, which on iOS turns Crew Mode pins off.
 - Files other than photos and voice notes in groups.
-- Wear OS does not take part in groups and does not advertise them. Watches still
-  relay group messages.
 
 Capability bit 3 in the announcement (see `ANNOUNCEMENT_GOSSIP.md`) says that a device
-supports groups. Invites are offered only to people with that bit.
+supports groups. Invites are offered only to people with that bit, and to people whose invite or
+acceptance was signed with their Ed25519 key: every version that does so supports groups.
 
 ## Tests
 
+- `GroupInviteTest`: invite links made by iOS, every form of the link, and that changing or leaving out
+  anything signed makes it invalid.
 - `GroupProtocolTest`: payloads produced by iOS, digests of Android payloads that iOS
   verified, forged and malformed input.
 - `GroupCoordinatorTest`: several simulated phones with mesh links and relays.
@@ -392,11 +480,17 @@ supports groups. Invites are offered only to people with that bit.
 - `CrewPinLocatorTest`: the first fix, its age limit and timeout, regular updates, and
   revocation when sharing stops.
 - `CrewLocationConsentTest`: when the radar may read our position, and that it is
-  forgotten when the radar closes, the app's location setting is turned off or access is
+  forgotten when the radar closes, nobody else is on it any more or access is
   cut, and after a panic wipe.
 - `CrewRadarCenterTest`: what the radar is centered on with and without our position.
-- `CrewPinSharerTest`: a pin every 10 seconds, relays every 30, share durations and
+- `CrewPinSharerTest`: a pin every 30 seconds, relays and staying put every 60, when the GPS rests
+  and when it is back, share durations and
   their end, pin lifetimes, and what the user is told without a fix or permission.
+- `CrewFindProtocolTest`: keys, beacons and reports against vectors of a separate
+  implementation, and that nothing in them can be changed.
+- `CrewFinderTest`, `CrewLastSeenTest` and `MeshCrewBeaconsTest`: beacons without a location,
+  who may learn from them, forgetting, expiry, and what is relayed.
+- `CrewFindHelperTest`: that nothing is reported without consent, limits, and waiting for the internet.
 - `CrewHeadingTest`: compass smoothing across north and turning the radar.
 - `CrewRadarLayoutTest`: member names and ring distances keep clear of markers, the
   center, compass letters and each other.

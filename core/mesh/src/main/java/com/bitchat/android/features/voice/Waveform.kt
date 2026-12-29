@@ -8,6 +8,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.util.concurrent.ConcurrentHashMap
@@ -52,6 +53,12 @@ object AudioWaveformExtractor {
         scope.launch {
             onComplete(runCatching { extract(path, sampleCount) }.getOrNull())
         }
+    }
+
+    /** The waveform of the note at [path], also kept in [VoiceWaveformCache]; null if it cannot be read. */
+    suspend fun read(path: String): FloatArray? = withContext(Dispatchers.IO) {
+        runCatching { extract(path, sampleCount = 120) }.getOrNull()
+            ?.also { VoiceWaveformCache.put(path, it) }
     }
 
     private fun extract(path: String, sampleCount: Int): FloatArray? {

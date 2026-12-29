@@ -106,6 +106,7 @@ internal fun PlaceFeedAuthorView(
             item(key = "hero") {
                 Column(
                     modifier = Modifier
+                        .animateItem()
                         .fillMaxWidth()
                         .padding(top = 8.dp, bottom = 8.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -124,12 +125,14 @@ internal fun PlaceFeedAuthorView(
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f, fill = false)
                         )
-                        Text(
-                            text = RtlBidiHelper.isolateLtr("#$suffix"),
-                            style = PaperType.monoValue,
-                            color = palette.inkFaint
-                        )
-                        PlaceFeedTrustMark(trust, size = 16.dp)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                text = RtlBidiHelper.isolateLtr("#$suffix"),
+                                style = PaperType.monoValue,
+                                color = palette.inkFaint
+                            )
+                            PlaceFeedTrustMark(trust, size = 16.dp)
+                        }
                     }
                     MonoLabel(
                         text = when {
@@ -149,7 +152,7 @@ internal fun PlaceFeedAuthorView(
 
             if (npub != null || !isOwn) {
                 item(key = "npub") {
-                    PaperCard(modifier = Modifier.fillMaxWidth()) {
+                    PaperCard(modifier = Modifier.animateItem().fillMaxWidth()) {
                         if (npub != null) {
                             Row(
                                 modifier = Modifier
@@ -213,12 +216,12 @@ internal fun PlaceFeedAuthorView(
                 item(key = "posts_label") {
                     PaperSectionHeader(
                         text = stringResource(R.string.place_feed_author_posts_here),
-                        modifier = Modifier.padding(top = PaperSpacing.Group - 12.dp)
+                        modifier = Modifier.animateItem().padding(top = PaperSpacing.Group - 12.dp)
                     )
                 }
                 items(postsHere, key = { it.id }) { post ->
                     PaperCard(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier.animateItem().fillMaxWidth(),
                         shape = PaperShapes.CardSmall,
                         onClick = { onOpenPost(post) },
                         contentPadding = PaddingValues(horizontal = PaperSpacing.Card, vertical = 14.dp)

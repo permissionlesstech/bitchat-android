@@ -1,6 +1,7 @@
 package com.bitchat.android.services
 
 import com.bitchat.android.model.BitchatMessage
+import com.bitchat.android.model.MessageAuthor
 import org.junit.After
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -46,7 +47,8 @@ class ReactionNotificationPolicyTest {
     fun `the same emoji from this user does not silence theirs`() {
         AppStateStore.addPrivateMessage(
             contactID,
-            message("[react:abcd1234:👍]", "mine", sender = MY_NICKNAME, senderPeerID = "0000000000000099")
+            message("[react:abcd1234:👍]", "mine", sender = MY_NICKNAME, senderPeerID = MY_PEER_ID)
+                .copy(author = MessageAuthor.Me)
         )
         val theirs = arrive(contactID, "[react:abcd1234:👍]", "r1")
 
