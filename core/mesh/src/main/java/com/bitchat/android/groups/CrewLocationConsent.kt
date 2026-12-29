@@ -36,7 +36,10 @@ class CrewLocationConsent(
     val allowsReading: Boolean
         get() = !isSuspended() &&
             canUseDeviceLocation() &&
-            (isSharing() || readers.get() > 0 || viewers.any { it() })
+            (isSharing() || readers.get() > 0 || isShownOnRadar)
+
+    /** Whether a radar is shown that wants our position, and so a precise one. */
+    val isShownOnRadar: Boolean get() = viewers.any { it() }
 
     /** Allows or revokes reading to match the consent; revoking forgets what was read. */
     fun sync() {
@@ -66,7 +69,13 @@ class CrewLocationConsent(
         try {
             while (true) {
                 sync()
-                if (allowsReading) current.startUpdates(CrewPinSharer.UPDATE_INTERVAL_MS)
+                // A share that runs sets the pace itself, but may spare the GPS until it knows that
+                // this radar is shown. Without one, this one sets it.
+                val isPacedByShare = isSharing() && current.isUpdating &&
+                    !(current.isSavingPower && isShownOnRadar)
+                if (allowsReading && !isPacedByShare) {
+                    current.startUpdates(CrewPinSharer.UPDATE_INTERVAL_MS)
+                }
                 emit(current.recentFix(MAX_FIX_AGE_MS))
                 delay(POLL_MS)
             }
@@ -78,7 +87,7 @@ class CrewLocationConsent(
 
     companion object {
         /** An older fix no longer says where we are. */
-        const val MAX_FIX_AGE_MS = 60_000L
+        const val MAX_FIX_AGE_MS = 90_000L
         private const val POLL_MS = 2_000L
     }
 }

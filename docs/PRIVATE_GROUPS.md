@@ -225,10 +225,18 @@ still shown.
   store, so live pins neither outlive their short TTL nor evict group chat messages.
 - **Live sharing.** Android shares a live location rather than single pins. The user
   turns sharing on per group for 1 hour (the default), 3 hours, 8 hours or until
-  they stop. While a share lasts, the device asks for a location update every 10
-  seconds and sends a pin every 10 seconds, with a fix at most 30 seconds old. The
+  they stop. While a share lasts, the device asks for a location update every 30
+  seconds and sends a pin with it, over the relays at most every 60 seconds. After 3 minutes
+  within 30 meters (up to 100 for vague fixes) it does both every 60 seconds, and asks for
+  positions from Wi-Fi and cell towers instead of GPS. Those are only used to tell whether the
+  device is still there, and the pin keeps the last precise position. A short walk of up to
+  about 100 meters can go unnoticed. The GPS is back at once when one shows that the device has
+  moved on, when none of use (at most 100 meters vague) comes for 90 seconds, and while a radar
+  that shows our position is open. This saves battery. The watch and phones without Play
+  services do the same with the system's own providers. A pin carries a fix, or one confirmed
+  like this, at most 90 seconds old. The
   first pin goes out as soon as there is a fix, waiting up to 30 seconds. Each pin
-  lives 2 minutes, never longer than the share, but at least the 60 seconds receivers
+  lives 3 minutes, never longer than the share, but at least the 60 seconds receivers
   accept, so it disappears soon after sharing ends. If a share breaks off instead, the last
   place stays for a day, see [Finding crew members](CREW_FIND_MY.md). Sharing runs in the group runtime
   rather than the screen, so it goes on with the radar closed. With the app closed it
@@ -475,7 +483,8 @@ acceptance was signed with their Ed25519 key: every version that does so support
   forgotten when the radar closes, nobody else is on it any more or access is
   cut, and after a panic wipe.
 - `CrewRadarCenterTest`: what the radar is centered on with and without our position.
-- `CrewPinSharerTest`: a pin every 10 seconds, relays every 30, share durations and
+- `CrewPinSharerTest`: a pin every 30 seconds, relays and staying put every 60, when the GPS rests
+  and when it is back, share durations and
   their end, pin lifetimes, and what the user is told without a fix or permission.
 - `CrewFindProtocolTest`: keys, beacons and reports against vectors of a separate
   implementation, and that nothing in them can be changed.

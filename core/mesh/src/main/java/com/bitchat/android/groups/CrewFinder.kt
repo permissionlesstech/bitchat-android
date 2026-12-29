@@ -321,7 +321,7 @@ class CrewFinder internal constructor(
         const val REPORT_INTERVAL_MS = 5 * 60_000L
 
         /** While we share, our beacons say where we are now rather than where we were before. */
-        const val SHARE_POSITION_MAX_AGE_MS = 60_000L
+        const val SHARE_POSITION_MAX_AGE_MS = 2 * 60_000L
 
         /** How long a beacon waits for a position. Longer than receivers want between two of them. */
         const val POSITION_WAIT_MS = 10_000L
