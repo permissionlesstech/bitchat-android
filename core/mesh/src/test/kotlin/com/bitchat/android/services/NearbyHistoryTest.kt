@@ -630,31 +630,6 @@ class NearbyHistoryTest {
     }
 
     @Test
-    fun `packet-first and UI-first blocking of a public live voice suppress its recording across unblock and restart`() {
-        val uiStream = "00112233aabbcc01"
-        val packetStream = "00112233aabbcc02"
-
-        val uiLive = message(type = BitchatMessageType.Audio, fileName = "voice_live_${uiStream}_${PEER}_mesh.aac")
-        AppStateStore.addPublicMessage(uiLive, isLive = true)
-        blockedPeerIDs = setOf(PEER)
-        AppStateStore.forgetBlockedPublicMessages()
-        blockedPeerIDs = emptySet()
-
-        val packetLive = message(type = BitchatMessageType.Audio, fileName = "voice_live_${packetStream}_${PEER}_mesh.aac")
-        AppStateStore.addPublicMessage(packetLive, isLive = true)
-        AppStateStore.removePublicMessage(packetLive.id, permanently = true)
-
-        fun assertRefused() = listOf(uiStream, packetStream).forEach { stream ->
-            assertTrue(stream, AppStateStore.refusesPublicStream(PEER, BitchatMessageType.Audio, stream))
-            assertFalse(stream, AppStateStore.addPublicMessage(message(type = BitchatMessageType.Audio, fileName = "voice_$stream.m4a")))
-        }
-        assertRefused()
-        restart()
-        assertRefused()
-        assertEquals(emptyList<BitchatMessage>(), shown())
-    }
-
-    @Test
     fun `history of somebody blocked in the meantime is deleted instead of shown`() {
         AppStateStore.addPublicMessage(message(type = BitchatMessageType.Image))
         blockedPeerIDs = setOf(PEER)
