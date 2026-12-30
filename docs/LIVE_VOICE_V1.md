@@ -308,8 +308,8 @@ The corresponding executable Android vectors live in
 
 ## Implementation references
 
-- `app/src/main/java/com/bitchat/android/protocol/BinaryProtocol.kt`
-- `app/src/main/java/com/bitchat/android/model/NoiseEncrypted.kt`
+- `core/mesh/src/main/java/com/bitchat/android/protocol/BinaryProtocol.kt`
+- `core/mesh/src/main/java/com/bitchat/android/model/NoiseEncrypted.kt`
 - `core/mesh/src/main/java/com/bitchat/android/features/voice/VoiceBurstPacket.kt`
 - `core/mesh/src/main/java/com/bitchat/android/features/voice/LiveVoiceManager.kt`
 - `core/mesh/src/main/java/com/bitchat/android/features/voice/WalkieFilePlayer.kt`

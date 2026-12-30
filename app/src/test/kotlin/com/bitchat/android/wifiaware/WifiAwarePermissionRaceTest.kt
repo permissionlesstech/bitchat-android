@@ -159,7 +159,7 @@ class WifiAwarePermissionRaceTest {
         service.stopServices()
         inOrder(core) {
             verify(core).sendLeaveAnnouncement()
-            verify(core).terminate()
+            verify(core).terminate(any())
         }
         verify(core, never()).shutdown()
         scheduler.advanceTimeBy(200)

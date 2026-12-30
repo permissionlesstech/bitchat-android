@@ -105,8 +105,8 @@ Wear Compose Material3 (round-screen safe by default):
 
 ## 5. Risks & notes
 
-- `BluetoothMeshService` (legacy monolith) vs `MeshCore` — prefer wiring the shared components
-  directly (MeshCore-style composition) in the wear service.
+- The watch and both phone transports run on the shared `MeshCore`; a difference between them is a
+  `MeshHooks` or `MeshPolicy` entry, never a copy of the engine.
 - `mesh/` references `ui/debug/DebugSettingsManager` — include that single file; do not pull in
   the debug UI sheet.
 - Wear BLE MTUs are small; the shared fragmentation layer (469-byte fragments) already handles

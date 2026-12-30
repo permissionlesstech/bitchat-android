@@ -1,8 +1,5 @@
 package com.bitchat.android.wifiaware
 
-import com.bitchat.android.ui.appStrings
-import com.bitchat.android.ui.notice
-import com.bitchat.android.service.notifications.messagePreviewLabels
 import android.Manifest
 import android.annotation.SuppressLint
 import android.content.Context
@@ -21,12 +18,13 @@ import com.bitchat.android.mesh.DirectLinkAnnouncementPolicy
 import com.bitchat.android.mesh.FragmentingPacketSender
 import com.bitchat.android.mesh.MeshCore
 import com.bitchat.android.mesh.MeshGroupTraffic
+import com.bitchat.android.mesh.MeshGossipSource
 import com.bitchat.android.mesh.MeshService
 import com.bitchat.android.mesh.MeshTransport
 import com.bitchat.android.mesh.NoiseBridgePolicy
 import com.bitchat.android.mesh.PeerInfo
+import com.bitchat.android.mesh.PhoneMeshHooks
 import com.bitchat.android.model.BitchatFilePacket
-import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.RoutedPacket
 import com.bitchat.android.protocol.BitchatPacket
 import com.bitchat.android.protocol.MessageType
@@ -108,10 +106,11 @@ class WifiAwareMeshService(private val context: Context) : MeshService, Transpor
     private lateinit var meshCore: MeshCore
     private lateinit var fragmentingSender: FragmentingPacketSender
 
-    // Service-level notification manager for background (no-UI) DMs
-    private val serviceNotificationManager = com.bitchat.android.service.notifications.NotificationManager(
-        context.applicationContext,
-        androidx.core.app.NotificationManagerCompat.from(context.applicationContext)
+    private val phoneHooks = PhoneMeshHooks(
+        context = context,
+        myPeerID = myPeerID,
+        peerNickname = { meshCore.getPeerNickname(it) },
+        peerFingerprint = ::getPeerFingerprint
     )
 
     // Wi-Fi Aware transport
@@ -171,11 +170,7 @@ class WifiAwareMeshService(private val context: Context) : MeshService, Transpor
         }
         encryptionService.onSessionEstablished = { peerID ->
             Log.d(TAG, "Wi-Fi Aware Noise session established with ${peerID.take(8)}")
-            try {
-                com.bitchat.android.services.MessageRouter
-                    .tryGetInstance()
-                    ?.onSessionEstablished(peerID)
-            } catch (_: Exception) { }
+            phoneHooks.onSessionEstablished(peerID)
         }
         meshCore = MeshCore(
             context = context.applicationContext,
@@ -184,14 +179,14 @@ class WifiAwareMeshService(private val context: Context) : MeshService, Transpor
             encryptionService = encryptionService,
             myPeerID = myPeerID,
             maxTtl = MAX_TTL,
-            sharedGossipManager = shared,
-            gossipConfigProvider = object : GossipSyncManager.ConfigProvider {
-                override fun seenCapacity(): Int = 500
-                override fun gcsMaxBytes(): Int = 400
-                override fun gcsTargetFpr(): Double = 0.01
-            },
-            hooks = MeshCore.Hooks(
-                onMessageReceived = { message -> handleMessageReceived(message) },
+            gossip = shared?.let { MeshGossipSource.Shared(it) } ?: MeshGossipSource.Owned(
+                object : GossipSyncManager.ConfigProvider {
+                    override fun seenCapacity(): Int = 500
+                    override fun gcsMaxBytes(): Int = 400
+                    override fun gcsTargetFpr(): Double = 0.01
+                }
+            ),
+            hooks = phoneHooks.create().copy(
                 onAnnounceProcessed = { routed, _ ->
                     publishControllerDebugSnapshot()
                     routed.peerID?.let { pid ->
@@ -202,90 +197,12 @@ class WifiAwareMeshService(private val context: Context) : MeshService, Transpor
                         } catch (_: Exception) { }
                     }
                 },
-                onPeerListUpdated = { peers ->
-                    runCatching {
-                        com.bitchat.android.services.MessageRouter.tryGetInstance()?.onPeersUpdated(peers)
-                    }
-                },
-                onDeliveryAckReceived = { messageID, peerID ->
-                    runCatching {
-                        com.bitchat.android.services.MessageRouter
-                            .tryGetInstance()
-                            ?.onMessageAcknowledged(messageID, peerID)
-                    }
-                },
-                onReadReceiptReceived = { messageID, peerID ->
-                    runCatching {
-                        com.bitchat.android.services.MessageRouter
-                            .tryGetInstance()
-                            ?.onMessageAcknowledged(messageID, peerID)
-                    }
-                },
-                announcementNicknameProvider = {
-                    try { com.bitchat.android.services.NicknameProvider.getNickname(context, myPeerID) } catch (_: Exception) { null }
-                },
                 leavePayloadProvider = {
                     (delegate?.getNickname() ?: myPeerID).toByteArray(Charsets.UTF_8)
-                },
-                favoriteNotice = { control, peerName, weFavoriteThem ->
-                    control.notice(peerName, weFavoriteThem, context.appStrings())
-                },
-                onPeerFavoritedUs = { conversationID, senderNickname, isMutual ->
-                    try {
-                        com.bitchat.android.service.notifications.MeshBackgroundNotificationHelper
-                            .notifyFavoriteIfAllowed(
-                                context = context,
-                                conversationID = conversationID,
-                                senderNickname = senderNickname,
-                                isMutual = isMutual,
-                                notificationManager = serviceNotificationManager,
-                                peerFingerprintLookup = ::getPeerFingerprint
-                            )
-                    } catch (_: Exception) { }
                 }
             )
         )
         fragmentingSender = FragmentingPacketSender(serviceScope, meshCore.fragmentManager, TAG)
-    }
-
-    private fun handleMessageReceived(message: BitchatMessage): Boolean {
-        // Match BLE admission semantics: a private message rejected during panic or as a
-        // duplicate must not create a notification after the conversation state was cleared.
-        if (
-            !com.bitchat.android.services.IncomingMessageAdmission
-                .admitToAppState(message)
-        ) return false
-
-        if (delegate == null) {
-            if (
-                message.isPrivate && !message.isAppNotice &&
-                com.bitchat.android.services.ReactionNotificationPolicy.shouldNotify(message, myPeerID)
-            ) {
-                try {
-                    val senderPeerID = message.senderPeerID
-                    if (senderPeerID != null) {
-                        val nick = try { meshCore.getPeerNickname(senderPeerID) } catch (_: Exception) { null } ?: senderPeerID
-                        val preview = com.bitchat.android.service.notifications.NotificationTextUtils
-                            .buildPrivateMessagePreview(message, context.messagePreviewLabels())
-                        serviceNotificationManager.setAppBackgroundState(true)
-                        serviceNotificationManager.showPrivateMessageNotification(senderPeerID, nick, preview)
-                    }
-                } catch (_: Exception) { }
-            } else if (!message.isPrivate && message.channel == null) {
-                try {
-                    com.bitchat.android.service.notifications.MeshBackgroundNotificationHelper
-                        .notifyPublicMeshAttentionIfNeeded(
-                            context = context,
-                            message = message,
-                            myPeerID = myPeerID,
-                            notificationManager = serviceNotificationManager,
-                            peerNicknameLookup = meshCore::getPeerNickname,
-                            peerFingerprintLookup = ::getPeerFingerprint
-                        )
-                } catch (_: Exception) { }
-            }
-        }
-        return true
     }
 
     /**
@@ -658,6 +575,8 @@ class WifiAwareMeshService(private val context: Context) : MeshService, Transpor
 
         try {
             if (wasActive) meshCore.sendLeaveAnnouncement()
+        } catch (e: Exception) {
+            Log.w(TAG, "Could not send LEAVE: ${e.javaClass.simpleName}")
         } finally {
             meshCore.terminate()
         }
