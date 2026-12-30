@@ -75,7 +75,12 @@ class ChatSessionStartup @Inject constructor(
             ChessSessionManager.shared.onSendWireMessage = { payload, peerKey ->
                 val mesh = MeshServiceHolder.unifiedMeshService ?: meshAccess.unified
                 val destination = ContactDirectory.canonicalConversationId(peerKey)
-                mesh.sendPrivateMessage(payload, destination, "", null)
+                MessageRouter.getInstance(application, mesh).sendPrivate(
+                    payload,
+                    destination,
+                    "",
+                    java.util.UUID.randomUUID().toString()
+                )
             }
         }
 

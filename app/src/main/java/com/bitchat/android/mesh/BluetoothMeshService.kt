@@ -625,9 +625,10 @@ class BluetoothMeshService(private val context: Context) : TransportBridgeServic
                 ) return
 
                 // Chess packets must update the match even when the activity has
-                // dropped the UI delegate. The UI path still handles them while
-                // the activity is resumed.
-                if (delegate == null && message.isPrivate) {
+                // dropped the UI delegate. Snapshot once so a detach between the
+                // chess fallback and the forward cannot drop an admitted packet.
+                val meshDelegate = delegate
+                if (meshDelegate == null && message.isPrivate) {
                     try {
                         com.bitchat.android.chess.ChessSessionManager.shared
                             .handleIncomingPrivateMessage(message, context)
@@ -635,11 +636,11 @@ class BluetoothMeshService(private val context: Context) : TransportBridgeServic
                 }
 
                 // And forward to UI delegate if attached
-                delegate?.didReceiveMessage(message)
+                meshDelegate?.didReceiveMessage(message)
 
                 // If no UI delegate attached (app closed/backgrounded), show DM or public mesh
                 // reply/mention notifications via the service-owned manager.
-                if (delegate == null) {
+                if (meshDelegate == null) {
                     if (
                         message.isPrivate && !message.isAppNotice &&
                         com.bitchat.android.services.ReactionNotificationPolicy.shouldNotify(message, myPeerID)

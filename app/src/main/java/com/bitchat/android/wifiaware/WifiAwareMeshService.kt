@@ -256,7 +256,10 @@ class WifiAwareMeshService(private val context: Context) : MeshService, Transpor
                 .admitToAppState(message)
         ) return false
 
-        if (delegate == null && message.isPrivate) {
+        // MeshCore forwards to the delegate after this hook returns, so a detach
+        // between those two reads would skip both the chess fallback and the UI.
+        // Apply admitted chess packets here regardless of delegate state.
+        if (message.isPrivate) {
             try {
                 com.bitchat.android.chess.ChessSessionManager.shared
                     .handleIncomingPrivateMessage(message, context)
