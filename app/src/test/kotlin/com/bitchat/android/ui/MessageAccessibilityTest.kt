@@ -306,7 +306,10 @@ class MessageAccessibilityTest {
             }
         }
         compose.setContent {
-            CompositionLocalProvider(LocalHapticFeedback provides feedback) {
+            CompositionLocalProvider(
+                LocalHapticFeedback provides feedback,
+                LocalResources provides EnglishResources(RuntimeEnvironment.getApplication().resources),
+            ) {
                 MessageItem(
                     message = BitchatMessage(
                         sender = "sam",
@@ -342,14 +345,18 @@ class MessageAccessibilityTest {
         )
 
         compose.setContent {
-            Column(modifier = Modifier.size(360.dp, 640.dp)) {
-                MessagesList(
-                    timeline = timeline,
-                    currentUserNickname = "alex",
-                    meshService = meshService,
-                    modifier = Modifier.weight(1f),
-                    conversationKey = "dm:peer-other-0002",
-                )
+            CompositionLocalProvider(
+                LocalResources provides EnglishResources(RuntimeEnvironment.getApplication().resources),
+            ) {
+                Column(modifier = Modifier.size(360.dp, 640.dp)) {
+                    MessagesList(
+                        timeline = timeline,
+                        currentUserNickname = "alex",
+                        meshService = meshService,
+                        modifier = Modifier.weight(1f),
+                        conversationKey = "dm:peer-other-0002",
+                    )
+                }
             }
         }
         compose.waitForIdle()
