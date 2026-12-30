@@ -26,6 +26,8 @@ import com.bitchat.android.core.ui.component.paper.PaperButtonStyle
 import com.bitchat.android.core.ui.component.paper.PaperDialogAction
 import com.bitchat.android.core.ui.component.paper.PaperDropdownMenu
 import com.bitchat.android.core.ui.component.paper.PaperMenuAction
+import com.bitchat.android.core.ui.component.paper.PaperReveal
+import com.bitchat.android.core.ui.component.paper.PaperRevealStyle
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -571,50 +573,6 @@ private fun ChessMatchScreen(
             }
         }
 
-        // Draw offer banner
-        if (session.incomingDrawOfferPly != null && session.status == ChessMatchStatus.ACTIVE) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(ChessThemeColors.Surface)
-                    .padding(horizontal = 14.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Text(
-                    stringResource(R.string.chess_offered_draw, session.opponentName),
-                    color = ChessThemeColors.TextPrimary,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 2,
-                    modifier = Modifier.weight(1f).padding(end = 8.dp)
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        stringResource(R.string.chess_accept),
-                        color = ChessThemeColors.OnPrimary,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 13.sp,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(6.dp))
-                            .background(ChessThemeColors.PrimaryGreen)
-                            .clickable { manager.respondToDrawOffer(session.id, true) }
-                            .padding(horizontal = 10.dp, vertical = 5.dp)
-                    )
-                    Text(
-                        stringResource(R.string.chess_decline),
-                        color = ChessThemeColors.TextSecondary,
-                        fontSize = 13.sp,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(6.dp))
-                            .background(ChessThemeColors.SurfaceElevated)
-                            .clickable { manager.respondToDrawOffer(session.id, false) }
-                            .padding(horizontal = 10.dp, vertical = 5.dp)
-                    )
-                }
-            }
-        }
-
         PlayerBar(session, perspective.opposite, localNickname, ratingProfile)
         Spacer(Modifier.height(6.dp))
 
@@ -654,6 +612,53 @@ private fun ChessMatchScreen(
                     } else null
                 }
             )
+
+            PaperReveal(
+                visible = session.incomingDrawOfferPly != null && session.status == ChessMatchStatus.ACTIVE,
+                modifier = Modifier.align(Alignment.TopCenter),
+                style = PaperRevealStyle.Overlay
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(ChessThemeColors.Surface)
+                        .padding(horizontal = 14.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        stringResource(R.string.chess_offered_draw, session.opponentName),
+                        color = ChessThemeColors.TextPrimary,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 2,
+                        modifier = Modifier.weight(1f).padding(end = 8.dp)
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(
+                            stringResource(R.string.chess_accept),
+                            color = ChessThemeColors.OnPrimary,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 13.sp,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(6.dp))
+                                .background(ChessThemeColors.PrimaryGreen)
+                                .clickable { manager.respondToDrawOffer(session.id, true) }
+                                .padding(horizontal = 10.dp, vertical = 5.dp)
+                        )
+                        Text(
+                            stringResource(R.string.chess_decline),
+                            color = ChessThemeColors.TextSecondary,
+                            fontSize = 13.sp,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(6.dp))
+                                .background(ChessThemeColors.SurfaceElevated)
+                                .clickable { manager.respondToDrawOffer(session.id, false) }
+                                .padding(horizontal = 10.dp, vertical = 5.dp)
+                        )
+                    }
+                }
+            }
 
             // Promotion picker
             pendingPromotion?.let { (from, to) ->
