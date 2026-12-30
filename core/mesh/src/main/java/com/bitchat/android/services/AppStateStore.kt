@@ -510,6 +510,26 @@ object AppStateStore {
         conversationRepository?.deleteUnusedMedia(message)
     }
 
+    /** Deletes outgoing channel files dropped from memory when no other timeline or store uses them. */
+    private fun discardUnusedChannelMediaLocked(rows: Collection<BitchatMessage>) {
+        if (privateConversationWritesSuspended || rows.isEmpty()) return
+        val repository = conversationRepository ?: return
+        val candidates = rows.asSequence()
+            .filter { it.author == MessageAuthor.Me && it.type in MEDIA_MESSAGE_TYPES && it.content.isNotBlank() }
+            .distinctBy(BitchatMessage::content)
+            .toList()
+        if (candidates.isEmpty()) return
+        if (candidates.size == 1) {
+            if (!isPublicMediaPath(candidates[0].content)) repository.deleteUnusedMedia(candidates[0])
+            return
+        }
+        val activePaths = HashSet<String>()
+        for (messages in sequenceOf(_publicMessages.value) + _channelMessages.value.values) {
+            for (msg in messages) if (msg.type in MEDIA_MESSAGE_TYPES) activePaths.add(msg.content)
+        }
+        candidates.forEach { if (it.content !in activePaths) repository.deleteUnusedMedia(it) }
+    }
+
     /** Whether a public message shows the file at [path], even if the system deleted it since. */
     fun isPublicMediaPath(path: String): Boolean =
         (sequenceOf(_publicMessages.value) + _channelMessages.value.values)
@@ -1290,19 +1310,50 @@ object AppStateStore {
         }
     }
 
-    fun addChannelMessage(channel: String, msg: BitchatMessage) {
-        synchronized(this) {
+    fun addChannelMessage(
+        channel: String,
+        msg: BitchatMessage,
+        requiredMessageID: String? = null
+    ): Boolean {
+        return synchronized(this) {
+            if (requiredMessageID != null &&
+                _channelMessages.value[channel]?.any { it.id == requiredMessageID } != true
+            ) return@synchronized false
             if (seenMessageIds.contains(msg.id) ||
                 _channelMessages.value[channel].orEmpty().any { it.id == msg.id }
-            ) return
+            ) return@synchronized false
             rememberPublicMessageID(msg.id)
             val map = _channelMessages.value.toMutableMap()
-            val list = appendPublicMessage(map.remove(channel).orEmpty(), msg)
-            map[channel] = list
-            while (map.size > MAX_RETAINED_CHANNEL_TIMELINES) map.remove(map.keys.first())
+            val previous = map.remove(channel).orEmpty()
+            val overflow = previous.dropLast(MAX_PUBLIC_TIMELINE_MESSAGES - 1)
+            map[channel] = appendPublicMessage(previous, msg)
+            val dropped = if (map.size <= MAX_RETAINED_CHANNEL_TIMELINES) overflow else buildList {
+                addAll(overflow)
+                while (map.size > MAX_RETAINED_CHANNEL_TIMELINES) map.remove(map.keys.first())?.let(::addAll)
+            }
             _channelMessages.value = map
+            discardUnusedChannelMediaLocked(dropped)
+            true
         }
     }
+
+    fun replaceFailedChannelMessage(channel: String, replacedID: String, msg: BitchatMessage): Boolean =
+        synchronized(this) {
+            val existing = _channelMessages.value[channel] ?: return@synchronized false
+            val index = existing.indexOfFirst { it.id == replacedID && it.deliveryStatus is DeliveryStatus.Failed }
+            if (index < 0) return@synchronized false
+            if (seenMessageIds.contains(msg.id) || existing.any { it.id == msg.id }) return@synchronized false
+            seenMessageIds.remove(replacedID)
+            rememberPublicMessageID(msg.id)
+            val map = _channelMessages.value.toMutableMap()
+            map.remove(channel)
+            map[channel] = existing.toMutableList().apply {
+                removeAt(index)
+                add(msg)
+            }
+            _channelMessages.value = map
+            true
+        }
 
     /** Records the ID a published location-channel message is known by on other devices. */
     fun setChannelMessageWireID(channel: String, messageID: String, wireMessageID: String) {
@@ -1385,8 +1436,9 @@ object AppStateStore {
     fun clearChannelMessages(channel: String, remove: Boolean = false) {
         synchronized(this) {
             val messages = _channelMessages.value.toMutableMap()
-            if (remove) messages.remove(channel) else if (channel in messages) messages[channel] = emptyList()
+            val dropped = if (remove) messages.remove(channel) else if (channel in messages) messages.put(channel, emptyList()) else null
             _channelMessages.value = messages
+            dropped?.let(::discardUnusedChannelMediaLocked)
         }
     }
 
