@@ -8,8 +8,9 @@ package com.bitchat.android.panic
  * favorites, geohash bookmarks, emoji history, remote media caches, attachments, AndroidKeyStore
  * aliases) is deleted unconditionally by [SandboxWipe].
  *
- * The one exception to "non-sensitive" is the Cashu wallet: a panic keeps the ecash, which is
- * money that exists nowhere else. The wallet removes the traces of its use before the wipe.
+ * The one exception to "non-sensitive" is the Cashu wallet, which is kept whole: ecash, payments
+ * under way, history, mints and seed. It is money that exists nowhere else, and a wipe that sorted
+ * it could lose some.
  */
 object KeepList {
 
@@ -34,7 +35,7 @@ object KeepList {
         "apk_release_metadata",
         "apk_network_cooldowns",
         "hotspot",
-        // The Cashu wallet's mints, cut down to the ones that hold ecash before the wipe.
+        // The Cashu wallet's mints and the tokens it still has to take back.
         "cashu_wallet",
         "androidx.work.util.id",
         "androidx.work.util.preferences"
@@ -51,7 +52,7 @@ object KeepList {
         "files/nostr_relays_latest.csv",
         "files/profileInstalled",
         "cache/universal_apk",
-        // The Cashu wallet: ecash and its seeds, scrubbed of history before the wipe.
+        // The Cashu wallet: ecash, history and seeds.
         "no_backup/cashu",
         "files/${PanicMarker.PENDING_FILE_NAME}",
         "files/${PanicMarker.STALE_SCREENS_FILE_NAME}",

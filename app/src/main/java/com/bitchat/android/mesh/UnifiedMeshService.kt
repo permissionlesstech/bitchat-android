@@ -160,6 +160,8 @@ class UnifiedMeshService(
 
     override fun getNoiseSession(peerID: String) = bluetooth.getNoiseSession(peerID)
 
+    override fun startNoiseSession(peerID: String) = bluetooth.initiateNoiseHandshake(peerID)
+
     override fun resetNoiseSession(peerID: String) = bluetooth.resetNoiseSession(peerID)
 
 

@@ -15,6 +15,7 @@ import com.bitchat.android.util.hexEncodedString
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestCoroutineScheduler
 import org.junit.Assert.assertEquals
@@ -42,23 +43,25 @@ class CashuPaymentsTest {
         val received = mutableListOf<String>()
         val sent = mutableListOf<String>()
         val owed = mutableMapOf<String, String>()
+        val claimed = mutableSetOf<String>()
         override fun mints() = listOf(mint)
         override suspend fun reachable(mint: String) = true
         override suspend fun balances() = mapOf(mint to 1000L)
         override suspend fun create(amount: Long, mint: String, peer: String) = "token-$amount"
         /** `token-<sats>` is ecash of [mint], `token-other-<sats>` of another mint, anything else unreadable. */
-        override fun read(token: String) = token.takeIf { it.startsWith("token-") }?.let {
+        override suspend fun read(token: String): CashuWallet.TokenInfo? = token.takeIf { it.startsWith("token-") }?.let {
             CashuWallet.TokenInfo(if ("other" in it) "https://other.example" else mint, it.substringAfterLast('-').toLong(), true)
         }
         override suspend fun receive(token: String, from: String?): Long {
             gate?.await()
             check(!refuses)
             received += token
-            return read(token)!!.amount - 1
+            return token.substringAfterLast('-').toLong() - 1
         }
         override suspend fun sent(token: String, mint: String) { sent += token }
-        override fun owed() = owed
-        override fun owe(token: String, mint: String?) { if (mint == null) owed.remove(token) else owed[token] = mint }
+        override fun owed() = owed.toMap()
+        override suspend fun gone(token: String, mint: String) = token in claimed
+        override suspend fun owe(token: String, mint: String?) { if (mint == null) owed.remove(token) else owed[token] = mint }
     }
 
     // Unit tests run without the app's resources: a sentence reads as its resource name and arguments.
@@ -539,6 +542,92 @@ class CashuPaymentsTest {
         assertEquals(5, sent.count { it.first == NoisePayloadType.CASHU_TOKEN })
         receipt(CashuNearbyWire.ACCEPTED, amount = 39)
         assertEquals("paid", engine.paying.value!!.outcome!!.result)
+    }
+
+    @Test fun aRequestPaidWithoutAnAnswerIsNotPaidTwice() {
+        payAlice()
+        scheduler.advanceTimeBy(15_001)
+        engine.leave()
+        engine.onBroadcast(alice, false, CashuNearbyWire.encode(Message(Kind.REQUEST, "r1", request("r1"))))
+        scheduler.runCurrent()
+        sent.clear()
+        engine.select("r1")
+        scheduler.advanceTimeBy(5_000)
+        assertEquals("wallet_nearby_still_unconfirmed alice", engine.paying.value!!.outcome!!.words)
+        assertTrue(sent.isEmpty())
+        // The token is back: the request can be paid again.
+        engine.takenBack("token-40")
+        engine.leave()
+        scheduler.runCurrent()
+        payAlice()
+    }
+
+    @Test fun aLateReceiptSettlesAPaymentThatIsNoLongerOnScreen() {
+        payAlice()
+        scheduler.advanceTimeBy(15_001)
+        engine.leave()
+        engine.onBroadcast(alice, false, CashuNearbyWire.encode(Message(Kind.REQUEST, "r2", request("r2"))))
+        scheduler.runCurrent()
+        engine.select("r2")
+        scheduler.runCurrent()
+        // Another key cannot answer for the token.
+        arrives(NoisePayloadType.CASHU_RECEIPT, Message(Kind.RECEIPT, "r1", status = CashuNearbyWire.REJECTED, reason = CashuNearbyWire.NOT_CLAIMED), on = bobSession)
+        assertTrue(money.received.isEmpty())
+        receipt(CashuNearbyWire.REJECTED, reason = CashuNearbyWire.NOT_CLAIMED)
+        assertEquals(listOf("token-40"), money.received)
+        assertEquals(listOf("wallet_nearby_not_claimed alice"), notes)
+        assertEquals("r2" to Step.CONNECTING, engine.paying.value!!.let { it.id to it.step })
+    }
+
+    @Test fun aRequestOpenedDuringASwapStaysOpen() {
+        val first = ask(100)
+        money.gate = CompletableDeferred()
+        token(first, "token-100")
+        val second = ask(200)
+        money.gate!!.complete(Unit)
+        scheduler.runCurrent()
+        assertEquals(listOf(Message(Kind.RECEIPT, first, status = CashuNearbyWire.ACCEPTED, amount = 99)), receipts())
+        engine.asking.value!!.let { assertEquals(Triple(second, true, null), Triple(it.id, it.visible, it.received)) }
+        assertEquals(listOf("✓ wallet_nearby_received 99 alice"), notes)
+        token(second, "token-200")
+        assertEquals(listOf(Message(Kind.RECEIPT, second, status = CashuNearbyWire.ACCEPTED, amount = 199)), receipts())
+    }
+
+    @Test fun askingForTheSameAmountAgainKeepsTheRequest() {
+        val id = ask(100)
+        assertEquals(id, ask(100))
+        assertTrue(id != ask(200))
+    }
+
+    @Test fun aPeerPushesOutOnlyItsOwnDirectRequests() {
+        arrives(NoisePayloadType.CASHU_SELECT, Message(Kind.SELECT, "b", direct = true), bob, bobSession)
+        repeat(70) { arrives(NoisePayloadType.CASHU_SELECT, Message(Kind.SELECT, "d$it", direct = true)) }
+        sent.clear()
+        token("d0", "token-5")
+        assertEquals(rejected("d0", CashuNearbyWire.NOT_OPEN), receipts())
+        token("d69", "token-5")
+        assertEquals(CashuNearbyWire.ACCEPTED, receipts().single().status)
+        token("b", "token-6", bob, bobSession)
+        assertEquals(CashuNearbyWire.ACCEPTED, receipts().single().status)
+    }
+
+    @Test fun aTokenToTakeBackStaysQueuedUntilItIsBackOrSpent() {
+        money.refuses = true
+        money.owed["token-1"] = money.mint
+        money.owed["token-2"] = money.mint
+        money.claimed += "token-2"
+        fun sync() {
+            CoroutineScope(StandardTestDispatcher(scheduler)).launch { engine.sync() }
+            scheduler.runCurrent()
+        }
+        // Mint list is empty for the real wallet behind sync: only the queue is at work here.
+        whenever(context.getSharedPreferences(any(), any())).thenReturn(mock())
+        sync()
+        assertEquals(setOf("token-1"), money.owed.keys)
+        money.refuses = false
+        sync()
+        assertTrue(money.owed.isEmpty())
+        assertEquals(listOf("token-1"), money.received)
     }
 
     @Test fun aRequestNobodyAnswersIsGivenUpAfterTwelveSeconds() {

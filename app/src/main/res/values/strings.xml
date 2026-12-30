@@ -1301,6 +1301,7 @@
     <string name="wallet_nearby_returns_later">%1$s did not take the payment. The ecash returns to your wallet at the next sync.</string>
     <string name="wallet_nearby_returned">%1$s did not take the payment. The ecash is back in your wallet.</string>
     <string name="wallet_nearby_unconfirmed">sent %1$s sat to %2$s, not confirmed yet</string>
+    <string name="wallet_nearby_still_unconfirmed">You already paid this request and %1$s has not answered yet. Take the token back in your activity, or ask %1$s for a new request.</string>
     <string name="wallet_nearby_stopped_me">Stopped. Nothing was sent.</string>
     <string name="wallet_nearby_stopped_them">They said the emojis didn\'t match. Nothing was sent.</string>
     <string name="wallet_amount">amount in sat</string>

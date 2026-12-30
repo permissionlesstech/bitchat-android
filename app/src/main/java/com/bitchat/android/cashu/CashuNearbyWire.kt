@@ -196,7 +196,7 @@ object CashuNearbyWire {
             reader.read(0).takeIf { reader.at == reader.data.size }
         }.getOrNull() as? Map<*, *> ?: return null
         val amount = root["a"]
-        if (amount != null && amount !is Long) return null
+        if (amount != null && (amount !is Long || amount <= 0)) return null
         fun key(value: Any?) = (value as? String)?.trim()?.lowercase()
             ?.takeIf { it.length == 64 && it.all { c -> c in "0123456789abcdef" } }
         val transport = (root["t"] as? List<*>)?.firstNotNullOfOrNull { entry ->
