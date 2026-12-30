@@ -694,10 +694,27 @@ class ChessSessionManager(context: Context? = null) {
             ChessWireKind.DRAW_OFFER -> offerDraw(wire.g)
             ChessWireKind.DRAW_ACCEPT -> respondToDrawOffer(wire.g, true)
             ChessWireKind.DRAW_DECLINE -> respondToDrawOffer(wire.g, false)
-            ChessWireKind.RESIGN -> resign(wire.g)
+            ChessWireKind.RESIGN -> {
+                val current = _matches.value[wire.g] ?: return
+                if (isProvisionalDraw(current)) {
+                    overrideProvisionalDraw(
+                        current,
+                        current.state.copy(outcome = ChessGameOutcome.Ongoing).resignedBy(current.localColor)
+                    )
+                    return
+                }
+                resign(wire.g)
+            }
             ChessWireKind.TIMEOUT -> {
                 val current = _matches.value[wire.g] ?: return
                 val loser = ChessColor.fromCode(wire.loser) ?: return
+                if (isProvisionalDraw(current)) {
+                    overrideProvisionalDraw(
+                        current,
+                        current.state.copy(outcome = ChessGameOutcome.Ongoing).timedOut(loser)
+                    )
+                    return
+                }
                 if (current.status != ChessMatchStatus.ACTIVE || current.state.outcome.isFinished) return
                 val next = finalizeSession(current.copy(state = current.state.timedOut(loser)))
                 _matches.update { it + (wire.g to next) }
