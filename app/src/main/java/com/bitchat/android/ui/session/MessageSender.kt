@@ -428,9 +428,27 @@ class MessageSender @Inject constructor(
         }
     }
 
+    /**
+     * Sends a private payload to [targetPeerID] without changing the selected
+     * conversation or opening a chat sheet. Chess clock packets use this so a
+     * timeout cannot navigate away from the chat the user is typing in.
+     */
+    fun sendPrivateMessageWithoutSelecting(targetPeerID: String, content: String) {
+        sendPrivateConversationMessage(targetPeerID, content, selectConversation = false) {}
+    }
+
     private fun sendPrivateConversationMessage(
         targetPeerID: String,
         content: String,
+        onAccepted: (Boolean) -> Unit
+    ) {
+        sendPrivateConversationMessage(targetPeerID, content, selectConversation = true, onAccepted)
+    }
+
+    private fun sendPrivateConversationMessage(
+        targetPeerID: String,
+        content: String,
+        selectConversation: Boolean,
         onAccepted: (Boolean) -> Unit
     ) {
         if (GroupIds.isGroup(targetPeerID)) {
@@ -453,6 +471,7 @@ class MessageSender @Inject constructor(
             )
         )
         if (
+            selectConversation &&
             destination != state.getSelectedPrivateChatPeerValue() &&
             !privateChatManager.isPeerBlocked(destination)
         ) {

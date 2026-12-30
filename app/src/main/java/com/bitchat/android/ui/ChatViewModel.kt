@@ -731,7 +731,7 @@ class ChatViewModel @Inject constructor(
         messageSender.sendMessage(content, onAccepted)
 
     fun sendPrivateMessageToPeer(peerKey: String, content: String) {
-        messageSender.sendPrivateChatSheetMessage(peerKey, content)
+        messageSender.sendPrivateMessageWithoutSelecting(peerKey, content)
     }
 
     fun startReply(composer: String, target: ReplyTarget) = messageSender.startReply(composer, target)
