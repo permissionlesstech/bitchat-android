@@ -1997,31 +1997,8 @@ class BluetoothMeshService(private val context: Context) : TransportBridgeServic
     /**
      * Sign packet before broadcasting using our signing private key
      */
-    private fun applyRouteIfAvailable(packet: BitchatPacket): BitchatPacket {
-        return try {
-            val recipient = packet.recipientID
-            if (recipient != null && !recipient.contentEquals(SpecialRecipients.BROADCAST)) {
-                val destination = recipient.toHexString()
-                val path = com.bitchat.android.services.meshgraph.RoutePlanner.shortestPath(
-                    myPeerID,
-                    destination
-                )
-                if (path != null && path.size >= 3) {
-                    val intermediates = path.subList(1, path.size - 1)
-                    packet.copy(
-                        route = intermediates.map(::hexStringToByteArray),
-                        version = 2u
-                    )
-                } else {
-                    packet.copy(route = null)
-                }
-            } else {
-                packet
-            }
-        } catch (_: Exception) {
-            packet
-        }
-    }
+    private fun applyRouteIfAvailable(packet: BitchatPacket): BitchatPacket =
+        com.bitchat.android.services.meshgraph.RoutePlanner.applyRoute(myPeerID, packet)
 
     /** Private media must never fall back to an unsigned packet. */
     private fun routeAndSignPrivateMediaStrict(packet: BitchatPacket): BitchatPacket? {
