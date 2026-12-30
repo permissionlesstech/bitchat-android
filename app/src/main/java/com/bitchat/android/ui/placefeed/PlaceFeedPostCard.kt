@@ -604,9 +604,7 @@ private fun PlaceFeedAttachment(
         bitmap = runCatching {
             val bytes = PlaceFeedMediaService.downloadAttachment(attachment)
             photo = PlaceFeedPhoto(attachment, bytes)
-            withContext(Dispatchers.Default) {
-                decodeSampled(bytes, maxDimension = PLACE_FEED_INLINE_MAX_DIMENSION)
-            }
+            withContext(Dispatchers.Default) { decodeSampled(bytes, maxDimension = 1280) }
         }.getOrNull()
         failed = bitmap == null
     }
@@ -752,9 +750,7 @@ internal fun loadedPhotosOf(post: PlaceFeedPost, opened: PlaceFeedPhoto): List<P
         PlaceFeedMediaService.getCachedBytes(attachment.sha256Hex)?.let { PlaceFeedPhoto(attachment, it) }
     }
 
-internal const val PLACE_FEED_INLINE_MAX_DIMENSION = 1_280
-
-internal fun decodeSampled(bytes: ByteArray, maxDimension: Int): Bitmap? =
+private fun decodeSampled(bytes: ByteArray, maxDimension: Int): Bitmap? =
     decodeSampledBytes(
         bytes = bytes,
         maxInputSide = VIEWER_MAX_INPUT_SIDE,
