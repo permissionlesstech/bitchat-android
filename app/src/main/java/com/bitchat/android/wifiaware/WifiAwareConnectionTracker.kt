@@ -106,6 +106,10 @@ class WifiAwareConnectionTracker(
         return peerSockets[canonicalId]
     }
 
+    fun activeSockets(): List<SyncedSocket> = synchronized(socketBindingLock) {
+        peerSockets.values.toList()
+    }
+
     fun pendingFrameBacklog(recipientPeerID: String? = null): Int =
         recipientPeerID?.let { getSocketForPeer(it)?.pendingFrameCount() }
             ?: (peerSockets.values.maxOfOrNull { it.pendingFrameCount() } ?: 0)

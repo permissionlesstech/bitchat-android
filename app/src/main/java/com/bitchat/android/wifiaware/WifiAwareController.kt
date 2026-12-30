@@ -26,6 +26,7 @@ object WifiAwareController {
     private const val RESTART_RETRY_DELAY_MS = 2_000L
 
     private var service: WifiAwareMeshService? = null
+    private val stoppingServices = mutableSetOf<WifiAwareMeshService>()
     private var appContext: Context? = null
     private val lifecycleLock = Any()
     private var starting = false
@@ -280,6 +281,7 @@ object WifiAwareController {
             var retainedForRetry = false
             var abortedForPanic = false
             var heldForHotspotAtPublish = false
+            var trackedStopping = false
             var clearHolderExpectedGen: Long? = null
             val published = synchronized(lifecycleLock) {
                 val withdrawn = reusableService != null && service !== reusableService
@@ -310,6 +312,7 @@ object WifiAwareController {
                     // Keep it for the next attempt: it was never shut down, so replacing it
                     // would orphan it next to a second instance.
                     retainedForRetry = !panicIntervened && service === startedService
+                    if (!panicIntervened && !retainedForRetry && !withdrawn) trackedStopping = stoppingServices.add(startedService)
                     _running.value = false
                 }
                 canPublish
@@ -334,7 +337,7 @@ object WifiAwareController {
                         } catch (_: Exception) { }
                     }
                 } else if (!retainedForRetry) {
-                    try { startedService.stopServices() } catch (_: Exception) { }
+                    stopTrackedService(startedService, trackedStopping)
                 }
                 if (heldForHotspotAtPublish) {
                     Log.i(TAG, "Abandoned Wi-Fi Aware start: hotspot claimed the radio")
@@ -378,16 +381,25 @@ object WifiAwareController {
         }
     }
 
+    private fun stopTrackedService(target: WifiAwareMeshService, tracked: Boolean = true) {
+        try {
+            target.stopServices()
+        } catch (_: Exception) {
+            if (tracked) synchronized(lifecycleLock) { stoppingServices.remove(target) }
+        }
+    }
+
     fun stop() {
         val stopped = synchronized(lifecycleLock) {
             val current = service
             service = null
+            current?.let(stoppingServices::add)
             activeStartAttemptId++
             starting = false
             _running.value = false
             current
         }
-        try { stopped?.stopServices() } catch (_: Exception) { }
+        stopped?.let(::stopTrackedService)
         try { com.bitchat.android.services.AppStateStore.clearTransportPeers("WIFI") } catch (_: Exception) { }
         clearDebugSnapshot()
         try { com.bitchat.android.diagnostics.DebugSettingsManager.getInstance().addDebugMessage(com.bitchat.android.diagnostics.DebugMessage.SystemMessage("Wi‑Fi Aware stopped")) } catch (_: Exception) {}
@@ -400,18 +412,19 @@ object WifiAwareController {
      */
     fun stopForPanic() {
         restartRequested.set(false)
-        val stopped = synchronized(lifecycleLock) {
+        val toStop = synchronized(lifecycleLock) {
             if (panicSuspended.compareAndSet(false, true)) {
                 panicGeneration.incrementAndGet()
             }
-            val current = service
+            val targets = buildSet { service?.let(::add); addAll(stoppingServices) }
             service = null
+            stoppingServices.clear()
             activeStartAttemptId++
             starting = false
             _running.value = false
-            current
+            targets
         }
-        try { stopped?.stopForPanic() } catch (_: Exception) { }
+        toStop.forEach { try { it.stopForPanic() } catch (_: Exception) { } }
         try { com.bitchat.android.services.AppStateStore.clearTransportPeers("WIFI") } catch (_: Exception) { }
         try { com.bitchat.android.services.AppStateStore.clearTransportDirectPeers("WIFI") } catch (_: Exception) { }
         clearDebugSnapshot()
@@ -429,6 +442,7 @@ object WifiAwareController {
 
     internal fun onServiceStopped(stoppedService: WifiAwareMeshService) {
         synchronized(lifecycleLock) {
+            stoppingServices.remove(stoppedService)
             if (service !== stoppedService) return
             service = null
             _running.value = false

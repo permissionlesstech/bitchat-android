@@ -1,5 +1,7 @@
 package com.bitchat.android.wifiaware
 
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.Assert.*
@@ -202,6 +204,60 @@ class SyncedSocketContractTest {
         verify(raw, never()).setSoLinger(true, 0)
         assertTrue(synced.isClosed())
         assertEquals("Socket is closed", assertThrows(IOException::class.java) { synced.write(byteArrayOf(1)) }.message)
+    }
+
+    @Test
+    fun `cancelling parent job closes blocked socket and completes structured lifetime`() {
+        val started = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val closed = CountDownLatch(1)
+        val parentJob = Job()
+        val raw = socket(output = output(onWrite = { started.countDown(); release.await(2, TimeUnit.SECONDS) }), onClose = { closed.countDown(); release.countDown() })
+        val synced = SyncedSocket(raw, parentJob = parentJob)
+        assertTrue(synced.write(byteArrayOf(1)) && started.await(2, TimeUnit.SECONDS))
+
+        runBlocking { withTimeout(2_000) { parentJob.cancelAndJoin() } }
+        assertTrue("Parent cancellation did not close raw socket", closed.await(2, TimeUnit.SECONDS))
+        assertTrue(synced.isClosed())
+        assertEquals(0, synced.pendingFrameCount())
+        verify(raw, never()).setSoLinger(true, 0)
+        assertThrows(IOException::class.java) { synced.write(byteArrayOf(2)) }
+
+        val deadRaw = socket(output = ByteArrayOutputStream())
+        val deadSynced = SyncedSocket(deadRaw, parentJob = Job().apply { cancel() })
+        assertTrue(deadSynced.isClosed())
+        verify(deadRaw).close()
+        assertThrows(IOException::class.java) { deadSynced.write(byteArrayOf(1)) }
+
+        val activeParent = Job()
+        SyncedSocket(socket(output = ByteArrayOutputStream()), parentJob = activeParent).close()
+        runBlocking { withTimeout(2_000) { activeParent.children.toList().forEach { it.join() } } }
+        assertTrue("close() must detach writer job from parent", activeParent.children.none())
+    }
+
+    @Test
+    fun `finishWrites rejects new writes without closing while draining queued frames`() {
+        val started = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val flushed = CountDownLatch(2)
+        val output = ByteArrayOutputStream()
+        val synced = SyncedSocket(socket(output = output(output, { if (it == 1) { started.countDown(); release.await(2, TimeUnit.SECONDS) } }, flushed::countDown)))
+        try {
+            assertTrue(synced.write(byteArrayOf(1)) && started.await(2, TimeUnit.SECONDS) && synced.write(byteArrayOf(2)))
+            synced.finishWrites()
+            assertFalse(synced.write(byteArrayOf(3)))
+            assertFalse(synced.isClosed())
+
+            release.countDown()
+            assertTrue("Draining frames did not flush", flushed.await(2, TimeUnit.SECONDS))
+            runBlocking { withTimeout(2_000) { synced.awaitSendRoom(1) } }
+            assertArrayEquals(framed(byteArrayOf(1)) + framed(byteArrayOf(2)), output.toByteArray())
+            assertFalse(synced.write(byteArrayOf(4)))
+            assertFalse(synced.isClosed())
+        } finally {
+            release.countDown()
+            synced.close()
+        }
     }
 
     private fun output(
