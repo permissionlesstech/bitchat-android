@@ -71,6 +71,13 @@ class ChessEngineTest {
         val insuff = ChessGameState.fromFEN("4k3/8/8/2b5/8/4B3/8/4K3 w - - 0 1")!!
         assertTrue(insuff.isInsufficientMaterial())
 
+        val oppositeColourBishops = ChessGameState.fromFEN("4k3/8/8/8/8/8/8/KB2B3 w - - 0 1")!!
+        assertFalse(oppositeColourBishops.isInsufficientMaterial())
+        val promoted = ChessGameState.fromFEN("8/1P5k/8/8/8/8/8/K1B5 w - - 0 1")!!
+            .applying(ChessMove.fromUci("b7b8b")!!)!!
+        assertTrue(promoted.isInsufficientMaterial())
+        assertTrue(promoted.outcome is ChessGameOutcome.Draw)
+
         val loneKing = ChessGameState.fromFEN("4k3/8/8/8/8/8/4P3/4K3 w - - 0 1")!!
         assertEquals(
             ChessGameOutcome.Draw(ChessTerminationReason.TIMEOUT_INSUFFICIENT_MATERIAL),

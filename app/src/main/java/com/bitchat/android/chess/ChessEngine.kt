@@ -617,10 +617,11 @@ data class ChessGameState(
         }
         val total = whiteMinors.size + blackMinors.size
         if (total <= 1) return true
-        if (total == 2 && whiteMinors.size == 1 && blackMinors.size == 1 &&
-            whiteMinors[0].first == ChessPieceType.BISHOP &&
-            blackMinors[0].first == ChessPieceType.BISHOP &&
-            whiteMinors[0].second == blackMinors[0].second
+        val minors = whiteMinors + blackMinors
+        // Kings and bishops confined to one square colour cannot mate, whoever
+        // owns the bishops and however many were promoted.
+        if (minors.all { it.first == ChessPieceType.BISHOP } &&
+            minors.map { it.second }.distinct().size == 1
         ) return true
         return false
     }
