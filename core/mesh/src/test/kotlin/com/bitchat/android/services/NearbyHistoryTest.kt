@@ -697,6 +697,54 @@ class NearbyHistoryTest {
         assertEquals("the update is over", 0, storedRows("nearby_upgrade"))
     }
 
+    // MARK: - Named channel media cleanup
+
+    @Test
+    fun `clearing a named channel deletes its outgoing media and keeps shared and non-me files`() {
+        val channelOnly = message(type = BitchatMessageType.Image, author = MessageAuthor.Me)
+        val sharedWithChannel = message(type = BitchatMessageType.Image, author = MessageAuthor.Me)
+        val sharedWithMesh = message(type = BitchatMessageType.Image, author = MessageAuthor.Me)
+        val sharedWithPrivate = message(type = BitchatMessageType.Image, author = MessageAuthor.Me)
+        val nonMe = message(type = BitchatMessageType.Image, author = MessageAuthor.Other)
+        AppStateStore.addPublicMessage(sharedWithMesh.copy(id = "MESH-COPY"))
+        AppStateStore.addPrivateMessage(PEER, sharedWithPrivate.copy(id = "PRIVATE-COPY", isPrivate = true))
+        AppStateStore.addChannelMessage("#other", sharedWithChannel.copy(id = "OTHER-COPY"))
+        listOf(channelOnly, sharedWithChannel, sharedWithMesh, sharedWithPrivate, nonMe).forEach {
+            AppStateStore.addChannelMessage("#team", it)
+        }
+
+        AppStateStore.clearChannelMessages("#team")
+        runBlocking { repository.awaitPendingWrites() }
+
+        assertFalse(File(channelOnly.content).exists())
+        assertTrue(File(sharedWithChannel.content).exists() && File(sharedWithMesh.content).exists())
+        assertTrue(File(sharedWithPrivate.content).exists() && File(nonMe.content).exists())
+    }
+
+    @Test
+    fun `leaving, overflowing, and evicting named channels delete unreferenced outgoing media`() {
+        val leftPhoto = message(type = BitchatMessageType.Image, author = MessageAuthor.Me)
+        val stayPhoto = message(type = BitchatMessageType.Image, author = MessageAuthor.Me)
+        AppStateStore.addChannelMessage("#leave", leftPhoto)
+        AppStateStore.addChannelMessage("#stay", stayPhoto)
+        AppStateStore.clearChannelMessages("#leave", remove = true)
+        runBlocking { repository.awaitPendingWrites() }
+        assertFalse(File(leftPhoto.content).exists())
+        assertTrue(File(stayPhoto.content).exists())
+
+        val overflowed = message(type = BitchatMessageType.Image, author = MessageAuthor.Me)
+        AppStateStore.addChannelMessage("#cap", overflowed)
+        repeat(AppStateStore.MAX_PUBLIC_TIMELINE_MESSAGES) { AppStateStore.addChannelMessage("#cap", message(content = "m-$it")) }
+        runBlocking { repository.awaitPendingWrites() }
+        assertFalse(File(overflowed.content).exists())
+
+        val evictedChannel = message(type = BitchatMessageType.Image, author = MessageAuthor.Me)
+        AppStateStore.addChannelMessage("#oldest", evictedChannel)
+        repeat(AppStateStore.MAX_RETAINED_CHANNEL_TIMELINES) { AppStateStore.addChannelMessage("#ch-$it", message(content = "k-$it")) }
+        runBlocking { repository.awaitPendingWrites() }
+        assertFalse(File(evictedChannel.content).exists())
+    }
+
     // MARK: - Helpers
 
     private fun sql(statement: String) = SQLiteDatabase.openDatabase(
