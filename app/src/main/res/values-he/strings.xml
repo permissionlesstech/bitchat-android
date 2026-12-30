@@ -107,6 +107,7 @@
     <string name="crew_compass">מצפן</string>
     <string name="cd_crew_compass">מצפן, מסובב את הרדאר יחד עם הטלפון</string>
     <string name="crew_radar_one_pin">רק המיקום של %1$s משותף.</string>
+    <string name="crew_radar_one_seen">יש להציג את המיקום שלך כדי לראות היכן נראה %1$s לאחרונה.</string>
     <string name="crew_radar_center_local">המיקום שלך במרכז · לא משותף</string>
     <string name="crew_radar_center_member">מרחקים מ-%1$s</string>
     <string name="crew_radar_center_middle">החבורה במרכז</string>
@@ -120,7 +121,6 @@
     <string name="cd_crew_radar_summary">רדאר החבורה. %1$s</string>
     <string name="cd_crew_radar_member">%1$s, במרחק %2$s לכיוון %3$s</string>
     <string name="crew_share_title">שיתוף מיקום בזמן אמת</string>
-    <string name="crew_share_off_hint">מתעדכן כל %1$s</string>
     <string name="crew_share_live">משותף בזמן אמת</string>
     <string name="cd_crew_share_duration">%1$s. שינוי משך השיתוף</string>
     <string name="crew_share_locating">מאתר את המיקום שלך…</string>
@@ -128,15 +128,21 @@
     <string name="crew_share_unavailable">המיקום לא זמין</string>
     <string name="crew_share_not_sent">המיקום לא נשלח</string>
     <string name="crew_share_duration_1_h">שעה</string>
-    <string name="crew_share_duration_3_h">3 שעות</string>
+    <string name="crew_share_duration_4_h">4 שעות</string>
     <string name="crew_share_duration_8_h">8 שעות</string>
+    <string name="crew_share_duration_24_h">24 שעות</string>
     <string name="crew_share_duration_until_stopped">עד שאפסיק</string>
-    <plurals name="cd_crew_share_duration_hours">
+    <plurals name="crew_share_duration_hours">
         <item quantity="one">שעה אחת</item>
         <item quantity="two">שעתיים</item>
         <item quantity="other">%d שעות</item>
     </plurals>
-    <string name="crew_share_note">רק לקבוצה. נעלם %1$s אחרי הפסקת השיתוף.</string>
+    <plurals name="crew_share_for_hours">
+        <item quantity="one">למשך שעה אחת</item>
+        <item quantity="two">למשך שעתיים</item>
+        <item quantity="other">למשך %d שעות</item>
+    </plurals>
+    <string name="crew_share_until">עד %1$s</string>
     <string name="crew_just_now">ממש עכשיו</string>
     <plurals name="crew_minutes_left">
         <item quantity="one">נותרה דקה</item>
@@ -147,16 +153,6 @@
         <item quantity="one">נותרה שעה</item>
         <item quantity="two">נותרו שעתיים</item>
         <item quantity="other">נותרו %d שעות</item>
-    </plurals>
-    <plurals name="crew_duration_minutes">
-        <item quantity="one">דקה</item>
-        <item quantity="two">2 דקות</item>
-        <item quantity="other">%d דקות</item>
-    </plurals>
-    <plurals name="crew_duration_seconds">
-        <item quantity="one">שנייה</item>
-        <item quantity="two">2 שניות</item>
-        <item quantity="other">%d שניות</item>
     </plurals>
     <string name="crew_location_needed">נדרשת הרשאת מיקום.</string>
     <string name="crew_location_permission_blocked">הגישה למיקום נדחתה.</string>
@@ -188,7 +184,12 @@
     <string name="crew_distance_meters">%1$d מ׳</string>
     <string name="crew_distance_kilometers">%1$s ק״מ</string>
     <string name="cd_crew_battery">סוללה %1$d אחוז</string>
-    <string name="crew_privacy_footer">מוצפן · נשמר בזיכרון בלבד</string>
+    <string name="crew_findable_title">לאפשר לצוות שלי למצוא אותי</string>
+    <string name="crew_findable_note">טלפונים קרובים מעבירים היכן אתם, גם בלי קליטה או GPS.</string>
+    <string name="crew_help_find_title">לעזור למצוא אחרים</string>
+    <string name="crew_help_find_note">משתף את המיקום שלך, מוצפן, רק עם הצוות של מי שקרוב אליך.</string>
+    <string name="crew_last_seen">נראה לאחרונה</string>
+    <string name="crew_privacy_footer">מוצפן · נראה לאחרונה נשמר 24 שעות</string>
     <string name="crew_direction_n">צ׳</string>
     <string name="crew_direction_ne">צ-מז</string>
     <string name="crew_direction_e">מז׳</string>
@@ -1199,4 +1200,34 @@
     <string name="photo_capture_failed">לא ניתן היה לצלם</string>
     <string name="cd_shutter">צילום תמונה או הקלטת וידאו</string>
     <string name="cd_stop_recording">הפסקת ההקלטה</string>
+    <string name="friend_invite_title">הזמנה והוספת חברים</string>
+    <string name="friend_invite_tab_my_invite">ההזמנה שלי</string>
+    <string name="friend_invite_tab_add_friend">הוסף חבר</string>
+    <string name="friend_invite_qr_title">יש לסרוק כדי להוסיף אותי</string>
+    <string name="friend_invite_subtitle">שתף קישור זה או קוד QR עם חבר. הקשה עליו מחברת ביניכם בהצפנה מקצה לקצה — באופן מקוון דרך Nostr ולא מקוון דרך רשת Bluetooth מש.</string>
+    <string name="friend_invite_share">שתף קישור הזמנה</string>
+    <string name="friend_invite_copy">העתק קישור הזמנה</string>
+    <string name="friend_invite_paste_label">או הדבק קישור הזמנה</string>
+    <string name="friend_invite_add">הוסף</string>
+    <string name="friend_invite_share_payload">הוסף אותי (@%1$s) ב-bitchat לצ׳אט פרטי — גם בלי אינטרנט:\n%2$s\n\nהורד את bitchat: %3$s / %4$s</string>
+    <string name="friend_invite_error_invalid">זה לא נראה כמו קישור הזמנה תקין של bitchat.</string>
+    <string name="friend_invite_error_identity_unavailable">מפתחות הזהות שלך עדיין אינם מוכנים. נסה שוב בעוד רגע.</string>
+    <string name="friend_invite_error_self">זה קישור ההזמנה שלך — שתף אותו עם חבר במקום זאת.</string>
+    <string name="friend_invite_error_blocked">חסמת את האדם הזה. יש לבטל קודם את החסימה בהגדרות.</string>
+    <string name="friend_invite_confirm">הוזמנת לצ׳אט על ידי %1$s. תהיו במועדפים זה של זה.</string>
+    <string name="group_invite_link">הזמנה עם קישור</string>
+    <string name="group_invite_explanation">אפשר לשתף את זה עם מי שאמור להצטרף. אחרי האישור, מוסיפים דרך “%1$s”.</string>
+    <string name="group_invite_qr_title">יש לסרוק כדי להצטרף</string>
+    <string name="group_invite_share_payload">הצטרפות אל “%1$s” ב-bitchat:\n%2$s\n\nהורד את bitchat: %3$s / %4$s</string>
+    <string name="group_invite_replies">הוסיפו אותך</string>
+    <string name="group_invite_confirm">הוזמנת לקבוצה הזאת על ידי %1$s. אחרי האישור יהיה אפשר להוסיף אותך.</string>
+    <string name="group_invite_accept">אישור</string>
+    <string name="group_invite_accepted">אישרת את ההזמנה אל %1$s. עכשיו אפשר להוסיף אותך דרך %2$s.</string>
+    <string name="group_invite_error_member">כבר יש לך מקום בקבוצה הזאת.</string>
+    <string name="friend_invite_error_conflict">הקישור לא תואם לאדם שכבר מוכר לך. יש לבקש ממנו קישור חדש.</string>
+    <string name="channel_share_action">שתף ערוץ</string>
+    <string name="channel_share_payload">הצטרף לערוץ #%1$s ב-bitchat: bitchat://geohash/%1$s — חדש ב-bitchat? הורד מ-%2$s / %3$s ואז הקלד #%1$s תחת ערוצי מיקום.</string>
+    <string name="channel_share_precision_title">לשתף ערוץ מיקום מדויק?</string>
+    <string name="channel_share_precision_message">הערוץ הזה מכסה אזור קטן. הזמנה ב-SMS גלויה לספק ולשני המכשירים — היא חושפת עניין במקום, לא רק שמישהו משתמש ב-bitchat.</string>
+    <string name="channel_share_precision_confirm">שתף בכל זאת</string>
 </resources>

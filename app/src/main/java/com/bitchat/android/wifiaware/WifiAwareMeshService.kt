@@ -20,6 +20,7 @@ import com.bitchat.android.crypto.EncryptionService
 import com.bitchat.android.mesh.DirectLinkAnnouncementPolicy
 import com.bitchat.android.mesh.FragmentingPacketSender
 import com.bitchat.android.mesh.MeshCore
+import com.bitchat.android.mesh.MeshGroupTraffic
 import com.bitchat.android.mesh.MeshService
 import com.bitchat.android.mesh.MeshTransport
 import com.bitchat.android.mesh.NoiseBridgePolicy
@@ -1028,7 +1029,11 @@ class WifiAwareMeshService(private val context: Context) : MeshService, Transpor
                             meshCore.initiateNoiseHandshake(peerId)
                         }
                         // Ensure fast presence even before handshake settles
-                        serviceScope.launch { delay(150); sendBroadcastAnnounce() }
+                        serviceScope.launch {
+                            delay(150)
+                            sendBroadcastAnnounce()
+                            MeshGroupTraffic.handler?.onLinkReady()
+                        }
                     } catch (ioe: IOException) {
                         if (!ss.isClosed && isActive) {
                             Log.e(TAG, "SERVER: accept failed for ${peerId.take(8)}", ioe)
@@ -1169,6 +1174,10 @@ class WifiAwareMeshService(private val context: Context) : MeshService, Transpor
         if (payload.size < Int.SIZE_BYTES) {
             return
         }
+        val port = ByteBuffer.wrap(payload, 0, Int.SIZE_BYTES).order(ByteOrder.BIG_ENDIAN).int
+        if (port !in 1..65535) {
+            return
+        }
 
         val peerId = resolveServerReadyPeerId(peerHandle, payload) ?: return
         if (peerId == myPeerID) return
@@ -1187,8 +1196,6 @@ class WifiAwareMeshService(private val context: Context) : MeshService, Transpor
         if (!connectionTracker.addPendingConnection(peerId)) {
             return
         }
-
-        val port = ByteBuffer.wrap(payload, 0, Int.SIZE_BYTES).order(ByteOrder.BIG_ENDIAN).int
 
         val subSession = subscribeSession ?: run {
             Log.d(TAG, "CLIENT: subscribe session missing for server-ready from ${peerId.take(8)}")
@@ -1261,7 +1268,11 @@ class WifiAwareMeshService(private val context: Context) : MeshService, Transpor
                             meshCore.initiateNoiseHandshake(peerId)
                         }
                         // Ensure fast presence even before handshake settles
-                        serviceScope.launch { delay(150); sendBroadcastAnnounce() }
+                        serviceScope.launch {
+                            delay(150)
+                            sendBroadcastAnnounce()
+                            MeshGroupTraffic.handler?.onLinkReady()
+                        }
                     } catch (ioe: IOException) {
                         Log.e(TAG, "CLIENT: socket connect failed to ${peerId.take(8)}", ioe)
                         if (shouldRequestRoleReversalAfterClientFailure(peerId)) {
@@ -1563,6 +1574,9 @@ class WifiAwareMeshService(private val context: Context) : MeshService, Transpor
     override fun broadcastGroupMessage(payload: ByteArray, recordForGossip: Boolean) {
         meshCore.broadcastGroupMessage(payload, recordForGossip)
     }
+
+    override fun broadcastCrewBeacon(payload: ByteArray, senderID: ByteArray) =
+        meshCore.broadcastCrewBeacon(payload, senderID)
 
     override fun sendBoardPayload(payload: ByteArray): Boolean = meshCore.sendBoardPayload(payload)
 

@@ -105,6 +105,7 @@
     <string name="crew_compass">قطب نما</string>
     <string name="cd_crew_compass">قطب نما، ریڈار کو آپ کے فون کے ساتھ گھماتا ہے</string>
     <string name="crew_radar_one_pin">صرف %1$s مقام شیئر کر رہے ہیں۔</string>
+    <string name="crew_radar_one_seen">%1$s کہاں تھے، یہ دیکھنے کے لیے اپنا مقام دکھائیں۔</string>
     <string name="crew_radar_center_local">مرکز آپ ہیں · شیئر نہیں ہو رہا</string>
     <string name="crew_radar_center_member">%1$s سے فاصلے</string>
     <string name="crew_radar_center_middle">مرکز ساتھیوں کے درمیان</string>
@@ -117,7 +118,6 @@
     <string name="cd_crew_radar_summary">ساتھی ریڈار۔ %1$s</string>
     <string name="cd_crew_radar_member">%1$s، %2$s دور، %3$s کی طرف</string>
     <string name="crew_share_title">لائیو مقام شیئر کریں</string>
-    <string name="crew_share_off_hint">ہر %1$s بعد اپ ڈیٹ</string>
     <string name="crew_share_live">لائیو شیئر ہو رہا ہے</string>
     <string name="cd_crew_share_duration">%1$s۔ شیئر کرنے کا دورانیہ بدلیں</string>
     <string name="crew_share_locating">آپ کا مقام تلاش ہو رہا ہے…</string>
@@ -125,14 +125,19 @@
     <string name="crew_share_unavailable">مقام دستیاب نہیں</string>
     <string name="crew_share_not_sent">مقام نہیں بھیجا گیا</string>
     <string name="crew_share_duration_1_h">1 گھنٹہ</string>
-    <string name="crew_share_duration_3_h">3 گھنٹے</string>
+    <string name="crew_share_duration_4_h">4 گھنٹے</string>
     <string name="crew_share_duration_8_h">8 گھنٹے</string>
+    <string name="crew_share_duration_24_h">24 گھنٹے</string>
     <string name="crew_share_duration_until_stopped">روکنے تک</string>
-    <plurals name="cd_crew_share_duration_hours">
+    <plurals name="crew_share_duration_hours">
         <item quantity="one">%d گھنٹہ</item>
         <item quantity="other">%d گھنٹے</item>
     </plurals>
-    <string name="crew_share_note">صرف گروپ کے لیے۔ روکنے کے %1$s بعد غائب۔</string>
+    <plurals name="crew_share_for_hours">
+        <item quantity="one">%d گھنٹے کے لیے</item>
+        <item quantity="other">%d گھنٹوں کے لیے</item>
+    </plurals>
+    <string name="crew_share_until">%1$s تک</string>
     <string name="crew_just_now">ابھی ابھی</string>
     <plurals name="crew_minutes_left">
         <item quantity="one">%d منٹ باقی</item>
@@ -141,14 +146,6 @@
     <plurals name="crew_hours_left">
         <item quantity="one">%d گھنٹہ باقی</item>
         <item quantity="other">%d گھنٹے باقی</item>
-    </plurals>
-    <plurals name="crew_duration_minutes">
-        <item quantity="one">%d منٹ</item>
-        <item quantity="other">%d منٹ</item>
-    </plurals>
-    <plurals name="crew_duration_seconds">
-        <item quantity="one">%d سیکنڈ</item>
-        <item quantity="other">%d سیکنڈ</item>
     </plurals>
     <string name="crew_location_needed">مقام کی اجازت درکار ہے۔</string>
     <string name="crew_location_permission_blocked">مقام کی اجازت نہیں دی گئی۔</string>
@@ -180,7 +177,12 @@
     <string name="crew_distance_meters">%1$d میٹر</string>
     <string name="crew_distance_kilometers">%1$s کلومیٹر</string>
     <string name="cd_crew_battery">بیٹری %1$d فیصد</string>
-    <string name="crew_privacy_footer">انکرپٹڈ · صرف میموری میں</string>
+    <string name="crew_findable_title">میری ٹیم مجھے ڈھونڈ سکے</string>
+    <string name="crew_findable_note">سگنل یا GPS نہ ہو تب بھی قریبی فون بتاتے ہیں کہ آپ کہاں ہیں۔</string>
+    <string name="crew_help_find_title">دوسروں کو ڈھونڈنے میں مدد کریں</string>
+    <string name="crew_help_find_note">آپ کا مقام انکرپٹ ہو کر صرف قریبی شخص کی ٹیم سے شیئر ہوتا ہے۔</string>
+    <string name="crew_last_seen">آخری بار دیکھا گیا</string>
+    <string name="crew_privacy_footer">انکرپٹڈ · آخری مقام 24 گھنٹے رہتا ہے</string>
     <string name="crew_direction_n">شمال</string>
     <string name="crew_direction_ne">ش مش</string>
     <string name="crew_direction_e">مشرق</string>
@@ -1187,4 +1189,34 @@
     <string name="photo_capture_failed">تصویر نہیں لی جا سکی</string>
     <string name="cd_shutter">تصویر لیں یا ویڈیو ریکارڈ کریں</string>
     <string name="cd_stop_recording">ریکارڈنگ بند کریں</string>
+    <string name="friend_invite_title">دوستوں کو مدعو اور شامل کریں</string>
+    <string name="friend_invite_tab_my_invite">میرا دعوت نامہ</string>
+    <string name="friend_invite_tab_add_friend">دوست شامل کریں</string>
+    <string name="friend_invite_qr_title">مجھے شامل کرنے کے لیے اسکین کریں</string>
+    <string name="friend_invite_subtitle">یہ لنک یا QR کسی دوست کے ساتھ شیئر کریں۔ اس پر ٹیپ کرنے سے آپ اینڈ ٹو اینڈ انکرپشن پر جڑ جاتے ہیں — آن لائن Nostr اور آف لائن Bluetooth میش کے ذریعے۔</string>
+    <string name="friend_invite_share">دعوت نامہ لنک شیئر کریں</string>
+    <string name="friend_invite_copy">دعوت نامہ لنک نقل کریں</string>
+    <string name="friend_invite_paste_label">یا دعوت نامہ لنک پیسٹ کریں</string>
+    <string name="friend_invite_add">شامل کریں</string>
+    <string name="friend_invite_share_payload">نجی چیٹ کے لیے مجھے (@%1$s) bitchat پر شامل کریں — آف لائن بھی:\n%2$s\n\nbitchat حاصل کریں: %3$s / %4$s</string>
+    <string name="friend_invite_error_invalid">یہ درست bitchat دعوت نامہ لنک معلوم نہیں ہوتا۔</string>
+    <string name="friend_invite_error_identity_unavailable">آپ کی شناختی کلیدیں ابھی تیار نہیں ہیں۔ لمحے بعد دوبارہ کوشش کریں۔</string>
+    <string name="friend_invite_error_self">یہ آپ کا اپنا دعوت نامہ لنک ہے — اسے کسی دوست کے ساتھ شیئر کریں۔</string>
+    <string name="friend_invite_error_blocked">آپ نے اس شخص کو بلاک کیا ہے۔ پہلے سیٹنگز میں ان بلاک کریں۔</string>
+    <string name="friend_invite_confirm">%1$s آپ کو چیٹ کی دعوت دے رہے ہیں۔ آپ دونوں ایک دوسرے کے پسندیدہ بن جائیں گے۔</string>
+    <string name="group_invite_link">لنک سے دعوت دیں</string>
+    <string name="group_invite_explanation">اسے ان کے ساتھ شیئر کریں جنہیں شامل ہونا ہے۔ قبول کرنے کے بعد انہیں “%1$s” سے شامل کریں۔</string>
+    <string name="group_invite_qr_title">شامل ہونے کے لیے اسکین کریں</string>
+    <string name="group_invite_share_payload">bitchat پر “%1$s” میں شامل ہوں:\n%2$s\n\nbitchat حاصل کریں: %3$s / %4$s</string>
+    <string name="group_invite_replies">آپ کو شامل کیا</string>
+    <string name="group_invite_confirm">%1$s آپ کو اس گروپ کی دعوت دے رہے ہیں۔ قبول کریں تاکہ وہ آپ کو شامل کر سکیں۔</string>
+    <string name="group_invite_accept">قبول کریں</string>
+    <string name="group_invite_accepted">آپ نے %1$s کی دعوت قبول کر لی۔ اب %2$s آپ کو شامل کر سکتے ہیں۔</string>
+    <string name="group_invite_error_member">آپ پہلے سے اس گروپ میں ہیں۔</string>
+    <string name="friend_invite_error_conflict">یہ لنک اس شخص سے مطابقت نہیں رکھتا جسے آپ پہلے سے جانتے ہیں۔ ان سے نیا لنک مانگیں۔</string>
+    <string name="channel_share_action">چینل شیئر کریں</string>
+    <string name="channel_share_payload">bitchat پر #%1$s چینل میں شامل ہوں: bitchat://geohash/%1$s — bitchat نئے ہیں؟ %2$s / %3$s سے حاصل کریں، پھر لوکیشن چینلز میں #%1$s ٹائپ کریں۔</string>
+    <string name="channel_share_precision_title">درست لوکیشن چینل شیئر کریں؟</string>
+    <string name="channel_share_precision_message">یہ چینل چھوٹے علاقے کا احاطہ کرتا ہے۔ SMS پر بھیجی گئی دعوت کیریئر اور دونوں ہینڈسیٹس کو نظر آتی ہے — اس سے صرف bitchat کا استعمال نہیں بلکہ اس جگہ میں دلچسپی بھی ظاہر ہوتی ہے۔</string>
+    <string name="channel_share_precision_confirm">پھر بھی شیئر کریں</string>
 </resources>

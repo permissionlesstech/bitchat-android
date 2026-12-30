@@ -32,7 +32,7 @@ class AccountNostrConversationsTest {
     fun `geohash conversation is never treated as an account DM`() {
         store.recordAccountDmAlias(convKey, pubkeyHex)
         store.recordMode(NostrPeerWireMode.STANDARD_NIP17_PLAINTEXT, pubkeyHex)
-        GeohashConversationRegistry.set(convKey, "u4pruy")
+        GeohashConversationRegistry.set(convKey, "u4pruy", pubkeyHex)
 
         assertNull(AccountNostrConversations.pubkeyHex(convKey, convKey, store))
         assertFalse(AccountNostrConversations.isStandardNip17Plaintext(convKey, convKey, store))
@@ -66,7 +66,7 @@ class AccountNostrConversationsTest {
         assertEquals(pubkeyHex, AccountNostrConversations.pubkeyHex(contactID, contactID, store, contactKey))
 
         // A location-channel DM on that alias keeps the contact off the account route.
-        GeohashConversationRegistry.set(convKey, "zzzzzz")
+        GeohashConversationRegistry.set(convKey, "zzzzzz", pubkeyHex)
         assertNull(AccountNostrConversations.pubkeyHex(contactID, contactID, store, contactKey))
     }
 

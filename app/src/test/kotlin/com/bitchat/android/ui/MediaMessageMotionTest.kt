@@ -10,14 +10,17 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
 import com.bitchat.android.R
 import com.bitchat.android.features.media.ImageBoundsCache
+import com.bitchat.android.features.media.ImageDecodeBoundsRobolectricTest
 import com.bitchat.android.mesh.MeshService
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.BitchatMessageType
@@ -210,5 +213,38 @@ class MediaMessageMotionTest {
             place,
             compose.onNodeWithContentDescription(EnglishStrings.get(R.string.cd_play_voice)).getUnclippedBoundsInRoot()
         )
+    }
+
+    @Test
+    fun `an outgoing photo with a rejected preview remains cancellable`() {
+        val oversized = ImageDecodeBoundsRobolectricTest.syntheticPngFile(files.root, width = 16_385, height = 100)
+        ImageBoundsCache.put(oversized.path, 16_385, 100)
+        setContent()
+        arrive(
+            media(BitchatMessageType.Image, status = DeliveryStatus.PartiallyDelivered(25, 100))
+                .copy(content = oversized.path)
+        )
+
+        val cancelLabel = EnglishStrings.get(R.string.cd_cancel)
+        val minTapPx = with(compose.density) { 24.dp.toPx() }
+        compose.waitUntil(timeoutMillis = 5_000) {
+            compose.mainClock.advanceTimeByFrame()
+            compose.onAllNodesWithContentDescription(cancelLabel).fetchSemanticsNodes().isNotEmpty()
+        }
+        val initialCancel = compose.onAllNodesWithContentDescription(cancelLabel).fetchSemanticsNodes().single()
+        assertTrue(
+            "expected usable cancel dimensions, got ${initialCancel.size}",
+            initialCancel.size.width >= minTapPx && initialCancel.size.height >= minTapPx,
+        )
+        frames(30)
+
+        val cancel = compose.onNodeWithContentDescription(cancelLabel)
+        cancel.performClick()
+        assertEquals(listOf("media"), cancelled)
+
+        change { it.copy(deliveryStatus = DeliveryStatus.Delivered("mesh", Date(0))) }
+        frames(30)
+        cancel.assertDoesNotExist()
+        compose.onNodeWithText(EnglishStrings.get(R.string.image_unavailable)).assertIsDisplayed()
     }
 }

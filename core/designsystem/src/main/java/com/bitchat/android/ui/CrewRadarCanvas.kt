@@ -272,10 +272,20 @@ fun RadarCanvas(
                     )
                 }
                 drawCircle(style.background.copy(alpha = alpha), disc + 2.dp.toPx(), marker.point)
-                drawCircle(lerp(marker.member.color, urgentAccent, urgency).copy(alpha = alpha), disc, marker.point)
+                val color = lerp(marker.member.color, urgentAccent, urgency)
+                if (marker.member.isPast) {
+                    // Hollow: they were here, and may have moved on.
+                    val line = 2.dp.toPx()
+                    drawCircle(color.copy(alpha = alpha), disc - line / 2, marker.point, style = Stroke(line))
+                } else {
+                    drawCircle(color.copy(alpha = alpha), disc, marker.point)
+                }
                 drawText(
                     initial,
-                    color = lerp(if (palette.isDark) palette.onInk else Color.White, palette.onAccentRed, urgency),
+                    color = when {
+                        marker.member.isPast -> color
+                        else -> lerp(if (palette.isDark) palette.onInk else Color.White, palette.onAccentRed, urgency)
+                    },
                     topLeft = Offset(
                         marker.point.x - initial.size.width / 2,
                         marker.point.y - initial.size.height / 2

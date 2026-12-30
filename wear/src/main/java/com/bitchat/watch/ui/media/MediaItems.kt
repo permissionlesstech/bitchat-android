@@ -1,6 +1,6 @@
 package com.bitchat.watch.ui.media
 
-import android.graphics.BitmapFactory
+import android.graphics.Bitmap
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.FiniteAnimationSpec
@@ -58,6 +58,7 @@ import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.Text
 import com.bitchat.android.core.ui.component.paper.PaperIcons
 import com.bitchat.android.core.ui.component.paper.PaperRevealStyle
+import com.bitchat.android.features.media.decodeSampledFile
 import com.bitchat.android.features.voice.AudioWaveformExtractor
 import com.bitchat.android.features.voice.VoiceWaveformCache
 import com.bitchat.android.features.voice.resampleWave
@@ -71,12 +72,30 @@ import com.bitchat.watch.ui.wearTween
 import java.io.File
 import kotlinx.coroutines.delay
 
+private const val WEAR_MAX_INPUT_SIDE = 4_096
+
+internal fun decodeWatchInlineImage(path: String): Bitmap? = decodeSampledFile(
+    path = path,
+    maxInputSide = WEAR_MAX_INPUT_SIDE,
+    maxDecodedSide = 512,
+    maxBytes = 1_000_000L,
+    targetMaxSide = 256,
+)
+
+internal fun decodeWatchViewerImage(path: String): Bitmap? = decodeSampledFile(
+    path = path,
+    maxInputSide = WEAR_MAX_INPUT_SIDE,
+    maxDecodedSide = 1_024,
+    maxBytes = 4_000_000L,
+    targetMaxSide = 512,
+)
+
 /**
  * Compact inline image thumbnail; tap opens the full-screen viewer.
  */
 @Composable
 fun ImageMessageItem(path: String, onOpen: (String) -> Unit) {
-    val bitmap = remember(path) { BitmapFactory.decodeFile(path) }
+    val bitmap = remember(path) { decodeWatchInlineImage(path) }
     if (bitmap == null) {
         FileMessageChip(name = File(path).name, sizeBytes = File(path).length())
         return
@@ -119,7 +138,7 @@ fun FullScreenImageViewer(path: String, onClose: () -> Unit) {
                 .clickable(onClickLabel = "Close") { onClose() },
             contentAlignment = Alignment.Center
         ) {
-            val bitmap = remember(path) { BitmapFactory.decodeFile(path) }
+            val bitmap = remember(path) { decodeWatchViewerImage(path) }
             if (bitmap != null) {
                 val aspect = bitmap.width.toFloat() / bitmap.height.toFloat()
                 // On a round display, the largest rectangle of the image's own shape that fits

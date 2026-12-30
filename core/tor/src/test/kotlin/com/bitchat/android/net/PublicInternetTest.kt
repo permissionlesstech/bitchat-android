@@ -77,6 +77,10 @@ class PublicInternetTest {
             listOf(InetAddress.getByName("1.1.1.1")),
             PublicInternet.dns.lookup("1.1.1.1")
         )
+        // VPN apps answer names with these, but nobody else may point a URL at them.
+        assertEquals(1, PublicInternet.dns.lookup("198.18.0.5").size)
+        assertEquals(1, PublicInternet.dns.lookup("198.19.255.1").size)
+        assertNull(PublicInternet.httpsUrl("https://198.18.0.5/file"))
         assertTrue(PublicInternet.isPublicAddress(InetAddress.getByName("9.9.9.9")))
         assertFalse(PublicInternet.isPublicAddress(InetAddress.getByName("192.0.2.1")))
     }

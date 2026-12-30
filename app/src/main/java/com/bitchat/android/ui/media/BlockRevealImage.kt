@@ -59,7 +59,7 @@ private fun DrawScope.drawProgressive(
         dstH = canvasH
         dstW = canvasH * imageRatio
     }
-    val left = 0f
+    val left = (canvasW - dstW) / 2f
     val top = (canvasH - dstH) / 2f
 
     // Precompute integer edges to avoid 1px gaps due to rounding

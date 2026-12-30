@@ -55,7 +55,7 @@ class BridgePacketRoutingTest {
             override suspend fun handleNoiseHandshake(routed: RoutedPacket): Boolean = false
             override suspend fun handleNoiseEncrypted(routed: RoutedPacket): Boolean = false
             override suspend fun handleAnnounce(routed: RoutedPacket): Boolean = false
-            override suspend fun handleMessage(routed: RoutedPacket) = Unit
+            override suspend fun handleMessage(routed: RoutedPacket): Boolean = true
             override suspend fun handleLeave(routed: RoutedPacket) = Unit
             override fun handleFragment(packet: BitchatPacket): BitchatPacket? = null
             override fun handleRequestSync(routed: RoutedPacket) = Unit
@@ -175,7 +175,7 @@ class BridgePacketRoutingTest {
             override suspend fun handleNoiseHandshake(routed: RoutedPacket): Boolean = false
             override suspend fun handleNoiseEncrypted(routed: RoutedPacket): Boolean = false
             override suspend fun handleAnnounce(routed: RoutedPacket): Boolean = false
-            override suspend fun handleMessage(routed: RoutedPacket) = Unit
+            override suspend fun handleMessage(routed: RoutedPacket): Boolean = true
             override suspend fun handleLeave(routed: RoutedPacket) = Unit
             override fun handleFragment(packet: BitchatPacket): BitchatPacket? = null
             override fun handleRequestSync(routed: RoutedPacket) = Unit
@@ -267,7 +267,7 @@ class BridgePacketRoutingTest {
             override suspend fun handleNoiseHandshake(routed: RoutedPacket): Boolean = false
             override suspend fun handleNoiseEncrypted(routed: RoutedPacket): Boolean = false
             override suspend fun handleAnnounce(routed: RoutedPacket): Boolean = false
-            override suspend fun handleMessage(routed: RoutedPacket) = Unit
+            override suspend fun handleMessage(routed: RoutedPacket): Boolean = true
             override suspend fun handleLeave(routed: RoutedPacket) = Unit
             override fun handleFragment(packet: BitchatPacket): BitchatPacket? = null
             override fun handleRequestSync(routed: RoutedPacket) = Unit
