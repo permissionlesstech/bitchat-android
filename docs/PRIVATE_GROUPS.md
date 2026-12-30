@@ -11,7 +11,8 @@ document is the contract between the two. The code is in
   a 32-byte key and an epoch.
 - The **founder** is pinned for the life of the group. A state that names another
   founder, or the same founder with another signing key, is rejected no matter who
-  signed it.
+  signed it. Every continuing member's signing key is also pinned across state
+  updates.
 - **Admins** can invite, remove, promote and demote. The founder is always an
   admin and can be neither removed nor demoted.
 - Every change to the roster or the admins raises the epoch by one and creates a
@@ -73,7 +74,8 @@ A receiver accepts a state only if all of this holds:
 3. The signer is an admin. For a known group, they must be an admin **of the stored
    roster** and use the signing key stored there. A state cannot give its own
    author any rights.
-4. The founder is unchanged.
+4. The founder is unchanged, every continuing member keeps the same signing key,
+   and if the receiver is in the roster their entry uses their own signing key.
 5. The epoch is not older than the stored one and not more than 1,024 ahead.
 6. After leaving or being removed, only an invite with a higher epoch counts while that
    departure remains recorded in the device's bounded 128-entry departure histories (see

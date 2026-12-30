@@ -81,6 +81,15 @@ data class BitchatGroup(
             mine.signingKey.contentEquals(theirs.signingKey)
     }
 
+    /**
+     * Whether every member present in both this group and [other] keeps the same signing key.
+     * Removed and newly added members are allowed; substituting a continuing member's key is not.
+     */
+    fun preservesExistingMemberSigningKeys(other: BitchatGroup): Boolean =
+        other.members.all { candidate ->
+            member(candidate.fingerprint)?.signingKey?.contentEquals(candidate.signingKey) ?: true
+        }
+
     override fun equals(other: Any?): Boolean =
         this === other ||
             (other is BitchatGroup &&
