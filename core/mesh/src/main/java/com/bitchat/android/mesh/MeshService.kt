@@ -33,6 +33,16 @@ interface MeshService : GroupMesh {
      * accepted; nobody has to be in range.
      */
     fun sendBoardPayload(payload: ByteArray): Boolean
+    /** Sends a Cashu nearby payload (Noise payload types 0x30–0x34) over the peer's Noise session. */
+    fun sendCashu(peerID: String, type: com.bitchat.android.model.NoisePayloadType, body: ByteArray) {}
+    /** Broadcasts a signed Cashu payment request, or its cancel. Never replayed through gossip sync. */
+    fun broadcastCashu(cancel: Boolean, payload: ByteArray) {}
+    /** Remote static key and handshake hash of the peer's established Noise session. */
+    fun getNoiseSession(peerID: String): com.bitchat.android.noise.AuthenticatedNoiseSession? = null
+    /** Starts the handshake for the session that [getNoiseSession] reports, on the transport Cashu messages use. */
+    fun startNoiseSession(peerID: String) = initiateNoiseHandshake(peerID)
+    /** Drops the peer's Noise session, so the next handshake makes a new one. */
+    fun resetNoiseSession(peerID: String) {}
     fun sendNostrCarrier(payload: ByteArray, recipientPeerID: String? = null): Boolean = false
     fun sendFileBroadcast(file: BitchatFilePacket)
     fun sendFilePrivate(recipientPeerID: String, file: BitchatFilePacket)

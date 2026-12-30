@@ -168,6 +168,7 @@ class AppNavigatorTest {
             LocationChannelsRoute,
             PlaceFeedRoute,
             NoticesRoute,
+            WalletRoute,
             VerificationRoute(null),
             VerificationRoute("peer-1"),
             VerificationRoute(scans = true),

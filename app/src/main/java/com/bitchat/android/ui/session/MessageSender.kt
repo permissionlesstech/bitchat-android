@@ -24,6 +24,7 @@ import com.bitchat.android.services.ConversationListPreferences
 import com.bitchat.android.services.MessageRouter
 import com.bitchat.android.ui.ChannelManager
 import com.bitchat.android.ui.ChatState
+import com.bitchat.android.cashu.CashuPayments
 import com.bitchat.android.ui.CommandHost
 import com.bitchat.android.ui.CommandProcessor
 import com.bitchat.android.ui.MessageManager
@@ -66,7 +67,8 @@ class MessageSender @Inject constructor(
     private val mediaSendingManager: MediaSendingManager,
     private val conversationListPreferences: ConversationListPreferences,
     private val meshAccess: MeshAccess,
-    private val sessionScope: ChatSessionScope
+    private val sessionScope: ChatSessionScope,
+    private val cashuPayments: CashuPayments
 ) : CommandHost {
 
     private val reactionPacer = ReactionSendPacer(sessionScope.scope)
@@ -171,6 +173,13 @@ class MessageSender @Inject constructor(
     override fun blockUserInGeohash(targetNickname: String, pubkeyHex: String?) {
         geohashSession.blockUserInGeohash(targetNickname, pubkeyHex)
     }
+
+    override fun cashuPay(amount: Long, conversationPeerID: String) {
+        val peerID = ContactDirectory.resolve(conversationPeerID).meshPeerID ?: conversationPeerID
+        cashuPayments.pay(amount, peerID) { token -> sendPrivateConversationMessage(conversationPeerID, token) {} }
+    }
+
+    override fun cashuWallet(fund: Long?) = cashuPayments.wallet(fund)
 
     override fun groupCommandsMeshOnlyMessage(): String =
         application.getString(R.string.group_commands_mesh_only)

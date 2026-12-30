@@ -235,6 +235,13 @@ class MessageHandler(private val myPeerID: String, private val appContext: andro
                 com.bitchat.android.model.NoisePayloadType.VERIFY_RESPONSE -> {
                     delegate?.onVerifyResponseReceived(peerID, noisePayload.data, packet.timestamp.toLong())
                 }
+                com.bitchat.android.model.NoisePayloadType.CASHU_OFFER,
+                com.bitchat.android.model.NoisePayloadType.CASHU_TOKEN,
+                com.bitchat.android.model.NoisePayloadType.CASHU_RECEIPT,
+                com.bitchat.android.model.NoisePayloadType.CASHU_SELECT,
+                com.bitchat.android.model.NoisePayloadType.CASHU_VERIFY -> {
+                    delegate?.onCashuReceived(peerID, noisePayload.type, noisePayload.data, decryption.authenticatedSession)
+                }
                 com.bitchat.android.model.NoisePayloadType.GROUP_INVITE -> {
                     delegate?.onGroupInviteReceived(
                         peerID,
@@ -1002,6 +1009,13 @@ interface MessageHandlerDelegate {
     fun onReadReceiptReceived(messageID: String, peerID: String)
     fun onVerifyChallengeReceived(peerID: String, payload: ByteArray, timestampMs: Long)
     fun onVerifyResponseReceived(peerID: String, payload: ByteArray, timestampMs: Long)
+    /** [session] is the Noise session the payload arrived on (remote static key and handshake hash). */
+    fun onCashuReceived(
+        peerID: String,
+        type: com.bitchat.android.model.NoisePayloadType,
+        body: ByteArray,
+        session: com.bitchat.android.noise.AuthenticatedNoiseSession
+    ) {}
     fun onGroupInviteReceived(
         peerID: String,
         authenticatedRemoteStaticKey: ByteArray,

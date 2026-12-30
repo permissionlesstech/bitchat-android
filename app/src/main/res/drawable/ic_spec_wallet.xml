@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Wallet: a billfold with its flap and clasp. Same 20dp grid and 1.25 stroke as ic_spec_*. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="20dp"
+    android:height="20dp"
+    android:viewportWidth="20"
+    android:viewportHeight="20">
+    <path android:fillColor="#00000000" android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="1.25" android:strokeLineCap="round" android:strokeLineJoin="round"
+        android:pathData="M2.75,5.5V14.75C2.75,15.58 3.42,16.25 4.25,16.25H15.75C16.58,16.25 17.25,15.58 17.25,14.75V7.75C17.25,6.92 16.58,6.25 15.75,6.25H3.5C3.09,6.25 2.75,5.91 2.75,5.5C2.75,4.67 3.42,4 4.25,4H14.5"/>
+    <path android:fillColor="#00000000" android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="1.25" android:strokeLineCap="round" android:strokeLineJoin="round"
+        android:pathData="M12.85,11.25a0.9,0.9 0 1,0 1.8,0a0.9,0.9 0 1,0 -1.8,0Z"/>
+</vector>

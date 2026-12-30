@@ -1,6 +1,7 @@
 package com.bitchat.android.panic
 
 import com.bitchat.android.ui.session.ConversationDirectory
+import com.bitchat.android.cashu.CashuWallet
 import android.app.Application
 import android.content.Intent
 import android.util.Log
@@ -83,6 +84,7 @@ class PanicClear internal constructor(
     companion object {
         private const val TAG = "PanicClear"
         internal const val CONVERSATION_CLEAR_TIMEOUT_MS = 250L
+        internal const val CASHU_IDLE_TIMEOUT_MS = 2_000L
     }
 
     private val inProgress = AtomicBoolean(false)
@@ -172,6 +174,9 @@ class PanicClear internal constructor(
             runCatching { MessageRouter.panicClear(application) }
             runCatching { groupRuntime.wipe() }
             runCatching { bridgeRuntime.wipe() }
+            // The whole wallet outlives the panic (KeepList): it is money that exists nowhere else.
+            // Bounded: a swap under way gets a moment to finish, but cannot stall the wipe.
+            withTimeoutOrNull(CASHU_IDLE_TIMEOUT_MS) { runCatching { CashuWallet.prepareForPanic(application) } }
         },
         runSandboxWipe = {
             SecureIdentityStateManager.excludingOtherThreads {

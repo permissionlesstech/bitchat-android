@@ -279,6 +279,19 @@ else:
         self.checksums()
         self.assertNotEqual(self.verify().returncode, 0)
 
+    def test_host_paths_in_packaged_libraries_are_rejected(self):
+        def check(library, text):
+            directory = Path(tempfile.mkdtemp(dir=self.root))
+            # A path at the very start of a large library: the case an early-exiting grep missed.
+            self.archive(directory / "app.apk", [(f"lib/arm64-v8a/{library}", text + b"\0" + b"filler\0" * 400_000)])
+            return subprocess.run([self.tools / "verify-no-host-paths.sh", directory], capture_output=True).returncode
+
+        self.assertEqual(check("libcdk_ffi.so", b"/home/runner/.cargo/registry/src/lib.rs"), 0)
+        self.assertNotEqual(check("libcdk_ffi.so", b"/home/alice/.cargo/registry/src/lib.rs"), 0)
+        self.assertEqual(check("libjnidispatch.so", b"/home/matthias/src/jnalib/build/libjnidispatch.so"), 0)
+        self.assertNotEqual(check("libarti_android.so", b"/home/runner/.cargo/registry/src/lib.rs"), 0)
+        self.assertEqual(check("libarti_android.so", b"/workspace/src/lib.rs"), 0)
+
     def test_other_workflow_or_ref_attestation_is_rejected(self):
         self.env["UNTRUSTED_ATTESTATION"] = "1"
         self.assertNotEqual(self.verify().returncode, 0)

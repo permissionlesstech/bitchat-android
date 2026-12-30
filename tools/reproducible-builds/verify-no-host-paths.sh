@@ -26,7 +26,17 @@ for artifact in "$ARTIFACT_DIR"/*.apk "$ARTIFACT_DIR"/*.aab; do
 done
 
 while IFS= read -r -d '' library; do
-  if strings "$library" | grep -Eq '/Users/|/home/|[A-Za-z]:\\\\Users\\\\'; then
+  # cdk-kotlin and the JNA it loads through come prebuilt from Maven, and each names the machine
+  # that built it. gradle/verification-metadata.xml pins those bytes: they are the same in every
+  # build and say nothing about this host. Any other path in them is still an error.
+  known=
+  case "${library##*/}" in
+    libcdk_ffi.so) known='s#/home/runner/##g' ;;
+    libjnidispatch.so) known='s#/home/matthias/src/jnalib/##g' ;;
+  esac
+  # Counted, not `grep -q`: a grep that leaves at its first match ends `strings` with SIGPIPE,
+  # and under pipefail a path found early was then read as no path found.
+  if [ "$(strings "$library" | sed "$known" | grep -Ec '/Users/|/home/|[A-Za-z]:\\\\Users\\\\')" != 0 ]; then
     echo "error: host-specific path detected in a release artifact" >&2
     exit 1
   fi

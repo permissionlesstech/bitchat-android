@@ -86,12 +86,13 @@ object PacketPayloadLimits {
         when (MessageType.fromValue(type)) {
             MessageType.FILE_TRANSFER, MessageType.NOISE_ENCRYPTED ->
                 return com.bitchat.android.util.AppConstants.Protocol.MAX_PAYLOAD_LENGTH
-            MessageType.MESSAGE, MessageType.GROUP_MESSAGE -> return TWICE_V1_FRAME_BYTES
+            MessageType.MESSAGE, MessageType.GROUP_MESSAGE, MessageType.CASHU_REQUEST ->
+                return TWICE_V1_FRAME_BYTES
             MessageType.NOSTR_CARRIER -> return ENVELOPE_BYTES
             MessageType.REQUEST_SYNC -> return REQUEST_SYNC_BYTES
             MessageType.FRAGMENT -> return FRAGMENT_BYTES
             MessageType.ANNOUNCE, MessageType.LEAVE, MessageType.NOISE_HANDSHAKE,
-            MessageType.VOICE_FRAME, MessageType.VIDEO_FRAME,
+            MessageType.VOICE_FRAME, MessageType.VIDEO_FRAME, MessageType.CASHU_CANCEL,
             MessageType.BOARD_POST, MessageType.CREW_BEACON -> return CONTROL_BYTES
             null -> Unit
         }

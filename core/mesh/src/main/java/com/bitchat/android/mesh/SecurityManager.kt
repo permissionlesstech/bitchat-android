@@ -35,8 +35,12 @@ class SecurityManager(private val encryptionService: EncryptionService, private 
             MessageType.FILE_TRANSFER,
             MessageType.VOICE_FRAME,
             MessageType.VIDEO_FRAME,
-            MessageType.LEAVE
+            MessageType.LEAVE,
+            MessageType.CASHU_REQUEST,
+            MessageType.CASHU_CANCEL
         )
+        // Presence-like broadcasts: a replayed one must not outlive the duplicate cache.
+        private val FRESH_ONLY_TYPES = setOf(MessageType.LEAVE, MessageType.CASHU_REQUEST, MessageType.CASHU_CANCEL)
     }
 
     /** Compact 256-packet sliding sequence bitmap for high-rate VIDEO_FRAME deduplication. */
@@ -167,7 +171,7 @@ class SecurityManager(private val encryptionService: EncryptionService, private 
         // LEAVE mutates presence immediately and cannot be safely replayed after the in-memory
         // duplicate cache expires (or after an app restart). Bound it to the same five-minute
         // security window used for duplicate retention while tolerating symmetric clock skew.
-        if (messageType == MessageType.LEAVE) {
+        if (messageType in FRESH_ONLY_TYPES) {
             val now = currentTime.coerceAtLeast(0).toULong()
             val clockSkew = if (packet.timestamp >= now) {
                 packet.timestamp - now
@@ -175,7 +179,7 @@ class SecurityManager(private val encryptionService: EncryptionService, private 
                 now - packet.timestamp
             }
             if (clockSkew > MESSAGE_TIMEOUT.toULong()) {
-                Log.w(TAG, "Dropping stale or future-dated LEAVE from $peerID")
+                Log.w(TAG, "Dropping stale or future-dated ${messageType?.name} from $peerID")
                 return false
             }
         }

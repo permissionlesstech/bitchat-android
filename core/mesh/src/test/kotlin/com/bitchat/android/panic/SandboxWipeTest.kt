@@ -16,6 +16,29 @@ import java.io.File
 class SandboxWipeTest {
 
     @Test
+    fun `wipe keeps the whole Cashu wallet and nothing else under no_backup`() {
+        val context = RuntimeEnvironment.getApplication()
+        val dataDir = File(context.applicationInfo.dataDir)
+        context.getSharedPreferences("cashu_wallet", Context.MODE_PRIVATE).edit().putString("mints", "[\"https://mint.example\"]")
+            .putStringSet("takeback", setOf("https://mint.example cashuBsynthetic")).commit()
+        context.getSharedPreferences("cashu_security_v2", Context.MODE_PRIVATE).edit().putString("revocations", "synthetic").commit()
+        val wallet = File(dataDir, "no_backup/cashu/wallet-mint.example.sqlite").apply { parentFile?.mkdirs(); writeText("synthetic") }
+        val journal = File(dataDir, "no_backup/cashu/wallet-mint.example.sqlite-wal").apply { writeText("synthetic") }
+        val seed = File(dataDir, "no_backup/cashu/seed-phrase").apply { writeText("synthetic") }
+        val neighbour = File(dataDir, "no_backup/cashu-other/file").apply { parentFile?.mkdirs(); writeText("synthetic") }
+
+        val result = SandboxWipe.wipe(context, wipeKeystore = { true })
+
+        assertTrue(result.confirmed)
+        assertTrue(listOf(wallet, journal, seed).all { it.readText() == "synthetic" })
+        assertFalse(neighbour.exists())
+        assertEquals("[\"https://mint.example\"]", context.getSharedPreferences("cashu_wallet", Context.MODE_PRIVATE).getString("mints", null))
+        assertEquals(setOf("https://mint.example cashuBsynthetic"), context.getSharedPreferences("cashu_wallet", Context.MODE_PRIVATE).getStringSet("takeback", null))
+        assertEquals("synthetic", context.getSharedPreferences("cashu_security_v2", Context.MODE_PRIVATE).getString("revocations", null))
+        assertTrue(KeepList.CASHU_SEED_KEY_ALIAS in KeepList.keptKeystoreAliases)
+    }
+
+    @Test
     fun `wipe deletes sensitive prefs, databases, and media while preserving KeepList entries`() {
         val context = RuntimeEnvironment.getApplication()
         val dataDir = File(context.applicationInfo.dataDir)

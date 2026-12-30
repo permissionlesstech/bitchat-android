@@ -629,6 +629,11 @@ class NostrDirectMessageHandler(
             NoisePayloadType.GROUP_KEY_UPDATE,
             NoisePayloadType.VOICE_FRAME,
             NoisePayloadType.VIDEO_FRAME,
+            NoisePayloadType.CASHU_OFFER, // Nearby payments are bound to a live mesh Noise session.
+            NoisePayloadType.CASHU_TOKEN,
+            NoisePayloadType.CASHU_RECEIPT,
+            NoisePayloadType.CASHU_SELECT,
+            NoisePayloadType.CASHU_VERIFY,
             NoisePayloadType.PEER_STATE -> Unit
         }
     }
