@@ -5,7 +5,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.luminance
-import com.bitchat.android.ui.PeerIdentity
+import com.bitchat.android.model.PeerIdentity
 
 /**
  * Colour tokens of both clients. The phone has four themes: [LightPaperPalette],

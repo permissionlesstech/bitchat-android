@@ -1,5 +1,7 @@
 package com.bitchat.android.ui
 
+import com.bitchat.android.ui.chat.ChatInputSection
+import com.bitchat.android.ui.composer.CommandContext
 import com.bitchat.android.R
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.runtime.CompositionLocalProvider
@@ -33,6 +35,8 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
+import com.bitchat.android.chat.AttachmentKind
+import com.bitchat.android.chat.ComposerAttachment
 import com.bitchat.android.features.voice.VoiceRecorder
 import java.io.File
 import java.time.Duration

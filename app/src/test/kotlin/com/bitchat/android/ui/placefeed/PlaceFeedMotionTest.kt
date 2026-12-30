@@ -1,5 +1,6 @@
 package com.bitchat.android.ui.placefeed
 
+import com.bitchat.android.nostr.placefeed.PlaceFeedDraft
 import android.app.Application
 import android.content.ComponentName
 import android.content.res.Resources

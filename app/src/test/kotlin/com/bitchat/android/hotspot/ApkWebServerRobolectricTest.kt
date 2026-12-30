@@ -10,7 +10,7 @@ import android.content.res.XmlResourceParser
 import android.text.TextUtils
 import android.util.Xml
 import com.bitchat.android.R
-import com.bitchat.android.ui.LanguagePreferenceManager
+import com.bitchat.android.language.LanguagePreferenceManager
 import java.io.File
 import java.io.InputStream
 import java.net.HttpURLConnection

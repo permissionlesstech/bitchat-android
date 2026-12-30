@@ -1,5 +1,7 @@
 package com.bitchat.android.ui
 
+import com.bitchat.android.ui.people.conversationSecurityLabel
+import com.bitchat.android.ui.people.resolveConversationSessionState
 import com.bitchat.android.R
 import org.junit.Assert.assertEquals
 import org.junit.Test

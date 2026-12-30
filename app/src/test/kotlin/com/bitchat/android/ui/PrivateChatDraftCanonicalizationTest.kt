@@ -1,5 +1,7 @@
 package com.bitchat.android.ui
 
+import com.bitchat.android.ui.chat.PrivateDraftField
+import com.bitchat.android.ui.chat.resolvePrivateChatDraftOnPeerChange
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import org.junit.Assert.assertEquals

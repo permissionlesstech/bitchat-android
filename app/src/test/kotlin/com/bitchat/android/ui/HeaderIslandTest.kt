@@ -1,5 +1,16 @@
 package com.bitchat.android.ui
 
+import com.bitchat.android.chat.GeoPerson
+import com.bitchat.android.chat.notice
+import com.bitchat.android.ui.chat.ChannelButton
+import com.bitchat.android.ui.chat.GroupHeaderIsland
+import com.bitchat.android.ui.chat.HeaderIsland
+import com.bitchat.android.ui.chat.HeaderPeople
+import com.bitchat.android.ui.chat.MessagesMark
+import com.bitchat.android.ui.people.GeohashPeople
+import com.bitchat.android.ui.people.GeohashPeopleSections
+import com.bitchat.android.ui.people.NetworkEntries
+import com.bitchat.android.ui.people.NetworkPerson
 import android.app.Application
 import android.content.ComponentName
 import android.content.res.Resources

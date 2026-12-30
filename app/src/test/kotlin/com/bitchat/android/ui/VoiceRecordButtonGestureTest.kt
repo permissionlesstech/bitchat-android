@@ -1,5 +1,7 @@
 package com.bitchat.android.ui
 
+import com.bitchat.android.ui.composer.MaxRecordingMs
+import com.bitchat.android.ui.composer.VoiceRecordButton
 import android.Manifest
 import android.app.Application
 import android.content.ComponentName

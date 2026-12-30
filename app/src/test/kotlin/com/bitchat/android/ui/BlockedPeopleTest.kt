@@ -1,5 +1,7 @@
 package com.bitchat.android.ui
 
+import com.bitchat.android.ui.people.BlockedPerson
+import com.bitchat.android.ui.people.blockedPeopleFrom
 import org.junit.Assert.assertEquals
 import org.junit.Test
 

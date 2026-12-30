@@ -1,5 +1,7 @@
 package com.bitchat.android.ui
 
+import com.bitchat.android.ui.chat.hasVisibleMessages
+import com.bitchat.android.ui.people.OpenTimeline
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.MessageReactionCodec
 import java.util.Date

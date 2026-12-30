@@ -1,5 +1,7 @@
 package com.bitchat.android.ui
 
+import com.bitchat.android.ui.message.isNamedDay
+import com.bitchat.android.ui.message.needsDayDivider
 import com.bitchat.android.model.BitchatMessage
 import java.util.Calendar
 import java.util.Date

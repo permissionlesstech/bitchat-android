@@ -1,5 +1,7 @@
 package com.bitchat.android.ui
 
+import com.bitchat.android.ui.message.channelForGeohash
+import com.bitchat.android.ui.message.normalizeMessageUrl
 import com.bitchat.android.geohash.GeohashChannelLevel
 import org.junit.Assert.assertEquals
 import org.junit.Test

@@ -1,7 +1,11 @@
 package com.bitchat.android.nostr
 
+import com.bitchat.android.chat.ChatState
+import com.bitchat.android.chat.MessageManager
+import com.bitchat.android.chat.NoiseSessionDelegate
+import com.bitchat.android.chat.PrivateChatManager
+import com.bitchat.android.language.appStrings
 import com.bitchat.android.service.notifications.messagePreviewLabels
-import com.bitchat.android.ui.appStrings
 import android.app.Application
 import android.content.Context
 import android.content.SharedPreferences
@@ -15,11 +19,7 @@ import com.bitchat.android.service.notifications.ChannelNotificationMatcher
 import com.bitchat.android.service.notifications.NotificationManager
 import com.bitchat.android.service.notifications.NotificationTextUtils
 import com.bitchat.android.services.AppStateStore
-import com.bitchat.android.ui.ChatState
 import com.bitchat.android.services.DataManager
-import com.bitchat.android.ui.MessageManager
-import com.bitchat.android.ui.NoiseSessionDelegate
-import com.bitchat.android.ui.PrivateChatManager
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers

@@ -1,5 +1,12 @@
 package com.bitchat.android.ui.media
 
+import com.bitchat.android.ui.media.capture.CameraMode
+import com.bitchat.android.ui.media.capture.CameraSession
+import com.bitchat.android.ui.media.capture.CapturePhase
+import com.bitchat.android.ui.media.capture.CaptureShutter
+import com.bitchat.android.ui.media.capture.HoldLockTarget
+import com.bitchat.android.ui.media.capture.HoldState
+import com.bitchat.android.ui.media.capture.ShutterGesture
 import android.view.WindowManager
 import androidx.annotation.StringRes
 import androidx.camera.compose.CameraXViewfinder

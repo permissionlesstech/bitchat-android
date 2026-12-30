@@ -27,7 +27,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.dp
 import com.bitchat.android.features.voice.AudioWaveformExtractor
-import com.bitchat.android.ui.LocalPaperBubbleStyle
+import com.bitchat.android.ui.message.LocalPaperBubbleStyle
 import com.bitchat.android.ui.theme.BitchatMotion
 import com.bitchat.android.ui.theme.LocalPaperPalette
 import com.bitchat.android.features.voice.VoiceWaveformCache

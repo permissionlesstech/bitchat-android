@@ -1,5 +1,6 @@
 package com.bitchat.android.ui.media
 
+import com.bitchat.android.ui.media.capture.CameraSession
 import android.app.Application
 import android.content.ComponentName
 import android.graphics.Bitmap

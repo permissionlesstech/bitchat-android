@@ -1,5 +1,7 @@
 package com.bitchat.android.ui
 
+import com.bitchat.android.ui.message.MessagesList
+import com.bitchat.android.ui.message.arrivals
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalResources
 import com.bitchat.android.model.BitchatMessageType

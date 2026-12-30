@@ -1,5 +1,8 @@
 package com.bitchat.android.ui
 
+import com.bitchat.android.ui.geohash.GeohashEntry
+import com.bitchat.android.ui.geohash.geohashCoverage
+import com.bitchat.android.ui.geohash.geohashLevelForLength
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalConfiguration
 import com.bitchat.android.core.ui.component.sheet.pageTop

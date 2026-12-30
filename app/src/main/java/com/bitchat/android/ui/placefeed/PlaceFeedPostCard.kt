@@ -10,8 +10,8 @@ import com.bitchat.android.ui.media.VIEWER_MAX_DECODED_SIDE
 import com.bitchat.android.ui.media.VIEWER_MAX_INPUT_SIDE
 import com.bitchat.android.ui.media.ViewerPhoto
 import com.bitchat.android.ui.splitTrailingUrlPunctuation
-import com.bitchat.android.ui.openMessageUrl
-import com.bitchat.android.ui.MessageSpecialParser
+import com.bitchat.android.ui.message.openMessageUrl
+import com.bitchat.android.ui.message.MessageSpecialParser
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.text.buildAnnotatedString

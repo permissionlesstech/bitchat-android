@@ -48,13 +48,14 @@ import com.bitchat.android.core.ui.component.paper.PaperRevealStyle
 import com.bitchat.android.groups.BitchatGroup
 import com.bitchat.android.groups.CrewRadarStore
 import com.bitchat.android.services.AppStateStore
-import com.bitchat.android.ui.PeerIdentity
+import com.bitchat.android.model.PeerIdentity
 import com.bitchat.android.ui.theme.BitchatMotion
 import com.bitchat.android.ui.theme.LocalPaperPalette
 import com.bitchat.android.ui.theme.avatarWash
+import com.bitchat.watch.R
+import com.bitchat.watch.mesh.WearMeshService
 import com.bitchat.android.ui.theme.colorForPeer
 import com.bitchat.watch.groups.WearGroupRuntime
-import com.bitchat.watch.mesh.WearMeshService
 import com.bitchat.watch.ui.theme.ChatVisualTokens
 
 @Composable

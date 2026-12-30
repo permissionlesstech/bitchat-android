@@ -2,8 +2,8 @@ package com.bitchat.android.service.notifications
 
 import android.content.Context
 import com.bitchat.android.R
-import com.bitchat.android.ui.AppStrings
-import com.bitchat.android.ui.appStrings
+import com.bitchat.android.language.AppStrings
+import com.bitchat.android.language.appStrings
 
 /** [NotificationTextUtils.Labels] in the user's language, in the words a quote uses. */
 fun messagePreviewLabels(strings: AppStrings) = NotificationTextUtils.Labels(

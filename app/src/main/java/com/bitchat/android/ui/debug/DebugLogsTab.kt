@@ -42,7 +42,7 @@ import com.bitchat.android.net.TorMode
 import com.bitchat.android.ui.theme.BitchatMotion
 import com.bitchat.android.ui.theme.LocalPaperPalette
 import com.bitchat.android.ui.theme.PaperType
-import com.bitchat.android.ui.torStatusDisplay
+import com.bitchat.android.ui.settings.torStatusDisplay
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale

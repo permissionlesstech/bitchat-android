@@ -2,9 +2,9 @@ package com.bitchat.android.nostr
 
 import android.app.Application
 import androidx.test.core.app.ApplicationProvider
+import com.bitchat.android.chat.ChatState
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.services.AppStateStore
-import com.bitchat.android.ui.ChatState
 import com.bitchat.android.services.DataManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers

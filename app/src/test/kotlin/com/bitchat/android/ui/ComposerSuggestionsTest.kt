@@ -1,10 +1,24 @@
 package com.bitchat.android.ui
 
+import com.bitchat.android.ui.composer.CommandContext
+import com.bitchat.android.ui.composer.MaxVisibleMentionSuggestions
+import com.bitchat.android.ui.composer.MentionQuery
+import com.bitchat.android.ui.composer.appendMention
+import com.bitchat.android.ui.composer.bridgedMentionCandidates
+import com.bitchat.android.ui.composer.completeMention
+import com.bitchat.android.ui.composer.filterMentionCandidates
+import com.bitchat.android.ui.composer.geohashMentionCandidates
+import com.bitchat.android.ui.composer.groupMentionCandidates
+import com.bitchat.android.ui.composer.mentionQueryAt
+import com.bitchat.android.ui.composer.meshMentionCandidates
+import com.bitchat.android.ui.composer.suggestCommands
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import com.bitchat.android.R
 import com.bitchat.android.bridge.BridgeUiState
 import com.bitchat.android.bridge.BridgedParticipant
+import com.bitchat.android.chat.GeoPerson
+import com.bitchat.android.chat.splitSuffix
 import com.bitchat.android.groups.BitchatGroup
 import com.bitchat.android.groups.GroupMember
 import java.util.Date

@@ -3,12 +3,12 @@ package com.bitchat.android.onboarding
 import com.bitchat.android.R
 import android.app.Application
 import android.util.Log
+import com.bitchat.android.chat.session.ChatMeshDelegate
+import com.bitchat.android.chat.session.ChatSessionScope
+import com.bitchat.android.chat.session.MeshAccess
 import com.bitchat.android.geohash.LocationChannelManager
 import com.bitchat.android.nostr.PoWPreferenceManager
 import com.bitchat.android.nostr.placefeed.PlaceFeedInitializer
-import com.bitchat.android.ui.session.ChatMeshDelegate
-import com.bitchat.android.ui.session.ChatSessionScope
-import com.bitchat.android.ui.session.MeshAccess
 import com.bitchat.android.wifiaware.WifiAwareController
 import dagger.Lazy
 import dagger.hilt.android.scopes.ActivityRetainedScoped

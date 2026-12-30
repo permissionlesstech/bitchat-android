@@ -1,6 +1,6 @@
 package com.bitchat.android.services
 
-import com.bitchat.android.ui.ChatState
+import com.bitchat.android.chat.ChatState
 
 object ConversationAliasResolver {
 

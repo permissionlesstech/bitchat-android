@@ -1,5 +1,7 @@
 package com.bitchat.android.ui
 
+import com.bitchat.android.ui.people.SharedMediaItem
+import com.bitchat.android.ui.people.sharedMediaIn
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.BitchatMessageType
 import java.util.Date

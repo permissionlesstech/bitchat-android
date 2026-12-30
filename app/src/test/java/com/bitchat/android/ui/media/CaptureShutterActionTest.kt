@@ -1,5 +1,11 @@
 package com.bitchat.android.ui.media
 
+import com.bitchat.android.ui.media.capture.CameraMode
+import com.bitchat.android.ui.media.capture.CapturePhase
+import com.bitchat.android.ui.media.capture.HoldState
+import com.bitchat.android.ui.media.capture.ShutterAction
+import com.bitchat.android.ui.media.capture.ShutterGesture
+import com.bitchat.android.ui.media.capture.resolveShutterAction
 import org.junit.Assert.assertEquals
 import org.junit.Test
 

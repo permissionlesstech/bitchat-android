@@ -1,9 +1,9 @@
 package com.bitchat.android.nostr
 
 import android.app.Application
+import com.bitchat.android.chat.ChatState
+import com.bitchat.android.chat.GeoPerson
 import com.bitchat.android.model.PeerNickname
-import com.bitchat.android.ui.ChatState
-import com.bitchat.android.ui.GeoPerson
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -66,7 +66,7 @@ class GeohashRepository(
     fun findPubkeyByNickname(targetNickname: String): String? {
         // Same unique-or-nil rule as mesh: colliding nicks must use the
         // people-list suffix (last four hex characters of the pubkey).
-        return com.bitchat.android.ui.uniquePeerIDForNickname(
+        return com.bitchat.android.chat.uniquePeerIDForNickname(
             targetNickname,
             geoNicknames,
         ) { pubkey -> "#${pubkey.takeLast(4)}" }

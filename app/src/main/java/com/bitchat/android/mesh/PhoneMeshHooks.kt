@@ -1,10 +1,11 @@
 package com.bitchat.android.mesh
 
 import android.content.Context
-import com.bitchat.android.ui.notice
+import com.bitchat.android.chat.notice
 import com.bitchat.android.service.notifications.NotificationTextUtils
 import com.bitchat.android.services.ReactionNotificationPolicy
-import com.bitchat.android.ui.appStrings
+import com.bitchat.android.language.appStrings
+import androidx.core.app.NotificationManagerCompat
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.service.notifications.MeshBackgroundNotificationHelper
 import com.bitchat.android.service.notifications.NotificationManager

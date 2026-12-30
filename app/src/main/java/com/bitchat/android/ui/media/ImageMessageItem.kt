@@ -32,7 +32,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.bitchat.android.ui.theme.LocalPaperPalette
-import com.bitchat.android.ui.LocalPaperBubbleStyle
+import com.bitchat.android.ui.message.LocalPaperBubbleStyle
 import com.bitchat.android.model.BitchatMessage
 import androidx.compose.ui.platform.LocalDensity
 

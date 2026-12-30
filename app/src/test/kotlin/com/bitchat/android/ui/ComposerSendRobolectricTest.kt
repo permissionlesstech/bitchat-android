@@ -1,5 +1,7 @@
 package com.bitchat.android.ui
 
+import com.bitchat.android.ui.chat.ChatViewModel
+import com.bitchat.android.ui.people.PrivateChatSheet
 import android.app.Application
 import android.content.ComponentName
 import androidx.activity.ComponentActivity

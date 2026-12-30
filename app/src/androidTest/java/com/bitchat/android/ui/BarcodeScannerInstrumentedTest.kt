@@ -1,5 +1,7 @@
 package com.bitchat.android.ui
 
+import com.bitchat.android.ui.verification.QRCodeAnalyzer
+import com.bitchat.android.ui.verification.ScannerView
 import android.graphics.ImageFormat
 import android.media.ImageReader
 import android.media.ImageWriter

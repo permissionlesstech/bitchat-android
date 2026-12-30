@@ -1,5 +1,9 @@
 package com.bitchat.android.ui
 
+import com.bitchat.android.ui.people.SharedMediaItem
+import com.bitchat.android.ui.people.SharedMediaOpener
+import com.bitchat.android.ui.people.SharedMediaStrip
+import com.bitchat.android.ui.people.rememberSharedMediaOpener
 import android.app.Application
 import android.content.ComponentName
 import android.content.res.Resources

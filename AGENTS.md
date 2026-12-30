@@ -67,6 +67,10 @@ persistence). Shared Gradle conventions live in
 Both `:app` and `:wear` depend directly on `:core:domain`, `:core:designsystem`,
 and `:core:mesh`; never copy shared Kotlin into `wear/src/`.
 
+Keep chat state, commands and sessions in `chat/`, translation helpers in `language/`
+and notice logic in `notices/`. Screens live under `ui/<feature>/`. Keep the
+dependency direction from screens to logic, as checked by `PackageDependencyTest`.
+
 ## Build, Test & Development Commands
 
 Use JDK 21 and the Android SDK versions in `gradle/libs.versions.toml`.
