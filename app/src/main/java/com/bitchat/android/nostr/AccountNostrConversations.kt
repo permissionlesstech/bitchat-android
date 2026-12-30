@@ -50,12 +50,29 @@ object AccountNostrConversations {
         conversationID: String = ContactDirectory.canonicalConversationId(peerID),
         store: NostrPeerInteropStore = NostrPeerInteropStore.shared
     ): Boolean {
-        if (isGeohashConversation(peerID, conversationID)) return false
+        return wireMode(peerID, conversationID, store) == NostrPeerWireMode.STANDARD_NIP17_PLAINTEXT
+    }
+
+    /** True once this contact has written to us from BitChat, so private media reaches them too. */
+    fun usesBitchat(
+        peerID: String,
+        conversationID: String = ContactDirectory.canonicalConversationId(peerID),
+        store: NostrPeerInteropStore = NostrPeerInteropStore.shared
+    ): Boolean = wireMode(peerID, conversationID, store).let {
+        it != null && it != NostrPeerWireMode.STANDARD_NIP17_PLAINTEXT
+    }
+
+    private fun wireMode(
+        peerID: String,
+        conversationID: String,
+        store: NostrPeerInteropStore
+    ): NostrPeerWireMode? {
+        if (isGeohashConversation(peerID, conversationID)) return null
         val pubkeyHex = pubkeyHex(peerID, conversationID, store)
             ?: ContactDirectory.resolve(conversationID).nostrPubkey
                 ?.let(ContactIdentityResolver::nostrPubkeyHex)
-            ?: return false
-        return store.mode(pubkeyHex) == NostrPeerWireMode.STANDARD_NIP17_PLAINTEXT
+            ?: return null
+        return store.mode(pubkeyHex)
     }
 
     /**

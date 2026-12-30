@@ -72,7 +72,7 @@ class NostrAutomaticReceiptPrivacyRobolectricTest {
         )
         state = ChatState(scope).apply { setNickname("synthetic recipient") }
         data = DataManager(application)
-        val manager = PrivateChatManager(state, MessageManager(state), data, mock<NoiseSessionDelegate>())
+        val manager = PrivateChatManager(state, MessageManager(state), data, mock<NoiseSessionDelegate>(), EnglishStrings)
         handler = NostrDirectMessageHandler(
             application = application,
             state = state,
@@ -195,7 +195,7 @@ class NostrAutomaticReceiptPrivacyRobolectricTest {
 
     @Test(timeout = 10000)
     fun openConversationSendsDeliveryAndReadReceiptsWithRandomHeaders() {
-        state.setSelectedPrivateChatPeer("nostr_${peer.publicKeyHex.take(16)}")
+        AppStateStore.showPrivateChat("nostr_${peer.publicKeyHex.take(16)}", owner = this)
         inbound(a, "open-conversation-id")
         assertEquals(2, outbound.size)
         val delivered = captured(a)

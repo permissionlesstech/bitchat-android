@@ -8,11 +8,11 @@ import androidx.annotation.StringRes
 import com.bitchat.android.R
 import com.bitchat.android.favorites.FavoritesPersistenceService
 import com.bitchat.android.features.file.FileUtils
-import com.bitchat.android.features.media.ImageUtils
 import com.bitchat.android.features.media.remote.RemoteMediaException.Reason
 import com.bitchat.android.features.voice.LiveVoiceManager
 import com.bitchat.android.groups.GroupIds
 import com.bitchat.android.groups.GroupRuntime
+import com.bitchat.android.groups.WalkiePttPayload
 import com.bitchat.android.model.BitchatFilePacket
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.BitchatMessageType
@@ -41,7 +41,7 @@ import kotlinx.coroutines.job
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.util.Date
+import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 
 /** Progress of fetching one received file. A message without a state has not been asked for. */
@@ -58,7 +58,12 @@ interface GroupMediaRoute {
      * Sends [content] as the message [messageID], which the conversation already shows, and keeps
      * its delivery status current. Returns false if the group cannot be sent to.
      */
-    suspend fun send(conversationID: String, messageID: String, content: String): Boolean
+    suspend fun send(
+        conversationID: String,
+        messageID: String,
+        content: String,
+        walkiePtt: WalkiePttPayload? = null
+    ): Boolean
 }
 
 /**
@@ -109,6 +114,14 @@ class RemoteMediaService internal constructor(
         recipientNickname: String,
         messageID: String,
         file: BitchatFilePacket
+    ) = send(peerID, recipientNickname, messageID, file, null)
+
+    override fun send(
+        peerID: String,
+        recipientNickname: String,
+        messageID: String,
+        file: BitchatFilePacket,
+        walkieOptions: WalkieMediaSendOptions?
     ) {
         launchTracked(uploads, messageID) { job ->
             try {
@@ -118,7 +131,12 @@ class RemoteMediaService internal constructor(
                 job.ensureActive()
                 if (GroupIds.isGroup(peerID)) {
                     // The group reports the status itself: it knows whom the message reached.
-                    val sent = groups.send(peerID, messageID, reference.encode())
+                    val sent = groups.send(
+                        peerID,
+                        messageID,
+                        reference.encode(),
+                        walkieOptions?.walkiePtt
+                    )
                     if (!sent) throw RemoteMediaException(Reason.RECIPIENT_UNREACHABLE)
                     return@launchTracked
                 }
@@ -128,12 +146,12 @@ class RemoteMediaService internal constructor(
                 if (!sent) throw RemoteMediaException(Reason.RECIPIENT_UNREACHABLE)
                 AppStateStore.updatePrivateMessageStatus(messageID, DeliveryStatus.Sent)
             } catch (error: RemoteMediaException) {
-                onSendFailed(peerID, messageID, file, error.reason)
+                onSendFailed(peerID, messageID, file, error.reason, walkieOptions)
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Exception) {
                 Log.e(TAG, "Remote media send failed: ${error.javaClass.simpleName}")
-                onSendFailed(peerID, messageID, file, Reason.SERVER_UNREACHABLE)
+                onSendFailed(peerID, messageID, file, Reason.SERVER_UNREACHABLE, walkieOptions)
             }
         }
     }
@@ -142,10 +160,13 @@ class RemoteMediaService internal constructor(
         peerID: String,
         messageID: String,
         file: BitchatFilePacket,
-        reason: Reason
+        reason: Reason,
+        walkieOptions: WalkieMediaSendOptions?
     ) {
         // Makes room first: showing the failure lets the user send the same message again.
         uploads.remove(messageID)
+        val heardLiveOverMesh = walkieOptions?.streamedLiveOverMesh
+            ?: (LiveVoiceManager.burstIDFromVoiceFileName(file.fileName) != null)
         when {
             !GroupIds.isGroup(peerID) -> reportSendFailure(peerID, messageID, reason)
             // Leaving a group deletes its conversation, and an explanation would bring it back.
@@ -153,7 +174,7 @@ class RemoteMediaService internal constructor(
                 messageID, DeliveryStatus.Failed(context.getString(reason.messageRes))
             )
             // Off the grid nothing can be uploaded, but the members in range heard it live.
-            LiveVoiceManager.burstIDFromVoiceFileName(file.fileName) != null ->
+            heardLiveOverMesh ->
                 AppStateStore.updatePrivateMessageStatus(messageID, DeliveryStatus.Sent)
             else -> reportSendFailure(peerID, messageID, reason)
         }
@@ -189,10 +210,8 @@ class RemoteMediaService internal constructor(
         AppStateStore.updatePrivateMessageStatus(messageID, DeliveryStatus.Failed(explanation))
         AppStateStore.addPrivateMessage(
             peerID = peerID,
-            msg = BitchatMessage(
-                sender = "system",
+            msg = BitchatMessage.appNotice(
                 content = context.getString(R.string.remote_media_not_sent, explanation),
-                timestamp = Date(),
                 isPrivate = true,
                 senderPeerID = peerID
             ),
@@ -221,27 +240,117 @@ class RemoteMediaService internal constructor(
         }
     }
 
+    /**
+     * Fetches and decrypts a group walkie-talkie audio clip for immediate playback.
+     *
+     * Allowed when [allowGroupMemberWithoutFavorite] is true (explicitly tuned to the group in
+     * walkie-talkie) or when [isTrustedSender] approves the sender. Joins any in-flight download
+     * for [message] or returns the already-saved local file without double-downloading.
+     */
+    fun loadForWalkie(
+        message: BitchatMessage,
+        allowGroupMemberWithoutFavorite: Boolean,
+        onReady: (File?) -> Unit
+    ) {
+        if (message.type != BitchatMessageType.Audio) {
+            onReady(null)
+            return
+        }
+        val reference = message.remoteMedia
+        if (reference == null) {
+            val existing = findLocalMediaFile(message.id)
+                ?: File(message.content).takeIf { it.isFile }
+            onReady(existing)
+            return
+        }
+        if (reference.messageType != BitchatMessageType.Audio) {
+            onReady(null)
+            return
+        }
+        scope.launch {
+            var delivered = false
+            try {
+                findLocalMediaFile(message.id)?.let { local ->
+                    delivered = true
+                    onReady(local)
+                    return@launch
+                }
+                val isAllowed = allowGroupMemberWithoutFavorite || run {
+                    val sender = message.senderPeerID ?: return@run false
+                    try {
+                        isTrustedSender(sender)
+                    } catch (error: Exception) {
+                        Log.w(TAG, "Could not check sender trust: ${error.javaClass.simpleName}")
+                        false
+                    }
+                }
+                if (!isAllowed) {
+                    delivered = true
+                    onReady(null)
+                    return@launch
+                }
+                findLocalMediaFile(message.id)?.let { local ->
+                    delivered = true
+                    onReady(local)
+                    return@launch
+                }
+                val job = ensureDownloadJob(message.id, reference)
+                job.join()
+                val file = findLocalMediaFile(message.id)
+                delivered = true
+                onReady(file)
+            } finally {
+                if (!delivered) {
+                    onReady(null)
+                }
+            }
+        }
+    }
+
     fun load(message: BitchatMessage) {
         val reference = message.remoteMedia ?: return
-        launchTracked(downloads, message.id) {
-            _loads.update { it + (message.id to RemoteMediaLoad.Loading) }
+        ensureDownloadJob(message.id, reference)
+    }
+
+    private fun ensureDownloadJob(messageID: String, reference: RemoteMediaReference): Job {
+        lateinit var job: Job
+        job = scope.launch(start = CoroutineStart.LAZY) {
+            _loads.update { it + (messageID to RemoteMediaLoad.Loading) }
             val failure = try {
-                download(reference, message.id)
+                download(reference, messageID)
                 null
             } catch (error: RemoteMediaException) {
                 error.reason
             } catch (error: CancellationException) {
-                _loads.update { it - message.id }
+                _loads.update { it - messageID }
                 throw error
             } catch (error: Exception) {
                 Log.e(TAG, "Remote media download failed: ${error.javaClass.simpleName}")
                 Reason.STORAGE
             }
             _loads.update {
-                if (failure == null) it - message.id
-                else it + (message.id to RemoteMediaLoad.Failed(failure.messageRes))
+                if (failure == null) it - messageID
+                else it + (messageID to RemoteMediaLoad.Failed(failure.messageRes))
             }
         }
+        val existing = downloads.putIfAbsent(messageID, job)
+        if (existing != null) {
+            job.cancel()
+            return existing
+        }
+        job.invokeOnCompletion { downloads.remove(messageID, job) }
+        job.start()
+        return job
+    }
+
+    private fun findLocalMediaFile(messageID: String): File? {
+        val stored = AppStateStore.privateMessages.value.values
+            .asSequence()
+            .flatten()
+            .firstOrNull { it.id == messageID }
+            ?: return null
+        if (stored.remoteMedia != null) return null
+        return File(stored.content).takeIf { it.isFile }
     }
 
     private suspend fun download(reference: RemoteMediaReference, messageID: String) {
@@ -254,7 +363,7 @@ class RemoteMediaService internal constructor(
             maxBytes = reference.sizeBytes + RemoteMediaCipher.OVERHEAD_BYTES
         )
         val content = RemoteMediaCipher.open(blob, reference)
-        val imageBounds = if (reference.messageType == BitchatMessageType.Image) requireSafeImage(content) else null
+        if (reference.messageType == BitchatMessageType.Image) requireSafeImage(content)
 
         // A saved file must end up either owned by its message or deleted, even during a panic wipe.
         withContext(NonCancellable) {
@@ -271,9 +380,6 @@ class RemoteMediaService internal constructor(
             } catch (error: Exception) {
                 throw RemoteMediaException(Reason.STORAGE, error)
             }
-            // Known before the message switches to the photo, so its card is laid out at the
-            // photo's shape from its first frame instead of resizing once the header is read.
-            imageBounds?.let { (width, height) -> ImageUtils.rememberImageBounds(path, width, height) }
             if (!AppStateStore.replacePrivateMessageContent(messageID, path)) {
                 FileUtils.deleteStoredMediaPaths(context, listOf(path))
                 throw RemoteMediaException(Reason.STORAGE)
@@ -281,11 +387,8 @@ class RemoteMediaService internal constructor(
         }
     }
 
-    /**
-     * A small file can still decode to a bitmap that exhausts memory, so check before showing it.
-     * Returns the image's width and height.
-     */
-    private fun requireSafeImage(content: ByteArray): Pair<Int, Int> {
+    /** A small file can still decode to a bitmap that exhausts memory, so check before showing it. */
+    private fun requireSafeImage(content: ByteArray) {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeByteArray(content, 0, content.size, bounds)
         if (bounds.outWidth !in 1..MAX_IMAGE_SIDE_PIXELS ||
@@ -293,7 +396,6 @@ class RemoteMediaService internal constructor(
         ) {
             throw RemoteMediaException(Reason.FAILED_SAFETY_CHECK)
         }
-        return bounds.outWidth to bounds.outHeight
     }
 
     // Lifecycle
@@ -356,8 +458,9 @@ class RemoteMediaService internal constructor(
                             override suspend fun send(
                                 conversationID: String,
                                 messageID: String,
-                                content: String
-                            ) = runtime.sendPrepared(messageID, content, conversationID)
+                                content: String,
+                                walkiePtt: WalkiePttPayload?
+                            ) = runtime.sendPrepared(messageID, content, conversationID, walkiePtt)
                         }
                     )
                 }.also { instance = it }

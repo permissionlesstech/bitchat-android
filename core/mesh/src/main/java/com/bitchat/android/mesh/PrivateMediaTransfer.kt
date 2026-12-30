@@ -31,12 +31,25 @@ class PreparedPrivateMediaTransfer constructor(
     }
 }
 
+/** Why a private file was not sent, as far as the sender can do something about it. */
+enum class PrivateMediaRejection {
+    /** Too big for the mesh. */
+    TOO_LARGE,
+
+    /** This contact's app could receive encrypted files before, and does not say so now. */
+    NOT_ENCRYPTABLE,
+    OTHER
+}
+
 sealed interface PrivateMediaPreparation {
     data class Ready(val transfer: PreparedPrivateMediaTransfer) : PrivateMediaPreparation
     data class RequiresLegacyConsent(val warning: String) : PrivateMediaPreparation
     data object NeedsHandshake : PrivateMediaPreparation
     data object AwaitingPeerState : PrivateMediaPreparation
-    data class Rejected(val reason: String) : PrivateMediaPreparation
+    data class Rejected(
+        val reason: String,
+        val cause: PrivateMediaRejection = PrivateMediaRejection.OTHER
+    ) : PrivateMediaPreparation
 }
 
 data class BuiltPrivateMediaTransfer(
@@ -69,7 +82,10 @@ sealed interface PrivateMediaBuildOutcome {
     data class RequiresLegacyConsent(val warning: String) : PrivateMediaBuildOutcome
     data object NeedsHandshake : PrivateMediaBuildOutcome
     data object AwaitingPeerState : PrivateMediaBuildOutcome
-    data class Rejected(val reason: String) : PrivateMediaBuildOutcome
+    data class Rejected(
+        val reason: String,
+        val cause: PrivateMediaRejection = PrivateMediaRejection.OTHER
+    ) : PrivateMediaBuildOutcome
 }
 
 sealed interface PrivateMediaEncryptionResult {
@@ -122,7 +138,8 @@ class PrivateMediaTransferPreparer(
         // and packet serialization make additional full-size copies.
         if (file.content.size.toLong() > absolutePayloadUpperBound) {
             return PrivateMediaBuildOutcome.Rejected(
-                "File exceeds the private-media v1 limit of 256 final mesh fragments"
+                "File exceeds the private-media v1 limit of 256 final mesh fragments",
+                PrivateMediaRejection.TOO_LARGE
             )
         }
 
@@ -144,7 +161,7 @@ class PrivateMediaTransferPreparer(
             PrivateMediaPolicyDecision.AwaitingPeerState ->
                 return PrivateMediaBuildOutcome.AwaitingPeerState
             is PrivateMediaPolicyDecision.Blocked ->
-                return PrivateMediaBuildOutcome.Rejected(policy.reason)
+                return PrivateMediaBuildOutcome.Rejected(policy.reason, PrivateMediaRejection.NOT_ENCRYPTABLE)
         }
 
         val filePayload = file.encode()
@@ -222,12 +239,14 @@ class PrivateMediaTransferPreparer(
         val fragments = fragment(finalized, maxPrivateFragments)
         if (fragments.isEmpty()) {
             return PrivateMediaBuildOutcome.Rejected(
-                "File exceeds the private-media v1 limit of 256 final mesh fragments"
+                "File exceeds the private-media v1 limit of 256 final mesh fragments",
+                PrivateMediaRejection.TOO_LARGE
             )
         }
         if (fragments.size > maxPrivateFragments) {
             return PrivateMediaBuildOutcome.Rejected(
-                "File exceeds the private-media v1 limit of 256 final mesh fragments"
+                "File exceeds the private-media v1 limit of 256 final mesh fragments",
+                PrivateMediaRejection.TOO_LARGE
             )
         }
 

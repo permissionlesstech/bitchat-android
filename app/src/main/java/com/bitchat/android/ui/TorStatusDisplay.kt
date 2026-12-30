@@ -14,7 +14,7 @@ import com.bitchat.android.ui.theme.LocalPaperPalette
 @Immutable
 internal data class TorStatusDisplay(val label: String, val color: Color)
 
-/** Green only once Tor is actually up, red when it is off or failed; in between is neutral. */
+/** Green only while Tor is actually usable, red when it is off or failed; in between is neutral. */
 @Composable
 internal fun torStatusDisplay(status: TorStatus): TorStatusDisplay {
     val palette = LocalPaperPalette.current
@@ -23,8 +23,10 @@ internal fun torStatusDisplay(status: TorStatus): TorStatusDisplay {
             TorStatusDisplay(stringResource(R.string.place_feed_tor_off), palette.accentRed)
         status.state == TorState.ERROR ->
             TorStatusDisplay(stringResource(R.string.tor_status_failed), palette.accentRed)
-        status.running && status.bootstrapPercent >= 100 ->
+        status.isConnected ->
             TorStatusDisplay(stringResource(R.string.place_feed_tor_connected), palette.accentGreen)
+        status.isProxyReady ->
+            TorStatusDisplay(stringResource(R.string.globe_connecting), palette.inkMuted)
         status.running ->
             TorStatusDisplay(
                 stringResource(R.string.place_feed_tor_connecting, status.bootstrapPercent),

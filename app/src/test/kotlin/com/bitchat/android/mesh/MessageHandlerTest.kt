@@ -1,12 +1,16 @@
 package com.bitchat.android.mesh
 
 import android.os.Build
+import com.bitchat.android.favorites.FavoriteControlMessage
+import com.bitchat.android.favorites.FavoritesPersistenceService
+import com.bitchat.android.identity.SecureIdentityStateManager
 import com.bitchat.android.model.IdentityAnnouncement
 import com.bitchat.android.model.AuthenticatedPeerState
 import com.bitchat.android.model.BitchatFilePacket
 import com.bitchat.android.model.NoisePayload
 import com.bitchat.android.model.NoisePayloadType
 import com.bitchat.android.model.PeerCapabilities
+import com.bitchat.android.model.PrivateMessagePacket
 import com.bitchat.android.model.RoutedPacket
 import com.bitchat.android.noise.NoisePeerIdentity
 import com.bitchat.android.noise.AuthenticatedNoiseSession
@@ -14,6 +18,7 @@ import com.bitchat.android.noise.NoiseDecryptionResult
 import com.bitchat.android.protocol.BitchatPacket
 import com.bitchat.android.protocol.MessageType
 import com.bitchat.android.protocol.SpecialRecipients
+import com.bitchat.android.services.ContactIdentityResolver
 import com.bitchat.android.services.meshgraph.MeshGraphService
 import com.bitchat.android.util.AppConstants
 import kotlinx.coroutines.runBlocking
@@ -31,6 +36,7 @@ import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.never
+import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import org.robolectric.RobolectricTestRunner
@@ -125,6 +131,21 @@ class MessageHandlerTest {
                 eq(capabilities),
                 anyOrNull(),
                 eq(packet.timestamp.toLong())
+            )
+        }
+    }
+
+    @Test
+    fun `handleAnnounce names a peer that announced nothing to see after its ID`() {
+        runBlocking {
+            for (blank in listOf("", "   ", "\u200B")) {
+                val packet = announcePacket(ageMs = 0, nickname = blank)
+                assertTrue(handler.handleAnnounce(RoutedPacket(packet, peerID, "direct-link")))
+            }
+
+            verify(delegate, times(3)).updatePeerInfoFromVerifiedAnnouncement(
+                eq(peerID), eq("anon${peerID.take(4)}"), any(), any(), eq(true),
+                anyOrNull(), anyOrNull(), any()
             )
         }
     }
@@ -563,6 +584,92 @@ class MessageHandlerTest {
         assertTrue(handler.handleNoiseEncrypted(RoutedPacket(encryptedPacket(), peerID, "direct-link")))
     }
 
+    private class RecordingVideoSink : LiveVideoSink {
+        val frames = mutableListOf<ByteArray>()
+
+        override fun handleFrame(
+            peerID: String,
+            nickname: String,
+            isPrivate: Boolean,
+            payload: ByteArray,
+            timestampMs: Long
+        ): Boolean {
+            frames += payload
+            return true
+        }
+
+        override fun absorbFinalizedVideo(message: com.bitchat.android.model.BitchatMessage): Boolean = false
+    }
+
+    private fun publicVideoPacket(payload: ByteArray, recipient: ByteArray?) = BitchatPacket(
+        version = 1u,
+        type = MessageType.VIDEO_FRAME.value,
+        senderID = MeshPacketUtils.hexStringToByteArray(peerID),
+        recipientID = recipient,
+        timestamp = System.currentTimeMillis().toULong(),
+        payload = payload,
+        signature = signature,
+        ttl = 1u
+    )
+
+    private val videoStreamID = ByteArray(8) { (0x30 + it).toByte() }
+    private val videoMedia = com.bitchat.android.features.video.VideoBurstPacket.create(
+        videoStreamID,
+        0,
+        com.bitchat.android.features.video.VideoBurstPacket.Kind.Canceled
+    )!!.encode()
+    private val videoReport = com.bitchat.android.features.video.VideoBurstPacket.create(
+        videoStreamID,
+        0,
+        com.bitchat.android.features.video.VideoBurstPacket.Kind.Feedback(false, 40, 10, 10)
+    )!!.encode()
+
+    private fun withVideoSink(block: (RecordingVideoSink) -> Unit) {
+        val previous = LiveVideoIngress.sink
+        val sink = RecordingVideoSink()
+        LiveVideoIngress.sink = sink
+        try {
+            whenever(delegate.getBroadcastRecipient()).thenReturn(SpecialRecipients.BROADCAST)
+            whenever(delegate.getPeerInfo(peerID)).thenReturn(verifiedPeerInfo())
+            block(sink)
+        } finally {
+            LiveVideoIngress.sink = previous
+        }
+    }
+
+    @Test
+    fun `public live video media must be broadcast and a viewer report must be addressed`() = withVideoSink { sink ->
+        val me = MeshPacketUtils.hexStringToByteArray(myPeerID)
+        assertTrue(handler.handlePublicVideoFrame(RoutedPacket(publicVideoPacket(videoMedia, SpecialRecipients.BROADCAST), peerID)))
+        assertTrue(handler.handlePublicVideoFrame(RoutedPacket(publicVideoPacket(videoReport, me), peerID)))
+        assertEquals(2, sink.frames.size)
+
+        // Media aimed at one peer and a report sent to everyone are both refused, so neither
+        // is read here nor relayed.
+        assertFalse(handler.handlePublicVideoFrame(RoutedPacket(publicVideoPacket(videoMedia, me), peerID)))
+        assertFalse(handler.handlePublicVideoFrame(RoutedPacket(publicVideoPacket(videoReport, SpecialRecipients.BROADCAST), peerID)))
+        assertEquals(2, sink.frames.size)
+    }
+
+    @Test
+    fun `a viewer report for another streamer is relayed without being read`() = withVideoSink { sink ->
+        val other = MeshPacketUtils.hexStringToByteArray("5555666677778888")
+        assertTrue(handler.handlePublicVideoFrame(RoutedPacket(publicVideoPacket(videoReport, other), peerID)))
+        assertTrue("another streamer's report must never reach the local player", sink.frames.isEmpty())
+
+        // A malformed one is not relayed either.
+        val malformed = videoReport.copyOf(videoReport.size - 1)
+        assertFalse(handler.handlePublicVideoFrame(RoutedPacket(publicVideoPacket(malformed, other), peerID)))
+    }
+
+    @Test
+    fun `a viewer report from an unverified peer is refused`() = withVideoSink { sink ->
+        whenever(delegate.getPeerInfo(peerID)).thenReturn(verifiedPeerInfo(isVerified = false))
+        val me = MeshPacketUtils.hexStringToByteArray(myPeerID)
+        assertFalse(handler.handlePublicVideoFrame(RoutedPacket(publicVideoPacket(videoReport, me), peerID)))
+        assertTrue(sink.frames.isEmpty())
+    }
+
     private fun verifiedPeerInfo(isVerified: Boolean = true): PeerInfo = PeerInfo(
         id = peerID,
         nickname = nickname,
@@ -592,7 +699,8 @@ class MessageHandlerTest {
         ageMs: Long,
         ttl: UByte = (AppConstants.MESSAGE_TTL_HOPS.toInt() - 1).toUByte(),
         capabilities: PeerCapabilities? = null,
-        noisePublicKey: ByteArray = noiseKey
+        noisePublicKey: ByteArray = noiseKey,
+        nickname: String = this.nickname
     ): BitchatPacket {
         val announcement = IdentityAnnouncement(
             nickname = nickname,
@@ -1096,5 +1204,57 @@ class MessageHandlerTest {
         } finally {
             pm.shutdown()
         }
+    }
+
+    @Test
+    fun `a signed npub over a session replaces one somebody else claimed, a plain one does not`() {
+        val prefs = RuntimeEnvironment.getApplication()
+            .getSharedPreferences("mesh-favorite-test", android.content.Context.MODE_PRIVATE)
+        prefs.edit().clear().commit()
+        FavoritesPersistenceService.initializeForTesting(SecureIdentityStateManager(prefs, testOnly = true))
+        val verifierBefore = FavoriteControlMessage.acceptanceVerifier
+        try {
+            val favorites = FavoritesPersistenceService.shared
+            val (claimed, own, other) = listOf("11", "22", "33").map {
+                requireNotNull(ContactIdentityResolver.npubFromHex(it.repeat(32)))
+            }
+            whenever(delegate.getPeerInfo(peerID)).thenReturn(verifiedPeerInfo())
+            fun signed(npub: String) = "[FAVORITED]:$npub:k:s:b"
+
+            favorites.updateNostrPublicKey(noiseKey, claimed)
+            FavoriteControlMessage.acceptanceVerifier = { _, _ -> true }
+            receivePrivateMessage("[FAVORITED]:$own")
+            assertEquals(claimed, favorites.findNostrPubkey(noiseKey))
+            assertTrue(favorites.getFavoriteStatus(noiseKey)?.theyFavoritedUs == true)
+
+            receivePrivateMessage(signed(own))
+            assertEquals(own, favorites.findNostrPubkey(noiseKey))
+
+            FavoriteControlMessage.acceptanceVerifier = { _, _ -> false }
+            receivePrivateMessage(signed(other))
+            FavoriteControlMessage.acceptanceVerifier = null
+            receivePrivateMessage(signed(other))
+            assertEquals(own, favorites.findNostrPubkey(noiseKey))
+
+            // Nor can they take the npub of someone else.
+            FavoriteControlMessage.acceptanceVerifier = { _, _ -> true }
+            favorites.updateNostrPublicKey(ByteArray(32) { 0x0C }, other)
+            receivePrivateMessage(signed(other))
+            assertEquals(own, favorites.findNostrPubkey(noiseKey))
+        } finally {
+            FavoriteControlMessage.acceptanceVerifier = verifierBefore
+            FavoritesPersistenceService.resetForTesting()
+        }
+    }
+
+    private fun receivePrivateMessage(content: String) = runBlocking {
+        val message = requireNotNull(PrivateMessagePacket("message-id", content).encode())
+        whenever(delegate.decryptFromPeer(any(), eq(peerID))).thenReturn(
+            NoiseDecryptionResult(
+                NoisePayload(NoisePayloadType.PRIVATE_MESSAGE, message).encode(),
+                authenticatedSession
+            )
+        )
+        handler.handleNoiseEncrypted(RoutedPacket(encryptedPacket(), peerID, "direct-link"))
     }
 }

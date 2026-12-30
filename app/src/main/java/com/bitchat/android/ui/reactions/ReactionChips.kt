@@ -1,5 +1,18 @@
 package com.bitchat.android.ui.reactions
 
+import com.bitchat.android.core.ui.component.paper.PaperReveal
+import com.bitchat.android.ui.AnimatedCount
+import com.bitchat.android.ui.easedHeight
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import kotlin.math.roundToInt
+import com.bitchat.android.core.ui.component.paper.PaperRevealStyle
+import com.bitchat.android.core.ui.component.paper.PaperRevealEach
+import androidx.compose.animation.core.FastOutSlowInEasing
 import com.bitchat.android.ui.theme.animatePaperColorAsState
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.animation.core.tween
@@ -14,6 +27,7 @@ import com.bitchat.android.ui.theme.BitchatMotion
 import com.bitchat.android.ui.theme.LocalPaperPalette
 import com.bitchat.android.ui.theme.PaperType
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.height
@@ -24,7 +38,6 @@ import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -53,13 +66,12 @@ fun ReactionChips(
     // Material would pad each chip to 48dp and push the messages apart. Compose still extends the
     // touch area past the visible chip.
     CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides 0.dp) {
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(
-                6.dp,
-                if (alignEnd) Alignment.End else Alignment.Start,
-            ),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
+        Box(
+            propagateMinConstraints = true,
             modifier = modifier
+                // A chip that starts a second line opens it over time. Around the chips, not on
+                // their row: that is measured twice per frame, at its new and at its shown height.
+                .easedHeight(tween(BitchatMotion.STANDARD_MS, easing = FastOutSlowInEasing), Alignment.Top)
                 .then(
                     if (overlapBubble) {
                         Modifier.tuckUnder().padding(start = 12.dp, end = 12.dp, bottom = 4.dp)
@@ -68,21 +80,30 @@ fun ReactionChips(
                     }
                 ),
         ) {
-            reactions.forEach { reaction ->
-                // Keyed, so when an earlier chip goes away its colour animation does not pass to
-                // the chip that slides into its place.
-                key(reaction.emoji) {
-                    ReactionChip(
-                        emoji = reaction.emoji,
-                        count = reaction.count,
-                        isMine = reaction.isMine,
-                        onToggle = {
-                            haptic.performHapticFeedback(HapticFeedbackType.ContextClick)
-                            onToggle(reaction.emoji)
-                        },
-                        outlined = overlapBubble,
-                    )
-                }
+            PaperRevealEach(
+                items = reactions,
+                itemKey = { it.emoji },
+                style = PaperRevealStyle.Overlay,
+                container = { chips ->
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(
+                            6.dp,
+                            if (alignEnd) Alignment.End else Alignment.Start,
+                        ),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) { chips() }
+                },
+            ) { reaction ->
+                ReactionChip(
+                    emoji = reaction.emoji,
+                    count = reaction.count,
+                    isMine = reaction.isMine,
+                    onToggle = {
+                        haptic.performHapticFeedback(HapticFeedbackType.ContextClick)
+                        onToggle(reaction.emoji)
+                    },
+                    outlined = overlapBubble,
+                )
             }
         }
     }
@@ -122,8 +143,11 @@ fun ReactionChip(
     CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides 0.dp) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterHorizontally),
+            horizontalArrangement = Arrangement.Center,
             modifier = modifier
+                // Keeps its own width while the room it is given still eases towards it, which
+                // would cut off the emoji.
+                .wrapContentWidth(Alignment.Start, unbounded = true)
                 .paperSurface(
                     palette = palette,
                     shape = PaperShapes.Pill,
@@ -148,17 +172,42 @@ fun ReactionChip(
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f, fill = false),
             )
-            if (count > 1) {
-                Text(
-                    text = count.toString(),
-                    style = PaperType.monoValue,
-                    fontWeight = FontWeight.Medium,
-                    color = fg,
-                    maxLines = 1,
-                )
-            }
+            ChipCount(count, fg)
         }
     }
+}
+
+/**
+ * How many people chose a reaction, once there are two. Its room is eased here and not by a
+ * PaperReveal, whose exit keeps the final width of the chip from its row until it is over: the
+ * chips beside it would move twice.
+ */
+@Composable
+private fun ChipCount(count: Int, color: Color) {
+    val isShown = count > 1
+    val lastShown = remember { intArrayOf(count) }
+    if (isShown) lastShown[0] = count
+    val presence = animateFloatAsState(
+        if (isShown) 1f else 0f,
+        tween(BitchatMotion.STANDARD_MS, easing = FastOutSlowInEasing),
+        label = "reactionCount",
+    )
+    val hasLeft by remember { derivedStateOf { presence.value == 0f } }
+    if (!isShown && hasLeft) return
+    AnimatedCount(
+        count = lastShown[0],
+        style = PaperType.monoValue,
+        fontWeight = FontWeight.Medium,
+        color = color,
+        modifier = Modifier
+            .layout { measurable, constraints ->
+                val placeable = measurable.measure(constraints)
+                val shown = if (isLookingAhead) (if (isShown) 1f else 0f) else presence.value
+                layout((placeable.width * shown).roundToInt(), placeable.height) { placeable.placeRelative(0, 0) }
+            }
+            .graphicsLayer { alpha = presence.value }
+            .padding(start = 5.dp),
+    )
 }
 
 private fun Modifier.tuckUnder(): Modifier = layout { measurable, constraints ->

@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.Uri
 import android.os.Environment
 import android.util.Log
+import com.bitchat.android.features.media.ImageBoundsCache
 import androidx.core.content.FileProvider
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.BitchatMessageType
@@ -211,6 +212,7 @@ object FileUtils {
             "image/webp" -> ".webp"
             "application/pdf" -> ".pdf"
             "text/plain" -> ".txt"
+            "video/mp4" -> ".mp4"
             else -> if (isImage) ".jpg" else ".bin"
         }
 
@@ -221,7 +223,11 @@ object FileUtils {
         val ext = extFromMime(lowerMime)
         var safeName = if (baseName.contains('.')) baseName else baseName + ext
         var idx = 1
-        while (java.io.File(dir, safeName).exists() && idx < 1000) {
+        // The system may have deleted the file of a message that is still shown.
+        fun isTaken(name: String) = java.io.File(dir, name).let {
+            it.exists() || com.bitchat.android.services.AppStateStore.isPublicMediaPath(it.absolutePath)
+        }
+        while (isTaken(safeName) && idx < 1000) {
             val dot = safeName.lastIndexOf('.')
             safeName = if (dot > 0) {
                 val b = safeName.substring(0, dot)
@@ -233,7 +239,7 @@ object FileUtils {
             idx++
         }
 
-        return try {
+        val path = try {
             val out = java.io.File(dir, safeName)
             out.outputStream().use { it.write(file.content) }
             out.absolutePath
@@ -262,6 +268,9 @@ object FileUtils {
                 tmp.absolutePath
             }
         }
+        // Its chat card is laid out at the photo's shape from the first frame on.
+        if (isImage) ImageBoundsCache.putFrom(path, file.content)
+        return path
     }
 
     /**
@@ -272,6 +281,7 @@ object FileUtils {
         return when {
             lower.startsWith("image/") -> com.bitchat.android.model.BitchatMessageType.Image
             lower.startsWith("audio/") -> com.bitchat.android.model.BitchatMessageType.Audio
+            lower == "video/mp4" -> com.bitchat.android.model.BitchatMessageType.Video
             else -> com.bitchat.android.model.BitchatMessageType.File
         }
     }
@@ -283,6 +293,7 @@ object FileUtils {
     /** Returns true only when every media directory and the cache directory are gone. */
     fun clearAllMedia(context: Context): Boolean {
         var cleared = true
+        ImageBoundsCache.clear()
         try {
             // Clear files dir subdirectories (legacy storage and outgoing)
             val filesDir = context.filesDir
@@ -356,7 +367,8 @@ object FileUtils {
         val mediaTypes = setOf(
             BitchatMessageType.Audio,
             BitchatMessageType.Image,
-            BitchatMessageType.File
+            BitchatMessageType.File,
+            BitchatMessageType.Video
         )
         val roots = listOf(context.filesDir, context.cacheDir)
             .mapNotNull { runCatching { it.canonicalFile }.getOrNull() }

@@ -76,18 +76,46 @@ class ConversationListPreferences private constructor(
     fun draftFor(conversationID: String): String? =
         _drafts.value[normalize(conversationID)]
 
-    fun setDraft(conversationID: String, text: String) {
+    @Synchronized
+    fun setDraft(conversationID: String, text: String) =
+        storeDraft(conversationID, text, MAX_DRAFT_CHARS)
+
+    /**
+     * Returns [text] that could not be sent, on lines of its own above what was typed since. It is
+     * nowhere else any more, so it is kept whole, also if it is longer than other drafts may be.
+     */
+    @Synchronized
+    fun returnToDraft(conversationID: String, text: String) {
+        if (text.isBlank()) return
+        val typedSince = draftFor(conversationID)
+        storeDraft(
+            conversationID,
+            if (typedSince == null) text else "$text\n$typedSince",
+            MAX_DRAFT_CHARS_TOTAL
+        )
+    }
+
+    private fun storeDraft(conversationID: String, text: String, maxChars: Int) {
         val key = normalize(conversationID)
         val updated = _drafts.value.toMutableMap()
         // Reinsert edited drafts at the end so bounded eviction approximates least-recently-used.
         updated.remove(key)
-        val bounded = text.take(MAX_DRAFT_CHARS)
+        val bounded = text.take(maxChars)
         if (bounded.isNotBlank()) updated[key] = bounded
         val retained = boundDrafts(updated)
         _drafts.value = retained
         saveDrafts(retained)
     }
 
+    /** Puts [text] on a new line below the draft, unless the draft already ends with it. */
+    @Synchronized
+    fun addToDraft(conversationID: String, text: String) {
+        val draft = draftFor(conversationID)?.trimEnd().orEmpty()
+        if (draft == text || draft.endsWith("\n$text")) return
+        setDraft(conversationID, if (draft.isEmpty()) text else "$draft\n$text")
+    }
+
+    @Synchronized
     fun removeConversation(conversationID: String) {
         val key = normalize(conversationID)
         _pinned.value = _pinned.value - key
@@ -157,7 +185,7 @@ class ConversationListPreferences private constructor(
         val loaded = buildMap {
             json.keys().forEach { key ->
                 json.optString(key).takeIf(String::isNotBlank)?.let {
-                    put(normalize(key), it.take(MAX_DRAFT_CHARS))
+                    put(normalize(key), it.take(MAX_DRAFT_CHARS_TOTAL))
                 }
             }
         }

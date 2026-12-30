@@ -19,10 +19,21 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 
+/** Metadata for a completed walkie-talkie recording passed to [WalkieTransmitter]'s clip callback. */
+data class WalkieRecordedClip(
+    val filePath: String,
+    val burstIDHex: String?,
+    val durationMs: Long,
+    val streamedLiveOverMesh: Boolean
+)
+
 /** The capture side of one hold. [VoiceRecorder] in the app; a fake in tests. */
 interface WalkieRecorder {
     /** True when audio streams to listeners while it is captured. Valid after [start]. */
     val isLive: Boolean
+    val burstIDHex: String? get() = null
+    val lastDurationMs: Long get() = 0L
+    val streamedLiveOverMesh: Boolean get() = isLive
     fun start(): File?
     fun pollAmplitude(): Int
     fun stop(canceled: Boolean): File?
@@ -30,6 +41,9 @@ interface WalkieRecorder {
 
 fun VoiceRecorder.asWalkieRecorder(): WalkieRecorder = object : WalkieRecorder {
     override val isLive: Boolean get() = this@asWalkieRecorder.isLive
+    override val burstIDHex: String? get() = this@asWalkieRecorder.burstIDHex
+    override val lastDurationMs: Long get() = this@asWalkieRecorder.lastDurationMs
+    override val streamedLiveOverMesh: Boolean get() = this@asWalkieRecorder.streamedLiveOverMesh
     override fun start(): File? = this@asWalkieRecorder.start()
     override fun pollAmplitude(): Int = this@asWalkieRecorder.pollAmplitude()
     override fun stop(canceled: Boolean): File? = this@asWalkieRecorder.stop(canceled)
@@ -67,10 +81,11 @@ enum class WalkieOutcome {
 class WalkieTransmitter(
     private val scope: CoroutineScope,
     private val recorderFactory: () -> WalkieRecorder,
-    private val onSend: (filePath: String) -> Unit,
+    private val onSend: (filePath: String) -> Unit = {},
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
     private val clock: () -> Long = System::currentTimeMillis,
-    private val meterIntervalMs: Long = 50L
+    private val meterIntervalMs: Long = 50L,
+    private val onSendClip: ((WalkieRecordedClip) -> Unit)? = null
 ) {
     private val _state = MutableStateFlow<WalkieTransmitState>(WalkieTransmitState.Idle)
     val state: StateFlow<WalkieTransmitState> = _state.asStateFlow()
@@ -149,7 +164,15 @@ class WalkieTransmitter(
                 else -> WalkieOutcome.SENT
             }
             if (outcome == WalkieOutcome.SENT || outcome == WalkieOutcome.SENT_AT_LIMIT) {
-                onSend(result!!.absolutePath)
+                val durationMs = recorder.lastDurationMs.takeIf { it > 0L }
+                    ?: (clock() - startedAt).coerceAtLeast(0L)
+                val clip = WalkieRecordedClip(
+                    filePath = result!!.absolutePath,
+                    burstIDHex = recorder.burstIDHex,
+                    durationMs = durationMs,
+                    streamedLiveOverMesh = recorder.streamedLiveOverMesh
+                )
+                onSendClip?.invoke(clip) ?: onSend(clip.filePath)
             } else {
                 result?.let { runCatching { it.delete() } }
             }

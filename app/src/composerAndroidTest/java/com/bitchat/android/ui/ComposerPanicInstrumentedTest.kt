@@ -68,7 +68,7 @@ class ComposerPanicInstrumentedTest {
         compose.mainClock.autoAdvance = false
         try {
             repeat(3) {
-                compose.onNodeWithContentDescription(context.getString(R.string.cd_open_about))
+                compose.onNodeWithContentDescription(context.getString(R.string.profile_title))
                     .performClick()
             }
         } finally {

@@ -24,6 +24,7 @@ enum class NoisePayloadType(val value: UByte) {
     GROUP_INVITE(0x06u),        // Admin-signed private-group state
     GROUP_KEY_UPDATE(0x07u),    // Admin-signed roster or key change, or a key request
     VOICE_FRAME(0x08u),         // Ephemeral live push-to-talk frame
+    VIDEO_FRAME(0x0Au),         // Ephemeral live video packet
     VERIFY_CHALLENGE(0x10u),    // Verification challenge
     VERIFY_RESPONSE(0x11u),     // Verification response
     FILE_TRANSFER(0x20u),

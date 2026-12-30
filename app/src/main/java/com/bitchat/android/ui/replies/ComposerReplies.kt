@@ -5,6 +5,7 @@ import com.bitchat.android.model.ReplyTarget
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.update
 
 /**
@@ -25,25 +26,29 @@ class ComposerReplies {
         _targets.update { it - composer }
     }
 
-    /** Ends the reply once it is sent, unless another message was chosen meanwhile. */
-    fun sent(composer: String, target: ReplyTarget) {
-        _targets.update { if (it[composer] == target) it - composer else it }
+    /** Ends the reply, since its text is on its way out, and returns what it quoted. */
+    fun take(composer: String): ReplyTarget? = _targets.getAndUpdate { it - composer }[composer]
+
+    /** Returns a reply that could not be sent, unless another message was chosen meanwhile. */
+    fun putBack(composer: String, target: ReplyTarget) {
+        _targets.update { if (composer in it) it else it + (composer to target) }
     }
 
     fun clearAll() {
         _targets.value = emptyMap()
     }
 
-    /**
-     * What to send for [text] typed into [composer]: the text with the quote in front while a
-     * reply is open. Commands are never quoted, as on iOS. [maxUtf8Bytes] limits a reply that has
-     * to fit a fixed-size field.
-     */
-    fun payload(composer: String, text: String, maxUtf8Bytes: Int? = null): String {
-        val target = _targets.value[composer] ?: return text
-        if (text.startsWith("/")) return text
-        return if (maxUtf8Bytes != null) MessageReplyCodec.encode(target, text, maxUtf8Bytes)
-        else MessageReplyCodec.encode(target, text)
+    companion object {
+        /**
+         * What to send for [text] in reply to [target]: the text with the quote in front.
+         * Commands are never quoted, as on iOS. [maxUtf8Bytes] limits a reply that has to fit a
+         * fixed-size field.
+         */
+        fun payload(target: ReplyTarget?, text: String, maxUtf8Bytes: Int? = null): String = when {
+            target == null || text.startsWith("/") -> text
+            maxUtf8Bytes != null -> MessageReplyCodec.encode(target, text, maxUtf8Bytes)
+            else -> MessageReplyCodec.encode(target, text)
+        }
     }
 }
 

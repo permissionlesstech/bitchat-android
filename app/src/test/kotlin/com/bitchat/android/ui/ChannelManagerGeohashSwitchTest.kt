@@ -23,7 +23,8 @@ class ChannelManagerGeohashSwitchTest {
             messageManager = mock(),
             dataManager = mock(),
             coroutineScope = testScope,
-            onSwitchToMeshLocation = { meshLocationResetCount++ }
+            onSwitchToMeshLocation = { meshLocationResetCount++ },
+            strings = EnglishStrings
         )
 
         manager.switchToChannel("#test")

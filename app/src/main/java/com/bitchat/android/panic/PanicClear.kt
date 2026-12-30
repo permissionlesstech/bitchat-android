@@ -4,8 +4,10 @@ import com.bitchat.android.ui.session.ConversationDirectory
 import android.app.Application
 import android.content.Intent
 import android.util.Log
+import com.bitchat.android.board.MeshBoardTraffic
 import com.bitchat.android.bridge.BridgeRuntime
 import com.bitchat.android.features.media.remote.RemoteMediaService
+import com.bitchat.android.features.video.LiveVideoManager
 import com.bitchat.android.features.voice.LiveVoiceManager
 import com.bitchat.android.geohash.LocationChannelManager
 import com.bitchat.android.groups.GroupRuntime
@@ -20,6 +22,7 @@ import com.bitchat.android.ui.ChannelManager
 import com.bitchat.android.ui.MediaSendingManager
 import com.bitchat.android.ui.MessageManager
 import com.bitchat.android.ui.PrivateChatManager
+import com.bitchat.android.ui.notices.NoticeDraft
 import com.bitchat.android.ui.session.ChatSessionScope
 import com.bitchat.android.ui.session.ChatSessionStartup
 import com.bitchat.android.ui.session.GeohashSession
@@ -94,6 +97,7 @@ class PanicClear internal constructor(
         mediaSendingManager: MediaSendingManager,
         remoteMediaService: RemoteMediaService,
         liveVoiceManager: LiveVoiceManager,
+        liveVideoManager: LiveVideoManager,
         geohashSession: GeohashSession,
         meshAccess: MeshAccess,
         messageManager: MessageManager,
@@ -115,6 +119,7 @@ class PanicClear internal constructor(
             runCatching { mediaSendingManager.clearPendingPrivateMediaConsent() }
             runCatching { remoteMediaService.cancelAll() }
             runCatching { liveVoiceManager.reset() }
+            runCatching { liveVideoManager.reset() }
         },
         releaseRelays = {
             runCatching { geohashSession.panicReleaseRelays() }
@@ -123,6 +128,7 @@ class PanicClear internal constructor(
             chatSessionStartup.resetIdentityCache()
             runCatching { meshAccess.unified.clearAllInternalData() }
             runCatching { MeshServiceHolder.clearForPanic() }
+            runCatching { MeshBoardTraffic.store?.wipe() }
             // Bounded wait: a wedged archive or SQLite worker cannot stall panic; SandboxWipe deletes the files.
             withTimeoutOrNull(CONVERSATION_CLEAR_TIMEOUT_MS) {
                 runCatching { MeshServiceHolder.awaitArchiveIdle() }
@@ -136,8 +142,9 @@ class PanicClear internal constructor(
             messageManager.clearAllMessages()
             channelManager.clearAllChannels()
             privateChatManager.clearAllPrivateChats()
-            messageSender.clearAllReplies()
+            messageSender.clearForPanic()
             conversationDirectory.clearDeletionNotice()
+            NoticeDraft.current.clear()
         },
         blankFrame = {
             // Yield one main-thread turn so Compose commits the cleared screen before disk teardown.
@@ -157,6 +164,7 @@ class PanicClear internal constructor(
             }
             runCatching { meshAccess.unified.clearAllInternalData() }
             runCatching { MeshServiceHolder.clearForPanic() }
+            runCatching { MeshBoardTraffic.store?.wipe() }
             runCatching { MeshServiceHolder.awaitArchiveIdle() }
             runCatching { GossipMessageArchive.wipeDefault(application) }
             runCatching { WifiAwareController.stopForPanic() }

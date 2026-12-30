@@ -181,7 +181,8 @@ class FragmentManager internal constructor(
                     timestamp = packet.timestamp,
                     payload = fragmentPayload.encode(),
                     route = packet.route,
-                    signature = null // iOS: signature: nil
+                    signature = null, // iOS: signature: nil
+                    isSyncReply = packet.isSyncReply
                 )
 
                 fragments.add(fragmentPacket)
