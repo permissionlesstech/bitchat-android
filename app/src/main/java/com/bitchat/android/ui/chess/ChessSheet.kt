@@ -865,7 +865,7 @@ private fun PlayerBar(
             }
             val fg = when {
                 isTicking && isLow -> ChessThemeColors.OnPrimary
-                isTicking -> Color.Black
+                isTicking -> ChessThemeColors.OnInk
                 else -> ChessThemeColors.TextSecondary
             }
             val totalSec = maxOf(0, (remainingMs + 999) / 1000)

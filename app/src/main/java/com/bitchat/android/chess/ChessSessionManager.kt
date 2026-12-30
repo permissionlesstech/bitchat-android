@@ -657,17 +657,18 @@ class ChessSessionManager(context: Context? = null) {
      * Packets are replayed in durable arrival order without sending or rating again.
      */
     fun restoreHistoricalPackets(packets: List<ChessHistoricalPacket>) {
-        if (historyRestored || packets.isEmpty()) return
+        if (historyRestored) return
         historyRestored = true
+        if (packets.isEmpty()) return
         historyReplay = true
         suppressRating = true
+        val lastReceiptByGame = mutableMapOf<String, Long>()
         try {
             val ordered = if (packets.any { it.arrivalSequence > 0L }) {
                 packets.sortedWith(compareBy<ChessHistoricalPacket> { it.arrivalSequence }.thenBy { it.messageID })
             } else {
                 packets
             }
-            val lastReceiptByGame = mutableMapOf<String, Long>()
             for (packet in ordered) {
                 val wire = ChessWireMessage.decode(packet.raw) ?: continue
                 val gameID = if (wire.t == ChessWireKind.REMATCH) (wire.ng ?: wire.g) else wire.g
@@ -678,24 +679,24 @@ class ChessSessionManager(context: Context? = null) {
                     handleIncomingMessage(packet.raw, packet.peerKey, packet.senderName)
                 }
             }
-            val now = clockNow()
-            val wall = wallNow()
-            _matches.update { current ->
-                current.mapValues { (id, session) ->
-                    if (session.status == ChessMatchStatus.ACTIVE && !session.state.outcome.isFinished) {
-                        val receivedAt = lastReceiptByGame[id]
-                        val elapsed = if (receivedAt != null) maxOf(0L, wall - receivedAt) else 0L
-                        applyElapsedClock(session.copy(lastClockTickMs = now - elapsed), now)
-                    } else {
-                        session
-                    }
-                }
-            }
-            ensureClockRunning()
         } finally {
             historyReplay = false
             suppressRating = false
         }
+        val now = clockNow()
+        val wall = wallNow()
+        _matches.update { current ->
+            current.mapValues { (id, session) ->
+                if (session.status == ChessMatchStatus.ACTIVE && !session.state.outcome.isFinished) {
+                    val receivedAt = lastReceiptByGame[id]
+                    val elapsed = if (receivedAt != null) maxOf(0L, wall - receivedAt) else 0L
+                    applyElapsedClock(session.copy(lastClockTickMs = now - elapsed), now)
+                } else {
+                    session
+                }
+            }
+        }
+        ensureClockRunning()
     }
 
     private fun applyLocalHistoricalPacket(wire: ChessWireMessage, packet: ChessHistoricalPacket) {
@@ -708,6 +709,9 @@ class ChessSessionManager(context: Context? = null) {
             ChessWireKind.ACCEPT -> acceptInvite(wire.g)
             ChessWireKind.DECLINE -> declineInvite(wire.g)
             ChessWireKind.MOVE -> {
+                val currentBefore = _matches.value[wire.g] ?: return
+                val expectedPly = currentBefore.state.moveHistory.size + 1
+                if (wire.ply != null && wire.ply != expectedPly) return
                 val moved = wire.u?.let { ChessMove.fromUci(it) }?.let { makeLocalMove(it, wire.g) } ?: false
                 val remaining = wire.ms
                 val current = _matches.value[wire.g]

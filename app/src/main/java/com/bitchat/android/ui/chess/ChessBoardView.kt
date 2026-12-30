@@ -60,7 +60,8 @@ data class ChessPaletteColors(
     val textGreen: Color,
     val checkRed: Color,
     val textPrimary: Color,
-    val textSecondary: Color
+    val textSecondary: Color,
+    val onInk: Color
 )
 
 fun chessPaletteColors(palette: PaperPalette) = ChessPaletteColors(
@@ -72,7 +73,8 @@ fun chessPaletteColors(palette: PaperPalette) = ChessPaletteColors(
     textGreen = palette.accentGreen,
     checkRed = palette.accentRed,
     textPrimary = palette.ink,
-    textSecondary = palette.inkMuted
+    textSecondary = palette.inkMuted,
+    onInk = palette.onInk
 )
 
 object ChessThemeColors {
@@ -99,6 +101,8 @@ object ChessThemeColors {
         @Composable get() = LocalPaperPalette.current.ink
     val TextSecondary: Color
         @Composable get() = LocalPaperPalette.current.inkMuted
+    val OnInk: Color
+        @Composable get() = LocalPaperPalette.current.onInk
 }
 
 @Composable
