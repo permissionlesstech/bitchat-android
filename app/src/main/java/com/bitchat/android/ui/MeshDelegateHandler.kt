@@ -298,15 +298,6 @@ class MeshDelegateHandler(
                     mesh.sendReadReceipt(message.id, meshPeerID, nickname)
                 }
             } catch (_: Exception) { }
-
-            // Ensure unread badge is cleared for this peer immediately.
-            try {
-                val current = state.getUnreadPrivateMessagesValue().toMutableSet()
-                val changed = current.remove(senderPeerID) or current.remove(senderConversationID)
-                if (changed) {
-                    state.setUnreadPrivateMessages(current)
-                }
-            } catch (_: Exception) { }
         } else {
             android.util.Log.d("MeshDelegateHandler", "Skipping read receipt - chat not focused (background: $isAppInBackground, current peer: $currentPrivateChatPeer, sender: $senderPeerID)")
         }

@@ -60,8 +60,7 @@ internal class NostrBackgroundEventProcessor(
             override fun initiateHandshake(peerID: String) = Unit
             override fun getMyPeerID(): String = ""
         },
-        strings = application.appStrings(),
-        trackUnreadMessages = false
+        strings = application.appStrings()
     )
     private val notifications by lazy {
         NotificationManager(

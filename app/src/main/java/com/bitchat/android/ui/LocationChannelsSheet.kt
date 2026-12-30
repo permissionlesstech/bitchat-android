@@ -42,7 +42,9 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -60,6 +62,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.bitchat.android.R
+import com.bitchat.android.core.ui.component.paper.PaperButtonStyle
 import com.bitchat.android.core.ui.component.paper.PaperCard
 import com.bitchat.android.core.ui.component.paper.PaperDivider
 import com.bitchat.android.core.ui.component.paper.PaperGroup
@@ -83,6 +86,7 @@ import com.bitchat.android.geohash.GeohashBookmarksStore
 import com.bitchat.android.geohash.GeohashChannel
 import com.bitchat.android.geohash.GeohashChannelLevel
 import com.bitchat.android.geohash.LocationChannelManager
+import com.bitchat.android.invite.ChannelShare
 import com.bitchat.android.ui.placefeed.PlaceFeedLocationBlocker
 import com.bitchat.android.ui.placefeed.rememberPlaceFeedLocationAccess
 import com.bitchat.android.ui.theme.BitchatMotion
@@ -161,6 +165,16 @@ fun LocationChannelsSheet(
     }
 
     val palette = LocalPaperPalette.current
+    var pendingPrecisionShareGeohash by rememberSaveable { mutableStateOf<String?>(null) }
+    val shareChannelFormat = stringResource(R.string.channel_share_payload)
+    val requestChannelShare: (String) -> Unit = { gh ->
+        val normalized = gh.trim().lowercase()
+        if (ChannelShare.shouldWarn(normalized)) {
+            pendingPrecisionShareGeohash = normalized
+        } else {
+            sharePlainText(context, ChannelShare.payload(normalized, shareChannelFormat))
+        }
+    }
 
     val nearbyChannels = remember(availableChannels) {
         availableChannels.filter { it.level != GeohashChannelLevel.BUILDING }
@@ -245,12 +259,17 @@ fun LocationChannelsSheet(
                                     isSelected = channel == selectedChannelOutsideNearby,
                                     participantCount = geohashParticipantCounts[channel.geohash] ?: 0,
                                     trailingContent = {
-                                        ChannelBookmarkButton(
-                                            bookmarked = isBookmarked,
-                                            onClick = {
-                                                bookmarksStore.toggle(channel.geohash)
-                                            }
-                                        )
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            ChannelShareButton(
+                                                onClick = { requestChannelShare(channel.geohash) }
+                                            )
+                                            ChannelBookmarkButton(
+                                                bookmarked = isBookmarked,
+                                                onClick = {
+                                                    bookmarksStore.toggle(channel.geohash)
+                                                }
+                                            )
+                                        }
                                     },
                                     onClick = {
                                         locationManager.select(ChannelID.Location(channel))
@@ -318,10 +337,15 @@ fun LocationChannelsSheet(
                                                     isSelected = isChannelSelected(channel, selectedChannel),
                                                     participantCount = geohashParticipantCounts[geohash] ?: 0,
                                                     trailingContent = {
-                                                        ChannelBookmarkButton(
-                                                            bookmarked = geohash in bookmarks,
-                                                            onClick = { bookmarksStore.toggle(geohash) }
-                                                        )
+                                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                                            ChannelShareButton(
+                                                                onClick = { requestChannelShare(geohash) }
+                                                            )
+                                                            ChannelBookmarkButton(
+                                                                bookmarked = geohash in bookmarks,
+                                                                onClick = { bookmarksStore.toggle(geohash) }
+                                                            )
+                                                        }
                                                     },
                                                     onClick = {
                                                         if (locationManager.selectNearby(channel)) {
@@ -369,11 +393,16 @@ fun LocationChannelsSheet(
                                         isSelected = isChannelSelected(channel, selectedChannel),
                                         participantCount = geohashParticipantCounts[gh] ?: 0,
                                         trailingContent = {
-                                            ChannelBookmarkButton(
-                                                // Tapped again on its way out, the row comes back.
-                                                bookmarked = gh in bookmarks,
-                                                onClick = { bookmarksStore.toggle(gh) }
-                                            )
+                                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                                ChannelShareButton(
+                                                    onClick = { requestChannelShare(gh) }
+                                                )
+                                                ChannelBookmarkButton(
+                                                    // Tapped again on its way out, the row comes back.
+                                                    bookmarked = gh in bookmarks,
+                                                    onClick = { bookmarksStore.toggle(gh) }
+                                                )
+                                            }
                                         },
                                         onClick = {
                                             val inRegional =
@@ -441,6 +470,21 @@ fun LocationChannelsSheet(
                     }
                 )
             }
+        }
+    }
+
+    if (isPresented) {
+        pendingPrecisionShareGeohash?.let { gh ->
+            ConfirmationDialog(
+                title = stringResource(R.string.channel_share_precision_title),
+                text = stringResource(R.string.channel_share_precision_message),
+                confirm = R.string.channel_share_precision_confirm,
+                confirmStyle = PaperButtonStyle.Primary,
+                onConfirm = {
+                    sharePlainText(context, ChannelShare.payload(gh, shareChannelFormat))
+                },
+                onDismiss = { pendingPrecisionShareGeohash = null }
+            )
         }
     }
 
@@ -629,6 +673,27 @@ private fun ChannelRadio(selected: Boolean) {
                     alpha = dot
                 }
                 .background(palette.onAction, CircleShape)
+        )
+    }
+}
+
+@Composable
+private fun ChannelShareButton(
+    onClick: () -> Unit
+) {
+    val palette = LocalPaperPalette.current
+    Box(
+        modifier = Modifier
+            .size(48.dp)
+            .clip(CircleShape)
+            .pressScaleClickable(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            imageVector = PaperIcons.Share,
+            contentDescription = stringResource(R.string.channel_share_action),
+            tint = palette.inkFaint,
+            modifier = Modifier.size(19.dp)
         )
     }
 }
