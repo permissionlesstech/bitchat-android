@@ -73,6 +73,16 @@ internal class RelaySendPacer(
         var slowdown = 0
         var refusedAtMs = 0L
         var pausedUntilMs: Long? = null
+
+        fun take(priority: RelayPriority) {
+            all.take()
+            if (priority == RelayPriority.BACKGROUND) background.take()
+        }
+
+        fun giveBack(priority: RelayPriority) {
+            all.giveBack()
+            if (priority == RelayPriority.BACKGROUND) background.giveBack()
+        }
     }
 
     private val lanes = mutableMapOf<String, Lane>()
@@ -104,8 +114,7 @@ internal class RelaySendPacer(
     /** Leaves a turn to the next one, when the event had become pointless meanwhile. */
     fun giveBack(relayUrl: String, priority: RelayPriority) = synchronized(lanes) {
         val lane = lanes[relayUrl] ?: return
-        lane.all.giveBack()
-        if (priority == RelayPriority.BACKGROUND) lane.background.giveBack()
+        lane.giveBack(priority)
         serve(lane)
     }
 
@@ -206,9 +215,9 @@ internal class RelaySendPacer(
             val waitMs = waitMs(lane, next.priority, count = 1)
             if (waitMs > 0) return serveIn(lane, waitMs)
             lane.waiters.poll()
-            if (!next.turn.complete(true)) continue
-            lane.all.take()
-            if (next.priority == RelayPriority.BACKGROUND) lane.background.take()
+            lane.take(next.priority)
+            // Counted first, as whoever waits may go on at once and come back for more.
+            if (!next.turn.complete(true)) lane.giveBack(next.priority)
         }
     }
 

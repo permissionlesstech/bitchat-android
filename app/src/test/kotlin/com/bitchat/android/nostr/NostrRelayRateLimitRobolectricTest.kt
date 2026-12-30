@@ -4,6 +4,8 @@ import android.app.Application
 import com.bitchat.android.geohash.LiveLocationPrivacyGate
 import com.google.gson.JsonParser
 import java.io.IOException
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -174,21 +176,63 @@ class NostrRelayRateLimitRobolectricTest {
     }
 
     @Test
-    fun `a relay that opens while an event is handed to it gets that event once`() {
+    fun `an event sent just as the relay opens goes out once`() {
         val ownScope = CoroutineScope(Dispatchers.Unconfined + SupervisorJob())
         val eager = newManager(ownScope)
         try {
+            eager.subscribe(NostrFilter(kinds = listOf(NostrKind.TEXT_NOTE)), handler = {})
             eager.connect()
             val relay = relays.getValue(strictUrl)
-            // On its own thread, as in OkHttp, where it asks for everything that still waits.
-            relay.onNextEvent = { thread { relay.open() }.join(5_000) }
             val event = event()
-            eager.sendEvent(event, listOf(strictUrl))
-            assertEquals(null, relay.onNextEvent)
+            val isBeingSent = CountDownLatch(1)
+            val hasOpened = CountDownLatch(1)
+            lateinit var sender: Thread
+            // While the relay opens, which is when it asks for everything that waits.
+            relay.onNextRequest = {
+                relay.onNextEvent = {
+                    isBeingSent.countDown()
+                    assertTrue(hasOpened.await(5, TimeUnit.SECONDS))
+                }
+                sender = thread { eager.sendEvent(event, listOf(strictUrl)) }
+                assertTrue(isBeingSent.await(5, TimeUnit.SECONDS))
+            }
+            relay.open()
+            hasOpened.countDown()
+            sender.join(5_000)
+            assertFalse(sender.isAlive)
             assertEquals(listOf(event.id), relay.accepted)
         } finally {
             ownScope.cancel()
         }
+    }
+
+    @Test
+    fun `an event is not lost when the relay it is for never opens`() {
+        connect(strictUrl)
+        val relay = relays.getValue(strictUrl)
+        relay.drop()
+        val connects = relay.connects
+        while (relay.connects == connects) pass(1_000)
+        val event = event()
+        manager.sendEvent(event, listOf(strictUrl))
+        pass(0)
+        assertTrue(relay.accepted.isEmpty())
+        relay.drop()
+        while (relay.connects == connects + 1) pass(1_000)
+        relay.open()
+        pass(0)
+        assertEquals(listOf(event.id), relay.accepted)
+    }
+
+    @Test
+    fun `new events do not overtake those that waited for the connection`() {
+        val older = List(RelaySendPacer.BURST + 10) { event() }
+        older.forEach { manager.sendEvent(it, listOf(strictUrl)) }
+        connect(strictUrl)
+        val newer = List(5) { event() }
+        newer.forEach { manager.sendEvent(it, listOf(strictUrl)) }
+        pass(60_000)
+        assertEquals((older + newer).map { it.id }, relays.getValue(strictUrl).accepted)
     }
 
     @Test
@@ -298,12 +342,17 @@ class NostrRelayRateLimitRobolectricTest {
     private inner class StrictRelay(var perMinute: Int?) {
         val accepted = mutableListOf<String>()
         var refused = 0
+        var connects = 0
         var onNextEvent: (() -> Unit)? = null
+        var onNextRequest: (() -> Unit)? = null
         private val takenAtMs = mutableListOf<Long>()
         private var socket: Socket? = null
 
         fun connect(request: Request, listener: WebSocketListener): WebSocket =
-            Socket(request, listener).also { socket = it }
+            Socket(request, listener).also {
+                socket = it
+                connects++
+            }
 
         fun open() = requireNotNull(socket).let {
             it.listener.onOpen(
@@ -320,7 +369,13 @@ class NostrRelayRateLimitRobolectricTest {
             override fun queueSize() = 0L
             override fun send(text: String): Boolean {
                 val message = JsonParser.parseString(text).asJsonArray
-                if (message[0].asString != "EVENT") return true
+                if (message[0].asString != "EVENT") {
+                    onNextRequest?.let {
+                        onNextRequest = null
+                        it()
+                    }
+                    return true
+                }
                 onNextEvent?.let {
                     onNextEvent = null
                     it()
