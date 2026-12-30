@@ -92,7 +92,7 @@ button:focus-visible, [tabindex]:focus-visible { outline: 3px solid var(--slate)
 @keyframes pulse { 50% { scale: 1.08; } }
 @keyframes shake { 25% { transform: translateX(-5px); } 75% { transform: translateX(5px); } }
 .rise { animation: rise .35s var(--ease) both; } .shake { animation: shake .12s 3; } .pulse { animation: pulse 1.4s ease-in-out infinite; }
-#toast { position: fixed; left: 50%; bottom: 28px; transform: translate(-50%, 80px); max-width: 88vw; padding: 12px 18px; border-radius: 99px; text-align: center;
+#toast { position: fixed; left: 50%; bottom: 80px; transform: translate(-50%, 140px); max-width: 88vw; padding: 12px 18px; border-radius: 99px; text-align: center;
   background: var(--action); color: var(--on-action); font-weight: 600; font-size: 14px; transition: transform .3s var(--ease); z-index: 60; pointer-events: none; }
 #toast.on { transform: translate(-50%, 0); }
 #party { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 50; }
