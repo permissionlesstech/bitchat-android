@@ -219,6 +219,8 @@ more than one screen there, not here.
   panic wipe clears them. What went wrong shows in a card above the field, in the feed and in a
   thread.
 - The message field is the chat's: centred text, the same focus outline, a shadow nothing clips.
+- Pending photos sit in a horizontal strip above the field, so a long row can be scrolled to reach
+  later pictures and their upload status. An upload error wraps under that strip.
 - Filters scroll clear of the sort button.
 
 ## Notices
