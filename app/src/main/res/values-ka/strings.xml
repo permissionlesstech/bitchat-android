@@ -118,7 +118,6 @@
     <string name="cd_crew_radar_summary">გუნდის რადარი. %1$s</string>
     <string name="cd_crew_radar_member">%1$s, %2$s, %3$s</string>
     <string name="crew_share_title">მდებარეობის გაზიარება რეალურ დროში</string>
-    <string name="crew_share_off_hint">განახლების ინტერვალი: %1$s</string>
     <string name="crew_share_live">ზიარდება რეალურ დროში</string>
     <string name="cd_crew_share_duration">%1$s. გაზიარების ხანგრძლივობის შეცვლა</string>
     <string name="crew_share_locating">ვადგენთ თქვენს მდებარეობას…</string>
@@ -126,14 +125,19 @@
     <string name="crew_share_unavailable">მდებარეობა მიუწვდომელია</string>
     <string name="crew_share_not_sent">მდებარეობა არ გაიგზავნა</string>
     <string name="crew_share_duration_1_h">1 სთ</string>
-    <string name="crew_share_duration_3_h">3 სთ</string>
+    <string name="crew_share_duration_4_h">4 სთ</string>
     <string name="crew_share_duration_8_h">8 სთ</string>
+    <string name="crew_share_duration_24_h">24 სთ</string>
     <string name="crew_share_duration_until_stopped">შეწყვეტამდე</string>
-    <plurals name="cd_crew_share_duration_hours">
+    <plurals name="crew_share_duration_hours">
         <item quantity="one">%d საათი</item>
         <item quantity="other">%d საათი</item>
     </plurals>
-    <string name="crew_share_note">მხოლოდ ჯგუფისთვის. შეწყვეტიდან %1$s-ში ქრება.</string>
+    <plurals name="crew_share_for_hours">
+        <item quantity="one">%d საათით</item>
+        <item quantity="other">%d საათით</item>
+    </plurals>
+    <string name="crew_share_until">%1$s-მდე</string>
     <string name="crew_just_now">ახლახან</string>
     <plurals name="crew_minutes_left">
         <item quantity="one">დარჩა %d წთ</item>
@@ -142,14 +146,6 @@
     <plurals name="crew_hours_left">
         <item quantity="one">დარჩა %d სთ</item>
         <item quantity="other">დარჩა %d სთ</item>
-    </plurals>
-    <plurals name="crew_duration_minutes">
-        <item quantity="one">%d წთ</item>
-        <item quantity="other">%d წთ</item>
-    </plurals>
-    <plurals name="crew_duration_seconds">
-        <item quantity="one">%d წამი</item>
-        <item quantity="other">%d წამი</item>
     </plurals>
     <string name="crew_location_needed">საჭიროა მდებარეობის ნებართვა.</string>
     <string name="crew_location_permission_blocked">მდებარეობაზე წვდომა უარყოფილია.</string>

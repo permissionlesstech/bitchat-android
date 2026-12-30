@@ -1,5 +1,6 @@
 package com.bitchat.android.ui
 
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.indication
@@ -28,6 +29,7 @@ import androidx.compose.animation.core.Animatable
 import com.bitchat.android.util.RtlBidiHelper
 import com.bitchat.android.ui.theme.animatePaperColorAsState
 import android.app.Application
+import android.text.format.DateFormat
 import android.text.format.DateUtils
 import androidx.annotation.StringRes
 import androidx.compose.animation.ExperimentalSharedTransitionApi
@@ -41,8 +43,8 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -87,6 +89,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -136,6 +139,7 @@ import com.bitchat.android.core.ui.component.paper.PaperShapes
 import com.bitchat.android.core.ui.component.paper.PaperSpacing
 import com.bitchat.android.core.ui.component.paper.PaperSwitch
 import com.bitchat.android.core.ui.component.paper.easedTextHeight
+import com.bitchat.android.core.ui.component.paper.paperCard
 import com.bitchat.android.core.ui.component.paper.paperSurface
 import com.bitchat.android.core.ui.component.sheet.BitchatBottomSheet
 import com.bitchat.android.core.ui.component.sheet.BitchatSheetTopBar
@@ -147,7 +151,6 @@ import com.bitchat.android.groups.CrewCheckInStatus
 import com.bitchat.android.groups.CrewGeo
 import com.bitchat.android.groups.CrewLocationBeacon
 import com.bitchat.android.groups.CrewMemberPin
-import com.bitchat.android.groups.CrewPinSharer
 import com.bitchat.android.groups.CrewRadarCenter
 import com.bitchat.android.groups.CrewRadarStore
 import com.bitchat.android.groups.CrewRelativeVector
@@ -162,9 +165,13 @@ import com.bitchat.android.ui.theme.LocalPaperPalette
 import com.bitchat.android.ui.theme.PaperType
 import com.bitchat.android.ui.theme.colorForPeer
 import java.text.NumberFormat
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import kotlin.math.cos
 import kotlin.math.roundToInt
 import kotlin.math.sin
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -609,7 +616,7 @@ internal fun CrewRadarRow(group: BitchatGroup, myFingerprint: String, onOpen: ()
     val (status, tint) = when {
         alerts.isNotEmpty() -> crewAlertText(alerts) to palette.accentRed
         share != null -> {
-            val (text, isProblem) = shareStatus(share, shareHealth)
+            val (text, isProblem) = shareStatus(shareHealth)
             when {
                 isProblem -> text to palette.accentRed
                 shareHealth == CrewShareHealth.LIVE ->
@@ -1463,196 +1470,62 @@ private const val LOW_BATTERY_PERCENT = 20
 // Our live location
 
 /**
- * Our live location. While sharing works it is one row, so that the radar follows right after
- * it; otherwise it is a card with the duration to pick and whatever keeps sharing from working.
+ * Our live location in one line, as high with sharing on as off: what it does, how long it goes on,
+ * and the switch. The time slides the durations out beneath it, on or off, and picking one slides
+ * them back in. Picking while sharing starts the share again from now.
  */
 @Composable
 private fun ShareControl(state: CrewRadarState, actions: CrewRadarActions) {
-    // The state goes along, so that the card on its way out keeps what it said.
-    PaperSwap(
-        state = state,
-        contentKey = { it.share != null && it.blocker == CrewLocationBlocker.NONE }
-    ) { shown ->
-        val share = shown.share
-        if (share != null && shown.blocker == CrewLocationBlocker.NONE) {
-            LiveShareCard(share, shown, actions)
-        } else {
-            PaperCard(modifier = Modifier.fillMaxWidth()) { ShareCard(shown, actions) }
-        }
-    }
-}
-
-/** What sharing is doing right now, and whether that is a problem the user should see. */
-@Composable
-private fun shareStatus(share: CrewShare?, health: CrewShareHealth): Pair<String, Boolean> = when {
-    share == null -> stringResource(
-        R.string.crew_share_off_hint,
-        seconds(CrewPinSharer.UPDATE_INTERVAL_MS)
-    ) to false
-    else -> when (health) {
-        CrewShareHealth.IDLE, CrewShareHealth.LOCATING ->
-            stringResource(R.string.crew_share_locating) to false
-        CrewShareHealth.LIVE -> stringResource(R.string.crew_share_live) to false
-        CrewShareHealth.NO_FIX -> stringResource(R.string.crew_share_no_fix) to true
-        CrewShareHealth.UNAVAILABLE -> stringResource(R.string.crew_share_unavailable) to true
-        CrewShareHealth.NOT_SENT -> stringResource(R.string.crew_share_not_sent) to true
-    }
-}
-
-/**
- * Two lines and a switch, the same whether sharing is on or off, so that turning it on only
- * folds the rest of the card away. Stacked, so that nothing competes for width on a small phone.
- */
-@Composable
-private fun ShareRow(
-    modifier: Modifier = Modifier,
-    text: @Composable BoxScope.() -> Unit,
-    switch: @Composable () -> Unit
-) {
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(end = PaperSpacing.Card),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Box(
-            // Taller than the switch, so that this alone gives the row its height.
-            modifier = Modifier
-                .weight(1f)
-                .defaultMinSize(minHeight = 64.dp),
-            contentAlignment = Alignment.CenterStart,
-            content = text
-        )
-        Spacer(modifier = Modifier.width(8.dp))
-        switch()
-    }
-}
-
-/** A [ShareRow] of a title and what the switch does, tappable as a whole. */
-@Composable
-private fun SwitchRow(
-    title: String,
-    subtitle: String,
-    isOn: Boolean,
-    onChange: (Boolean) -> Unit,
-    isProblem: Boolean = false
-) {
     val palette = LocalPaperPalette.current
-    ShareRow(
-        modifier = Modifier.toggleable(value = isOn, role = Role.Switch, onValueChange = onChange),
-        text = {
-            Column(
-                modifier = Modifier.padding(ShareTextPadding),
-                verticalArrangement = Arrangement.spacedBy(2.dp)
-            ) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
-                    color = palette.ink
-                )
-                Text(
-                    text = subtitle,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = if (isProblem) palette.accentRed else palette.inkMuted,
-                    modifier = Modifier.easedTextHeight().semantics { liveRegion = LiveRegionMode.Polite }
-                )
-            }
-        },
-        switch = { PaperSwitch(checked = isOn, onCheckedChange = null) }
-    )
-}
-
-private val ShareTextPadding = PaddingValues(start = PaperSpacing.Card, top = 10.dp, bottom = 10.dp)
-
-/** The time left opens the durations beneath it; picking one starts the share again from now. */
-@Composable
-private fun LiveShareCard(share: CrewShare, state: CrewRadarState, actions: CrewRadarActions) {
-    val palette = LocalPaperPalette.current
-    val (status, isProblem) = shareStatus(state.share, state.shareHealth)
-    val tint = if (isProblem) palette.accentRed else palette.accentGreen
-    val switchDescription = stringResource(R.string.crew_share_title)
-    val left = timeLeft(share, state.nowMs)
-    val leftDescription = stringResource(R.string.cd_crew_share_duration, left)
-    var isChoosing by rememberSaveable { mutableStateOf(false) }
-    val arrowTurn by animateFloatAsState(
-        if (isChoosing) 180f else 0f,
+    val isWorking = state.isSharing && state.blocker == CrewLocationBlocker.NONE
+    val (status, isProblem) = shareStatus(state.shareHealth)
+    val tint = if (isWorking && isProblem) palette.accentRed else palette.accentGreen
+    val wash by animateFloatAsState(
+        if (isWorking) 1f else 0f,
         animationSpec = tween(BitchatMotion.STANDARD_MS),
-        label = "crewShareDurations"
+        label = "crewShareWash"
     )
+    var isChoosing by rememberSaveable { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    val closing = remember { arrayOf<Job?>(null) }
     val press = remember { MutableInteractionSource() }
-    Column(
-        modifier = Modifier
-            .tintedCard(tint)
-            // The whole card answers a press, not just the part beside the switch.
-            .indication(press, LocalIndication.current)
-    ) {
-        ShareRow(
-            text = {
-                // Behind the text rather than around it: the status is announced when it
-                // changes, the time left is not.
-                Box(
-                    modifier = Modifier
-                        .matchParentSize()
-                        .clickable(
-                            interactionSource = press,
-                            indication = null,
-                            role = Role.Button
-                        ) { isChoosing = !isChoosing }
-                        .semantics {
-                            contentDescription = leftDescription
-                            if (isChoosing) {
-                                collapse { isChoosing = false; true }
-                            } else {
-                                expand { isChoosing = true; true }
-                            }
-                        }
-                )
-                Column(
-                    modifier = Modifier.padding(ShareTextPadding),
-                    verticalArrangement = Arrangement.spacedBy(2.dp)
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        PaperReveal(
-                            visible = state.shareHealth == CrewShareHealth.LIVE,
-                            style = PaperRevealStyle.Inline
-                        ) {
-                            PaperDot(
-                                color = palette.accentGreen,
-                                size = 7.dp,
-                                modifier = Modifier.padding(end = 8.dp)
-                            )
-                        }
-                        Text(
-                            text = status,
-                            style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold),
-                            color = tint,
-                            modifier = Modifier.easedTextHeight().semantics { liveRegion = LiveRegionMode.Polite }
-                        )
-                    }
-                    Row(
-                        modifier = Modifier.clearAndSetSemantics { },
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = left,
-                            style = PaperType.monoValue.copy(textDirection = TextDirection.Content),
-                            color = palette.inkMuted
-                        )
-                        Spacer(modifier = Modifier.width(2.dp))
-                        Icon(
-                            PaperIcons.ChevronDown,
-                            contentDescription = null,
-                            tint = palette.inkMuted,
-                            modifier = Modifier
-                                .size(16.dp)
-                                .graphicsLayer { rotationZ = arrowTurn }
-                        )
-                    }
+    Box(modifier = Modifier.fillMaxWidth()) {
+        // Modulated, because a layer of its own would cut off the shadow.
+        Box(
+            Modifier
+                .matchParentSize()
+                .graphicsLayer {
+                    alpha = 1f - wash
+                    compositingStrategy = CompositingStrategy.ModulateAlpha
                 }
-            },
-            switch = {
+                .paperCard()
+        )
+        Box(Modifier.matchParentSize().graphicsLayer { alpha = wash }.tintedCard(easedColor(tint)))
+        Column(
+            // The whole card answers a press, not just the part beside the switch.
+            modifier = Modifier.clip(PaperShapes.Card).indication(press, LocalIndication.current)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(end = PaperSpacing.Card),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                ShareTime(
+                    title = if (isWorking) status else stringResource(R.string.crew_share_title),
+                    titleColor = easedColor(if (isWorking) tint else palette.ink),
+                    isLive = isWorking && state.shareHealth == CrewShareHealth.LIVE,
+                    state = state,
+                    isChoosing = isChoosing,
+                    onChoosingChange = {
+                        closing[0]?.cancel()
+                        isChoosing = it
+                    },
+                    press = press,
+                    modifier = Modifier.weight(1f)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                val switchDescription = stringResource(R.string.crew_share_title)
                 PaperSwitch(
-                    checked = true,
+                    checked = state.isSharing,
                     onCheckedChange = actions.onSharingChange,
                     modifier = Modifier.semantics { contentDescription = switchDescription },
                     // Green, like the card it sits in.
@@ -1660,61 +1533,163 @@ private fun LiveShareCard(share: CrewShare, state: CrewRadarState, actions: Crew
                     onCheckedColor = palette.onAccentGreen
                 )
             }
+            PaperReveal(visible = isChoosing) {
+                Box(
+                    modifier = Modifier.padding(
+                        start = PaperSpacing.Card,
+                        end = PaperSpacing.Card,
+                        top = 2.dp,
+                        bottom = 14.dp
+                    )
+                ) {
+                    DurationPicker(
+                        selected = state.duration,
+                        onSelect = {
+                            actions.onDurationChange(it)
+                            closing[0]?.cancel()
+                            closing[0] = scope.launch {
+                                // The choice is seen to arrive before it folds away.
+                                delay(BitchatMotion.STANDARD_MS + 120L)
+                                isChoosing = false
+                            }
+                        },
+                        // The usual track would disappear into the tinted card.
+                        trackColor = easedColor(
+                            if (isWorking) tint.copy(alpha = 0.16f) else palette.segmentedTrack
+                        )
+                    )
+                }
+            }
+            RevealedBlocker(state.blocker, actions.onResolveShareBlocker)
+        }
+    }
+}
+
+/** What sharing is doing right now, and whether that is a problem the user should see. */
+@Composable
+private fun shareStatus(health: CrewShareHealth): Pair<String, Boolean> = when (health) {
+    CrewShareHealth.IDLE, CrewShareHealth.LOCATING -> stringResource(R.string.crew_share_locating) to false
+    CrewShareHealth.LIVE -> stringResource(R.string.crew_share_live) to false
+    CrewShareHealth.NO_FIX -> stringResource(R.string.crew_share_no_fix) to true
+    CrewShareHealth.UNAVAILABLE -> stringResource(R.string.crew_share_unavailable) to true
+    CrewShareHealth.NOT_SENT -> stringResource(R.string.crew_share_not_sent) to true
+}
+
+/**
+ * [title] over how long we will share, or how much of it is left, and while choosing also when that
+ * ends. Opens and closes the durations.
+ */
+@Composable
+private fun ShareTime(
+    title: String,
+    titleColor: Color,
+    isLive: Boolean,
+    state: CrewRadarState,
+    isChoosing: Boolean,
+    onChoosingChange: (Boolean) -> Unit,
+    press: MutableInteractionSource,
+    modifier: Modifier = Modifier
+) {
+    val palette = LocalPaperPalette.current
+    val time = state.share?.let { timeLeft(it, state.nowMs) } ?: state.duration.forLabel()
+    val timeDescription = stringResource(R.string.cd_crew_share_duration, time)
+    val untilMs = if (state.share != null) state.share.untilMs else state.duration.durationMs?.let { state.nowMs + it }
+    val arrowTurn by animateFloatAsState(
+        if (isChoosing) 180f else 0f,
+        animationSpec = tween(BitchatMotion.STANDARD_MS),
+        label = "crewShareDurations"
+    )
+    Box(
+        // Taller than the switch, so that this alone gives the row its height.
+        modifier = modifier.defaultMinSize(minHeight = 64.dp),
+        contentAlignment = Alignment.CenterStart
+    ) {
+        // Behind the text rather than around it: the status is announced when it changes, the time
+        // left is not.
+        Box(
+            modifier = Modifier
+                .matchParentSize()
+                .clickable(interactionSource = press, indication = null, role = Role.Button) {
+                    onChoosingChange(!isChoosing)
+                }
+                .semantics {
+                    contentDescription = timeDescription
+                    if (isChoosing) {
+                        collapse { onChoosingChange(false); true }
+                    } else {
+                        expand { onChoosingChange(true); true }
+                    }
+                }
         )
-        PaperReveal(visible = isChoosing) {
-            Box(
-                modifier = Modifier.padding(
-                    start = PaperSpacing.Card,
-                    end = PaperSpacing.Card,
-                    top = 2.dp,
-                    bottom = 14.dp
+        Column(
+            modifier = Modifier.padding(start = PaperSpacing.Card, top = 10.dp, bottom = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                PaperReveal(visible = isLive, style = PaperRevealStyle.Inline) {
+                    PaperDot(
+                        color = palette.accentGreen,
+                        size = 7.dp,
+                        modifier = Modifier.padding(end = 8.dp)
+                    )
+                }
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
+                    color = titleColor,
+                    modifier = Modifier.easedTextHeight().semantics { liveRegion = LiveRegionMode.Polite }
                 )
+            }
+            FlowRow(
+                modifier = Modifier.clearAndSetSemantics { },
+                itemVerticalAlignment = Alignment.CenterVertically
             ) {
-                DurationPicker(
-                    selected = share.duration,
-                    onSelect = {
-                        isChoosing = false
-                        actions.onDurationChange(it)
-                    },
-                    // The usual track would disappear into the tinted card.
-                    trackColor = palette.ink.copy(alpha = 0.08f)
+                Text(text = time, style = MaterialTheme.typography.bodyMedium, color = palette.ink)
+                PaperReveal(untilMs.takeIf { isChoosing }, style = PaperRevealStyle.Inline) { shown ->
+                    Text(
+                        text = " · " + shareEnd(shown, state.nowMs),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = palette.inkMuted
+                    )
+                }
+                Icon(
+                    PaperIcons.ChevronDown,
+                    contentDescription = null,
+                    tint = palette.inkMuted,
+                    modifier = Modifier
+                        .padding(start = 2.dp)
+                        .size(16.dp)
+                        .graphicsLayer { rotationZ = arrowTurn }
                 )
             }
         }
     }
 }
 
+/** "until 21:20", with the day where that would read as a time today. */
 @Composable
-private fun ShareCard(state: CrewRadarState, actions: CrewRadarActions) {
-    val (status, isProblem) = shareStatus(state.share, state.shareHealth)
-    SwitchRow(
-        title = stringResource(R.string.crew_share_title),
-        subtitle = status,
-        isOn = state.isSharing,
-        onChange = actions.onSharingChange,
-        isProblem = isProblem
-    )
-    RevealedBlocker(state.blocker, actions.onResolveShareBlocker)
-    Column(
-        modifier = Modifier.padding(start = PaperSpacing.Card, end = PaperSpacing.Card, top = 2.dp, bottom = 14.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
-    ) {
-        DurationPicker(state.duration, actions.onDurationChange)
-        NoteText(
-            stringResource(
-                R.string.crew_share_note,
-                minutes(CrewPinSharer.PIN_TTL_SECONDS * 1000L)
-            )
-        )
+private fun shareEnd(untilMs: Long, nowMs: Long): String {
+    val locale = LocalConfiguration.current.locales[0] ?: Locale.getDefault()
+    val is24Hour = DateFormat.is24HourFormat(LocalContext.current)
+    // A share of 24 hours has a little less left as soon as it runs.
+    val hasDay = untilMs - nowMs > 23 * DateUtils.HOUR_IN_MILLIS
+    val format = remember(locale, is24Hour, hasDay) {
+        val pattern = if (hasDay) {
+            DateFormat.getBestDateTimePattern(locale, if (is24Hour) "EEEHm" else "EEEhma")
+        } else {
+            messageTimePattern(locale, is24Hour)
+        }
+        SimpleDateFormat(pattern, locale)
     }
+    return stringResource(R.string.crew_share_until, format.format(Date(untilMs)))
 }
 
 @Composable
 private fun timeLeft(share: CrewShare, nowMs: Long): String {
-    val untilMs = share.untilMs ?: return stringResource(CrewShareDuration.UNTIL_STOPPED.label())
+    val untilMs = share.untilMs ?: return CrewShareDuration.UNTIL_STOPPED.label()
     val leftMs = (untilMs - nowMs).coerceAtLeast(0)
     return if (leftMs >= 2 * DateUtils.HOUR_IN_MILLIS) {
-        // To the nearest hour, so that a share of three hours does not start out at two.
+        // To the nearest hour, so that a share of four hours does not start out at three.
         val hours = (leftMs.toDouble() / DateUtils.HOUR_IN_MILLIS).roundToInt()
         pluralStringResource(R.plurals.crew_hours_left, hours, hours)
     } else {
@@ -1723,6 +1698,20 @@ private fun timeLeft(share: CrewShare, nowMs: Long): String {
         pluralStringResource(R.plurals.crew_minutes_left, minutes, minutes)
     }
 }
+
+private val CrewShareDuration.hours: Int?
+    get() = durationMs?.let { (it / DateUtils.HOUR_IN_MILLIS).toInt() }
+
+/** "4 hours" where a segment only has room for [shortLabel]. */
+@Composable
+private fun CrewShareDuration.label(): String =
+    hours?.let { pluralStringResource(R.plurals.crew_share_duration_hours, it, it) }
+        ?: stringResource(R.string.crew_share_duration_until_stopped)
+
+/** The [label] as it stands under "Share live location". */
+@Composable
+private fun CrewShareDuration.forLabel(): String =
+    hours?.let { pluralStringResource(R.plurals.crew_share_for_hours, it, it) } ?: label()
 
 /**
  * The durations in one track. Each segment is as wide as its label needs plus an equal share of
@@ -1733,7 +1722,7 @@ private fun timeLeft(share: CrewShare, nowMs: Long): String {
 private fun DurationPicker(
     selected: CrewShareDuration,
     onSelect: (CrewShareDuration) -> Unit,
-    trackColor: Color = LocalPaperPalette.current.segmentedTrack
+    trackColor: Color
 ) {
     SegmentTrack(
         selectedIndex = CrewShareDuration.entries.indexOf(selected),
@@ -1757,7 +1746,7 @@ private fun DurationPicker(
 
 @Composable
 private fun DurationSegment(duration: CrewShareDuration, isSelected: Boolean, onClick: () -> Unit) {
-    val spoken = duration.spokenLabel()
+    val spoken = duration.label()
     Box(
         modifier = Modifier
             .clip(SegmentShape)
@@ -1768,7 +1757,7 @@ private fun DurationSegment(duration: CrewShareDuration, isSelected: Boolean, on
         contentAlignment = Alignment.Center
     ) {
         SteadyLabel(
-            text = stringResource(duration.label()),
+            text = stringResource(duration.shortLabel),
             isBold = isSelected,
             color = segmentTint(isSelected),
             modifier = Modifier.clearAndSetSemantics { }
@@ -1776,21 +1765,15 @@ private fun DurationSegment(duration: CrewShareDuration, isSelected: Boolean, on
     }
 }
 
-@StringRes
-private fun CrewShareDuration.label(): Int = when (this) {
-    CrewShareDuration.ONE_HOUR -> R.string.crew_share_duration_1_h
-    CrewShareDuration.THREE_HOURS -> R.string.crew_share_duration_3_h
-    CrewShareDuration.EIGHT_HOURS -> R.string.crew_share_duration_8_h
-    CrewShareDuration.UNTIL_STOPPED -> R.string.crew_share_duration_until_stopped
-}
-
-/** "3 hours" where the label only has room for "3 h". */
-@Composable
-private fun CrewShareDuration.spokenLabel(): String {
-    val hours = durationMs?.let { (it / DateUtils.HOUR_IN_MILLIS).toInt() }
-        ?: return stringResource(label())
-    return pluralStringResource(R.plurals.cd_crew_share_duration_hours, hours, hours)
-}
+@get:StringRes
+private val CrewShareDuration.shortLabel: Int
+    get() = when (this) {
+        CrewShareDuration.ONE_HOUR -> R.string.crew_share_duration_1_h
+        CrewShareDuration.FOUR_HOURS -> R.string.crew_share_duration_4_h
+        CrewShareDuration.EIGHT_HOURS -> R.string.crew_share_duration_8_h
+        CrewShareDuration.TWENTY_FOUR_HOURS -> R.string.crew_share_duration_24_h
+        CrewShareDuration.UNTIL_STOPPED -> R.string.crew_share_duration_until_stopped
+    }
 
 /**
  * Lets this crew find us through the phones around us and, once that is of use to someone, asks to
@@ -1815,6 +1798,31 @@ private fun FindControls(state: CrewRadarState, actions: CrewRadarActions) {
             )
             RevealedBlocker(state.helpBlocker, actions.onResolvePositionBlocker)
         }
+    }
+}
+
+/** A title, what the switch does and the switch itself, tappable as a whole. */
+@Composable
+private fun SwitchRow(title: String, subtitle: String, isOn: Boolean, onChange: (Boolean) -> Unit) {
+    val palette = LocalPaperPalette.current
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .toggleable(value = isOn, role = Role.Switch, onValueChange = onChange)
+            .defaultMinSize(minHeight = 64.dp)
+            .padding(horizontal = PaperSpacing.Card, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
+                color = palette.ink
+            )
+            Text(text = subtitle, style = MaterialTheme.typography.bodySmall, color = palette.inkMuted)
+        }
+        Spacer(modifier = Modifier.width(8.dp))
+        PaperSwitch(checked = isOn, onCheckedChange = null)
     }
 }
 
@@ -2208,18 +2216,6 @@ private fun CrewCardinal.labels(): CardinalLabels = when (this) {
     CrewCardinal.SW -> CardinalLabels(R.string.crew_direction_sw, R.string.cd_crew_direction_sw)
     CrewCardinal.W -> CardinalLabels(R.string.crew_direction_w, R.string.cd_crew_direction_w)
     CrewCardinal.NW -> CardinalLabels(R.string.crew_direction_nw, R.string.cd_crew_direction_nw)
-}
-
-@Composable
-private fun minutes(durationMs: Long): String {
-    val count = (durationMs / DateUtils.MINUTE_IN_MILLIS).toInt()
-    return pluralStringResource(R.plurals.crew_duration_minutes, count, count)
-}
-
-@Composable
-private fun seconds(durationMs: Long): String {
-    val count = (durationMs / DateUtils.SECOND_IN_MILLIS).toInt()
-    return pluralStringResource(R.plurals.crew_duration_seconds, count, count)
 }
 
 /** The current time, advancing while the sheet is shown so that ages and expiries stay true. */
