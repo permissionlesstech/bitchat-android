@@ -1,6 +1,6 @@
 package com.bitchat.android.nostr
 
-import com.bitchat.android.ui.CashuTokenDecoder
+import com.bitchat.android.features.cashu.CashuTokenDecoder
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue

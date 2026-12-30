@@ -1,5 +1,9 @@
 package com.bitchat.android.ui
 
+import com.bitchat.android.chat.QrScan
+import com.bitchat.android.ui.groups.CandidateList
+import com.bitchat.android.ui.people.overviewSection
+import com.bitchat.android.ui.verification.QrScanCard
 import android.app.Application
 import android.content.ComponentName
 import android.content.res.Resources

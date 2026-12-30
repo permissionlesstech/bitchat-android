@@ -2,11 +2,14 @@ package com.bitchat.android.nostr
 
 import com.bitchat.android.invite.FriendInvite
 import com.bitchat.android.invite.FriendInviteSupport
-import com.bitchat.android.ui.AppStrings
-import com.bitchat.android.ui.appStrings
-import com.bitchat.android.ui.notice
+import com.bitchat.android.language.AppStrings
+import com.bitchat.android.language.appStrings
+import com.bitchat.android.chat.notice
 import android.app.Application
 import android.util.Log
+import com.bitchat.android.chat.ChatState
+import com.bitchat.android.chat.PrivateChatManager
+import com.bitchat.android.chat.PrivateMessageOrigin
 import com.bitchat.android.favorites.FavoriteControlMessage
 import com.bitchat.android.favorites.FavoritesPersistenceService
 import com.bitchat.android.features.file.FileUtils
@@ -25,9 +28,6 @@ import com.bitchat.android.service.notifications.NotificationFocusState
 import com.bitchat.android.services.ContactDirectory
 import com.bitchat.android.services.ContactIdentityResolver
 import com.bitchat.android.services.SeenMessageStore
-import com.bitchat.android.ui.ChatState
-import com.bitchat.android.ui.PrivateChatManager
-import com.bitchat.android.ui.PrivateMessageOrigin
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers

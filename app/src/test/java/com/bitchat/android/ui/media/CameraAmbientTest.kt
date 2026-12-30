@@ -1,5 +1,6 @@
 package com.bitchat.android.ui.media
 
+import com.bitchat.android.ui.media.capture.CameraAmbient
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import java.nio.ByteBuffer

@@ -1,5 +1,6 @@
 package com.bitchat.android.ui
 
+import com.bitchat.android.ui.message.buildImageGalleryPaths
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.BitchatMessageType
 import com.bitchat.android.model.RemoteMediaReference

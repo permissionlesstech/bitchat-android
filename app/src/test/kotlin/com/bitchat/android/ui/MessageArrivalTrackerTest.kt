@@ -1,5 +1,8 @@
 package com.bitchat.android.ui
 
+import com.bitchat.android.ui.message.MaxAnimatedArrivals
+import com.bitchat.android.ui.message.MessageArrivalTracker
+import com.bitchat.android.ui.message.arrivals
 import com.bitchat.android.model.BitchatMessage
 import java.util.Date
 import org.junit.Assert.assertEquals

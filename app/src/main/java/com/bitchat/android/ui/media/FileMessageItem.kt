@@ -28,7 +28,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.widthIn
 import com.bitchat.android.core.ui.component.paper.PaperProgressBar
-import com.bitchat.android.ui.LocalPaperBubbleStyle
+import com.bitchat.android.ui.message.LocalPaperBubbleStyle
 import com.bitchat.android.ui.theme.BitchatMotion
 import com.bitchat.android.ui.theme.PaperPalette
 import com.bitchat.android.R

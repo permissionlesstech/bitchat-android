@@ -1,5 +1,6 @@
 package com.bitchat.android.ui
 
+import com.bitchat.android.ui.invite.AddFriendSheetContent
 import android.content.ComponentName
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.CompositionLocalProvider

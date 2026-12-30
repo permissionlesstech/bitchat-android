@@ -1,5 +1,8 @@
 package com.bitchat.android.ui.media
 
+import com.bitchat.android.ui.media.capture.CameraMode
+import com.bitchat.android.ui.media.capture.CapturePhase
+import com.bitchat.android.ui.media.capture.HoldState
 import android.Manifest
 import android.app.Activity
 import android.app.Application

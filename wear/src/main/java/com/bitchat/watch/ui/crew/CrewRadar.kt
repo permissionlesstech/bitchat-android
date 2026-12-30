@@ -59,7 +59,7 @@ import com.bitchat.android.groups.CrewShareHealth
 import com.bitchat.android.ui.CrewHeading
 import com.bitchat.android.ui.CrewRadarMotion
 import com.bitchat.android.ui.CrewRadarStyle
-import com.bitchat.android.ui.PeerIdentity
+import com.bitchat.android.model.PeerIdentity
 import com.bitchat.android.ui.RadarCanvas
 import com.bitchat.android.ui.RadarMark
 import com.bitchat.android.ui.RadarMember

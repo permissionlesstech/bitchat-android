@@ -46,7 +46,7 @@ import com.bitchat.android.groups.BitchatGroup
 import com.bitchat.android.groups.CrewRadarStore
 import com.bitchat.android.groups.GroupMember
 import com.bitchat.android.groups.MemberRoute
-import com.bitchat.android.ui.PeerIdentity
+import com.bitchat.android.model.PeerIdentity
 import com.bitchat.android.ui.theme.LocalPaperPalette
 import com.bitchat.android.ui.theme.colorForPeer
 import com.bitchat.watch.R

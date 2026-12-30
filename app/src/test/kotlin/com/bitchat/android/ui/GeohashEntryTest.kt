@@ -1,5 +1,6 @@
 package com.bitchat.android.ui
 
+import com.bitchat.android.ui.geohash.GeohashEntry
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test

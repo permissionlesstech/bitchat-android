@@ -1,5 +1,10 @@
 package com.bitchat.android.ui
 
+import com.bitchat.android.ui.settings.share.ApkFailureMessage
+import com.bitchat.android.ui.settings.share.ApkPreparationStatus
+import com.bitchat.android.ui.settings.share.ApkReleaseStatus
+import com.bitchat.android.ui.settings.share.PrepareRowTapAction
+import com.bitchat.android.ui.settings.share.prepareRowTapAction
 import com.bitchat.android.R
 import com.bitchat.android.util.ApkDownloader
 import com.bitchat.android.util.ShareableApkVariant

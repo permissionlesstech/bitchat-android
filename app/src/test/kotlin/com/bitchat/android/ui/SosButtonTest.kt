@@ -1,5 +1,7 @@
 package com.bitchat.android.ui
 
+import com.bitchat.android.ui.crew.SOS_HOLD_MS
+import com.bitchat.android.ui.crew.SosButton
 import android.app.Application
 import android.content.ComponentName
 import android.content.res.Resources

@@ -1,5 +1,9 @@
 package com.bitchat.android.ui.media
 
+import com.bitchat.android.ui.media.capture.ClipGrip
+import com.bitchat.android.ui.media.capture.ClipTimelineScale
+import com.bitchat.android.ui.media.capture.ClipTrim
+import com.bitchat.android.ui.media.capture.formatClipTime
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue

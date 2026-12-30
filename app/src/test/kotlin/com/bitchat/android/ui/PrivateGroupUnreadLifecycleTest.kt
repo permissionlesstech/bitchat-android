@@ -1,5 +1,9 @@
 package com.bitchat.android.ui
 
+import com.bitchat.android.chat.ChatState
+import com.bitchat.android.chat.MessageManager
+import com.bitchat.android.chat.PrivateChatManager
+import com.bitchat.android.ui.message.arrivals
 import android.app.Application
 import android.os.Build
 import com.bitchat.android.groups.BitchatGroup
@@ -15,12 +19,12 @@ import com.bitchat.android.services.ConversationRepository
 import com.bitchat.android.services.DataManager
 import com.bitchat.android.services.InMemoryConversationStorageCipher
 import com.bitchat.android.services.SeenMessageStore
-import com.bitchat.android.ui.session.ChatSessionScope
-import com.bitchat.android.ui.session.ContactFavorites
-import com.bitchat.android.ui.session.ConversationDirectory
-import com.bitchat.android.ui.session.GeohashSession
-import com.bitchat.android.ui.session.MeshAccess
-import com.bitchat.android.ui.session.PrivateChatSession
+import com.bitchat.android.chat.session.ChatSessionScope
+import com.bitchat.android.chat.session.ContactFavorites
+import com.bitchat.android.chat.session.ConversationDirectory
+import com.bitchat.android.chat.session.GeohashSession
+import com.bitchat.android.chat.session.MeshAccess
+import com.bitchat.android.chat.session.PrivateChatSession
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers

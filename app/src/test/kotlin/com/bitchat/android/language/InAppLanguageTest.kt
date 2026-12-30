@@ -13,8 +13,6 @@ import com.bitchat.android.R
 import com.bitchat.android.service.MeshForegroundService
 import com.bitchat.android.service.MeshServicePreferences
 import com.bitchat.android.service.notifications.AppNotificationChannel
-import com.bitchat.android.ui.LanguagePreferenceManager
-import com.bitchat.android.ui.appStrings
 import java.io.File
 import java.util.Locale
 import javax.xml.parsers.DocumentBuilderFactory

@@ -71,7 +71,7 @@ import com.bitchat.android.nostr.placefeed.PostingIdentityMode
 import com.bitchat.android.ui.lastShown
 import com.bitchat.android.ui.theme.BitchatMotion
 import com.bitchat.android.ui.theme.LocalPaperPalette
-import com.bitchat.android.ui.torStatusDisplay
+import com.bitchat.android.ui.settings.torStatusDisplay
 import com.bitchat.android.ui.theme.PaperType
 
 /**

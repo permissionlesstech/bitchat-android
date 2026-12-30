@@ -5,7 +5,7 @@ import androidx.lifecycle.ProcessLifecycleOwner
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.eventFlow
 import androidx.lifecycle.viewModelScope
-import com.bitchat.android.ui.ChatState
+import com.bitchat.android.chat.ChatState
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow

@@ -2,6 +2,7 @@ package com.bitchat.android.ui.placefeed
 
 import com.bitchat.android.core.ui.component.paper.rememberArrangedItems
 import com.bitchat.android.core.ui.component.paper.itemMotion
+import com.bitchat.android.nostr.placefeed.PlaceFeedDraft
 import com.bitchat.android.ui.SearchField
 import com.bitchat.android.ui.lastShown
 import com.bitchat.android.ui.rememberIsTakingTooLong
@@ -42,7 +43,6 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -76,7 +76,6 @@ import androidx.compose.ui.unit.sp
 import com.bitchat.android.R
 import com.bitchat.android.core.ui.component.paper.PaperButton
 import com.bitchat.android.core.ui.component.paper.PaperButtonStyle
-import com.bitchat.android.core.ui.component.paper.PaperDot
 import com.bitchat.android.core.ui.component.paper.PaperEmptyState
 import com.bitchat.android.core.ui.component.paper.PaperIcons
 import com.bitchat.android.core.ui.component.paper.PaperIsland
@@ -91,7 +90,6 @@ import com.bitchat.android.nostr.placefeed.PlaceFeedPost
 import com.bitchat.android.nostr.placefeed.PlaceFeedSort
 import com.bitchat.android.nostr.placefeed.PlaceFeedState
 import com.bitchat.android.nostr.placefeed.PlaceFeedTarget
-import com.bitchat.android.ui.pressScaleClickable
 import com.bitchat.android.ui.theme.BitchatFontFamily
 import com.bitchat.android.ui.theme.BitchatMotion
 import com.bitchat.android.ui.theme.LocalPaperPalette

@@ -1,5 +1,8 @@
 package com.bitchat.android.ui
 
+import com.bitchat.android.ui.people.NetworkPerson
+import com.bitchat.android.ui.people.arrangeNetworkPeople
+import com.bitchat.android.ui.people.groupAvatarMembers
 import com.bitchat.android.groups.GroupMember
 import com.bitchat.android.ui.theme.DarkPaperPalette
 import org.junit.Assert.assertEquals

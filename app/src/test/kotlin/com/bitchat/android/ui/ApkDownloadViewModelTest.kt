@@ -1,5 +1,8 @@
 package com.bitchat.android.ui
 
+import com.bitchat.android.ui.settings.share.ApkDownloadViewModel
+import com.bitchat.android.ui.settings.share.ApkPreparationStatus
+import com.bitchat.android.ui.settings.share.ApkUiEvent
 import android.app.Application
 import androidx.test.core.app.ApplicationProvider
 import com.bitchat.android.R

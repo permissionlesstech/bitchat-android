@@ -1,5 +1,6 @@
 package com.bitchat.android.ui
 
+import com.bitchat.android.ui.verification.ScannerView
 import android.app.Application
 import android.content.ComponentName
 import androidx.activity.ComponentActivity

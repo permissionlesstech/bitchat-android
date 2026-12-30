@@ -1,5 +1,6 @@
 package com.bitchat.android.ui
 
+import com.bitchat.android.ui.message.CashuPaymentChip
 import android.app.Application
 import android.content.ComponentName
 import android.content.res.Resources

@@ -1,7 +1,15 @@
 package com.bitchat.android.ui
 
+import com.bitchat.android.chat.notice
 import android.app.Application
 import androidx.test.core.app.ApplicationProvider
+import com.bitchat.android.chat.ChannelManager
+import com.bitchat.android.chat.ChatState
+import com.bitchat.android.chat.CommandProcessor
+import com.bitchat.android.chat.MediaSendingManager
+import com.bitchat.android.chat.MessageManager
+import com.bitchat.android.chat.NoiseSessionDelegate
+import com.bitchat.android.chat.PrivateChatManager
 import com.bitchat.android.mesh.MeshService
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.BitchatMessageType

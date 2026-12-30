@@ -1,5 +1,7 @@
 package com.bitchat.android.ui
 
+import com.bitchat.android.ui.message.countUnseenBelow
+import com.bitchat.android.ui.message.isNewer
 import com.bitchat.android.model.BitchatMessage
 import java.util.Date
 import org.junit.Assert.assertEquals

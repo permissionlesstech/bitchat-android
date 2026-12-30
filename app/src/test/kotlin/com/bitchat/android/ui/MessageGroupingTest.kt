@@ -1,5 +1,6 @@
 package com.bitchat.android.ui
 
+import com.bitchat.android.ui.message.MessageGrouping
 import androidx.compose.ui.unit.dp
 import com.bitchat.android.model.BitchatMessage
 import java.util.Date

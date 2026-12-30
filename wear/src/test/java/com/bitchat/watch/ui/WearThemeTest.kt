@@ -2,7 +2,7 @@ package com.bitchat.watch.ui
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
-import com.bitchat.android.ui.PeerIdentity
+import com.bitchat.android.model.PeerIdentity
 import com.bitchat.android.ui.theme.avatarWash
 import com.bitchat.android.ui.theme.colorForPeer
 import com.bitchat.watch.ui.theme.BitchatWearColorScheme
