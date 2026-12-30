@@ -98,7 +98,7 @@ class FavoritesPersistenceService private constructor(
 
     companion object {
         private const val TAG = "FavoritesPersistenceService"
-        private const val FAVORITES_KEY = "favorite_relationships"            // noiseHex -> relationship
+        private const val FAVORITES_KEY = SecureIdentityStateManager.KEY_FAVORITE_RELATIONSHIPS // noiseHex -> relationship
         private const val PEERID_INDEX_KEY = "favorite_peerid_index"         // peerID(16-hex) -> npub
 
         @Volatile

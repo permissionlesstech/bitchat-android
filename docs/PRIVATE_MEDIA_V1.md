@@ -81,8 +81,16 @@ The proof is bound by the Noise channel to the exact authenticated 32-byte
 remote static key and canonical peer ID. Store its capabilities and 32-byte
 Ed25519 key under the SHA-256 fingerprint of that static key in encrypted
 identity state. A proof with bit 8 creates an HSTS-style private-media pin; a
-later no-bit proof does not erase that history. Panic wipe clears both records
-and prevents an in-flight pre-wipe controller from restoring them.
+later no-bit proof does not erase that history. Unprotected entries across
+authenticated peer states and private-media capability pins are capped at 1,000,
+evicting the oldest unprotected peers by last accepted proof while
+user-favorited (`isFavorite`), verified, and blocked peers are exempt. Eviction
+suspends fail-safe when protected sets cannot be read or parsed. Evicting an
+unprotected peer drops both its capability pin and persisted Ed25519 signing-key
+protection; a later fresh bit-8 proof still enables encrypted sending, while a
+no-bit proof or five-second timeout reverts to explicit one-shot legacy consent
+rather than silently falling back. Panic wipe clears these records and prevents
+an in-flight pre-wipe controller from restoring them.
 
 The persisted Ed25519 key is consulted before accepting later announcements.
 This lets a valid proof recover from a copied-static, wrong-Ed preannouncement,

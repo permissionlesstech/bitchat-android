@@ -15,6 +15,8 @@ import com.bitchat.android.model.AuthenticatedPeerState
 import com.bitchat.android.model.PeerCapabilities
 import com.bitchat.android.util.dataFromHexString
 import com.bitchat.android.util.hexEncodedString
+import com.google.gson.Gson
+import com.google.gson.JsonObject
 import androidx.core.content.edit
 
 /**
@@ -41,6 +43,12 @@ class SecureIdentityStateManager {
         private const val KEY_CACHED_FINGERPRINT_NICKNAMES = "cached_fingerprint_nicknames"
         private const val KEY_PRIVATE_MEDIA_CAPABILITY_PINS = "private_media_capability_pins_v1"
         private const val KEY_AUTHENTICATED_PEER_STATES = "authenticated_peer_states_v1"
+        private const val KEY_AUTH_STATE_V2 = "authenticated_peer_states_v2"
+        internal const val KEY_FAVORITE_RELATIONSHIPS = "favorite_relationships"
+        private const val EXTERNAL_PROTECTED_PREFS_NAME = "bitchat_prefs"
+        private const val KEY_BLOCKED_USERS = "blocked_users"
+        private const val KEY_LEGACY_FAVORITES = "favorites"
+        internal const val MAX_AUTHENTICATED_PEER_RECORDS = 1_000
 
         // BLE, Wi-Fi Aware, and Noise services each hold their own manager
         // instance over the same encrypted preferences. Serialize pin updates
@@ -71,6 +79,7 @@ class SecureIdentityStateManager {
             synchronized(privateMediaPinsLock) {
                 privateMediaPinsEpoch++
                 encryptedStringSetCache.clear()
+                cachedAuthPeers = null
             }
         }
 
@@ -78,7 +87,20 @@ class SecureIdentityStateManager {
         // EncryptedSharedPreferences instance. Test-only plain SharedPreferences bypass this
         // cache so injected preference counters and isolated test stores observe direct calls.
         private val encryptedStringSetCache = mutableMapOf<String, Set<String>>()
+        private var cachedAuthPeers: CachedAuthPeers? = null
 
+        private data class AuthPeerRecord(
+            val capsHex: String?,
+            val signingKeyHex: String?,
+            val pinned: Boolean
+        )
+
+        private data class CachedAuthPeers(
+            val records: LinkedHashMap<String, AuthPeerRecord>,
+            val fromLegacy: Boolean
+        )
+
+        private val gson = Gson()
         private val sha256ThreadLocal = ThreadLocal.withInitial { MessageDigest.getInstance("SHA-256") }
 
         private fun isHex64(value: String, lowercaseOnly: Boolean = false): Boolean {
@@ -93,6 +115,96 @@ class SecureIdentityStateManager {
                 if (!valid) return false
             }
             return true
+        }
+
+        private fun upsertAuthRecord(
+            target: LinkedHashMap<String, AuthPeerRecord>,
+            fp: String,
+            capsHex: String?,
+            signingKeyHex: String?,
+            pinned: Boolean
+        ) {
+            val existing = target.remove(fp)
+            val effectivePinned = (existing?.pinned == true) || pinned
+            target[fp] = if (capsHex == null) {
+                existing?.copy(pinned = effectivePinned) ?: AuthPeerRecord(null, null, effectivePinned)
+            } else {
+                AuthPeerRecord(capsHex, signingKeyHex, effectivePinned)
+            }
+        }
+
+        private fun parseAuthState(raw: String): LinkedHashMap<String, AuthPeerRecord> {
+            val result = LinkedHashMap<String, AuthPeerRecord>()
+            if (raw.isEmpty()) return result
+            for (line in raw.split('\n')) {
+                if (line.isEmpty()) continue
+                val parts = line.split(':', limit = 4)
+                if (parts.size != 4) continue
+                val fp = parts[0]
+                if (!isHex64(fp, lowercaseOnly = true)) continue
+                val capsHex = parts[1]
+                val edHex = parts[2]
+                val pinField = parts[3]
+                if (pinField != "0" && pinField != "1") continue
+                if (capsHex.isEmpty() && edHex.isEmpty()) {
+                    if (pinField == "1") upsertAuthRecord(result, fp, null, null, pinned = true)
+                    continue
+                }
+                val capsValue = runCatching { java.lang.Long.parseUnsignedLong(capsHex, 16) }.getOrNull()
+                    ?: continue
+                if (!isHex64(edHex, lowercaseOnly = true)) continue
+                val effectivePinned = (pinField == "1") ||
+                    PeerCapabilities(capsValue).contains(PeerCapabilities.PRIVATE_MEDIA)
+                upsertAuthRecord(result, fp, java.lang.Long.toUnsignedString(capsValue, 16), edHex, effectivePinned)
+            }
+            return result
+        }
+
+        private fun serializeAuthState(records: Map<String, AuthPeerRecord>): String {
+            if (records.isEmpty()) return ""
+            return buildString(records.size * 140) {
+                var first = true
+                for ((fp, rec) in records) {
+                    if (!first) append('\n')
+                    first = false
+                    append(fp).append(':')
+                    if (rec.capsHex == null) {
+                        append("::1")
+                    } else {
+                        append(rec.capsHex).append(':').append(rec.signingKeyHex).append(':')
+                        append(if (rec.pinned) '1' else '0')
+                    }
+                }
+            }
+        }
+
+        private fun evictOverflow(
+            records: LinkedHashMap<String, AuthPeerRecord>,
+            protected: Set<String>
+        ) {
+            var overflow = records.keys.count { it !in protected } - MAX_AUTHENTICATED_PEER_RECORDS
+            if (overflow <= 0) return
+            val it = records.entries.iterator()
+            while (overflow > 0 && it.hasNext()) {
+                if (it.next().key !in protected) {
+                    it.remove()
+                    overflow--
+                }
+            }
+        }
+
+        internal fun loadExternalProtectedFingerprints(context: Context): Set<String>? = try {
+            val externalPrefs = context.getSharedPreferences(EXTERNAL_PROTECTED_PREFS_NAME, Context.MODE_PRIVATE)
+            buildSet {
+                externalPrefs.getStringSet(KEY_BLOCKED_USERS, emptySet()).orEmpty().forEach {
+                    if (isHex64(it)) add(it.lowercase())
+                }
+                externalPrefs.getStringSet(KEY_LEGACY_FAVORITES, emptySet()).orEmpty().forEach {
+                    if (isHex64(it)) add(it.lowercase())
+                }
+            }
+        } catch (_: Exception) {
+            null
         }
 
         /**
@@ -129,6 +241,7 @@ class SecureIdentityStateManager {
                     cachedEncryptedPrefs = created
                     synchronized(privateMediaPinsLock) {
                         encryptedStringSetCache.clear()
+                        cachedAuthPeers = null
                     }
                     created
                 }
@@ -137,15 +250,18 @@ class SecureIdentityStateManager {
     
     private val prefs: SharedPreferences
     private val useMemoryCache: Boolean
+    private val externalProtectedFingerprintsProvider: () -> Set<String>?
     private val lock = Any()
     private var privateMediaPinsEpochAtCreation: Long
 
     constructor(context: Context) {
+        val appCtx = context.applicationContext ?: context
         privateMediaPinsEpochAtCreation = synchronized(privateMediaPinsLock) {
             privateMediaPinsEpoch
         }
-        prefs = getOrCreateEncryptedPrefs(context)
+        prefs = getOrCreateEncryptedPrefs(appCtx)
         useMemoryCache = true
+        externalProtectedFingerprintsProvider = { loadExternalProtectedFingerprints(appCtx) }
     }
 
     private fun readCachedStringSet(key: String): Set<String> = synchronized(privateMediaPinsLock) {
@@ -166,16 +282,92 @@ class SecureIdentityStateManager {
     private fun invalidateAllCachedSetsLocked() {
         if (!useMemoryCache) return
         encryptedStringSetCache.clear()
+        cachedAuthPeers = null
+    }
+
+    private fun parseFavoriteFingerprints(rawJson: String?): Set<String>? {
+        if (rawJson == null) return emptySet()
+        if (rawJson.isBlank()) return null
+        return try {
+            val root = gson.fromJson(rawJson, JsonObject::class.java) ?: return null
+            buildSet {
+                for ((mapKey, value) in root.entrySet()) {
+                    if (!isHex64(mapKey) || !value.isJsonObject) return null
+                    val obj = value.asJsonObject
+                    val fav = obj.getAsJsonPrimitive("isFavorite")?.takeIf { it.isBoolean } ?: return null
+                    val keyHex = obj.getAsJsonPrimitive("peerNoisePublicKeyHex")?.takeIf { it.isString }?.asString ?: return null
+                    if (!isHex64(keyHex) || !mapKey.equals(keyHex, ignoreCase = true)) return null
+                    if (fav.asBoolean) {
+                        val keyBytes = keyHex.dataFromHexString() ?: return null
+                        add(generateFingerprint(keyBytes).lowercase())
+                    }
+                }
+            }
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    private fun loadProtectedFingerprintsLocked(): Set<String>? = try {
+        val favorites = parseFavoriteFingerprints(prefs.getString(KEY_FAVORITE_RELATIONSHIPS, null))
+            ?: return null
+        val verified = readCachedStringSet(KEY_VERIFIED_FINGERPRINTS)
+        val external = externalProtectedFingerprintsProvider() ?: return null
+        buildSet(favorites.size + verified.size + external.size) {
+            addAll(favorites)
+            verified.forEach { if (isHex64(it)) add(it.lowercase()) }
+            external.forEach { if (isHex64(it)) add(it.lowercase()) }
+        }
+    } catch (_: Exception) {
+        null
+    }
+
+    private fun mergeLegacyAuthState(): CachedAuthPeers {
+        val legacyRecords = prefs.getStringSet(KEY_AUTHENTICATED_PEER_STATES, null)
+        val legacyPins = prefs.getStringSet(KEY_PRIVATE_MEDIA_CAPABILITY_PINS, null)
+        val merged = LinkedHashMap<String, AuthPeerRecord>()
+        legacyPins.orEmpty().forEach { pin ->
+            if (isHex64(pin)) upsertAuthRecord(merged, pin.lowercase(), null, null, pinned = true)
+        }
+        legacyRecords.orEmpty().forEach { entry ->
+            val fields = entry.split(':', limit = 3)
+            if (fields.size != 3 || !isHex64(fields[0]) || !isHex64(fields[2])) return@forEach
+            val capsValue = runCatching { java.lang.Long.parseUnsignedLong(fields[1], 16) }.getOrNull()
+                ?: return@forEach
+            val pinned = PeerCapabilities(capsValue).contains(PeerCapabilities.PRIVATE_MEDIA)
+            upsertAuthRecord(merged, fields[0].lowercase(), java.lang.Long.toUnsignedString(capsValue, 16), fields[2].lowercase(), pinned)
+        }
+        return CachedAuthPeers(merged, fromLegacy = legacyRecords != null || legacyPins != null)
+    }
+
+    private fun readAuthStateLocked(): CachedAuthPeers {
+        if (useMemoryCache) {
+            cachedAuthPeers?.let { return it }
+        }
+        val raw = prefs.getString(KEY_AUTH_STATE_V2, null)
+        val loaded = if (raw != null) {
+            CachedAuthPeers(parseAuthState(raw), fromLegacy = false)
+        } else {
+            mergeLegacyAuthState()
+        }
+        if (useMemoryCache) cachedAuthPeers = loaded
+        return loaded
     }
 
     /** Test-only storage injection; production always uses encrypted prefs. */
-    constructor(prefs: SharedPreferences, testOnly: Boolean) {
+    constructor(prefs: SharedPreferences, testOnly: Boolean) : this(prefs, false, { emptySet() }) {
         require(testOnly) { "Plain SharedPreferences are test-only" }
-        privateMediaPinsEpochAtCreation = synchronized(privateMediaPinsLock) {
-            privateMediaPinsEpoch
-        }
+    }
+
+    internal constructor(
+        prefs: SharedPreferences,
+        useMemoryCache: Boolean,
+        externalProtectedFingerprintsProvider: () -> Set<String>?
+    ) {
+        privateMediaPinsEpochAtCreation = synchronized(privateMediaPinsLock) { privateMediaPinsEpoch }
         this.prefs = prefs
-        this.useMemoryCache = false
+        this.useMemoryCache = useMemoryCache
+        this.externalProtectedFingerprintsProvider = externalProtectedFingerprintsProvider
     }
     
     // MARK: - Static Key Management
@@ -448,17 +640,21 @@ class SecureIdentityStateManager {
 
     fun isPrivateMediaCapable(fingerprint: String): Boolean {
         if (!isValidFingerprint(fingerprint)) return false
+        val normalizedFingerprint = fingerprint.lowercase()
         return synchronized(privateMediaPinsLock) {
             if (privateMediaPinsEpochAtCreation != privateMediaPinsEpoch) {
                 return@synchronized false
             }
-            readCachedStringSet(KEY_PRIVATE_MEDIA_CAPABILITY_PINS)
-                .any { it.equals(fingerprint, ignoreCase = true) }
+            readAuthStateLocked().records[normalizedFingerprint]?.pinned == true
         }
     }
 
-    /** Persist capabilities and Ed25519 key from a decoded Noise 0x21 proof in one edit. */
-    @SuppressLint("UseKtx")
+    /**
+     * Persist capabilities and Ed25519 key from a decoded Noise 0x21 proof in one atomic edit.
+     * Unprotected entries are capped at [MAX_AUTHENTICATED_PEER_RECORDS], evicting oldest entries
+     * first while exempting favorites, verified peers, and blocked peers.
+     */
+    @SuppressLint("UseKtx", "ApplySharedPref")
     fun storeAuthenticatedPeerState(
         fingerprint: String,
         state: AuthenticatedPeerState,
@@ -469,50 +665,60 @@ class SecureIdentityStateManager {
         return synchronized(privateMediaPinsLock) {
             // A controller that survived panic must not republish pre-wipe proof state.
             if (privateMediaPinsEpochAtCreation != privateMediaPinsEpoch) return@synchronized false
-            val records = readCachedStringSet(KEY_AUTHENTICATED_PEER_STATES).toMutableSet()
-            records.removeAll { it.startsWith("$normalizedFingerprint:") }
-            val capabilitiesHex = java.lang.Long.toUnsignedString(state.capabilities.rawValue, 16)
-            records.add(
-                "$normalizedFingerprint:$capabilitiesHex:${state.signingPublicKey.hexEncodedString()}"
-            )
 
-            val editor = prefs.edit().putStringSet(KEY_AUTHENTICATED_PEER_STATES, records)
-            var updatedPins: Set<String>? = null
-            if (state.capabilities.contains(PeerCapabilities.PRIVATE_MEDIA)) {
-                val pins = readCachedStringSet(KEY_PRIVATE_MEDIA_CAPABILITY_PINS)
-                    .mapTo(mutableSetOf()) { it.lowercase() }
-                pins.add(normalizedFingerprint)
-                editor.putStringSet(KEY_PRIVATE_MEDIA_CAPABILITY_PINS, pins)
-                updatedPins = pins
-            }
-            // This result is a security boundary: do not publish the Ed key in memory unless the
-            // encrypted identity record and its HSTS pin were durably committed together.
-            editor.commit().also { committed ->
-                if (committed) {
-                    writeCachedStringSetLocked(KEY_AUTHENTICATED_PEER_STATES, records)
-                    updatedPins?.let { writeCachedStringSetLocked(KEY_PRIVATE_MEDIA_CAPABILITY_PINS, it) }
-                    onCommitted()
+            val loaded = readAuthStateLocked()
+            val capsHex = java.lang.Long.toUnsignedString(state.capabilities.rawValue, 16)
+            val signingKeyHex = state.signingPublicKey.hexEncodedString().lowercase()
+            val pinned = state.capabilities.contains(PeerCapabilities.PRIVATE_MEDIA)
+
+            val updated = LinkedHashMap<String, AuthPeerRecord>(loaded.records.size + 1)
+            updated.putAll(loaded.records)
+            upsertAuthRecord(updated, normalizedFingerprint, capsHex, signingKeyHex, pinned)
+
+            if (updated.size > MAX_AUTHENTICATED_PEER_RECORDS) {
+                val protected = loadProtectedFingerprintsLocked()
+                if (protected == null) {
+                    Log.w(TAG, "Skipping authenticated peer eviction: protected sets unavailable")
+                } else {
+                    evictOverflow(updated, protected)
                 }
             }
+
+            // This result is a security boundary: do not publish the Ed key in memory unless the
+            // encrypted identity record and its HSTS pin were durably committed together.
+            val committed = try {
+                val editor = prefs.edit().putString(KEY_AUTH_STATE_V2, serializeAuthState(updated))
+                if (loaded.fromLegacy) {
+                    editor.remove(KEY_AUTHENTICATED_PEER_STATES)
+                    editor.remove(KEY_PRIVATE_MEDIA_CAPABILITY_PINS)
+                }
+                editor.commit()
+            } catch (e: Exception) {
+                Log.w(TAG, "Failed to commit authenticated peer state (${e.javaClass.simpleName})")
+                false
+            }
+            if (!committed) return@synchronized false
+
+            if (useMemoryCache) {
+                cachedAuthPeers = CachedAuthPeers(updated, fromLegacy = false)
+            }
+            onCommitted()
+            true
         }
     }
 
     fun getAuthenticatedPeerState(fingerprint: String): AuthenticatedPeerState? {
         if (!isValidFingerprint(fingerprint)) return null
+        val normalizedFingerprint = fingerprint.lowercase()
         return synchronized(privateMediaPinsLock) {
             if (privateMediaPinsEpochAtCreation != privateMediaPinsEpoch) return@synchronized null
-            val prefix = "${fingerprint.lowercase()}:"
-            val record = readCachedStringSet(KEY_AUTHENTICATED_PEER_STATES)
-                .firstOrNull { it.startsWith(prefix) } ?: return@synchronized null
-            val fields = record.split(':', limit = 3)
-            if (fields.size != 3) return@synchronized null
+            val entry = readAuthStateLocked().records[normalizedFingerprint] ?: return@synchronized null
+            val capsHex = entry.capsHex ?: return@synchronized null
+            val signingKeyHex = entry.signingKeyHex ?: return@synchronized null
             val capabilities = runCatching {
-                PeerCapabilities(java.lang.Long.parseUnsignedLong(fields[1], 16))
+                PeerCapabilities(java.lang.Long.parseUnsignedLong(capsHex, 16))
             }.getOrNull() ?: return@synchronized null
-            val signingKeyHex = fields[2]
-            if (!isHex64(signingKeyHex, lowercaseOnly = true)) return@synchronized null
-            val signingKey = signingKeyHex.dataFromHexString()
-                ?: return@synchronized null
+            val signingKey = signingKeyHex.dataFromHexString() ?: return@synchronized null
             AuthenticatedPeerState(capabilities, signingKey)
         }
     }
