@@ -180,7 +180,7 @@ class MiniAppBridge(
     }
 
     override fun onPlayersChanged() {
-        onPlayers(coordinator.players().values.count { (_, isHere) -> isHere })
+        onPlayers(coordinator.players().values.count { it.isHere })
         if (isStarted) event("players") { add("players", players()) }
     }
 
@@ -197,11 +197,11 @@ class MiniAppBridge(
 
     private fun players() = JsonArray().apply {
         coordinator.players().forEach { (id, player) ->
-            val (person, isHere) = player
             add(JsonObject().apply {
                 addProperty("id", id)
-                addProperty("name", person.name)
-                addProperty("here", isHere)
+                addProperty("name", player.person.name)
+                addProperty("here", player.isHere)
+                addProperty("near", player.isNearby)
                 addProperty("host", id == hostID)
                 addProperty("me", id == me)
             })

@@ -50,6 +50,15 @@ interface MiniAppListener {
     fun onPlayersChanged()
 }
 
+/** Someone in the conversation of the open app. */
+data class MiniAppPlayer(
+    val person: MiniAppPerson,
+    /** Has the app open. */
+    val isHere: Boolean,
+    /** On the mesh, which is the only way for live messages. */
+    val isNearby: Boolean
+)
+
 /** What a chat shows about a session. */
 data class MiniAppSessionState(
     /** Everyone who has opened the app at some time. */
@@ -77,6 +86,7 @@ class MiniAppCoordinator(
         /** When we last asked someone whether they have it open. */
         val askedAtMs = mutableMapOf<String, Long>()
         var people = emptyList<MiniAppPerson>()
+        var nearby = emptySet<String>()
     }
 
     private class Download(
@@ -175,7 +185,10 @@ class MiniAppCoordinator(
         session.join(me)
         session.lastActivityMs = environment.nowMs
         save(session)
-        open = Open(session, me, listener).also { it.people = people }
+        open = Open(session, me, listener).also {
+            it.people = people
+            it.nearby = nearby(people)
+        }
         send(session, Body.Here(wantsAnswer = true))
         sendSync(session)
         beat()
@@ -193,12 +206,16 @@ class MiniAppCoordinator(
 
     fun history(): List<MiniAppMessage> = open?.session?.history().orEmpty()
 
-    /** Everyone in the conversation, and who of them has the app open. */
-    fun players(): Map<PlayerID, Pair<MiniAppPerson, Boolean>> {
+    /** Everyone in the conversation. */
+    fun players(): Map<PlayerID, MiniAppPlayer> {
         val current = open ?: return emptyMap()
         return environment.people(current.session.conversationID).associate {
             val id = MiniAppPlayers.id(current.session.sessionID, it.fingerprint)
-            id to (it to (id == current.me || id in current.here))
+            id to MiniAppPlayer(
+                person = it,
+                isHere = id == current.me || id in current.here,
+                isNearby = id == current.me || environment.isNearby(it.fingerprint)
+            )
         }
     }
 
@@ -610,6 +627,9 @@ class MiniAppCoordinator(
         if (confirmedNext < session.next(me)) retryUntilConfirmed(session, me, SYNC_DELAY_MS)
     }
 
+    private fun nearby(people: List<MiniAppPerson>): Set<String> =
+        people.map { it.fingerprint }.filterTo(mutableSetOf(), environment::isNearby)
+
     /** While the app is open in range, keeps saying so, and notices when the last message got lost. */
     private fun beat() {
         heartbeat = environment.schedule(HEARTBEAT_MS) {
@@ -623,8 +643,10 @@ class MiniAppCoordinator(
                 if (until - nowMs < QUIET_MS) askWhetherHere(current, it.fingerprint)
             }
             val hasLeft = current.here.values.removeAll { it < nowMs }
-            if (hasLeft || people != current.people) {
+            val nearby = nearby(people)
+            if (hasLeft || people != current.people || nearby != current.nearby) {
                 current.people = people
+                current.nearby = nearby
                 current.listener.onPlayersChanged()
             }
             beat()

@@ -44,7 +44,7 @@ function paddle(foot) {
   if (race.foot === foot) { race.steps = Math.max(0, race.steps - 0.5); play('no'); return; }
   race.foot = foot; race.steps++; hiss({ long: 0.05, hz: 1300, loud: 0.12 });
   const row = stage.h / lanes(); splash.push(...range(4, () => ({ x: 20 + (stage.w - 92) * race.steps / GOAL, y: row * (view.seat + 0.5) + 12, dx: -1 - Math.random() * 2, dy: -Math.random() * 3, l: 1 })));
-  live({ at: race.steps }, 150);
+  needsNearby(); live({ at: race.steps }, 150);
   if (race.steps >= GOAL) { race.isSent = true; play('splash'); match.move({ ms: Math.round(t) }); }
   feet();
 }

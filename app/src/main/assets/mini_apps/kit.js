@@ -457,6 +457,13 @@ async function send(data) {
 /** Sends one after the other, for what comes quickly. */
 let queue = Promise.resolve();
 const sendSoon = (data) => { queue = queue.then(() => bitchat.send(data)).catch(() => toast(t('Could not send that'))); return queue; };
+let hasSaidNearby = false;
+/** For what is lost without live messages, which only go over the mesh. Says so once, or it would look as if nothing happened. */
+function needsNearby() {
+  const others = bitchat.players.filter((p) => p.here && p.id !== bitchat.me);
+  if (hasSaidNearby || !others.length || !others.every((p) => p.near === false)) return;
+  hasSaidNearby = true; toast(t('Live only works when you are close to each other'), 3500);
+}
 let liveAt = 0;
 const live = (data, everyMs = 90) => { const now = Date.now(); if (now - liveAt < everyMs) return; liveAt = now; bitchat.sendLive(data); };
 

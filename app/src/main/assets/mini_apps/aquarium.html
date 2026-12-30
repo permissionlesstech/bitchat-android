@@ -73,7 +73,7 @@ $('#tank').addEventListener('pointerdown', (e) => {
   const box = $('#tank').getBoundingClientRect(), x = e.clientX - box.left, y = e.clientY - box.top;
   const hit = [...swimmers.values()].filter((f) => Math.abs(f.x - x) < f.w / 2 && Math.abs(f.y - y) < f.h / 2).sort((a, b) => b.deep - a.deep)[0];
   if (hit) { picked = picked === hit.id ? null : hit.id; $('#tag').replaceChildren(face(hit.from), hit.name || nameOf(hit.from)); play('tap'); shared.show(); return; }
-  picked = null; const at = [x / box.width, y / box.height]; feed(at); bitchat.sendLive({ feed: at.map((v) => Math.round(v * 100) / 100) }); shared.show();
+  picked = null; const at = [x / box.width, y / box.height]; feed(at); needsNearby(); bitchat.sendLive({ feed: at.map((v) => Math.round(v * 100) / 100) }); shared.show();
 });
 const feed = ([x, y]) => { flakes.push(...range(4, () => ({ x: x * stage.w + (Math.random() - 0.5) * 36, y: y * stage.h * 0.9 - Math.random() * 14, l: 9000 }))); flakes.splice(0, Math.max(0, flakes.length - 40)); hiss({ long: 0.08, hz: 2400, loud: 0.06 }); };
 bitchat.on('live', ({ data }) => { if (data && Array.isArray(data.feed) && data.feed.every((v) => typeof v === 'number' && v >= 0 && v <= 1)) feed(data.feed); });

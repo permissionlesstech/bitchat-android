@@ -22,7 +22,7 @@ function touch(e, isStart) {
   const [x, y] = stage.at(e), at = (x - 0.09) / 0.82 * (N - 1), was = isStart ? null : last[e.pointerId]; last[e.pointerId] = at; if (y < 0 || y > 1) return;
   const hits = was === null || was === undefined ? (Math.abs(at - Math.round(at)) < 0.5 ? [Math.round(at)] : []) : range(N).filter((i) => (i > Math.min(was, at) && i <= Math.max(was, at))); if (was > at) hits.reverse();
   hits.filter((i) => i >= 0 && i < N).forEach((i) => { pluck(i, mode, colorOf(bitchat.me)); sparks.push({ x: xOf(i, stage.w), y: y * stage.h, l: 1, c: colorOf(bitchat.me) }); batch.push([i, performance.now()]); });
-  if (batch.length && !timer) timer = setTimeout(() => { const start = batch[0][1]; bitchat.sendLive({ m: mode, p: batch.slice(0, 40).map(([i, at]) => [i, Math.round(at - start)]) }); batch = []; timer = 0; }, 160);
+  if (batch.length && !timer) timer = setTimeout(() => { const start = batch[0][1]; needsNearby(); bitchat.sendLive({ m: mode, p: batch.slice(0, 40).map(([i, at]) => [i, Math.round(at - start)]) }); batch = []; timer = 0; }, 160);
 }
 $('#harp').addEventListener('pointerdown', (e) => { touch(e, true); buzz('tap'); }); $('#harp').addEventListener('pointermove', (e) => { if (e.buttons || e.pointerType === 'touch') touch(e); });
 let lastFrom = null;

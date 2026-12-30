@@ -22,7 +22,7 @@ const stage = Stage($('#air canvas'), { aspect: 0, isLive: true, draw(c, w, h, m
   people.forEach(([id], i) => { const a = now / 9000 + i * Math.PI * 2 / people.length, px = cx + Math.cos(a) * r * 1.75, py = cy + Math.sin(a) * r * 1.75; c.fillStyle = colorOf(id); c.beginPath(); c.arc(px, py, 14, 0, 7); c.fill(); c.strokeStyle = '#fbf3df'; c.lineWidth = 2.5; c.stroke(); c.fillStyle = '#fff'; c.font = '700 13px system-ui, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText([...nameOf(id).replace(/^@/, '')][0].toUpperCase(), px, py + 1); });
 } });
 const t1 = (x) => t(x);
-const beat = () => { if (!isHeld) return; here[bitchat.me] = Date.now(); bitchat.sendLive({ here: 1 }); }; setInterval(beat, 2000);
+const beat = () => { if (!isHeld) return; here[bitchat.me] = Date.now(); needsNearby(); bitchat.sendLive({ here: 1 }); }; setInterval(beat, 2000);
 onDrag($('#air'), { down() { isHeld = true; buzz('tap'); beat(); $('#hint').style.opacity = 0; }, up() { isHeld = false; delete here[bitchat.me]; bitchat.sendLive({ here: 0 }); $('#hint').style.opacity = 1; } });
 bitchat.on('live', ({ from, data }) => { if (!data) return; if (data.here) here[from] = Date.now(); else delete here[from]; });
 const shared = Shared({ init: () => ({}), apply() {}, render() { $('#hint').textContent = t('Hold a finger on the screen to join in'); said = ''; } });

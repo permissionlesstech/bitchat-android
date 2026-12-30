@@ -86,6 +86,7 @@ send({ k: 'add', t: 'Milk' });
 
 The state is made from the messages alone. If one turns up late it is all computed again, so `apply` has
 the same duties as `play`. Use `live(data)` for what may get lost, such as a line while it is drawn.
+It does not go over the internet. If nothing else arrives in its place, call `needsNearby()` too, which says so once.
 
 ## Something useful for a group
 

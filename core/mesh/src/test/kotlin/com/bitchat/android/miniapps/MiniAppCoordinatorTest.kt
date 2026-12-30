@@ -92,6 +92,20 @@ class MiniAppCoordinatorTest {
     }
 
     @Test
+    fun `an app learns when the others are only there over the relays`() {
+        alice.open(bob)
+        bob.open(alice)
+        air.settle()
+        assertTrue(alice.coordinator.players().values.all { it.isNearby })
+        val changes = alice.playerChanges
+        air.isOutOfRange = true
+        air.advance(15_000)
+        assertEquals(1, alice.coordinator.players().values.count { it.isNearby })
+        assertEquals(2, alice.hereCount())
+        assertTrue(alice.playerChanges > changes)
+    }
+
+    @Test
     fun `a move made while the other app is closed is there when it opens`() {
         alice.open(bob)
         alice.say("e4")
@@ -538,7 +552,7 @@ class MiniAppCoordinatorTest {
         bob.name = "Bobby"
         air.settle()
         assertEquals(before + 1, alice.playerChanges)
-        assertTrue(alice.coordinator.players().values.any { it.first.name == "Bobby" })
+        assertTrue(alice.coordinator.players().values.any { it.person.name == "Bobby" })
     }
 
     @Test
@@ -570,6 +584,8 @@ class MiniAppCoordinatorTest {
     private inner class Air {
         var nowMs = 1_700_000_000_000L
         var isLinked = true
+        /** Nobody is nearby, but the relays reach everyone. */
+        var isOutOfRange = false
         /** They still count as nearby, but only the relays get anything through. */
         var isMeshSilent = false
         var loses: (to: Phone) -> Boolean = { false }
@@ -634,7 +650,7 @@ class MiniAppCoordinatorTest {
         fun say(text: String) = coordinator.say(text.toByteArray())
         fun history() = coordinator.history().map { it.entry.payload.decodeToString() }
         fun order() = coordinator.history().map { Triple(it.from, it.entry.sequence, it.entry.payload.decodeToString()) }
-        fun hereCount() = coordinator.players().values.count { it.second }
+        fun hereCount() = coordinator.players().values.count { it.isHere }
 
         override val nowMs: Long get() = air.nowMs
         override fun myFingerprint() = fingerprint
@@ -658,7 +674,7 @@ class MiniAppCoordinatorTest {
             return true
         }
 
-        override fun isNearby(fingerprint: String) = air.isLinked
+        override fun isNearby(fingerprint: String) = air.isLinked && !air.isOutOfRange
         override fun schedule(delayMs: Long, action: () -> Unit): GroupEnvironment.Cancellable {
             val life = isGone
             return air.schedule(delayMs) { if (life === isGone) action() }

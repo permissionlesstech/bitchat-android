@@ -255,7 +255,7 @@ await bitchat.send({ move: 'e2e4' });
 |---|---|
 | `start()` | Connects. Resolves once everything below is filled in and `message` was called for all that was said before. Register listeners first |
 | `me`, `host` | Player IDs: this person, and whoever shared the app |
-| `players` | Everyone in the chat: `{ id, name, here, host, me }`. `here` says that they have the app open |
+| `players` | Everyone in the chat: `{ id, name, here, near, host, me }`. `here` says that they have the app open, `near` that they are on the mesh, so live messages reach them |
 | `player(id)` | One of them, or null |
 | `kind` | `'direct'` or `'group'` |
 | `language` | Such as `'pt-BR'`. The page brings its own translations and sets `lang` and `dir` itself |
