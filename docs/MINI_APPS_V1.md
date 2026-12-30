@@ -207,6 +207,12 @@ mesh and 8 otherwise, then after three times as long until that is more than 100
 other person comes back. These repeats SHOULD go over the mesh and over Nostr: it takes a
 while to notice that someone has left the mesh. In a group, messages that found no way out go when there is one.
 
+**Sparing the relays.** Relays limit how much they take and may ban whoever goes on, which would hit private messages too. A client SHOULD
+therefore keep mini apps to a share of what it publishes. Android sends up to 10 events at once and then one every three seconds
+([pace and rate limits](NOSTR_NIP17_INTEROP.md#pace-and-rate-limits)). While there is no room, it collects the DATA for one person or member
+in as few frames as possible, keeps only the latest SYNC, and lets a SYNC within 10 seconds of another wait for 2 seconds, so that it can confirm several
+messages. GET and CHUNK go out as they are, since the other side waits for them.
+
 **Storage first.** An author stores a message before it is sent, and does not send one that cannot be stored.
 Otherwise its number could be used twice. For the same reason a session whose file cannot be read right now MUST NOT be
 started over.

@@ -129,6 +129,20 @@ class RelaySendPacerTest {
     }
 
     @Test
+    fun `whoever can put more into one event learns when there is room`() = runTest {
+        val pacer = pacer()
+        fun waitMs(count: Int = 1) = pacer.waitMs(relay, RelayPriority.BACKGROUND, count)
+        assertEquals(0L, waitMs())
+        repeat(RelaySendPacer.BACKGROUND_BURST - 1) { send(pacer, "$it", RelayPriority.BACKGROUND) }
+        runCurrent()
+        assertEquals(0L, waitMs())
+        assertEquals(RelaySendPacer.BACKGROUND_INTERVAL_MS, waitMs(count = 2))
+        assertEquals("others do not wait for it", 0L, pacer.waitMs(relay, RelayPriority.MESSAGE))
+        pacer.onRateLimited(relay)
+        assertEquals(RelaySendPacer.FIRST_PAUSE_MS, waitMs())
+    }
+
+    @Test
     fun `only a rate limit counts as one`() {
         assertTrue(RelaySendPacer.isRateLimit("rate-limited: you are noting too much"))
         assertTrue(RelaySendPacer.isRateLimit("rate limit exceeded"))

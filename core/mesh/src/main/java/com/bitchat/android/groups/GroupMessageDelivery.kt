@@ -170,28 +170,36 @@ class GroupMessageDelivery(
 
     /**
      * Sends what a mini app says, once: the app sees to it that everything arrives. In a frame for
-     * one member, [onlyTo] is their fingerprint. A [live] frame goes over the mesh only.
+     * one member, [onlyTo] is their fingerprint. A [live] frame goes over the mesh only. For the
+     * others who can be reached over the relays alone, [sendFar] gets their fingerprint.
      *
      * Returns whether anyone could have got it.
      */
-    fun sendAppFrame(conversationID: String, frame: ByteArray, onlyTo: String?, live: Boolean): Boolean {
+    fun sendAppFrame(
+        conversationID: String,
+        frame: ByteArray,
+        onlyTo: String?,
+        live: Boolean,
+        sendFar: (fingerprint: String) -> Unit
+    ): Boolean {
         val group = store.group(conversationID) ?: return false
         val ownFingerprint = environment.myFingerprint()
         val recipients = group.members.filter {
             it.fingerprint != ownFingerprint && (onlyTo == null || it.fingerprint == onlyTo)
         }
-        val (near, far) = recipients.partition { environment.connectedPeerID(it.fingerprint) != null }
-        val farKeys = if (live || !environment.isNostrConnected) emptyList()
-        else far.mapNotNull(environment::nostrPubkeyHex).distinct()
-        if (near.isEmpty() && farKeys.isEmpty()) return false
-        val sealed = seal(
-            conversationID, "", crew = null, appFrame = frame,
-            reportsFailure = false, includeNostrBinding = false
-        ) ?: return false
-        if (near.isNotEmpty()) environment.broadcastMessage(sealed.payload, recordForGossip = false)
-        farKeys.forEach { environment.sendMessageViaNostr(sealed.payload, it, conversationID) {} }
-        return true
+        val (near, others) = recipients.partition { environment.connectedPeerID(it.fingerprint) != null }
+        val far = if (live || !environment.isNostrConnected) emptyList()
+        else others.filter { environment.nostrPubkeyHex(it) != null }
+        val isNearSent = near.isNotEmpty() &&
+            sealAppFrame(conversationID, frame)?.also { environment.broadcastMessage(it, recordForGossip = false) } != null
+        far.forEach { sendFar(it.fingerprint) }
+        return isNearSent || far.isNotEmpty()
     }
+
+    fun sealAppFrame(conversationID: String, frame: ByteArray): ByteArray? = seal(
+        conversationID, "", crew = null, appFrame = frame,
+        reportsFailure = false, includeNostrBinding = false
+    )?.payload
 
     fun flush() {
         if (!store.isReady || !outbox.load()) return

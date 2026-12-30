@@ -40,7 +40,10 @@ class GroupRuntime private constructor(context: Context) :
     val miniApps = MiniApps(
         context = context,
         environment = environment,
-        sendToGroup = { id, frame, onlyTo, live -> coordinator.sendAppFrame(id, frame, onlyTo, live) },
+        sendToGroup = { id, frame, onlyTo, live, sendFar ->
+            coordinator.sendAppFrame(id, frame, onlyTo, live, sendFar)
+        },
+        sealForGroup = { id, frame -> coordinator.sealAppFrame(id, frame) },
         groupOf = ::currentGroup,
         scope = scope,
         post = ::post

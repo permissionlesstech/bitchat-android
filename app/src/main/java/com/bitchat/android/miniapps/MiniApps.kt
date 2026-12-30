@@ -7,8 +7,10 @@ import com.bitchat.android.groups.AndroidGroupEnvironment
 import com.bitchat.android.groups.BitchatGroup
 import com.bitchat.android.groups.GroupEnvironment
 import com.bitchat.android.groups.GroupIds
+import com.bitchat.android.groups.nostrPubkeyHex
 import com.bitchat.android.model.MiniAppInvite
 import com.bitchat.android.model.PeerNickname
+import com.bitchat.android.nostr.RelayPriority
 import java.security.SecureRandom
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -30,7 +32,10 @@ import kotlinx.coroutines.withContext
 class MiniApps internal constructor(
     context: Context,
     private val environment: AndroidGroupEnvironment,
-    private val sendToGroup: (conversationID: String, frame: ByteArray, onlyTo: String?, live: Boolean) -> Boolean,
+    private val sendToGroup: (
+        conversationID: String, frame: ByteArray, onlyTo: String?, live: Boolean, sendFar: (fingerprint: String) -> Unit
+    ) -> Boolean,
+    private val sealForGroup: (conversationID: String, frame: ByteArray) -> ByteArray?,
     private val groupOf: (conversationID: String) -> BitchatGroup?,
     private val scope: CoroutineScope,
     /** Runs something on the thread that owns the sessions, unless a panic wipe comes first. */
@@ -63,6 +68,8 @@ class MiniApps internal constructor(
     val sound = MiniAppSound(context)
 
     val apps: StateFlow<List<LibraryApp>> get() = library.apps
+
+    private val relayOutbox = MiniAppRelayOutbox(Relays())
 
     private val coordinator = MiniAppCoordinator(
         Link(),
@@ -230,6 +237,7 @@ class MiniApps internal constructor(
 
     fun forgetConversation(conversationID: String) = post {
         coordinator.forgetConversation(conversationID)
+        relayOutbox.forget(conversationID)
         pins.unpin(conversationID)
     }
 
@@ -240,12 +248,16 @@ class MiniApps internal constructor(
 
     internal fun onPeerConnected(fingerprint: String) = coordinator.onPeerConnected(fingerprint)
 
-    internal fun onRelaysConnected() = coordinator.onRelaysConnected()
+    internal fun onRelaysConnected() {
+        coordinator.onRelaysConnected()
+        relayOutbox.onRelaysConnected()
+    }
 
     internal fun wipe() {
         bridge = null
         bridgeOwner = null
         coordinator.wipe()
+        relayOutbox.clear()
         library.wipe()
         pins.wipe()
     }
@@ -287,16 +299,23 @@ class MiniApps internal constructor(
             everyWay: Boolean
         ): Boolean {
             val peer = MiniAppCoordinator.directPeer(conversationID)
-                ?: return sendToGroup(conversationID, frame, onlyTo, live)
+                ?: return sendToGroup(conversationID, frame, onlyTo, live) { sendFar(conversationID, it, frame) }
             if (environment.isBlocked(peer)) return false
             val meshPeerID = environment.connectedPeerID(peer)
             if (meshPeerID != null) environment.sendMiniAppFrame(frame, meshPeerID) else environment.requestSession(peer)
             if (live || meshPeerID != null && !everyWay) return meshPeerID != null
             // The same people that private messages reach over Nostr.
-            val pubkeyHex = environment.mutualFavoriteNostrPubkeyHex(peer)
-            if (pubkeyHex == null || !environment.isNostrConnected) return meshPeerID != null
-            environment.sendMiniAppFrameViaNostr(frame, pubkeyHex)
+            if (environment.mutualFavoriteNostrPubkeyHex(peer) == null || !environment.isNostrConnected) {
+                return meshPeerID != null
+            }
+            sendFar(conversationID, peer, frame)
             return true
+        }
+
+        private fun sendFar(conversationID: String, fingerprint: String, frame: ByteArray) {
+            MiniAppFrame.decode(frame)?.let {
+                relayOutbox.add(MiniAppRelayOutbox.Recipient(conversationID, fingerprint), it)
+            }
         }
 
         override fun isNearby(fingerprint: String): Boolean = environment.connectedPeerID(fingerprint) != null
@@ -305,6 +324,36 @@ class MiniApps internal constructor(
             environment.schedule(delayMs, action)
 
         override fun app(hashHex: String): ByteArray? = library.content(hashHex)
+    }
+
+    private inner class Relays : MiniAppRelayOutbox.Relays {
+        override val nowMs: Long get() = environment.nowMs
+
+        override fun waitMs(events: Int): Long? = environment.miniAppRelayWaitMs(events)
+
+        override fun publish(
+            to: MiniAppRelayOutbox.Recipient,
+            frame: ByteArray,
+            isAnswer: Boolean,
+            onResult: (Boolean) -> Unit
+        ): Boolean {
+            // A while may have passed, so who may get it is looked up again.
+            if (environment.isBlocked(to.fingerprint)) return false
+            val priority = if (isAnswer) RelayPriority.RECEIPT else RelayPriority.BACKGROUND
+            if (!GroupIds.isGroup(to.conversationID)) {
+                val pubkeyHex = environment.mutualFavoriteNostrPubkeyHex(to.fingerprint) ?: return false
+                environment.sendMiniAppFrameViaNostr(frame, pubkeyHex, priority, onResult)
+                return true
+            }
+            val member = groupOf(to.conversationID)?.members?.firstOrNull { it.fingerprint == to.fingerprint }
+            val pubkeyHex = member?.let(environment::nostrPubkeyHex) ?: return false
+            val payload = sealForGroup(to.conversationID, frame) ?: return false
+            environment.sendGroupMiniAppFrameViaNostr(payload, pubkeyHex, to.conversationID, priority, onResult)
+            return true
+        }
+
+        override fun schedule(delayMs: Long, action: () -> Unit): GroupEnvironment.Cancellable =
+            environment.schedule(delayMs, action)
     }
 
     private companion object {

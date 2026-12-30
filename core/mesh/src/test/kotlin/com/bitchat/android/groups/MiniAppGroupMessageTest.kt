@@ -13,6 +13,7 @@ class MiniAppGroupMessageTest {
     private val alice = network.phone(1)
     private val bob = network.phone(2)
     private val frame = byteArrayOf(1, 2, 3)
+    private val far = mutableListOf<String>()
 
     private fun group(): String {
         alice.knows(bob)
@@ -26,7 +27,7 @@ class MiniAppGroupMessageTest {
     @Test
     fun `a frame reaches the app of each member and never the chat`() {
         val id = group()
-        assertTrue(alice.coordinator.sendAppFrame(id, frame, onlyTo = null, live = true))
+        assertTrue(alice.coordinator.sendAppFrame(id, frame, onlyTo = null, live = true, sendFar = far::add))
         network.run()
         val received = bob.environment.appFrames.single()
         assertEquals(id to alice.person.fingerprint, received.first)
@@ -41,15 +42,15 @@ class MiniAppGroupMessageTest {
         val id = group()
         network.connectRelays(alice)
         network.connectRelays(bob)
-        alice.coordinator.sendAppFrame(id, frame, onlyTo = null, live = false)
-        assertEquals(0, alice.environment.nostrMessages.size)
+        alice.coordinator.sendAppFrame(id, frame, onlyTo = null, live = false, sendFar = far::add)
+        assertEquals(emptyList<String>(), far)
         network.unlink(alice, bob)
-        assertEquals(false, alice.coordinator.sendAppFrame(id, frame, onlyTo = null, live = true))
-        assertEquals(0, alice.environment.nostrMessages.size)
+        assertEquals(false, alice.coordinator.sendAppFrame(id, frame, onlyTo = null, live = true, sendFar = far::add))
+        assertEquals(emptyList<String>(), far)
         val hasRoute = alice.environment.favoriteNostrPubkeyHex(bob.person.fingerprint) != null ||
             alice.group.member(bob.person.fingerprint)?.nostrPubkeyHex != null
-        assertEquals(hasRoute, alice.coordinator.sendAppFrame(id, frame, onlyTo = null, live = false))
-        assertEquals(if (hasRoute) 1 else 0, alice.environment.nostrMessages.size)
+        assertEquals(hasRoute, alice.coordinator.sendAppFrame(id, frame, onlyTo = null, live = false, sendFar = far::add))
+        assertEquals(if (hasRoute) listOf(bob.person.fingerprint) else emptyList(), far)
     }
 
     @Test

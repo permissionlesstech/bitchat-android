@@ -21,6 +21,7 @@ import com.bitchat.android.nostr.NostrPeerInteropStore
 import com.bitchat.android.nostr.NostrPeerWireMode
 import com.bitchat.android.nostr.NostrProtocol
 import com.bitchat.android.nostr.NostrRelayManager
+import com.bitchat.android.nostr.RelayPriority
 import com.bitchat.android.service.MeshServiceHolder
 import com.bitchat.android.services.AppStateStore
 import com.bitchat.android.services.ContactDirectory
@@ -157,14 +158,40 @@ class AndroidGroupEnvironment internal constructor(
     }
 
     /** Sends what a mini app says to this favorite. It waits for them at their relays, like a message. */
-    fun sendMiniAppFrameViaNostr(frame: ByteArray, pubkeyHex: String) = publish(
+    fun sendMiniAppFrameViaNostr(
+        frame: ByteArray,
+        pubkeyHex: String,
+        priority: RelayPriority,
+        onResult: (Boolean) -> Unit
+    ) = publish(
         content = NostrEmbeddedBitChat.encodeMiniAppFrameForNostr(frame, pubkeyHex, myPeerID),
         pubkeyHex = pubkeyHex,
         ephemeral = false,
         owner = null,
         deliveryGuard = null,
-        onResult = {}
+        priority = priority,
+        onResult = onResult
     )
+
+    /** The same for a member of a group, with a sealed group message as [payload]. */
+    fun sendGroupMiniAppFrameViaNostr(
+        payload: ByteArray,
+        pubkeyHex: String,
+        conversationID: String,
+        priority: RelayPriority,
+        onResult: (Boolean) -> Unit
+    ) = publish(
+        content = NostrEmbeddedBitChat.encodeGroupMessageForNostr(payload, pubkeyHex, myPeerID),
+        pubkeyHex = pubkeyHex,
+        ephemeral = false,
+        owner = groupOwner(conversationID),
+        deliveryGuard = { host.isGroupActive(conversationID) },
+        priority = priority,
+        onResult = onResult
+    )
+
+    /** How long until the relays have room for [events] more of a mini app, or null without a relay. */
+    fun miniAppRelayWaitMs(events: Int): Long? = relays.directMessageWaitMs(RelayPriority.BACKGROUND, events)
 
     override fun sendMessageViaNostr(
         payload: ByteArray,
@@ -206,6 +233,7 @@ class AndroidGroupEnvironment internal constructor(
         ephemeral: Boolean,
         owner: String?,
         deliveryGuard: (() -> Boolean)?,
+        priority: RelayPriority = RelayPriority.MESSAGE,
         onResult: (Boolean) -> Unit
     ) {
         if (deliveryGuard?.invoke() == false) return host.post { onResult(false) }
@@ -241,6 +269,7 @@ class AndroidGroupEnvironment internal constructor(
                     queueConnectingInboxes = !ephemeral,
                     deliveryGuard = deliveryGuard,
                     owner = owner,
+                    priority = priority,
                     ttlMs = ttlMs
                 ) { accepted ->
                     host.post { onResult(accepted) }

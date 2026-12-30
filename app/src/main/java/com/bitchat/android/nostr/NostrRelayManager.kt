@@ -1477,6 +1477,14 @@ class NostrRelayManager internal constructor(
         }
     }
 
+    /**
+     * How long until a relay that carries direct messages takes [count] more events like this, 0 if
+     * one does now, or null while none is connected.
+     */
+    fun directMessageWaitMs(priority: RelayPriority, count: Int): Long? = relays.value
+        .filter { it.isConnected && it.url in DEFAULT_RELAYS }
+        .minOfOrNull { pacer.waitMs(it.url, priority, count) }
+
     /** Whether any of the target relay URLs currently has an active connection. */
     fun isAnyRelayConnected(relayUrls: Collection<String>): Boolean {
         if (relayUrls.isEmpty()) return false
