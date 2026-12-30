@@ -624,6 +624,16 @@ class BluetoothMeshService(private val context: Context) : TransportBridgeServic
                         .admitToAppState(message)
                 ) return
 
+                // Chess packets must update the match even when the activity has
+                // dropped the UI delegate. The UI path still handles them while
+                // the activity is resumed.
+                if (delegate == null && message.isPrivate) {
+                    try {
+                        com.bitchat.android.chess.ChessSessionManager.shared
+                            .handleIncomingPrivateMessage(message)
+                    } catch (_: Exception) { }
+                }
+
                 // And forward to UI delegate if attached
                 delegate?.didReceiveMessage(message)
 

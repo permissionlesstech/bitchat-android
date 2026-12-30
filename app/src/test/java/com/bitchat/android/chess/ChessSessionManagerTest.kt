@@ -83,6 +83,41 @@ class ChessSessionManagerTest {
         assertEquals(ChessMatchStatus.ACTIVE, session.status)
     }
 
+    @Test
+    fun decliningADrawEchoesTheOriginalOfferPly() {
+        val manager = ChessSessionManager()
+        val sent = mutableListOf<String>()
+        manager.onSendWireMessage = { payload, _ -> sent.add(payload) }
+        manager.handleIncomingMessage(
+            ChessWireMessage(
+                t = ChessWireKind.INVITE,
+                g = "drawply",
+                tc = 600,
+                inc = 0,
+                col = "w"
+            ).encode(),
+            "peer-a",
+            "alice"
+        )
+        manager.acceptInvite("drawply")
+        manager.handleIncomingMessage(
+            ChessWireMessage(t = ChessWireKind.DRAW_OFFER, g = "drawply", ply = 0).encode(),
+            "peer-a",
+            "alice"
+        )
+        manager.handleIncomingMessage(
+            ChessWireMessage(t = ChessWireKind.MOVE, g = "drawply", u = "e2e4", ply = 1).encode(),
+            "peer-a",
+            "alice"
+        )
+        manager.respondToDrawOffer("drawply", false)
+
+        val decline = sent.mapNotNull { ChessWireMessage.decode(it) }
+            .last { it.t == ChessWireKind.DRAW_DECLINE }
+        assertEquals(0, decline.ply)
+        assertNull(manager.matches.value["drawply"]!!.incomingDrawOfferPly)
+    }
+
     private fun message(content: String) = BitchatMessage(
         id = content.hashCode().toString(),
         sender = "alice",

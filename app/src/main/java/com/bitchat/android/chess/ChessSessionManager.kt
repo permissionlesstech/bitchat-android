@@ -296,7 +296,7 @@ class ChessSessionManager(context: Context? = null) {
             _matches.update { it + (gameId to clocked.copy(incomingDrawOfferPly = null)) }
             return
         }
-        val ply = clocked.state.moveHistory.size
+        val offerPly = clocked.incomingDrawOfferPly ?: return
         val next = if (accept) {
             if (!clocked.isComputerGame) {
                 localDrawAcceptByGameId[gameId] = clocked.state.moveHistory.size
@@ -308,8 +308,19 @@ class ChessSessionManager(context: Context? = null) {
         _matches.update { it + (gameId to next) }
         if (!clocked.isComputerGame) {
             val kind = if (accept) ChessWireKind.DRAW_ACCEPT else ChessWireKind.DRAW_DECLINE
-            onSendWireMessage?.invoke(ChessWireMessage(t = kind, g = gameId, ply = ply).encode(), clocked.peerKey)
+            onSendWireMessage?.invoke(ChessWireMessage(t = kind, g = gameId, ply = offerPly).encode(), clocked.peerKey)
         }
+    }
+
+    fun handleIncomingPrivateMessage(message: com.bitchat.android.model.BitchatMessage) {
+        val senderPeerID = message.senderPeerID ?: return
+        if (!ChessWireMessage.isChessWireMessage(message.content)) return
+        peerKeyResolver = com.bitchat.android.services.ContactDirectory::canonicalConversationId
+        handleIncomingMessage(
+            raw = message.content,
+            peerKey = com.bitchat.android.services.ContactDirectory.canonicalConversationId(senderPeerID),
+            senderName = message.sender
+        )
     }
 
     fun resign(gameId: String) {

@@ -256,6 +256,13 @@ class WifiAwareMeshService(private val context: Context) : MeshService, Transpor
                 .admitToAppState(message)
         ) return false
 
+        if (delegate == null && message.isPrivate) {
+            try {
+                com.bitchat.android.chess.ChessSessionManager.shared
+                    .handleIncomingPrivateMessage(message)
+            } catch (_: Exception) { }
+        }
+
         if (delegate == null) {
             if (
                 message.isPrivate && !message.isAppNotice &&
