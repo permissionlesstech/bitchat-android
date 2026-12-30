@@ -1,12 +1,8 @@
 package com.bitchat.android.navigation
 
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextDirection
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.bitchat.android.R
 import com.bitchat.android.core.ui.component.paper.PaperAlertDialog
@@ -14,9 +10,6 @@ import com.bitchat.android.core.ui.component.paper.PaperButtonStyle
 import com.bitchat.android.core.ui.component.paper.PaperDialogAction
 import com.bitchat.android.ui.ChannelPasswordPrompt
 import com.bitchat.android.ui.LegacyPrivateMediaConsentRequest
-import com.bitchat.android.ui.PendingDeepLinkVerification
-import com.bitchat.android.ui.formatFingerprint
-import com.bitchat.android.ui.theme.PaperType
 import kotlinx.coroutines.flow.StateFlow
 
 /**
@@ -33,9 +26,6 @@ fun SessionDialogs(
     legacyPrivateMediaConsent: StateFlow<LegacyPrivateMediaConsentRequest?>,
     onApproveLegacyPrivateMedia: (requestId: String) -> Unit,
     onCancelLegacyPrivateMedia: (requestId: String) -> Unit,
-    pendingDeepLinkVerification: PendingDeepLinkVerification?,
-    onConfirmDeepLinkVerification: (requestId: String) -> Unit,
-    onDismissDeepLinkVerification: (requestId: String) -> Unit,
     showPanicConfirmation: Boolean,
     onConfirmPanic: () -> Unit,
     onDismissPanicConfirmation: () -> Unit
@@ -68,39 +58,6 @@ fun SessionDialogs(
                 onClick = { onCancelLegacyPrivateMedia(request.requestId) },
             ),
         )
-    }
-
-    pendingDeepLinkVerification?.let { request ->
-        key(request.requestId) {
-            val bodyRes = if (request.isDirectConnection) {
-                R.string.verify_deeplink_confirm_direct
-            } else {
-                R.string.verify_deeplink_confirm_relayed
-            }
-            PaperAlertDialog(
-                onDismissRequest = { onDismissDeepLinkVerification(request.requestId) },
-                title = stringResource(R.string.verify_deeplink_confirm_title, request.liveNickname),
-                confirm = PaperDialogAction(
-                    text = stringResource(R.string.verify_title),
-                    onClick = { onConfirmDeepLinkVerification(request.requestId) },
-                ),
-                dismiss = PaperDialogAction(
-                    text = stringResource(android.R.string.cancel),
-                    style = PaperButtonStyle.Text,
-                    onClick = { onDismissDeepLinkVerification(request.requestId) },
-                ),
-                content = {
-                    Text(
-                        text = stringResource(bodyRes),
-                        style = MaterialTheme.typography.bodyMedium
-                    )
-                    Text(
-                        text = formatFingerprint(request.fingerprint),
-                        style = PaperType.monoValue.copy(textDirection = TextDirection.Ltr)
-                    )
-                },
-            )
-        }
     }
 
     if (showPanicConfirmation) {

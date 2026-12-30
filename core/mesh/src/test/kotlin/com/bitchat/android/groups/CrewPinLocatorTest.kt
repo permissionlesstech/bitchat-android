@@ -138,6 +138,45 @@ class CrewPinLocatorTest {
     }
 
     @Test
+    fun `another pace replaces the running updates`() = runTest {
+        val locator = locator().apply { setAllowed(true) }
+        locator.startUpdates(30_000)
+        locator.startUpdates(30_000)
+        assertEquals(1, provider.updateRequests)
+        locator.startUpdates(60_000)
+        assertEquals(2, provider.updateRequests)
+        assertTrue(locator.isUpdating)
+
+        provider.update(fixTakenAgo(0))
+        assertTrue(locator.recentFix() != null)
+    }
+
+    @Test
+    fun `rough updates confirm the last fix but never replace it`() = runTest {
+        advanceTimeBy(1_000_000)
+        val locator = locator().apply { setAllowed(true) }
+        locator.startUpdates(60_000)
+        provider.update(fixTakenAgo(0))
+        locator.startUpdates(60_000, savePower = true)
+        assertEquals(2, provider.updateRequests)
+        assertTrue(locator.isSavingPower)
+
+        advanceTimeBy(60_000)
+        provider.update(fixTakenAgo(0).apply { accuracy = CrewPinLocator.MAX_ROUGH_ACCURACY_METERS + 1 })
+        assertNull(locator.roughFix)
+        provider.update(fixTakenAgo(0).apply { latitude = 0.0003; accuracy = 60f })
+        assertNull(locator.recentFix(maxAgeMs = 30_000))
+
+        locator.confirmPlace(locator.roughFix!!)
+        val confirmed = locator.recentFix(maxAgeMs = 0)!!
+        assertEquals(0.0001, confirmed.latitude, 0.0)
+        assertEquals(6f, confirmed.accuracyMeters)
+
+        locator.setAllowed(false)
+        assertNull(locator.roughFix)
+    }
+
+    @Test
     fun `a fix that arrives after sharing stopped is refused and not kept`() = runTest {
         advanceTimeBy(1_000_000)
         val locator = locator().apply { setAllowed(true) }
@@ -227,6 +266,7 @@ class CrewPinLocatorTest {
         override fun requestLocationUpdates(
             intervalMs: Long,
             minDistanceMeters: Float,
+            savePower: Boolean,
             callback: (Location) -> Unit
         ) {
             updateRequests += 1

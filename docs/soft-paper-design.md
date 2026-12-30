@@ -8,7 +8,7 @@ more than one screen there, not here.
 ## Pages and sheets
 
 - **Pages** (`BitchatScreenContainer`): Messages, private chats, the overview of a person or group, what
-  was shared in a chat, profile, settings, Channels, Place Feed, Notices, verification and debug.
+  was shared in a chat, profile, settings, Channels, Place Feed, Notices, verification, friend invites and debug.
 - **Sheets**: user actions, the security check, walkie-talkie, new group, adding members, Crew Radar.
 
 ## Permissions, startup and recovery
@@ -41,13 +41,19 @@ more than one screen there, not here.
   with animations off. TalkBack asks for a confirmation instead of a hold.
 - When the radar is centered on someone else, "Distances from linus" says so once, under the dial, and
   its middle is a cross.
-- While someone else shares, the radar centers on us by itself, without a switch. Only when the location
+- While someone else is on it, live or last seen, the radar centers on us by itself, without a switch. Only when the location
   may not be used is there a line under the dial that says so, with the button to allow it.
 - The three rings stand at round distances, such as 200, 400 and 600 m (`radarScaleMeters`).
 - Whoever the beam passes answers with two rings. Someone urgent has red halos. Our own dot is hollow
   while our position stays on the phone.
 - Names and ring distances sit on a small `card` patch, so the rings and the beam never run through
   them. A name goes below its mark, or above, right or left of it; urgent people choose first.
+- Someone who was only **seen earlier** is a hollow mark in their own colour, which the beam does not
+  answer. Their row says "Last seen" with the age, and puts "~" before the distance. A live position
+  always replaces it.
+- "Let my crew find me" has a card of its own below the crew. "Help others be found" opens under it, since
+  it uploads our location and is asked for only when it makes sense. The same switch is in Settings, for
+  people without a crew.
 - The Compass toggle is solid `action` when on. The dial then turns with the phone, the short way round.
 - An SOS or a call for help shows in the group chat too: the radar icon turns red with a dot, and a
   red bar under the header names who asked and opens the radar. In Messages its group comes first, in
@@ -62,8 +68,8 @@ more than one screen there, not here.
 - Names, ring distances and that line keep clear of one another and of the round edge.
 - A call for help is a red pill over the top of the radar, with an arrow and the distance once we are on
   it. The arrow turns with the watch. The same pill stands under the title of the group's chat.
-- Below the radar come the check-ins two by two, SOS, sharing with its duration, Show me, Compass and
-  the crew from nearest to farthest. With nobody on the radar it offers Share location instead.
+- Below the radar come the check-ins two by two, SOS, sharing with its duration, Show me, Let crew find
+  me, Compass and the crew from nearest to farthest. With nobody on the radar it offers Share location instead.
 - **The wrist feels it:** a tick when the watch turns to point at someone, once until it has clearly
   turned away; a tick for each third of the SOS hold and a knock when it goes out; a click for a
   check-in that was sent and a buzz for one that was not; and an alarm for a new call for help.
@@ -82,16 +88,22 @@ more than one screen there, not here.
   end too, and its `#` is the mark in front of its name. The avatar opens the profile at once. Two
   more quick taps on the same spot ask to erase everything (`QuickTaps`), whatever page has opened
   there.
-- **Your profile** holds your nickname, your QR code, the scanner and Settings. A tap on the code
+- **Your profile** holds your nickname, your QR code, Invite and add friends, the scanner and Settings. A tap on the code
   fills the screen with it on white, at full brightness, in every theme. "Erase everything" is
   the last row of Settings, in red.
-- **The scanner always answers.** A code that is not ours, has expired, is your own or belongs to
-  someone who is not around says so in a card (`QrScanCard`), as do the check of a good one, its
-  result, and 20 seconds without an answer. External `bitchat://verify` links open a confirmation
-  dialog first, showing the connected peer's live announced name (or Unknown when blank, Unknown,
-  or a raw peer ID), formatted fingerprint, and whether the connection is direct or relayed, and
-  start the same check only after confirmation. A camera or hotspot permission that Android no
-  longer asks for leads to the system settings.
+- **Invite and add friends** is also in the top-bar island of Messages. "My invite" shows a signed
+  multi-key QR code and link, with **Copy invite link** before **Share invite link**. "Add friend"
+  scans an invite QR or takes a pasted link. As soon as there is a valid invite, scanned, pasted or
+  opened from another app, one page asks (`InviteConfirmation`): the avatar and name of the person or
+  group, who invites, what accepting does, Cancel and Add or Accept. Nothing is accepted before that,
+  and an opened link never starts the camera. Accepting tells the other person and opens the chat with
+  them, where a line says that they can add you now if it was for a group. The verification scanner hands off here too.
+- **The scanner always answers.** A code that is not ours, has expired, is your own, belongs to
+  someone who is blocked or is not around says so in a card (`QrScanCard`), as do the check of a
+  good one, its result, and 20 seconds without an answer. External `bitchat://verify` links ask
+  first in a dialog showing the connected peer's live announced name, full fingerprint, and
+  whether the link is direct or relayed, starting the check only after confirmation. A camera or
+  hotspot permission that Android no longer asks for leads to the system settings.
 - In a private chat the avatar and name are one target, which reaches to the actions on the right.
   It opens the overview, a page of its own: a large avatar, the name and one line of state
   (`OverviewHero`). The chat stays open behind it. Everything to do there is a row in a card, and
@@ -103,6 +115,9 @@ more than one screen there, not here.
 - **A person** goes on with Message and Walkie-talkie, Verify and Favorite, Shared, the groups in
   common, and Mute above Block. **A group** goes on with Crew radar and Walkie-talkie, Shared, its
   members, and Mute above Leave. Members lead to their profile, whose Message opens a chat; admins also get the ⋮ menu to manage them. Going back retraces the pages.
+- **Below the members**, admins have Add members and Invite with a link while there is room. The link's
+  sheet (`GroupInviteSheet`) has the code, Copy and Share. The link does not let anyone in: whoever accepts shows up
+  in Add members under "Added you", above the people we know, and an admin adds them.
 - **Shared** is one line of the latest photos, videos and files (`SharedMediaStrip`). When there are
   more, its label leads to all of them: photos and videos as a grid, files as a list. A video tile
   carries its length. Sections with nothing in them
@@ -176,7 +191,9 @@ more than one screen there, not here.
 
 - "Mesh" with its transport comes first, then one card with a row for each place around you, wider
   with every row. A row shows the level and the name of the place, or the geohash while the name is
-  unknown. A people count is shown only when there is one.
+  unknown, with share and bookmark buttons at the end. Sharing a neighborhood or smaller geohash
+  (length 6 or more) warns first that an SMS invite discloses interest in that place; a `bitchat://geohash/…`
+  link opens that location channel directly. A people count is shown only when there is one.
 - **Teleport** opens the map. Its geohash is a text field, so a place can also be typed.
   Any other move of the map replaces the typed text, so the button always names the place shown.
 - Place Feed is a row of this page, not a header button. Notices is one too, in the card of "Mesh",

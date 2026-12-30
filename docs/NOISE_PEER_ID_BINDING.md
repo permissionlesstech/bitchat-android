@@ -182,31 +182,3 @@ Fixed TLV vectors (hex):
 | `0204616263640202cafe` | challenge | reject (`null`, wrong type) |
 | `0104616263640202cafe` | response | reject (`null`, missing TLV `0x03`) |
 | `018000` | challenge / response | reject (`null`, unsigned length 128 exceeds remaining bytes) |
-
-## Verification deep-link confirmation
-
-External `bitchat://verify` deep links never auto-start QR verification on
-arrival, and QR verification never mutates cached peer identity metadata before
-challenge-response verification succeeds. After signature and freshness
-validation, the client resolves the currently connected mesh peer matching the
-QR Noise key and fails closed if no matching peer is connected or if the peer
-is blocked by Noise fingerprint or Nostr public key. Otherwise, it presents a
-confirmation dialog and verification status cards (`Checking`, `NoAnswer`,
-`Verified`) show the matched connected peer's trimmed live announced nickname
-(`PeerInfo.nickname`), never `state.peerNicknames`, saved contact/history names,
-the untrusted QR nickname, or an internal peer ID, falling back to the localized
-Unknown label when blank, `"Unknown"` (case-insensitive), or equal to the peer
-ID. The dialog also shows the formatted Noise fingerprint and whether the peer
-is on a direct nearby connection or a relayed path. QR challenge-response
-verification begins only after explicit user confirmation, and blocked peers
-are also rejected across inbound verification challenges, deferred challenge
-delivery, and response processing.
-
-Pending QR challenges track elapsed monotonic time separately from wall-clock
-QR freshness (300 seconds). Matching camera rescans within 20 seconds reattach
-status feedback without sending another challenge, and matching retries are
-allowed after 20 seconds elapsed. Conflicting challenges for the same peer are
-rejected until 300 seconds elapsed from challenge creation; reaching 300
-seconds does not delete the original challenge, so a late response to its nonce
-still completes verification until a fresh validated replacement overwrites it
-(after which the old nonce cannot complete the new challenge).

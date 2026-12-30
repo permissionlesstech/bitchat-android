@@ -60,6 +60,9 @@ class VerificationHandlerNostrPrefixTest {
             state = state,
             notificationManager = mock<NotificationManager>(),
             messageManager = MessageManager(state),
+            isUserBlocked = { false },
+            isPeerBlocked = { false },
+            isNostrPubkeyBlocked = { false },
             findNoiseKeyByNostrPubkey = { pubHex -> noiseKeysByPubkey[pubHex.lowercase()] }
         )
     }

@@ -27,6 +27,9 @@ import com.bitchat.android.groups.GroupIds
 import com.bitchat.android.groups.GroupRuntime
 import com.bitchat.android.groups.WalkiePttPayload
 import com.bitchat.android.identity.SecureIdentityStateManager
+import com.bitchat.android.invite.FriendInvite
+import com.bitchat.android.invite.FriendInviteAcceptResult
+import com.bitchat.android.invite.GroupInvite
 import com.bitchat.android.mesh.BluetoothMeshService
 import com.bitchat.android.mesh.MeshService
 import com.bitchat.android.mesh.PeerInfo
@@ -59,6 +62,7 @@ import com.bitchat.android.ui.walkie.WalkieRecordedClip
 import dagger.Lazy
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -814,6 +818,25 @@ class ChatViewModel @Inject constructor(
     fun isFavorite(peerID: String): Boolean = chatMeshDelegate.isFavorite(peerID)
     internal fun canFavorite(peerID: String): Boolean = privateChatManager.canFavorite(peerID)
     internal fun canBlock(peerID: String): Boolean = privateChatManager.canBlock(peerID)
+    suspend fun buildMyFriendInvite(): FriendInvite? = contactFavorites.buildMyFriendInvite()
+    suspend fun buildGroupInvite(group: BitchatGroup): GroupInvite? = contactFavorites.buildGroupInvite(group)
+    /** Goes through with it also if the page that asked is closed meanwhile. */
+    suspend fun acceptInvite(rawText: String): FriendInviteAcceptResult = withContext(NonCancellable) {
+        val result = contactFavorites.acceptInvite(rawText)
+        val invite = (result as? FriendInviteAcceptResult.Accepted)?.invite as? GroupInvite
+            ?: return@withContext result
+        // The chat with the inviter opens next. Without this it would look as if we had joined.
+        messageManager.addPrivateMessageNoUnread(
+            result.conversationID,
+            BitchatMessage.appNotice(
+                content = getApplication<Application>().appStrings()
+                    .get(R.string.group_invite_accepted, invite.groupName, invite.nickname),
+                isPrivate = true,
+                senderPeerID = result.conversationID
+            )
+        )
+        result
+    }
 
     // MARK: - Notifications & Sheet Visibility
     fun setCurrentPrivateChatPeer(peerID: String?) = notificationManager.setCurrentPrivateChatPeer(peerID)
