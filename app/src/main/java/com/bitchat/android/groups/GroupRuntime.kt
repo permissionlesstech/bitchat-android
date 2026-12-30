@@ -64,8 +64,9 @@ class GroupRuntime private constructor(context: Context) :
             event,
             queueConnectingInboxes = false,
             deliveryGuard = isAllowed,
-            // Custom relays may carry the report for members who added the same URL, but Crew
-            // lookup always searches the built-in set. Only a default relay's OK may clear the outbox.
+            // Crew lookup searches the built-in relays and any custom relays this device added.
+            // A custom relay's OK is not enough to drop the outbox, because another member may
+            // not have that URL and the built-in set is what every client still searches.
             confirmRelayUrls = NostrRelayManager.defaultRelays()
         ) { isAccepted -> post { onResult(isAccepted) } }
 
