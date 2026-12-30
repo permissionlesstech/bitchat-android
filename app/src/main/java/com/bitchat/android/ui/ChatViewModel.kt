@@ -772,7 +772,9 @@ class ChatViewModel @Inject constructor(
             deliveryStatus = com.bitchat.android.model.DeliveryStatus.Failed("Message could not be sent"),
             author = com.bitchat.android.model.MessageAuthor.Me
         )
-        messageManager.addPrivateMessage(peerKey, message)
+        viewModelScope.launch {
+            messageManager.addPrivateMessageDurably(peerKey, message, forceRead = true)
+        }
     }
 
     private fun restoreChessSessionsFromHistory() {
@@ -822,8 +824,21 @@ class ChatViewModel @Inject constructor(
         onAccepted: (Boolean) -> Unit = {}
     ) = messageSender.sendPrivateChatSheetComposerMessage(sheetPeerID, text, reply, onAccepted)
 
-    fun retryFailedMessage(message: BitchatMessage, conversationPeerID: String) =
+    fun retryFailedMessage(message: BitchatMessage, conversationPeerID: String) {
+        if (com.bitchat.android.chess.ChessWireMessage.isChessWireMessage(message.content)) {
+            viewModelScope.launch {
+                val stored = messageManager.persistPrivateMessageAndWait(
+                    conversationPeerID,
+                    message,
+                    forceRead = true
+                )
+                if (!stored) return@launch
+                messageSender.retryFailedMessage(message, conversationPeerID)
+            }
+            return
+        }
         messageSender.retryFailedMessage(message, conversationPeerID)
+    }
 
     fun toggleReaction(message: BitchatMessage, emoji: String, conversationPeerID: String? = null) =
         messageSender.toggleReaction(message, emoji, conversationPeerID)

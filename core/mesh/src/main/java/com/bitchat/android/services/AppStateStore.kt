@@ -872,6 +872,33 @@ object AppStateStore {
         return true
     }
 
+    /**
+     * Writes [msg] and waits until that write finishes. An already stored row
+     * still counts as persisted, so a retry can send only after the local echo
+     * can survive process death.
+     */
+    suspend fun persistPrivateMessageAndWait(
+        peerID: String,
+        msg: BitchatMessage,
+        forceRead: Boolean = false
+    ): Boolean {
+        val isRead = forceRead || neverCountsAsUnread(msg)
+        val write = synchronized(this) {
+            if (privateConversationWritesSuspended || conversationRepository == null) return false
+            persistPrivateMessageLocked(peerID, msg, isRead)
+        }
+        return try {
+            if (write == null) return false
+            write.await()
+            conversationStoreState.value !is ConversationStoreState.Error
+        } catch (cancelled: CancellationException) {
+            write?.cancel()
+            throw cancelled
+        } catch (_: Exception) {
+            false
+        }
+    }
+
     /** Queues the write of a new message. The result tells whether it was not stored before. */
     private fun persistPrivateMessageLocked(
         peerID: String,
