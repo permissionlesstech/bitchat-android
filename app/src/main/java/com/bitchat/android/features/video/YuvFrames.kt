@@ -66,11 +66,17 @@ class YuvSource(
 class YuvScaler(private val targetWidth: Int, private val targetHeight: Int) {
     private companion object {
         const val NEUTRAL: Byte = 0x80.toByte()
+        const val MAX_TAPS_PER_AXIS = 4
     }
 
     private var key: List<Int>? = null
+    /** Source offsets per target pixel: [taps] of them each, averaged when there are several. */
     private var lumaMap = IntArray(0)
     private var chromaMap = IntArray(0)
+    private var taps = 1
+    private var planeY = ByteArray(0)
+    private var planeU = ByteArray(0)
+    private var planeV = ByteArray(0)
 
     val width: Int get() = targetWidth
     val height: Int get() = targetHeight
@@ -161,35 +167,29 @@ class YuvScaler(private val targetWidth: Int, private val targetHeight: Int) {
                 }
             }
         } else {
-            prepare(source)
-            val luma = lumaMap
-            val chromaOffsets = chromaMap
-            var index = 0
+            gather(source)
+            val scaledY = planeY
+            val scaledU = planeU
+            val scaledV = planeV
             for (row in 0 until targetHeight) {
-                val dstBase = row * effStride
-                for (col in 0 until targetWidth) out[dstBase + col] = sourceY[luma[index++]]
+                System.arraycopy(scaledY, row * targetWidth, out, row * effStride, targetWidth)
             }
-            index = 0
+            var index = 0
             if (semiPlanar) {
                 for (row in 0 until uvHeight) {
                     var dst = yPlaneBytes + row * effStride
                     for (col in 0 until halfWidth) {
-                        val offset = chromaOffsets[index++]
-                        out[dst++] = if (offset < sourceU.size) sourceU[offset] else NEUTRAL
-                        out[dst++] = if (offset < sourceV.size) sourceV[offset] else NEUTRAL
+                        out[dst++] = scaledU[index]
+                        out[dst++] = scaledV[index]
+                        index++
                     }
                 }
             } else {
                 val uvStride = effStride / 2
                 val vOffset = yPlaneBytes + uvStride * (effSlice / 2)
                 for (row in 0 until uvHeight) {
-                    val uDst = yPlaneBytes + row * uvStride
-                    val vDst = vOffset + row * uvStride
-                    for (col in 0 until halfWidth) {
-                        val offset = chromaOffsets[index++]
-                        out[uDst + col] = if (offset < sourceU.size) sourceU[offset] else NEUTRAL
-                        out[vDst + col] = if (offset < sourceV.size) sourceV[offset] else NEUTRAL
-                    }
+                    System.arraycopy(scaledU, row * halfWidth, out, yPlaneBytes + row * uvStride, halfWidth)
+                    System.arraycopy(scaledV, row * halfWidth, out, vOffset + row * uvStride, halfWidth)
                 }
             }
         }
@@ -205,7 +205,7 @@ class YuvScaler(private val targetWidth: Int, private val targetHeight: Int) {
      * microsecond, so rows are gathered locally and copied in bulk.
      */
     fun writeInto(source: YuvSource, image: Image) {
-        prepare(source)
+        gather(source)
         val planes = image.planes
         val yPlane = planes[0]
         if (rowY.size != targetWidth) {
@@ -217,17 +217,15 @@ class YuvScaler(private val targetWidth: Int, private val targetHeight: Int) {
         val yBuffer = yPlane.buffer.duplicate()
         // Hot loops read locals only: field and getter access dominates in debuggable builds.
         val width = targetWidth
-        val sourceY = source.y
-        val sourceU = source.u
-        val sourceV = source.v
-        val luma = lumaMap
-        val chromaOffsets = chromaMap
+        val scaledY = planeY
+        val scaledU = planeU
+        val scaledV = planeV
         val outY = rowY
         val outU = rowU
         val outV = rowV
         var index = 0
         for (row in 0 until targetHeight) {
-            for (column in 0 until width) outY[column] = sourceY[luma[index++]]
+            System.arraycopy(scaledY, row * width, outY, 0, width)
             if (yPlane.pixelStride == 1) {
                 yBuffer.position(row * yPlane.rowStride)
                 yBuffer.put(rowY, 0, minOf(targetWidth, yBuffer.remaining()))
@@ -244,11 +242,9 @@ class YuvScaler(private val targetWidth: Int, private val targetHeight: Int) {
         val half = targetWidth / 2
         index = 0
         for (row in 0 until targetHeight / 2) {
-            for (column in 0 until half) {
-                val offset = chromaOffsets[index++]
-                outU[column] = if (offset < sourceU.size) sourceU[offset] else NEUTRAL
-                outV[column] = if (offset < sourceV.size) sourceV[offset] else NEUTRAL
-            }
+            System.arraycopy(scaledU, index, outU, 0, half)
+            System.arraycopy(scaledV, index, outV, 0, half)
+            index += half
             when (chroma) {
                 ChromaLayout.PLANAR -> {
                     uBuffer.position(row * uPlane.rowStride)
@@ -305,6 +301,55 @@ class YuvScaler(private val targetWidth: Int, private val targetHeight: Int) {
         }
     }
 
+    /**
+     * Fills [planeY], [planeU] and [planeV] with the picture at the target size.
+     *
+     * A picture shrunk by picking single pixels shimmers: fine detail lands on a pixel in one
+     * frame and beside it in the next, which the encoder then spends its bits on. When the
+     * source is at least about twice the target, every target pixel is the average of the
+     * source pixels it covers instead.
+     */
+    private fun gather(source: YuvSource) {
+        prepare(source)
+        val count = taps
+        val sourceY = source.y
+        val sourceU = source.u
+        val sourceV = source.v
+        val luma = lumaMap
+        val chroma = chromaMap
+        val outY = planeY
+        val outU = planeU
+        val outV = planeV
+        if (count == 1) {
+            for (index in outY.indices) outY[index] = sourceY[luma[index]]
+            for (index in outU.indices) {
+                val offset = chroma[index]
+                outU[index] = if (offset < sourceU.size) sourceU[offset] else NEUTRAL
+                outV[index] = if (offset < sourceV.size) sourceV[offset] else NEUTRAL
+            }
+            return
+        }
+        val half = count / 2
+        var tap = 0
+        for (index in outY.indices) {
+            var sum = half
+            repeat(count) { sum += sourceY[luma[tap++]].toInt() and 0xFF }
+            outY[index] = (sum / count).toByte()
+        }
+        tap = 0
+        for (index in outU.indices) {
+            var sumU = half
+            var sumV = half
+            repeat(count) {
+                val offset = chroma[tap++]
+                sumU += if (offset < sourceU.size) sourceU[offset].toInt() and 0xFF else 0x80
+                sumV += if (offset < sourceV.size) sourceV[offset].toInt() and 0xFF else 0x80
+            }
+            outU[index] = (sumU / count).toByte()
+            outV[index] = (sumV / count).toByte()
+        }
+    }
+
     private fun prepare(source: YuvSource) {
         val newKey = listOf(source.width, source.height, source.yRowStride, source.uvRowStride, source.uvPixelStride, source.rotationDegrees)
         if (newKey == key) return
@@ -316,6 +361,9 @@ class YuvScaler(private val targetWidth: Int, private val targetHeight: Int) {
         val scale = minOf(uprightWidth.toDouble() / targetWidth, uprightHeight.toDouble() / targetHeight)
         val offsetX = (uprightWidth - targetWidth * scale) / 2.0
         val offsetY = (uprightHeight - targetHeight * scale) / 2.0
+        // Samples per axis: one when the sizes are close, else enough to cover the shrink.
+        val perAxis = Math.round(scale).toInt().coerceIn(1, MAX_TAPS_PER_AXIS)
+        taps = perAxis * perAxis
 
         fun sourcePoint(ux: Int, uy: Int): Pair<Int, Int> = when (rotation) {
             90 -> uy to (source.height - 1 - ux)
@@ -324,24 +372,35 @@ class YuvScaler(private val targetWidth: Int, private val targetHeight: Int) {
             else -> ux to uy
         }
 
-        lumaMap = IntArray(targetWidth * targetHeight)
+        planeY = ByteArray(targetWidth * targetHeight)
+        planeU = ByteArray((targetWidth / 2) * (targetHeight / 2))
+        planeV = ByteArray(planeU.size)
+        lumaMap = IntArray(planeY.size * taps)
         var index = 0
         for (row in 0 until targetHeight) {
-            val uy = (offsetY + (row + 0.5) * scale).toInt().coerceIn(0, uprightHeight - 1)
             for (column in 0 until targetWidth) {
-                val ux = (offsetX + (column + 0.5) * scale).toInt().coerceIn(0, uprightWidth - 1)
-                val (sx, sy) = sourcePoint(ux, uy)
-                lumaMap[index++] = sy * source.yRowStride + sx
+                for (tapY in 0 until perAxis) {
+                    val uy = (offsetY + (row + (tapY + 0.5) / perAxis) * scale).toInt().coerceIn(0, uprightHeight - 1)
+                    for (tapX in 0 until perAxis) {
+                        val ux = (offsetX + (column + (tapX + 0.5) / perAxis) * scale).toInt().coerceIn(0, uprightWidth - 1)
+                        val (sx, sy) = sourcePoint(ux, uy)
+                        lumaMap[index++] = sy * source.yRowStride + sx
+                    }
+                }
             }
         }
-        chromaMap = IntArray((targetWidth / 2) * (targetHeight / 2))
+        chromaMap = IntArray(planeU.size * taps)
         index = 0
         for (row in 0 until targetHeight / 2) {
-            val uy = (offsetY + (row * 2 + 1) * scale).toInt().coerceIn(0, uprightHeight - 1)
             for (column in 0 until targetWidth / 2) {
-                val ux = (offsetX + (column * 2 + 1) * scale).toInt().coerceIn(0, uprightWidth - 1)
-                val (sx, sy) = sourcePoint(ux, uy)
-                chromaMap[index++] = (sy / 2) * source.uvRowStride + (sx / 2) * source.uvPixelStride
+                for (tapY in 0 until perAxis) {
+                    val uy = (offsetY + (row * 2 + 2 * (tapY + 0.5) / perAxis) * scale).toInt().coerceIn(0, uprightHeight - 1)
+                    for (tapX in 0 until perAxis) {
+                        val ux = (offsetX + (column * 2 + 2 * (tapX + 0.5) / perAxis) * scale).toInt().coerceIn(0, uprightWidth - 1)
+                        val (sx, sy) = sourcePoint(ux, uy)
+                        chromaMap[index++] = (sy / 2) * source.uvRowStride + (sx / 2) * source.uvPixelStride
+                    }
+                }
             }
         }
     }

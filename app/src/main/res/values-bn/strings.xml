@@ -25,8 +25,8 @@
     <string name="group_add_members_optional">সদস্য যোগ করুন (ঐচ্ছিক)</string>
     <string name="group_add_members">সদস্য যোগ করুন</string>
     <string name="group_add_selected">যোগ করুন</string>
-    <string name="group_no_candidates_create">যোগ করার মতো কাছাকাছি কোনো পিয়ার বা পছন্দের কেউ এখনও নেই। এখনই গ্রুপ তৈরি করে পরে সদস্য যোগ করতে পারেন।</string>
-    <string name="group_no_candidates">যোগ করার মতো কাছাকাছি আর কোনো পিয়ার বা পছন্দের কেউ এখনও নেই।</string>
+    <string name="group_no_candidates_create">যোগ করার মতো মেশে কোনো পিয়ার বা পছন্দের কেউ এখনও নেই। এখনই গ্রুপ তৈরি করে পরে সদস্য যোগ করতে পারেন।</string>
+    <string name="group_no_candidates">যোগ করার মতো মেশে আর কোনো পিয়ার বা পছন্দের কেউ এখনও নেই।</string>
     <string name="group_info">গ্রুপের তথ্য</string>
     <string name="group_members">সদস্য</string>
     <string name="group_members_summary">%2$d জনের মধ্যে %1$d জন সদস্য · এনক্রিপ্ট করা</string>
@@ -77,7 +77,7 @@
     <string name="group_already_member">%1$s আগে থেকেই সদস্য</string>
     <string name="group_not_supported">%1$s অ্যাপের যে ভার্সন ব্যবহার করছেন, তাতে ব্যক্তিগত গ্রুপ নেই</string>
     <string name="group_support_unknown">%1$s-এর অ্যাপে ব্যক্তিগত গ্রুপ চলে কি না তা এখনও জানা যায়নি, একটু পরে আবার চেষ্টা করুন</string>
-    <string name="group_not_reachable">%1$s কাছাকাছি নেই, Nostr-এও পাওয়া যাচ্ছে না</string>
+    <string name="group_not_reachable">%1$s মেশে নেই, Nostr-এও পাওয়া যাচ্ছে না</string>
     <string name="group_cannot_remove_creator">গ্রুপের নির্মাতাকে সরানো যায় না</string>
     <string name="group_cannot_demote_creator">গ্রুপের নির্মাতা সব সময় অ্যাডমিন থাকেন</string>
     <string name="group_unavailable">এই ব্যক্তিগত গ্রুপটি উপলব্ধ নেই</string>
@@ -97,9 +97,6 @@
     </plurals>
     <string name="crew_alert_sos">%1$s SOS পাঠিয়েছেন</string>
     <string name="crew_alert_need_help">%1$s-এর সাহায্য দরকার</string>
-    <string name="crew_alert_show_position">পথ দেখতে আমার অবস্থান দেখান</string>
-    <string name="crew_show_position">আমার অবস্থান দেখান</string>
-    <string name="crew_show_position_note">শুধু এই ফোনে। শেয়ার করা হয় না।</string>
     <string name="crew_offer_share_title">আপনার লোকেশন শেয়ার করবেন?</string>
     <string name="crew_offer_share_text">যাতে #%1$s আপনাকে খুঁজে পায়। যেকোনো সময় বন্ধ করতে পারেন।</string>
     <string name="crew_offer_share_confirm">শেয়ার করুন</string>
@@ -108,6 +105,7 @@
     <string name="crew_compass">কম্পাস</string>
     <string name="cd_crew_compass">কম্পাস, ফোন ঘোরালে রাডারও ঘোরে</string>
     <string name="crew_radar_one_pin">শুধু %1$s শেয়ার করছেন।</string>
+    <string name="crew_radar_one_seen">%1$s কোথায় ছিলেন দেখতে নিজের অবস্থান দেখান।</string>
     <string name="crew_radar_center_local">কেন্দ্রে আপনি · শেয়ার করা হচ্ছে না</string>
     <string name="crew_radar_center_member">%1$s থেকে দূরত্ব</string>
     <string name="crew_radar_center_middle">কেন্দ্রে পুরো দল</string>
@@ -183,7 +181,12 @@
     <string name="crew_distance_meters">%1$d মি</string>
     <string name="crew_distance_kilometers">%1$s কিমি</string>
     <string name="cd_crew_battery">ব্যাটারি %1$d শতাংশ</string>
-    <string name="crew_privacy_footer">এনক্রিপ্ট করা · শুধু মেমরিতে থাকে</string>
+    <string name="crew_findable_title">আমার দলকে আমাকে খুঁজতে দিন</string>
+    <string name="crew_findable_note">সিগন্যাল বা GPS না থাকলেও কাছের ফোনগুলো আপনার অবস্থান জানায়।</string>
+    <string name="crew_help_find_title">অন্যদের খুঁজে পেতে সাহায্য করুন</string>
+    <string name="crew_help_find_note">আপনার লোকেশন এনক্রিপ্ট করে শুধু কাছের ব্যক্তির দলের সাথে শেয়ার করে।</string>
+    <string name="crew_last_seen">শেষ দেখা</string>
+    <string name="crew_privacy_footer">এনক্রিপ্ট করা · শেষ দেখা ২৪ ঘণ্টা রাখা হয়</string>
     <string name="crew_direction_n">উ</string>
     <string name="crew_direction_ne">উপূ</string>
     <string name="crew_direction_e">পূ</string>
@@ -205,7 +208,6 @@
     <string name="cd_messages_unread">বার্তা, অপঠিত আছে</string>
     <string name="profile_title">প্রোফাইল</string>
     <string name="person_mute">মিউট করুন</string>
-    <string name="person_muted">মিউট করা</string>
     <string name="person_message">বার্তা</string>
     <string name="person_groups_in_common">একই গ্রুপ</string>
     <string name="shared_media_title">শেয়ার করা</string>
@@ -240,7 +242,7 @@
     <string name="command_pass">চ্যানেলের পাসওয়ার্ড সেট করুন</string>
     <string name="command_pass_next">নতুন পাসওয়ার্ড লিখে পাঠান</string>
     <string name="erase_everything">সব মুছে ফেলুন</string>
-    <string name="chat_empty_mesh">কাছাকাছি এখনও কেউ নেই</string>
+    <string name="chat_empty_mesh">মেশে এখনও কেউ নেই</string>
     <string name="chat_empty_mesh_next">কাছের কাউকে bitchat খুলতে বলুন, অথবা কোনো চ্যানেলে ইন্টারনেটে চ্যাট করুন।</string>
     <string name="chat_empty_mesh_channels">চ্যানেল খুলুন</string>
     <string name="chat_empty">এখনও কোনো বার্তা নেই</string>
@@ -266,7 +268,7 @@
     <string name="first_hop_name_action">এটাই আমি</string>
     <string name="first_hop_live_title">এবার সত্যি করে দেখুন</string>
     <string name="first_hop_live_body">আপনার চারপাশের ফোন খুঁজতে bitchat Bluetooth ব্যবহার করে।</string>
-    <string name="first_hop_live_action">কাছাকাছি চ্যাট চালু করুন</string>
+    <string name="first_hop_live_action">মেশ চ্যাট চালু করুন</string>
 
     <!-- Notifications -->
     <string name="notification_messages_from_people">%2$d জনের কাছ থেকে %1$dটি বার্তা</string>
@@ -327,7 +329,7 @@
     <string name="cd_delivery_partial">বার্তা পাঠানো হচ্ছে, %2$dটি অংশের মধ্যে %1$dটি পৌঁছেছে</string>
     <string name="a11y_incoming_message">%1$s-এর নতুন বার্তা: %2$s</string>
     <string name="a11y_incoming_voice_message">ভয়েস বার্তা</string>
-    <string name="offline_not_in_mesh">কাছাকাছি নেই</string>
+    <string name="offline_not_in_mesh">মেশে নেই</string>
     <string name="offline_reachable_via_nostr">ইন্টারনেটের মাধ্যমে</string>
     <string name="delete">মুছুন</string>
     <string name="clear">সাফ করুন</string>
@@ -387,8 +389,6 @@
     <string name="you">আপনি</string>
     <string name="cd_teleported">টেলিপোর্ট করা</string>
     <string name="cd_open_location_channels">লোকেশন ও চ্যানেল সেটিংস খুলুন</string>
-    <string name="cd_connected_peers">সংযুক্ত পিয়ার</string>
-    <string name="cd_geohash_participants">জিওহ্যাশের অংশগ্রহণকারী</string>
     <string name="cd_handshake_failed">হ্যান্ডশেক ব্যর্থ হয়েছে</string>
 
     <!-- One-shot private-media downgrade consent -->
@@ -554,9 +554,9 @@
     <string name="hotspot_disconnect_confirm">বিচ্ছিন্ন করে চালু করুন</string>
 
     <!-- Generic content descriptions -->
-    <string name="cd_direct_wifi_aware">Wi-Fi-তে কাছাকাছি</string>
-    <string name="cd_direct_bluetooth">Bluetooth-এ কাছাকাছি</string>
-    <string name="cd_routed_mesh">অন্য ফোনের মাধ্যমে কাছাকাছি</string>
+    <string name="cd_direct_wifi_aware">Wi-Fi-তে মেশ</string>
+    <string name="cd_direct_bluetooth">Bluetooth-এ মেশ</string>
+    <string name="cd_routed_mesh">অন্য ফোনের মাধ্যমে মেশ</string>
     <string name="cd_open_map">ম্যাপ খুলুন</string>
     <string name="cd_remove_bookmark">বুকমার্ক সরান</string>
     <string name="notification_action_quit_bitchat">bitchat বন্ধ করুন</string>
@@ -617,7 +617,7 @@
     <string name="location_channels_desc">আনুমানিক লোকেশন ধরে চ্যাট করুন। সঠিক GPS কখনও শেয়ার হয় না।</string>
 
     <!-- Location channels sheet: sections and Tor routing -->
-    <string name="section_nearby">কাছাকাছি</string>
+    <string name="section_nearby">মেশ</string>
 
     <!-- People sheet -->
     <string name="people_count_title">মানুষ (%1$d)</string>
@@ -647,7 +647,6 @@
     <string name="place_feed_search">পোস্ট খুঁজুন</string>
     <string name="place_feed_search_placeholder">পোস্ট বা @নাম খুঁজুন</string>
     <string name="place_feed_scope_live">কাছাকাছি</string>
-    <string name="place_feed_scope_remote">টেলিপোর্ট করা</string>
     <string name="place_feed_sort_latest">সর্বশেষ</string>
     <string name="place_feed_sort_top">জনপ্রিয়</string>
     <string name="place_feed_filter_all">সব</string>
@@ -939,9 +938,9 @@
     <!-- Walkie-talkie -->
     <string name="walkie_title">ওয়াকি-টকি</string>
     <string name="cd_open_walkie">ওয়াকি-টকি খুলুন</string>
-    <string name="walkie_nearby_count">কাছাকাছি %1$d জন</string>
+    <string name="walkie_nearby_count">মেশে %1$d জন</string>
     <string name="walkie_online_count">অনলাইনে %1$d জন</string>
-    <string name="walkie_nearby_and_online_count">কাছাকাছি %1$d জন · অনলাইনে %2$d জন</string>
+    <string name="walkie_nearby_and_online_count">মেশে %1$d জন · অনলাইনে %2$d জন</string>
     <string name="walkie_hold_to_talk">কথা বলতে চেপে ধরুন</string>
     <string name="walkie_on_air">অন এয়ার</string>
     <string name="walkie_recording">রেকর্ড হচ্ছে</string>
@@ -961,10 +960,10 @@
     <string name="walkie_a11y_previous_channel">আগের চ্যানেল</string>
     <string name="walkie_alone_title">এখনও কেউ রেঞ্জে নেই</string>
     <string name="walkie_alone_hint">কাছের কাউকে bitchat খুলতে বলুন। তাঁকে দেখা গেলেই কথা বলতে পারবেন।</string>
-    <string name="nearby_card_title">কাছাকাছি চ্যাট চালু করুন</string>
+    <string name="nearby_card_title">মেশ চ্যাট চালু করুন</string>
     <string name="nearby_card_body">ব্লুটুথে আশেপাশের মানুষকে বার্তা পাঠান। ইন্টারনেট লাগে না।</string>
     <string name="nearby_card_location_note">ব্লুটুথ ডিভাইস খুঁজতে Android-এর অবস্থানের অনুমতিও লাগে। bitchat কখনও আপনাকে ট্র্যাক করে না।</string>
-    <string name="nearby_off">কাছাকাছি চ্যাট বন্ধ আছে</string>
+    <string name="nearby_off">মেশ চ্যাট বন্ধ আছে</string>
     <string name="nearby_bluetooth_off">ব্লুটুথ বন্ধ আছে</string>
     <string name="nearby_location_off">অবস্থান বন্ধ আছে</string>
     <string name="turn_on">চালু করুন</string>
@@ -989,9 +988,9 @@
     <string name="about_mesh_bridge_no_cell">এখনও সংযোগস্থলের সেল নেই — লোকেশনের অনুমতি বা কাছাকাছি একটি ব্রিজ পিয়ার দরকার</string>
     <string name="bridge_people_section_title">ব্রিজের ওপারে</string>
     <string name="cd_bridge_scope_bridged">ব্রিজ চালু: বার্তা মেশ ব্রিজের ওপারের মানুষের কাছেও পৌঁছায়</string>
-    <string name="cd_bridge_scope_nearby_only">শুধু কাছাকাছি: বার্তা স্থানীয় রেডিও রেঞ্জের মধ্যেই থাকে</string>
-    <string name="bridge_scope_bridged_hint">কাছাকাছি + ইন্টারনেট</string>
-    <string name="bridge_scope_nearby_only">শুধু কাছাকাছি</string>
+    <string name="cd_bridge_scope_nearby_only">শুধু মেশ: বার্তা স্থানীয় রেডিও রেঞ্জের মধ্যেই থাকে</string>
+    <string name="bridge_scope_bridged_hint">মেশ + ইন্টারনেট</string>
+    <string name="bridge_scope_nearby_only">শুধু মেশ</string>
     <string name="cd_bridged_message">মেশ ব্রিজ হয়ে এসেছে</string>
     <string name="cd_bridged_peers">ব্রিজের ওপারে %1$d জন</string>
 
@@ -1054,7 +1053,7 @@
     <string name="attach_camera">ক্যামেরা</string>
     <string name="cd_attach">সংযুক্ত করুন</string>
     <string name="attachment_to">প্রাপক: %1$s</string>
-    <string name="attachment_to_nearby">কাছাকাছি সবার কাছে</string>
+    <string name="attachment_to_nearby">মেশের সবার কাছে</string>
     <string name="media_waiting_for">%1$s-এর সাথে সংযোগ হচ্ছে…</string>
     <string name="media_not_sent">এটি পাঠানো যায়নি। আবার চেষ্টা করুন।</string>
     <string name="voice_seconds_left">%1$d সে. বাকি</string>
@@ -1107,6 +1106,8 @@
     <string name="cmd_unknown">অজানা কমান্ড: %1$s। সব কমান্ড দেখতে / লিখুন</string>
     <string name="channel_join_protected">%1$s-এ যোগ দেওয়া যায়নি: পাসওয়ার্ড দেওয়া চ্যানেল এখনো কাজ করে না</string>
     <string name="channel_send_protected">পাঠানো হয়নি: পাসওয়ার্ড দেওয়া চ্যানেলে এখনো লেখা যায় না</string>
+    <string name="composer_channel_protected">পাসওয়ার্ড দেওয়া চ্যানেলে এখনো লেখা যায় না</string>
+    <string name="composer_reach_waiting">নাগালে এলে পাঠানো হবে</string>
     <string name="geohash_not_sent_location">পাঠানো হয়নি: আপনার অবস্থান আর পাওয়া যাচ্ছে না। সেখানে লিখতে অবস্থান চালু করুন বা সেই জায়গায় টেলিপোর্ট করুন</string>
     <string name="chat_blocked_person">আপনি %1$s-কে ব্লক করেছেন। লিখতে হলে আনব্লক করুন</string>
     <string name="cmd_blocked">%1$s-কে ব্লক করা হয়েছে</string>
@@ -1114,7 +1115,7 @@
     <string name="cmd_not_blocked">%1$s ব্লক করা নেই</string>
     <string name="cmd_blocked_count">ব্লক করা মানুষ: %1$d</string>
     <string name="favorite_removed_notice">আপনি আর %1$s-এর পছন্দের তালিকায় নেই। দুজনে আবার একে অপরকে পছন্দের তালিকায় না রাখা পর্যন্ত Nostr-এর বার্তা বন্ধ থাকবে।</string>
-    <string name="media_error_unreachable">পাঠানো হয়নি। এই ব্যক্তি কাছাকাছি নেই এবং ইন্টারনেটেও পাওয়া যাচ্ছে না।</string>
+    <string name="media_error_unreachable">পাঠানো হয়নি। এই ব্যক্তি মেশে নেই এবং ইন্টারনেটেও পাওয়া যাচ্ছে না।</string>
     <string name="media_error_busy">পাঠানো হয়নি। আরেকটি ফাইল এখনো যাচ্ছে। একটু পরে আবার চেষ্টা করুন।</string>
     <string name="media_error_too_large_nearby">পাঠানো হয়নি। ইন্টারনেট ছাড়া পাঠানোর জন্য ফাইলটি বেশি বড়।</string>
     <string name="media_error_not_encrypted">পাঠানো হয়নি। তাঁর অ্যাপ এখন এনক্রিপ্ট করা ফাইল নিতে পারছে না।</string>
@@ -1129,17 +1130,17 @@
     <string name="cd_mention_person">%1$s-কে উল্লেখ করুন</string>
     <!-- Notices on the mesh board -->
     <string name="notices_title">নোটিশ</string>
-    <string name="notices_channels_subtitle">কাছাকাছি মানুষদের জন্য নোটিশ রেখে যান</string>
+    <string name="notices_channels_subtitle">মেশের মানুষদের জন্য নোটিশ রেখে যান</string>
     <string name="notices_composer_placeholder">নোটিশ লিখুন</string>
     <string name="notices_empty_title">এখনও কোনো নোটিশ নেই</string>
-    <string name="notices_empty_body">আপনি চলে গেলেও কাছাকাছি সবার জন্য নোটিশটি থেকে যায়।</string>
+    <string name="notices_empty_body">আপনি চলে গেলেও মেশের সবার জন্য নোটিশটি থেকে যায়।</string>
     <string name="notices_replaces_oldest">এটি আপনার সবচেয়ে পুরোনো নোটিশের জায়গা নেবে।</string>
     <string name="notices_hide">এই ফোনে লুকান</string>
     <string name="notices_delete_title">নোটিশ মুছবেন?</string>
-    <string name="notices_delete_text">কাছাকাছি ফোনগুলো থেকেও এটি মুছে যাবে। বাকিগুলো থেকে মুছবে সেগুলো আবার সীমার মধ্যে এলে।</string>
+    <string name="notices_delete_text">মেশের ফোনগুলো থেকেও এটি মুছে যাবে। বাকিগুলো থেকে মুছবে সেগুলো আবার সীমার মধ্যে এলে।</string>
     <plurals name="notices_from_others">
-        <item quantity="one">কাছাকাছি মানুষের %dটি নোটিশ</item>
-        <item quantity="other">কাছাকাছি মানুষের %dটি নোটিশ</item>
+        <item quantity="one">মেশের মানুষের %dটি নোটিশ</item>
+        <item quantity="other">মেশের মানুষের %dটি নোটিশ</item>
     </plurals>
 
     <!-- Camera, live video and video messages -->
@@ -1163,15 +1164,12 @@
     <string name="video_preparing">ভিডিও প্রস্তুত করা হচ্ছে…</string>
     <string name="video_finishing">শেষ করা হচ্ছে…</string>
     <string name="video_mode_clip">ভিডিও</string>
-    <string name="video_live_nobody_nearby">লাইভ দেখার মতো কাছাকাছি কেউ নেই। এর বদলে একটি ক্লিপ রেকর্ড হবে।</string>
+    <string name="video_live_nobody_nearby">লাইভ দেখার মতো মেশে কেউ নেই। এর বদলে একটি ক্লিপ রেকর্ড হবে।</string>
     <string name="video_live_not_in_chat">এই চ্যাটে এখনও লাইভ সম্ভব নয়। এর বদলে একটি ক্লিপ রেকর্ড হবে।</string>
     <string name="video_live_busy">%1$s ইতিমধ্যে mesh-এ লাইভ আছেন</string>
     <string name="video_quality_low">নিম্ন</string>
     <string name="video_quality_medium">মাঝারি</string>
     <string name="video_quality_high">উচ্চ</string>
-    <string name="video_quality_low_hint">Bluetooth এবং অনেক হপের জন্য সেরা</string>
-    <string name="video_quality_medium_hint">এক বা দুটি Bluetooth হপ</string>
-    <string name="video_quality_high_hint">শুধুমাত্র Wi-Fi Aware পিয়ার</string>
     <string name="cd_video">ভিডিও</string>
     <string name="cd_save_video">ভিডিও সেভ করুন</string>
     <string name="cd_share_video">ভিডিও শেয়ার করুন</string>
@@ -1181,7 +1179,6 @@
     <string name="cd_unmute">আনমিউট করুন</string>
     <string name="cd_switch_camera">ক্যামেরা পরিবর্তন করুন</string>
     <string name="camera_mode_photo">ছবি</string>
-    <string name="camera_hint_hold">ছবির জন্য ট্যাপ · ভিডিওর জন্য ধরে রাখুন</string>
     <string name="camera_hint_lock">রেকর্ডিং চালু রাখতে ডানে সরান</string>
     <string name="media_tray_gallery">গ্যালারি</string>
     <string name="media_tray_gallery_hint">ছবি ও ভিডিও</string>
@@ -1189,7 +1186,41 @@
     <string name="media_tray_live_hint">এই চ্যাটে স্ট্রিম করুন</string>
     <string name="media_tray_clip_hint">একটি ছোট ক্লিপ রেকর্ড করুন</string>
     <string name="cd_retake_photo">আবার তুলুন</string>
+    <string name="video_live_broadcast">লাইভ সম্প্রচার</string>
+    <string name="cd_clip_start">ভিডিওর শুরু</string>
+    <string name="cd_clip_end">ভিডিওর শেষ</string>
+    <string name="cd_clip_position">প্লেব্যাকের অবস্থান</string>
     <string name="photo_capture_failed">ছবি তোলা যায়নি</string>
     <string name="cd_shutter">ছবি তুলুন বা ভিডিও রেকর্ড করুন</string>
     <string name="cd_stop_recording">রেকর্ডিং বন্ধ করুন</string>
+    <string name="friend_invite_title">বন্ধুদের আমন্ত্রণ ও যোগ করুন</string>
+    <string name="friend_invite_tab_my_invite">আমার আমন্ত্রণ</string>
+    <string name="friend_invite_tab_add_friend">বন্ধু যোগ করুন</string>
+    <string name="friend_invite_qr_title">আমাকে যোগ করতে স্ক্যান করুন</string>
+    <string name="friend_invite_subtitle">এই লিংক বা QR কোনো বন্ধুর সাথে শেয়ার করুন। এতে ট্যাপ করলে এন্ড-টু-এন্ড এনক্রিপশনে যুক্ত হবেন — অনলাইনে Nostr এবং অফলাইনে ব্লুটুথ মেশের মাধ্যমে।</string>
+    <string name="friend_invite_share">আমন্ত্রণ লিংক শেয়ার করুন</string>
+    <string name="friend_invite_copy">আমন্ত্রণ লিংক কপি করুন</string>
+    <string name="friend_invite_paste_label">অথবা একটি আমন্ত্রণ লিংক পেস্ট করুন</string>
+    <string name="friend_invite_add">যোগ করুন</string>
+    <string name="friend_invite_share_payload">ব্যক্তিগত চ্যাটের জন্য আমাকে (@%1$s) bitchat-এ যোগ করুন — অফলাইনেও:\n%2$s\n\nbitchat ডাউনলোড করুন: %3$s / %4$s</string>
+    <string name="friend_invite_error_invalid">এটি বৈধ bitchat আমন্ত্রণ লিংক বলে মনে হচ্ছে না।</string>
+    <string name="friend_invite_error_identity_unavailable">আপনার পরিচয় কী এখনো প্রস্তুত নয়। একটু পর আবার চেষ্টা করুন।</string>
+    <string name="friend_invite_error_self">এটি আপনার নিজের আমন্ত্রণ লিংক — পরিবর্তে কোনো বন্ধুর সাথে শেয়ার করুন।</string>
+    <string name="friend_invite_error_blocked">আপনি এই ব্যক্তিকে ব্লক করেছেন। আগে সেটিংস থেকে আনব্লক করুন।</string>
+    <string name="friend_invite_confirm">%1$s আপনাকে চ্যাটে আমন্ত্রণ জানিয়েছেন। আপনারা একে অপরের প্রিয় তালিকায় যুক্ত হবেন।</string>
+    <string name="group_invite_link">লিংক দিয়ে আমন্ত্রণ জানান</string>
+    <string name="group_invite_explanation">যাদের যোগ দেওয়া উচিত তাদের সাথে এটি শেয়ার করুন। তারা গ্রহণ করলে “%1$s” থেকে তাদের যোগ করুন।</string>
+    <string name="group_invite_qr_title">যোগ দিতে স্ক্যান করুন</string>
+    <string name="group_invite_share_payload">bitchat-এ “%1$s” গ্রুপে যোগ দিন:\n%2$s\n\nbitchat ডাউনলোড করুন: %3$s / %4$s</string>
+    <string name="group_invite_replies">আপনাকে যোগ করেছেন</string>
+    <string name="group_invite_confirm">%1$s আপনাকে এই গ্রুপে আমন্ত্রণ জানিয়েছেন। গ্রহণ করলে তিনি আপনাকে যোগ করতে পারবেন।</string>
+    <string name="group_invite_accept">গ্রহণ করুন</string>
+    <string name="group_invite_accepted">আপনি %1$s-এর আমন্ত্রণ গ্রহণ করেছেন। %2$s এখন আপনাকে যোগ করতে পারবেন।</string>
+    <string name="group_invite_error_member">আপনি ইতিমধ্যে এই গ্রুপে আছেন।</string>
+    <string name="friend_invite_error_conflict">এই লিংকটি আপনার পরিচিত ব্যক্তির সাথে মেলে না। তার কাছ থেকে নতুন লিংক চান।</string>
+    <string name="channel_share_action">চ্যানেল শেয়ার করুন</string>
+    <string name="channel_share_payload">bitchat-এ #%1$s চ্যানেলে যোগ দিন: bitchat://geohash/%1$s — bitchat-এ নতুন? %2$s / %3$s থেকে নিন, তারপর লোকেশন চ্যানেলে #%1$s টাইপ করুন।</string>
+    <string name="channel_share_precision_title">সঠিক লোকেশন চ্যানেল শেয়ার করবেন?</string>
+    <string name="channel_share_precision_message">এই চ্যানেলটি ছোট এলাকা জুড়ে। SMS পাঠানো আমন্ত্রণ ক্যারিয়ার ও দুই হ্যান্ডসেটে দেখা যায় — এতে bitchat ব্যবহারের পাশাপাশি সেই জায়গায় আগ্রহও প্রকাশ পায়।</string>
+    <string name="channel_share_precision_confirm">তবুও শেয়ার করুন</string>
 </resources>
