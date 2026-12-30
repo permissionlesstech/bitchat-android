@@ -1146,4 +1146,39 @@ mod tests {
         let addr = server.await.unwrap().expect("authenticated CONNECT");
         assert_eq!("[2001:db8::9]:443", addr.to_string());
     }
+
+    #[tokio::test]
+    async fn negotiate_socks5_rejects_zero_port_ipv4_and_ipv6_requests() {
+        let secret = b"topsecrethex";
+        let sem = Arc::new(tokio::sync::Semaphore::new(2));
+        let ipv4_port_zero: &[u8] = &[0x05, 0x01, 0x00, 0x01, 192, 0, 2, 1, 0, 0];
+        let ipv6_port_zero: &[u8] = &[
+            0x05, 0x01, 0x00, 0x04, 0x20, 0x01, 0x0d, 0xb8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0,
+            0,
+        ];
+
+        for req in [ipv4_port_zero, ipv6_port_zero] {
+            let (mut client_io, mut server_io) = tokio::io::duplex(256);
+            let permit = Arc::clone(&sem).acquire_owned().await.unwrap();
+            let server = tokio::spawn(async move {
+                negotiate_socks5_request(&mut server_io, secret, permit).await
+            });
+            let mut reply2 = [0u8; 2];
+            client_io.write_all(&[0x05, 0x01, 0x02]).await.unwrap();
+            client_io.read_exact(&mut reply2).await.unwrap();
+            assert_eq!([0x05, 0x02], reply2);
+            client_io
+                .write_all(b"\x01\x07bitchat\x0ctopsecrethex")
+                .await
+                .unwrap();
+            client_io.read_exact(&mut reply2).await.unwrap();
+            assert_eq!([0x01, 0x00], reply2);
+
+            client_io.write_all(req).await.unwrap();
+            let mut err_reply = [0u8; 10];
+            client_io.read_exact(&mut err_reply).await.unwrap();
+            assert_eq!([0x05, 0x01, 0x00, 0x01, 0, 0, 0, 0, 0, 0], err_reply);
+            assert!(server.await.unwrap().is_err());
+        }
+    }
 }
