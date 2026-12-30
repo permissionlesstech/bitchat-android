@@ -295,6 +295,12 @@ at the limited rate below, never raise anything above the preset.
   recording segment, and the segments are joined into one MP4 when the stream
   finishes. A stream ended by END or CANCELED (or closed for exceeding a bound)
   never reopens.
+- **Blocked senders.** Android phones do not play, show or report on live video
+  from a sender the user has blocked, on the public mesh or in a direct message,
+  and discard the final file that follows. Blocking someone ends their running
+  streams. As with live voice, a valid public packet from a blocked sender
+  remains eligible for relay, and finalized direct file transfers are still
+  acknowledged.
 
 ## Sender behavior (Android)
 

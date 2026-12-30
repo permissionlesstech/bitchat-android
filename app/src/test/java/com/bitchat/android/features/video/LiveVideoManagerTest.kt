@@ -1,8 +1,26 @@
 package com.bitchat.android.features.video
 
+import android.app.Application
+import android.content.Context
 import android.os.Build
 import android.view.Surface
+import com.bitchat.android.mesh.LiveMediaLinkBoost
+import com.bitchat.android.mesh.PeerFingerprintManager
+import com.bitchat.android.model.BitchatMessage
+import com.bitchat.android.model.BitchatMessageType
 import com.bitchat.android.services.AppStateStore
+import com.bitchat.android.services.ContactIdentityResolver
+import com.bitchat.android.services.ConversationRepository
+import com.bitchat.android.services.DataManager
+import com.bitchat.android.services.InMemoryConversationStorageCipher
+import com.bitchat.android.ui.ChatState
+import com.bitchat.android.ui.EnglishStrings
+import com.bitchat.android.ui.MessageManager
+import com.bitchat.android.ui.PrivateChatManager
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -19,6 +37,8 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import java.io.File
 import java.nio.file.Files
+import java.util.Date
+import java.util.UUID
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [Build.VERSION_CODES.P], manifest = Config.NONE)
@@ -26,10 +46,16 @@ class LiveVideoManagerTest {
 
     private lateinit var manager: LiveVideoManager
     private lateinit var tempDir: File
+    private val application: Application = RuntimeEnvironment.getApplication()
+    private val noiseKey = ByteArray(32) { 0x5C }
+    private val fingerprint = ContactIdentityResolver.fingerprintHex(noiseKey)
+    private val streamer = fingerprint.take(16)
 
     @Before
     fun setup() {
+        clearBlockList()
         AppStateStore.clear()
+        AppStateStore.initializeBlockedSenders(application)
         manager = LiveVideoManager.getInstance(RuntimeEnvironment.getApplication())
         manager.reset()
         tempDir = Files.createTempDirectory("live-video-manager-test").toFile()
@@ -38,6 +64,9 @@ class LiveVideoManagerTest {
     @After
     fun tearDown() {
         manager.reset()
+        PeerFingerprintManager.getInstance().clearAllFingerprints()
+        clearBlockList()
+        AppStateStore.setConversationRepositoryForTest(null)
         AppStateStore.clear()
         tempDir.deleteRecursively()
     }
@@ -392,4 +421,151 @@ class LiveVideoManagerTest {
             com.bitchat.android.mesh.LiveVideoIngress.feedback = previous
         }
     }
+
+    @Test
+    fun blockedSendersStreamAndFinalFileAreDroppedButStillRelayed() {
+        block()
+        for (isPrivate in listOf(true, false)) {
+            assertTrue("a valid frame stays eligible for relay", receive(start(), isPrivate))
+            assertTrue(receive(picture(1), isPrivate))
+
+            val file = finalFile()
+            assertTrue(manager.absorbFinalizedVideo(finalMessage(file, isPrivate)))
+            assertFalse("the final file must not stay on the phone", file.exists())
+        }
+        assertTrue(manager.live.value.isEmpty())
+        assertEquals(null, manager.activePublicStreamer.value)
+        assertFalse(LiveMediaLinkBoost.isActive)
+        assertNoRows()
+    }
+
+    @Test
+    fun blockingAPersonEndsTheirRunningStreams() {
+        val other = "abcdef0123456789"
+        assertTrue(receive(start(), isPrivate = true))
+        assertTrue(receive(start(), isPrivate = false))
+        assertTrue(receive(start(), isPrivate = true, from = other))
+        assertEquals(3, manager.live.value.size)
+
+        val chatState = ChatState(TestScope())
+        PeerFingerprintManager.getInstance().storeFingerprintForPeer(streamer, noiseKey)
+        assertTrue(
+            PrivateChatManager(chatState, MessageManager(chatState), DataManager(application), mock(), EnglishStrings)
+                .blockPeer(streamer, mock(), announces = false)
+        )
+
+        runBlocking { withTimeout(5_000) { manager.live.first { it.size == 1 } } }
+        assertTrue(AppStateStore.publicMessages.value.isEmpty())
+        val row = AppStateStore.privateMessages.value.values.flatten().single()
+        assertEquals("another person's stream goes on", other, row.senderPeerID)
+    }
+
+    @Test
+    fun nextFrameAfterABlockEndsAStreamThatWasNotDiscarded() {
+        assertTrue(receive(start(), isPrivate = true))
+        block()
+        assertTrue(receive(picture(1), isPrivate = true))
+
+        assertTrue(manager.live.value.isEmpty())
+        assertFalse(LiveMediaLinkBoost.isActive)
+        assertNoRows()
+    }
+
+    @Test
+    fun streamIsShownAgainOnceItsSenderIsUnblocked() {
+        assertTrue(receive(start(), isPrivate = true))
+        block()
+        assertTrue(receive(picture(1), isPrivate = true))
+        clearBlockList()
+
+        assertTrue(receive(picture(2), isPrivate = true))
+        assertEquals(1, manager.live.value.size)
+        assertEquals(1, AppStateStore.privateMessages.value.values.flatten().size)
+    }
+
+    @Test
+    fun blockDeletesTheStoredRowOfAStreamWhoseHistoryIsNotLoaded() = runBlocking {
+        val database = "live-video-${UUID.randomUUID()}.db"
+        val repository = ConversationRepository(
+            context = application,
+            databaseName = database,
+            storageCipher = InMemoryConversationStorageCipher()
+        )
+        try {
+            AppStateStore.setConversationRepositoryForTest(repository)
+            AppStateStore.initializeBlockedSenders(application)
+            assertTrue(receive(start(), isPrivate = true))
+            val text = BitchatMessage(
+                id = "TEXT",
+                sender = "alice",
+                content = "synthetic text",
+                timestamp = Date(System.currentTimeMillis() + 1_000L),
+                isPrivate = true,
+                senderPeerID = streamer
+            )
+            assertTrue(AppStateStore.addPrivateMessage(streamer, text))
+            AppStateStore.awaitConversationPersistence()
+            AppStateStore.releasePrivateConversationHistory(streamer)
+            assertEquals(listOf("TEXT"), AppStateStore.privateMessages.value.values.flatten().map { it.id })
+
+            block()
+            assertTrue(receive(picture(1), isPrivate = true))
+            AppStateStore.awaitConversationPersistence()
+            assertTrue(AppStateStore.loadPrivateConversationHistory(streamer))
+
+            assertEquals(listOf("TEXT"), AppStateStore.privateMessages.value.values.flatten().map { it.id })
+        } finally {
+            AppStateStore.setConversationRepositoryForTest(null)
+            application.deleteDatabase(database)
+        }
+    }
+
+    private fun block() = DataManager(application).addBlockedUser(fingerprint)
+
+    private fun clearBlockList() {
+        application.getSharedPreferences("bitchat_prefs", Context.MODE_PRIVATE).edit()
+            .remove("blocked_users")
+            .commit()
+    }
+
+    private fun assertNoRows() {
+        assertTrue(AppStateStore.publicMessages.value.isEmpty())
+        assertTrue(AppStateStore.privateMessages.value.values.flatten().isEmpty())
+    }
+
+    private fun receive(payload: ByteArray, isPrivate: Boolean, from: String = streamer): Boolean =
+        manager.handleFrame(from, "alice", isPrivate, payload, System.currentTimeMillis())
+
+    private fun start(): ByteArray = packet(
+        0,
+        VideoBurstPacket.Kind.Start(
+            LiveVideoConfig(LiveVideoCodec.H264_ANNEX_B, 144, 192, 8, 18, LiveVideoAudioCodec.NONE)
+        )
+    )
+
+    private fun picture(sequence: Int): ByteArray = packet(
+        sequence,
+        VideoBurstPacket.Kind.Data(
+            block = 0,
+            index = sequence,
+            entriesRegion = VideoBurstPacket.encodeEntries(
+                listOf(LiveVideoEntry(LiveVideoTrack.VIDEO, false, sequence, 100L * sequence, 0, 1, byteArrayOf(1, 2, 3)))
+            )
+        )
+    )
+
+    private fun packet(sequence: Int, kind: VideoBurstPacket.Kind): ByteArray =
+        VideoBurstPacket.create(ByteArray(8) { (it + 1).toByte() }, sequence, kind)!!.encode()
+
+    private fun finalFile(): File =
+        File(tempDir, "video_0102030405060708.mp4").apply { writeBytes(byteArrayOf(1, 2, 3)) }
+
+    private fun finalMessage(file: File, isPrivate: Boolean) = BitchatMessage(
+        sender = "alice",
+        content = file.path,
+        type = BitchatMessageType.Video,
+        timestamp = Date(),
+        isPrivate = isPrivate,
+        senderPeerID = streamer
+    )
 }
