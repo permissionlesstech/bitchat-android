@@ -8,6 +8,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.foundation.layout.Row
 import android.content.Context
+import android.graphics.ImageFormat
+import android.media.Image
 import android.os.SystemClock
 import com.bitchat.android.core.ui.component.sheet.BitchatSheetTopBar
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -19,6 +21,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.compose.runtime.LaunchedEffect
 import android.util.Log
+import android.util.Size
 import androidx.annotation.StringRes
 import androidx.camera.compose.CameraXViewfinder
 import androidx.camera.core.CameraSelector
@@ -27,6 +30,9 @@ import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.ImageProxy
 import androidx.camera.core.Preview
 import androidx.camera.core.SurfaceRequest
+import androidx.camera.core.resolutionselector.AspectRatioStrategy
+import androidx.camera.core.resolutionselector.ResolutionSelector
+import androidx.camera.core.resolutionselector.ResolutionStrategy
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.lifecycle.awaitInstance
 import androidx.camera.viewfinder.core.ImplementationMode
@@ -89,10 +95,14 @@ import com.bitchat.android.onboarding.CameraPermission
 import com.bitchat.android.onboarding.rememberPermissionRequester
 import com.bitchat.android.ui.theme.BitchatMotion
 import com.bitchat.android.ui.theme.LocalPaperPalette
-import com.google.mlkit.vision.barcode.BarcodeScannerOptions
-import com.google.mlkit.vision.barcode.BarcodeScanning
-import com.google.mlkit.vision.barcode.common.Barcode
-import com.google.mlkit.vision.common.InputImage
+import com.google.zxing.BinaryBitmap
+import com.google.zxing.DecodeHintType
+import com.google.zxing.PlanarYUVLuminanceSource
+import com.google.zxing.ReaderException
+import com.google.zxing.common.GlobalHistogramBinarizer
+import com.google.zxing.common.HybridBinarizer
+import com.google.zxing.qrcode.QRCodeReader
+import java.nio.Buffer
 import java.util.concurrent.Executors
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -497,10 +507,24 @@ private suspend fun readCodes(
     val codes = Channel<String>(Channel.CONFLATED)
     val repeats = ScanRepeats()
     val executor = Executors.newSingleThreadExecutor()
-    val reader = QRCodeAnalyzer { text -> codes.trySend(text) }
-    val analyzer: ImageAnalysis.Analyzer = reader
-    val preview = Preview.Builder().build().also { it.setSurfaceProvider(onSurfaceRequest) }
+    val analyzer: ImageAnalysis.Analyzer = QRCodeAnalyzer { text -> codes.trySend(text) }
+    val aspect = AspectRatioStrategy.RATIO_16_9_FALLBACK_AUTO_STRATEGY
+    val preview = Preview.Builder()
+        .setResolutionSelector(ResolutionSelector.Builder().setAspectRatioStrategy(aspect).build())
+        .build()
+        .also { it.setSurfaceProvider(onSurfaceRequest) }
     val analysis = ImageAnalysis.Builder()
+        .setResolutionSelector(
+            ResolutionSelector.Builder()
+                .setAspectRatioStrategy(aspect)
+                .setResolutionStrategy(
+                    ResolutionStrategy(
+                        Size(1280, 720),
+                        ResolutionStrategy.FALLBACK_RULE_CLOSEST_LOWER_THEN_HIGHER
+                    )
+                )
+                .build()
+        )
         .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
         .build()
         .also {
@@ -524,7 +548,6 @@ private suspend fun readCodes(
         provider.unbind(preview, analysis)
         onSurfaceRequest(null)
         executor.shutdown()
-        reader.close()
     }
 }
 
@@ -571,28 +594,86 @@ internal class ScanRepeats {
 
 internal class QRCodeAnalyzer(
     private val onCode: (String) -> Unit
-) : ImageAnalysis.Analyzer, AutoCloseable {
-    private val scanner = BarcodeScanning.getClient(
-        BarcodeScannerOptions.Builder()
-            .setBarcodeFormats(Barcode.FORMAT_QR_CODE)
-            .build()
-    )
+) : ImageAnalysis.Analyzer {
+    private val reader = QRCodeReader()
+    private val hints = mapOf(DecodeHintType.TRY_HARDER to true)
+    private var yBytes = ByteArray(0)
 
     @ExperimentalGetImage
     override fun analyze(imageProxy: ImageProxy) {
-        val mediaImage = imageProxy.image ?: run {
+        val text = try {
+            val source = luminanceSource(imageProxy.image) ?: return
+            // QR finder patterns are rotation-invariant, and PlanarYUVLuminanceSource does not rotate.
+            decode(source)
+        } catch (_: IllegalStateException) {
+            null
+        } finally {
             imageProxy.close()
-            return
         }
-        val input = InputImage.fromMediaImage(mediaImage, imageProxy.imageInfo.rotationDegrees)
-        scanner.process(input)
-            .addOnSuccessListener { barcodes ->
-                val text = barcodes.firstOrNull()?.rawValue
-                if (!text.isNullOrBlank()) onCode(text)
-            }
-            .addOnCompleteListener { imageProxy.close() }
+        if (!text.isNullOrBlank()) onCode(text)
     }
 
-    /** A picture still being read is given up, and closed like any other. */
-    override fun close() = scanner.close()
+    private fun decode(source: PlanarYUVLuminanceSource): String? =
+        try {
+            reader.decode(BinaryBitmap(HybridBinarizer(source)), hints).text
+        } catch (_: ReaderException) {
+            try {
+                reader.decode(BinaryBitmap(GlobalHistogramBinarizer(source)), hints).text
+            } catch (_: ReaderException) {
+                null
+            }
+        }
+
+    private fun luminanceSource(mediaImage: Image?): PlanarYUVLuminanceSource? {
+        if (mediaImage == null || mediaImage.format != ImageFormat.YUV_420_888) return null
+        val width = mediaImage.width
+        val height = mediaImage.height
+        if (width <= 0 || height <= 0) return null
+        val yPlane = mediaImage.planes.firstOrNull() ?: return null
+
+        val rect = mediaImage.cropRect
+        val left = rect.left.coerceIn(0, width)
+        val top = rect.top.coerceIn(0, height)
+        val cropWidth = rect.right.coerceIn(0, width) - left
+        val cropHeight = rect.bottom.coerceIn(0, height) - top
+        if (cropWidth <= 0 || cropHeight <= 0) return null
+
+        val buffer = yPlane.buffer
+        val rowStride = yPlane.rowStride
+        val pixelStride = yPlane.pixelStride
+        if (pixelStride < 1 || rowStride.toLong() < (cropWidth - 1).toLong() * pixelStride + 1L) return null
+
+        val firstOffset = top.toLong() * rowStride + left.toLong() * pixelStride
+        val lastOffset = (top + cropHeight - 1).toLong() * rowStride +
+            (left + cropWidth - 1).toLong() * pixelStride
+        val size = cropWidth.toLong() * cropHeight
+        if (firstOffset < 0L || lastOffset < firstOffset || lastOffset >= buffer.limit().toLong() || size > Int.MAX_VALUE) {
+            return null
+        }
+
+        val needed = size.toInt()
+        val out = yBytes.takeIf { it.size >= needed } ?: ByteArray(needed).also { yBytes = it }
+        if (pixelStride == 1) {
+            val rowBuffer = buffer.duplicate()
+            if (rowStride == cropWidth) {
+                // Cast to Buffer so Kotlin does not emit the API 30+ ByteBuffer.position(int) overload.
+                (rowBuffer as Buffer).position(firstOffset.toInt())
+                rowBuffer.get(out, 0, needed)
+            } else {
+                for (row in 0 until cropHeight) {
+                    (rowBuffer as Buffer).position((firstOffset + row.toLong() * rowStride).toInt())
+                    rowBuffer.get(out, row * cropWidth, cropWidth)
+                }
+            }
+        } else {
+            for (row in 0 until cropHeight) {
+                val rowOffset = (firstOffset + row.toLong() * rowStride).toInt()
+                val dstOffset = row * cropWidth
+                for (col in 0 until cropWidth) {
+                    out[dstOffset + col] = buffer.get(rowOffset + col * pixelStride)
+                }
+            }
+        }
+        return PlanarYUVLuminanceSource(out, cropWidth, cropHeight, 0, 0, cropWidth, cropHeight, false)
+    }
 }

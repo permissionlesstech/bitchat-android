@@ -9,9 +9,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.junit4.createComposeRule
-import com.google.mlkit.vision.barcode.BarcodeScanner
-import com.google.mlkit.vision.barcode.BarcodeScannerOptions
-import com.google.mlkit.vision.barcode.BarcodeScanning
 import kotlinx.coroutines.CompletableDeferred
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -20,8 +17,6 @@ import org.junit.Test
 import org.junit.rules.ExternalResource
 import org.junit.rules.RuleChain
 import org.junit.runner.RunWith
-import org.mockito.MockedStatic
-import org.mockito.Mockito.mockStatic
 import org.mockito.kotlin.any
 import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.mock
@@ -37,11 +32,6 @@ import org.robolectric.annotation.Config
 class ScannerCameraRobolectricTest {
     private val compose = createComposeRule()
 
-    /** The code reader comes with Google Play services, which are not here. */
-    private val barcodeScanning: MockedStatic<BarcodeScanning> = mockStatic(BarcodeScanning::class.java)
-
-    private val codeReader = mock<BarcodeScanner>()
-
     @get:Rule
     val rules: RuleChain = RuleChain
         .outerRule(object : ExternalResource() {
@@ -49,12 +39,7 @@ class ScannerCameraRobolectricTest {
                 val app = RuntimeEnvironment.getApplication()
                 shadowOf(app.packageManager)
                     .addActivityIfNotPresent(ComponentName(app, ComponentActivity::class.java))
-                barcodeScanning.`when`<BarcodeScanner> {
-                    BarcodeScanning.getClient(any<BarcodeScannerOptions>())
-                }.thenReturn(codeReader)
             }
-
-            override fun after() = barcodeScanning.close()
         })
         .around(compose)
 
@@ -105,7 +90,6 @@ class ScannerCameraRobolectricTest {
         leaveScanner()
 
         verify(camera).unbind(used.firstValue, used.secondValue)
-        verify(codeReader).close()
         assertFalse(isUnavailable)
     }
 
