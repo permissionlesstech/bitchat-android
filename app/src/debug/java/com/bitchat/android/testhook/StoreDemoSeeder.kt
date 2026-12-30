@@ -4,6 +4,7 @@ import android.app.Activity
 import android.app.Application
 import android.content.Context
 import android.content.Intent
+import android.graphics.BitmapFactory
 import android.os.Bundle
 import android.os.SystemClock
 import com.bitchat.android.crypto.EncryptionService
@@ -44,7 +45,9 @@ import com.bitchat.android.noise.NoiseSessionManager
 import com.bitchat.android.nostr.GeohashActivityMonitor
 import com.bitchat.android.nostr.GeohashActivitySnapshot
 import com.bitchat.android.nostr.GeohashChannelActivity
+import com.bitchat.android.nostr.NostrProtocol
 import com.bitchat.android.nostr.placefeed.PlaceFeedManager
+import com.bitchat.android.nostr.placefeed.PlaceFeedMediaService
 import com.bitchat.android.nostr.placefeed.PlaceFeedPost
 import com.bitchat.android.nostr.placefeed.PlaceFeedReaction
 import com.bitchat.android.nostr.placefeed.PlaceFeedState
@@ -53,6 +56,7 @@ import com.bitchat.android.service.MeshServiceHolder
 import com.bitchat.android.services.AppStateStore
 import com.bitchat.android.services.DataManager
 import com.bitchat.android.services.PrivateMessageArrivalOrder
+import com.bitchat.android.ui.GeohashPickerActivity
 import com.bitchat.android.ui.theme.ChatUiMode
 import com.bitchat.android.ui.theme.ChatUiModeManager
 import com.bitchat.android.ui.theme.ThemePreference
@@ -65,6 +69,7 @@ import java.util.UUID
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
+import kotlin.math.pow
 import kotlin.math.sin
 import kotlin.random.Random
 import kotlinx.coroutines.CoroutineScope
@@ -112,7 +117,7 @@ internal object StoreDemoSeeder {
             "demo_seed" -> seed(context)
             "demo_theme" -> theme(context, intent)
             "demo_places" -> places(context)
-            "demo_feed" -> feed()
+            "demo_feed" -> feed(context)
             "demo_globe" -> watchGlobe(context)
             "demo_talk" -> talk(context, intent.getStringExtra("name"), intent.getStringExtra("group"))
             else -> return null
@@ -135,9 +140,9 @@ internal object StoreDemoSeeder {
         keepPresent(mesh)
         openSessions(mesh)
         val identity = SecureIdentityStateManager(context)
-        listOf("maya", "theo").forEach { identity.setVerifiedFingerprint(person(it).fingerprint, true) }
+        listOf("maya", "lena").forEach { identity.setVerifiedFingerprint(person(it).fingerprint, true) }
         FavoritesPersistenceService.initialize(context)
-        listOf("maya", "juno").forEach {
+        listOf("maya", "lena").forEach {
             FavoritesPersistenceService.shared.updateFavoriteStatus(person(it).noiseKey, it, true)
         }
 
@@ -223,45 +228,47 @@ internal object StoreDemoSeeder {
         fun react(target: BitchatMessage, emoji: String, vararg names: String?) = names.forEach { name ->
             say(name, MessageReactionCodec.encode(emoji, checkNotNull(ReactionTargets.targetID(target))), .001)
         }
-        say("theo", "No signal up here at all 😅", 1.0)
-        val works = say("maya", "Same. Good thing this doesn't need any")
-        react(works, "😂", "theo", "kai", null)
-        say(null, "Where is everyone?")
-        val view = say("juno", media(context, "ridge.jpg"), 2.0, BitchatMessageType.Image)
-        val lookout = say("juno", "Up at the lookout, come quick!", .2)
-        react(lookout, "🔥", "maya", "lena", "otis", null)
-        react(lookout, "❤️", "noor")
-        say("kai", MessageReplyCodec.encode(ReplyTarget(view.id, "juno", "Up at the lookout, come quick!"), "Saving you a spot @robin"), 1.0)
-        say(null, "On my way, bringing snacks")
+        say("maya", "We made it in! Where are you all?")
+        say("theo", "80,000 people and zero bars 📵")
+        say(null, "Good thing we don't need any 😎")
+        val view = say("juno", media(context, "stage.jpg"), 2.0, BitchatMessageType.Image)
+        val front = say("juno", "Front left. This is UNREAL", .2)
+        react(front, "🤩", "maya", "theo", "otis", "noor", null)
+        react(front, "❤️", "kai", "maya")
+        say("kai", MessageReplyCodec.encode(ReplyTarget(view.id, "juno", "Front left. This is UNREAL"), "Look for the giant flamingo @robin 🦩"), 1.0)
+        say(null, "On my way, I've got fries 🍟")
     }
 
     private fun privateChats(context: Context, mesh: MeshService) {
         fun thread(name: String, minutesAgo: Int, unread: Boolean = false, build: Thread.() -> Unit) =
             Thread(person(name), mesh, Clock(minutesAgo), unread).build()
 
-        thread("maya", 22) {
-            hear("Did you make it past the bridge?")
-            say("Just crossed. Phones are dead quiet here")
-            val route = hear("Take the left trail, it's prettier")
-            react(route, "👍")
+        thread("lena", 22) {
+            hear("Power's out. No wifi, no signal 🕯️")
+            hear(media(context, "cat.jpg"), BitchatMessageType.Image, 2.0)
+            val manager = hear("The manager demands an explanation", minutes = .2)
+            react(manager, "😂")
+            say("Tell him we're working on it")
             hear(media(context, "voice.m4a"), BitchatMessageType.Audio, 2.0)
-            say(media(context, "ridge.jpg"), BitchatMessageType.Image, 3.0)
-            val wow = hear("Wow. Stay right there!")
-            react(wow, "❤️")
-            say("Not going anywhere ☕️")
+            val candle = say("Save me a candle, five minutes 🏃")
+            react(candle, "❤️", mine = false)
         }
         thread("theo", 48, unread = true) {
             say("Got the spare battery?")
             hear("Yes, two of them 🔋")
-            hear("Meet you at the gate")
+            hear("Trade you one for a taco 🌮")
         }
-        thread("lena", 95) {
+        thread("maya", 64) {
+            hear("Did you really just crowdsurf?")
+            say("No comment 🏄")
+        }
+        thread("juno", 95) {
             hear(media(context, "clip.mp4"), BitchatMessageType.Video)
             say("What a night ✨")
         }
         thread("sam", 1500) {
             say("Back in town on Friday?")
-            hear("Yep! Dinner?")
+            hear("Yep! Dumplings? 🥟")
         }
     }
 
@@ -272,8 +279,8 @@ internal object StoreDemoSeeder {
         fun say(text: String, type: BitchatMessageType = BitchatMessageType.Message, minutes: Double = 1.0) =
             add(true, text, type, minutes)
 
-        fun react(target: BitchatMessage, emoji: String) =
-            add(true, MessageReactionCodec.encode(emoji, target.id), BitchatMessageType.Message, .001)
+        fun react(target: BitchatMessage, emoji: String, mine: Boolean = true) =
+            add(mine, MessageReactionCodec.encode(emoji, target.id), BitchatMessageType.Message, .001)
 
         private fun add(mine: Boolean, text: String, type: BitchatMessageType, minutes: Double): BitchatMessage {
             val at = clock.next(minutes)
@@ -306,18 +313,25 @@ internal object StoreDemoSeeder {
             val roster = members.map { person(it).run { GroupMember(fingerprint, signingKey, this.name) } } + me
             return BitchatGroup(sha256("store-demo-group:$name").copyOf(16), name, 1, roster, me.fingerprint)
         }
-        val summit = group("Summit crew", "maya", "juno", "theo", "kai")
-        val stage = group("Night market", "lena", "otis", "noor")
+        val festival = group("Festival crew", "maya", "juno", "theo", "kai", "otis", "noor")
+        val market = group("Night market", "lena", "otis", "noor")
         runtime.withCoordinator {
             val store = field(GroupEngine::class.java, runtime, "store")
-            listOf(summit, stage).forEach { group ->
+            listOf(festival, market).forEach { group ->
                 store.javaClass.methods.first { it.name.startsWith("accept") }
                     .invoke(store, group, GroupKey(sha256("store-demo-key:${group.name}")))
             }
         }
-        listOf(summit, stage).forEach { runtime.markSeen(it.peerID) }
+        listOf(festival, market).forEach { runtime.markSeen(it.peerID) }
 
-        fun say(group: BitchatGroup, clock: Clock, name: String?, text: String, isRead: Boolean = true) {
+        fun say(
+            group: BitchatGroup,
+            clock: Clock,
+            name: String?,
+            text: String,
+            isRead: Boolean = true,
+            type: BitchatMessageType = BitchatMessageType.Message
+        ) {
             val fingerprint = name?.let { person(it).fingerprint } ?: me.fingerprint
             arrivals += Arrival(
                 group.peerID,
@@ -325,6 +339,7 @@ internal object StoreDemoSeeder {
                     sender = name ?: ME,
                     senderPeerID = fingerprint.take(BitchatGroup.SENDER_ID_LENGTH),
                     content = text,
+                    type = type,
                     timestamp = clock.next(),
                     isPrivate = true,
                     deliveryStatus = if (name == null) DeliveryStatus.Sent else null,
@@ -334,21 +349,21 @@ internal object StoreDemoSeeder {
             )
         }
         Clock(26).let {
-            say(summit, it, "theo", "Fork in the trail. Left or right?")
-            say(summit, it, "maya", "Left! Right is all mud")
-            say(summit, it, null, "Left it is")
-            say(summit, it, "theo", "Found the bridge. It holds 😅")
-            say(summit, it, "kai", "Refilled everyone's bottles at the spring")
-            say(summit, it, "maya", "You're the best 💧")
+            say(festival, it, "theo", "Lost you all in the second song 😅")
+            say(festival, it, "maya", "We're at the giant flamingo 🦩")
+            say(festival, it, null, "Which one? I see two")
+            say(festival, it, "theo", "There are THREE flamingos")
         }
         Clock(9).let {
-            say(summit, it, "juno", "Everyone share your spot on the radar?")
-            say(summit, it, null, "Done 🧭")
-            say(summit, it, "kai", "Last one up makes coffee", isRead = false)
+            say(festival, it, "kai", media(context, "camp.jpg"), type = BitchatMessageType.Image)
+            say(festival, it, "kai", "Camp is ready. Noodles at midnight 🍜")
+            say(festival, it, "juno", "Everyone share your spot on the radar?")
+            say(festival, it, null, "Done 🧭")
+            say(festival, it, "noor", "Last one back does the dishes", isRead = false)
         }
         Clock(70).let {
-            say(stage, it, "otis", "Lights just came on")
-            say(stage, it, "noor", "By the noodle stand 🍜")
+            say(market, it, "otis", "Lights just came on")
+            say(market, it, "noor", "By the dumpling stand 🥟")
         }
 
         val radar = field(GroupEngine::class.java, runtime, "crewRadar") as CrewRadarStore
@@ -365,14 +380,16 @@ internal object StoreDemoSeeder {
                 )
             )
             val telemetry = CrewTelemetry(beacon, status?.let { CrewCheckInPayload(it, battery) })
-            radar.record(summit.peerID, name?.let { person(it).fingerprint } ?: me.fingerprint, name ?: ME, telemetry, now - secondsAgo * 1000L)
+            radar.record(festival.peerID, name?.let { person(it).fingerprint } ?: me.fingerprint, name ?: ME, telemetry, now - secondsAgo * 1000L)
         }
-        radar.startSharing(summit.peerID, CrewShareDuration.DEFAULT)
+        radar.startSharing(festival.peerID, CrewShareDuration.DEFAULT)
         pin(null, 0.0, 0.0, 78, CrewCheckInStatus.MOVING, 5)
         pin("maya", 105.0, 120.0, 82, CrewCheckInStatus.AT_MEETUP, 20)
         pin("juno", 190.0, -60.0, 64, CrewCheckInStatus.SAFE, 40)
         pin("theo", -150.0, 70.0, 91, CrewCheckInStatus.MOVING, 12)
         pin("kai", -75.0, -165.0, 47, CrewCheckInStatus.SAFE, 65)
+        pin("otis", -45.0, 195.0, 58, CrewCheckInStatus.SAFE, 30)
+        pin("noor", 70.0, -190.0, 73, CrewCheckInStatus.MOVING, 15)
     }
 
     // MARK: - Walkie-talkie
@@ -421,13 +438,13 @@ internal object StoreDemoSeeder {
     }
 
     /** Fills the place that is open in Place Feed. */
-    private fun feed() {
+    private fun feed(context: Context) {
         val manager = PlaceFeedManager.getInstance()
         val type = PlaceFeedManager::class.java
         val now = System.currentTimeMillis() / 1000
         val cell = Geohash.encode(LATITUDE, LONGITUDE, 6)
         fun key(name: String) = sha256("store-demo-place:$name").hexEncodedString()
-        fun post(name: String, minutesAgo: Int, text: String, hours: Int?, pow: Int = 0, root: String? = null) = PlaceFeedPost(
+        fun post(name: String, minutesAgo: Int, text: String, hours: Int?, pow: Int = 0, root: String? = null, photo: String? = null) = PlaceFeedPost(
             id = sha256("store-demo-post:$name:$text").hexEncodedString(),
             pubkey = key(name),
             content = text,
@@ -437,24 +454,29 @@ internal object StoreDemoSeeder {
             expiresAtSeconds = hours?.let { now + it * 3600L + 1200 },
             rootEventId = root,
             replyToEventId = root,
-            powDifficulty = pow
+            powDifficulty = pow,
+            attachments = listOfNotNull(photo?.let { feedPhoto(context, it) })
         )
-        val music = post("hana", 4, "Live jazz by the fountain tonight. Bring a blanket and warm socks 🎷", 5, 16)
-        val keys = post("milo", 18, "Found a set of keys near the north gate. Tell me what's on the keychain and they're yours.", 22)
-        val food = post("aiko", 37, "The tiny curry stand is back! And there's hardly a queue 🍛", 3, 16)
+        val food = post("aiko", 4, "The tiny ramen stand is back, and there's hardly a queue 🍜", 5, 16, photo = "ramen.jpg")
+        val music = post("hana", 18, "Secret jazz set by the fountain at 21:00. Bring a blanket and warm socks 🎷", 3, 16)
+        val keys = post("milo", 37, "Found keys near the north gate. Tell me what's on the keychain and they're yours.", 22)
         val run = post("ren", 64, "Sunday morning run, all paces welcome. 8:00 at the big oak.", 23)
         val target = flow<PlaceFeedTarget?>(type, manager, "_target")
         target.value = checkNotNull(target.value) { "open a place first" }.copy(locationName = "Yoyogi Park")
-        flow<List<PlaceFeedPost>>(type, manager, "_posts").value = listOf(music, keys, food, run)
+        flow<List<PlaceFeedPost>>(type, manager, "_posts").value = listOf(food, music, keys, run)
         flow<Map<String, List<PlaceFeedPost>>>(type, manager, "_repliesByRootId").value = mapOf(
-            music.id to listOf(post("ren", 2, "On my way!", 5, root = music.id), post("aiko", 1, "Saving seats", 5, root = music.id)),
-            keys.id to listOf(post("hana", 9, "A little blue whale?", 22, root = keys.id)),
-            food.id to listOf(post("milo", 20, "Best news today", 3, root = food.id))
+            music.id to listOf(post("ren", 9, "On my way!", 3, root = music.id), post("aiko", 6, "Saving seats", 3, root = music.id)),
+            keys.id to listOf(post("hana", 21, "A little blue whale?", 22, root = keys.id)),
+            food.id to listOf(
+                post("milo", 3, "Best news today", 5, root = food.id),
+                post("ren", 2, "Running. Literally", 5, root = food.id),
+                post("hana", 1, "Save me an egg!", 5, root = food.id)
+            )
         )
         flow<Map<String, List<PlaceFeedReaction>>>(type, manager, "_reactionsByPostId").value = mapOf(
-            music.id to listOf(PlaceFeedReaction("🔥", 12, true), PlaceFeedReaction("❤️", 7, false)),
+            music.id to listOf(PlaceFeedReaction("🔥", 18, false), PlaceFeedReaction("❤️", 7, true)),
             keys.id to listOf(PlaceFeedReaction("👍", 5, false)),
-            food.id to listOf(PlaceFeedReaction("😮", 3, false), PlaceFeedReaction("❤️", 9, true)),
+            food.id to listOf(PlaceFeedReaction("🤤", 24, true), PlaceFeedReaction("❤️", 11, false)),
             run.id to listOf(PlaceFeedReaction("👍", 8, true))
         )
         flow<PlaceFeedState>(type, manager, "_state").value = PlaceFeedState.READY
@@ -462,7 +484,20 @@ internal object StoreDemoSeeder {
         flow<Any?>(type, manager, "_error").value = null
     }
 
-    /** Shows made-up activity on the globe the next time it opens. */
+    /** Puts a photo where Place Feed keeps the ones it has loaded, so that nothing is fetched. */
+    private fun feedPhoto(context: Context, name: String): NostrProtocol.MediaAttachment {
+        val bytes = File(media(context, name)).readBytes()
+        val hash = sha256(bytes).hexEncodedString()
+        PlaceFeedMediaService::class.java.getDeclaredMethod("putCached", String::class.java, ByteArray::class.java)
+            .apply { isAccessible = true }.invoke(PlaceFeedMediaService, hash, bytes)
+        val size = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, size)
+        return NostrProtocol.MediaAttachment(
+            "https://example.invalid/$name", "image/jpeg", hash, bytes.size, "${size.outWidth}x${size.outHeight}"
+        )
+    }
+
+    /** Shows made-up activity on the globe the next time it opens, and turns it to the Americas. */
     private fun watchGlobe(context: Context) {
         val app = context.applicationContext as Application
         app.registerActivityLifecycleCallbacks(object : Application.ActivityLifecycleCallbacks {
@@ -481,7 +516,12 @@ internal object StoreDemoSeeder {
                 }
             }
 
-            override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) = Unit
+            override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) {
+                if (activity is GeohashPickerActivity) {
+                    activity.intent.putExtra(GeohashPickerActivity.EXTRA_INITIAL_GEOHASH, Geohash.encode(22.0, -62.0, 3))
+                }
+            }
+
             override fun onActivityStarted(activity: Activity) = Unit
             override fun onActivityPaused(activity: Activity) = Unit
             override fun onActivityStopped(activity: Activity) = Unit
@@ -500,10 +540,17 @@ internal object StoreDemoSeeder {
             52.52 to 13.4, 48.86 to 2.35, 51.51 to -0.13, 40.42 to -3.7, 38.72 to -9.14, 41.9 to 12.5,
             59.33 to 18.07, 52.23 to 21.01, 50.45 to 30.52, 40.71 to -74.0, 34.05 to -118.24, 41.88 to -87.63,
             19.43 to -99.13, 4.71 to -74.07, -12.05 to -77.04, -23.55 to -46.63, -34.6 to -58.38, -33.45 to -70.67,
-            -33.87 to 151.21, -37.81 to 144.96, -36.85 to 174.76, 43.06 to 141.35, 34.69 to 135.5, 33.59 to 130.4
+            -33.87 to 151.21, -37.81 to 144.96, -36.85 to 174.76, 43.06 to 141.35, 34.69 to 135.5, 33.59 to 130.4,
+            47.61 to -122.33, 37.77 to -122.42, 43.65 to -79.38, 29.76 to -95.37, 25.76 to -80.19, 39.74 to -104.99,
+            45.5 to -73.57, 49.28 to -123.12, 18.49 to -69.93, 10.48 to -66.9, -0.18 to -78.47, -12.97 to -38.5,
+            64.15 to -21.94, 53.35 to -6.26, 59.91 to 10.75, 60.17 to 24.94, 47.5 to 19.04, 37.98 to 23.73,
+            33.57 to -7.59, 36.75 to 3.06, 14.72 to -17.47, 9.06 to 7.49, 0.35 to 32.58, -26.2 to 28.05,
+            9.01 to 38.75, -18.88 to 47.51, 41.3 to 69.24, 43.24 to 76.89, 47.89 to 106.91, 34.56 to 69.21,
+            6.93 to 79.86, 30.57 to 104.07, 39.9 to 116.41, -31.95 to 115.86, -27.47 to 153.03, 21.31 to -157.86
         )
         val channels = cities.map { (latitude, longitude) ->
-            val people = random.nextInt(4, 48)
+            // Few places are very busy.
+            val people = 3 + random.nextDouble().pow(1.8).times(46).toInt()
             GeohashChannelActivity(
                 geohash = Geohash.encode(latitude, longitude, 5),
                 latitude = latitude,

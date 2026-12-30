@@ -22,8 +22,8 @@ SLIDES = {
     "themes": ("Paper by day.<br>Matrix by night.", SUNKEN, INK),
 }
 
-PHONE = ["chat", "radar", "walkie", "globe", "dm", "group", "feed", "themes"]
-TABLET = ["chat", "radar", "globe", "walkie", "messages", "feed"]
+PHONE = ["chat", "globe", "radar", "walkie", "dm", "group", "feed", "themes"]
+TABLET = ["chat", "globe", "radar", "walkie", "messages", "feed"]
 
 CSS = """
 @font-face{font-family:F;src:url('%(font)s');font-weight:100 1000;font-stretch:25%% 151%%}
@@ -64,10 +64,11 @@ def title(text, size, left=None, top=0, width=None, center=False):
 
 def phone(raw, slide, w, h):
     text = SLIDES[slide][0]
-    width = 940 * w / 1440
-    top = 540 * w / 1440 if h / w > 1.7 else 500 * w / 1440
+    # The whole phone is in the picture: cut off at the bottom, it looks like an endless strip.
+    aspect, top, margin = 2, 505 * w / 1440, 120 * w / 1440
+    width = min(960 * w / 1440, (h - top - margin) / aspect)
     source, bands = ("p_chat", ["m_chat"]) if slide == "themes" else (f"p_{slide}", None)
-    body = device(raw, (w - width) / 2, top, width, 2856 / 1280, width * .017, width * .1, True, bands)(source)
+    body = device(raw, (w - width) / 2, top, width, aspect, width * .017, width * .1, True, bands)(source)
     return title(text, 142 * w / 1440, top=132 * w / 1440, center=True) + body
 
 
@@ -81,9 +82,7 @@ def wide(raw, slide, w, h, laptop=False):
     text = SLIDES[slide][0].replace("<br>", " ")
     width = 1690 if not laptop else 1640
     left, top = (w - width) / 2, 296 if not laptop else 270
-    body = device(raw, left, top, width, .625, 30, 26 if not laptop else 14)(
-        # In landscape the photo of the public chat ends up behind the header.
-        "t_group" if slide == "chat" else f"t_{slide}")
+    body = device(raw, left, top, width, .625, 30, 26 if not laptop else 14)(f"t_{slide}")
     if laptop:
         base = top + width * .625 + 28
         body += (f"<div style='position:absolute;left:{left - 190}px;width:{width + 380}px;top:{base}px;height:46px;"

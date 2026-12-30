@@ -156,15 +156,15 @@ internal object WearStoreDemoSeeder {
                 timestamp = minutesAgo(minutes),
                 author = if (name == null) MessageAuthor.Me else MessageAuthor.Other
             ).also(AppStateStore::addPublicMessage)
-        say("theo", 13.0, "No signal up here at all 😅")
-        say("maya", 12.0, "Good thing this doesn't need any")
-        File(context.filesDir, "store_demo/ridge.jpg").takeIf(File::exists)
+        say("theo", 13.0, "80,000 people, zero bars 📵")
+        say("maya", 12.0, "Who needs bars? 😎")
+        File(context.filesDir, "store_demo/stage.jpg").takeIf(File::exists)
             ?.let { say("juno", 9.0, it.absolutePath, BitchatMessageType.Image) }
-        val lookout = say("juno", 8.9, "Up at the lookout, come quick!")
+        val front = say("juno", 8.9, "Front left. This is UNREAL")
         listOf("maya", "theo", "kai").forEachIndexed { index, name ->
-            say(name, 8.8 - index * .1, MessageReactionCodec.encode("🔥", lookout.id))
+            say(name, 8.8 - index * .1, MessageReactionCodec.encode("🤩", front.id))
         }
-        say(null, 7.0, "On my way!")
+        say(null, 7.0, "On my way 🍟")
     }
 
     private fun privateChat(mesh: WearMeshService) {
@@ -186,10 +186,10 @@ internal object WearStoreDemoSeeder {
                 forceRead = true
             )
         }
-        add(false, 20.0, "Take the left trail, it's prettier")
-        add(true, 18.0, "Wow, what a view")
-        add(false, 13.0, "Stay right there!")
-        add(true, 12.0, "Not going anywhere ☕️")
+        add(false, 20.0, "Which flamingo are you at?")
+        add(true, 18.0, "There's more than one?!")
+        add(false, 13.0, "Three 🦩 Stay right there!")
+        add(true, 12.0, "Not going anywhere 🍟")
     }
 
     // MARK: - Group and radar
@@ -199,7 +199,7 @@ internal object WearStoreDemoSeeder {
         val me = GroupMember(mesh.getIdentityFingerprint(), checkNotNull(mesh.getSigningPublicKey()), ME)
         val roster = listOf("maya", "juno", "theo", "kai")
             .map { person(it).run { GroupMember(fingerprint, signingKey, name) } } + me
-        val group = BitchatGroup(sha256("store-demo-group:Summit").copyOf(16), "Summit", 1, roster, me.fingerprint)
+        val group = BitchatGroup(sha256("store-demo-group:Festival").copyOf(16), "Festival", 1, roster, me.fingerprint)
         runtime.withCoordinator {
             val store = field(GroupEngine::class.java, runtime, "store")
             store.javaClass.methods.first { it.name.startsWith("accept") }
@@ -222,7 +222,7 @@ internal object WearStoreDemoSeeder {
         )
         say("juno", 8.0, "Everyone share your spot on the radar?")
         say(null, 7.0, "Done 🧭")
-        say("kai", 6.0, "Last one up makes coffee")
+        say("kai", 6.0, "Noodles at midnight 🍜")
 
         val radar = field(GroupEngine::class.java, runtime, "crewRadar") as CrewRadarStore
         radar.startSharing(group.peerID, CrewShareDuration.DEFAULT)
