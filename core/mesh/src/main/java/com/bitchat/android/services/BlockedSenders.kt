@@ -4,7 +4,7 @@ import android.content.Context
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.sync.GossipArchiveRestoreCoordinator
 
-/** The block lists as they apply to public messages and live voice senders. */
+/** The block lists as they apply to public messages and live media senders. */
 internal class BlockedSenders(private val context: Context) {
     fun isBlockedPeer(peerID: String): Boolean {
         if (peerID.length != 16) return false

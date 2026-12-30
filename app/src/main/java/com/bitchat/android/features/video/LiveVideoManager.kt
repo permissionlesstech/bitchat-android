@@ -159,6 +159,8 @@ class LiveVideoManager private constructor(private val context: Context) : LiveV
             }
         }
 
+        fun tryGetInstance(): LiveVideoManager? = instance
+
         internal fun promoteSingleSegment(source: File, target: File): File {
             val samePath = runCatching { source.canonicalFile == target.canonicalFile }
                 .getOrElse { source.absolutePath == target.absolutePath }
@@ -408,6 +410,11 @@ class LiveVideoManager private constructor(private val context: Context) : LiveV
         }
         val key = StreamKey(peerID, isPrivate, streamHex)
         var stream = streams[key]
+        if (AppStateStore.isSenderBlocked(peerID)) {
+            // The frame is valid, so others nearby may still want it passed on.
+            stream?.let { cancelStream(it, emit = false) }
+            return true
+        }
         if (stream == null) {
             val closed = finished[key]
             // A stream the sender ended or canceled stays closed; one closed by silence reopens in place.
@@ -502,9 +509,13 @@ class LiveVideoManager private constructor(private val context: Context) : LiveV
         if (message.type != BitchatMessageType.Video) return false
         val streamID = streamIDFromVideoFileName(File(message.content).name) ?: return false
         val peerID = message.senderPeerID ?: return false
-        streams.entries.firstOrNull {
-            it.key.peerID == peerID && it.key.isPrivate == message.isPrivate && it.key.streamID == streamID
-        }?.value?.let(::finalizeStream)
+        val live = streams[StreamKey(peerID, message.isPrivate, streamID)]
+        if (AppStateStore.isSenderBlocked(peerID)) {
+            live?.let { cancelStream(it, emit = false) }
+            File(message.content).delete()
+            return true
+        }
+        live?.let(::finalizeStream)
         pruneFinished()
         val entry = finished.entries.firstOrNull {
             it.key.peerID == peerID && it.key.isPrivate == message.isPrivate && it.key.streamID == streamID
@@ -527,6 +538,25 @@ class LiveVideoManager private constructor(private val context: Context) : LiveV
         finished.remove(entry.key)
         _events.tryEmit(LiveVideoEvent.Absorbed(peerID, streamID, message.isPrivate, message.content))
         return true
+    }
+
+    /**
+     * Ends what a person who was just blocked is streaming. Finished private recordings stay, like
+     * the rest of that chat. Closing a recording takes a moment, so none of it runs on the caller.
+     */
+    fun discardPeer(peerIDs: Collection<String>) {
+        val blocked = peerIDs.mapTo(mutableSetOf()) { it.lowercase() }
+        scope.launch {
+            synchronized(this@LiveVideoManager) {
+                streams.values.filter { it.key.peerID.lowercase() in blocked }
+                    .forEach { cancelStream(it, emit = false) }
+                finished.values.filter { !it.key.isPrivate && it.key.peerID.lowercase() in blocked }
+                    .forEach {
+                        finished.remove(it.key)
+                        it.file?.delete()
+                    }
+            }
+        }
     }
 
     @Synchronized
@@ -816,6 +846,7 @@ class LiveVideoManager private constructor(private val context: Context) : LiveV
     }
 
     private fun finalizeStream(stream: Stream, endedBySender: Boolean = true) {
+        if (AppStateStore.isSenderBlocked(stream.key.peerID)) return cancelStream(stream, emit = false)
         if (streams.remove(stream.key) == null) return
         streamsByMessageId.remove(stream.message.id, stream)
         releaseLinkBoost(stream)
@@ -962,7 +993,7 @@ class LiveVideoManager private constructor(private val context: Context) : LiveV
     private fun removeBubbleById(isPrivate: Boolean, messageID: String) {
         if (messageID.isEmpty()) return
         if (isPrivate) {
-            AppStateStore.removePrivateMessage(messageID)
+            AppStateStore.removePrivateMessage(messageID, deleteFromStoreIfUnloaded = true)
         } else {
             AppStateStore.removePublicMessage(messageID)
         }

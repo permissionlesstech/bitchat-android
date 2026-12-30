@@ -300,9 +300,12 @@ class PrivateChatManager(
             messageManager.removeBlockedPublicMessages()
             val resolvedMeshPeerID = runCatching { ContactDirectory.resolve(peerID).meshPeerID }.getOrNull()
             val deterministicPeerID = fingerprint.takeIf { it.length >= 16 }?.take(16)?.lowercase()
+            val peerIDs = listOfNotNull(peerID, resolvedMeshPeerID, deterministicPeerID)
             runCatching {
-                com.bitchat.android.features.voice.LiveVoiceManager.tryGetInstance()
-                    ?.discardPeer(listOfNotNull(peerID, resolvedMeshPeerID, deterministicPeerID))
+                com.bitchat.android.features.voice.LiveVoiceManager.tryGetInstance()?.discardPeer(peerIDs)
+            }
+            runCatching {
+                com.bitchat.android.features.video.LiveVideoManager.tryGetInstance()?.discardPeer(peerIDs)
             }
             runCatching {
                 com.bitchat.android.services.MessageRouter.tryGetInstance()?.cancelOutboxFor(peerID)
