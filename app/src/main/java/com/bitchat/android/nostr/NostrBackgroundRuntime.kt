@@ -423,7 +423,8 @@ object NostrBackgroundRuntime {
                                     includeDefaults = false,
                                     nRelays = 5,
                                     liveLocationToken = token,
-                                    queueWhenOffline = false
+                                    queueWhenOffline = false,
+                                    priority = RelayPriority.BACKGROUND
                                 )
                             }
                         } catch (e: CancellationException) {

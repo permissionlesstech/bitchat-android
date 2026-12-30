@@ -15,15 +15,17 @@ internal class NostrPublishConfirmations {
         synchronized(pending) { pending[eventID] = Pending(relayUrls.toMutableSet(), onResult) }
     }
 
-    fun onAnswer(eventID: String, relayUrl: String, accepted: Boolean) {
+    /** Returns true if this made the event fail, so that its sender will try again. */
+    fun onAnswer(eventID: String, relayUrl: String, accepted: Boolean): Boolean {
         val finished = synchronized(pending) {
-            val entry = pending[eventID] ?: return
-            if (!entry.relays.remove(relayUrl)) return
-            if (!accepted && entry.relays.isNotEmpty()) return
+            val entry = pending[eventID] ?: return false
+            if (!entry.relays.remove(relayUrl)) return false
+            if (!accepted && entry.relays.isNotEmpty()) return false
             pending.remove(eventID)
             entry
         }
         finished.onResult(accepted)
+        return !accepted
     }
 
     fun onRelayGone(relayUrl: String) {

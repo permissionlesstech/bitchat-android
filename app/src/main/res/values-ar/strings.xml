@@ -130,7 +130,6 @@
     <string name="cd_crew_radar_summary">رادار الرفاق. %1$s</string>
     <string name="cd_crew_radar_member">%1$s، على بُعد %2$s باتجاه %3$s</string>
     <string name="crew_share_title">مشاركة الموقع المباشر</string>
-    <string name="crew_share_off_hint">تحديث كل %1$s</string>
     <string name="crew_share_live">المشاركة المباشرة جارية</string>
     <string name="cd_crew_share_duration">%1$s. تغيير مدة المشاركة</string>
     <string name="crew_share_locating">جارٍ تحديد موقعك…</string>
@@ -138,10 +137,11 @@
     <string name="crew_share_unavailable">الموقع غير متاح</string>
     <string name="crew_share_not_sent">لم يُرسل الموقع</string>
     <string name="crew_share_duration_1_h">ساعة</string>
-    <string name="crew_share_duration_3_h">3 ساعات</string>
+    <string name="crew_share_duration_4_h">4 ساعات</string>
     <string name="crew_share_duration_8_h">8 ساعات</string>
+    <string name="crew_share_duration_24_h">24 ساعة</string>
     <string name="crew_share_duration_until_stopped">حتى أوقفها</string>
-    <plurals name="cd_crew_share_duration_hours">
+    <plurals name="crew_share_duration_hours">
         <item quantity="zero">%d ساعة</item>
         <item quantity="one">ساعة واحدة</item>
         <item quantity="two">ساعتان</item>
@@ -149,7 +149,15 @@
         <item quantity="many">%d ساعة</item>
         <item quantity="other">%d ساعة</item>
     </plurals>
-    <string name="crew_share_note">للمجموعة فقط. يختفي موقعك بعد %1$s من إيقاف المشاركة.</string>
+    <plurals name="crew_share_for_hours">
+        <item quantity="zero">لمدة %d ساعة</item>
+        <item quantity="one">لمدة ساعة واحدة</item>
+        <item quantity="two">لمدة ساعتين</item>
+        <item quantity="few">لمدة %d ساعات</item>
+        <item quantity="many">لمدة %d ساعة</item>
+        <item quantity="other">لمدة %d ساعة</item>
+    </plurals>
+    <string name="crew_share_until">حتى %1$s</string>
     <string name="crew_just_now">الآن</string>
     <plurals name="crew_minutes_left">
         <item quantity="zero">بقيت %d دقيقة</item>
@@ -166,22 +174,6 @@
         <item quantity="few">بقيت %d ساعات</item>
         <item quantity="many">بقيت %d ساعة</item>
         <item quantity="other">بقيت %d ساعة</item>
-    </plurals>
-    <plurals name="crew_duration_minutes">
-        <item quantity="zero">%d دقيقة</item>
-        <item quantity="one">دقيقة</item>
-        <item quantity="two">دقيقتين</item>
-        <item quantity="few">%d دقائق</item>
-        <item quantity="many">%d دقيقة</item>
-        <item quantity="other">%d دقيقة</item>
-    </plurals>
-    <plurals name="crew_duration_seconds">
-        <item quantity="zero">%d ثانية</item>
-        <item quantity="one">ثانية</item>
-        <item quantity="two">ثانيتين</item>
-        <item quantity="few">%d ثوانٍ</item>
-        <item quantity="many">%d ثانية</item>
-        <item quantity="other">%d ثانية</item>
     </plurals>
     <string name="crew_location_needed">يلزم إذن الموقع.</string>
     <string name="crew_location_permission_blocked">إذن الموقع مرفوض.</string>

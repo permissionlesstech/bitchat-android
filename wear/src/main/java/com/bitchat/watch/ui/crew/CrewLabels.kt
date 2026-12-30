@@ -34,16 +34,18 @@ internal val CrewCheckInStatus.icon: ImageVector
 internal val CrewShareDuration.label: String
     get() = when (this) {
         CrewShareDuration.ONE_HOUR -> "1 h"
-        CrewShareDuration.THREE_HOURS -> "3 h"
+        CrewShareDuration.FOUR_HOURS -> "4 h"
         CrewShareDuration.EIGHT_HOURS -> "8 h"
+        CrewShareDuration.TWENTY_FOUR_HOURS -> "24 h"
         CrewShareDuration.UNTIL_STOPPED -> "∞"
     }
 
 internal val CrewShareDuration.spoken: String
     get() = when (this) {
         CrewShareDuration.ONE_HOUR -> "for 1 hour"
-        CrewShareDuration.THREE_HOURS -> "for 3 hours"
+        CrewShareDuration.FOUR_HOURS -> "for 4 hours"
         CrewShareDuration.EIGHT_HOURS -> "for 8 hours"
+        CrewShareDuration.TWENTY_FOUR_HOURS -> "for 24 hours"
         CrewShareDuration.UNTIL_STOPPED -> "until you stop"
     }
 
@@ -82,7 +84,7 @@ internal fun ageLabel(sentAtMs: Long, nowMs: Long): String {
 internal fun timeLeftLabel(share: CrewShare, nowMs: Long): String? {
     val leftMs = ((share.untilMs ?: return null) - nowMs).coerceAtLeast(0)
     return if (leftMs >= 2 * HOUR_MS) {
-        // To the nearest hour, so that a share of three hours does not start out at two.
+        // To the nearest hour, so that a share of four hours does not start out at three.
         "${(leftMs.toDouble() / HOUR_MS).roundToInt()} h"
     } else {
         "${((leftMs + MINUTE_MS - 1) / MINUTE_MS).coerceAtLeast(1)} min"

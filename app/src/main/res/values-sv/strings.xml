@@ -118,7 +118,6 @@
     <string name="cd_crew_radar_summary">Crewradar. %1$s</string>
     <string name="cd_crew_radar_member">%1$s, %2$s åt %3$s</string>
     <string name="crew_share_title">Dela liveplats</string>
-    <string name="crew_share_off_hint">Uppdateringsintervall: %1$s</string>
     <string name="crew_share_live">Delas live</string>
     <string name="cd_crew_share_duration">%1$s. Ändra hur länge du delar</string>
     <string name="crew_share_locating">Söker din plats…</string>
@@ -126,14 +125,19 @@
     <string name="crew_share_unavailable">Platsen är inte tillgänglig</string>
     <string name="crew_share_not_sent">Platsen skickades inte</string>
     <string name="crew_share_duration_1_h">1 h</string>
-    <string name="crew_share_duration_3_h">3 h</string>
+    <string name="crew_share_duration_4_h">4 h</string>
     <string name="crew_share_duration_8_h">8 h</string>
+    <string name="crew_share_duration_24_h">24 h</string>
     <string name="crew_share_duration_until_stopped">Tills vidare</string>
-    <plurals name="cd_crew_share_duration_hours">
+    <plurals name="crew_share_duration_hours">
         <item quantity="one">%d timme</item>
         <item quantity="other">%d timmar</item>
     </plurals>
-    <string name="crew_share_note">Bara för gruppen. Försvinner %1$s efter att du slutat.</string>
+    <plurals name="crew_share_for_hours">
+        <item quantity="one">I %d timme</item>
+        <item quantity="other">I %d timmar</item>
+    </plurals>
+    <string name="crew_share_until">till %1$s</string>
     <string name="crew_just_now">just nu</string>
     <plurals name="crew_minutes_left">
         <item quantity="one">%d min kvar</item>
@@ -142,14 +146,6 @@
     <plurals name="crew_hours_left">
         <item quantity="one">%d h kvar</item>
         <item quantity="other">%d h kvar</item>
-    </plurals>
-    <plurals name="crew_duration_minutes">
-        <item quantity="one">%d min</item>
-        <item quantity="other">%d min</item>
-    </plurals>
-    <plurals name="crew_duration_seconds">
-        <item quantity="one">%d sekund</item>
-        <item quantity="other">%d sekunder</item>
     </plurals>
     <string name="crew_location_needed">Platsbehörighet krävs.</string>
     <string name="crew_location_permission_blocked">Platsåtkomst nekad.</string>

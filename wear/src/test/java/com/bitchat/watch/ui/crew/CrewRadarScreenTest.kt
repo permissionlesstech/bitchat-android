@@ -57,7 +57,7 @@ class CrewRadarScreenTest {
 
     /** Scrolls down until [text] stands clear of the display's edge. */
     private fun scrollTo(text: String) {
-        repeat(30) {
+        repeat(40) {
             val bounds = ui.boundsOf(text)
             if (bounds != null && bounds.center.y in 90f..290f) return
             ui.drag(90f)
@@ -129,8 +129,11 @@ class CrewRadarScreenTest {
     fun `a call for help and the ways onto the radar are large enough for a finger`() {
         show(shared.copy(pins = shared.pins + CrewTestData.pin("satoshi", 90.0, -110.0, CrewCheckInStatus.SOS)))
         assertTrue(ui.boundsOf("satoshi sent SOS, 142 m to the southeast")!!.height >= MIN_TOUCH)
-        scrollTo("Share for 1 hour")
-        assertTrue(ui.boundsOf("Share for 1 hour")!!.height >= MIN_TOUCH)
+        listOf("Share for 1 hour", "Share for 24 hours").forEach { duration ->
+            scrollTo(duration)
+            val bounds = ui.boundsOf(duration)!!
+            assertTrue("$duration $bounds", bounds.height >= MIN_TOUCH && bounds.width >= MIN_TOUCH)
+        }
     }
 
     @Test

@@ -1,0 +1,219 @@
+package com.bitchat.android.nostr
+
+import android.app.Application
+import com.google.gson.JsonParser
+import java.io.IOException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.test.StandardTestDispatcher
+import okhttp3.Protocol
+import okhttp3.Request
+import okhttp3.Response
+import okhttp3.WebSocket
+import okhttp3.WebSocketListener
+import okio.ByteString
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+/** Publishing to simulated relays that take only so many events a minute, and ban whoever goes on. */
+@OptIn(ExperimentalCoroutinesApi::class)
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34], application = Application::class)
+class NostrRelayRateLimitRobolectricTest {
+    private val dispatcher = StandardTestDispatcher()
+    private val scope = CoroutineScope(dispatcher + SupervisorJob())
+    private val nowMs get() = dispatcher.scheduler.currentTime
+    private val relays = mutableMapOf<String, StrictRelay>()
+    /** Events a minute, by relay. The others take everything. */
+    private val limits = mutableMapOf<String, Int>()
+    private val identity = NostrIdentity.fromPrivateKey("99".repeat(32))
+    private val strictUrl = NostrRelayManager.defaultRelays()[0]
+    private val easyUrl = NostrRelayManager.defaultRelays()[1]
+
+    private val manager = NostrRelayManager(
+        webSocketFactory = {
+            WebSocket.Factory { request, listener ->
+                val url = "wss://" + request.url.host
+                relays.getOrPut(url) { StrictRelay(limits[url]) }.connect(request, listener)
+            }
+        },
+        scope = scope,
+        monotonicClockMs = { nowMs },
+        awaitTorRoute = { true },
+        backgroundStateFlow = MutableStateFlow(false)
+    )
+
+    @After
+    fun tearDown() {
+        NostrRelayManager.clearPendingGiftWraps()
+        scope.cancel()
+    }
+
+    private fun connect(vararg urls: String) {
+        manager.connect()
+        pass(0)
+        urls.forEach { relays.getValue(it).open() }
+        pass(0)
+    }
+
+    private fun pass(ms: Long) {
+        dispatcher.scheduler.advanceTimeBy(ms)
+        dispatcher.scheduler.runCurrent()
+    }
+
+    private var made = 0
+    private fun event() = NostrEvent(
+        pubkey = identity.publicKeyHex,
+        createdAt = 1_700_000_000,
+        kind = NostrKind.GIFT_WRAP,
+        tags = listOf(listOf("p", identity.publicKeyHex)),
+        content = "${made++}"
+    ).sign(identity.privateKeyHex)
+
+    @Test
+    fun `everything arrives at a strict relay and at once at the others`() {
+        limits[strictUrl] = 20
+        connect(strictUrl, easyUrl)
+        val events = List(28) { event() }
+        events.forEach { manager.sendEvent(it, listOf(strictUrl, easyUrl)) }
+        pass(0)
+        assertEquals(events.map { it.id }, relays.getValue(easyUrl).accepted)
+        pass(5 * 60_000)
+        val strict = relays.getValue(strictUrl)
+        assertEquals(events.map { it.id }.toSet(), strict.accepted.toSet())
+        assertEquals(events.size, strict.accepted.size)
+        assertTrue("refused ${strict.refused} times", strict.refused <= 10)
+    }
+
+    @Test
+    fun `a steady stream of events does not get us refused for long`() {
+        limits[strictUrl] = 15
+        connect(strictUrl)
+        repeat(30) {
+            repeat(10) { manager.sendEvent(event(), listOf(strictUrl), ttlMs = 60_000) }
+            pass(20_000)
+        }
+        val strict = relays.getValue(strictUrl)
+        // Of 300 events in ten minutes, sent one after the other as before, 150 would be refused.
+        assertTrue("refused ${strict.refused} times", strict.refused < 40)
+        assertTrue("accepted ${strict.accepted.size}", strict.accepted.size > 60)
+    }
+
+    @Test
+    fun `what is refused everywhere is left to the caller, who tries again`() {
+        limits[strictUrl] = 0
+        connect(strictUrl)
+        val results = mutableListOf<Boolean>()
+        manager.sendEventConfirmed(event()) { results += it }
+        pass(5 * 60_000)
+        assertEquals(listOf(false), results)
+        assertEquals(1, relays.getValue(strictUrl).refused)
+    }
+
+    @Test
+    fun `one relay is enough to confirm and a refusal elsewhere is made up for later`() {
+        limits[strictUrl] = 1
+        connect(strictUrl, easyUrl)
+        val results = mutableListOf<Boolean>()
+        val events = List(2) { event() }
+        events.forEach { event -> manager.sendEventConfirmed(event) { results += it } }
+        pass(0)
+        assertEquals(listOf(true, true), results)
+        assertEquals(1, relays.getValue(strictUrl).refused)
+        pass(3 * 60_000)
+        assertEquals(events.map { it.id }.toSet(), relays.getValue(strictUrl).accepted.toSet())
+        assertEquals(listOf(true, true), results)
+    }
+
+    @Test
+    fun `what still waits for its turn survives a lost connection and goes out once`() {
+        connect(strictUrl)
+        val events = List(RelaySendPacer.BURST + 10) { event() }
+        events.forEach { manager.sendEvent(it, listOf(strictUrl)) }
+        pass(0)
+        val relay = relays.getValue(strictUrl)
+        assertEquals(RelaySendPacer.BURST, relay.accepted.size)
+        relay.drop()
+        pass(60_000)
+        relay.open()
+        pass(60_000)
+        assertEquals(events.map { it.id }, relay.accepted)
+    }
+
+    @Test
+    fun `a cancelled event does not go out when its turn comes`() {
+        connect(strictUrl)
+        repeat(RelaySendPacer.BURST) { manager.sendEvent(event(), listOf(strictUrl)) }
+        val cancelled = event()
+        manager.sendEvent(cancelled, listOf(strictUrl), owner = "someone")
+        pass(0)
+        manager.cancelPendingEvents("someone")
+        pass(60_000)
+        assertFalse(cancelled.id in relays.getValue(strictUrl).accepted)
+    }
+
+    @Test
+    fun `what is only true right now is dropped rather than sent late`() {
+        connect(strictUrl)
+        repeat(2 * RelaySendPacer.BURST) { manager.sendEvent(event(), listOf(strictUrl)) }
+        val presence = event()
+        manager.sendEvent(presence, listOf(strictUrl), queueWhenOffline = false, priority = RelayPriority.BACKGROUND)
+        pass(5 * 60_000)
+        assertFalse(presence.id in relays.getValue(strictUrl).accepted)
+        assertEquals(2 * RelaySendPacer.BURST, relays.getValue(strictUrl).accepted.size)
+    }
+
+    /** Takes [perMinute] events in any minute, or all if null. */
+    private inner class StrictRelay(private val perMinute: Int?) {
+        val accepted = mutableListOf<String>()
+        var refused = 0
+        private val takenAtMs = mutableListOf<Long>()
+        private var socket: Socket? = null
+
+        fun connect(request: Request, listener: WebSocketListener): WebSocket =
+            Socket(request, listener).also { socket = it }
+
+        fun open() = requireNotNull(socket).let {
+            it.listener.onOpen(
+                it,
+                Response.Builder().request(it.request).protocol(Protocol.HTTP_1_1)
+                    .code(101).message("Switching Protocols").build()
+            )
+        }
+
+        fun drop() = requireNotNull(socket).let { it.listener.onFailure(it, IOException("dropped"), null) }
+
+        private inner class Socket(val request: Request, val listener: WebSocketListener) : WebSocket {
+            override fun request() = request
+            override fun queueSize() = 0L
+            override fun send(text: String): Boolean {
+                val message = JsonParser.parseString(text).asJsonArray
+                if (message[0].asString != "EVENT") return true
+                val id = message[1].asJsonObject["id"].asString
+                takenAtMs.removeAll { nowMs - it >= 60_000 }
+                val isTaken = perMinute == null || takenAtMs.size < perMinute
+                if (isTaken) {
+                    takenAtMs += nowMs
+                    accepted += id
+                } else {
+                    refused++
+                }
+                val reason = if (isTaken) "" else "rate-limited: you are noting too much"
+                listener.onMessage(this, """["OK","$id",$isTaken,"$reason"]""")
+                return true
+            }
+            override fun send(bytes: ByteString) = true
+            override fun close(code: Int, reason: String?) = true
+            override fun cancel() = Unit
+        }
+    }
+}

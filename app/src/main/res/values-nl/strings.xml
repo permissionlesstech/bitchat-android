@@ -118,7 +118,6 @@
     <string name="cd_crew_radar_summary">Crewradar. %1$s</string>
     <string name="cd_crew_radar_member">%1$s, %2$s naar het %3$s</string>
     <string name="crew_share_title">Live locatie delen</string>
-    <string name="crew_share_off_hint">Elke %1$s bijgewerkt</string>
     <string name="crew_share_live">Wordt live gedeeld</string>
     <string name="cd_crew_share_duration">%1$s. Wijzig hoelang je deelt</string>
     <string name="crew_share_locating">Je locatie wordt gezocht…</string>
@@ -126,14 +125,19 @@
     <string name="crew_share_unavailable">Locatie niet beschikbaar</string>
     <string name="crew_share_not_sent">Locatie niet verzonden</string>
     <string name="crew_share_duration_1_h">1 u</string>
-    <string name="crew_share_duration_3_h">3 u</string>
+    <string name="crew_share_duration_4_h">4 u</string>
     <string name="crew_share_duration_8_h">8 u</string>
+    <string name="crew_share_duration_24_h">24 u</string>
     <string name="crew_share_duration_until_stopped">Tot ik stop</string>
-    <plurals name="cd_crew_share_duration_hours">
+    <plurals name="crew_share_duration_hours">
         <item quantity="one">%d uur</item>
         <item quantity="other">%d uur</item>
     </plurals>
-    <string name="crew_share_note">Alleen voor de groep. Verdwijnt %1$s nadat je stopt.</string>
+    <plurals name="crew_share_for_hours">
+        <item quantity="one">%d uur lang</item>
+        <item quantity="other">%d uur lang</item>
+    </plurals>
+    <string name="crew_share_until">tot %1$s</string>
     <string name="crew_just_now">zojuist</string>
     <plurals name="crew_minutes_left">
         <item quantity="one">nog %d min</item>
@@ -142,14 +146,6 @@
     <plurals name="crew_hours_left">
         <item quantity="one">nog %d u</item>
         <item quantity="other">nog %d u</item>
-    </plurals>
-    <plurals name="crew_duration_minutes">
-        <item quantity="one">%d min</item>
-        <item quantity="other">%d min</item>
-    </plurals>
-    <plurals name="crew_duration_seconds">
-        <item quantity="one">%d seconde</item>
-        <item quantity="other">%d seconden</item>
     </plurals>
     <string name="crew_location_needed">Locatietoestemming nodig.</string>
     <string name="crew_location_permission_blocked">Locatie geweigerd.</string>

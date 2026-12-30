@@ -228,8 +228,8 @@ still shown.
   and mesh devices do not cache `0x05` silent-telemetry packets in the 6-hour gossip
   store, so live pins neither outlive their short TTL nor evict group chat messages.
 - **Live sharing.** Android shares a live location rather than single pins. The user
-  turns sharing on per group for 1 hour (the default), 3 hours, 8 hours or until
-  they stop. While a share lasts, the device asks for a location update every 30
+  turns sharing on per group for 1 hour, 4 hours (the default), 8 hours, 24 hours or
+  until they stop, and can pick another time while sharing, which counts from then on. While a share lasts, the device asks for a location update every 30
   seconds and sends a pin with it, over the relays at most every 60 seconds. After 3 minutes
   within 30 meters (up to 100 for vague fixes) it does both every 60 seconds, and asks for
   positions from Wi-Fi and cell towers instead of GPS. Those are only used to tell whether the
