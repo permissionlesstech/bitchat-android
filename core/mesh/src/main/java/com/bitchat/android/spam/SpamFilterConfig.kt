@@ -1,5 +1,7 @@
 package com.bitchat.android.spam
 
+import com.bitchat.android.mesh.BroadcastPacketPolicy
+
 /**
  * Tunables for [SpamFilter]. These are code-level knobs only; the user can just turn the
  * filter on or off.
@@ -26,6 +28,38 @@ data class SpamFilterConfig(
      * timestamps are clamped into [now - maxBackdateMs, now].
      */
     val maxBackdateMs: Long = 60L * 60L * 1000L,
+    /**
+     * The same for transports that hand over synced history (see [SpamFilter.shouldHide]). Mesh
+     * sync delivers public messages up to 6 hours old, and clamping them all to [maxBackdateMs]
+     * would charge them as one burst and hide most of them.
+     */
+    val syncedHistoryBackdateMs: Long = BroadcastPacketPolicy.PUBLIC_MESSAGE_MAX_AGE_MS,
+    /**
+     * The sender chose the time of a message, so everything judged further back than
+     * [maxBackdateMs] also spends from three budgets counted on arrival: messages, characters and
+     * links. Each allows a burst and then half the live rate, which is all that made-up times can
+     * add. Messages: 30, then 30 every 10 minutes.
+     */
+    val syncedHistoryBucket: TokenBucketConfig = TokenBucketConfig(
+        capacity = 30.0,
+        refillPerSecond = 30.0 / 600.0
+    ),
+    /** Characters of synced history: 12,000, then 6,000 every 10 minutes. */
+    val syncedHistoryCharacterBucket: TokenBucketConfig = TokenBucketConfig(
+        capacity = 12_000.0,
+        refillPerSecond = 6_000.0 / 600.0
+    ),
+    /** Links in synced history: 10, then 10 every 10 minutes. */
+    val syncedHistoryLinkBucket: TokenBucketConfig = TokenBucketConfig(
+        capacity = 10.0,
+        refillPerSecond = 10.0 / 600.0
+    ),
+    /**
+     * How many near-copies among a sender's recent messages such a message may have, however far
+     * apart they claim to be: made-up times could otherwise keep copies outside
+     * [RepetitionConfig.historyWindowMs].
+     */
+    val syncedHistoryAllowedRepeats: Int = 2,
     /** Least recently active senders beyond this are forgotten. */
     val maxTrackedSenders: Int = 1_000,
     /** Verdicts remembered by message ID so multi-transport duplicates are judged once. */

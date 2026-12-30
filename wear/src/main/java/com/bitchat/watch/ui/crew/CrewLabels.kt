@@ -71,7 +71,11 @@ internal fun distanceLabel(meters: Double): String =
 
 internal fun ageLabel(sentAtMs: Long, nowMs: Long): String {
     val minutes = (nowMs - sentAtMs) / MINUTE_MS
-    return if (minutes < 1) "now" else "$minutes min"
+    return when {
+        minutes < 1 -> "now"
+        minutes < 60 -> "$minutes min"
+        else -> "${minutes / 60} h"
+    }
 }
 
 /** What is left of [share], or null when it goes on until stopped. */
