@@ -118,7 +118,6 @@
     <string name="cd_crew_radar_summary">Koadrila-radarra. %1$s</string>
     <string name="cd_crew_radar_member">%1$s, %2$s %3$s</string>
     <string name="crew_share_title">Partekatu zuzeneko kokapena</string>
-    <string name="crew_share_off_hint">Eguneratze-tartea: %1$s</string>
     <string name="crew_share_live">Zuzenean partekatzen</string>
     <string name="cd_crew_share_duration">%1$s. Aldatu zenbat denboraz partekatu</string>
     <string name="crew_share_locating">Zure kokapena bilatzen…</string>
@@ -126,14 +125,19 @@
     <string name="crew_share_unavailable">Kokapena ez dago erabilgarri</string>
     <string name="crew_share_not_sent">Kokapena ez da bidali</string>
     <string name="crew_share_duration_1_h">1 h</string>
-    <string name="crew_share_duration_3_h">3 h</string>
+    <string name="crew_share_duration_4_h">4 h</string>
     <string name="crew_share_duration_8_h">8 h</string>
+    <string name="crew_share_duration_24_h">24 h</string>
     <string name="crew_share_duration_until_stopped">Gelditu arte</string>
-    <plurals name="cd_crew_share_duration_hours">
+    <plurals name="crew_share_duration_hours">
         <item quantity="one">ordubete</item>
         <item quantity="other">%d ordu</item>
     </plurals>
-    <string name="crew_share_note">Taldearentzat soilik. Gelditu eta %1$s geroago desagertzen da.</string>
+    <plurals name="crew_share_for_hours">
+        <item quantity="one">Ordubetez</item>
+        <item quantity="other">%d orduz</item>
+    </plurals>
+    <string name="crew_share_until">%1$s arte</string>
     <string name="crew_just_now">oraintxe</string>
     <plurals name="crew_minutes_left">
         <item quantity="one">%d min falta da</item>
@@ -142,14 +146,6 @@
     <plurals name="crew_hours_left">
         <item quantity="one">%d h falta da</item>
         <item quantity="other">%d h falta dira</item>
-    </plurals>
-    <plurals name="crew_duration_minutes">
-        <item quantity="one">%d min</item>
-        <item quantity="other">%d min</item>
-    </plurals>
-    <plurals name="crew_duration_seconds">
-        <item quantity="one">segundo %d</item>
-        <item quantity="other">%d segundo</item>
     </plurals>
     <string name="crew_location_needed">Kokapen-baimena behar da.</string>
     <string name="crew_location_permission_blocked">Kokapena ukatuta.</string>

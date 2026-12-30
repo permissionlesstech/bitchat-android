@@ -4,6 +4,7 @@ import com.bitchat.android.protocol.BinaryProtocol
 import com.bitchat.android.protocol.BitchatPacket
 import com.bitchat.android.protocol.CompressionUtil
 import com.bitchat.android.protocol.MessageType
+import com.bitchat.android.protocol.SpecialRecipients
 import com.bitchat.android.services.meshgraph.MeshGraphService
 import com.bitchat.android.services.meshgraph.RoutePlanner
 import com.bitchat.android.sync.GCSFilter
@@ -142,6 +143,47 @@ class MeshPacketPipelineTest {
     }
 
     @Test
+    fun `source-routed v2 golden wire vector matches applyRoute bounds and decodes with decremented ttl`() {
+        val nodes = listOf("0102030405060708", "1112131415161718", "2122232425262728", "090a0b0c0d0e0f10")
+        withLinearGraph(nodes) {
+            val base = BitchatPacket(
+                version = 1u, type = MessageType.MESSAGE.value,
+                senderID = MeshPacketUtils.hexStringToByteArray(nodes[0]),
+                recipientID = MeshPacketUtils.hexStringToByteArray(nodes[3]),
+                timestamp = 0x0000018B_00000001uL, payload = byteArrayOf(0x41, 0x42, 0x43, 0x44), ttl = 2u
+            )
+            val expectedWire = byteArrayOf(
+                0x02, 0x02, 0x02, // version=2, type=0x02, ttl=2
+                0x00, 0x00, 0x01, 0x8B.toByte(), 0x00, 0x00, 0x00, 0x01, // timestamp
+                0x09, // flags: HAS_RECIPIENT | HAS_ROUTE
+                0x00, 0x00, 0x00, 0x04, // v2 4-byte payload length = 4
+                0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, // senderID
+                0x09, 0x0A, 0x0B, 0x0C, 0x0D, 0x0E, 0x0F, 0x10, // recipientID
+                0x02, // route count = 2
+                0x11, 0x12, 0x13, 0x14, 0x15, 0x16, 0x17, 0x18, // hop 1
+                0x21, 0x22, 0x23, 0x24, 0x25, 0x26, 0x27, 0x28, // hop 2
+                0x41, 0x42, 0x43, 0x44 // payload "ABCD"
+            )
+            val routed = RoutePlanner.applyRoute(nodes[0], base)
+            assertEquals(2u.toUByte(), routed.version)
+            assertEquals(2u.toUByte(), routed.ttl)
+            assertEquals(nodes.subList(1, 3), routed.route?.map { it.toHexString() })
+            val routedWire = BinaryProtocol.encode(routed, padding = false)!!
+            assertTrue((routedWire[11].toUByte() and BinaryProtocol.Flags.HAS_ROUTE) != 0u.toUByte())
+            assertArrayEquals(expectedWire, routedWire)
+            assertEquals(routed, BinaryProtocol.decode(expectedWire))
+            assertEquals(routed.copy(ttl = 0u), BinaryProtocol.decode(expectedWire.copyOf().also { it[2] = 0x00 }))
+
+            val unrouted = RoutePlanner.applyRoute(nodes[0], base.copy(ttl = 1u))
+            assertEquals(1u.toUByte(), unrouted.version)
+            assertEquals(1u.toUByte(), unrouted.ttl)
+            assertNull(unrouted.route)
+            val unroutedWire = BinaryProtocol.encode(unrouted, padding = false)!!
+            assertEquals(0u.toUByte(), unroutedWire[11].toUByte() and BinaryProtocol.Flags.HAS_ROUTE)
+        }
+    }
+
+    @Test
     fun `PeerManager startup cleanup does not crash under immediately executing dispatcher`() {
         val peerManager = PeerManager(cleanupDispatcher = Dispatchers.Unconfined)
         try {
@@ -211,6 +253,82 @@ class MeshPacketPipelineTest {
         val path = RoutePlanner.shortestPath("a", "c")
         assertEquals(listOf("a", "b", "c"), path)
         MeshGraphService.resetForTesting()
+    }
+
+    private fun withLinearGraph(nodes: List<String>, block: () -> Unit) {
+        MeshGraphService.resetForTesting()
+        try {
+            val graph = MeshGraphService.getInstance()
+            nodes.forEachIndexed { idx, id ->
+                graph.updateFromAnnouncement(id, id, listOfNotNull(nodes.getOrNull(idx - 1), nodes.getOrNull(idx + 1)), 100uL)
+            }
+            block()
+        } finally {
+            MeshGraphService.resetForTesting()
+        }
+    }
+
+    @Test
+    fun `RoutePlanner applyRoute enforces TTL bounds strips stale routes and preserves broadcast`() {
+        val chain = (0..9).map { "000000000000000$it" }
+        withLinearGraph(chain) {
+            val hex = MeshPacketUtils::hexStringToByteArray
+            val sync = BitchatPacket(
+                version = 1u, type = MessageType.REQUEST_SYNC.value,
+                senderID = hex(chain[0]), recipientID = hex(chain[2]),
+                timestamp = 1_700_000_000_000uL, payload = byteArrayOf(1, 2, 3), ttl = 0u
+            )
+            assertEquals(sync, RoutePlanner.applyRoute(chain[0], sync))
+            val staleCleared = RoutePlanner.applyRoute(chain[0], sync.copy(version = 2u, route = listOf(hex(chain[1]))))
+            assertEquals(sync.copy(version = 2u), staleCleared)
+            assertNull(staleCleared.route)
+
+            val oneHop = RoutePlanner.applyRoute(chain[0], sync.copy(type = MessageType.MESSAGE.value, ttl = 1u))
+            assertEquals(2u.toUByte(), oneHop.version)
+            assertEquals(listOf(chain[1]), oneHop.route?.map { it.toHexString() })
+            assertNull(RoutePlanner.applyRoute(chain[0], oneHop.copy(recipientID = hex(chain[3]))).route)
+
+            val sevenHop = sync.copy(type = MessageType.MESSAGE.value, recipientID = hex(chain[8]), ttl = 7u)
+            val sevenHopResult = RoutePlanner.applyRoute(chain[0], sevenHop)
+            assertEquals(2u.toUByte(), sevenHopResult.version)
+            assertEquals(chain.subList(1, 8), sevenHopResult.route?.map { it.toHexString() })
+            assertEquals(chain.subList(1, 8), RoutePlanner.applyRoute(chain[0], sevenHop.copy(ttl = 10u)).route?.map { it.toHexString() })
+            assertNull(RoutePlanner.applyRoute(chain[0], sevenHop.copy(recipientID = hex(chain[9]), ttl = 10u)).route)
+
+            val broadcast = sevenHop.copy(recipientID = SpecialRecipients.BROADCAST)
+            assertEquals(broadcast, RoutePlanner.applyRoute(chain[0], broadcast))
+            val noRecipient = sevenHop.copy(recipientID = null)
+            assertEquals(noRecipient, RoutePlanner.applyRoute(chain[0], noRecipient))
+        }
+    }
+
+    @Test
+    fun `RoutePlanner shortestPath enforces maxRelays boundaries and graph rules`() {
+        val chain = (0..9).map { "n$it" }
+        withLinearGraph(chain) {
+            assertEquals(chain.subList(0, 9), RoutePlanner.shortestPath("n0", "n8"))
+            assertNull(RoutePlanner.shortestPath("n0", "n9"))
+            assertEquals(chain, RoutePlanner.shortestPath("n0", "n9", maxRelays = 8))
+            assertEquals(listOf("n0"), RoutePlanner.shortestPath("n0", "n0", maxRelays = 0))
+            assertEquals(listOf("n0", "n1"), RoutePlanner.shortestPath("n0", "n1", maxRelays = 0))
+            assertNull(RoutePlanner.shortestPath("n0", "n2", maxRelays = 0))
+            assertNull(RoutePlanner.shortestPath("n0", "n1", maxRelays = -1))
+        }
+        MeshGraphService.resetForTesting()
+        try {
+            val graph = MeshGraphService.getInstance()
+            // Unconfirmed shortcut s->t, cycles s-x-a-s & a-b-c-a, confirmed s->a->b->t (2 relays), disconnected d1-d2
+            mapOf(
+                "s" to listOf("a", "x", "t"), "x" to listOf("s", "a"), "a" to listOf("s", "x", "b", "c"),
+                "c" to listOf("a", "b"), "b" to listOf("a", "c", "t"), "t" to listOf("b"),
+                "d1" to listOf("d2"), "d2" to listOf("d1")
+            ).forEach { (id, neighbors) -> graph.updateFromAnnouncement(id, id, neighbors, 100uL) }
+            assertNull(RoutePlanner.shortestPath("s", "t", maxRelays = 1))
+            assertEquals(listOf("s", "a", "b", "t"), RoutePlanner.shortestPath("s", "t", maxRelays = 2))
+            assertNull(RoutePlanner.shortestPath("s", "d1", maxRelays = 7))
+        } finally {
+            MeshGraphService.resetForTesting()
+        }
     }
 
     @Test

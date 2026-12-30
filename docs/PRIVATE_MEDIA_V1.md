@@ -164,6 +164,17 @@ announcement bit or waiting for an arbitrary date is not sufficient. The HSTS
 pin remains necessary after that point; removing old-client consent must not
 re-enable a raw automatic fallback.
 
+During migration, Android accepts a locally addressed raw `0x22` file only when
+its signature is valid, its sender has a matching Noise static key in the peer
+record, that key has no persisted private-media pin, and the file payload
+decodes successfully. Android accepts timestamps up to 15 minutes old or 10
+minutes ahead (exceptionally delayed transfers expire).
+
+Android rejects locally addressed plaintext `0x02` packets and undecodable
+directed files without displaying them in `#mesh`. Rejection suppresses the
+inner packet's presence update. Broadcast and transit forwarding retain their
+existing rules.
+
 Public media remains signed broadcast `MessageType.FILE_TRANSFER` (`0x22`) and
 is outside this private-media capability.
 

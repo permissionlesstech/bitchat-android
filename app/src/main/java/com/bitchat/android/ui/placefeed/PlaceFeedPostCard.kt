@@ -3,7 +3,11 @@ package com.bitchat.android.ui.placefeed
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
+import com.bitchat.android.features.media.decodeSampledBytes
 import com.bitchat.android.ui.media.PhotoCaption
+import com.bitchat.android.ui.media.VIEWER_MAX_BYTES
+import com.bitchat.android.ui.media.VIEWER_MAX_DECODED_SIDE
+import com.bitchat.android.ui.media.VIEWER_MAX_INPUT_SIDE
 import com.bitchat.android.ui.media.ViewerPhoto
 import com.bitchat.android.ui.splitTrailingUrlPunctuation
 import com.bitchat.android.ui.openMessageUrl
@@ -24,7 +28,6 @@ import androidx.compose.foundation.layout.offset
 import com.bitchat.android.ui.reactions.ReactionChip
 import com.bitchat.android.util.RtlBidiHelper
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -747,12 +750,11 @@ internal fun loadedPhotosOf(post: PlaceFeedPost, opened: PlaceFeedPhoto): List<P
         PlaceFeedMediaService.getCachedBytes(attachment.sha256Hex)?.let { PlaceFeedPhoto(attachment, it) }
     }
 
-private fun decodeSampled(bytes: ByteArray, maxDimension: Int): Bitmap? {
-    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-    BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
-    if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
-    var sample = 1
-    while (maxOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= maxDimension) sample *= 2
-    val options = BitmapFactory.Options().apply { inSampleSize = sample }
-    return BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)
-}
+private fun decodeSampled(bytes: ByteArray, maxDimension: Int): Bitmap? =
+    decodeSampledBytes(
+        bytes = bytes,
+        maxInputSide = VIEWER_MAX_INPUT_SIDE,
+        maxDecodedSide = VIEWER_MAX_DECODED_SIDE,
+        maxBytes = VIEWER_MAX_BYTES,
+        targetMaxSide = maxDimension,
+    )

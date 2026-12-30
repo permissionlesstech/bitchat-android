@@ -766,10 +766,11 @@ class NostrNip17InteropSimulationTest {
     }
 
     @Test
-    fun `receipts to a NIP-44 v2 peer reach its inbox relays and legacy peers trigger no lookup`() {
+    fun `receipts to a trusted NIP-44 v2 peer reach its inbox relays and legacy peers trigger no lookup`() {
         val app = RuntimeEnvironment.getApplication()
         val androidAccount = NostrIdentity.generate()
         val nip44Peer = NostrIdentity.generate()
+        val verifiedPeer = NostrIdentity.generate()
         val legacyPeer = NostrIdentity.generate()
         val accountOutbound = mutableListOf<Pair<NostrEvent, List<String>>>()
         val inboxOutbound = mutableListOf<Pair<NostrEvent, List<String>>>()
@@ -778,48 +779,163 @@ class NostrNip17InteropSimulationTest {
             relayUrls = listOf("wss://peer-inbox.example.org"),
             senderIdentity = nip44Peer
         )
+        val verifiedRelayList = NostrProtocol.createDmRelayListEvent(
+            relayUrls = listOf("wss://verified-inbox.example.org"),
+            senderIdentity = verifiedPeer
+        )
         val resolver = DmRelayListResolver(
             subscribe = { filter, _, _, handler ->
-                lookedUp += filter.authors.orEmpty()
-                if (filter.authors.orEmpty().contains(nip44Peer.publicKeyHex)) handler(relayList)
+                val authors = filter.authors.orEmpty()
+                lookedUp += authors
+                if (authors.contains(nip44Peer.publicKeyHex)) handler(relayList)
+                if (authors.contains(verifiedPeer.publicKeyHex)) handler(verifiedRelayList)
             },
             unsubscribe = {},
             peerInteropStore = NostrPeerInteropStore.shared,
             scope = scope,
             relayTargetsProvider = { listOf("wss://default.example.org") }
         )
-        val transport = NostrTransport(
-            context = app,
-            senderPeerID = "1122334455667788",
+        val favPrefs = app.getSharedPreferences(
+            "favorites-receipt-trust-${UUID.randomUUID()}",
+            android.content.Context.MODE_PRIVATE
+        )
+        val identityManager = com.bitchat.android.identity.SecureIdentityStateManager(favPrefs, testOnly = true)
+        val previousIdentityProvider = ContactDirectory.identityManagerProvider
+        FavoritesPersistenceService.initializeForTesting(identityManager)
+        ContactDirectory.identityManagerProvider = { identityManager }
+        try {
+            // Our own favorite is enough, even if they have not favorited us back.
+            val favoriteNoiseKey = ByteArray(32) { (it + 11).toByte() }
+            FavoritesPersistenceService.shared.updateFavoriteStatus(favoriteNoiseKey, "FavoritePeer", true)
+            FavoritesPersistenceService.shared.updateNostrPublicKey(favoriteNoiseKey, nip44Peer.npub)
+
+            val verifiedNoiseKey = ByteArray(32) { (it + 41).toByte() }
+            FavoritesPersistenceService.shared.updatePeerFavoritedUs(verifiedNoiseKey, true)
+            FavoritesPersistenceService.shared.updateNostrPublicKey(verifiedNoiseKey, verifiedPeer.npub)
+            identityManager.setVerifiedFingerprint(
+                com.bitchat.android.services.ContactIdentityResolver.fingerprintHex(verifiedNoiseKey),
+                true
+            )
+
+            val legacyNoiseKey = ByteArray(32) { (it + 57).toByte() }
+            FavoritesPersistenceService.shared.updateFavoriteStatus(legacyNoiseKey, "LegacyPeer", true)
+            FavoritesPersistenceService.shared.updatePeerFavoritedUs(legacyNoiseKey, true)
+            FavoritesPersistenceService.shared.updateNostrPublicKey(legacyNoiseKey, legacyPeer.npub)
+
+            val transport = NostrTransport(
+                context = app,
+                senderPeerID = "1122334455667788",
+                peerInteropStore = NostrPeerInteropStore.shared,
+                accountIdentityProvider = { androidAccount },
+                dmRelayResolverProvider = { resolver },
+                accountEventSender = { event, extra -> accountOutbound += event to extra },
+                accountInboxEventSender = { event, relays -> inboxOutbound += event to relays },
+                dispatcher = Dispatchers.Unconfined
+            )
+            NostrPeerInteropStore.shared.recordMode(NostrPeerWireMode.BITCHAT_NIP44_V2, nip44Peer.publicKeyHex)
+            NostrPeerInteropStore.shared.recordMode(NostrPeerWireMode.BITCHAT_NIP44_V2, verifiedPeer.publicKeyHex)
+            NostrPeerInteropStore.shared.recordMode(NostrPeerWireMode.BITCHAT_LEGACY_V2, legacyPeer.publicKeyHex)
+
+            transport.sendDeliveryAckAccount("msg-1", nip44Peer.publicKeyHex, androidAccount)
+            // The first receipt went out before the inbox was known, so it follows there once found.
+            assertEquals(listOf(nip44Peer.publicKeyHex), lookedUp)
+            assertEquals(1, accountOutbound.size)
+            assertTrue(accountOutbound[0].second.isEmpty())
+            assertEquals(
+                listOf(accountOutbound[0].first.id to listOf("wss://peer-inbox.example.org")),
+                inboxOutbound.map { (event, relays) -> event.id to relays }
+            )
+
+            transport.sendReadReceiptAccount("msg-1", nip44Peer.publicKeyHex, androidAccount)
+            assertEquals(2, accountOutbound.size)
+            assertEquals(listOf("wss://peer-inbox.example.org"), accountOutbound[1].second)
+            assertEquals(1, inboxOutbound.size)
+
+            transport.sendDeliveryAckAccount("msg-verified", verifiedPeer.publicKeyHex, androidAccount)
+            assertEquals(listOf(nip44Peer.publicKeyHex, verifiedPeer.publicKeyHex), lookedUp)
+            assertEquals(2, inboxOutbound.size)
+            assertEquals(listOf("wss://verified-inbox.example.org"), inboxOutbound[1].second)
+
+            transport.sendDeliveryAckAccount("msg-2", legacyPeer.publicKeyHex, androidAccount)
+            transport.sendReadReceiptAccount("msg-2", legacyPeer.publicKeyHex, androidAccount)
+            assertEquals(5, accountOutbound.size)
+            assertEquals(listOf(nip44Peer.publicKeyHex, verifiedPeer.publicKeyHex), lookedUp)
+        } finally {
+            ContactDirectory.identityManagerProvider = previousIdentityProvider
+            FavoritesPersistenceService.resetForTesting()
+        }
+    }
+
+    @Test
+    fun `untrusted stranger receipts stay on default relays without kind 10050 lookup or cached inbox fan-out`() {
+        val app = RuntimeEnvironment.getApplication()
+        val androidAccount = NostrIdentity.generate()
+        val stranger = NostrIdentity.generate()
+        val oneWayStranger = NostrIdentity.generate()
+        val accountOutbound = mutableListOf<Pair<NostrEvent, List<String>>>()
+        val inboxOutbound = mutableListOf<Pair<NostrEvent, List<String>>>()
+        val lookedUp = mutableListOf<String>()
+        val relayList = NostrProtocol.createDmRelayListEvent(
+            relayUrls = listOf("wss://stranger-inbox.example.org"),
+            senderIdentity = stranger
+        )
+        val oneWayRelayList = NostrProtocol.createDmRelayListEvent(
+            relayUrls = listOf("wss://oneway-inbox.example.org"),
+            senderIdentity = oneWayStranger
+        )
+        val resolver = DmRelayListResolver(
+            subscribe = { filter, _, _, handler ->
+                val authors = filter.authors.orEmpty()
+                lookedUp += authors
+                if (authors.contains(stranger.publicKeyHex)) handler(relayList)
+                if (authors.contains(oneWayStranger.publicKeyHex)) handler(oneWayRelayList)
+            },
+            unsubscribe = {},
             peerInteropStore = NostrPeerInteropStore.shared,
-            accountIdentityProvider = { androidAccount },
-            dmRelayResolverProvider = { resolver },
-            accountEventSender = { event, extra -> accountOutbound += event to extra },
-            accountInboxEventSender = { event, relays -> inboxOutbound += event to relays },
-            dispatcher = Dispatchers.Unconfined
+            scope = scope,
+            relayTargetsProvider = { listOf("wss://default.example.org") }
         )
-        NostrPeerInteropStore.shared.recordMode(NostrPeerWireMode.BITCHAT_NIP44_V2, nip44Peer.publicKeyHex)
-        NostrPeerInteropStore.shared.recordMode(NostrPeerWireMode.BITCHAT_LEGACY_V2, legacyPeer.publicKeyHex)
-
-        transport.sendDeliveryAckAccount("msg-1", nip44Peer.publicKeyHex, androidAccount)
-        // The first receipt went out before the inbox was known, so it follows there once found.
-        assertEquals(listOf(nip44Peer.publicKeyHex), lookedUp)
-        assertEquals(1, accountOutbound.size)
-        assertTrue(accountOutbound[0].second.isEmpty())
-        assertEquals(
-            listOf(accountOutbound[0].first.id to listOf("wss://peer-inbox.example.org")),
-            inboxOutbound.map { (event, relays) -> event.id to relays }
+        val favPrefs = app.getSharedPreferences(
+            "favorites-stranger-trust-${UUID.randomUUID()}",
+            android.content.Context.MODE_PRIVATE
         )
+        val identityManager = com.bitchat.android.identity.SecureIdentityStateManager(favPrefs, testOnly = true)
+        val previousIdentityProvider = ContactDirectory.identityManagerProvider
+        FavoritesPersistenceService.initializeForTesting(identityManager)
+        ContactDirectory.identityManagerProvider = { identityManager }
+        try {
+            // Unsolicited peer-favorited-us relationship (isFavorite = false) must not unlock inbox lookups.
+            val oneWayNoiseKey = ByteArray(32) { (it + 71).toByte() }
+            FavoritesPersistenceService.shared.updatePeerFavoritedUs(oneWayNoiseKey, true)
+            FavoritesPersistenceService.shared.updateNostrPublicKey(oneWayNoiseKey, oneWayStranger.npub)
 
-        transport.sendReadReceiptAccount("msg-1", nip44Peer.publicKeyHex, androidAccount)
-        assertEquals(2, accountOutbound.size)
-        assertEquals(listOf("wss://peer-inbox.example.org"), accountOutbound[1].second)
-        assertEquals(1, inboxOutbound.size)
+            val transport = NostrTransport(
+                context = app,
+                senderPeerID = "1122334455667788",
+                peerInteropStore = NostrPeerInteropStore.shared,
+                accountIdentityProvider = { androidAccount },
+                dmRelayResolverProvider = { resolver },
+                accountEventSender = { event, extra -> accountOutbound += event to extra },
+                accountInboxEventSender = { event, relays -> inboxOutbound += event to relays },
+                dispatcher = Dispatchers.Unconfined
+            )
+            NostrPeerInteropStore.shared.recordMode(NostrPeerWireMode.BITCHAT_NIP44_V2, stranger.publicKeyHex)
+            NostrPeerInteropStore.shared.recordDmRelays(listOf("wss://stranger-cached.example.org"), stranger.publicKeyHex)
+            NostrPeerInteropStore.shared.recordMode(NostrPeerWireMode.BITCHAT_NIP44_V2, oneWayStranger.publicKeyHex)
+            NostrPeerInteropStore.shared.recordDmRelays(listOf("wss://oneway-cached.example.org"), oneWayStranger.publicKeyHex)
 
-        transport.sendDeliveryAckAccount("msg-2", legacyPeer.publicKeyHex, androidAccount)
-        transport.sendReadReceiptAccount("msg-2", legacyPeer.publicKeyHex, androidAccount)
-        assertEquals(4, accountOutbound.size)
-        assertEquals(listOf(nip44Peer.publicKeyHex), lookedUp)
+            transport.sendDeliveryAckAccount("msg-stranger-1", stranger.publicKeyHex, androidAccount)
+            transport.sendReadReceiptAccount("msg-stranger-1", stranger.publicKeyHex, androidAccount)
+            transport.sendDeliveryAckAccount("msg-oneway-1", oneWayStranger.publicKeyHex, androidAccount)
+
+            assertTrue(lookedUp.isEmpty())
+            assertTrue(inboxOutbound.isEmpty())
+            assertEquals(3, accountOutbound.size)
+            assertTrue(accountOutbound.all { it.second.isEmpty() })
+        } finally {
+            ContactDirectory.identityManagerProvider = previousIdentityProvider
+            FavoritesPersistenceService.resetForTesting()
+        }
     }
 
     @Test

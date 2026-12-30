@@ -281,6 +281,7 @@ class AndroidGroupEnvironment internal constructor(
         runCatching {
             RemoteMediaService.getInstance(context).loadForWalkie(
                 message = message,
+                conversationID = conversationID,
                 allowGroupMemberWithoutFavorite = allowGroupMemberWithoutFavorite
             ) { file ->
                 if (
@@ -325,6 +326,16 @@ class AndroidGroupEnvironment internal constructor(
     override fun notify(conversationID: String, title: String, text: String) {
         syncNotificationContext()
         notifications.showPrivateMessageNotification(conversationID, title, text)
+    }
+
+    override fun notifyGroupMessage(
+        conversationID: String,
+        groupName: String,
+        senderNickname: String,
+        text: String
+    ) {
+        syncNotificationContext()
+        notifications.showGroupMessageNotification(conversationID, groupName, senderNickname, text)
     }
 
     override fun notifyGroupInvite(conversationID: String, groupName: String, notice: String) {
