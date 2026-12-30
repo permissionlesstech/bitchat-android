@@ -251,7 +251,10 @@ class GroupRuntime private constructor(context: Context) :
 
     private val favoritesListener = object : FavoritesChangeListener {
         /** A favorite may just have told us their Nostr key. */
-        override fun onFavoriteChanged(noiseKeyHex: String) = post { coordinator.flush() }
+        override fun onFavoriteChanged(noiseKeyHex: String) = post {
+            coordinator.flush()
+            miniApps.onRelaysConnected()
+        }
         override fun onAllCleared() = Unit
     }
 

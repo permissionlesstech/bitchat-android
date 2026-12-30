@@ -45,6 +45,7 @@ import com.bitchat.android.core.ui.component.paper.PaperIcons
 import com.bitchat.android.core.ui.component.paper.PaperProgressBar
 import com.bitchat.android.core.ui.component.paper.PaperReveal
 import com.bitchat.android.core.ui.component.paper.PaperSwap
+import com.bitchat.android.groups.GroupIds
 import com.bitchat.android.miniapps.MiniAppSurroundings
 import com.bitchat.android.miniapps.MiniApps
 import com.bitchat.android.model.MiniAppInvite
@@ -52,7 +53,10 @@ import com.bitchat.android.ui.BitchatScreenContainer
 import com.bitchat.android.ui.ChatViewModel
 import com.bitchat.android.ui.ConversationHeader
 import com.bitchat.android.ui.ConversationHeaderAction
+import com.bitchat.android.ui.ConversationPerson
 import com.bitchat.android.ui.HeaderIconSize
+import com.bitchat.android.ui.ReachKind
+import com.bitchat.android.ui.personReach
 import com.bitchat.android.ui.rememberConversationPerson
 import com.bitchat.android.ui.rememberIsTakingTooLong
 import com.bitchat.android.ui.theme.LocalPaperPalette
@@ -73,6 +77,15 @@ private sealed interface AppStage {
     data object Stopped : AppStage
 }
 
+/** Whether what the app sends waits, because the other person of a chat for two can't be reached. */
+internal fun isOutOfReach(conversationID: String, person: ConversationPerson, isNostrConnected: Boolean): Boolean =
+    !GroupIds.isGroup(conversationID) && personReach(
+        isConnected = person.isConnected,
+        isReachedOverNostr = person.isReachedOverNostr,
+        sessionState = person.sessionState,
+        canFallBackToNostr = person.hasNostrFallback && isNostrConnected
+    ) == ReachKind.PersonAway
+
 /** One mini app that a private chat has open together. */
 @Composable
 internal fun MiniAppScreen(
@@ -88,7 +101,9 @@ internal fun MiniAppScreen(
     DisposableEffect(conversationID) { onDispose { currentOnLeft() } }
 
     val invite = remember(inviteText) { MiniAppInvite.parse(inviteText) }
-    val appConversation = miniAppConversationOf(conversationID, rememberConversationPerson(conversationID, viewModel))
+    val person = rememberConversationPerson(conversationID, viewModel)
+    val appConversation = miniAppConversationOf(conversationID, person)
+    val isNostrConnected by viewModel.isNostrConnected.collectAsStateWithLifecycle()
     val apps by viewModel.miniApps.apps.collectAsStateWithLifecycle()
     var attempt by remember { mutableIntStateOf(0) }
     var stage by remember { mutableStateOf<AppStage>(AppStage.Loading) }
@@ -130,6 +145,8 @@ internal fun MiniAppScreen(
                 title = apps.firstOrNull { it.hashHex == invite?.appHex }?.shownName() ?: invite?.name ?: stringResource(R.string.mini_app),
                 subtitle = when {
                     stage !is AppStage.Running -> null
+                    // Whoever dropped out may still count as here for a while, but nothing gets to them.
+                    isOutOfReach(conversationID, person, isNostrConnected) -> stringResource(R.string.composer_reach_waiting)
                     here > 1 -> pluralStringResource(R.plurals.mini_app_here, here, here)
                     else -> stringResource(R.string.mini_app_alone)
                 }

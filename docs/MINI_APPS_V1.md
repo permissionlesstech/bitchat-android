@@ -132,7 +132,7 @@ A frame is the content of the Noise payload type `MINI_APP` (`0x40`). `0x30` to 
 payments.
 
 - **Mesh**: inside the Noise session with the other person, like every private message.
-- **Nostr**, when they are not on the mesh: the same payload in clear in a `NOISE_ENCRYPTED` packet, as
+- **Nostr**, when they are not on the mesh and both have each other as a favorite, like private messages: the same payload in clear in a `NOISE_ENCRYPTED` packet, as
   `bitchat1:` text inside a gift wrap. The seal proves the sender.
   Accepted only for the account identity and from someone whose Nostr key is known to belong to a
   mesh identity, never for a geohash identity.
@@ -202,8 +202,10 @@ When to send one:
 | On opening the app, after HERE with bit 0, and on reconnecting | Yes | Yes |
 | Every 15 seconds while open, on the mesh only | Yes | Yes |
 
-In a private chat an author repeats what is not confirmed after 4, 12, 36 and 108 seconds and when the
-other person comes back. In a group, messages that found no way out go when there is one.
+In a private chat an author repeats what is not confirmed after 2 seconds if they are on the
+mesh and 8 otherwise, then after three times as long until that is more than 100 seconds, and when the
+other person comes back. These repeats SHOULD go over the mesh and over Nostr: it takes a
+while to notice that someone has left the mesh. In a group, messages that found no way out go when there is one.
 
 **Storage first.** An author stores a message before it is sent, and does not send one that cannot be stored.
 Otherwise its number could be used twice. For the same reason a session whose file cannot be read right now MUST NOT be
@@ -216,7 +218,8 @@ has lost them. They MUST NOT send DATA there again, because their numbers would 
 HERE with bit 0 goes to the other person or member on reconnecting. It also answers a SYNC from someone who does not count
 as here, at most every 12 seconds, since a SYNC comes with the app closed as well. Without
 another frame it ends after 50 seconds for someone on the mesh, and after 10 minutes otherwise, since
-relays are spared the heartbeat.
+relays are spared the heartbeat. Someone on the mesh who has been silent for 25 seconds may only have gone out of
+range, so a client SHOULD send them HERE with bit 0 over the mesh and over Nostr before it stops believing it.
 
 **While the app is closed.** A client takes in and confirms DATA for sessions of its conversations whether or not the
 app is open, so a move made meanwhile is there on return. Clients SHOULD bound this. Android keeps 32

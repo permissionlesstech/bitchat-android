@@ -107,6 +107,10 @@ class AndroidGroupEnvironment internal constructor(
     override fun favoriteNostrPubkeyHex(fingerprint: String): String? =
         favorites().firstOrNull { fingerprintOf(it) == fingerprint }?.let(::nostrPubkeyHex)
 
+    /** Only while both have each other as a favorite, which is when private messages go over Nostr. */
+    fun mutualFavoriteNostrPubkeyHex(fingerprint: String): String? =
+        favorites().firstOrNull { it.isMutual && fingerprintOf(it) == fingerprint }?.let(::nostrPubkeyHex)
+
     private fun favorites(): List<FavoriteRelationship> =
         runCatching { FavoritesPersistenceService.shared.getAllRelationships() }
             .getOrDefault(emptyList())

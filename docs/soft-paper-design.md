@@ -203,7 +203,8 @@ more than one screen there, not here.
   keeps its room. The rules for a page are in the [design guidelines](MINI_APPS_KIT.md#design-guidelines).
 - An invite is a raised ticket in the chat with the app's own emoji, its name and one line: how many have
   joined, "Something new", or what is missing. All of it is one target. The button says Join until we have been in.
-- An app fills the page under our header, which always names the app and says who is here. The header is
+- An app fills the page under our header, which always names the app and says who is here. In a chat for
+  two it says "Goes out once they're in reach" instead while neither the mesh nor the internet leads to the other person. The header is
   never covered, so what an app shows cannot pass for BitChat.
 - Getting an app says where it comes from and what it cannot reach. When nobody who has it is around, the page says so and offers
   to try again. It also does after 15 seconds without any progress.

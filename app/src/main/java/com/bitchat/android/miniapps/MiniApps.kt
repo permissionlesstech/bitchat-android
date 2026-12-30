@@ -261,17 +261,22 @@ class MiniApps internal constructor(
             return listOf(own) + others.filterNot { environment.isBlocked(it.fingerprint) }
         }
 
-        override fun send(conversationID: String, frame: ByteArray, onlyTo: String?, live: Boolean): Boolean {
+        override fun send(
+            conversationID: String,
+            frame: ByteArray,
+            onlyTo: String?,
+            live: Boolean,
+            everyWay: Boolean
+        ): Boolean {
             val peer = MiniAppCoordinator.directPeer(conversationID)
                 ?: return sendToGroup(conversationID, frame, onlyTo, live)
             if (environment.isBlocked(peer)) return false
-            environment.connectedPeerID(peer)?.let {
-                environment.sendMiniAppFrame(frame, it)
-                return true
-            }
-            environment.requestSession(peer)
-            val pubkeyHex = environment.favoriteNostrPubkeyHex(peer)
-            if (live || pubkeyHex == null || !environment.isNostrConnected) return false
+            val meshPeerID = environment.connectedPeerID(peer)
+            if (meshPeerID != null) environment.sendMiniAppFrame(frame, meshPeerID) else environment.requestSession(peer)
+            if (live || meshPeerID != null && !everyWay) return meshPeerID != null
+            // The same people that private messages reach over Nostr.
+            val pubkeyHex = environment.mutualFavoriteNostrPubkeyHex(peer)
+            if (pubkeyHex == null || !environment.isNostrConnected) return meshPeerID != null
             environment.sendMiniAppFrameViaNostr(frame, pubkeyHex)
             return true
         }

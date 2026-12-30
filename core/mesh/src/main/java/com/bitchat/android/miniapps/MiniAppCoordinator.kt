@@ -25,9 +25,17 @@ interface MiniAppEnvironment {
     /**
      * Sends [frame] into the conversation, over the mesh and otherwise over the relays. In a group,
      * [onlyTo] is the member it is meant for. A [live] frame goes over the mesh or nowhere.
+     * With [everyWay], a private chat uses the relays even if the other person still counts as
+     * nearby: it takes a while to notice that someone has gone out of range.
      * Returns whether there was any way to send it.
      */
-    fun send(conversationID: String, frame: ByteArray, onlyTo: String? = null, live: Boolean = false): Boolean
+    fun send(
+        conversationID: String,
+        frame: ByteArray,
+        onlyTo: String? = null,
+        live: Boolean = false,
+        everyWay: Boolean = false
+    ): Boolean
     /** Whether this person is on the mesh right now. */
     fun isNearby(fingerprint: String): Boolean
     fun schedule(delayMs: Long, action: () -> Unit): GroupEnvironment.Cancellable
@@ -212,7 +220,7 @@ class MiniAppCoordinator(
             if (!isSent) unsentFrom.putIfAbsent(key(session), entry.sequence)
         } else {
             confirmed.putIfAbsent(key(session), entry.sequence)
-            retryUntilConfirmed(session, current.me, FIRST_RETRY_MS)
+            retryUntilConfirmed(session, current.me, firstRetryMs(session))
         }
         return entry
     }
@@ -391,7 +399,7 @@ class MiniAppCoordinator(
         val nowMs = environment.nowMs
         if (nowMs - (current.askedAtMs[fingerprint] ?: 0) < ASK_COOLDOWN_MS) return
         current.askedAtMs[fingerprint] = nowMs
-        send(current.session, Body.Here(wantsAnswer = true), onlyTo = fingerprint)
+        send(current.session, Body.Here(wantsAnswer = true), onlyTo = fingerprint, everyWay = true)
     }
 
     private fun onData(session: MiniAppSession, current: Open?, from: PlayerID, data: Body.Data) {
@@ -526,16 +534,26 @@ class MiniAppCoordinator(
 
     // Sending
 
-    private fun send(session: MiniAppSession, body: Body, onlyTo: String? = null, live: Boolean = false) =
-        environment.send(session.conversationID, MiniAppFrame(session.sessionID, body).encode(), onlyTo, live)
+    private fun send(
+        session: MiniAppSession,
+        body: Body,
+        onlyTo: String? = null,
+        live: Boolean = false,
+        everyWay: Boolean = false
+    ) = environment.send(session.conversationID, MiniAppFrame(session.sessionID, body).encode(), onlyTo, live, everyWay)
 
     /** As few frames as possible, since a frame costs more than what is in it. */
-    private fun sendEntries(session: MiniAppSession, entries: List<MiniAppEntry>, onlyTo: String?): Boolean {
+    private fun sendEntries(
+        session: MiniAppSession,
+        entries: List<MiniAppEntry>,
+        onlyTo: String?,
+        everyWay: Boolean = false
+    ): Boolean {
         var isSent = true
         val batch = mutableListOf<MiniAppEntry>()
         var size = 0
         fun flush() {
-            if (batch.isNotEmpty()) isSent = send(session, Body.Data(batch.toList()), onlyTo) && isSent
+            if (batch.isNotEmpty()) isSent = send(session, Body.Data(batch.toList()), onlyTo, everyWay = everyWay) && isSent
             batch.clear()
             size = 0
         }
@@ -560,6 +578,12 @@ class MiniAppCoordinator(
         }
     }
 
+    /** The mesh confirms within a second. Over the relays that takes several. */
+    private fun firstRetryMs(session: MiniAppSession): Long {
+        val peer = directPeer(session.conversationID)
+        return if (peer != null && environment.isNearby(peer)) MESH_RETRY_MS else RELAY_RETRY_MS
+    }
+
     private fun retryUntilConfirmed(session: MiniAppSession, me: PlayerID, delayMs: Long) {
         retries.remove(key(session))?.cancel()
         retries[key(session)] = environment.schedule(delayMs) {
@@ -567,8 +591,9 @@ class MiniAppCoordinator(
             if (sessions[key(session)] !== session) return@schedule
             val waiting = session.entries(me, confirmed[key(session)] ?: 1)
             if (waiting.isEmpty()) return@schedule
-            sendEntries(session, waiting.take(MAX_RESENT), onlyTo = null)
-            if (delayMs < LAST_RETRY_MS) retryUntilConfirmed(session, me, delayMs * 3)
+            // What was lost on the mesh may have been lost because they are gone.
+            sendEntries(session, waiting.take(MAX_RESENT), onlyTo = null, everyWay = delayMs > SYNC_DELAY_MS)
+            if (delayMs < LAST_RETRY_MS) retryUntilConfirmed(session, me, maxOf(delayMs * 3, MESH_RETRY_MS))
         }
     }
 
@@ -592,6 +617,11 @@ class MiniAppCoordinator(
             sendSync(current.session, live = true)
             val nowMs = environment.nowMs
             val people = environment.people(current.session.conversationID)
+            // Someone we heard on the mesh and who went quiet may only have gone out of range.
+            people.forEach {
+                val until = current.here[MiniAppPlayers.id(current.session.sessionID, it.fingerprint)] ?: return@forEach
+                if (until - nowMs < QUIET_MS) askWhetherHere(current, it.fingerprint)
+            }
             val hasLeft = current.here.values.removeAll { it < nowMs }
             if (hasLeft || people != current.people) {
                 current.people = people
@@ -685,13 +715,16 @@ class MiniAppCoordinator(
         private const val SYNC_DELAY_MS = 250L
         private const val SAVE_DELAY_MS = 1_000L
         private const val RESEND_COOLDOWN_MS = 3_000L
-        private const val FIRST_RETRY_MS = 4_000L
+        private const val MESH_RETRY_MS = 2_000L
+        private const val RELAY_RETRY_MS = 8_000L
         private const val LAST_RETRY_MS = 100_000L
         private const val MAX_RESENT = 200
         private const val PART_DELAY_MS = 2_000L
         private const val HEARTBEAT_MS = 15_000L
         private const val ASK_COOLDOWN_MS = 12_000L
         private const val PRESENCE_MS = 50_000L
+        /** This long before we stop believing it. */
+        private const val QUIET_MS = 25_000L
         private const val REMOTE_PRESENCE_MS = 10 * 60 * 1000L
         private const val RESUME_MS = 3 * 24 * 60 * 60 * 1000L
         private const val SLICES_AT_ONCE = 4

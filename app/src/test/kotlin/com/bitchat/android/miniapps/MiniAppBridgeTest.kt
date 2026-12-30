@@ -26,7 +26,7 @@ class MiniAppBridgeTest {
         override val nowMs: Long get() = this@MiniAppBridgeTest.nowMs
         override fun myFingerprint() = me
         override fun people(conversationID: String) = listOf(MiniAppPerson(me, "maya"), MiniAppPerson(peer, "noah"))
-        override fun send(conversationID: String, frame: ByteArray, onlyTo: String?, live: Boolean): Boolean {
+        override fun send(conversationID: String, frame: ByteArray, onlyTo: String?, live: Boolean, everyWay: Boolean): Boolean {
             sent += requireNotNull(MiniAppFrame.decode(frame))
             return true
         }

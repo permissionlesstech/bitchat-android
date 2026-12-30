@@ -62,6 +62,36 @@ class MiniAppCoordinatorTest {
     }
 
     @Test
+    fun `a move goes over the relays soon after the other person silently left the mesh`() {
+        alice.open(bob)
+        bob.open(alice)
+        air.settle()
+        air.isMeshSilent = true
+        alice.say("e4")
+        air.advance(2_500)
+        assertEquals(listOf("e4"), bob.history())
+        bob.say("e5")
+        air.advance(2_500)
+        assertEquals(listOf("e4", "e5"), alice.history())
+    }
+
+    @Test
+    fun `players who silently left the mesh still count as here over the relays`() {
+        alice.open(bob)
+        bob.open(alice)
+        air.settle()
+        air.isMeshSilent = true
+        repeat(20) {
+            air.advance(15_000)
+            assertEquals(2, alice.hereCount())
+            assertEquals(2, bob.hereCount())
+        }
+        bob.coordinator.close()
+        air.advance(90_000)
+        assertEquals(1, alice.hereCount())
+    }
+
+    @Test
     fun `a move made while the other app is closed is there when it opens`() {
         alice.open(bob)
         alice.say("e4")
@@ -540,6 +570,8 @@ class MiniAppCoordinatorTest {
     private inner class Air {
         var nowMs = 1_700_000_000_000L
         var isLinked = true
+        /** They still count as nearby, but only the relays get anything through. */
+        var isMeshSilent = false
         var loses: (to: Phone) -> Boolean = { false }
         var sent = 0
         private val timers = mutableListOf<Pair<Long, () -> Unit>>()
@@ -612,9 +644,10 @@ class MiniAppCoordinatorTest {
             else air.phones.map { MiniAppPerson(it.fingerprint, it.name) }
         }
 
-        override fun send(conversationID: String, frame: ByteArray, onlyTo: String?, live: Boolean): Boolean {
+        override fun send(conversationID: String, frame: ByteArray, onlyTo: String?, live: Boolean, everyWay: Boolean): Boolean {
             if (!air.isLinked) return false
             air.sent += 1
+            if (air.isMeshSilent && !everyWay) return true
             val peer = MiniAppCoordinator.directPeer(conversationID)
             air.phones.filter { it !== this && (peer == null || it.fingerprint == peer) }.forEach { to ->
                 if (air.loses(to)) return@forEach
