@@ -1,6 +1,7 @@
 package com.bitchat.android.chat.session
 
 import android.app.Application
+import com.bitchat.android.favorites.FavoritesPersistenceService
 import com.bitchat.android.chat.ChatState
 import com.bitchat.android.chat.CommandProcessor
 import com.bitchat.android.chat.MessageManager
@@ -53,6 +54,8 @@ class MessageSenderTest {
         whenever(meshAccess.unified).thenReturn(mesh)
         sender = MessageSender(
             application = RuntimeEnvironment.getApplication(),
+            routerBinder = mock(),
+            favoritesProvider = { FavoritesPersistenceService.shared },
             state = state,
             messageManager = messageManager,
             channelManager = mock(),

@@ -1,5 +1,6 @@
 package com.bitchat.android.board
 
+import com.bitchat.android.mesh.PacketAdmission
 import com.bitchat.android.mesh.BroadcastPacketPolicy
 import com.bitchat.android.mesh.FragmentManager
 import com.bitchat.android.mesh.PacketProcessor
@@ -82,7 +83,7 @@ class MeshBoardTrafficTest {
     fun `a notice does not make the one who sent it look present`() = runTest {
         val relayed = mutableListOf<BitchatPacket>()
         val delegate = mock<PacketProcessorDelegate>()
-        whenever(delegate.validatePacketSecurity(any(), any())).thenReturn(true)
+        whenever(delegate.admit(any(), any())).thenReturn(PacketAdmission.Accepted())
         whenever(delegate.getNetworkSize()).thenReturn(2)
         whenever(delegate.getBroadcastRecipient()).thenReturn(SpecialRecipients.BROADCAST)
         doAnswer { relayed += it.getArgument<RoutedPacket>(0).packet; Unit }

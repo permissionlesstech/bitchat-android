@@ -21,6 +21,16 @@ The remaining implementation work and milestone progress are tracked in
 | Remote media | Reference format, AES-256-GCM file layout, private-message TLV `0x02`, download address rules ([REMOTE_MEDIA_V1.md](REMOTE_MEDIA_V1.md)) | `RemoteMediaReferenceTest`, `RemoteMediaCipherTest`, `BlossomClientTest`, `PublicInternetTest` |
 | Application state | Peer unions, canonical private conversations, chronological history, delivery/read behavior, media migration policy | `AppStateStoreTest`, `PrivateChatManagerTest`, `MediaSendingManagerMigrationTest` |
 
+## Announcement admission
+
+The wire format is unchanged. A verified announcement belongs to one received
+packet and one claimed peer. The mesh checks that its signature, decoded payload
+and signed bytes still match before applying the announcement. A mismatched
+proof is rejected. Callers without a proof must perform full verification.
+A public announcement alone cannot bind a Nostr alias. That update follows a
+successful Noise handshake with the corresponding static key.
+`SecurityManagerTest` covers proof binding alongside the wire contract tests.
+
 ## Nickname resolution
 
 Nickname commands resolve only a unique identity. Case and NFC-normalized

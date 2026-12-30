@@ -11,8 +11,6 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
-import java.util.concurrent.CopyOnWriteArrayList
-import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
 
 /**
@@ -42,8 +40,8 @@ class ChatSessionScope private constructor(
     val scope: CoroutineScope,
     lifecycle: ActivityRetainedLifecycle?
 ) {
-    private val cleared = AtomicBoolean(false)
-    private val cleanupActions = CopyOnWriteArrayList<() -> Unit>()
+    private var cleared = false
+    private val cleanupActions = mutableListOf<() -> Unit>()
 
     @Inject
     constructor(lifecycle: ActivityRetainedLifecycle) : this(
@@ -56,17 +54,22 @@ class ChatSessionScope private constructor(
     }
 
     fun addOnCleared(action: () -> Unit) {
-        if (cleared.get()) {
-            runCatching(action)
-        } else {
-            cleanupActions.add(action)
+        synchronized(cleanupActions) {
+            if (!cleared) {
+                cleanupActions.add(action)
+                return
+            }
         }
+        runCatching(action)
     }
 
     fun clear() {
-        if (!cleared.compareAndSet(false, true)) return
-        cleanupActions.forEach { action -> runCatching(action) }
-        cleanupActions.clear()
+        val pending = synchronized(cleanupActions) {
+            if (cleared) return
+            cleared = true
+            cleanupActions.toList().also { cleanupActions.clear() }
+        }
+        pending.forEach { action -> runCatching(action) }
         scope.cancel()
     }
 

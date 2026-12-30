@@ -30,6 +30,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicReference
 
 /**
  * Routes messages between local mesh transports and Nostr, matching iOS behavior,
@@ -41,6 +42,11 @@ class MessageRouter private constructor(
     private val nostr: NostrTransport,
     private val outboxStore: MessageOutboxStore
 ) {
+    /** Resolve the process router only once a send has selected its current mesh. */
+    fun interface Binder {
+        fun bind(mesh: MeshService): MessageRouter
+    }
+
     enum class RouteResult {
         MESH,
         NOSTR,
@@ -319,8 +325,16 @@ class MessageRouter private constructor(
     internal var clock: () -> Long = defaultClock
 
     // Called with the messageID of queued messages that expired or were evicted
-    @Volatile
-    var onMessageExpired: ((String) -> Unit)? = null
+    private val expirationListener = AtomicReference<((String) -> Unit)?>(null)
+    internal var onMessageExpired: ((String) -> Unit)?
+        get() = expirationListener.get()
+        set(value) = expirationListener.set(value)
+
+    /** A retiring session may only unregister its own callback, even during a handoff. */
+    fun observeExpirations(listener: (String) -> Unit): () -> Unit {
+        expirationListener.set(listener)
+        return { expirationListener.compareAndSet(listener, null) }
+    }
 
     init {
         startPersistenceWorker()

@@ -44,6 +44,7 @@ import javax.inject.Inject
 @ActivityRetainedScoped
 class ChatSessionStartup @Inject constructor(
     private val application: Application,
+    private val routerBinder: MessageRouter.Binder,
     private val state: ChatState,
     private val dataManager: DataManager,
     private val messageManager: MessageManager,
@@ -75,7 +76,7 @@ class ChatSessionStartup @Inject constructor(
         AppStateStore.reloadConversationPersistence(application)
 
         try {
-            val router = MessageRouter.getInstance(application, meshAccess.unified)
+            val router = routerBinder.bind(meshAccess.unified)
             val expiredHandler: (String) -> Unit = { messageID ->
                 scope.launch {
                     messageManager.updateMessageDeliveryStatus(
@@ -84,13 +85,7 @@ class ChatSessionStartup @Inject constructor(
                     )
                 }
             }
-            router.onMessageExpired = expiredHandler
-            sessionScope.addOnCleared {
-                val activeRouter = MessageRouter.tryGetInstance()
-                if (activeRouter?.onMessageExpired === expiredHandler) {
-                    activeRouter.onMessageExpired = null
-                }
-            }
+            sessionScope.addOnCleared(router.observeExpirations(expiredHandler))
         } catch (_: Exception) { }
 
         scope.launch {
@@ -237,7 +232,7 @@ class ChatSessionStartup @Inject constructor(
         sessionStates.forEach { (peerID, newState) ->
             val old = prevStates[peerID]
             if (old != "established" && newState == "established") {
-                MessageRouter.getInstance(application, mesh).onSessionEstablished(peerID)
+                routerBinder.bind(mesh).onSessionEstablished(peerID)
             }
         }
 

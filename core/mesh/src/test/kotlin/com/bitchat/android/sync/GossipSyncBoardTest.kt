@@ -80,7 +80,7 @@ class GossipSyncBoardTest {
         // Android up to 2.2.0 ignores the types and sends every message that the filter lacks.
         val filter = GCSFilter.decodeToSortedSet(request.p, request.m, request.data)
         assertTrue((notices + message(1)).all { packet ->
-            GCSFilter.contains(filter, GCSFilter.h64(PacketIdUtil.computeIdBytes(packet)) % request.m)
+            GCSFilter.mightContain(filter, PacketIdUtil.computeIdBytes(packet), request.m)
         })
 
         sent.clear()

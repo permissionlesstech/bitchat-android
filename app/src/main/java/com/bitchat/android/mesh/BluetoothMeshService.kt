@@ -5,7 +5,6 @@ import android.content.Context
 import android.util.Log
 import com.bitchat.android.services.AppStateStore
 import com.bitchat.android.nostr.GeohashConversationRegistry
-import com.bitchat.android.crypto.EncryptionService
 import com.bitchat.android.diagnostics.DebugPreferenceManager
 import com.bitchat.android.diagnostics.DebugSettingsManager
 import com.bitchat.android.services.VerificationService
@@ -39,7 +38,7 @@ class BluetoothMeshService(private val context: Context) : TransportBridgeServic
         try { DebugSettingsManager.getInstance() } catch (_: Exception) { null }
     }
 
-    private val encryptionService = EncryptionService(context)
+    private val encryptionService = meshEncryptionService(context)
 
     /** The first 16 hex digits of the persisted Noise identity fingerprint. */
     val myPeerID: String = encryptionService.getIdentityFingerprint().take(16)

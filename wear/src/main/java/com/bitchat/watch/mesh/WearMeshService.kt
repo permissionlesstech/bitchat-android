@@ -3,7 +3,7 @@ package com.bitchat.watch.mesh
 import android.bluetooth.BluetoothDevice
 import android.content.Context
 import android.util.Log
-import com.bitchat.android.crypto.EncryptionService
+import com.bitchat.android.mesh.meshEncryptionService
 import com.bitchat.android.favorites.FavoriteControlMessage
 import com.bitchat.android.groups.GroupMesh
 import com.bitchat.android.mesh.BluetoothConnectionManager
@@ -50,7 +50,7 @@ class WearMeshService private constructor(private val context: Context) : GroupM
         fun peek(): WearMeshService? = instance
     }
 
-    val encryptionService = EncryptionService(context)
+    val encryptionService = meshEncryptionService(context)
     override val myPeerID: String = encryptionService.getIdentityFingerprint().take(16)
     internal val serviceScope = CoroutineScope(Dispatchers.IO + SupervisorJob())
 

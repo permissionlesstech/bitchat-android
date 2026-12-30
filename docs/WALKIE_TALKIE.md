@@ -178,7 +178,7 @@ gesture.
 | Hardware colours (dark and light) | `app/src/main/java/com/bitchat/android/ui/walkie/WalkieDeckColors.kt` |
 | Hold lifecycle (start, meter, tail, cap, cancel) | `core/mesh/src/main/java/com/bitchat/android/ui/walkie/WalkieTransmitter.kt` |
 | Pure rules (readiness, talker, level, cancel, channel list, tuner snapping) | `core/mesh/src/main/java/com/bitchat/android/ui/walkie/WalkieTalkieModel.kt` |
-| Internet walkie file playback (speaker routing, PCM loudness meter) | `core/mesh/src/main/java/com/bitchat/android/features/voice/WalkieFilePlayer.kt` |
+| Internet walkie file playback (speaker routing, PCM loudness meter) | `core/voice/src/main/java/com/bitchat/android/features/voice/WalkieFilePlayer.kt` |
 | Signed Walkie PTT v1 group message metadata (`0x0E`/`0x0F`) | `app/src/main/java/com/bitchat/android/groups/WalkiePttPayload.kt` |
 | Active talkers, playback loudness, tuning, BLE/internet dedup | `LiveVoiceManager.activeTalkers`, `LiveVoiceManager.playbackLevel`, `LiveVoiceManager.tuneWalkie` |
 

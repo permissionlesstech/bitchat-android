@@ -6,20 +6,13 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/**
- * Enforces the module dependency DAG across :core:* modules:
- * - :core:domain is a leaf (no project dependencies)
- * - :core:tor is a leaf (no project dependencies)
- * - :core:designsystem depends only on :core:domain and never on Material3 (shared with Wear)
- * - :core:mesh depends only on :core:domain (shared with Wear)
- * - :wear depends on :core:{domain,designsystem,mesh} and never copies :app sources
- */
+/** Check production dependencies separately from shared test fixtures. */
 class ModuleDependencyRulesTest {
 
     private val root = generateSequence(File("").absoluteFile) { it.parentFile }
         .first { File(it, "settings.gradle.kts").isFile }
 
-    private val projectRef = Regex("""project\(\s*"(:[^"]+)"\s*\)""")
+    private val projectRef = Regex("""(?m)^\s*(?:api|implementation)\(\s*project\(\s*"(:[^"]+)"\s*\)""")
 
     private fun stripComments(buildFile: File): String =
         buildFile.readText()
@@ -51,19 +44,23 @@ class ModuleDependencyRulesTest {
         )
     }
 
+    private val layers = listOf("domain", "protocol", "identity", "conversations", "voice", "mesh")
+
     @Test
-    fun meshDependsOnlyOnDomain() {
-        assertEquals(listOf(":core:domain"), projectDependencies("core/mesh/build.gradle.kts"))
+    fun sharedLayersOnlyDependOnEarlierLayers() {
+        layers.forEachIndexed { index, module ->
+            val allowed = layers.take(index).map { ":core:$it" }
+            val dependencies = projectDependencies("core/$module/build.gradle.kts")
+            assertTrue("Unexpected dependencies of $module: ${dependencies - allowed}", allowed.containsAll(dependencies))
+        }
     }
 
     @Test
-    fun wearConsumesCoreModulesWithoutSourceCopyTask() {
-        val deps = projectDependencies("wear/build.gradle.kts").toSet()
-        assertEquals(setOf(":core:domain", ":core:designsystem", ":core:mesh"), deps)
+    fun clientsDeclareSharedLayersDirectly() {
+        val shared = layers.map { ":core:$it" }.toSet() + ":core:designsystem"
+        assertEquals(shared, projectDependencies("wear/build.gradle.kts").toSet())
+        assertEquals(shared + ":core:tor", projectDependencies("app/build.gradle.kts").toSet())
         val wearBuild = stripComments(File(root, "wear/build.gradle.kts"))
-        assertTrue(
-            "wear must consume :core:mesh directly rather than mirroring :app sources",
-            !wearBuild.contains("syncSharedAppSources")
-        )
+        assertFalse("Wear must consume shared modules directly", wearBuild.contains("syncSharedAppSources"))
     }
 }

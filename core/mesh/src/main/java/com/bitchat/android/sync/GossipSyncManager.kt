@@ -798,11 +798,7 @@ class GossipSyncManager(
 
             // Decode GCS into sorted set for membership checks
             val sorted = GCSFilter.decodeToSortedSet(next.request.p, next.request.m, next.request.data)
-            fun mightContain(id: ByteArray): Boolean {
-                val v = GCSFilter.h64(id) % next.request.m
-                val nonZeroV = if (v == 0L) 1L else v
-                return GCSFilter.contains(sorted, nonZeroV)
-            }
+            fun mightContain(id: ByteArray) = GCSFilter.mightContain(sorted, id, next.request.m)
 
             val since = next.request.sinceTimestamp
             val candidates = collectServableCandidates(next.requestedTypes)
