@@ -225,7 +225,7 @@ internal object WearStoreDemoSeeder {
         say("kai", 6.0, "Last one up makes coffee")
 
         val radar = field(GroupEngine::class.java, runtime, "crewRadar") as CrewRadarStore
-        radar.startSharing(group.peerID, CrewShareDuration.THREE_HOURS)
+        radar.startSharing(group.peerID, CrewShareDuration.DEFAULT)
         fun pin(name: String?, east: Double, north: Double, battery: Int, status: CrewCheckInStatus, secondsAgo: Int) {
             val beacon = checkNotNull(
                 CrewLocationBeacon.of(

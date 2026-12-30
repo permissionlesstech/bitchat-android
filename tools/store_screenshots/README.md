@@ -31,4 +31,17 @@ at every image before you upload it.
 | `wearScreenshots` | Wear OS: the bare screen, as Play demands | 908 x 908 |
 | `featureGraphic.png` | Feature graphic | 1024 x 500 |
 
+The project `README.md` shows six of the phone screenshots. Copy them again after a rebuild:
+
+```sh
+while read -r from to; do
+  cp "fastlane/metadata/android/en-US/images/phoneScreenshots/$from.png" "docs/screenshots/readme-$to.png"
+done <<< "1_chat mesh-chat
+2_radar crew-radar
+3_walkie walkie-talkie
+4_globe geohash-globe
+5_dm private-chat
+8_themes themes"
+```
+
 The media in `media/` is generated, not photographed or recorded.

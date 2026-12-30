@@ -367,7 +367,7 @@ internal object StoreDemoSeeder {
             val telemetry = CrewTelemetry(beacon, status?.let { CrewCheckInPayload(it, battery) })
             radar.record(summit.peerID, name?.let { person(it).fingerprint } ?: me.fingerprint, name ?: ME, telemetry, now - secondsAgo * 1000L)
         }
-        radar.startSharing(summit.peerID, CrewShareDuration.THREE_HOURS)
+        radar.startSharing(summit.peerID, CrewShareDuration.DEFAULT)
         pin(null, 0.0, 0.0, 78, CrewCheckInStatus.MOVING, 5)
         pin("maya", 105.0, 120.0, 82, CrewCheckInStatus.AT_MEETUP, 20)
         pin("juno", 190.0, -60.0, 64, CrewCheckInStatus.SAFE, 40)
