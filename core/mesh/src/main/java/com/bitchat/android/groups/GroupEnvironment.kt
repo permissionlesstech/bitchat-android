@@ -148,6 +148,12 @@ interface GroupEnvironment {
     fun addSystemMessage(text: String)
     fun isViewing(conversationID: String): Boolean
     fun notify(conversationID: String, title: String, text: String)
+    fun notifyGroupMessage(
+        conversationID: String,
+        groupName: String,
+        senderNickname: String,
+        text: String
+    ) = notify(conversationID, text(GroupText.NOTIFICATION_TITLE, senderNickname, groupName), text)
     fun notifyGroupInvite(conversationID: String, groupName: String, notice: String)
     fun notifyGroupRemoved(conversationID: String, groupName: String)
     fun notifyGroupAdminChanged(conversationID: String, groupName: String, isNowAdmin: Boolean)
