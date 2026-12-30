@@ -27,6 +27,8 @@ import com.bitchat.android.core.ui.component.paper.withStrokeScale
 import com.bitchat.android.ui.reactions.ReactionPickerHost
 import com.bitchat.android.ui.reactions.rememberReactionPickerState
 import com.bitchat.android.R
+import com.bitchat.android.chess.ChessSessionManager
+import com.bitchat.android.ui.chess.ChessDialog
 import com.bitchat.android.util.RtlBidiHelper
 import com.bitchat.android.groups.BitchatGroup
 import androidx.compose.animation.core.animateFloatAsState
@@ -44,6 +46,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.bitchat.android.core.ui.component.button.BackButton
 import com.bitchat.android.core.ui.component.button.CloseButton
@@ -1143,6 +1146,51 @@ fun PrivateChatSheet(
                         ) {
                             // The close button of a sheet follows.
                             val gap = Modifier.padding(end = if (isPage) 0.dp else 2.dp)
+                            var showChessDialog by remember { mutableStateOf(false) }
+                            val chessMatches by ChessSessionManager.shared.matches.collectAsStateWithLifecycle()
+                            val pendingChessInvite = chessMatches.values.firstOrNull { session ->
+                                session.status == com.bitchat.android.chess.ChessMatchStatus.INCOMING_INVITE &&
+                                    ChessSessionManager.shared.matchesForPeer(peerID).any { it.id == session.id }
+                            }
+                            if (!isGroupConversation) {
+                                ConversationHeaderAction(
+                                    onClick = {
+                                        focusManager.clearFocus()
+                                        ChessSessionManager.shared.onSendWireMessage = { payload, targetPeerKey ->
+                                            viewModel.sendPrivateMessageToPeer(targetPeerKey, payload)
+                                        }
+                                        showChessDialog = true
+                                    },
+                                    contentDescription = if (pendingChessInvite != null) {
+                                        stringResource(
+                                            R.string.chess_challenged_you,
+                                            pendingChessInvite.opponentName,
+                                            pendingChessInvite.opponentRating
+                                        )
+                                    } else {
+                                        stringResource(R.string.chess_play)
+                                    },
+                                    modifier = gap
+                                ) {
+                                    Text(
+                                        text = "♟",
+                                        color = if (pendingChessInvite != null) {
+                                            com.bitchat.android.ui.chess.ChessThemeColors.TextGreen
+                                        } else {
+                                            palette.ink
+                                        },
+                                        fontSize = 19.sp
+                                    )
+                                }
+                            }
+                            if (showChessDialog && !isGroupConversation) {
+                                ChessDialog(
+                                    peerKey = peerID,
+                                    opponentName = titleText,
+                                    localNickname = nickname,
+                                    onDismiss = { showChessDialog = false }
+                                )
+                            }
                             PaperReveal(visible = group != null, style = PaperRevealStyle.Inline) {
                                 GroupHeaderIsland(
                                     isAlerting = crewAlerts.isNotEmpty(),

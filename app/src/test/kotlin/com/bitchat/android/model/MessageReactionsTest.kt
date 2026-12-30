@@ -239,6 +239,27 @@ class MessageReactionsTest {
         assertEquals(listOf(MessageReaction("👍", 1, false)), timeline.summary.byMessageID["m1"])
     }
 
+    @Test
+    fun `the timeline drops chess packets and keeps the rest in order`() {
+        val first = message("one", senderPeerID = alice, id = "m1")
+        val chess = message("[BCCHESS:v1]{\"t\":\"invite\",\"g\":\"abc12345\"}", senderPeerID = bob, id = "c1")
+        val second = message("two", senderPeerID = bob, id = "m2")
+        val timeline = ReactionAggregator().timeline(listOf(first, chess, second), isOwn)
+
+        assertEquals(listOf(first, second), timeline.messages)
+    }
+
+    @Test
+    fun `the timeline keeps a failed chess packet so it can be retried`() {
+        val first = message("one", senderPeerID = alice, id = "m1")
+        val chess = message("[BCCHESS:v1]{\"t\":\"move\",\"g\":\"abc12345\"}", senderPeerID = me, id = "c1")
+            .copy(deliveryStatus = DeliveryStatus.Failed("expired"))
+        val second = message("two", senderPeerID = bob, id = "m2")
+        val timeline = ReactionAggregator().timeline(listOf(first, chess, second), isOwn)
+
+        assertEquals(listOf(first, chess, second), timeline.messages)
+    }
+
     private val isOwn = { message: BitchatMessage -> message.isFromSelf(me) }
 
     private fun summarize(vararg messages: BitchatMessage) =

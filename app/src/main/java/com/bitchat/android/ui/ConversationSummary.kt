@@ -6,6 +6,7 @@ import com.bitchat.android.groups.CrewMemberPin
 import com.bitchat.android.groups.CrewRadarStore
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.BitchatMessageType
+import com.bitchat.android.model.ChessControlCodec
 import com.bitchat.android.model.DeliveryStatus
 import com.bitchat.android.model.MessageReactionCodec
 import com.bitchat.android.model.ReactionHistory
@@ -24,6 +25,8 @@ internal data class ConversationSummary(
     val latestActivityOrder: Long,
     val latestMessageType: BitchatMessageType,
     val latestMessagePreview: String,
+    /** True when the previewed message is a chess packet, so the row can name it in the reader's language. */
+    val latestMessageIsChess: Boolean = false,
     /** Emoji of the latest message when it is a reaction; shown instead of the preview. */
     val latestReaction: String? = null,
     val latestMessageIsOutgoing: Boolean = false,
@@ -117,6 +120,7 @@ internal fun buildConversationSummaries(
             latestActivityOrder = latest.arrivalOrder(),
             latestMessageType = preview.type,
             latestMessagePreview = preview.conversationPreview(),
+            latestMessageIsChess = ChessControlCodec.isChessWireMessage(preview),
             latestReaction = MessageReactionCodec.parse(preview)?.emoji,
             latestMessageIsOutgoing = isOutgoing(preview),
             latestDeliveryStatus = preview.deliveryStatus,
@@ -160,6 +164,7 @@ internal fun buildGroupConversationSummaries(
         latestActivityOrder = latest?.arrivalOrder() ?: ConversationSummary.NO_MESSAGES,
         latestMessageType = preview?.type ?: BitchatMessageType.Message,
         latestMessagePreview = preview?.conversationPreview().orEmpty(),
+        latestMessageIsChess = preview?.let(ChessControlCodec::isChessWireMessage) == true,
         latestReaction = preview?.let(MessageReactionCodec::parse)?.emoji,
         latestMessageIsOutgoing = preview != null && isOutgoing(preview),
         latestDeliveryStatus = preview?.deliveryStatus,
@@ -193,7 +198,14 @@ private fun previewedMessage(
     isGroup: Boolean = false
 ): BitchatMessage {
     // Order only matters when a reaction is newest, so ordinary conversations skip the sort.
-    if (!MessageReactionCodec.isReaction(latest)) return latest
+    if (!MessageReactionCodec.isReaction(latest) && !ChessControlCodec.isChessWireMessage(latest)) {
+        return latest
+    }
+    if (ChessControlCodec.isChessWireMessage(latest)) {
+        return messages.lastOrNull {
+            !ChessControlCodec.isChessWireMessage(it) && !MessageReactionCodec.isReaction(it)
+        } ?: latest
+    }
     return ReactionHistory.latestForPreview(
         messages.sortedWith(messageArrivalOrder), isOutgoing, isGroup
     ) ?: latest
@@ -316,9 +328,9 @@ private fun isNostrConversationKey(value: String): Boolean =
     value.startsWith("nostr_") || value.startsWith("nostr:")
 
 private fun BitchatMessage.conversationPreview(): String {
-    val preview = when (type) {
-        // A reply previews what its author wrote, not the quote, as on iOS.
-        BitchatMessageType.Message -> actionLineOf(this)
+    val preview = when {
+        ChessControlCodec.isChessWireMessage(this) -> "Chess"
+        type == BitchatMessageType.Message -> actionLineOf(this)
             ?: com.bitchat.android.model.MessageReplyCodec.bodyOf(content)
         else -> mediaFileName
     }

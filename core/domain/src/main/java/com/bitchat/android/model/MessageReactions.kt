@@ -217,8 +217,12 @@ class ReactionAggregator {
         isGroup: Boolean = false
     ): ReactionTimeline {
         val summary = summarize(messages, isOwn, isGroup)
-        val visible = if (summary.controlMessageIDs.isEmpty()) messages
-        else messages.filterNot { it.id in summary.controlMessageIDs }
+        val chessIDs = messages.filter { message ->
+            ChessControlCodec.isChessWireMessage(message) && message.deliveryStatus !is DeliveryStatus.Failed
+        }.mapTo(mutableSetOf()) { it.id }
+        val hidden = summary.controlMessageIDs + chessIDs
+        val visible = if (hidden.isEmpty()) messages
+        else messages.filterNot { it.id in hidden }
         return ReactionTimeline(visible, summary)
     }
 

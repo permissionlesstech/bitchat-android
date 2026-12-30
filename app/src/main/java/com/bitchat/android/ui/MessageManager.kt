@@ -158,6 +158,23 @@ class MessageManager(private val state: ChatState) {
         return true
     }
 
+    suspend fun persistPrivateMessageAndWait(
+        peerID: String,
+        message: BitchatMessage,
+        forceRead: Boolean = false
+    ): Boolean {
+        val conversationID = ContactDirectory.canonicalConversationId(peerID)
+        return try {
+            com.bitchat.android.services.AppStateStore.persistPrivateMessageAndWait(
+                peerID = conversationID,
+                msg = message,
+                forceRead = forceRead
+            )
+        } catch (_: Exception) {
+            false
+        }
+    }
+
     private fun publishAcceptedPrivateMessage(
         conversationID: String,
         message: BitchatMessage

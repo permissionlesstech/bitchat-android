@@ -256,7 +256,18 @@ class WifiAwareMeshService(private val context: Context) : MeshService, Transpor
                 .admitToAppState(message)
         ) return false
 
-        if (delegate == null) {
+        // Use the same delegate MeshCore will forward to. A rematch without ng
+        // is not idempotent, so this path applies a packet only when that
+        // snapshot is already gone.
+        val meshDelegate = meshCore.delegateForDispatch()
+        if (meshDelegate == null && message.isPrivate) {
+            try {
+                com.bitchat.android.chess.ChessSessionManager.shared
+                    .handleIncomingPrivateMessage(message, context)
+            } catch (_: Exception) { }
+        }
+
+        if (meshDelegate == null) {
             if (
                 message.isPrivate && !message.isAppNotice &&
                 com.bitchat.android.services.ReactionNotificationPolicy.shouldNotify(message, myPeerID)

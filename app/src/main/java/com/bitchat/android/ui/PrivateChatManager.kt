@@ -1,6 +1,8 @@
 package com.bitchat.android.ui
 
 import com.bitchat.android.R
+import com.bitchat.android.chess.ChessSessionManager
+import com.bitchat.android.chess.ChessWireMessage
 import com.bitchat.android.favorites.FavoritesPersistenceService
 import com.bitchat.android.groups.GroupIds
 import com.bitchat.android.model.BitchatMessage
@@ -422,6 +424,16 @@ class PrivateChatManager(
                 // Ensure chat exists
                 messageManager.initializePrivateChat(conversationID)
 
+                if (ChessWireMessage.isChessWireMessage(message.content)) {
+                    ChessSessionManager.shared.peerKeyResolver = ContactDirectory::canonicalConversationId
+                    ChessSessionManager.shared.handleIncomingMessage(
+                        raw = message.content,
+                        peerKey = conversationID,
+                        senderName = message.sender,
+                        messageID = message.id
+                    )
+                }
+
                 // Mesh messages are already reflected through AppStateStore by the mesh service.
                 // Nostr messages originate here and must be added explicitly, even after their
                 // sender alias has canonicalized to a contact_* conversation ID.
@@ -482,14 +494,25 @@ class PrivateChatManager(
         messageManager.initializePrivateChat(conversationID)
 
         val shouldPersistHere = origin == PrivateMessageOrigin.NOSTR || senderPeerID == null
-        if (shouldPersistHere) {
-            return messageManager.addPrivateMessageDurably(
+        val admitted = if (shouldPersistHere) {
+            messageManager.addPrivateMessageDurably(
                 peerID = conversationID,
                 message = message,
                 forceRead = suppressUnread
             )
+        } else {
+            true
         }
-        return true
+        if (admitted && ChessWireMessage.isChessWireMessage(message.content)) {
+            ChessSessionManager.shared.peerKeyResolver = ContactDirectory::canonicalConversationId
+            ChessSessionManager.shared.handleIncomingMessage(
+                raw = message.content,
+                peerKey = conversationID,
+                senderName = message.sender,
+                messageID = message.id
+            )
+        }
+        return admitted
     }
 
     /**

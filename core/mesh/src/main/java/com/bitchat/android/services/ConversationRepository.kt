@@ -11,6 +11,7 @@ import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.BitchatMessageType
 import com.bitchat.android.model.DeliveryStatus
 import com.bitchat.android.model.MessageAuthor
+import com.bitchat.android.model.ChessControlCodec
 import com.bitchat.android.model.MessageReactionCodec
 import com.bitchat.android.model.canBecome
 import kotlinx.coroutines.CoroutineDispatcher
@@ -185,6 +186,16 @@ class ConversationRepository constructor(
             _storeState.value = ConversationStoreState.Error(
                 error.message ?: "Unable to load conversation"
             )
+            null
+        }
+    }
+
+    /** Every retained private message, in arrival order. Used when a feature must replay full histories. */
+    suspend fun loadFullSnapshot(): PersistedConversationSnapshot? = withContext(dispatcher) {
+        try {
+            database.loadSnapshot()
+        } catch (error: Exception) {
+            Log.e(TAG, "Unable to load private histories", error)
             null
         }
     }
@@ -1317,7 +1328,10 @@ internal class ConversationDatabase(
             var latestID: String? = null
             while (cursor.moveToNext()) {
                 val message = cursor.toMessage()
-                if (message.author == MessageAuthor.Other && !MessageReactionCodec.isReaction(message)) {
+                if (message.author == MessageAuthor.Other &&
+                    !MessageReactionCodec.isReaction(message) &&
+                    !ChessControlCodec.isSilentChessPacket(message)
+                ) {
                     return message.id
                 }
                 latestID = latestID ?: message.id
@@ -1922,7 +1936,7 @@ internal class ConversationDatabase(
         if (excess == 0L) return emptySet()
         return db.rawQuery(
             """
-            SELECT message_id
+            SELECT message_id, payload_ciphertext
             FROM private_messages
             WHERE conversation_id = ? COLLATE NOCASE
                 AND arrival_sequence < (
@@ -1931,18 +1945,33 @@ internal class ConversationDatabase(
                     WHERE conversation_id = ? COLLATE NOCASE
                 )
             ORDER BY is_read DESC, arrival_sequence ASC
-            LIMIT ?
             """.trimIndent(),
-            arrayOf(conversationID, conversationID, excess.toString())
+            arrayOf(conversationID, conversationID)
         ).use { cursor ->
             val ids = mutableListOf<String>()
-            while (cursor.moveToNext()) ids.add(cursor.getString(0))
+            while (cursor.moveToNext() && ids.size < excess) {
+                val messageID = cursor.getString(0)
+                if (isRetainedChessPacketLocked(messageID, cursor.getBlob(1))) continue
+                ids.add(messageID)
+            }
             val attachmentCandidates = attachmentCandidatesLocked(db, ids)
             tombstoneMessagesLocked(db, ids)
             ids.forEach { db.delete("private_messages", "message_id = ?", arrayOf(it)) }
             pruneDeletedMessageIDsLocked(db)
             unreferencedAttachmentPathsLocked(db, attachmentCandidates)
         }
+    }
+
+    private fun isRetainedChessPacketLocked(
+        messageID: String,
+        encryptedPayload: ByteArray?
+    ): Boolean {
+        if (encryptedPayload == null) return false
+        return runCatching {
+            ChessControlCodec.isChessWireMessage(
+                decryptMessagePayload(messageID, encryptedPayload).content
+            )
+        }.getOrDefault(false)
     }
 
     private fun storageStatsLocked(db: SQLiteDatabase): ConversationStorageStats =
@@ -2180,18 +2209,21 @@ internal class ConversationDatabase(
         }
         return db.rawQuery(
             """
-            SELECT candidate.message_id
+            SELECT candidate.message_id, candidate.payload_ciphertext
             FROM private_messages AS candidate
             WHERE 1 = 1
             $newerMessageClause
             $readClause
             ORDER BY candidate.arrival_sequence ASC
-            LIMIT $limit
             """.trimIndent(),
             null
         ).use { cursor ->
             buildList {
-                while (cursor.moveToNext()) add(cursor.getString(0))
+                while (cursor.moveToNext() && size < limit) {
+                    val messageID = cursor.getString(0)
+                    if (isRetainedChessPacketLocked(messageID, cursor.getBlob(1))) continue
+                    add(messageID)
+                }
             }
         }
     }

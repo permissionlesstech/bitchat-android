@@ -541,7 +541,17 @@ class UnifiedMeshService(
     }
 
     override fun didReceiveMessage(message: BitchatMessage) {
-        delegate?.didReceiveMessage(message)
+        // onPause clears this UI delegate before refreshDelegates() clears the
+        // transport delegates. Snapshot once so a detach between the chess
+        // fallback and the forward cannot drop an already-admitted packet.
+        val uiDelegate = delegate
+        if (uiDelegate == null && message.isPrivate) {
+            try {
+                com.bitchat.android.chess.ChessSessionManager.shared
+                    .handleIncomingPrivateMessage(message, context)
+            } catch (_: Exception) { }
+        }
+        uiDelegate?.didReceiveMessage(message)
     }
 
     override fun didUpdatePeerList(peers: List<String>) {

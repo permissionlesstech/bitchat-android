@@ -2,12 +2,15 @@ package com.bitchat.android.ui.session
 
 import android.app.Application
 import com.bitchat.android.R
+import com.bitchat.android.chess.ChessSessionManager
 import com.bitchat.android.favorites.FavoritesPersistenceService
 import com.bitchat.android.geohash.ChannelID
 import com.bitchat.android.identity.SecureIdentityStateManager
 import com.bitchat.android.mesh.PowerManager
 import com.bitchat.android.mesh.TransferProgressManager
+import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.DeliveryStatus
+import com.bitchat.android.model.MessageAuthor
 import com.bitchat.android.noise.NoiseSession
 import com.bitchat.android.nostr.NostrTransport
 import com.bitchat.android.panic.PanicOutcome
@@ -25,7 +28,9 @@ import com.bitchat.android.ui.VerificationHandler
 import com.bitchat.android.diagnostics.DebugSettingsManager
 import com.bitchat.android.util.hexEncodedString
 import dagger.hilt.android.scopes.ActivityRetainedScoped
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
@@ -61,12 +66,21 @@ class ChatSessionStartup @Inject constructor(
     private val sessionScope: ChatSessionScope
 ) {
     private val started = AtomicBoolean(false)
+    private val chessSendScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var lastCachedPeerIdentities: List<SecureIdentityStateManager.CachedPeerIdentity>? = null
     private var lastCachedPeerGeneration: Long = -1L
 
     fun start() {
         if (!started.compareAndSet(false, true)) return
         val scope = sessionScope.scope
+
+        ChessSessionManager.shared.attachContext(application)
+        ChessSessionManager.shared.peerKeyResolver = ContactDirectory::canonicalConversationId
+        sessionScope.addOnCleared {
+            ChessSessionManager.shared.onSendWireMessage = { payload, peerKey ->
+                sendChessWireAfterTeardown(payload, peerKey)
+            }
+        }
 
         loadPersistedState()
         announcePanicOutcomeIfPresent()
@@ -194,6 +208,47 @@ class ChatSessionStartup @Inject constructor(
         try {
             NostrTransport.getInstance(application).senderPeerID = meshAccess.myPeerID
         } catch (_: Exception) { }
+    }
+
+    private fun sendChessWireAfterTeardown(payload: String, peerKey: String) {
+        chessSendScope.launch {
+            val mesh = MeshServiceHolder.unifiedMeshService ?: meshAccess.unified
+            val destination = ContactDirectory.canonicalConversationId(peerKey)
+            val messageId = java.util.UUID.randomUUID().toString()
+            val nickname = state.getNicknameValue()
+            val message = BitchatMessage(
+                id = messageId,
+                sender = nickname,
+                content = payload,
+                timestamp = java.util.Date(),
+                isRelay = false,
+                isPrivate = true,
+                senderPeerID = mesh.myPeerID,
+                deliveryStatus = DeliveryStatus.Sending,
+                author = MessageAuthor.Me
+            )
+            val admitted = messageManager.addPrivateMessageDurably(destination, message, forceRead = true)
+            ChessSessionManager.shared.noteAdmission(payload, peerKey, admitted)
+            if (!admitted) {
+                messageManager.addPrivateMessage(
+                    destination,
+                    message.copy(deliveryStatus = DeliveryStatus.Failed("Message could not be sent"))
+                )
+                return@launch
+            }
+            val route = MessageRouter.getInstance(application, mesh).sendPrivate(
+                payload,
+                destination,
+                "",
+                messageId
+            )
+            if (route == MessageRouter.RouteResult.DROPPED) {
+                messageManager.updateMessageDeliveryStatus(
+                    messageId,
+                    DeliveryStatus.Failed("Message could not be sent")
+                )
+            }
+        }
     }
 
     private fun initializeSessionStateMonitoring() {

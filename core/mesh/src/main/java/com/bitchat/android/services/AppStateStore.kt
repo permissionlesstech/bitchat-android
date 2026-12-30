@@ -5,6 +5,7 @@ import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.BitchatMessageType
 import com.bitchat.android.model.DeliveryStatus
 import com.bitchat.android.model.MessageAuthor
+import com.bitchat.android.model.ChessControlCodec
 import com.bitchat.android.model.MessageReactionCodec
 import com.bitchat.android.model.canBecome
 import kotlinx.coroutines.CancellationException
@@ -154,7 +155,9 @@ object AppStateStore {
         neverCountsAsUnread(message) || isViewingPrivateConversation(conversationID)
 
     private fun neverCountsAsUnread(message: BitchatMessage): Boolean =
-        message.author != MessageAuthor.Other || MessageReactionCodec.isReaction(message)
+        message.author != MessageAuthor.Other ||
+            MessageReactionCodec.isReaction(message) ||
+            ChessControlCodec.isSilentChessPacket(message)
 
     private fun attachRepositoryLocked(repository: ConversationRepository?) {
         if (repository !== conversationRepository) _unreadPrivateMessageIDs.value = emptyMap()
@@ -205,6 +208,14 @@ object AppStateStore {
         val snapshot = repository.loadConversationAndWait(
             ContactDirectory.canonicalConversationId(conversationID)
         ) ?: return false
+        restorePrivateConversations(snapshot)
+        return true
+    }
+
+    /** Loads every retained private message so a one-shot replay is not limited to the startup preview. */
+    suspend fun loadAllPrivateConversationHistories(): Boolean {
+        val repository = conversationRepository ?: return false
+        val snapshot = repository.loadFullSnapshot() ?: return false
         restorePrivateConversations(snapshot)
         return true
     }
@@ -859,6 +870,33 @@ object AppStateStore {
             ?.let { updateConversationDisplayNameLocked(conversationID, it) }
         prunePrivateMessagesLocked(conversationID)
         return true
+    }
+
+    /**
+     * Writes [msg] and waits until that write finishes. An already stored row
+     * still counts as persisted, so a retry can send only after the local echo
+     * can survive process death.
+     */
+    suspend fun persistPrivateMessageAndWait(
+        peerID: String,
+        msg: BitchatMessage,
+        forceRead: Boolean = false
+    ): Boolean {
+        val isRead = forceRead || neverCountsAsUnread(msg)
+        val write = synchronized(this) {
+            if (privateConversationWritesSuspended || conversationRepository == null) return false
+            persistPrivateMessageLocked(peerID, msg, isRead)
+        }
+        return try {
+            if (write == null) return false
+            write.await()
+            conversationStoreState.value !is ConversationStoreState.Error
+        } catch (cancelled: CancellationException) {
+            write?.cancel()
+            throw cancelled
+        } catch (_: Exception) {
+            false
+        }
     }
 
     /** Queues the write of a new message. The result tells whether it was not stored before. */
@@ -1654,6 +1692,7 @@ object AppStateStore {
             if (excess > 0) {
                 val removable = messages
                     .dropLast(1)
+                    .filterNot(ChessControlCodec::isChessWireMessage)
                     .sortedWith(privateMessagePruneComparator())
                     .take(excess)
                     .mapTo(linkedSetOf()) { it.id }
@@ -1677,6 +1716,7 @@ object AppStateStore {
                 val candidates = chats.values
                     .asSequence()
                     .flatMap { messages -> messages.dropLast(1).asSequence() }
+                    .filterNot(ChessControlCodec::isChessWireMessage)
                     .sortedWith(privateMessagePruneComparator())
                     .iterator()
                 while (
@@ -1701,6 +1741,7 @@ object AppStateStore {
                         .asSequence()
                         .flatten()
                         .filterNot { it.id in removedIDs }
+                        .filterNot(ChessControlCodec::isChessWireMessage)
                         .sortedWith(privateMessagePruneComparator())
                         .iterator()
                     while (

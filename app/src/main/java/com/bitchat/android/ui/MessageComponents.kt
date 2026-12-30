@@ -1111,8 +1111,17 @@ internal fun TextMessageLayout(
     bodyContent: String = shownQuote?.quote?.body ?: message.content,
 ) {
     val myPeerId = meshService.myPeerID
-    val displayMessage = remember(message, bodyContent) {
-        if (bodyContent == message.content) message else message.copy(content = bodyContent)
+    val chessPreview = stringResource(R.string.chess_preview)
+    val resolvedBody = if (
+        shownQuote == null &&
+        com.bitchat.android.model.ChessControlCodec.isChessWireMessage(message)
+    ) {
+        chessPreview
+    } else {
+        bodyContent
+    }
+    val displayMessage = remember(message, resolvedBody) {
+        if (resolvedBody == message.content) message else message.copy(content = resolvedBody)
     }
     val isSelf = message.isFromSelf(myPeerId)
     val quoteBlock: (@Composable () -> Unit)? = shownQuote?.let { shown ->
