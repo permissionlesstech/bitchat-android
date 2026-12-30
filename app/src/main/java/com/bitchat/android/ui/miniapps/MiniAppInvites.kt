@@ -217,7 +217,7 @@ internal fun MiniAppIcon(icon: String, size: Dp, modifier: Modifier = Modifier) 
             .size(size)
             .clip(PaperShapes.Chip)
             // Some emoji are black, so in the dark they need a lighter tile.
-            .background(if (palette.isDark && icon.isNotEmpty()) lerp(palette.sunken, palette.ink, 0.4f) else palette.sunken)
+            .background(if (palette.isDark && icon.isNotEmpty()) lerp(palette.sunken, palette.ink, 0.75f) else palette.sunken)
             .clearAndSetSemantics {},
         contentAlignment = Alignment.Center
     ) {

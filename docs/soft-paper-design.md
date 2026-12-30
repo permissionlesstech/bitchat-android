@@ -192,7 +192,7 @@ more than one screen there, not here.
   and chips at the top show one shelf alone. A private chat leaves out what takes three people. From font scale 1.3 up there is one card to a row.
 - Below them is one card with the apps that were added, and a row to add an HTML file. A tap invites the chat and opens the app.
 - The apps are paper too: flat colours, wood and card instead of gloss, pieces that glide and land, sounds
-  made on the spot ([the kit](MINI_APPS_KIT.md)). In the dark their emoji stand on a lighter tile, because some are black.
+  made on the spot ([the kit](MINI_APPS_KIT.md)). In the dark their emoji stand on a light tile, because some are black.
 - The header of an app ends with one sound switch for all apps. Options such as giving up, starting over or the
   currency are part of the page, where they belong. The main button is at the bottom of the screen.
 - A size is part of the tool. It stays for whatever comes next, its slider shows it at work, and two fingers on the
@@ -206,7 +206,7 @@ more than one screen there, not here.
 - The app that was opened last in a chat is pinned under the chat's header, so nobody has to look for its invite: the same raised
   card with emoji, name and line, then Open and a cross (`PinnedMiniAppBar`). It stays put while the chat scrolls and after a restart.
   Leaving the app keeps it there, and opening another one replaces it. The cross only takes it away on this phone. The card then says
-  "Chess closed" with Undo for a few seconds, in the same place, and the invite pins it again.
+  "Chess closed" with Undo for ten seconds, in the same place, and the invite pins it again.
 - An app fills the page under our header, which always names the app and says who is here. In a chat for
   two it says "Goes out once they're in reach" instead while neither the mesh nor the internet leads to the other person. The header is
   never covered, so what an app shows cannot pass for BitChat.

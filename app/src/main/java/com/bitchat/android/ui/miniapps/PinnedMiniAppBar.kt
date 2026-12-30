@@ -55,7 +55,7 @@ import kotlinx.coroutines.delay
 /** What the bar takes at the normal text size, with the room around it. */
 internal val PinnedMiniAppBarHeight = 62.dp
 
-private const val UNDO_MS = 6_000L
+private const val UNDO_MS = 10_000L
 
 private data class BarContent(val app: PinnedMiniApp, val invite: MiniAppInvite, val isClosed: Boolean)
 

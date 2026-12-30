@@ -98,6 +98,8 @@ class PinnedMiniAppBarTest {
     fun `the offer to undo ends by itself`() {
         close()
         settle(8_000)
+        compose.onNodeWithText("Undo").assertIsDisplayed()
+        settle(3_000)
         compose.onNodeWithText("Undo").assertDoesNotExist()
         assertNull(pinned)
     }
