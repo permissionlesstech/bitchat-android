@@ -34,25 +34,40 @@ class WifiAwareConnectionTracker(
 
     override fun disconnect(id: String) {
         synchronized(socketBindingLock) {
-            Log.d(TAG, "Disconnecting peer $id")
-            val canonicalId = resolveCanonicalPeerId(id)
-
-            // 1. Close client socket
-            peerSockets.remove(canonicalId)?.let {
-                try { it.close() } catch (e: Exception) { Log.w(TAG, "Error closing socket for $id: ${e.message}") }
-            }
-            socketAliases.entries.removeIf { it.key == id || it.key == canonicalId || it.value == canonicalId }
-
-            // 2. Close server socket
-            serverSockets.remove(canonicalId)?.let {
-                try { it.close() } catch (e: Exception) { Log.w(TAG, "Error closing server socket for $id: ${e.message}") }
-            }
-
-            // Ensure any pending/active network request is explicitly released
-            releaseNetworkRequest(canonicalId)
-            removePendingConnection(id)
-            removePendingConnection(canonicalId)
+            disconnectLocked(id, resolveCanonicalPeerId(id))
         }
+    }
+
+    /**
+     * Atomically disconnects [id] only if [expectedSocket] is still its active socket (or no
+     * socket is registered when [expectedSocket] is `null`).
+     * Returns the disconnected canonical peer ID, or `null` if a different socket owns the peer.
+     */
+    fun disconnectIfCurrent(id: String, expectedSocket: SyncedSocket?): String? =
+        synchronized(socketBindingLock) {
+            val canonicalId = resolveCanonicalPeerId(id)
+            if (peerSockets[canonicalId] !== expectedSocket) return@synchronized null
+            disconnectLocked(id, canonicalId)
+            canonicalId
+        }
+
+    private fun disconnectLocked(id: String, canonicalId: String) {
+        Log.d(TAG, "Disconnecting peer $id")
+        // 1. Close client socket
+        peerSockets.remove(canonicalId)?.let {
+            try { it.close() } catch (e: Exception) { Log.w(TAG, "Error closing socket for $id: ${e.message}") }
+        }
+        socketAliases.entries.removeIf { it.key == id || it.key == canonicalId || it.value == canonicalId }
+
+        // 2. Close server socket
+        serverSockets.remove(canonicalId)?.let {
+            try { it.close() } catch (e: Exception) { Log.w(TAG, "Error closing server socket for $id: ${e.message}") }
+        }
+
+        // Ensure any pending/active network request is explicitly released
+        releaseNetworkRequest(canonicalId)
+        removePendingConnection(id)
+        removePendingConnection(canonicalId)
     }
 
     fun releaseNetworkRequest(id: String) {
@@ -90,6 +105,10 @@ class WifiAwareConnectionTracker(
         val canonicalId = resolveCanonicalPeerId(peerId)
         return peerSockets[canonicalId]
     }
+
+    fun pendingFrameBacklog(recipientPeerID: String? = null): Int =
+        recipientPeerID?.let { getSocketForPeer(it)?.pendingFrameCount() }
+            ?: (peerSockets.values.maxOfOrNull { it.pendingFrameCount() } ?: 0)
 
     fun canonicalPeerId(peerId: String): String = resolveCanonicalPeerId(peerId)
 
