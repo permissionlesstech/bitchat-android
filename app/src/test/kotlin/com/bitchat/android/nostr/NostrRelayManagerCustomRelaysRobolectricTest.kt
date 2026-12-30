@@ -289,6 +289,34 @@ class NostrRelayManagerCustomRelaysRobolectricTest {
         assertTrue(customSocket.sentMessages.any { it.contains(event.id) })
     }
 
+    @Test
+    fun `removing a custom relay keeps a queued recipient inbox on that URL`() {
+        val customUrl = "wss://inbox-keep.example.org"
+        NostrRelaySettings.add(customUrl, NostrRelayManager.builtInRelayUrls)
+        manager.syncCustomRelays()
+        manager.connect()
+        dispatcher.scheduler.runCurrent()
+
+        factory.sockets.first { it.url in NostrRelayManager.builtInRelayUrls }.open()
+        val customSocket = factory.sockets.single { it.url == customUrl }
+
+        val event = sampleEvent("custom-inbox-keep-1")
+        manager.sendEventConfirmed(
+            event,
+            extraRelayUrls = listOf(customUrl)
+        ) { }
+        dispatcher.scheduler.runCurrent()
+
+        NostrRelaySettings.remove(customUrl)
+        manager.syncCustomRelays()
+        dispatcher.scheduler.runCurrent()
+
+        assertFalse(customSocket.closed)
+        customSocket.open()
+        dispatcher.scheduler.runCurrent()
+        assertTrue(customSocket.sentMessages.any { it.contains(event.id) })
+    }
+
     private fun sampleEvent(id: String): NostrEvent = NostrEvent(
         id = id,
         pubkey = "a".repeat(64),

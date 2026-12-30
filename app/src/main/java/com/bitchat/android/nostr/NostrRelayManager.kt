@@ -1345,14 +1345,19 @@ class NostrRelayManager internal constructor(
             .distinct()
         if (validated.isEmpty()) return emptyList()
 
-        val eligibleExtras = validated
-            .filterNot { it in DEFAULT_RELAYS || it in customRelayUrls }
+        val inboxRelays = validated.filterNot { it in DEFAULT_RELAYS }
+        val eligibleExtras = inboxRelays
+            .filterNot { it in customRelayUrls }
             .take(MAX_DIRECT_MESSAGE_EXTRA_RELAYS)
+        // Custom URLs stay connected as user relays, but a recipient inbox still needs
+        // its own ownership entry. Otherwise removing the custom URL drops the socket
+        // while a queued delivery is waiting for that inbox to connect.
+        val ownedInboxes = inboxRelays.filter { it in customRelayUrls || it in eligibleExtras }
         val evicted = mutableListOf<String>()
         synchronized(directMessageExtraRelayUrls) {
             // put() also marks an already-held relay as most recently used.
-            eligibleExtras.forEach { directMessageExtraRelayUrls[it] = Unit }
-            val requested = eligibleExtras.toSet()
+            ownedInboxes.forEach { directMessageExtraRelayUrls[it] = Unit }
+            val requested = ownedInboxes.toSet()
             val iterator = directMessageExtraRelayUrls.keys.iterator()
             while (directMessageExtraRelayUrls.size > MAX_DIRECT_MESSAGE_EXTRA_RELAYS && iterator.hasNext()) {
                 val relayUrl = iterator.next()
