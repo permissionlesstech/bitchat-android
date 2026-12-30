@@ -108,13 +108,9 @@ def fold(raw, slide, w, h):
 
 
 def feature(raw, slide, w, h):
-    def tilted(name, left, top, width, turn):
-        return f"<div style='position:absolute;inset:0;transform:rotate({turn}deg)'>" + device(
-            raw, left, top, width, 2856 / 1280, 4, 23, True)(name) + "</div>"
-    return (f"<h1 style='left:64px;top:128px;font-size:84px'>bitchat</h1>"
-            f"<h1 style='left:67px;top:236px;font-size:42px;font-weight:480;letter-spacing:-.02em;line-height:1.15'>"
-            f"Chat without<br>internet</h1>"
-            + tilted("m_chat", 770, 92, 226, 7) + tilted("p_radar", 560, 48, 226, 7))
+    here = pathlib.Path(__file__).resolve().parent
+    fonts = here.parents[1] / "core/designsystem/src/main/res/font"
+    return (here / "feature.html").read_text().replace("GEIST_DIR", fonts.as_uri())
 
 
 def jobs():
@@ -156,6 +152,7 @@ def main():
         shot = tmp / f"{folder}_{name}.png"
         subprocess.run([chrome, "--headless=new", f"--user-data-dir={tmp}/profile_{folder}_{name}", "--no-first-run",
                         "--hide-scrollbars", "--allow-file-access-from-files", "--force-device-scale-factor=1",
+                        "--virtual-time-budget=4000",  # the feature graphic draws once its fonts are there
                         f"--window-size={w},{h}", f"--screenshot={shot}", html.as_uri()],
                        check=True, capture_output=True, timeout=60)
         flatten(shot, target)

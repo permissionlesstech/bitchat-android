@@ -18,7 +18,8 @@ ROBOTO_FLEX=/tmp/store/RobotoFlex-Regular.ttf \
   tools/store_screenshots/compose.py /tmp/store/raw fastlane/metadata/android/en-US/images
 ```
 
-`compose.py` needs Google Chrome and ImageMagick. Headlines, colors and the order are at its top. Look
+`compose.py` needs Google Chrome and ImageMagick. Headlines, colors and the order are at its top. The feature
+graphic is `feature.html`; to rebuild only that, add `--only featureGraphic`. Look
 at every image before you upload it.
 
 | Folder in `images/` | Play Console field | Pixels |

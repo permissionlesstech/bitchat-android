@@ -1,0 +1,95 @@
+<style>
+@font-face{font-family:Geist Mono;src:url('GEIST_DIR/geist_mono_bold.ttf');font-weight:700}
+@font-face{font-family:Geist Mono;src:url('GEIST_DIR/geist_mono_medium.ttf');font-weight:500}
+canvas{position:absolute;left:0;top:0;width:1024px;height:500px}
+p{position:absolute;left:0;right:0;top:362px;text-align:center;font:500 30px/1.3 Geist Mono;letter-spacing:-.035em;color:#F5F5F5}
+</style>
+<canvas width="2048" height="1000"></canvas>
+<p>The mesh messenger</p>
+<script>
+// The name as a mesh: dots fill the letters, and a loose mesh of the same kind surrounds them.
+const W = 1024, H = 500, GREEN = '50,215,75';
+const c = document.querySelector('canvas').getContext('2d');
+c.scale(2, 2);
+
+// A fixed seed, so that every build draws the same picture.
+let seed = 7;
+const random = () => (seed = (seed * 1664525 + 1013904223) % 4294967296) / 4294967296;
+const distance = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+
+function dot([x, y], radius, color) {
+  c.fillStyle = color;
+  c.beginPath();
+  c.arc(x, y, radius, 0, 2 * Math.PI);
+  c.fill();
+}
+
+function line(a, b, color, width) {
+  c.strokeStyle = color;
+  c.lineWidth = width;
+  c.beginPath();
+  c.moveTo(...a);
+  c.lineTo(...b);
+  c.stroke();
+}
+
+/** Calls draw(a, b, closeness) for every pair of dots nearer than reach. */
+function link(dots, reach, draw) {
+  dots.forEach((a, i) => dots.slice(i + 1).forEach(b => {
+    const d = distance(a, b);
+    if (d < reach) draw(a, b, 1 - d / reach);
+  }));
+}
+
+/** Up to count dots, each made by next() and at least gap apart. */
+function scatter(count, tries, gap, next, accepts) {
+  const dots = [];
+  while (tries-- && dots.length < count) {
+    const dot = next();
+    if (accepts(dot) && dots.every(other => distance(other, dot) > gap)) dots.push(dot);
+  }
+  return dots;
+}
+
+/** Tells whether a point is inside the letters. */
+function letters() {
+  const canvas = Object.assign(document.createElement('canvas'), { width: W, height: H });
+  const text = canvas.getContext('2d');
+  text.font = '700 224px Geist Mono';
+  text.letterSpacing = '-12px';
+  text.textAlign = 'center';
+  text.fillText('bitchat', 506, 300);
+  const pixels = text.getImageData(0, 0, W, H).data;
+  return (x, y) => x >= 0 && y >= 0 && x < W && y < H && pixels[((y | 0) * W + (x | 0)) * 4 + 3] > 128;
+}
+
+function draw() {
+  const glow = c.createRadialGradient(512, 235, 40, 512, 235, 620);
+  glow.addColorStop(0, '#0c2a12');
+  glow.addColorStop(1, '#000');
+  c.fillStyle = glow;
+  c.fillRect(0, 0, W, H);
+
+  const inside = letters();
+  const steps = [-14, -7, 0, 7, 14];
+  const name = scatter(1500, 60000, 7, () => [random() * W, random() * 400], p => inside(...p));
+  const around = scatter(330, 19800, 30, () => [random() * 1100 - 38, random() * 576 - 38], ([x, y]) =>
+    !(y > 345 && y < 425 && x > 320 && x < 704) && !steps.some(i => steps.some(j => inside(x + i, y + j))));
+
+  link(around, 58, (a, b, near) => line(a, b, `rgba(${GREEN},${.42 * near})`, 1));
+  for (const a of around) for (const b of name) {
+    const d = distance(a, b);
+    if (d < 30) line(a, b, `rgba(${GREEN},${.45 * (1 - d / 30)})`, .8);
+  }
+  around.forEach(p => dot(p, 1.5 + random() * 1.3, `rgba(${GREEN},.65)`));
+
+  link(name, 14.5, (a, b, near) => {
+    if (inside((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)) line(a, b, `rgba(80,235,105,${.45 + .55 * near})`, 1.5);
+  });
+  c.shadowColor = '#32D74B';
+  c.shadowBlur = 14;
+  name.forEach(p => dot(p, 2.5, random() < .12 ? '#fff' : '#7dfb90'));
+}
+
+Promise.all(['700 224px Geist Mono', '500 30px Geist Mono'].map(font => document.fonts.load(font))).then(draw);
+</script>
