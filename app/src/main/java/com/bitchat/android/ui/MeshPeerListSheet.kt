@@ -1147,6 +1147,11 @@ fun PrivateChatSheet(
                             // The close button of a sheet follows.
                             val gap = Modifier.padding(end = if (isPage) 0.dp else 2.dp)
                             var showChessDialog by remember { mutableStateOf(false) }
+                            val chessMatches by ChessSessionManager.shared.matches.collectAsStateWithLifecycle()
+                            val pendingChessInvite = chessMatches.values.firstOrNull { session ->
+                                session.status == com.bitchat.android.chess.ChessMatchStatus.INCOMING_INVITE &&
+                                    ChessSessionManager.shared.matchesForPeer(peerID).any { it.id == session.id }
+                            }
                             if (!isGroupConversation) {
                                 ConversationHeaderAction(
                                     onClick = {
@@ -1156,12 +1161,24 @@ fun PrivateChatSheet(
                                         }
                                         showChessDialog = true
                                     },
-                                    contentDescription = stringResource(R.string.chess_play),
+                                    contentDescription = if (pendingChessInvite != null) {
+                                        stringResource(
+                                            R.string.chess_challenged_you,
+                                            pendingChessInvite.opponentName,
+                                            pendingChessInvite.opponentRating
+                                        )
+                                    } else {
+                                        stringResource(R.string.chess_play)
+                                    },
                                     modifier = gap
                                 ) {
                                     Text(
                                         text = "♟",
-                                        color = palette.ink,
+                                        color = if (pendingChessInvite != null) {
+                                            com.bitchat.android.ui.chess.ChessThemeColors.PrimaryGreen
+                                        } else {
+                                            palette.ink
+                                        },
                                         fontSize = 19.sp
                                     )
                                 }
