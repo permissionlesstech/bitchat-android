@@ -2,7 +2,7 @@ package com.bitchat.android.mesh
 
 import android.content.Context
 import android.util.Log
-import com.bitchat.android.favorites.FavoriteControlMessage
+import com.bitchat.android.invite.FriendInviteSupport
 import com.bitchat.android.model.BitchatFilePacket
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.PeerCapabilities
@@ -39,6 +39,13 @@ class UnifiedMeshService(
     private val serviceScope = CoroutineScope(Dispatchers.Default + SupervisorJob())
     private val powerManager = PowerManager.getInstance(context.applicationContext)
     private var announcementJob: Job? = null
+
+    init {
+        // Viewers answer the streamer over whichever transport this service would stream on.
+        LiveVideoIngress.feedback = { streamerPeerID, isPrivate, payload ->
+            sendVideoFeedback(streamerPeerID, isPrivate, payload)
+        }
+    }
 
     override val myPeerID: String
         get() = bluetooth.myPeerID
@@ -131,11 +138,10 @@ class UnifiedMeshService(
         } catch (_: Exception) {
             null
         }
-        val content = FavoriteControlMessage.encode(isFavorite, myNpub)
         val nickname = getPeerNicknames()[peerID] ?: peerID
-        if (hasEstablishedSession(peerID)) {
-            sendPrivateMessage(content, peerID, nickname, java.util.UUID.randomUUID().toString())
-        }
+        if (!hasEstablishedSession(peerID)) return
+        val content = FriendInviteSupport.meshFavoriteControl(context, this, peerID, isFavorite, myNpub)
+        sendPrivateMessage(content, peerID, nickname, java.util.UUID.randomUUID().toString())
     }
 
     override fun sendVerifyChallenge(peerID: String, noiseKeyHex: String, nonceA: ByteArray) {
@@ -173,6 +179,14 @@ class UnifiedMeshService(
         when {
             isBleEnabled() -> bluetooth.broadcastGroupMessage(payload, recordForGossip)
             else -> wifiService()?.broadcastGroupMessage(payload, recordForGossip)
+        }
+    }
+
+    override fun broadcastCrewBeacon(payload: ByteArray, senderID: ByteArray) {
+        if (isBleEnabled()) {
+            bluetooth.broadcastCrewBeacon(payload, senderID)
+        } else {
+            wifiService()?.broadcastCrewBeacon(payload, senderID)
         }
     }
 
@@ -271,6 +285,24 @@ class UnifiedMeshService(
             isBleConnected(recipientPeerID) || isBleEnabled() ->
                 bluetooth.sendVideoFrame(recipientPeerID, payload)
             else -> wifiService()?.sendVideoFrame(recipientPeerID, payload)
+        }
+    }
+
+    override fun sendVideoFeedback(streamerPeerID: String, isPrivate: Boolean, payload: ByteArray) {
+        if (isPrivate) {
+            // The report rides the same Noise session the stream does.
+            when {
+                isWifiReady(streamerPeerID) -> wifiService()?.sendVideoFeedback(streamerPeerID, true, payload)
+                isBleReady(streamerPeerID) -> bluetooth.sendVideoFeedback(streamerPeerID, true, payload)
+                isWifiConnected(streamerPeerID) -> wifiService()?.sendVideoFeedback(streamerPeerID, true, payload)
+                else -> bluetooth.sendVideoFeedback(streamerPeerID, true, payload)
+            }
+            return
+        }
+        when {
+            shouldUseWifiForLiveVideo(null) -> wifiService()?.sendVideoFeedback(streamerPeerID, false, payload)
+            isBleEnabled() -> bluetooth.sendVideoFeedback(streamerPeerID, false, payload)
+            else -> wifiService()?.sendVideoFeedback(streamerPeerID, false, payload)
         }
     }
 

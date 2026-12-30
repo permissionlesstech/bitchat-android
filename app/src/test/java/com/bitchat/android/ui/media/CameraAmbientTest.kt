@@ -77,4 +77,33 @@ class CameraAmbientTest {
         assertEquals(r, g)
         assertEquals(g, b)
     }
+
+    @Test
+    fun aFinePatternStaysTheSameWhenItMovesByAPixel() {
+        val width = 640
+        val height = 480
+        val chroma = ByteBuffer.allocate((width / 2) * (height / 2)).apply {
+            for (i in 0 until capacity()) put(i, 128.toByte())
+        }
+        // A black and white rug whose lines are far narrower than the patch behind one pixel.
+        fun rug(shift: Int): CameraAmbient.Sample {
+            val y = ByteBuffer.allocate(width * height)
+            for (row in 0 until height) for (column in 0 until width) {
+                y.put(row * width + column, (if ((column + shift) / 5 % 2 == 0) 220 else 20).toByte())
+            }
+            return CameraAmbient.sample(
+                width = width, height = height,
+                y = y, yRowStride = width, yPixelStride = 1,
+                u = chroma, v = chroma, uvRowStride = width / 2, uvPixelStride = 1,
+                rotationDegrees = 0, mirrored = false
+            )
+        }
+        val before = rug(shift = 0)
+        for (shift in 1..9) {
+            val after = rug(shift)
+            for (row in 0 until before.height) for (column in 0 until before.width) {
+                assertEquals(before.gray(column, row).toFloat(), after.gray(column, row).toFloat(), 40f)
+            }
+        }
+    }
 }
