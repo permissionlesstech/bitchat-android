@@ -395,10 +395,7 @@ abstract class GroupEngine<E : MeshGroupEnvironment> protected constructor(
 
     /** Opens sessions with members in range, without which they could not hear us live. */
     fun prepareLiveVoice(conversationID: String) = post {
-        val ownFingerprint = environment.myFingerprint()
-        store.group(conversationID)?.members.orEmpty()
-            .filter { it.fingerprint != ownFingerprint }
-            .forEach { environment.requestSession(it.fingerprint) }
+        coordinator.prepareLiveVoice(conversationID)
     }
 
     /**

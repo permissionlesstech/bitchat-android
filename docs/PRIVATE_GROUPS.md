@@ -141,6 +141,14 @@ An admin answers each request that is newer than the last one they answered from
 person, with at most six answers a minute for each person. Someone removed since the
 admin's app started gets their removal notice as the answer.
 
+While a group remains unsolicited (someone else added us and we have not participated
+yet), a device does not add its own or favorites' Nostr keys to the roster, send admin
+state replies or key-request answers, recognize non-favorite Nostr senders from the
+roster, or send outbound Nostr key requests. For an unsolicited group, Nostr messages
+that cannot be opened yet are dropped instead of waiting for a key, and Nostr state
+updates do not trigger new key requests. Key recovery does not start new Noise sessions
+either, so BLE key recovery remains allowed only for already-connected admins.
+
 ### Invite link
 
 An admin makes the link on the group's page. It introduces the inviter and names the group, and
@@ -343,8 +351,9 @@ still shown.
 - **Live.** A hold on the composer's microphone or in the
   [walkie-talkie](WALKIE_TALKIE.md) streams to each member in range over their own Noise
   session. Packets name the group, and both ends check membership against their own copy
-  of it ([Live voice v1](LIVE_VOICE_V1.md#private-group)). Opening a group starts sessions
-  with the members in range.
+  of it ([Live voice v1](LIVE_VOICE_V1.md#private-group)). Opening a group or preparing
+  live voice starts sessions with the members in range, except in an unsolicited group,
+  where new session requests wait until the user participates.
 - **Voice note.** The finished recording is encrypted, uploaded to a public server and
   announced to the group in an ordinary group message that holds the key
   ([Remote media v1](REMOTE_MEDIA_V1.md)). It therefore needs internet, also when members

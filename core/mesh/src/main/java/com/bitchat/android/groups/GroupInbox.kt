@@ -46,7 +46,10 @@ class GroupInbox(
 
     private class KeyRetry(val attempt: Int, val atMs: Long)
 
-    fun onMessage(payload: ByteArray, viaNostr: Boolean) {
+    fun onMessage(payload: ByteArray, viaNostr: Boolean) =
+        handleMessage(payload, viaNostr, allowKeyRequests = true)
+
+    private fun handleMessage(payload: ByteArray, viaNostr: Boolean, allowKeyRequests: Boolean) {
         val envelope = GroupMessageEnvelope.decode(payload) ?: return
         val conversationID = GroupIds.peerID(envelope.groupID)
         val waiting = Waiting(
@@ -61,12 +64,12 @@ class GroupInbox(
             return
         }
         if (envelope.epoch < record.group.epoch) return
-        if (envelope.epoch > record.group.epoch) return waitForKey(waiting, record)
+        if (envelope.epoch > record.group.epoch) return waitForKey(waiting, record, allowKeyRequests)
         val plaintext = try {
             GroupCrypto.openMessage(envelope, record.key.bytes)
         } catch (_: GroupCryptoException.DecryptionFailed) {
             // Two admins rotated at once and we hold the key that lost.
-            return waitForKey(waiting, record)
+            return waitForKey(waiting, record, allowKeyRequests)
         } catch (_: GroupCryptoException) {
             return
         }
@@ -74,10 +77,14 @@ class GroupInbox(
     }
 
     /** Retries what can be opened now that a state was accepted. */
-    fun onStateAccepted(conversationID: String) {
-        lastKeySyncMs.keys.removeAll { it.first == conversationID }
-        keyRetries.remove(conversationID)
-        val epoch = store.group(conversationID)?.epoch ?: return
+    fun onStateAccepted(conversationID: String, viaNostr: Boolean = false) {
+        val record = store.record(conversationID) ?: return
+        val allowKeyRequests = !viaNostr || !record.isUnsolicited
+        if (allowKeyRequests) {
+            lastKeySyncMs.keys.removeAll { it.first == conversationID }
+            keyRetries.remove(conversationID)
+        }
+        val epoch = record.group.epoch
         val ready = mutableListOf<Waiting>()
         awaitingInvite.removeAll { it.conversationID == conversationID && ready.add(it) }
         awaitingKey.remove(conversationID)?.let { queue ->
@@ -86,9 +93,13 @@ class GroupInbox(
             if (later.isNotEmpty()) awaitingKey[conversationID] = ArrayDeque(later)
         }
         ready.filter { it.epoch == epoch && it.expiresAtMs > environment.nowMs }
-            .forEach { onMessage(it.payload, viaNostr = it.viaNostr) }
+            .forEach {
+                handleMessage(it.payload, viaNostr = it.viaNostr, allowKeyRequests = allowKeyRequests)
+            }
         // Messages for an even newer epoch still need asking about.
-        awaitingKey[conversationID]?.let { scheduleKeyRetry(conversationID) }
+        if (allowKeyRequests) {
+            awaitingKey[conversationID]?.let { scheduleKeyRetry(conversationID) }
+        }
     }
 
     /** Asks an admin who just came into range for keys we are missing. */
@@ -248,8 +259,10 @@ class GroupInbox(
         if (store.recordVerifiedRoute(record.group.peerID, member, pubkeyHex)) onRouteLearned()
     }
 
-    private fun waitForKey(waiting: Waiting, record: GroupRecord) {
+    private fun waitForKey(waiting: Waiting, record: GroupRecord, allowKeyRequests: Boolean) {
+        if (waiting.viaNostr && record.isUnsolicited) return
         awaitingKey.getOrPut(waiting.conversationID, ::ArrayDeque).enqueue(waiting)
+        if (!allowKeyRequests) return
         askAdmins(record, waiting.epoch)
         scheduleKeyRetry(waiting.conversationID)
     }
@@ -314,10 +327,14 @@ class GroupInbox(
 
         val peerID = environment.connectedPeerID(admin)
         // Once a session is up, onPeerConnected asks again.
-        if (peerID == null) environment.requestSession(admin)
-        val pubkeyHex = group.member(admin)
-            ?.let(environment::nostrPubkeyHex)
-            ?.takeIf { environment.isNostrConnected }
+        if (peerID == null && !record.isUnsolicited) environment.requestSession(admin)
+        val pubkeyHex = if (record.isUnsolicited) {
+            null
+        } else {
+            group.member(admin)
+                ?.let(environment::nostrPubkeyHex)
+                ?.takeIf { environment.isNostrConnected }
+        }
         if (peerID == null && pubkeyHex == null) return
 
         val request = GroupKeySyncRequest.makeSigned(
