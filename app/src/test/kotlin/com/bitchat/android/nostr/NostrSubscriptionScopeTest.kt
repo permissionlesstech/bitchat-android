@@ -41,7 +41,6 @@ class NostrSubscriptionScopeTest {
         NostrRelayManager.shared.clearAllOnPanic(reconnect = false)
         NostrRelayManager.shared.disconnect()
         clearIdentityCaches()
-        GeohashAliasRegistry.clear()
         GeohashConversationRegistry.clear()
     }
 
@@ -54,7 +53,6 @@ class NostrSubscriptionScopeTest {
         panicReconnectWithheldFlag().set(previousPanicReconnectWithheld)
         LocationChannelManager.getInstance(app).select(ChannelID.Mesh)
         clearIdentityCaches()
-        GeohashAliasRegistry.clear()
         GeohashConversationRegistry.clear()
     }
 
