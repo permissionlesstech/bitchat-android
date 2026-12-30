@@ -55,6 +55,22 @@ class NostrRelayManager internal constructor(
     )
 
     companion object {
+        /**
+         * Relays that carry private messages, the same set as iOS `builtInRelays`.
+         *
+         * A relay belongs here only if it returns the NIP-59 gift wraps (kind 1059) it accepts,
+         * without NIP-42 AUTH, and works over Tor. An `OK` alone is not enough: relay.damus.io
+         * acknowledges gift wraps and then never serves them.
+         *
+         * Declared before [shared], whose `init` block reads it.
+         */
+        private val DEFAULT_RELAYS = listOf(
+            "wss://relay.primal.net",
+            "wss://relay.ditto.pub",
+            "wss://nostr.bitcoiner.social",
+            "wss://nostr.data.haus"
+        )
+
         @JvmStatic
         val shared = NostrRelayManager()
         
@@ -89,14 +105,6 @@ class NostrRelayManager internal constructor(
             return shared
         }
 
-        // Default relay list (same as iOS)
-        private val DEFAULT_RELAYS = listOf(
-            "wss://relay.damus.io",
-            "wss://relay.primal.net",
-            "wss://offchain.pub",
-            "wss://nostr21.com"
-        )
-        
         // Reconnect backoff lives in RelayReconnectPolicy.
 
         // Track gift-wraps we initiated for logging (bounded so unacknowledged/timed-out publishes
@@ -1057,16 +1065,9 @@ class NostrRelayManager internal constructor(
     }
 
     init {
-        // Initialize with default relays - avoid static initialization order issues
         try {
-            val defaultRelayUrls = listOf(
-                "wss://relay.damus.io",
-                "wss://relay.primal.net",
-                "wss://offchain.pub",
-                "wss://nostr21.com"
-            )
-            relaysList.addAll(defaultRelayUrls.map { Relay(it) })
-            nonLiveRelayUrls.addAll(defaultRelayUrls)
+            relaysList.addAll(DEFAULT_RELAYS.map { Relay(it) })
+            nonLiveRelayUrls.addAll(DEFAULT_RELAYS)
             _relays.value = relaysList.map { it.copy() }
             updateConnectionStatus()
             LiveLocationPrivacyGate.addRevocationListener(::revokeLiveLocationAccess)

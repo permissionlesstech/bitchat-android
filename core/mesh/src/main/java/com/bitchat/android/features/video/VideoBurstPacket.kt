@@ -5,8 +5,11 @@ import java.security.SecureRandom
 
 /** Codec identifiers carried by a live video START packet. */
 enum class LiveVideoCodec(val value: Int) {
-    /** H.264 Constrained Baseline, Annex B access units; every IDR carries SPS and PPS in-band. */
-    H264_ANNEX_B(0x01);
+    /** H.264 (no B-frames), Annex B access units; every IDR carries SPS and PPS in-band. */
+    H264_ANNEX_B(0x01),
+
+    /** HEVC Main (no B-frames), Annex B access units; every IRAP carries VPS, SPS and PPS in-band. */
+    HEVC_ANNEX_B(0x02);
 
     companion object {
         fun fromValue(value: Int): LiveVideoCodec? = entries.firstOrNull { it.value == value }
@@ -16,8 +19,11 @@ enum class LiveVideoCodec(val value: Int) {
 /** Optional audio track codec carried by a live video START packet. */
 enum class LiveVideoAudioCodec(val value: Int) {
     NONE(0x00),
-    /** Raw (ADTS-less) AAC-LC access units, 16 kHz mono; the same encoding as live voice v1. */
-    AAC_LC_16K_MONO(0x01);
+    /** Raw (ADTS-less) AAC-LC access units, 16 kHz mono, 64 ms each; the same encoding as live voice v1. */
+    AAC_LC_16K_MONO(0x01),
+
+    /** Opus, 16 kHz mono: each unit holds one or more 20 ms packets, see [LiveAudioFrames]. */
+    OPUS_16K_MONO(0x02);
 
     companion object {
         fun fromValue(value: Int): LiveVideoAudioCodec? = entries.firstOrNull { it.value == value }
@@ -31,9 +37,48 @@ data class LiveVideoConfig(
     val height: Int,
     val fps: Int,
     val bitrateKbps: Int,
-    val audioCodec: LiveVideoAudioCodec
+    val audioCodec: LiveVideoAudioCodec,
+    /**
+     * Longest time, in ms, between a source shard and the last parity packet that can repair it.
+     * Viewers hold pictures and sound back by at least this long, so repairs land before they show.
+     */
+    val repairWindowMs: Int = 0
 ) {
     val hasAudio: Boolean get() = audioCodec != LiveVideoAudioCodec.NONE
+}
+
+/**
+ * Framing of an Opus audio unit: `[length: UInt8][packet]` repeated, one 20 ms packet each.
+ * Several packets share one unit so the entry header is paid once per 60 ms, not once per 20 ms.
+ */
+object LiveAudioFrames {
+    const val OPUS_PACKET_MS = 20
+    const val MAX_PACKETS_PER_UNIT = 6
+
+    fun pack(packets: List<ByteArray>): ByteArray? {
+        if (packets.isEmpty() || packets.size > MAX_PACKETS_PER_UNIT) return null
+        if (packets.any { it.isEmpty() || it.size > 0xFF }) return null
+        val output = ByteArrayOutputStream(packets.sumOf { it.size + 1 })
+        packets.forEach { packet ->
+            output.write(packet.size)
+            output.write(packet)
+        }
+        return output.toByteArray()
+    }
+
+    /** Returns null when the unit is malformed. */
+    fun unpack(unit: ByteArray): List<ByteArray>? {
+        val packets = ArrayList<ByteArray>(3)
+        var cursor = 0
+        while (cursor < unit.size) {
+            val length = unit[cursor].toInt() and 0xFF
+            cursor++
+            if (length == 0 || unit.size - cursor < length) return null
+            packets += unit.copyOfRange(cursor, cursor + length)
+            cursor += length
+        }
+        return packets.takeIf { it.isNotEmpty() && it.size <= MAX_PACKETS_PER_UNIT }
+    }
 }
 
 /** Media track of one entry inside a data shard. */
@@ -50,6 +95,10 @@ enum class LiveVideoTrack(val value: Int) {
  * One fragment (or the whole) of a media unit inside a data shard.
  *
  * `[flags: UInt8][unitSeq: UInt16][ptsMs: UInt32][fragIndex: UInt8][fragCount: UInt8][length: UInt16][bytes]`
+ *
+ * A video unit that is not a keyframe names the unit it was predicted from: [referenceBack] is how
+ * many units back that one is (1 = the unit before). A viewer may decode a unit once the one it
+ * names was decoded, so losing a unit that nothing names ([discardable]) costs one picture only.
  */
 class LiveVideoEntry(
     val track: LiveVideoTrack,
@@ -58,7 +107,11 @@ class LiveVideoEntry(
     val ptsMs: Long,
     val fragmentIndex: Int,
     val fragmentCount: Int,
-    val bytes: ByteArray
+    val bytes: ByteArray,
+    /** No later unit is predicted from this one. Video only, never a keyframe. */
+    val discardable: Boolean = false,
+    /** 1…7 for a video unit that is not a keyframe; 0 for keyframes and audio. */
+    val referenceBack: Int = if (track == LiveVideoTrack.VIDEO && !keyframe) 1 else 0
 ) {
     val encodedSize: Int get() = HEADER_SIZE + bytes.size
 
@@ -66,6 +119,7 @@ class LiveVideoEntry(
         other is LiveVideoEntry && track == other.track && keyframe == other.keyframe &&
             unitSequence == other.unitSequence && ptsMs == other.ptsMs &&
             fragmentIndex == other.fragmentIndex && fragmentCount == other.fragmentCount &&
+            discardable == other.discardable && referenceBack == other.referenceBack &&
             bytes.contentEquals(other.bytes)
 
     override fun hashCode(): Int {
@@ -80,6 +134,11 @@ class LiveVideoEntry(
         const val HEADER_SIZE = 11
         private const val FLAG_TRACK_MASK = 0x03
         private const val FLAG_KEYFRAME = 0x04
+        private const val FLAG_DISCARDABLE = 0x08
+        private const val REFERENCE_SHIFT = 4
+        private const val REFERENCE_MASK = 0x07
+        const val MAX_REFERENCE_BACK = REFERENCE_MASK
+        private const val FLAG_RESERVED = 0x80
 
         fun isValid(entry: LiveVideoEntry): Boolean =
             entry.unitSequence in 0..0xFFFF &&
@@ -87,11 +146,18 @@ class LiveVideoEntry(
                 entry.fragmentCount in 1..0xFF &&
                 entry.fragmentIndex in 0 until entry.fragmentCount &&
                 entry.bytes.isNotEmpty() && entry.bytes.size <= 0xFFFF &&
-                (!entry.keyframe || entry.track == LiveVideoTrack.VIDEO)
+                (!entry.keyframe || entry.track == LiveVideoTrack.VIDEO) &&
+                when {
+                    entry.track != LiveVideoTrack.VIDEO || entry.keyframe ->
+                        entry.referenceBack == 0 && !entry.discardable
+                    else -> entry.referenceBack in 1..MAX_REFERENCE_BACK
+                }
 
         internal fun encodeAll(entries: List<LiveVideoEntry>, output: ByteArrayOutputStream) {
             entries.forEach { entry ->
-                val flags = entry.track.value or (if (entry.keyframe) FLAG_KEYFRAME else 0)
+                val flags = entry.track.value or (if (entry.keyframe) FLAG_KEYFRAME else 0) or
+                    (if (entry.discardable) FLAG_DISCARDABLE else 0) or
+                    ((entry.referenceBack and REFERENCE_MASK) shl REFERENCE_SHIFT)
                 output.write(flags)
                 output.writeU16(entry.unitSequence)
                 output.writeU32(entry.ptsMs)
@@ -109,7 +175,7 @@ class LiveVideoEntry(
             while (cursor < end) {
                 if (end - cursor < HEADER_SIZE) return null
                 val flags = data.u8(cursor)
-                if (flags and (FLAG_TRACK_MASK or FLAG_KEYFRAME).inv() != 0) return null
+                if (flags and FLAG_RESERVED != 0) return null
                 val track = LiveVideoTrack.fromValue(flags and FLAG_TRACK_MASK) ?: return null
                 val keyframe = flags and FLAG_KEYFRAME != 0
                 val sequence = data.u16(cursor + 1)
@@ -126,7 +192,9 @@ class LiveVideoEntry(
                     pts,
                     fragmentIndex,
                     fragmentCount,
-                    data.copyOfRange(cursor, cursor + length)
+                    data.copyOfRange(cursor, cursor + length),
+                    discardable = flags and FLAG_DISCARDABLE != 0,
+                    referenceBack = (flags ushr REFERENCE_SHIFT) and REFERENCE_MASK
                 )
                 if (!isValid(entry)) return null
                 entries += entry
@@ -183,6 +251,18 @@ class VideoBurstPacket private constructor(
         ) : Kind
 
         data object Canceled : Kind
+
+        /**
+         * Sent by a viewer to the streamer, never by the streamer. [queueDelayMs] is how much
+         * later packets arrive now than the fastest ones did; [received] of [expected] packets
+         * arrived since the viewer's previous report.
+         */
+        data class Feedback(
+            val needsKeyframe: Boolean,
+            val queueDelayMs: Int,
+            val received: Int,
+            val expected: Int
+        ) : Kind
     }
 
     fun encode(): ByteArray {
@@ -200,6 +280,7 @@ class VideoBurstPacket private constructor(
                 output.write(config.fps)
                 output.writeU16(config.bitrateKbps)
                 output.write(config.audioCodec.value)
+                output.writeU16(config.repairWindowMs)
             }
             is Kind.Data -> {
                 output.write(KIND_DATA)
@@ -224,6 +305,13 @@ class VideoBurstPacket private constructor(
                 output.writeU16(packetKind.packets)
             }
             Kind.Canceled -> output.write(KIND_CANCELED)
+            is Kind.Feedback -> {
+                output.write(KIND_FEEDBACK)
+                output.write(if (packetKind.needsKeyframe) FEEDBACK_NEEDS_KEYFRAME else 0)
+                output.writeU16(packetKind.queueDelayMs)
+                output.writeU16(packetKind.received)
+                output.writeU16(packetKind.expected)
+            }
         }
         return output.toByteArray()
     }
@@ -253,6 +341,26 @@ class VideoBurstPacket private constructor(
         private const val KIND_END = 0x02
         private const val KIND_PARITY = 0x03
         private const val KIND_CANCELED = 0x04
+        private const val KIND_FEEDBACK = 0x05
+        private const val FEEDBACK_NEEDS_KEYFRAME = 0x01
+        const val MAX_REPAIR_WINDOW_MS = 5_000
+
+        /** How a transport ranks a live video packet when a link queue must drop something. */
+        const val PRIORITY_PARITY = 0
+        const val PRIORITY_MEDIA = 1
+        const val PRIORITY_CONTROL = 2
+
+        /** Rank of an encoded packet; anything unreadable counts as media. */
+        fun priorityOf(encoded: ByteArray): Int = when {
+            encoded.size < HEADER_SIZE -> PRIORITY_MEDIA
+            encoded.u8(STREAM_ID_SIZE + 2) == KIND_PARITY -> PRIORITY_PARITY
+            encoded.u8(STREAM_ID_SIZE + 2) == KIND_DATA -> PRIORITY_MEDIA
+            else -> PRIORITY_CONTROL
+        }
+
+        /** Whether an encoded packet is a viewer's report, which travels toward the streamer. */
+        fun isFeedback(encoded: ByteArray): Boolean =
+            encoded.size >= HEADER_SIZE && encoded.u8(STREAM_ID_SIZE + 2) == KIND_FEEDBACK
         private val random = SecureRandom()
 
         fun create(streamID: ByteArray, sequence: Int, kind: Kind): VideoBurstPacket? {
@@ -262,7 +370,8 @@ class VideoBurstPacket private constructor(
                     kind.config.height in 16..MAX_DIMENSION &&
                     kind.config.width % 2 == 0 && kind.config.height % 2 == 0 &&
                     kind.config.fps in 1..MAX_FPS &&
-                    kind.config.bitrateKbps in 1..0xFFFF
+                    kind.config.bitrateKbps in 1..0xFFFF &&
+                    kind.config.repairWindowMs in 0..MAX_REPAIR_WINDOW_MS
                 is Kind.Data -> kind.block in 0..0xFFFF &&
                     kind.index in 0 until MAX_BLOCK_SOURCE_SHARDS &&
                     kind.entriesRegion.size in 1..MAX_ENTRIES_REGION &&
@@ -277,6 +386,8 @@ class VideoBurstPacket private constructor(
                     kind.audioUnits in 0..0xFFFF &&
                     kind.packets in 0..0xFFFF
                 Kind.Canceled -> true
+                is Kind.Feedback -> kind.queueDelayMs in 0..0xFFFF &&
+                    kind.expected in 0..0xFFFF && kind.received in 0..kind.expected
             }
             if (!valid) return null
             return VideoBurstPacket(streamID.copyOf(), sequence, kind)
@@ -289,7 +400,7 @@ class VideoBurstPacket private constructor(
             val body = HEADER_SIZE
             val kind: Kind = when (data.u8(STREAM_ID_SIZE + 2)) {
                 KIND_START -> {
-                    if (data.size != body + 10 || data.u8(body) != VERSION) return null
+                    if (data.size != body + 12 || data.u8(body) != VERSION) return null
                     val codec = LiveVideoCodec.fromValue(data.u8(body + 1)) ?: return null
                     val audio = LiveVideoAudioCodec.fromValue(data.u8(body + 9)) ?: return null
                     Kind.Start(
@@ -299,7 +410,8 @@ class VideoBurstPacket private constructor(
                             height = data.u16(body + 4),
                             fps = data.u8(body + 6),
                             bitrateKbps = data.u16(body + 7),
-                            audioCodec = audio
+                            audioCodec = audio,
+                            repairWindowMs = data.u16(body + 10)
                         )
                     )
                 }
@@ -331,6 +443,17 @@ class VideoBurstPacket private constructor(
                 KIND_CANCELED -> {
                     if (data.size != body) return null
                     Kind.Canceled
+                }
+                KIND_FEEDBACK -> {
+                    if (data.size != body + 7) return null
+                    val flags = data.u8(body)
+                    if (flags and FEEDBACK_NEEDS_KEYFRAME.inv() != 0) return null
+                    Kind.Feedback(
+                        needsKeyframe = flags and FEEDBACK_NEEDS_KEYFRAME != 0,
+                        queueDelayMs = data.u16(body + 1),
+                        received = data.u16(body + 3),
+                        expected = data.u16(body + 5)
+                    )
                 }
                 else -> return null
             }

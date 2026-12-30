@@ -54,22 +54,18 @@ internal data class ConversationSummary(
 }
 
 internal fun buildConversationSummaries(
-    unreadConversationIDs: Set<String>,
+    unreadMessageIDs: Map<String, Set<String>>,
     privateChats: Map<String, List<BitchatMessage>>,
     myPeerID: String,
     canonicalize: (String) -> String,
-    isMessageRead: (BitchatMessage) -> Boolean,
-    persistedUnreadCounts: Map<String, Int> = emptyMap(),
     /** Shown when no message or contact names the other side; never an internal ID. */
     unnamedLabel: String = "Unknown"
 ): List<ConversationSummary> {
     if (privateChats.isEmpty()) return emptyList()
 
-    val unreadCanonicalIDs = unreadConversationIDs
-        .mapTo(mutableSetOf()) { canonicalize(it).lowercase() }
-    val unreadCountsByCanonicalID = persistedUnreadCounts.entries
+    val unreadCountsByCanonicalID = unreadMessageIDs.entries
         .groupingBy { canonicalize(it.key).lowercase() }
-        .fold(0) { total, entry -> total + entry.value }
+        .fold(0) { total, entry -> total + entry.value.size }
     val aliasesByCanonicalID = linkedMapOf<String, MutableSet<String>>()
     val messagesByCanonicalID = linkedMapOf<String, MutableList<BitchatMessage>>()
     val displayCanonicalIDByNormalized = linkedMapOf<String, String>()
@@ -101,16 +97,6 @@ internal fun buildConversationSummaries(
             isOutgoing(it) || it.isAppNotice
         }
         val latestIncoming = incoming.maxWithOrNull(messageArrivalOrder)
-        val canonicalUnread = conversationID.lowercase() in unreadCanonicalIDs
-        val persistedUnreadCount = unreadCountsByCanonicalID[conversationID.lowercase()] ?: 0
-        val unreadCount = maxOf(
-            persistedUnreadCount,
-            if (canonicalUnread && incoming.isNotEmpty()) {
-                incoming.count { !isMessageRead(it) }.coerceAtLeast(1)
-            } else {
-                0
-            }
-        )
         val aliases = aliasesByCanonicalID[normalizedConversationID].orEmpty()
         val nostrPubkey = latestIncoming?.senderNostrPubkey ?: latest.senderNostrPubkey
         val isNostrConversation = nostrPubkey != null ||
@@ -126,7 +112,7 @@ internal fun buildConversationSummaries(
         ConversationSummary(
             conversationID = conversationID,
             displayName = displayName,
-            unreadCount = unreadCount,
+            unreadCount = unreadCountsByCanonicalID[conversationID.lowercase()] ?: 0,
             latestMessageAt = latest.receivedAt(),
             latestActivityOrder = latest.arrivalOrder(),
             latestMessageType = preview.type,
@@ -154,10 +140,9 @@ internal fun buildGroupConversationSummaries(
     groups: List<BitchatGroup>,
     newGroupIDs: Set<String>,
     addedAtMs: Map<String, Long>,
-    unreadConversationIDs: Set<String>,
+    unreadMessageIDs: Map<String, Set<String>>,
     privateChats: Map<String, List<BitchatMessage>>,
     myPeerID: String,
-    persistedUnreadCounts: Map<String, Int> = emptyMap(),
     crewPins: Map<String, CrewGroupPins> = emptyMap(),
     myFingerprint: String = ""
 ): List<ConversationSummary> = groups.map { group ->
@@ -170,10 +155,7 @@ internal fun buildGroupConversationSummaries(
     ConversationSummary(
         conversationID = conversationID,
         displayName = group.name,
-        unreadCount = maxOf(
-            persistedUnreadCounts[conversationID] ?: 0,
-            if (conversationID in unreadConversationIDs && messages.isNotEmpty()) 1 else 0
-        ),
+        unreadCount = unreadMessageIDs[conversationID]?.size ?: 0,
         latestMessageAt = latest?.receivedAt() ?: addedAtMs[conversationID] ?: 0,
         latestActivityOrder = latest?.arrivalOrder() ?: ConversationSummary.NO_MESSAGES,
         latestMessageType = preview?.type ?: BitchatMessageType.Message,
