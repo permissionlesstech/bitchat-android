@@ -1,0 +1,11 @@
+bitchat 3.0 is a complete redesign.
+
+• A calm new look: Paper or Matrix, light or dark
+• Private groups with invite links
+• Crew radar: see where your group is, check in, call for help
+• Walkie-talkie: hold to talk, live
+• Live video and video messages
+• Reactions and quoted replies
+• Place Feed: posts from people around a place
+• A globe to find active location channels
+• On your watch: groups, crew radar and walkie-talkie

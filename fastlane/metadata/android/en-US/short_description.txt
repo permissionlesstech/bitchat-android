@@ -1,1 +1,1 @@
-IRC style chat over Bluetooth mesh
+Private mesh chat over Bluetooth. No internet, no account, no phone number.
