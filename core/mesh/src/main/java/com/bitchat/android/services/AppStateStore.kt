@@ -1692,6 +1692,7 @@ object AppStateStore {
             if (excess > 0) {
                 val removable = messages
                     .dropLast(1)
+                    .filterNot(ChessControlCodec::isChessWireMessage)
                     .sortedWith(privateMessagePruneComparator())
                     .take(excess)
                     .mapTo(linkedSetOf()) { it.id }
@@ -1715,6 +1716,7 @@ object AppStateStore {
                 val candidates = chats.values
                     .asSequence()
                     .flatMap { messages -> messages.dropLast(1).asSequence() }
+                    .filterNot(ChessControlCodec::isChessWireMessage)
                     .sortedWith(privateMessagePruneComparator())
                     .iterator()
                 while (
@@ -1739,6 +1741,7 @@ object AppStateStore {
                         .asSequence()
                         .flatten()
                         .filterNot { it.id in removedIDs }
+                        .filterNot(ChessControlCodec::isChessWireMessage)
                         .sortedWith(privateMessagePruneComparator())
                         .iterator()
                     while (

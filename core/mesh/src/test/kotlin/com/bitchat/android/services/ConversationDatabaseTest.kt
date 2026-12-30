@@ -283,6 +283,36 @@ class ConversationDatabaseTest {
     }
 
     @Test
+    fun `per conversation retention keeps chess packets needed to rebuild a game`() {
+        database.upsertMessage(
+            conversationID = "contact_alice",
+            aliases = setOf("contact_alice"),
+            displayName = "alice",
+            message = message("chess-invite", "alice", 0L).copy(
+                content = "[BCCHESS:v1]{\"t\":\"invite\",\"g\":\"abc12345\"}"
+            ),
+            isRead = true
+        )
+        val total = ConversationDatabase.MAX_MESSAGES_PER_CONVERSATION + 5
+        repeat(total) { index ->
+            database.upsertMessage(
+                conversationID = "contact_alice",
+                aliases = setOf("contact_alice"),
+                displayName = "alice",
+                message = message("message-$index", "alice", (index + 1).toLong()),
+                isRead = true
+            )
+        }
+
+        val snapshot = database.loadSnapshot()
+        val messages = snapshot.chats.getValue("contact_alice")
+        assertTrue(messages.any { it.id == "chess-invite" })
+        assertEquals(ConversationDatabase.MAX_MESSAGES_PER_CONVERSATION, messages.size)
+        assertFalse(snapshot.deletedMessageIDs.contains("chess-invite"))
+        assertFalse(messages.any { it.id == "message-0" })
+    }
+
+    @Test
     fun `global retention is hard bounded when every conversation has one message`() {
         database.close()
         context.deleteDatabase(databaseName)

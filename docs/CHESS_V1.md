@@ -74,7 +74,8 @@ cannot be admitted, or that later expires in the outbox, stays visible as a
 failed Chess row and can be retried with the same message id. That retry
 writes the row again before it routes the packet. After process
 death, retained private history is replayed to rebuild pending challenges and
-in-progress games without sending those packets again. Inbound packets from a
+in-progress games without sending those packets again. Conversation retention
+keeps those chess packets even after older chat rows are pruned. Inbound packets from a
 blocked sender are skipped during that replay. Clock recovery uses the last
 accept or move that actually applied, not a later draw offer or a rejected packet. A restored clock that has
 already expired is finalized after that replay, so the timeout packet and

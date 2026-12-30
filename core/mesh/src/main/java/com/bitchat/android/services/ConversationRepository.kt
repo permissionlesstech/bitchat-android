@@ -1936,7 +1936,7 @@ internal class ConversationDatabase(
         if (excess == 0L) return emptySet()
         return db.rawQuery(
             """
-            SELECT message_id
+            SELECT message_id, payload_ciphertext
             FROM private_messages
             WHERE conversation_id = ? COLLATE NOCASE
                 AND arrival_sequence < (
@@ -1945,18 +1945,33 @@ internal class ConversationDatabase(
                     WHERE conversation_id = ? COLLATE NOCASE
                 )
             ORDER BY is_read DESC, arrival_sequence ASC
-            LIMIT ?
             """.trimIndent(),
-            arrayOf(conversationID, conversationID, excess.toString())
+            arrayOf(conversationID, conversationID)
         ).use { cursor ->
             val ids = mutableListOf<String>()
-            while (cursor.moveToNext()) ids.add(cursor.getString(0))
+            while (cursor.moveToNext() && ids.size < excess) {
+                val messageID = cursor.getString(0)
+                if (isRetainedChessPacketLocked(messageID, cursor.getBlob(1))) continue
+                ids.add(messageID)
+            }
             val attachmentCandidates = attachmentCandidatesLocked(db, ids)
             tombstoneMessagesLocked(db, ids)
             ids.forEach { db.delete("private_messages", "message_id = ?", arrayOf(it)) }
             pruneDeletedMessageIDsLocked(db)
             unreferencedAttachmentPathsLocked(db, attachmentCandidates)
         }
+    }
+
+    private fun isRetainedChessPacketLocked(
+        messageID: String,
+        encryptedPayload: ByteArray?
+    ): Boolean {
+        if (encryptedPayload == null) return false
+        return runCatching {
+            ChessControlCodec.isChessWireMessage(
+                decryptMessagePayload(messageID, encryptedPayload).content
+            )
+        }.getOrDefault(false)
     }
 
     private fun storageStatsLocked(db: SQLiteDatabase): ConversationStorageStats =
@@ -2194,18 +2209,21 @@ internal class ConversationDatabase(
         }
         return db.rawQuery(
             """
-            SELECT candidate.message_id
+            SELECT candidate.message_id, candidate.payload_ciphertext
             FROM private_messages AS candidate
             WHERE 1 = 1
             $newerMessageClause
             $readClause
             ORDER BY candidate.arrival_sequence ASC
-            LIMIT $limit
             """.trimIndent(),
             null
         ).use { cursor ->
             buildList {
-                while (cursor.moveToNext()) add(cursor.getString(0))
+                while (cursor.moveToNext() && size < limit) {
+                    val messageID = cursor.getString(0)
+                    if (isRetainedChessPacketLocked(messageID, cursor.getBlob(1))) continue
+                    add(messageID)
+                }
             }
         }
     }
