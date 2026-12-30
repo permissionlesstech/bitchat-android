@@ -7,6 +7,7 @@ import com.bitchat.android.model.DeliveryStatus
 import com.bitchat.android.model.MessageAuthor
 import com.bitchat.android.model.MessageReactionCodec
 import com.bitchat.android.model.canBecome
+import com.bitchat.android.nostr.GeohashConversationRegistry
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -173,7 +174,13 @@ object AppStateStore {
         val repository = ConversationRepository.getInstance(context.applicationContext)
         synchronized(this) { attachRepositoryLocked(repository) }
         isPublicSenderBlocked = BlockedSenders(context.applicationContext)::sent
-        repository.initialize(::restorePrivateConversations)
+        repository.initialize { snapshot ->
+            GeohashConversationRegistry.retainStored(
+                snapshot.chats.keys,
+                ContactDirectory::canonicalConversationId
+            )
+            restorePrivateConversations(snapshot)
+        }
         restoreNearbyHistory(repository)
     }
 

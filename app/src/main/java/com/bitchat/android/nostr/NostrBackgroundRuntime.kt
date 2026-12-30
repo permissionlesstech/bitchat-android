@@ -352,10 +352,6 @@ object NostrBackgroundRuntime {
                     liveLocationToken = liveLocationToken,
                     relayUrls = NostrRelayManager.geohashDmRelays()
                 )
-                GeohashAliasRegistry.put(
-                    "nostr_${identity.publicKeyHex.take(16)}",
-                    identity.publicKeyHex
-                )
             }
 
             if (liveLocationToken == null) {
