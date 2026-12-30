@@ -95,9 +95,6 @@
     </plurals>
     <string name="crew_alert_sos">%1$s mengirim SOS</string>
     <string name="crew_alert_need_help">%1$s butuh bantuan</string>
-    <string name="crew_alert_show_position">Tampilkan posisi saya untuk melihat arahnya</string>
-    <string name="crew_show_position">Tampilkan posisi saya</string>
-    <string name="crew_show_position_note">Hanya di ponsel ini. Tidak dibagikan.</string>
     <string name="crew_offer_share_title">Bagikan lokasi Anda?</string>
     <string name="crew_offer_share_text">Agar #%1$s bisa menemukan Anda. Anda bisa berhenti kapan saja.</string>
     <string name="crew_offer_share_confirm">Bagikan</string>
@@ -106,6 +103,7 @@
     <string name="crew_compass">Kompas</string>
     <string name="cd_crew_compass">Kompas, radar berputar mengikuti ponsel</string>
     <string name="crew_radar_one_pin">Hanya %1$s yang berbagi lokasi.</string>
+    <string name="crew_radar_one_seen">Tampilkan posisi Anda untuk melihat di mana %1$s tadi berada.</string>
     <string name="crew_radar_center_local">Berpusat pada Anda · tidak dibagikan</string>
     <string name="crew_radar_center_member">Jarak dari %1$s</string>
     <string name="crew_radar_center_middle">Berpusat pada kru</string>
@@ -175,7 +173,12 @@
     <string name="crew_distance_meters">%1$d m</string>
     <string name="crew_distance_kilometers">%1$s km</string>
     <string name="cd_crew_battery">Baterai %1$d persen</string>
-    <string name="crew_privacy_footer">Terenkripsi · hanya di memori</string>
+    <string name="crew_findable_title">Izinkan kru menemukan saya</string>
+    <string name="crew_findable_note">Ponsel di sekitar meneruskan posisi Anda, bahkan tanpa sinyal atau GPS.</string>
+    <string name="crew_help_find_title">Bantu orang lain ditemukan</string>
+    <string name="crew_help_find_note">Membagikan lokasi Anda, terenkripsi, hanya ke kru orang di dekat Anda.</string>
+    <string name="crew_last_seen">Terakhir terlihat</string>
+    <string name="crew_privacy_footer">Terenkripsi · terakhir terlihat disimpan 24 jam</string>
     <string name="crew_direction_n">U</string>
     <string name="crew_direction_ne">TL</string>
     <string name="crew_direction_e">T</string>
@@ -197,7 +200,6 @@
     <string name="cd_messages_unread">Pesan, ada yang belum dibaca</string>
     <string name="profile_title">Profil</string>
     <string name="person_mute">Bisukan</string>
-    <string name="person_muted">Dibisukan</string>
     <string name="person_message">Pesan</string>
     <string name="person_groups_in_common">Grup yang sama</string>
     <string name="shared_media_title">Dibagikan</string>
@@ -1179,6 +1181,36 @@
     <string name="photo_capture_failed">Tidak dapat mengambil foto</string>
     <string name="cd_shutter">Ambil foto atau rekam video</string>
     <string name="cd_stop_recording">Hentikan rekaman</string>
+    <string name="friend_invite_title">Undang &amp; Tambah Teman</string>
+    <string name="friend_invite_tab_my_invite">Undangan Saya</string>
+    <string name="friend_invite_tab_add_friend">Tambah Teman</string>
+    <string name="friend_invite_qr_title">Pindai untuk menambahkan saya</string>
+    <string name="friend_invite_subtitle">Bagikan tautan atau QR ini ke teman. Mengetuknya akan menghubungkan Anda dengan enkripsi ujung-ke-ujung — online lewat Nostr dan offline lewat mesh Bluetooth.</string>
+    <string name="friend_invite_share">Bagikan Tautan Undangan</string>
+    <string name="friend_invite_copy">Salin Tautan Undangan</string>
+    <string name="friend_invite_paste_label">Atau tempel tautan undangan</string>
+    <string name="friend_invite_add">Tambah</string>
+    <string name="friend_invite_share_payload">Tambahkan saya (@%1$s) di bitchat untuk mengobrol secara pribadi — bahkan saat offline:\n%2$s\n\nDapatkan bitchat: %3$s / %4$s</string>
+    <string name="friend_invite_error_invalid">Itu tampaknya bukan tautan undangan bitchat yang valid.</string>
+    <string name="friend_invite_error_identity_unavailable">Kunci identitas Anda belum siap. Coba lagi sebentar lagi.</string>
+    <string name="friend_invite_error_self">Itu tautan undangan Anda sendiri — bagikan kepada teman.</string>
+    <string name="friend_invite_error_blocked">Anda memblokir orang ini. Buka blokir terlebih dahulu di Pengaturan.</string>
+    <string name="friend_invite_confirm">%1$s mengundang Anda untuk mengobrol. Kalian akan saling menjadi favorit.</string>
+    <string name="group_invite_link">Undang dengan tautan</string>
+    <string name="group_invite_explanation">Bagikan ini kepada yang perlu bergabung. Setelah mereka menerima, tambahkan lewat “%1$s”.</string>
+    <string name="group_invite_qr_title">Pindai untuk bergabung</string>
+    <string name="group_invite_share_payload">Bergabunglah dengan “%1$s” di bitchat:\n%2$s\n\nDapatkan bitchat: %3$s / %4$s</string>
+    <string name="group_invite_replies">Menambahkan Anda</string>
+    <string name="group_invite_confirm">%1$s mengundang Anda ke grup ini. Terima agar Anda dapat ditambahkan.</string>
+    <string name="group_invite_accept">Terima</string>
+    <string name="group_invite_accepted">Anda menerima undangan ke %1$s. %2$s sekarang dapat menambahkan Anda.</string>
+    <string name="group_invite_error_member">Anda sudah ada di grup ini.</string>
+    <string name="friend_invite_error_conflict">Tautan ini tidak cocok dengan orang yang sudah Anda kenal. Minta tautan baru.</string>
+    <string name="channel_share_action">Bagikan kanal</string>
+    <string name="channel_share_payload">Gabung ke kanal #%1$s di bitchat: bitchat://geohash/%1$s — baru di bitchat? Unduh di %2$s / %3$s lalu ketik #%1$s di kanal lokasi.</string>
+    <string name="channel_share_precision_title">Bagikan kanal lokasi yang tepat?</string>
+    <string name="channel_share_precision_message">Kanal ini mencakup area kecil. Undangan lewat SMS terlihat oleh operator dan kedua perangkat — itu mengungkapkan minat pada tempat itu, bukan hanya bahwa seseorang memakai bitchat.</string>
+    <string name="channel_share_precision_confirm">Bagikan saja</string>
     <!-- Chess -->
     <string name="chess_preview">Catur</string>
     <string name="chess_play">Main catur</string>

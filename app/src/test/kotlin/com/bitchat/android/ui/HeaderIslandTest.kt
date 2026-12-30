@@ -71,6 +71,8 @@ class HeaderIslandTest {
                 R.string.messages_title -> "Messages"
                 R.string.cd_messages_unread -> "Messages, unread"
                 R.string.cd_messages_alert -> "Messages, someone needs help"
+                R.string.cd_open_walkie -> "Open walkie-talkie"
+                R.string.cd_crew_radar -> "Open crew radar"
                 else -> "label"
             }
 
@@ -110,6 +112,27 @@ class HeaderIslandTest {
                 .performClick()
         }
         assertEquals(listOf("people", "messages"), taps)
+    }
+
+    @Test
+    fun `a group has its walkie-talkie and its crew radar one tap away`() {
+        val taps = mutableListOf<String>()
+        show {
+            GroupHeaderIsland(
+                isAlerting = true,
+                onWalkieTalkieClick = { taps += "walkie" },
+                onCrewRadarClick = { taps += "radar" }
+            )
+        }
+
+        for (label in listOf("Open walkie-talkie", "Open crew radar")) {
+            compose.onNodeWithContentDescription(label)
+                .assertWidthIsAtLeast(48.dp)
+                .assertHeightIsAtLeast(48.dp)
+                .assertHasClickAction()
+                .performClick()
+        }
+        assertEquals(listOf("walkie", "radar"), taps)
     }
 
     @Test

@@ -109,6 +109,7 @@ internal fun CrewRadarScreen(group: BitchatGroup, myFingerprint: String, active:
     val shareHealth by runtime.crewShareHealth.collectAsState()
     val showsPosition by runtime.crewShowsPosition.collectAsState()
     val lastCheckIns by runtime.lastCheckIns.collectAsState()
+    val findable by runtime.crewFindable.collectAsState()
     // Read only while this radar is in front, and never sent.
     val ownPosition by remember(runtime, active) {
         if (active) runtime.crewOwnPosition().map { it?.toBeacon(batteryPercent = null) }
@@ -155,7 +156,8 @@ internal fun CrewRadarScreen(group: BitchatGroup, myFingerprint: String, active:
         blocker = access.blocker.takeIf { share != null || showsPosition || wantsSharing },
         hasCompass = hasCompass,
         followsWatch = followsWatch,
-        lastCheckIn = lastCheckIns[conversationID]?.takeIf { it.isLiveAt(nowMs) }
+        lastCheckIn = lastCheckIns[conversationID]?.takeIf { it.isLiveAt(nowMs) },
+        isFindable = conversationID in findable
     )
     fun checkIn(status: CrewCheckInStatus) {
         // SOS has knocked already, when it was held long enough.
@@ -199,7 +201,11 @@ internal fun CrewRadarScreen(group: BitchatGroup, myFingerprint: String, active:
         },
         onCheckIn = { status -> if (status.isUrgent) confirming = status else checkIn(status) },
         onSosHeld = { checkIn(CrewCheckInStatus.SOS) },
-        onSosClick = { confirming = CrewCheckInStatus.SOS }
+        onSosClick = { confirming = CrewCheckInStatus.SOS },
+        onFindableChange = {
+            WearHaptics.tick(context)
+            runtime.setCrewFindable(conversationID, it)
+        }
     )
     val center = state.center
     val heading = rememberDeviceHeading(
@@ -259,7 +265,7 @@ private fun CrewRadarHaptics(state: CrewState, isTurning: Boolean, heading: () -
             val turn = heading()
             val center = current.center
             current.others.mapNotNull { pin ->
-                val location = pin.location?.value
+                val location = pin.place
                 if (center == null || location == null) null
                 else pin.fingerprint to
                     CrewHeading.onScreen(center.vectorTo(location).bearingDegrees, turn)
@@ -382,6 +388,14 @@ internal fun CrewRadarContent(
                     ) { Text("Show me", maxLines = 1) }
                 }
             }
+            item(key = "findable") {
+                SwitchButton(
+                    checked = state.isFindable,
+                    onCheckedChange = actions.onFindableChange,
+                    modifier = Modifier.rowOf(this, spec).fillMaxWidth(),
+                    secondaryLabel = { Text("Also without GPS", maxLines = 1) }
+                ) { Text("Let crew find me", maxLines = 1) }
+            }
             if (state.hasCompass) {
                 item(key = "compass") {
                     SwitchButton(
@@ -403,7 +417,7 @@ internal fun CrewRadarContent(
             }
             item(key = "privacy") {
                 Text(
-                    text = "Encrypted. Kept in memory only.",
+                    text = "Encrypted. Last seen kept for 24 h.",
                     style = ChatVisualTokens.HintStyle,
                     color = palette.inkFaint,
                     textAlign = TextAlign.Center,
@@ -527,7 +541,7 @@ private fun rosterOrder(state: CrewState): List<CrewMemberPin> {
     val center = state.center
     return state.others.sortedWith(
         compareByDescending<CrewMemberPin> { it.checkIn?.value?.status?.isUrgent == true }.thenBy { pin ->
-            val location = pin.location?.value
+            val location = pin.place
             if (center != null && location != null) center.vectorTo(location).distanceMeters
             else Double.MAX_VALUE
         }
@@ -546,17 +560,20 @@ private fun CrewMemberRow(
     val status = pin.checkIn?.value?.status
     val isUrgent = status?.isUrgent == true
     val vector = (state.center as? CrewRadarCenter.Self)?.let { self ->
-        pin.location?.value?.let(self::vectorTo)
+        pin.place?.let(self::vectorTo)
     }
-    val age = (pin.checkIn?.sentAtMs ?: pin.location?.sentAtMs)?.let { ageLabel(it, state.nowMs) }
+    val isPast = pin.location == null && pin.lastSeen != null
+    val age = (pin.checkIn?.sentAtMs ?: pin.placeAtMs ?: pin.lastSeen?.heardAtMs)
+        ?.let { ageLabel(it, state.nowMs) }
     val detail = when {
         status != null -> listOfNotNull(status.label, age?.replace(' ', '\u00A0')).joinToString(" · ")
+        isPast -> "Seen $age" + if (age == ageLabel(state.nowMs, state.nowMs)) "" else " ago"
         age == null || age == ageLabel(state.nowMs, state.nowMs) -> "Sharing"
         else -> "$age ago"
     }
     val description = listOfNotNull(
         pin.nickname,
-        vector?.let { "${distanceLabel(it.distanceMeters)} to the ${it.cardinal.spoken}" },
+        vector?.let { (if (isPast) "about " else "") + "${distanceLabel(it.distanceMeters)} to the ${it.cardinal.spoken}" },
         detail,
         pin.batteryPercent?.let { "battery $it percent" }
     ).joinToString(", ")
@@ -591,7 +608,7 @@ private fun CrewMemberRow(
             Column(Modifier.padding(start = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 BearingArrow(way, if (isUrgent) palette.accentRed else memberColor(pin), 16.dp, heading)
                 Text(
-                    text = distanceLabel(way.distanceMeters),
+                    text = (if (isPast) "~" else "") + distanceLabel(way.distanceMeters),
                     style = ChatVisualTokens.TimestampStyle,
                     color = palette.inkMuted,
                     maxLines = 1

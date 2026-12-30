@@ -97,9 +97,6 @@
     </plurals>
     <string name="crew_alert_sos">%1$s erabiltzaileak SOS bidali du</string>
     <string name="crew_alert_need_help">%1$s erabiltzaileak laguntza behar du</string>
-    <string name="crew_alert_show_position">Erakutsi nire kokapena bidea ikusteko</string>
-    <string name="crew_show_position">Erakutsi nire kokapena</string>
-    <string name="crew_show_position_note">Telefono honetan bakarrik. Ez da partekatzen.</string>
     <string name="crew_offer_share_title">Zure kokapena partekatu?</string>
     <string name="crew_offer_share_text">#%1$s taldeak aurki zaitzan. Edonoiz utz diezaiokezu.</string>
     <string name="crew_offer_share_confirm">Partekatu</string>
@@ -108,6 +105,7 @@
     <string name="crew_compass">Norabidea</string>
     <string name="cd_crew_compass">Norabidea, iparrorratzak radarra telefonoarekin batera biratzen du</string>
     <string name="crew_radar_one_pin">%1$s bakarrik ari da partekatzen.</string>
+    <string name="crew_radar_one_seen">Erakutsi zure kokapena %1$s non zegoen ikusteko.</string>
     <string name="crew_radar_center_local">Zu zaude erdian · partekatu gabe</string>
     <string name="crew_radar_center_member">Distantziak %1$s erabiltzailearengandik</string>
     <string name="crew_radar_center_middle">Koadrila erdian</string>
@@ -183,7 +181,12 @@
     <string name="crew_distance_meters">%1$d m</string>
     <string name="crew_distance_kilometers">%1$s km</string>
     <string name="cd_crew_battery">Bateria ehuneko %1$d</string>
-    <string name="crew_privacy_footer">Zifratua · memorian soilik</string>
+    <string name="crew_findable_title">Utzi nire taldeari ni aurkitzen</string>
+    <string name="crew_findable_note">Inguruko telefonoek non zauden jakinarazten dute, baita seinalerik edo GPSrik gabe ere.</string>
+    <string name="crew_help_find_title">Lagundu besteak aurkitzen</string>
+    <string name="crew_help_find_note">Zure kokapena zifratuta partekatzen du, gertu duzun norbaiten taldearekin soilik.</string>
+    <string name="crew_last_seen">Azkenekoz ikusia</string>
+    <string name="crew_privacy_footer">Zifratua · azken kokapena 24 orduz</string>
     <string name="crew_direction_n">I</string>
     <string name="crew_direction_ne">IE</string>
     <string name="crew_direction_e">E</string>
@@ -205,7 +208,6 @@
     <string name="cd_messages_unread">Mezuak, irakurri gabeak</string>
     <string name="profile_title">Profila</string>
     <string name="person_mute">Isilarazi</string>
-    <string name="person_muted">Isilarazita</string>
     <string name="person_message">Mezua</string>
     <string name="person_groups_in_common">Talde komunak</string>
     <string name="shared_media_title">Partekatutakoa</string>
@@ -1191,6 +1193,36 @@
     <string name="photo_capture_failed">Ezin izan da argazkia atera</string>
     <string name="cd_shutter">Atera argazki bat edo grabatu bideoa</string>
     <string name="cd_stop_recording">Gelditu grabaketa</string>
+    <string name="friend_invite_title">Gonbidatu eta gehitu lagunak</string>
+    <string name="friend_invite_tab_my_invite">Nire gonbidapena</string>
+    <string name="friend_invite_tab_add_friend">Gehitu laguna</string>
+    <string name="friend_invite_qr_title">Eskaneatu ni gehitzeko</string>
+    <string name="friend_invite_subtitle">Partekatu esteka edo QR hau lagun batekin. Sakatzean muturretik muturrerako zifratzearekin konektatzen zaituzte — sarean Nostr bidez eta lineaz kanpo Bluetooth mesh bidez.</string>
+    <string name="friend_invite_share">Partekatu gonbidapen-esteka</string>
+    <string name="friend_invite_copy">Kopiatu gonbidapen-esteka</string>
+    <string name="friend_invite_paste_label">Edo itsatsi gonbidapen-esteka bat</string>
+    <string name="friend_invite_add">Gehitu</string>
+    <string name="friend_invite_share_payload">Gehitu nazazu (@%1$s) bitchat-en pribatuan hitz egiteko — baita lineaz kanpo ere:\n%2$s\n\nLortu bitchat: %3$s / %4$s</string>
+    <string name="friend_invite_error_invalid">Ez dirudi baliozko bitchat gonbidapen-esteka bat denik.</string>
+    <string name="friend_invite_error_identity_unavailable">Zure identitate-gakoak ez daude prest oraindik. Saiatu berriro une batean.</string>
+    <string name="friend_invite_error_self">Hori zure gonbidapen-esteka da — partekatu lagun batekin horren ordez.</string>
+    <string name="friend_invite_error_blocked">Pertsona hau blokeatu duzu. Desblokeatu lehenik Ezarpenetan.</string>
+    <string name="friend_invite_confirm">%1$s erabiltzaileak txateatzera gonbidatu zaitu. Elkarren gogoko izango zarete.</string>
+    <string name="group_invite_link">Gonbidatu esteka batekin</string>
+    <string name="group_invite_explanation">Partekatu hau sartu behar dutenekin. Onartzen dutenean, gehitu “%1$s” atalean.</string>
+    <string name="group_invite_qr_title">Eskaneatu sartzeko</string>
+    <string name="group_invite_share_payload">Sartu “%1$s” taldean bitchat-en:\n%2$s\n\nLortu bitchat: %3$s / %4$s</string>
+    <string name="group_invite_replies">Gehitu zaituzte</string>
+    <string name="group_invite_confirm">%1$s erabiltzaileak talde honetara gonbidatu zaitu. Onartu, eta gehitu ahal izango zaitu.</string>
+    <string name="group_invite_accept">Onartu</string>
+    <string name="group_invite_accepted">%1$s talderako gonbidapena onartu duzu. %2$s erabiltzaileak gehitu zaitzake orain.</string>
+    <string name="group_invite_error_member">Talde honetan zaude dagoeneko.</string>
+    <string name="friend_invite_error_conflict">Esteka hau ez dator bat lehendik ezagutzen duzun pertsonarekin. Eskatu berri bat.</string>
+    <string name="channel_share_action">Partekatu kanala</string>
+    <string name="channel_share_payload">Sartu bitchat-eko #%1$s kanalean: bitchat://geohash/%1$s — berria zara bitchat-en? Lortu hemen: %2$s / %3$s eta idatzi #%1$s kokapen-kanaletan.</string>
+    <string name="channel_share_precision_title">Kokapen zehatzeko kanal bat partekatu?</string>
+    <string name="channel_share_precision_message">Kanal honek eremu txiki bat hartzen du. SMS bidez bidalitako gonbidapena operadorearentzat eta bi telefonoentzat ikusgai dago — leku horrekiko interesa agerian uzten du, ez bakarrik norbaitek bitchat erabiltzen duela.</string>
+    <string name="channel_share_precision_confirm">Partekatu hala ere</string>
     <!-- Chess -->
     <string name="chess_preview">Xakea</string>
     <string name="chess_play">Xakean jokatu</string>

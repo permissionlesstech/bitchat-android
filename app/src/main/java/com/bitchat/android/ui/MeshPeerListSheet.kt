@@ -9,7 +9,6 @@ import com.bitchat.android.core.ui.component.paper.PaperRevealStyle
 import com.bitchat.android.core.ui.component.paper.PaperReveal
 import com.bitchat.android.core.ui.component.paper.PaperSwap
 import com.bitchat.android.ui.theme.BitchatMotion
-import com.bitchat.android.ui.theme.animatePaperColorAsState
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -19,7 +18,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
-import com.bitchat.android.core.ui.component.paper.PaperDot
 import com.bitchat.android.core.ui.component.sheet.PageHeaderHeight
 import com.bitchat.android.ui.session.MessageSender
 import com.bitchat.android.ui.session.ConversationDeletionNotice
@@ -56,6 +54,8 @@ import com.bitchat.android.core.ui.component.sheet.LocalPresentation
 import com.bitchat.android.core.ui.component.sheet.Presentation
 import com.bitchat.android.core.ui.component.paper.PaperButtonStyle
 import com.bitchat.android.core.ui.component.paper.PaperIconButton
+import com.bitchat.android.core.ui.component.paper.PaperIsland
+import com.bitchat.android.core.ui.component.paper.PaperIslandAction
 import com.bitchat.android.core.ui.component.paper.PaperRowIcon
 import com.bitchat.android.core.ui.component.paper.PaperShapes
 import com.bitchat.android.core.ui.component.paper.PaperSpacing
@@ -137,6 +137,7 @@ fun MeshPeerListSheet(
     onDismiss: () -> Unit,
     onShowVerification: () -> Unit,
     modifier: Modifier = Modifier,
+    onShowAddFriend: () -> Unit = {},
     /** Opens at the people around instead of at the newest conversation. */
     startsAtPeople: Boolean = false
 ) {
@@ -492,15 +493,19 @@ fun MeshPeerListSheet(
             title = { BitchatSheetTitle(text = stringResource(id = R.string.messages_title)) },
             backgroundAlpha = topBarAlpha,
             actions = {
-                if (!isLocationChannel) {
-                    PaperIconButton(
-                        icon = PaperIcons.QrCode,
-                        contentDescription = stringResource(R.string.verify_title),
-                        onClick = onShowVerification,
-                        size = 36.dp,
-                        iconSize = 18.dp,
-                        modifier = Modifier.padding(end = 6.dp)
+                PaperIsland {
+                    PaperIslandAction(
+                        icon = PaperIcons.UserPlus,
+                        contentDescription = stringResource(R.string.friend_invite_title),
+                        onClick = onShowAddFriend
                     )
+                    if (!isLocationChannel) {
+                        PaperIslandAction(
+                            icon = PaperIcons.QrCode,
+                            contentDescription = stringResource(R.string.verify_title),
+                            onClick = onShowVerification
+                        )
+                    }
                 }
             },
             onClose = {
@@ -872,6 +877,12 @@ fun PrivateChatSheet(
         }
     }
     val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
+    val openWalkieTalkie: (() -> Unit)? = walkieTarget?.let { target ->
+        {
+            focusManager.clearFocus()
+            onOpenWalkieTalkie(target)
+        }
+    }
     val context = LocalContext.current
     val liveTalkers by remember(context) {
         com.bitchat.android.features.voice.LiveVoiceManager.getInstance(context).activeTalkers
@@ -1026,12 +1037,7 @@ fun PrivateChatSheet(
                                 colorScheme = colorScheme,
                                 showMediaButtons = acceptsMedia,
                                 reach = privateReach(peerID, isGroupConversation, group, person, isNostrConnected),
-                                onOpenWalkieTalkie = walkieTarget?.let { target ->
-                                    {
-                                        focusManager.clearFocus()
-                                        onOpenWalkieTalkie(target)
-                                    }
-                                },
+                                onOpenWalkieTalkie = openWalkieTalkie,
                                 isPrivatePeerTalking = walkieTarget != null &&
                                     com.bitchat.android.ui.walkie.WalkieTalkieRules
                                         .talkerFor(walkieTarget, liveTalkers) != null,
@@ -1169,36 +1175,12 @@ fun PrivateChatSheet(
                                 )
                             }
                             PaperReveal(visible = group != null, style = PaperRevealStyle.Inline) {
-                                ConversationHeaderAction(
-                                    onClick = { showCrewRadar = true },
-                                    contentDescription = stringResource(R.string.cd_crew_radar),
+                                GroupHeaderIsland(
+                                    isAlerting = crewAlerts.isNotEmpty(),
+                                    onWalkieTalkieClick = { openWalkieTalkie?.invoke() },
+                                    onCrewRadarClick = { showCrewRadar = true },
                                     modifier = gap
-                                ) {
-                                    // Red with a dot while someone asks for help.
-                                    val alerting = crewAlerts.isNotEmpty()
-                                    val tint by animatePaperColorAsState(
-                                        if (alerting) palette.accentRed else palette.ink,
-                                        tween(BitchatMotion.STANDARD_MS),
-                                        "crewRadarTint"
-                                    )
-                                    Box {
-                                        Icon(
-                                            imageVector = PaperIcons.Radar,
-                                            contentDescription = null,
-                                            modifier = Modifier.size(HeaderIconSize),
-                                            tint = tint
-                                        )
-                                        PaperReveal(
-                                            visible = alerting,
-                                            modifier = Modifier
-                                                .align(Alignment.TopEnd)
-                                                .offset(x = 3.dp, y = (-3).dp),
-                                            style = PaperRevealStyle.Overlay
-                                        ) {
-                                            PaperDot(color = palette.accentRed, size = 7.dp)
-                                        }
-                                    }
-                                }
+                                )
                             }
                             // A chat is encrypted unless this says otherwise.
                             PaperReveal(

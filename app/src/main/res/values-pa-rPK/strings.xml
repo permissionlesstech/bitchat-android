@@ -97,9 +97,6 @@
     </plurals>
     <string name="crew_alert_sos">%1$s نے SOS بھیجیا اے</string>
     <string name="crew_alert_need_help">%1$s نوں مدد چاہیدی اے</string>
-    <string name="crew_alert_show_position">راہ ویکھن لئی میری جگہ وکھاؤ</string>
-    <string name="crew_show_position">میری جگہ وکھاؤ</string>
-    <string name="crew_show_position_note">صرف ایس فون تے۔ شیئر نئیں ہوندی۔</string>
     <string name="crew_offer_share_title">اپنی لوکیشن شیئر کرنی اے؟</string>
     <string name="crew_offer_share_text">تاں جے #%1$s تہانوں لبھ سکے۔ تُسی کدی وی روک سکدے او۔</string>
     <string name="crew_offer_share_confirm">شیئر کرو</string>
@@ -108,6 +105,7 @@
     <string name="crew_compass">قطب نما</string>
     <string name="cd_crew_compass">قطب نما، ریڈار نوں تہاڈے فون دے نال گھماؤندا اے</string>
     <string name="crew_radar_one_pin">صرف %1$s شیئر کر رہے نیں۔</string>
+    <string name="crew_radar_one_seen">%1$s کتھے سن، ویکھن لئی اپنی تھاں وکھاؤ۔</string>
     <string name="crew_radar_center_local">مرکز تُسی او · شیئر نئیں ہو رہی</string>
     <string name="crew_radar_center_member">%1$s توں فاصلے</string>
     <string name="crew_radar_center_middle">مرکز ٹولی دے وچکار</string>
@@ -183,7 +181,12 @@
     <string name="crew_distance_meters">%1$d میٹر</string>
     <string name="crew_distance_kilometers">%1$s کلومیٹر</string>
     <string name="cd_crew_battery">بیٹری %1$d فیصد</string>
-    <string name="crew_privacy_footer">انکرپٹڈ · صرف میموری وچ</string>
+    <string name="crew_findable_title">میری ٹیم مینوں لبھ سکے</string>
+    <string name="crew_findable_note">سگنل یا GPS نہ ہووے تاں وی نیڑے دے فون دسدے نیں تسیں کتھے او۔</string>
+    <string name="crew_help_find_title">دوجیاں نوں لبھن وچ مدد کرو</string>
+    <string name="crew_help_find_note">تہاڈی لوکیشن انکرپٹ ہو کے صرف نیڑے دے بندے دی ٹیم نال شیئر ہوندی اے۔</string>
+    <string name="crew_last_seen">آخری واری ویکھیا</string>
+    <string name="crew_privacy_footer">انکرپٹڈ · آخری تھاں 24 گھنٹے رہندی اے</string>
     <string name="crew_direction_n">شمال</string>
     <string name="crew_direction_ne">ش مش</string>
     <string name="crew_direction_e">مشرق</string>
@@ -205,7 +208,6 @@
     <string name="cd_messages_unread">سنیہے، کجھ نئیں پڑھے گئے</string>
     <string name="profile_title">پروفائل</string>
     <string name="person_mute">خاموش کرو</string>
-    <string name="person_muted">خاموش اے</string>
     <string name="person_message">سنیہا</string>
     <string name="person_groups_in_common">سانجھے گروپ</string>
     <string name="shared_media_title">سانجھا کیتا</string>
@@ -1191,6 +1193,36 @@
     <string name="photo_capture_failed">تصویر نہیں کھچی جا سکی</string>
     <string name="cd_shutter">تصویر کھچو یا ویڈیو ریکارڈ کرو</string>
     <string name="cd_stop_recording">ریکارڈنگ بند کرو</string>
+    <string name="friend_invite_title">دوستاں نوں بلاؤ تے شامل کرو</string>
+    <string name="friend_invite_tab_my_invite">میرا سدا</string>
+    <string name="friend_invite_tab_add_friend">دوست شامل کرو</string>
+    <string name="friend_invite_qr_title">مینوں شامل کرن لئی سکین کرو</string>
+    <string name="friend_invite_subtitle">ایہ لنک یا QR کسے دوست نال شیئر کرو۔ ایہنوں دبان نال تسیں اینڈ-ٹو-اینڈ انکرپشن نال جڑ جاندے او — آن لائن Nostr راہیں تے آف لائن Bluetooth mesh راہیں۔</string>
+    <string name="friend_invite_share">سدے دا لنک شیئر کرو</string>
+    <string name="friend_invite_copy">سدے دا لنک کاپی کرو</string>
+    <string name="friend_invite_paste_label">یا سدے دا لنک پیسٹ کرو</string>
+    <string name="friend_invite_add">شامل کرو</string>
+    <string name="friend_invite_share_payload">نجی گل بات لئی — آف لائن وی — bitchat تے مینوں (@%1$s) شامل کرو:\n%2$s\n\nbitchat لوو: %3$s / %4$s</string>
+    <string name="friend_invite_error_invalid">ایہ درست bitchat سدے دا لنک نئیں لگدا۔</string>
+    <string name="friend_invite_error_identity_unavailable">تہاڈیاں شناختی چابیاں حالے تیار نئیں۔ تھوڑی دیر بعد فیر کوشش کرو۔</string>
+    <string name="friend_invite_error_self">ایہ تہاڈا اپنا سدے دا لنک اے — ایہنوں کسے دوست نال شیئر کرو۔</string>
+    <string name="friend_invite_error_blocked">تسیں ایس بندے نوں بلاک کیتا اے۔ پہلاں سیٹنگاں وچ بلاک ہٹاؤ۔</string>
+    <string name="friend_invite_confirm">%1$s تہانوں گل بات لئی سدا دے رہے نیں۔ تسیں اک دوجے دے پسندیدہ بن جاؤ گے۔</string>
+    <string name="group_invite_link">لنک نال سدا دیو</string>
+    <string name="group_invite_explanation">ایہ اوہناں نال شیئر کرو جنہاں نے شامل ہونا اے۔ قبول کرن مگروں اوہناں نوں “%1$s” توں شامل کرو۔</string>
+    <string name="group_invite_qr_title">شامل ہون لئی سکین کرو</string>
+    <string name="group_invite_share_payload">bitchat تے “%1$s” وچ شامل ہوو:\n%2$s\n\nbitchat لوو: %3$s / %4$s</string>
+    <string name="group_invite_replies">تہانوں شامل کیتا</string>
+    <string name="group_invite_confirm">%1$s تہانوں ایس گروپ دا سدا دے رہے نیں۔ قبول کرو تاں جے اوہ تہانوں شامل کر سکن۔</string>
+    <string name="group_invite_accept">قبول کرو</string>
+    <string name="group_invite_accepted">تسیں %1$s دا سدا قبول کر لیا اے۔ ہن %2$s تہانوں شامل کر سکدے نیں۔</string>
+    <string name="group_invite_error_member">تسیں پہلاں ای ایس گروپ وچ او۔</string>
+    <string name="friend_invite_error_conflict">ایہ لنک اوس بندے نال میل نئیں کھاندا جنہوں تسیں پہلاں توں جاندے او۔ اوہدے کولوں نواں لنک منگو۔</string>
+    <string name="channel_share_action">چینل شیئر کرو</string>
+    <string name="channel_share_payload">bitchat تے #%1$s چینل وچ شامل ہووو: bitchat://geohash/%1$s — bitchat تے نویں او؟ %2$s / %3$s توں لوو تے لوکیشن چینلاں وچ #%1$s لکھو۔</string>
+    <string name="channel_share_precision_title">درست لوکیشن والا چینل شیئر کرنا اے؟</string>
+    <string name="channel_share_precision_message">ایہ چینل اک نکے علاقے نوں کور کردا اے۔ SMS راہیں گھلیا سدا نیٹ ورک کمپنی تے دوہاں فوناں نوں نظر آؤندا اے — ایہدے نال صرف bitchat ورتن دا نئیں بلکہ اوس تھاں وچ دلچسپی دا وی پتہ لگدا اے۔</string>
+    <string name="channel_share_precision_confirm">فیر وی شیئر کرو</string>
     <!-- Chess -->
     <string name="chess_preview">شطرنج</string>
     <string name="chess_play">شطرنج کھیڈو</string>

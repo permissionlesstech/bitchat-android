@@ -97,9 +97,6 @@
     </plurals>
     <string name="crew_alert_sos">%1$s SOS அனுப்பினார்</string>
     <string name="crew_alert_need_help">%1$s-க்கு உதவி தேவை</string>
-    <string name="crew_alert_show_position">வழியைப் பார்க்க என் இருப்பிடத்தைக் காட்டு</string>
-    <string name="crew_show_position">என் இருப்பிடத்தைக் காட்டு</string>
-    <string name="crew_show_position_note">இந்த ஃபோனில் மட்டும். பகிரப்படாது.</string>
     <string name="crew_offer_share_title">உங்கள் இருப்பிடத்தைப் பகிரவா?</string>
     <string name="crew_offer_share_text">#%1$s உங்களைக் கண்டுபிடிக்க. எப்போது வேண்டுமானாலும் நிறுத்தலாம்.</string>
     <string name="crew_offer_share_confirm">பகிர்</string>
@@ -108,6 +105,7 @@
     <string name="crew_compass">திசைகாட்டி</string>
     <string name="cd_crew_compass">திசைகாட்டி, மொபைலுடன் சேர்ந்து ரேடாரும் திரும்பும்</string>
     <string name="crew_radar_one_pin">%1$s மட்டுமே பகிர்கிறார்.</string>
+    <string name="crew_radar_one_seen">%1$s எங்கிருந்தார் என்பதைக் காண உங்கள் இடத்தைக் காட்டுங்கள்.</string>
     <string name="crew_radar_center_local">மையத்தில் நீங்கள் · பகிரப்படவில்லை</string>
     <string name="crew_radar_center_member">%1$s-இடமிருந்து தொலைவு</string>
     <string name="crew_radar_center_middle">மையத்தில் முழு அணி</string>
@@ -183,7 +181,12 @@
     <string name="crew_distance_meters">%1$d மீ</string>
     <string name="crew_distance_kilometers">%1$s கி.மீ</string>
     <string name="cd_crew_battery">பேட்டரி %1$d சதவீதம்</string>
-    <string name="crew_privacy_footer">என்க்ரிப்ட் செய்யப்பட்டது · நினைவகத்தில் மட்டும்</string>
+    <string name="crew_findable_title">என் குழு என்னைக் கண்டறியட்டும்</string>
+    <string name="crew_findable_note">சிக்னல் அல்லது GPS இல்லாதபோதும் அருகிலுள்ள ஃபோன்கள் உங்கள் இடத்தைத் தெரிவிக்கும்.</string>
+    <string name="crew_help_find_title">மற்றவர்களைக் கண்டறிய உதவு</string>
+    <string name="crew_help_find_note">உங்கள் இருப்பிடம் குறியாக்கப்பட்டு, அருகிலிருப்பவரின் குழுவுடன் மட்டும் பகிரப்படும்.</string>
+    <string name="crew_last_seen">கடைசியாகக் கண்டது</string>
+    <string name="crew_privacy_footer">என்க்ரிப்ட் செய்யப்பட்டது · கடைசி இடம் 24 மணிநேரம்</string>
     <string name="crew_direction_n">வ</string>
     <string name="crew_direction_ne">வகி</string>
     <string name="crew_direction_e">கி</string>
@@ -205,7 +208,6 @@
     <string name="cd_messages_unread">செய்திகள், படிக்காதவை உள்ளன</string>
     <string name="profile_title">சுயவிவரம்</string>
     <string name="person_mute">ஒலியடக்கு</string>
-    <string name="person_muted">ஒலியடக்கப்பட்டது</string>
     <string name="person_message">செய்தி</string>
     <string name="person_groups_in_common">பொதுவான குழுக்கள்</string>
     <string name="shared_media_title">பகிரப்பட்டவை</string>
@@ -1191,6 +1193,36 @@
     <string name="photo_capture_failed">புகைப்படம் எடுக்க முடியவில்லை</string>
     <string name="cd_shutter">புகைப்படம் எடு அல்லது வீடியோ பதிவுசெய்</string>
     <string name="cd_stop_recording">பதிவை நிறுத்து</string>
+    <string name="friend_invite_title">நண்பர்களை அழை &amp; சேர்</string>
+    <string name="friend_invite_tab_my_invite">எனது அழைப்பு</string>
+    <string name="friend_invite_tab_add_friend">நண்பரைச் சேர்</string>
+    <string name="friend_invite_qr_title">என்னைச் சேர்க்க ஸ்கேன் செய்யவும்</string>
+    <string name="friend_invite_subtitle">இந்த இணைப்பு அல்லது QR-ஐ நண்பருடன் பகிரவும். இதைத் தட்டினால் முழுமையான மறைகுறியாக்கத்துடன் இணைக்கும் — ஆன்லைனில் Nostr வழியாகவும் ஆஃப்லைனில் Bluetooth மெஷ் வழியாகவும்.</string>
+    <string name="friend_invite_share">அழைப்பு இணைப்பைப் பகிர்</string>
+    <string name="friend_invite_copy">அழைப்பு இணைப்பை நகலெடு</string>
+    <string name="friend_invite_paste_label">அல்லது அழைப்பு இணைப்பை ஒட்டவும்</string>
+    <string name="friend_invite_add">சேர்</string>
+    <string name="friend_invite_share_payload">ஆஃப்லைனிலும் தனிப்பட்ட முறையில் அரட்டை அடிக்க bitchat-இல் என்னை (@%1$s) சேர்க்கவும்:\n%2$s\n\nbitchat-ஐப் பெறுக: %3$s / %4$s</string>
+    <string name="friend_invite_error_invalid">இது சரியான bitchat அழைப்பு இணைப்பாகத் தெரியவில்லை.</string>
+    <string name="friend_invite_error_identity_unavailable">உங்கள் அடையாள விசைகள் இன்னும் தயாராகவில்லை. சிறிது நேரம் கழித்து மீண்டும் முயற்சிக்கவும்.</string>
+    <string name="friend_invite_error_self">இது உங்கள் சொந்த அழைப்பு இணைப்பு — இதை நண்பருடன் பகிரவும்.</string>
+    <string name="friend_invite_error_blocked">இந்த நபரைத் தடை செய்துள்ளீர்கள். முதலில் அமைப்புகளில் தடைநீக்கவும்.</string>
+    <string name="friend_invite_confirm">%1$s உங்களை அரட்டைக்கு அழைக்கிறார். நீங்கள் இருவரும் ஒருவருக்கொருவர் பிடித்தவர்களாவீர்கள்.</string>
+    <string name="group_invite_link">இணைப்பு மூலம் அழை</string>
+    <string name="group_invite_explanation">சேர வேண்டியவர்களுடன் இதைப் பகிரவும். அவர்கள் ஏற்றதும் “%1$s” மூலம் சேர்க்கவும்.</string>
+    <string name="group_invite_qr_title">சேர ஸ்கேன் செய்யவும்</string>
+    <string name="group_invite_share_payload">bitchat-இல் “%1$s” குழுவில் சேரவும்:\n%2$s\n\nbitchat-ஐப் பெறுக: %3$s / %4$s</string>
+    <string name="group_invite_replies">உங்களைச் சேர்த்தவர்கள்</string>
+    <string name="group_invite_confirm">%1$s உங்களை இந்தக் குழுவிற்கு அழைக்கிறார். ஏற்றால், அவர் உங்களைச் சேர்க்க முடியும்.</string>
+    <string name="group_invite_accept">ஏற்கவும்</string>
+    <string name="group_invite_accepted">%1$s அழைப்பை ஏற்றுக்கொண்டீர்கள். இப்போது %2$s உங்களைச் சேர்க்கலாம்.</string>
+    <string name="group_invite_error_member">நீங்கள் ஏற்கனவே இந்தக் குழுவில் உள்ளீர்கள்.</string>
+    <string name="friend_invite_error_conflict">இந்த இணைப்பு நீங்கள் ஏற்கனவே அறிந்தவருடன் பொருந்தவில்லை. அவரிடம் புதிய இணைப்பைக் கேளுங்கள்.</string>
+    <string name="channel_share_action">சேனலைப் பகிர்</string>
+    <string name="channel_share_payload">bitchat-இல் #%1$s சேனலில் சேரவும்: bitchat://geohash/%1$s — bitchat புதியவரா? %2$s / %3$s இல் பெற்று, பின்னர் இட சேனல்களில் #%1$s என தட்டச்சு செய்யவும்.</string>
+    <string name="channel_share_precision_title">துல்லியமான இட சேனலைப் பகிரவா?</string>
+    <string name="channel_share_precision_message">இந்த சேனல் சிறிய பகுதியை உள்ளடக்குகிறது. SMS அழைப்பு கேரியருக்கும் இரு சாதனங்களுக்கும் தெரியும் — bitchat பயன்படுத்துவது மட்டுமல்ல, அந்த இடத்தில் ஆர்வமும் வெளிப்படும்.</string>
+    <string name="channel_share_precision_confirm">இருந்தாலும் பகிர்</string>
     <!-- Chess -->
     <string name="chess_preview">சதுரங்கம்</string>
     <string name="chess_play">சதுரங்கம் விளையாடு</string>

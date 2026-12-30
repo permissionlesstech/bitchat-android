@@ -95,9 +95,6 @@
     </plurals>
     <string name="crew_alert_sos">%1$s đã gửi SOS</string>
     <string name="crew_alert_need_help">%1$s cần giúp đỡ</string>
-    <string name="crew_alert_show_position">Hiện vị trí của tôi để xem đường đi</string>
-    <string name="crew_show_position">Hiện vị trí của tôi</string>
-    <string name="crew_show_position_note">Chỉ trên điện thoại này. Không chia sẻ.</string>
     <string name="crew_offer_share_title">Chia sẻ vị trí của bạn?</string>
     <string name="crew_offer_share_text">Để #%1$s có thể tìm thấy bạn. Bạn có thể dừng bất cứ lúc nào.</string>
     <string name="crew_offer_share_confirm">Chia sẻ</string>
@@ -106,6 +103,7 @@
     <string name="crew_compass">La bàn</string>
     <string name="cd_crew_compass">La bàn, xoay radar theo điện thoại của bạn</string>
     <string name="crew_radar_one_pin">Chỉ có %1$s đang chia sẻ.</string>
+    <string name="crew_radar_one_seen">Hiện vị trí của bạn để xem %1$s đã ở đâu.</string>
     <string name="crew_radar_center_local">Lấy bạn làm tâm · không chia sẻ</string>
     <string name="crew_radar_center_member">Khoảng cách tính từ %1$s</string>
     <string name="crew_radar_center_middle">Lấy nhóm bạn làm tâm</string>
@@ -175,7 +173,12 @@
     <string name="crew_distance_meters">%1$d m</string>
     <string name="crew_distance_kilometers">%1$s km</string>
     <string name="cd_crew_battery">Pin %1$d phần trăm</string>
-    <string name="crew_privacy_footer">Đã mã hóa · chỉ lưu trong bộ nhớ tạm</string>
+    <string name="crew_findable_title">Cho phép nhóm tìm thấy tôi</string>
+    <string name="crew_findable_note">Điện thoại ở gần báo vị trí của bạn, kể cả khi mất sóng hoặc GPS.</string>
+    <string name="crew_help_find_title">Giúp tìm người khác</string>
+    <string name="crew_help_find_note">Chia sẻ vị trí của bạn, đã mã hóa, chỉ với nhóm của người ở gần bạn.</string>
+    <string name="crew_last_seen">Thấy lần cuối</string>
+    <string name="crew_privacy_footer">Đã mã hóa · lần cuối thấy được lưu 24 giờ</string>
     <string name="crew_direction_n">B</string>
     <string name="crew_direction_ne">ĐB</string>
     <string name="crew_direction_e">Đ</string>
@@ -197,7 +200,6 @@
     <string name="cd_messages_unread">Tin nhắn, chưa đọc</string>
     <string name="profile_title">Hồ sơ</string>
     <string name="person_mute">Tắt thông báo</string>
-    <string name="person_muted">Đã tắt thông báo</string>
     <string name="person_message">Nhắn tin</string>
     <string name="person_groups_in_common">Nhóm chung</string>
     <string name="shared_media_title">Đã chia sẻ</string>
@@ -1179,6 +1181,36 @@
     <string name="photo_capture_failed">Không thể chụp ảnh</string>
     <string name="cd_shutter">Chụp ảnh hoặc quay video</string>
     <string name="cd_stop_recording">Dừng quay</string>
+    <string name="friend_invite_title">Mời &amp; Thêm bạn bè</string>
+    <string name="friend_invite_tab_my_invite">Lời mời của tôi</string>
+    <string name="friend_invite_tab_add_friend">Thêm bạn bè</string>
+    <string name="friend_invite_qr_title">Quét để thêm tôi</string>
+    <string name="friend_invite_subtitle">Chia sẻ liên kết hoặc mã QR này với bạn bè. Chạm vào sẽ kết nối hai bạn bằng mã hóa đầu cuối — trực tuyến qua Nostr và ngoại tuyến qua lưới Bluetooth.</string>
+    <string name="friend_invite_share">Chia sẻ liên kết mời</string>
+    <string name="friend_invite_copy">Sao chép liên kết mời</string>
+    <string name="friend_invite_paste_label">Hoặc dán liên kết mời</string>
+    <string name="friend_invite_add">Thêm</string>
+    <string name="friend_invite_share_payload">Thêm tôi (@%1$s) trên bitchat để trò chuyện riêng tư — kể cả khi ngoại tuyến:\n%2$s\n\nTải bitchat: %3$s / %4$s</string>
+    <string name="friend_invite_error_invalid">Đây có vẻ không phải là liên kết mời bitchat hợp lệ.</string>
+    <string name="friend_invite_error_identity_unavailable">Khóa danh tính của bạn chưa sẵn sàng. Hãy thử lại sau giây lát.</string>
+    <string name="friend_invite_error_self">Đây là liên kết mời của chính bạn — hãy chia sẻ nó với bạn bè.</string>
+    <string name="friend_invite_error_blocked">Bạn đã chặn người này. Hãy bỏ chặn trong Cài đặt trước.</string>
+    <string name="friend_invite_confirm">%1$s mời bạn trò chuyện. Hai bạn sẽ thành mục yêu thích của nhau.</string>
+    <string name="group_invite_link">Mời bằng liên kết</string>
+    <string name="group_invite_explanation">Chia sẻ với người cần tham gia. Khi họ chấp nhận, hãy thêm họ ở “%1$s”.</string>
+    <string name="group_invite_qr_title">Quét để tham gia</string>
+    <string name="group_invite_share_payload">Tham gia “%1$s” trên bitchat:\n%2$s\n\nTải bitchat: %3$s / %4$s</string>
+    <string name="group_invite_replies">Đã thêm bạn</string>
+    <string name="group_invite_confirm">%1$s mời bạn vào nhóm này. Chấp nhận để họ có thể thêm bạn.</string>
+    <string name="group_invite_accept">Chấp nhận</string>
+    <string name="group_invite_accepted">Bạn đã chấp nhận lời mời vào %1$s. Giờ %2$s có thể thêm bạn.</string>
+    <string name="group_invite_error_member">Bạn đã ở trong nhóm này.</string>
+    <string name="friend_invite_error_conflict">Liên kết này không khớp với người bạn đã biết. Hãy xin họ liên kết mới.</string>
+    <string name="channel_share_action">Chia sẻ kênh</string>
+    <string name="channel_share_payload">Tham gia kênh #%1$s trên bitchat: bitchat://geohash/%1$s — mới dùng bitchat? Tải tại %2$s / %3$s rồi nhập #%1$s trong kênh vị trí.</string>
+    <string name="channel_share_precision_title">Chia sẻ kênh vị trí chính xác?</string>
+    <string name="channel_share_precision_message">Kênh này phủ một khu vực nhỏ. Lời mời gửi qua SMS hiện với nhà mạng và cả hai máy — nó tiết lộ sự quan tâm đến nơi đó, không chỉ việc ai đó dùng bitchat.</string>
+    <string name="channel_share_precision_confirm">Vẫn chia sẻ</string>
     <!-- Chess -->
     <string name="chess_preview">Cờ vua</string>
     <string name="chess_play">Chơi cờ vua</string>

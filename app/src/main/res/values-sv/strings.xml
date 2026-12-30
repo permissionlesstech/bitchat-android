@@ -97,9 +97,6 @@
     </plurals>
     <string name="crew_alert_sos">%1$s skickade SOS</string>
     <string name="crew_alert_need_help">%1$s behöver hjälp</string>
-    <string name="crew_alert_show_position">Visa min position för att se vägen</string>
-    <string name="crew_show_position">Visa min position</string>
-    <string name="crew_show_position_note">Bara på den här telefonen. Delas inte.</string>
     <string name="crew_offer_share_title">Dela din plats?</string>
     <string name="crew_offer_share_text">Så att #%1$s kan hitta dig. Du kan sluta när som helst.</string>
     <string name="crew_offer_share_confirm">Dela</string>
@@ -108,6 +105,7 @@
     <string name="crew_compass">Kompass</string>
     <string name="cd_crew_compass">Kompass, vrider radarn med telefonen</string>
     <string name="crew_radar_one_pin">Bara %1$s delar sin plats.</string>
+    <string name="crew_radar_one_seen">Visa din position för att se var %1$s var.</string>
     <string name="crew_radar_center_local">Du i mitten · delas inte</string>
     <string name="crew_radar_center_member">Avstånd från %1$s</string>
     <string name="crew_radar_center_middle">Crewet i mitten</string>
@@ -183,7 +181,12 @@
     <string name="crew_distance_meters">%1$d m</string>
     <string name="crew_distance_kilometers">%1$s km</string>
     <string name="cd_crew_battery">Batteri %1$d procent</string>
-    <string name="crew_privacy_footer">Krypterat · bara i minnet</string>
+    <string name="crew_findable_title">Låt mitt gäng hitta mig</string>
+    <string name="crew_findable_note">Telefoner i närheten meddelar var du är, även utan täckning eller GPS.</string>
+    <string name="crew_help_find_title">Hjälp andra att bli hittade</string>
+    <string name="crew_help_find_note">Delar din plats krypterat och bara med gänget till någon nära dig.</string>
+    <string name="crew_last_seen">Sågs senast</string>
+    <string name="crew_privacy_footer">Krypterat · senaste plats sparas i 24 tim</string>
     <string name="crew_direction_n">N</string>
     <string name="crew_direction_ne">NO</string>
     <string name="crew_direction_e">Ö</string>
@@ -205,7 +208,6 @@
     <string name="cd_messages_unread">Meddelanden, olästa</string>
     <string name="profile_title">Profil</string>
     <string name="person_mute">Tysta</string>
-    <string name="person_muted">Tystad</string>
     <string name="person_message">Meddelande</string>
     <string name="person_groups_in_common">Gemensamma grupper</string>
     <string name="shared_media_title">Delat</string>
@@ -1191,6 +1193,36 @@
     <string name="photo_capture_failed">Det gick inte att ta fotot</string>
     <string name="cd_shutter">Ta ett foto eller spela in video</string>
     <string name="cd_stop_recording">Stoppa inspelning</string>
+    <string name="friend_invite_title">Bjud in och lägg till vänner</string>
+    <string name="friend_invite_tab_my_invite">Min inbjudan</string>
+    <string name="friend_invite_tab_add_friend">Lägg till vän</string>
+    <string name="friend_invite_qr_title">Skanna för att lägga till mig</string>
+    <string name="friend_invite_subtitle">Dela den här länken eller QR-koden med en vän. Genom att trycka på den ansluter ni med totalsträckskryptering — online via Nostr och offline via Bluetooth-mesh.</string>
+    <string name="friend_invite_share">Dela inbjudningslänk</string>
+    <string name="friend_invite_copy">Kopiera inbjudningslänk</string>
+    <string name="friend_invite_paste_label">Eller klistra in en inbjudningslänk</string>
+    <string name="friend_invite_add">Lägg till</string>
+    <string name="friend_invite_share_payload">Lägg till mig (@%1$s) på bitchat för att chatta privat — även offline:\n%2$s\n\nSkaffa bitchat: %3$s / %4$s</string>
+    <string name="friend_invite_error_invalid">Det där ser inte ut som en giltig inbjudningslänk för bitchat.</string>
+    <string name="friend_invite_error_identity_unavailable">Dina identitetsnycklar är inte redo än. Försök igen om en stund.</string>
+    <string name="friend_invite_error_self">Det är din egen inbjudningslänk — dela den med en vän istället.</string>
+    <string name="friend_invite_error_blocked">Du har blockerat den här personen. Avblockera personen i Inställningar först.</string>
+    <string name="friend_invite_confirm">%1$s bjuder in dig att chatta. Ni blir varandras favoriter.</string>
+    <string name="group_invite_link">Bjud in med en länk</string>
+    <string name="group_invite_explanation">Dela det här med dem som ska gå med. När de har accepterat lägger du till dem under ”%1$s”.</string>
+    <string name="group_invite_qr_title">Skanna för att gå med</string>
+    <string name="group_invite_share_payload">Gå med i ”%1$s” på bitchat:\n%2$s\n\nSkaffa bitchat: %3$s / %4$s</string>
+    <string name="group_invite_replies">Har lagt till dig</string>
+    <string name="group_invite_confirm">%1$s bjuder in dig till gruppen. Acceptera så att du kan läggas till.</string>
+    <string name="group_invite_accept">Acceptera</string>
+    <string name="group_invite_accepted">Du har accepterat inbjudan till %1$s. Nu kan %2$s lägga till dig.</string>
+    <string name="group_invite_error_member">Du är redan med i gruppen.</string>
+    <string name="friend_invite_error_conflict">Länken stämmer inte med personen du redan känner. Be om en ny.</string>
+    <string name="channel_share_action">Dela kanal</string>
+    <string name="channel_share_payload">Gå med i #%1$s-kanalen på bitchat: bitchat://geohash/%1$s — ny på bitchat? Hämta den på %2$s / %3$s och skriv sedan #%1$s under platskanaler.</string>
+    <string name="channel_share_precision_title">Dela en precis platskanal?</string>
+    <string name="channel_share_precision_message">Denna kanal täcker ett litet område. En inbjudan via sms syns för operatören och båda enheterna — den avslöjar intresse för platsen, inte bara att någon använder bitchat.</string>
+    <string name="channel_share_precision_confirm">Dela ändå</string>
     <!-- Chess -->
     <string name="chess_preview">Schack</string>
     <string name="chess_play">Spela schack</string>

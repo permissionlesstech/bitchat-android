@@ -114,6 +114,10 @@ class BluetoothConnectionManager internal constructor(
             // Trigger limit enforcement immediately upon any new connection
             enforceStrictLimits()
             delegate?.onDeviceConnected(device, linkID, isClient)
+            // Whoever connected to us hears nothing until they subscribed, which is told separately.
+            val isSubscribed = linkID?.let { connectionTracker.getDeviceConnection(device.address, it) }
+                ?.isSubscribed == true
+            if (isClient || isSubscribed) MeshGroupTraffic.handler?.onLinkReady()
         }
 
         override fun onDeviceDisconnected(device: BluetoothDevice, linkID: String?, peerID: String?) {
