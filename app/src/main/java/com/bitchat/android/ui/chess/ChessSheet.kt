@@ -19,13 +19,13 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import com.bitchat.android.core.ui.component.paper.PaperAlertDialog
+import com.bitchat.android.core.ui.component.paper.PaperButton
+import com.bitchat.android.core.ui.component.paper.PaperButtonStyle
+import com.bitchat.android.core.ui.component.paper.PaperDialogAction
+import com.bitchat.android.core.ui.component.paper.PaperDropdownMenu
+import com.bitchat.android.core.ui.component.paper.PaperMenuAction
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -234,16 +234,17 @@ private fun ChessLobbyScreen(
                         Text(invite.timeControl.localizedLabel(), color = ChessThemeColors.TextGreen, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Button(
+                        PaperButton(
+                            text = stringResource(R.string.chess_accept),
                             onClick = { manager.acceptInvite(invite.id); onOpenMatch(invite.id) },
-                            colors = ButtonDefaults.buttonColors(containerColor = ChessThemeColors.PrimaryGreen),
                             modifier = Modifier.weight(1f)
-                        ) { Text(stringResource(R.string.chess_accept), color = ChessThemeColors.OnPrimary, fontWeight = FontWeight.Bold) }
-                        Button(
+                        )
+                        PaperButton(
+                            text = stringResource(R.string.chess_decline),
                             onClick = { manager.declineInvite(invite.id) },
-                            colors = ButtonDefaults.buttonColors(containerColor = ChessThemeColors.SurfaceElevated),
+                            style = PaperButtonStyle.Secondary,
                             modifier = Modifier.weight(1f)
-                        ) { Text(stringResource(R.string.chess_decline), color = ChessThemeColors.TextSecondary) }
+                        )
                     }
                 }
             }
@@ -294,14 +295,17 @@ private fun ChessLobbyScreen(
                         Text(selectedTimeControl.localizedLabel(), color = ChessThemeColors.TextPrimary, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
                         Text("▾", color = ChessThemeColors.TextSecondary)
                     }
-                    DropdownMenu(expanded = showTimeMenu, onDismissRequest = { showTimeMenu = false }) {
-                        ChessTimeControl.PRESETS.forEach { preset ->
-                            DropdownMenuItem(
-                                text = { Text(preset.localizedLabel()) },
-                                onClick = { selectedTimeControl = preset; showTimeMenu = false }
+                    PaperDropdownMenu(
+                        expanded = showTimeMenu,
+                        onDismissRequest = { showTimeMenu = false },
+                        actions = ChessTimeControl.PRESETS.map { preset ->
+                            PaperMenuAction(
+                                title = preset.localizedLabel(),
+                                isSelected = preset == selectedTimeControl,
+                                onClick = { selectedTimeControl = preset }
                             )
                         }
-                    }
+                    )
                 }
                 Box {
                     Row(
@@ -314,30 +318,28 @@ private fun ChessLobbyScreen(
                     ) {
                         Text(selectedColorPref.localizedName(), color = ChessThemeColors.TextPrimary, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
                     }
-                    DropdownMenu(expanded = showColorMenu, onDismissRequest = { showColorMenu = false }) {
-                        ChessColorPreference.entries.forEach { pref ->
-                            DropdownMenuItem(
-                                text = { Text(pref.localizedName()) },
-                                onClick = { selectedColorPref = pref; showColorMenu = false }
+                    PaperDropdownMenu(
+                        expanded = showColorMenu,
+                        onDismissRequest = { showColorMenu = false },
+                        actions = ChessColorPreference.entries.map { pref ->
+                            PaperMenuAction(
+                                title = pref.localizedName(),
+                                isSelected = pref == selectedColorPref,
+                                onClick = { selectedColorPref = pref }
                             )
                         }
-                    }
+                    )
                 }
             }
 
-            Button(
+            PaperButton(
+                text = stringResource(R.string.chess_play_opponent, opponentName),
                 onClick = {
                     val session = manager.sendChallenge(peerKey, opponentName, selectedTimeControl, selectedColorPref)
                     onOpenMatch(session.id)
                 },
-                colors = ButtonDefaults.buttonColors(containerColor = ChessThemeColors.PrimaryGreen),
-                shape = RoundedCornerShape(10.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(52.dp)
-            ) {
-                Text(stringResource(R.string.chess_play_opponent, opponentName), color = ChessThemeColors.OnPrimary, fontWeight = FontWeight.ExtraBold, fontSize = 18.sp)
-            }
+                modifier = Modifier.fillMaxWidth()
+            )
 
             if (failedSends) {
                 Text(
@@ -725,9 +727,11 @@ private fun ChessMatchScreen(
                 ) {
                     Text(stringResource(R.string.chess_challenge_declined), color = ChessThemeColors.TextPrimary, fontWeight = FontWeight.Bold, fontSize = 16.sp)
                     Text(stringResource(R.string.chess_declined_game, session.opponentName), color = ChessThemeColors.TextSecondary, fontSize = 13.sp)
-                    TextButton(onClick = onBackToLobby) {
-                        Text(stringResource(R.string.chess_back_to_lobby), color = ChessThemeColors.TextGreen, fontWeight = FontWeight.SemiBold)
-                    }
+                    PaperButton(
+                        text = stringResource(R.string.chess_back_to_lobby),
+                        onClick = onBackToLobby,
+                        style = PaperButtonStyle.Text
+                    )
                 }
             }
         }
@@ -751,29 +755,49 @@ private fun ChessMatchScreen(
                     fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.clickable { showOptionsMenu = true }.padding(horizontal = 10.dp, vertical = 4.dp)
                 )
-                DropdownMenu(expanded = showOptionsMenu, onDismissRequest = { showOptionsMenu = false }) {
-                    DropdownMenuItem(text = { Text(stringResource(R.string.chess_flip_board)) }, onClick = { isBoardFlipped = !isBoardFlipped; showOptionsMenu = false })
-                    if (session.status == ChessMatchStatus.ACTIVE && !session.state.outcome.isFinished) {
-                        DropdownMenuItem(text = { Text(stringResource(R.string.chess_offer_draw)) }, onClick = { manager.offerDraw(session.id); showOptionsMenu = false })
-                        DropdownMenuItem(text = { Text(stringResource(R.string.chess_resign)) }, onClick = { showResignConfirm = true; showOptionsMenu = false })
+                PaperDropdownMenu(
+                    expanded = showOptionsMenu,
+                    onDismissRequest = { showOptionsMenu = false },
+                    actions = buildList {
+                        add(
+                            PaperMenuAction(
+                                title = stringResource(R.string.chess_flip_board),
+                                onClick = { isBoardFlipped = !isBoardFlipped }
+                            )
+                        )
+                        if (session.status == ChessMatchStatus.ACTIVE && !session.state.outcome.isFinished) {
+                            add(
+                                PaperMenuAction(
+                                    title = stringResource(R.string.chess_offer_draw),
+                                    onClick = { manager.offerDraw(session.id) }
+                                )
+                            )
+                            add(
+                                PaperMenuAction(
+                                    title = stringResource(R.string.chess_resign),
+                                    isDestructive = true,
+                                    onClick = { showResignConfirm = true }
+                                )
+                            )
+                        }
                     }
-                }
+                )
             }
             if (showResignConfirm) {
-                AlertDialog(
+                PaperAlertDialog(
                     onDismissRequest = { showResignConfirm = false },
-                    title = { Text(stringResource(R.string.chess_resign_match)) },
-                    text = { Text(stringResource(R.string.chess_resign_confirm)) },
-                    confirmButton = {
-                        TextButton(onClick = { showResignConfirm = false; manager.resign(session.id) }) {
-                            Text(stringResource(R.string.chess_resign), color = Color(0xFFE53935))
-                        }
-                    },
-                    dismissButton = {
-                        TextButton(onClick = { showResignConfirm = false }) {
-                            Text(stringResource(R.string.chess_cancel))
-                        }
-                    }
+                    title = stringResource(R.string.chess_resign_match),
+                    text = stringResource(R.string.chess_resign_confirm),
+                    confirm = PaperDialogAction(
+                        text = stringResource(R.string.chess_resign),
+                        onClick = { showResignConfirm = false; manager.resign(session.id) },
+                        style = PaperButtonStyle.Destructive
+                    ),
+                    dismiss = PaperDialogAction(
+                        text = stringResource(R.string.chess_cancel),
+                        onClick = { showResignConfirm = false },
+                        style = PaperButtonStyle.Text
+                    )
                 )
             }
             Text(
@@ -942,14 +966,15 @@ private fun GameOverCard(session: ChessMatchSession, onRematch: () -> Unit, onLo
             )
         }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Button(
-                onClick = onRematch,
-                colors = ButtonDefaults.buttonColors(containerColor = ChessThemeColors.PrimaryGreen)
-            ) { Text(stringResource(R.string.chess_rematch), color = ChessThemeColors.OnPrimary, fontWeight = FontWeight.Bold) }
-            Button(
+            PaperButton(
+                text = stringResource(R.string.chess_rematch),
+                onClick = onRematch
+            )
+            PaperButton(
+                text = stringResource(R.string.chess_lobby),
                 onClick = onLobby,
-                colors = ButtonDefaults.buttonColors(containerColor = ChessThemeColors.SurfaceElevated)
-            ) { Text(stringResource(R.string.chess_lobby), color = ChessThemeColors.TextPrimary) }
+                style = PaperButtonStyle.Secondary
+            )
         }
     }
 }
