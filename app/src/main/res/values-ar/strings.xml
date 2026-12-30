@@ -1271,6 +1271,7 @@
     <string name="mini_app_old_engine_hint">حدّثه لفتح التطبيقات. لا يستطيع هذا الإصدار إبعادها عن الإنترنت.</string>
     <string name="mini_app_left">لا يمكنك فتح هذا التطبيق</string>
     <string name="mini_app_left_hint">يمكن ذلك للموجودين في المحادثة فقط.</string>
+    <string name="mini_app_closed">تم إغلاق %1$s</string>
     <string name="mini_app_stopped">توقف التطبيق</string>
     <string name="mini_app_stopped_hint">ما أُرسل محفوظ.</string>
     <string name="cd_open_mini_apps">فتح التطبيقات</string>

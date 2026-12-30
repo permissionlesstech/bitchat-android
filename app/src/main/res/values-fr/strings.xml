@@ -1235,6 +1235,7 @@
     <string name="mini_app_old_engine_hint">Mets-le à jour pour ouvrir des applis. Cette version ne peut pas les isoler d\'Internet.</string>
     <string name="mini_app_left">Tu ne peux pas ouvrir cette appli</string>
     <string name="mini_app_left_hint">Seules les personnes de la discussion le peuvent.</string>
+    <string name="mini_app_closed">Fermeture de %1$s</string>
     <string name="mini_app_stopped">L\'appli s\'est arrêtée</string>
     <string name="mini_app_stopped_hint">Ce qui a été envoyé est conservé.</string>
     <string name="cd_open_mini_apps">Ouvrir les applis</string>

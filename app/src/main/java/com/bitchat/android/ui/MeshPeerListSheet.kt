@@ -66,6 +66,8 @@ import com.bitchat.android.ui.media.FullScreenPhotoViewer
 import com.bitchat.android.ui.media.ViewerPhoto
 import com.bitchat.android.ui.media.viewerPhotosOf
 import com.bitchat.android.ui.miniapps.LocalMiniAppInvites
+import com.bitchat.android.ui.miniapps.PinnedMiniAppBar
+import com.bitchat.android.ui.miniapps.PinnedMiniAppBarHeight
 import com.bitchat.android.ui.miniapps.miniAppConversationOf
 import com.bitchat.android.ui.miniapps.rememberMiniAppInvites
 import com.bitchat.android.ui.theme.LocalPaperPalette
@@ -894,6 +896,8 @@ fun PrivateChatSheet(
 
     val miniAppConversation = miniAppConversationOf(peerID, person)
     val miniAppInvites = rememberMiniAppInvites(miniAppConversation, viewModel, onOpenMiniApp)
+    val pinnedMiniApps by viewModel.miniApps.pinned.collectAsStateWithLifecycle()
+    val pinnedMiniApp = pinnedMiniApps[miniAppConversation]
 
     if (isPresented) CompositionLocalProvider(LocalMiniAppInvites provides miniAppInvites) {
         BitchatScreenContainer(
@@ -953,9 +957,12 @@ fun PrivateChatSheet(
                     }
                 }
 
-                // Measured, since the header and the alert bar grow with the text size.
+                // Measured, since the header and the bars below it grow with the text size.
                 var headerHeight by remember {
-                    mutableStateOf(ChatHeaderHeight + if (crewAlerts.isNotEmpty()) CrewAlertBarHeight else 0.dp)
+                    mutableStateOf(
+                        ChatHeaderHeight + (if (crewAlerts.isNotEmpty()) CrewAlertBarHeight else 0.dp) +
+                            if (pinnedMiniApp != null) PinnedMiniAppBarHeight else 0.dp
+                    )
                 }
                 val density = LocalDensity.current
                 ConversationScaffold(
@@ -1210,6 +1217,17 @@ fun PrivateChatSheet(
                         }
                     }
                     CrewAlertBar(alerts = crewAlerts, onOpen = { showCrewRadar = true })
+                    if (miniAppConversation != null) key(miniAppConversation) {
+                        PinnedMiniAppBar(
+                            pinned = pinnedMiniApp,
+                            onOpen = { pinned ->
+                                focusManager.clearFocus()
+                                miniAppInvites?.open(pinned)
+                            },
+                            onClose = { viewModel.miniApps.unpin(miniAppConversation) },
+                            onUndo = { viewModel.miniApps.pinAgain(miniAppConversation, it) }
+                        )
+                    }
                 }
 
                 ReactionPickerHost(

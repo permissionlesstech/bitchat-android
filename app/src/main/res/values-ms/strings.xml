@@ -1211,6 +1211,7 @@
     <string name="mini_app_old_engine_hint">Kemas kini untuk membuka aplikasi. Versi ini tidak dapat menjauhkan aplikasi daripada internet.</string>
     <string name="mini_app_left">Anda tidak boleh membuka aplikasi ini</string>
     <string name="mini_app_left_hint">Hanya orang dalam sembang boleh.</string>
+    <string name="mini_app_closed">%1$s ditutup</string>
     <string name="mini_app_stopped">Aplikasi terhenti</string>
     <string name="mini_app_stopped_hint">Apa yang telah dihantar disimpan.</string>
     <string name="cd_open_mini_apps">Buka aplikasi</string>

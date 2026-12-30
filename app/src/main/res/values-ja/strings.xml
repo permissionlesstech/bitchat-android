@@ -1211,6 +1211,7 @@
     <string name="mini_app_old_engine_hint">アプリを開くには更新してください。このバージョンではアプリをインターネットから隔離できません。</string>
     <string name="mini_app_left">このアプリは開けません</string>
     <string name="mini_app_left_hint">開けるのはチャットの参加者だけです。</string>
+    <string name="mini_app_closed">%1$sを閉じました</string>
     <string name="mini_app_stopped">アプリが停止しました</string>
     <string name="mini_app_stopped_hint">送信した内容は保存されています。</string>
     <string name="cd_open_mini_apps">アプリを開く</string>

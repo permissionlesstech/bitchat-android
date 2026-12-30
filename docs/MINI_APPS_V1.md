@@ -417,11 +417,11 @@ The page side is `bitchat.js`. Its messages are JSON text:
 - **The engine is the system's.** A hole in the installed WebView is a hole here. Its renderer runs in a process of its own without
   the app's permissions.
 
-Sessions and added apps are kept in files sealed with a key in the Android Keystore, outside backups. Deleting a chat deletes its sessions, and a panic
-wipe destroys the key, the sessions and the added apps.
+Sessions, added apps and the invite of the app each chat has pinned are kept in files sealed with a key in the Android Keystore, outside backups. Deleting a chat deletes its sessions, and a panic
+wipe destroys the key and all of them.
 
 ## Not in this version
 
 - Bundles of several files (see [Invite](#invite)).
-- Notifications for something new in an app. The invite in the chat says so.
+- Notifications for something new in an app. The invite and the pinned app in the chat say so.
 - Mini apps on the watch, which shows the invite and refers to the phone.

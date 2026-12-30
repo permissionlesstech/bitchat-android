@@ -1223,6 +1223,7 @@
     <string name="mini_app_old_engine_hint">অ্যাপ খুলতে এটি আপডেট করুন। এই সংস্করণ অ্যাপকে ইন্টারনেট থেকে দূরে রাখতে পারে না।</string>
     <string name="mini_app_left">আপনি এই অ্যাপ খুলতে পারবেন না</string>
     <string name="mini_app_left_hint">শুধু চ্যাটের লোকেরা পারেন।</string>
+    <string name="mini_app_closed">%1$s বন্ধ করা হয়েছে</string>
     <string name="mini_app_stopped">অ্যাপটি থেমে গেছে</string>
     <string name="mini_app_stopped_hint">যা পাঠানো হয়েছে তা রাখা আছে।</string>
     <string name="cd_open_mini_apps">অ্যাপের তালিকা খুলুন</string>

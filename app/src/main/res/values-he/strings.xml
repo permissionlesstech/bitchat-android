@@ -1235,6 +1235,7 @@
     <string name="mini_app_old_engine_hint">יש לעדכן אותו כדי לפתוח אפליקציות. הגרסה הזו לא יכולה להרחיק אותן מהאינטרנט.</string>
     <string name="mini_app_left">אי אפשר לפתוח את האפליקציה הזו</string>
     <string name="mini_app_left_hint">רק מי שנמצא בצ\'אט יכול.</string>
+    <string name="mini_app_closed">סגרת את %1$s</string>
     <string name="mini_app_stopped">האפליקציה נעצרה</string>
     <string name="mini_app_stopped_hint">מה שנשלח נשמר.</string>
     <string name="cd_open_mini_apps">פתיחת אפליקציות</string>

@@ -1240,6 +1240,7 @@
     <string name="mini_app_old_engine_hint">Update it to open apps. This version can\'t keep them away from the internet.</string>
     <string name="mini_app_left">You can\'t open this app</string>
     <string name="mini_app_left_hint">Only people in the chat can.</string>
+    <string name="mini_app_closed">%1$s closed</string>
     <string name="mini_app_stopped">The app stopped</string>
     <string name="mini_app_stopped_hint">What was sent is kept.</string>
     <string name="cd_open_mini_apps">Open apps</string>

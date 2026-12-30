@@ -55,6 +55,11 @@ class MiniApps internal constructor(
     /** What is known of each session, by [MiniAppCoordinator.sessionKey]. */
     val sessions: StateFlow<Map<String, MiniAppSessionState>> = _sessions.asStateFlow()
 
+    private val pins = MiniAppPins(SealedMiniAppFiles.open(context, "pinned")) { environment.nowMs }
+
+    /** The app at the top of each conversation. */
+    val pinned: StateFlow<Map<String, PinnedMiniApp>> get() = pins.pins
+
     val sound = MiniAppSound(context)
 
     val apps: StateFlow<List<LibraryApp>> get() = library.apps
@@ -70,6 +75,9 @@ class MiniApps internal constructor(
         }
         scope.launch {
             while (!coordinator.load()) delay(LOAD_RETRY_MS)
+        }
+        scope.launch {
+            while (!withContext(Dispatchers.IO) { pins.load() }) delay(LOAD_RETRY_MS)
         }
     }
 
@@ -186,8 +194,14 @@ class MiniApps internal constructor(
         bridge = opened.takeIf { isOpen }
         bridgeOwner = owner
         refused = onRefused
-        if (!isOpen) main.post(onRefused)
+        if (isOpen) pins.pin(conversationID, invite, hostSender) else main.post(onRefused)
     }
+
+    /** Takes the app from the top of the chat. Its session goes on, and its invite opens it again. */
+    fun unpin(conversationID: String) = post { pins.unpin(conversationID) }
+
+    /** Brings back what [unpin] took away. */
+    fun pinAgain(conversationID: String, app: PinnedMiniApp) = post { pins.pin(conversationID, app) }
 
     /** An app only takes part while it is on screen. */
     fun setOnScreen(owner: Any, isOnScreen: Boolean) = post {
@@ -214,7 +228,10 @@ class MiniApps internal constructor(
     fun setDeleted(conversationID: String, isDeleted: Boolean) =
         post { coordinator.setDeleted(conversationID, isDeleted) }
 
-    fun forgetConversation(conversationID: String) = post { coordinator.forgetConversation(conversationID) }
+    fun forgetConversation(conversationID: String) = post {
+        coordinator.forgetConversation(conversationID)
+        pins.unpin(conversationID)
+    }
 
     // Events, on the thread that owns the sessions
 
@@ -230,6 +247,7 @@ class MiniApps internal constructor(
         bridgeOwner = null
         coordinator.wipe()
         library.wipe()
+        pins.wipe()
     }
 
     /** The fingerprint of the person who sent the invite. A group message only names its start. */

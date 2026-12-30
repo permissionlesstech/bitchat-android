@@ -1235,6 +1235,7 @@
     <string name="mini_app_old_engine_hint">Atualize-o para abrir aplicações. Esta versão não consegue mantê-las afastadas da internet.</string>
     <string name="mini_app_left">Não pode abrir esta aplicação</string>
     <string name="mini_app_left_hint">Só as pessoas na conversa podem.</string>
+    <string name="mini_app_closed">Fechou %1$s</string>
     <string name="mini_app_stopped">A aplicação parou</string>
     <string name="mini_app_stopped_hint">O que foi enviado fica guardado.</string>
     <string name="cd_open_mini_apps">Abrir aplicações</string>

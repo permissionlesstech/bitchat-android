@@ -1223,6 +1223,7 @@
     <string name="mini_app_old_engine_hint">Havaozy izy hanokafana fampiharana. Tsy afaka manalavitra azy ireo amin\'ny aterineto ity kinova ity.</string>
     <string name="mini_app_left">Tsy afaka manokatra ity fampiharana ity ianao</string>
     <string name="mini_app_left_hint">Ny olona ato amin\'ny resaka ihany no afaka.</string>
+    <string name="mini_app_closed">Nakatona ny %1$s</string>
     <string name="mini_app_stopped">Nijanona ny fampiharana</string>
     <string name="mini_app_stopped_hint">Voatahiry izay efa nalefa.</string>
     <string name="cd_open_mini_apps">Hanokatra fampiharana</string>

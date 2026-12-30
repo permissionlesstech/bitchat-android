@@ -1211,6 +1211,7 @@
     <string name="mini_app_old_engine_hint">อัปเดตเพื่อเปิดแอป เวอร์ชันนี้กันแอปออกจากอินเทอร์เน็ตไม่ได้</string>
     <string name="mini_app_left">คุณเปิดแอปนี้ไม่ได้</string>
     <string name="mini_app_left_hint">เปิดได้เฉพาะคนในแชทเท่านั้น</string>
+    <string name="mini_app_closed">ปิด %1$s แล้ว</string>
     <string name="mini_app_stopped">แอปหยุดทำงาน</string>
     <string name="mini_app_stopped_hint">สิ่งที่ส่งไปแล้วยังอยู่</string>
     <string name="cd_open_mini_apps">เปิดรายการแอป</string>

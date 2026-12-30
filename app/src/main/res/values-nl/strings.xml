@@ -1223,6 +1223,7 @@
     <string name="mini_app_old_engine_hint">Werk het bij om apps te openen. Deze versie kan ze niet van het internet afschermen.</string>
     <string name="mini_app_left">Je kunt deze app niet openen</string>
     <string name="mini_app_left_hint">Dat kunnen alleen mensen in de chat.</string>
+    <string name="mini_app_closed">%1$s gesloten</string>
     <string name="mini_app_stopped">De app is gestopt</string>
     <string name="mini_app_stopped_hint">Wat is verstuurd, blijft bewaard.</string>
     <string name="cd_open_mini_apps">Apps openen</string>

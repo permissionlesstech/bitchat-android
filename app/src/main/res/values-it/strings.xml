@@ -1235,6 +1235,7 @@
     <string name="mini_app_old_engine_hint">Aggiornalo per aprire le app. Questa versione non può isolarle da internet.</string>
     <string name="mini_app_left">Non puoi aprire questa app</string>
     <string name="mini_app_left_hint">Possono farlo solo le persone nella chat.</string>
+    <string name="mini_app_closed">Chiusura di %1$s</string>
     <string name="mini_app_stopped">L\'app si è interrotta</string>
     <string name="mini_app_stopped_hint">Quello che è stato inviato viene conservato.</string>
     <string name="cd_open_mini_apps">Apri le app</string>

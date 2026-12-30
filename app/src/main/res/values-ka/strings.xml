@@ -1223,6 +1223,7 @@
     <string name="mini_app_old_engine_hint">განაახლეთ ის აპების გასახსნელად. ეს ვერსია მათ ინტერნეტისგან ვერ იზოლირებს.</string>
     <string name="mini_app_left">ამ აპს ვერ გახსნით</string>
     <string name="mini_app_left_hint">ეს მხოლოდ ჩატის წევრებს შეუძლიათ.</string>
+    <string name="mini_app_closed">დაიხურა: %1$s</string>
     <string name="mini_app_stopped">აპი შეჩერდა</string>
     <string name="mini_app_stopped_hint">გაგზავნილი შენახულია.</string>
     <string name="cd_open_mini_apps">აპების გახსნა</string>

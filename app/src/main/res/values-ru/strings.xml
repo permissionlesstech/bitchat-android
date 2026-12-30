@@ -1247,6 +1247,7 @@
     <string name="mini_app_old_engine_hint">Обновите его, чтобы открывать приложения. Эта версия не может отрезать их от интернета.</string>
     <string name="mini_app_left">Вы не можете открыть это приложение</string>
     <string name="mini_app_left_hint">Это могут только участники чата.</string>
+    <string name="mini_app_closed">Закрыто: %1$s</string>
     <string name="mini_app_stopped">Приложение остановилось</string>
     <string name="mini_app_stopped_hint">Всё отправленное сохранено.</string>
     <string name="cd_open_mini_apps">Открыть приложения</string>

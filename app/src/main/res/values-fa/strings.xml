@@ -1223,6 +1223,7 @@
     <string name="mini_app_old_engine_hint">برای باز کردن برنامه‌ها آن را به‌روز کنید. این نسخه نمی‌تواند آن‌ها را از اینترنت دور نگه دارد.</string>
     <string name="mini_app_left">نمی‌توانید این برنامه را باز کنید</string>
     <string name="mini_app_left_hint">فقط افراد حاضر در گفتگو می‌توانند.</string>
+    <string name="mini_app_closed">%1$s بسته شد</string>
     <string name="mini_app_stopped">برنامه متوقف شد</string>
     <string name="mini_app_stopped_hint">آنچه فرستاده شده حفظ شده است.</string>
     <string name="cd_open_mini_apps">باز کردن برنامه‌ها</string>

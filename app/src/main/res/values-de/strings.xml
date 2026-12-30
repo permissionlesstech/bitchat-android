@@ -1223,6 +1223,7 @@
     <string name="mini_app_old_engine_hint">Aktualisiere es, um Apps zu öffnen. Diese Version kann sie nicht vom Internet fernhalten.</string>
     <string name="mini_app_left">Du kannst diese App nicht öffnen</string>
     <string name="mini_app_left_hint">Das können nur Personen im Chat.</string>
+    <string name="mini_app_closed">%1$s geschlossen</string>
     <string name="mini_app_stopped">Die App wurde beendet</string>
     <string name="mini_app_stopped_hint">Was gesendet wurde, bleibt erhalten.</string>
     <string name="cd_open_mini_apps">Apps öffnen</string>

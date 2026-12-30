@@ -1223,6 +1223,7 @@
     <string name="mini_app_old_engine_hint">I-update ito para makapagbukas ng mga app. Hindi sila kayang ilayo ng bersyong ito sa internet.</string>
     <string name="mini_app_left">Hindi mo mabubuksan ang app na ito</string>
     <string name="mini_app_left_hint">Mga tao lang sa chat ang makakapagbukas.</string>
+    <string name="mini_app_closed">Isinara ang %1$s</string>
     <string name="mini_app_stopped">Huminto ang app</string>
     <string name="mini_app_stopped_hint">Naka-save ang mga naipadala.</string>
     <string name="cd_open_mini_apps">Buksan ang mga app</string>

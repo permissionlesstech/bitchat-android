@@ -1223,6 +1223,7 @@
     <string name="mini_app_old_engine_hint">Uppdatera det för att öppna appar. Den här versionen kan inte hålla dem borta från internet.</string>
     <string name="mini_app_left">Du kan inte öppna den här appen</string>
     <string name="mini_app_left_hint">Det kan bara personer i chatten.</string>
+    <string name="mini_app_closed">%1$s stängdes</string>
     <string name="mini_app_stopped">Appen stannade</string>
     <string name="mini_app_stopped_hint">Det som har skickats finns kvar.</string>
     <string name="cd_open_mini_apps">Öppna appar</string>

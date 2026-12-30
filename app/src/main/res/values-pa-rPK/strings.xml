@@ -1223,6 +1223,7 @@
     <string name="mini_app_old_engine_hint">ایپاں کھولݨ لئی ایہنوں اپ ڈیٹ کرو۔ ایہہ ورژن اوہناں نوں انٹرنیٹ توں دور نہیں رکھ سکدا۔</string>
     <string name="mini_app_left">تسیں ایہہ ایپ نہیں کھول سکدے</string>
     <string name="mini_app_left_hint">صرف چیٹ وچ موجود لوک کھول سکدے نیں۔</string>
+    <string name="mini_app_closed">%1$s بند ہو گئی</string>
     <string name="mini_app_stopped">ایپ رک گئی</string>
     <string name="mini_app_stopped_hint">جو گھلیا گیا اوہ محفوظ اے۔</string>
     <string name="cd_open_mini_apps">ایپاں کھولو</string>

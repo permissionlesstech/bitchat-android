@@ -1223,6 +1223,7 @@
     <string name="mini_app_old_engine_hint">Eguneratu aplikazioak irekitzeko. Bertsio honek ezin ditu Internetetik urrun eduki.</string>
     <string name="mini_app_left">Ezin duzu aplikazio hau ireki</string>
     <string name="mini_app_left_hint">Txateko pertsonek bakarrik ireki dezakete.</string>
+    <string name="mini_app_closed">%1$s itxi da</string>
     <string name="mini_app_stopped">Aplikazioa gelditu da</string>
     <string name="mini_app_stopped_hint">Bidalitakoa gordeta dago.</string>
     <string name="cd_open_mini_apps">Ireki aplikazioak</string>

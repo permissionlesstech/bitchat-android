@@ -1223,6 +1223,7 @@
     <string name="mini_app_old_engine_hint">ایپس کھولنے کے لیے اسے اپ ڈیٹ کریں۔ یہ ورژن انہیں انٹرنیٹ سے دور نہیں رکھ سکتا۔</string>
     <string name="mini_app_left">آپ یہ ایپ نہیں کھول سکتے</string>
     <string name="mini_app_left_hint">صرف چیٹ میں موجود لوگ کھول سکتے ہیں۔</string>
+    <string name="mini_app_closed">%1$s بند کر دیا گیا</string>
     <string name="mini_app_stopped">ایپ رک گئی</string>
     <string name="mini_app_stopped_hint">جو بھیجا گیا وہ محفوظ ہے۔</string>
     <string name="cd_open_mini_apps">ایپس کھولیں</string>

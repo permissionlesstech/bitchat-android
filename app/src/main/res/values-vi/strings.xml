@@ -1211,6 +1211,7 @@
     <string name="mini_app_old_engine_hint">Hãy cập nhật để mở ứng dụng. Phiên bản này không thể ngăn ứng dụng truy cập internet.</string>
     <string name="mini_app_left">Bạn không thể mở ứng dụng này</string>
     <string name="mini_app_left_hint">Chỉ những người trong cuộc trò chuyện mới có thể.</string>
+    <string name="mini_app_closed">Đã đóng %1$s</string>
     <string name="mini_app_stopped">Ứng dụng đã dừng</string>
     <string name="mini_app_stopped_hint">Những gì đã gửi vẫn được giữ lại.</string>
     <string name="cd_open_mini_apps">Mở danh sách ứng dụng</string>

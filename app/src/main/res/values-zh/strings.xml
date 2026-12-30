@@ -1211,6 +1211,7 @@
     <string name="mini_app_old_engine_hint">更新后才能打开应用。此版本无法将应用与互联网隔离。</string>
     <string name="mini_app_left">你无法打开此应用</string>
     <string name="mini_app_left_hint">只有聊天中的人可以打开。</string>
+    <string name="mini_app_closed">已关闭 %1$s</string>
     <string name="mini_app_stopped">应用已停止</string>
     <string name="mini_app_stopped_hint">已发送的内容会保留。</string>
     <string name="cd_open_mini_apps">打开应用</string>

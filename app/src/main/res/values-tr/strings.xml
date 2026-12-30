@@ -1223,6 +1223,7 @@
     <string name="mini_app_old_engine_hint">Uygulamaları açmak için onu güncelle. Bu sürüm onları internetten uzak tutamaz.</string>
     <string name="mini_app_left">Bu uygulamayı açamazsın</string>
     <string name="mini_app_left_hint">Yalnızca sohbettekiler açabilir.</string>
+    <string name="mini_app_closed">%1$s kapatıldı</string>
     <string name="mini_app_stopped">Uygulama durdu</string>
     <string name="mini_app_stopped_hint">Gönderilenler saklandı.</string>
     <string name="cd_open_mini_apps">Uygulamaları aç</string>

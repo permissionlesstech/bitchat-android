@@ -45,6 +45,7 @@ import com.bitchat.android.core.ui.component.paper.paperSurface
 import com.bitchat.android.miniapps.LibraryApp
 import com.bitchat.android.miniapps.MiniAppCoordinator
 import com.bitchat.android.miniapps.MiniAppSessionState
+import com.bitchat.android.miniapps.PinnedMiniApp
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.MiniAppInvite
 import com.bitchat.android.groups.GroupIds
@@ -80,6 +81,8 @@ internal class MiniAppInvites(
 
     fun open(message: BitchatMessage, invite: MiniAppInvite, isOwn: Boolean) =
         onOpen(invite.encode(), if (isOwn) null else message.senderPeerID)
+
+    fun open(pinned: PinnedMiniApp) = onOpen(pinned.invite, pinned.host)
 }
 
 /** Null where an invite cannot be opened. */

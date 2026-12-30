@@ -1247,6 +1247,7 @@
     <string name="mini_app_old_engine_hint">Оновіть його, щоб відкривати застосунки. Ця версія не може відрізати їх від інтернету.</string>
     <string name="mini_app_left">Ви не можете відкрити цей застосунок</string>
     <string name="mini_app_left_hint">Це можуть лише учасники чату.</string>
+    <string name="mini_app_closed">Закрито: %1$s</string>
     <string name="mini_app_stopped">Застосунок зупинився</string>
     <string name="mini_app_stopped_hint">Усе надіслане збережено.</string>
     <string name="cd_open_mini_apps">Відкрити застосунки</string>

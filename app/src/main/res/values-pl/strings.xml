@@ -1247,6 +1247,7 @@
     <string name="mini_app_old_engine_hint">Zaktualizuj go, aby otwierać aplikacje. Ta wersja nie potrafi odciąć ich od internetu.</string>
     <string name="mini_app_left">Nie możesz otworzyć tej aplikacji</string>
     <string name="mini_app_left_hint">Mogą to zrobić tylko osoby z czatu.</string>
+    <string name="mini_app_closed">Zamknięto: %1$s</string>
     <string name="mini_app_stopped">Aplikacja się zatrzymała</string>
     <string name="mini_app_stopped_hint">To, co wysłano, zostało zachowane.</string>
     <string name="cd_open_mini_apps">Otwórz aplikacje</string>

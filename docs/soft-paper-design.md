@@ -203,6 +203,10 @@ more than one screen there, not here.
   keeps its room. The rules for a page are in the [design guidelines](MINI_APPS_KIT.md#design-guidelines).
 - An invite is a raised ticket in the chat with the app's own emoji, its name and one line: how many have
   joined, "Something new", or what is missing. All of it is one target. The button says Join until we have been in.
+- The app that was opened last in a chat is pinned under the chat's header, so nobody has to look for its invite: the same raised
+  card with emoji, name and line, then Open and a cross (`PinnedMiniAppBar`). It stays put while the chat scrolls and after a restart.
+  Leaving the app keeps it there, and opening another one replaces it. The cross only takes it away on this phone. The card then says
+  "Chess closed" with Undo for a few seconds, in the same place, and the invite pins it again.
 - An app fills the page under our header, which always names the app and says who is here. In a chat for
   two it says "Goes out once they're in reach" instead while neither the mesh nor the internet leads to the other person. The header is
   never covered, so what an app shows cannot pass for BitChat.
