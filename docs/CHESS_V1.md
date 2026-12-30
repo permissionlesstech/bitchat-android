@@ -49,7 +49,10 @@ Random colour hashes `g` with FNV-1a 32-bit. Even hash is White.
 | `rematch` | Challenges again from a finished game |
 
 A move is accepted only when `ply` is the next ply and it is the sender's turn.
-A draw offer is kept across later opponent moves until it is answered.
+A draw offer is kept across later opponent moves until it is answered. Two
+offers made at the same ply stay separate, so declining the first still leaves
+the later reoffer open. A resignation that arrives before the matching accept
+is held and applied once the game starts.
 
 ## Ply rules
 

@@ -577,6 +577,55 @@ class ChessSessionManagerTest {
     }
 
     @Test
+    fun decliningASamePlyDrawOfferLeavesALaterReofferOpen() {
+        val manager = ChessSessionManager()
+        val challenge = manager.sendChallenge("peer-a", "alice", ChessTimeControl(600, 0), ChessColorPreference.WHITE)
+        manager.handleIncomingMessage(
+            ChessWireMessage(t = ChessWireKind.ACCEPT, g = challenge.id).encode(),
+            "peer-a",
+            "alice"
+        )
+        manager.offerDraw(challenge.id)
+        manager.offerDraw(challenge.id)
+        manager.handleIncomingMessage(
+            ChessWireMessage(t = ChessWireKind.DRAW_DECLINE, g = challenge.id, ply = 0).encode(),
+            "peer-a",
+            "alice"
+        )
+        manager.handleIncomingMessage(
+            ChessWireMessage(t = ChessWireKind.DRAW_ACCEPT, g = challenge.id, ply = 0).encode(),
+            "peer-a",
+            "alice"
+        )
+        val session = manager.matches.value[challenge.id]
+        assertNotNull(session)
+        assertEquals(ChessMatchStatus.FINISHED, session!!.status)
+        assertTrue(session.state.outcome is ChessGameOutcome.Draw)
+    }
+
+    @Test
+    fun resignBeforeAcceptFinishesTheGameOnceTheInviteIsAccepted() {
+        val manager = ChessSessionManager()
+        val challenge = manager.sendChallenge("peer-a", "alice", ChessTimeControl(600, 0), ChessColorPreference.WHITE)
+        manager.handleIncomingMessage(
+            ChessWireMessage(t = ChessWireKind.RESIGN, g = challenge.id).encode(),
+            "peer-a",
+            "alice"
+        )
+        assertEquals(ChessMatchStatus.AWAITING_ACCEPT, manager.matches.value[challenge.id]!!.status)
+        manager.handleIncomingMessage(
+            ChessWireMessage(t = ChessWireKind.ACCEPT, g = challenge.id).encode(),
+            "peer-a",
+            "alice"
+        )
+        val session = manager.matches.value[challenge.id]
+        assertNotNull(session)
+        assertEquals(ChessMatchStatus.FINISHED, session!!.status)
+        assertTrue(session.state.outcome is ChessGameOutcome.Win)
+        assertEquals(ChessColor.WHITE, (session.state.outcome as ChessGameOutcome.Win).winner)
+    }
+
+    @Test
     fun rematchIdWithoutNgIgnoresAChangedConversationKey() {
         val rematch = ChessWireMessage(t = ChessWireKind.REMATCH, g = "oldgame1", tc = 600, inc = 0).encode()
         val wire = ChessWireMessage.decode(rematch)!!

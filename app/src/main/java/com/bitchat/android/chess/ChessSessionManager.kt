@@ -40,7 +40,7 @@ data class ChessMatchSession(
     val lastClockTickMs: Long?,
     val incomingDrawOfferPly: Int? = null,
     val outgoingDrawOfferPly: Int? = null,
-    val outstandingOutgoingDrawOfferPlys: Set<Int> = emptySet(),
+    val outstandingOutgoingDrawOfferPlys: List<Int> = emptyList(),
     val ratingApplied: Boolean = false,
     val localRatingUpdate: FideRatingUpdate? = null,
     val updatedAtMs: Long = System.currentTimeMillis()
@@ -79,6 +79,7 @@ class ChessSessionManager(context: Context? = null) {
     var peerKeyResolver: ((String) -> String)? = null
 
     private val pendingEarlyMoves = mutableMapOf<String, ChessWireMessage>()
+    private val pendingEarlyResigns = mutableSetOf<String>()
     private val localDrawAcceptByGameId = mutableMapOf<String, Int>()
     private val pendingFailedSends = mutableListOf<Pair<String, String>>()
     private val _hasFailedSends = MutableStateFlow(false)
@@ -307,7 +308,7 @@ class ChessSessionManager(context: Context? = null) {
         // A later offer must not hide an earlier unanswered one. The opponent
         // can still accept the ply they can see while the new offer is in flight.
         val outstanding = session.outstandingOutgoingDrawOfferPlys.ifEmpty {
-            setOfNotNull(session.outgoingDrawOfferPly)
+            listOfNotNull(session.outgoingDrawOfferPly)
         } + ply
         session = session.copy(
             outstandingOutgoingDrawOfferPlys = outstanding,
@@ -484,11 +485,15 @@ class ChessSessionManager(context: Context? = null) {
                 if (buffered != null) {
                     applyInboundMove(buffered, peerKey, clock)
                 }
+                if (pendingEarlyResigns.remove(wire.g)) {
+                    applyInboundResign(wire.g, peerKey)
+                }
             }
             ChessWireKind.DECLINE -> {
                 val cur = _matches.value[wire.g] ?: return true
                 if (!matchesPeer(cur.peerKey, peerKey) || cur.status != ChessMatchStatus.AWAITING_ACCEPT) return true
                 pendingEarlyMoves.remove(wire.g)
+                pendingEarlyResigns.remove(wire.g)
                 _matches.update { it + (wire.g to cur.copy(status = ChessMatchStatus.DECLINED, updatedAtMs = now)) }
             }
             ChessWireKind.MOVE -> {
@@ -525,7 +530,7 @@ class ChessSessionManager(context: Context? = null) {
                     state = cur.state.agreedDraw(),
                     incomingDrawOfferPly = null,
                     outgoingDrawOfferPly = null,
-                    outstandingOutgoingDrawOfferPlys = emptySet()
+                    outstandingOutgoingDrawOfferPlys = emptyList()
                 ))
                 _matches.update { it + (wire.g to next) }
             }
@@ -535,10 +540,15 @@ class ChessSessionManager(context: Context? = null) {
                 if (!matchesPeer(cur.peerKey, peerKey) || cur.status != ChessMatchStatus.ACTIVE) return true
                 if (wire.ply != null && wire.ply < offeredPly) return true
                 val outstanding = cur.outstandingOutgoingDrawOfferPlys.ifEmpty {
-                    setOfNotNull(cur.outgoingDrawOfferPly)
+                    listOfNotNull(cur.outgoingDrawOfferPly)
                 }
-                // Declining the earlier offer must leave a later unanswered one in place.
-                val remaining = if (wire.ply == null) emptySet() else outstanding - wire.ply
+                // Declining one offer must leave a later unanswered one in place,
+                // including a reoffer made at the same ply.
+                val remaining = if (wire.ply == null) {
+                    emptyList()
+                } else {
+                    outstanding.toMutableList().also { it.remove(wire.ply) }
+                }
                 _matches.update {
                     it + (wire.g to cur.copy(
                         outstandingOutgoingDrawOfferPlys = remaining,
@@ -550,16 +560,11 @@ class ChessSessionManager(context: Context? = null) {
             ChessWireKind.RESIGN -> {
                 val cur = _matches.value[wire.g] ?: return true
                 if (!matchesPeer(cur.peerKey, peerKey)) return true
-                if (isProvisionalDraw(cur)) {
-                    overrideProvisionalDraw(
-                        cur,
-                        cur.state.copy(outcome = ChessGameOutcome.Ongoing).resignedBy(cur.localColor.opposite)
-                    )
+                if (cur.status == ChessMatchStatus.AWAITING_ACCEPT) {
+                    pendingEarlyResigns.add(wire.g)
                     return true
                 }
-                if (cur.status != ChessMatchStatus.ACTIVE) return true
-                val next = finalizeSession(cur.copy(state = cur.state.resignedBy(cur.localColor.opposite)))
-                _matches.update { it + (wire.g to next) }
+                applyInboundResign(wire.g, peerKey)
             }
             ChessWireKind.TIMEOUT -> {
                 val cur = _matches.value[wire.g] ?: return true
@@ -923,12 +928,27 @@ class ChessSessionManager(context: Context? = null) {
             blackRemainingMs = bMs,
             lastClockTickMs = now,
             outgoingDrawOfferPly = null,
-            outstandingOutgoingDrawOfferPlys = emptySet(),
+            outstandingOutgoingDrawOfferPlys = emptyList(),
             updatedAtMs = wallNow()
         )
         if (nextState.outcome.isFinished) next = finalizeSession(next)
         _matches.update { it + (wire.g to next) }
         ensureClockRunning()
+    }
+
+    private fun applyInboundResign(gameId: String, peerKey: String) {
+        val cur = _matches.value[gameId] ?: return
+        if (!matchesPeer(cur.peerKey, peerKey)) return
+        if (isProvisionalDraw(cur)) {
+            overrideProvisionalDraw(
+                cur,
+                cur.state.copy(outcome = ChessGameOutcome.Ongoing).resignedBy(cur.localColor.opposite)
+            )
+            return
+        }
+        if (cur.status != ChessMatchStatus.ACTIVE) return
+        val next = finalizeSession(cur.copy(state = cur.state.resignedBy(cur.localColor.opposite)))
+        _matches.update { it + (gameId to next) }
     }
 
     private fun finalizeSession(session: ChessMatchSession): ChessMatchSession {
