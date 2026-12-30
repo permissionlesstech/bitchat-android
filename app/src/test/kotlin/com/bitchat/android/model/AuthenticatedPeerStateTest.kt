@@ -77,18 +77,18 @@ class AuthenticatedPeerStateTest {
         val state = AuthenticatedPeerState(
             PeerCapabilities.PRIVATE_MEDIA,
             signingKey,
-            AppConstants.Fragmentation.MAX_FRAGMENTS_PER_ID
+            AppConstants.Fragmentation.MAX_REASSEMBLY_FRAGMENTS
         )
 
         val encoded = state.encode()
 
         assertArrayEquals(
             byteArrayOf(0x01, 0x01, 0x02, 0x00, 0x01, 0x02, 0x20) + signingKey +
-                byteArrayOf(0x03, 0x02, 0x01, 0x00),
+                byteArrayOf(0x03, 0x02, 0x27, 0x10),
             encoded
         )
         assertEquals(state, AuthenticatedPeerState.decode(encoded))
-        assertEquals(256, AuthenticatedPeerState.decode(encoded)?.maxReassemblyFragments)
+        assertEquals(10_000, AuthenticatedPeerState.decode(encoded)?.maxReassemblyFragments)
     }
 
     @Test
@@ -146,7 +146,7 @@ class AuthenticatedPeerStateTest {
 
         assertEquals(PeerCapabilities.LOCAL_SUPPORTED, local.capabilities)
         assertEquals(
-            AppConstants.Fragmentation.MAX_FRAGMENTS_PER_ID,
+            AppConstants.Fragmentation.MAX_REASSEMBLY_FRAGMENTS,
             local.maxReassemblyFragments
         )
         assertEquals(
@@ -155,7 +155,7 @@ class AuthenticatedPeerStateTest {
         )
         assertTrue(
             "The ceiling has to fit the two-byte wire field",
-            AppConstants.Fragmentation.MAX_FRAGMENTS_PER_ID in 1..0xFFFF
+            AppConstants.Fragmentation.MAX_REASSEMBLY_FRAGMENTS in 1..0xFFFF
         )
     }
 
@@ -168,7 +168,7 @@ class AuthenticatedPeerStateTest {
 
         assertEquals(PeerCapabilities.PRIVATE_MEDIA, local.capabilities)
         assertEquals(
-            AppConstants.Fragmentation.MAX_FRAGMENTS_PER_ID,
+            AppConstants.Fragmentation.MAX_REASSEMBLY_FRAGMENTS,
             local.maxReassemblyFragments
         )
         assertEquals(local, AuthenticatedPeerState.decode(local.encode()))

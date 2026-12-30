@@ -22,7 +22,7 @@ data class AuthenticatedPeerState(
      * media; it says nothing about how much of it that peer can hold. A
      * sender that has only the bit has to guess the ceiling from the packet
      * type, and that guess is wrong for this client: `FragmentManager`
-     * rejects any stream above `MAX_FRAGMENTS_PER_ID` regardless of type,
+     * rejects any stream above `MAX_REASSEMBLY_FRAGMENTS` regardless of type,
      * while a sender assuming the encrypted path implies a large reassembler
      * will plan far more than that and see no failure.
      *
@@ -85,7 +85,7 @@ data class AuthenticatedPeerState(
             AuthenticatedPeerState(
                 capabilities,
                 signingPublicKey,
-                AppConstants.Fragmentation.MAX_FRAGMENTS_PER_ID
+                AppConstants.Fragmentation.MAX_REASSEMBLY_FRAGMENTS
             )
 
         fun decode(data: ByteArray): AuthenticatedPeerState? {
