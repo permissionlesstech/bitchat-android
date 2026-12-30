@@ -8,6 +8,7 @@ import androidx.activity.ComponentActivity
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.unit.dp
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -19,9 +20,16 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], application = Application::class)
 class WalkiePadGestureTest {
+    private val controller = Robolectric.buildActivity(ComponentActivity::class.java)
+
+    /** The pad animates while on air. Left open, it moves the clock of the tests that follow. */
+    @After
+    fun closeActivity() {
+        controller.close()
+    }
 
     private fun mountPad(releases: MutableList<Boolean>): ComposeView {
-        val activity = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
+        val activity = controller.setup().get()
         val view = ComposeView(activity).apply {
             setContent {
                 WalkiePad(
