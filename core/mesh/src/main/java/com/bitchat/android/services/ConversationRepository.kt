@@ -11,6 +11,7 @@ import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.BitchatMessageType
 import com.bitchat.android.model.DeliveryStatus
 import com.bitchat.android.model.MessageAuthor
+import com.bitchat.android.model.ChessControlCodec
 import com.bitchat.android.model.MessageReactionCodec
 import com.bitchat.android.model.canBecome
 import kotlinx.coroutines.CoroutineDispatcher
@@ -1280,7 +1281,10 @@ internal class ConversationDatabase(
             var latestID: String? = null
             while (cursor.moveToNext()) {
                 val message = cursor.toMessage()
-                if (message.author == MessageAuthor.Other && !MessageReactionCodec.isReaction(message)) {
+                if (message.author == MessageAuthor.Other &&
+                    !MessageReactionCodec.isReaction(message) &&
+                    !ChessControlCodec.isChessWireMessage(message)
+                ) {
                     return message.id
                 }
                 latestID = latestID ?: message.id

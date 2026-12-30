@@ -2,6 +2,7 @@ package com.bitchat.android.service.notifications
 
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.BitchatMessageType
+import com.bitchat.android.model.ChessControlCodec
 import com.bitchat.android.model.MessageReactionCodec
 import com.bitchat.android.model.MessageReplyCodec
 import com.bitchat.android.model.mediaFileName
@@ -45,8 +46,11 @@ object NotificationTextUtils {
                     val name = message.mediaFileName
                     if (name.isNotBlank()) name else labels.file
                 }
-                else -> MessageReactionCodec.parse(message)?.let { labels.reaction(it.emoji) }
-                    ?: MessageReplyCodec.bodyOf(message.content)
+                else -> when {
+                    ChessControlCodec.isChessWireMessage(message) -> "Chess"
+                    else -> MessageReactionCodec.parse(message)?.let { labels.reaction(it.emoji) }
+                        ?: MessageReplyCodec.bodyOf(message.content)
+                }
             }
         } catch (_: Exception) {
             // Fallback to original content on any error

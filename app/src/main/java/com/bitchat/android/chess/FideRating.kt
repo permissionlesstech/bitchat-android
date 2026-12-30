@@ -25,7 +25,7 @@ data class ChessTimeControl(
     val category: ChessRatingCategory
         get() {
             if (isUnlimited) return ChessRatingCategory.CLASSICAL
-            val est = initialSeconds + 40 * incrementSeconds
+            val est = initialSeconds + 60 * incrementSeconds
             return when {
                 est < 180 -> ChessRatingCategory.BULLET
                 est < 600 -> ChessRatingCategory.BLITZ

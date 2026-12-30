@@ -35,6 +35,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -608,11 +612,22 @@ private fun ChessMatchScreen(
                     Text("Promote Pawn", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         ChessPieceType.promotionChoices.forEach { promo ->
+                            val spoken = when (promo) {
+                                ChessPieceType.QUEEN -> "Promote to queen"
+                                ChessPieceType.ROOK -> "Promote to rook"
+                                ChessPieceType.BISHOP -> "Promote to bishop"
+                                ChessPieceType.KNIGHT -> "Promote to knight"
+                                else -> "Promote pawn"
+                            }
                             Box(
                                 modifier = Modifier
                                     .size(52.dp)
                                     .clip(RoundedCornerShape(10.dp))
                                     .background(ChessThemeColors.SurfaceElevated)
+                                    .semantics {
+                                        contentDescription = spoken
+                                        role = Role.Button
+                                    }
                                     .clickable {
                                         manager.makeLocalMove(ChessMove(from, to, promo), session.id)
                                         pendingPromotion = null
@@ -638,13 +653,28 @@ private fun ChessMatchScreen(
                 ) {
                     Text("Waiting for ${session.opponentName}…", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp)
                     Text("Challenge sent over bitchat", color = ChessThemeColors.TextSecondary, fontSize = 13.sp)
-                }
-            } else if (session.status == ChessMatchStatus.FINISHED) {
+                )
+            } else if (session.status == ChessMatchStatus.FINISHED && isViewingLive) {
                 GameOverCard(
                     session = session,
                     onRematch = { manager.requestRematch(session.id)?.let { onOpenMatch(it.id) } },
                     onLobby = onBackToLobby
                 )
+            } else if (session.status == ChessMatchStatus.DECLINED) {
+                Column(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(ChessThemeColors.Surface.copy(alpha = 0.94f))
+                        .padding(18.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text("Challenge declined", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                    Text("${session.opponentName} declined this game.", color = ChessThemeColors.TextSecondary, fontSize = 13.sp)
+                    TextButton(onClick = onBackToLobby) {
+                        Text("Back to lobby", color = ChessThemeColors.PrimaryGreen, fontWeight = FontWeight.SemiBold)
+                    }
+                }
             }
         }
 

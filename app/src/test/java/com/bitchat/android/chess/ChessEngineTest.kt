@@ -131,4 +131,17 @@ class ChessEngineTest {
         assertEquals(ChessColor.BLACK, ChessWireMessage.resolveChallengerColor(ChessColorPreference.BLACK, "abc12345"))
         assertEquals(ChessColor.WHITE, ChessWireMessage.resolveChallengerColor(ChessColorPreference.RANDOM, "abc12345"))
     }
+
+    @Test
+    fun threePlusTenIsRapidUnderFideSixtyMoveEstimate() {
+        assertEquals(ChessRatingCategory.RAPID, ChessTimeControl(180, 10).category)
+        assertEquals(ChessRatingCategory.BLITZ, ChessTimeControl(180, 2).category)
+    }
+
+    @Test
+    fun chessPacketsAreRecognizedAsControlMessages() {
+        val encoded = ChessWireMessage(t = ChessWireKind.MOVE, g = "abc12345", ply = 1, u = "e2e4").encode()
+        assertTrue(ChessWireMessage.isChessWireMessage(encoded))
+        assertTrue(com.bitchat.android.model.ChessControlCodec.isChessWireMessage(encoded))
+    }
 }

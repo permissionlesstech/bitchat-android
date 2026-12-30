@@ -5,6 +5,7 @@ import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.BitchatMessageType
 import com.bitchat.android.model.DeliveryStatus
 import com.bitchat.android.model.MessageAuthor
+import com.bitchat.android.model.ChessControlCodec
 import com.bitchat.android.model.MessageReactionCodec
 import com.bitchat.android.model.canBecome
 import kotlinx.coroutines.CancellationException
@@ -154,7 +155,9 @@ object AppStateStore {
         neverCountsAsUnread(message) || isViewingPrivateConversation(conversationID)
 
     private fun neverCountsAsUnread(message: BitchatMessage): Boolean =
-        message.author != MessageAuthor.Other || MessageReactionCodec.isReaction(message)
+        message.author != MessageAuthor.Other ||
+            MessageReactionCodec.isReaction(message) ||
+            ChessControlCodec.isChessWireMessage(message)
 
     private fun attachRepositoryLocked(repository: ConversationRepository?) {
         if (repository !== conversationRepository) _unreadPrivateMessageIDs.value = emptyMap()

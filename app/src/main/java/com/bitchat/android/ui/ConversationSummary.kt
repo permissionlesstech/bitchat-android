@@ -6,6 +6,7 @@ import com.bitchat.android.groups.CrewMemberPin
 import com.bitchat.android.groups.CrewRadarStore
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.BitchatMessageType
+import com.bitchat.android.model.ChessControlCodec
 import com.bitchat.android.model.DeliveryStatus
 import com.bitchat.android.model.MessageReactionCodec
 import com.bitchat.android.model.ReactionHistory
@@ -193,7 +194,14 @@ private fun previewedMessage(
     isGroup: Boolean = false
 ): BitchatMessage {
     // Order only matters when a reaction is newest, so ordinary conversations skip the sort.
-    if (!MessageReactionCodec.isReaction(latest)) return latest
+    if (!MessageReactionCodec.isReaction(latest) && !ChessControlCodec.isChessWireMessage(latest)) {
+        return latest
+    }
+    if (ChessControlCodec.isChessWireMessage(latest)) {
+        return messages.lastOrNull {
+            !ChessControlCodec.isChessWireMessage(it) && !MessageReactionCodec.isReaction(it)
+        } ?: latest
+    }
     return ReactionHistory.latestForPreview(
         messages.sortedWith(messageArrivalOrder), isOutgoing, isGroup
     ) ?: latest
@@ -316,9 +324,9 @@ private fun isNostrConversationKey(value: String): Boolean =
     value.startsWith("nostr_") || value.startsWith("nostr:")
 
 private fun BitchatMessage.conversationPreview(): String {
-    val preview = when (type) {
-        // A reply previews what its author wrote, not the quote, as on iOS.
-        BitchatMessageType.Message -> actionLineOf(this)
+    val preview = when {
+        ChessControlCodec.isChessWireMessage(this) -> "Chess"
+        type == BitchatMessageType.Message -> actionLineOf(this)
             ?: com.bitchat.android.model.MessageReplyCodec.bodyOf(content)
         else -> mediaFileName
     }

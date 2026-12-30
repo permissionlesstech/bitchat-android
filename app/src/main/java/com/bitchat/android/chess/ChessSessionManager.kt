@@ -1,6 +1,7 @@
 package com.bitchat.android.chess
 
 import android.content.Context
+import android.os.SystemClock
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -65,7 +66,19 @@ class ChessSessionManager(context: Context? = null) {
     var peerKeyResolver: ((String) -> String)? = null
 
     private val pendingEarlyMoves = mutableMapOf<String, ChessWireMessage>()
-    private val localDrawAcceptByGameId = mutableMapOf<String, Triple<Int, FideRatingProfile, Long>>()
+    private val localDrawAcceptByGameId = mutableMapOf<String, Int>()
+    private var ratingBaseline: FideRatingProfile = _ratingProfile.value
+    private val ratingEvents = mutableListOf<RatingEvent>()
+
+    private data class RatingEvent(
+        val gameId: String,
+        val category: ChessRatingCategory,
+        val opponentRating: Int,
+        val score: Double
+    )
+
+    private fun clockNow(): Long = SystemClock.elapsedRealtime()
+    private fun wallNow(): Long = System.currentTimeMillis()
 
     private fun matchesPeer(storedPeerKey: String, incomingPeerKey: String): Boolean {
         if (storedPeerKey == incomingPeerKey) return true
@@ -75,7 +88,10 @@ class ChessSessionManager(context: Context? = null) {
 
     fun attachContext(context: Context) {
         ratingStore = FideRatingStore(context.applicationContext)
-        _ratingProfile.value = ratingStore.load()
+        val loaded = ratingStore.load()
+        _ratingProfile.value = loaded
+        ratingBaseline = loaded
+        ratingEvents.clear()
     }
 
     fun matchesForPeer(peerKey: String): List<ChessMatchSession> =
@@ -135,7 +151,7 @@ class ChessSessionManager(context: Context? = null) {
         val gameId = "cpu-${UUID.randomUUID().toString().take(8).lowercase()}"
         val resolvedColor = ChessWireMessage.resolveChallengerColor(colorPreference, gameId)
         val initialMs = timeControl.initialSeconds * 1000
-        val now = System.currentTimeMillis()
+        val wall = wallNow()
         val session = ChessMatchSession(
             id = gameId,
             peerKey = "computer",
@@ -149,8 +165,8 @@ class ChessSessionManager(context: Context? = null) {
             state = ChessGameState.initial(),
             whiteRemainingMs = initialMs,
             blackRemainingMs = initialMs,
-            lastClockTickMs = now,
-            updatedAtMs = now
+            lastClockTickMs = clockNow(),
+            updatedAtMs = wall
         )
         _matches.update { it + (session.id to session) }
         ensureClockRunning()
@@ -163,8 +179,7 @@ class ChessSessionManager(context: Context? = null) {
     fun acceptInvite(gameId: String) {
         val current = _matches.value[gameId] ?: return
         if (current.status != ChessMatchStatus.INCOMING_INVITE) return
-        val now = System.currentTimeMillis()
-        val updated = current.copy(status = ChessMatchStatus.ACTIVE, lastClockTickMs = now, updatedAtMs = now)
+        val updated = current.copy(status = ChessMatchStatus.ACTIVE, lastClockTickMs = clockNow(), updatedAtMs = wallNow())
         _matches.update { it + (gameId to updated) }
         ensureClockRunning()
         val myStats = _ratingProfile.value.stats(current.timeControl.category)
@@ -188,8 +203,9 @@ class ChessSessionManager(context: Context? = null) {
     fun makeLocalMove(move: ChessMove, gameId: String): Boolean {
         val current = _matches.value[gameId] ?: return false
         if (!current.isLocalTurn) return false
-        val now = System.currentTimeMillis()
-        var session = applyElapsedClock(current, now)
+        val clock = clockNow()
+        val wall = wallNow()
+        var session = applyElapsedClock(current, clock)
         if (session.state.outcome.isFinished) {
             _matches.update { it + (gameId to session) }
             return false
@@ -205,9 +221,9 @@ class ChessSessionManager(context: Context? = null) {
         }
         session = session.copy(
             state = nextState,
-            lastClockTickMs = now,
+            lastClockTickMs = clock,
             incomingDrawOfferPly = null,
-            updatedAtMs = now
+            updatedAtMs = wall
         )
         if (nextState.outcome.isFinished) {
             session = finalizeSession(session)
@@ -249,11 +265,11 @@ class ChessSessionManager(context: Context? = null) {
 
     fun respondToDrawOffer(gameId: String, accept: Boolean) {
         val current = _matches.value[gameId] ?: return
-        if (current.incomingDrawOfferPly == null) return
+        if (current.status != ChessMatchStatus.ACTIVE || current.incomingDrawOfferPly == null) return
         val ply = current.state.moveHistory.size
         val next = if (accept) {
             if (!current.isComputerGame) {
-                localDrawAcceptByGameId[gameId] = Triple(current.state.moveHistory.size, _ratingProfile.value, System.currentTimeMillis())
+                localDrawAcceptByGameId[gameId] = current.state.moveHistory.size
             }
             finalizeSession(current.copy(state = current.state.agreedDraw(), incomingDrawOfferPly = null))
         } else {
@@ -288,7 +304,8 @@ class ChessSessionManager(context: Context? = null) {
 
     fun handleIncomingMessage(raw: String, peerKey: String, senderName: String): Boolean {
         val wire = ChessWireMessage.decode(raw) ?: return false
-        val now = System.currentTimeMillis()
+        val now = wallNow()
+        val clock = clockNow()
         when (wire.t) {
             ChessWireKind.INVITE -> {
                 if (_matches.value.containsKey(wire.g)) return true
@@ -321,14 +338,14 @@ class ChessSessionManager(context: Context? = null) {
                     peerKey = peerKey,
                     opponentRating = wire.elo?.let { clampRating(it) } ?: cur.opponentRating,
                     status = ChessMatchStatus.ACTIVE,
-                    lastClockTickMs = now,
+                    lastClockTickMs = clock,
                     updatedAtMs = now
                 )
                 _matches.update { it + (wire.g to next) }
                 ensureClockRunning()
                 val buffered = pendingEarlyMoves.remove(wire.g)
                 if (buffered != null) {
-                    applyInboundMove(buffered, peerKey, now)
+                    applyInboundMove(buffered, peerKey, clock)
                 }
             }
             ChessWireKind.DECLINE -> {
@@ -347,7 +364,7 @@ class ChessSessionManager(context: Context? = null) {
                     pendingEarlyMoves[wire.g] = wire
                     return true
                 }
-                applyInboundMove(wire, peerKey, now)
+                applyInboundMove(wire, peerKey, clock)
             }
             ChessWireKind.DRAW_OFFER -> {
                 val cur = _matches.value[wire.g] ?: return true
@@ -421,46 +438,30 @@ class ChessSessionManager(context: Context? = null) {
         return true
     }
 
-    private fun replayCategoryFrom(prior: FideRatingProfile, category: ChessRatingCategory) {
-        val restored = _ratingProfile.value.copy(
-            statsByCategory = _ratingProfile.value.statsByCategory + (category to prior.stats(category))
-        )
-        _ratingProfile.value = restored
-        ratingStore.save(restored)
-    }
-
-    private fun replayLaterCategoryResults(category: ChessRatingCategory, excluding: String, afterMs: Long) {
-        val later = _matches.value.values
-            .filter {
-                it.id != excluding &&
-                    it.ratingApplied &&
-                    !it.isComputerGame &&
-                    it.timeControl.category == category &&
-                    it.updatedAtMs >= afterMs
-            }
-            .sortedBy { it.updatedAtMs }
-        var profile = _ratingProfile.value
+    private fun rebuildRatingsFromEvents() {
+        var next = ratingBaseline
         val updatedMatches = _matches.value.toMutableMap()
-        for (item in later) {
-            val score = item.state.outcome.scoreFor(item.localColor) ?: continue
-            val (nextProfile, update) = profile.recordingResult(category, item.opponentRating, score)
-            profile = nextProfile
-            updatedMatches[item.id] = item.copy(ratingApplied = true, localRatingUpdate = update)
+        for (event in ratingEvents) {
+            val (profile, update) = next.recordingResult(event.category, event.opponentRating, event.score)
+            next = profile
+            updatedMatches[event.gameId]?.let { session ->
+                updatedMatches[event.gameId] = session.copy(ratingApplied = true, localRatingUpdate = update)
+            }
         }
-        _ratingProfile.value = profile
-        ratingStore.save(profile)
+        _ratingProfile.value = next
+        ratingStore.save(next)
         _matches.value = updatedMatches
     }
 
     private fun applyInboundMove(wire: ChessWireMessage, peerKey: String, now: Long) {
         val cur = _matches.value[wire.g] ?: return
-        val accepted = localDrawAcceptByGameId[wire.g]
-        if (accepted != null &&
+        val acceptedPly = localDrawAcceptByGameId[wire.g]
+        if (acceptedPly != null &&
             matchesPeer(cur.peerKey, peerKey) &&
             cur.status == ChessMatchStatus.FINISHED &&
             cur.state.outcome is ChessGameOutcome.Draw &&
             (cur.state.outcome as ChessGameOutcome.Draw).reason == ChessTerminationReason.DRAW_AGREEMENT &&
-            cur.state.moveHistory.size == accepted.first
+            cur.state.moveHistory.size == acceptedPly
         ) {
             val move = wire.u?.let { ChessMove.fromUci(it) } ?: return
             val expectedPly = cur.state.moveHistory.size + 1
@@ -470,8 +471,6 @@ class ChessSessionManager(context: Context? = null) {
             val nextState = probe.applying(move) ?: return
             if (!nextState.outcome.isFinished) return
             localDrawAcceptByGameId.remove(wire.g)
-            val category = cur.timeControl.category
-            replayCategoryFrom(accepted.second, category)
             val replaced = finalizeSession(
                 cur.copy(
                     state = nextState,
@@ -481,7 +480,7 @@ class ChessSessionManager(context: Context? = null) {
                 )
             )
             _matches.update { it + (wire.g to replaced) }
-            replayLaterCategoryResults(category, wire.g, accepted.third)
+            rebuildRatingsFromEvents()
             return
         }
         if (!matchesPeer(cur.peerKey, peerKey) || cur.status != ChessMatchStatus.ACTIVE) return
@@ -504,8 +503,9 @@ class ChessSessionManager(context: Context? = null) {
             whiteRemainingMs = wMs,
             blackRemainingMs = bMs,
             lastClockTickMs = now,
+            incomingDrawOfferPly = null,
             outgoingDrawOfferPly = null,
-            updatedAtMs = now
+            updatedAtMs = wallNow()
         )
         if (nextState.outcome.isFinished) next = finalizeSession(next)
         _matches.update { it + (wire.g to next) }
@@ -516,18 +516,22 @@ class ChessSessionManager(context: Context? = null) {
         var result = session.copy(
             status = ChessMatchStatus.FINISHED,
             lastClockTickMs = null,
-            updatedAtMs = System.currentTimeMillis()
+            updatedAtMs = wallNow()
         )
         if (!result.ratingApplied && !result.isComputerGame) {
             val score = result.state.outcome.scoreFor(result.localColor)
             if (score != null) {
-                val (newProfile, update) = _ratingProfile.value.recordingResult(
-                    category = result.timeControl.category,
-                    opponentRating = result.opponentRating,
-                    actualScore = score
+                ratingEvents.removeAll { it.gameId == result.id }
+                ratingEvents.add(
+                    RatingEvent(
+                        gameId = result.id,
+                        category = result.timeControl.category,
+                        opponentRating = result.opponentRating,
+                        score = score
+                    )
                 )
-                _ratingProfile.value = newProfile
-                ratingStore.save(newProfile)
+                rebuildRatingsFromEvents()
+                val update = _matches.value[result.id]?.localRatingUpdate
                 result = result.copy(ratingApplied = true, localRatingUpdate = update)
             }
         }
@@ -569,7 +573,7 @@ class ChessSessionManager(context: Context? = null) {
         clockJob = scope.launch {
             while (isActive) {
                 delay(250)
-                val now = System.currentTimeMillis()
+                val now = clockNow()
                 var anyActive = false
                 val updated = _matches.value.toMutableMap()
                 for ((id, s) in _matches.value) {
@@ -602,8 +606,8 @@ class ChessSessionManager(context: Context? = null) {
             val cur = _matches.value[gameId] ?: return@launch
             if (!cur.isComputerGame || cur.status != ChessMatchStatus.ACTIVE || cur.state.outcome.isFinished) return@launch
             if (cur.state.moveHistory.size != expectedPly || cur.state.activeColor == cur.localColor) return@launch
-            val now = System.currentTimeMillis()
-            var next = applyElapsedClock(cur, now)
+            val clock = clockNow()
+            var next = applyElapsedClock(cur, clock)
             if (next.state.outcome.isFinished) {
                 _matches.update { it + (gameId to next) }
                 return@launch
@@ -618,7 +622,7 @@ class ChessSessionManager(context: Context? = null) {
                     next.copy(blackRemainingMs = next.blackRemainingMs + incMs)
                 }
             }
-            next = next.copy(state = nextState, lastClockTickMs = now, updatedAtMs = now)
+            next = next.copy(state = nextState, lastClockTickMs = clock, updatedAtMs = wallNow())
             if (nextState.outcome.isFinished) next = finalizeSession(next)
             _matches.update { it + (gameId to next) }
         }

@@ -319,6 +319,24 @@ class FileTransferTest {
     }
 
     @Test
+    fun `buildPrivateMessagePreview names a chess packet Chess`() {
+        val chessMessage = BitchatMessage(
+            id = "chess1",
+            sender = "alice",
+            senderPeerID = "1234abcd",
+            content = "[BCCHESS:v1]{\"t\":\"move\",\"g\":\"abc12345\",\"u\":\"e2e4\",\"ply\":1}",
+            type = BitchatMessageType.Message,
+            timestamp = Date(System.currentTimeMillis()),
+            isPrivate = true
+        )
+
+        val preview = com.bitchat.android.service.notifications.NotificationTextUtils
+            .buildPrivateMessagePreview(chessMessage)
+
+        assertEquals("Chess", preview)
+    }
+
+    @Test
     fun `waveform extraction should handle empty audio data gracefully`() {
         // This test would verify that empty or very short audio files
         // don't cause crashes in waveform extraction

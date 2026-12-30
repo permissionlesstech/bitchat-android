@@ -76,7 +76,8 @@ class MeshDelegateHandler(
             
             // A reaction is not a new message: no buzz, unread mark or mention alert.
             val isReaction = MessageReactionCodec.isReaction(message)
-            if (!isReaction) onHapticFeedback()
+            val isChessControl = com.bitchat.android.model.ChessControlCodec.isChessWireMessage(message)
+            if (!isReaction && !isChessControl) onHapticFeedback()
 
             if (message.isPrivate) {
                 if (message.isAppNotice) {
