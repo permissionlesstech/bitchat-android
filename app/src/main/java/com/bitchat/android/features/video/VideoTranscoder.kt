@@ -309,7 +309,9 @@ object VideoTranscoder {
             }
             encoder.signalEndOfStream()
             val deadline = System.nanoTime() + 5_000_000_000L
-            while (!encoder.drain(TIMEOUT_US, collect) && System.nanoTime() < deadline) Unit
+            while (!encoder.drain(TIMEOUT_US, collect) && System.nanoTime() < deadline) {
+                // Drain until EOS or deadline.
+            }
             return encoder.outputFormat
         } finally {
             encoder.release()

@@ -50,7 +50,7 @@ class PrivateMediaTransferPreparerTest {
         assertEquals(PrivateMediaWireMode.ENCRYPTED_NOISE_0X20, ready.built.wireMode)
         val decoded = NoisePayload.decode(encryptedPlaintext!!)
         assertEquals(NoisePayloadType.FILE_TRANSFER, decoded?.type)
-        assertEquals(0x20u.toUByte(), encryptedPlaintext!![0].toUByte())
+        assertEquals(0x20u.toUByte(), encryptedPlaintext[0].toUByte())
     }
 
     @Test

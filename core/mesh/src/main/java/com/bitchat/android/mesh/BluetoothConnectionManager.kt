@@ -380,7 +380,7 @@ class BluetoothConnectionManager internal constructor(
         connectionTracker.getClientConnections().forEach { connection ->
             val peer = connection.observedPeerID
                 ?: connectionTracker.getObservedPeerForAddress(connection.device.address)
-            val fast = high && (everyLink || (peer != null && wanted != null && peer in wanted))
+            val fast = high && (everyLink || (peer != null && peer in wanted))
             if (!fast) {
                 // Slowing a link down again is asked once; only the fast request is repeated.
                 if (!repeat) {

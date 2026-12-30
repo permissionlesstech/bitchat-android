@@ -460,7 +460,7 @@ class NoiseSessionManager(
                     }
                 }
 
-                val session = activeSession ?: throw NoiseSessionError.InvalidState
+                val session = activeSession
 
                 response = session.processHandshakeMessage(message)
 

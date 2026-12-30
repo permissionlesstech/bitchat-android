@@ -249,7 +249,7 @@ class CommandProcessorTest {
     commandProcessor.processCommand(command, meshService, "self", { _, _, _, _, _ -> })
   }
 
-  @Ignore // Temporarily disabled due to Mockito final class issues
+  @Ignore("Temporarily disabled due to Mockito final class issues")
   @Test
   fun `when using lower case join command, command returns true`() {
     val channel = "channel-1"
@@ -265,7 +265,7 @@ class CommandProcessorTest {
     assertEquals(result, true)
   }
 
-  @Ignore // Temporarily disabled due to Mockito final class issues
+  @Ignore("Temporarily disabled due to Mockito final class issues")
   @Test
   fun `when using upper case join command, command returns true`() {
     val channel = "channel-1"
@@ -281,7 +281,7 @@ class CommandProcessorTest {
     assertEquals(result, true)
   }
 
-  @Ignore // Temporarily disabled due to Mockito final class issues
+  @Ignore("Temporarily disabled due to Mockito final class issues")
   @Test
   fun `when unknown command lower case is given, command returns true but does not process special handling`() {
     val channel = "channel-1"

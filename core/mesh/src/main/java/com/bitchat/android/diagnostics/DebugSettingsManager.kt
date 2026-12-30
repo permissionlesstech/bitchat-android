@@ -451,7 +451,7 @@ class DebugSettingsManager private constructor() {
         val clamped = value.coerceIn(0.1, 5.0)
         DebugPreferenceManager.setGcsFprPercent(clamped)
         _gcsFprPercent.value = clamped
-        addDebugMessage(DebugMessage.SystemMessage("🎯 GCS FPR set to ${String.format("%.2f", clamped)}%"))
+        addDebugMessage(DebugMessage.SystemMessage("🎯 GCS FPR set to ${String.format(java.util.Locale.ROOT, "%.2f", clamped)}%"))
     }
     
     // MARK: - Debug Message Creation Helpers

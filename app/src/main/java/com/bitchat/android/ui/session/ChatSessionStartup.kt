@@ -99,14 +99,18 @@ class ChatSessionStartup @Inject constructor(
                     state.setConnectedPeers(peers)
                     state.setIsConnected(peers.isNotEmpty())
                 }
-            } catch (_: Exception) { }
+            } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
+            }
         }
         scope.launch {
             try {
                 AppStateStore.publicMessages.collect { msgs ->
                     state.setMessages(msgs)
                 }
-            } catch (_: Exception) { }
+            } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
+            }
         }
         scope.launch {
             try {
@@ -115,14 +119,18 @@ class ChatSessionStartup @Inject constructor(
                         withContext(Dispatchers.IO) { ContactDirectory.canonicalizePrivateChats(byPeer) }
                     )
                 }
-            } catch (_: Exception) { }
+            } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
+            }
         }
         scope.launch {
             try {
                 AppStateStore.channelMessages.collect { byChannel ->
                     state.setChannelMessages(byChannel)
                 }
-            } catch (_: Exception) { }
+            } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
+            }
         }
         scope.launch {
             TransferProgressManager.events.collect { evt ->

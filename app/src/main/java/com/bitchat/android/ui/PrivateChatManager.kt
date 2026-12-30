@@ -512,7 +512,7 @@ class PrivateChatManager(
             Log.d(TAG, "No messages found for conversation $canonicalConversationID to send read receipts")
         }
 
-        val myNickname = state.getNicknameValue() ?: "unknown"
+        val myNickname = state.getNicknameValue()
         val hasMesh = meshPeerID != null && try {
             meshService.getPeerInfo(meshPeerID)?.isConnected == true &&
                 meshService.hasEstablishedSession(meshPeerID)

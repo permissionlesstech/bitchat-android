@@ -31,7 +31,6 @@ import kotlinx.coroutines.channels.Channel
 import java.util.*
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.sign
-import kotlin.random.Random
 
 /**
  * Bluetooth mesh service - REFACTORED to use component-based architecture

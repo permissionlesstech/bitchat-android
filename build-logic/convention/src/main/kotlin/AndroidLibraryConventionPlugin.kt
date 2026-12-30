@@ -29,7 +29,8 @@ class AndroidLibraryConventionPlugin : Plugin<Project> {
                 targetCompatibility = JavaVersion.VERSION_11
             }
             lint {
-                abortOnError = false
+                lintConfig = rootProject.file("lint.xml")
+                abortOnError = true
                 checkReleaseBuilds = false
             }
         }
@@ -38,7 +39,26 @@ class AndroidLibraryConventionPlugin : Plugin<Project> {
             jvmToolchain(21)
             compilerOptions {
                 jvmTarget.set(JvmTarget.JVM_11)
+                freeCompilerArgs.addAll(STRICT_KOTLIN_WARNING_ARGS)
             }
         }
+    }
+
+    private companion object {
+        val STRICT_KOTLIN_WARNING_ARGS = listOf(
+            "-Xwarning-level=ARRAY_EQUALITY_OPERATOR_CAN_BE_REPLACED_WITH_CONTENT_EQUALS:error",
+            "-Xwarning-level=EXTENSION_SHADOWED_BY_MEMBER:error",
+            "-Xwarning-level=SENSELESS_COMPARISON:error",
+            "-Xwarning-level=SENSELESS_NULL_IN_WHEN:error",
+            "-Xwarning-level=UNUSED_EXPRESSION:error",
+            "-Xwarning-level=UNREACHABLE_CODE:error",
+            "-Xwarning-level=USELESS_ELVIS:error",
+            "-Xwarning-level=UNNECESSARY_NOT_NULL_ASSERTION:error",
+            "-Xwarning-level=UNNECESSARY_SAFE_CALL:error",
+            "-Xwarning-level=USELESS_CAST:error",
+            "-Xwarning-level=CAST_NEVER_SUCCEEDS:error",
+            "-Xwarning-level=UNCHECKED_CAST:error",
+            "-Xwarning-level=REDUNDANT_CALL_OF_CONVERSION_METHOD:error",
+        )
     }
 }

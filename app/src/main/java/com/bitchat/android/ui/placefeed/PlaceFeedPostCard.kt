@@ -598,11 +598,17 @@ private fun PlaceFeedAttachment(
         if (!requested && autoLoad) requested = true
         if (!requested || bitmap != null) return@LaunchedEffect
         failed = false
-        bitmap = runCatching {
+        bitmap = try {
             val bytes = PlaceFeedMediaService.downloadAttachment(attachment)
             photo = PlaceFeedPhoto(attachment, bytes)
             withContext(Dispatchers.Default) { decodeSampled(bytes, maxDimension = 1280) }
-        }.getOrNull()
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            null
+        } catch (_: OutOfMemoryError) {
+            null
+        }
         failed = bitmap == null
     }
 

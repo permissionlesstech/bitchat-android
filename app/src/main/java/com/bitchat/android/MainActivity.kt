@@ -154,23 +154,14 @@ class MainActivity : OrientationAwareActivity() {
         }
 
         val filter = IntentFilter(AppConstants.UI.ACTION_FORCE_FINISH)
-        if (Build.VERSION.SDK_INT >= 33) {
-            registerReceiver(
-                forceFinishReceiver,
-                filter,
-                AppConstants.UI.PERMISSION_FORCE_FINISH,
-                null,
-                Context.RECEIVER_NOT_EXPORTED
-            )
-        } else {
-            @Suppress("DEPRECATION")
-            registerReceiver(
-                forceFinishReceiver,
-                filter,
-                AppConstants.UI.PERMISSION_FORCE_FINISH,
-                null
-            )
-        }
+        androidx.core.content.ContextCompat.registerReceiver(
+            this,
+            forceFinishReceiver,
+            filter,
+            AppConstants.UI.PERMISSION_FORCE_FINISH,
+            null,
+            androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED
+        )
 
         if (intent.getBooleanExtra("ACTION_QUIT_APP", false)) {
             Log.d(TAG, "Quit request received in onCreate, finishing activity")

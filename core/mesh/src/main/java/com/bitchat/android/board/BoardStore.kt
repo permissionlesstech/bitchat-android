@@ -251,41 +251,41 @@ class BoardStore internal constructor(
         return entries
     }
 
-    private fun save() = synchronized(fileLock) {
-        val entries = synchronized(lock) {
-            storedPosts.map { Triple(it.packet, it.post.expiresAtMs.toLong(), false) } +
-                storedTombstones.map { Triple(it.packet, it.retainUntilMs, it.isOrphan) }
-        }
-        val temporary = File("${file.path}.tmp")
-        try {
-            if (entries.isEmpty()) {
-                Files.deleteIfExists(temporary.toPath())
-                Files.deleteIfExists(file.toPath())
-                return
+    private fun save() {
+        synchronized(fileLock) {
+            val entries = synchronized(lock) {
+                storedPosts.map { Triple(it.packet, it.post.expiresAtMs.toLong(), false) } +
+                    storedTombstones.map { Triple(it.packet, it.retainUntilMs, it.isOrphan) }
             }
-            val bytes = ByteArrayOutputStream()
-            DataOutputStream(bytes).use { output ->
-                output.writeInt(MAGIC)
-                output.writeByte(VERSION.toInt())
-                for ((packet, retainUntilMs, isOrphan) in entries) {
-                    val encoded = packet.toBinaryData(padding = false) ?: continue
-                    output.writeLong(retainUntilMs)
-                    output.writeBoolean(isOrphan)
-                    output.writeInt(encoded.size)
-                    output.write(encoded)
+            val temporary = File("${file.path}.tmp")
+            try {
+                if (entries.isEmpty()) {
+                    Files.deleteIfExists(temporary.toPath())
+                    Files.deleteIfExists(file.toPath())
+                    return
                 }
+                val bytes = ByteArrayOutputStream()
+                DataOutputStream(bytes).use { output ->
+                    output.writeInt(MAGIC)
+                    output.writeByte(VERSION.toInt())
+                    for ((packet, retainUntilMs, isOrphan) in entries) {
+                        val encoded = packet.toBinaryData(padding = false) ?: continue
+                        output.writeLong(retainUntilMs)
+                        output.writeBoolean(isOrphan)
+                        output.writeInt(encoded.size)
+                        output.write(encoded)
+                    }
+                }
+                file.parentFile?.mkdirs()
+                FileOutputStream(temporary).use { output ->
+                    output.write(bytes.toByteArray())
+                    output.fd.sync()
+                }
+                Files.move(temporary.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING)
+            } catch (e: IOException) {
+                Log.w(TAG, "Could not save notices: ${e.javaClass.simpleName}")
+                temporary.delete()
             }
-            file.parentFile?.mkdirs()
-            FileOutputStream(temporary).use { output ->
-                output.write(bytes.toByteArray())
-                output.fd.sync()
-            }
-            Files.move(temporary.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING)
-            Unit
-        } catch (e: IOException) {
-            Log.w(TAG, "Could not save notices: ${e.javaClass.simpleName}")
-            temporary.delete()
-            Unit
         }
     }
 

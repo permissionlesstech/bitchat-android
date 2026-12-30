@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<lint>
+    <!--
+      Shared Android Lint guardrails enforced with abortOnError=true across every module.
+      Promotes high-signal correctness, locale/i18n, Compose, and security checks that
+      directly prevent recurring historical regressions.
+    -->
+
+    <!-- Correctness, crashes, and Android API contracts -->
+    <issue id="UnspecifiedRegisterReceiverFlag" severity="error" />
+    <issue id="WrongConstant" severity="error" />
+    <issue id="NewApi" severity="error" />
+    <issue id="SuspiciousIndentation" severity="error">
+        <!-- Vendored upstream Noise-Java mixed tabs/spaces -->
+        <ignore path="**/noise/southernstorm/crypto/**" />
+    </issue>
+    <issue id="Recycle" severity="error" />
+    <issue id="ProtectedPermissions" severity="error" />
+    <issue id="PendingIntentMutability" severity="error" />
+    <issue id="UnsafeImplicitIntentLaunch" severity="error" />
+    <issue id="MissingPermission" severity="error">
+        <!--
+          :core:mesh is a shared library module; Bluetooth permissions (including
+          BLUETOOTH_SCAN with neverForLocation) are declared by :app and :wear manifests
+          and gated at runtime by BluetoothPermissionManager.
+        -->
+        <ignore path="**/com/bitchat/android/mesh/BluetoothConnectionManager.kt" />
+        <ignore path="**/com/bitchat/android/mesh/BluetoothConnectionTracker.kt" />
+        <ignore path="**/com/bitchat/android/mesh/BluetoothGattClientManager.kt" />
+        <ignore path="**/com/bitchat/android/mesh/BluetoothGattServerManager.kt" />
+    </issue>
+
+    <!-- Localization, plurals, and in-app language hygiene -->
+    <issue id="NonObservableLocale" severity="error" />
+    <issue id="ConstantLocale" severity="error" />
+    <issue id="DefaultLocale" severity="error" />
+    <issue id="MissingTranslation" severity="error" />
+    <issue id="ExtraTranslation" severity="error" />
+    <issue id="StringFormatInvalid" severity="error" />
+    <issue id="StringFormatMatches" severity="error" />
+    <issue id="ImpliedQuantity" severity="error" />
+    <issue id="MissingQuantity" severity="error" />
+
+    <!-- Compose correctness -->
+    <issue id="RememberReturnType" severity="error" />
+    <issue id="StateFlowValueCalledInComposition" severity="error" />
+    <issue id="FlowOperatorInvokedInComposition" severity="error" />
+    <issue id="CoroutineCreationDuringComposition" severity="error" />
+    <issue id="LaunchDuringComposition" severity="error" />
+    <issue id="ProduceStateDoesNotAssignValue" severity="error" />
+    <issue id="MutableCollectionMutableState" severity="error" />
+
+    <!-- Security and privacy -->
+    <issue id="AllowBackup" severity="error" />
+    <issue id="ExportedReceiver" severity="error">
+        <!-- Debug-only ADB test-hook receiver (never shipped in release builds) -->
+        <ignore path="**/src/debug/AndroidManifest.xml" />
+    </issue>
+    <issue id="ExportedService" severity="error" />
+    <issue id="ExportedContentProvider" severity="error" />
+    <issue id="SetJavaScriptEnabled" severity="error" />
+    <issue id="TrustAllX509TrustManager" severity="error" />
+    <issue id="BadHostnameVerifier" severity="error" />
+    <issue id="WebViewClientOnReceivedSslError" severity="error" />
+</lint>

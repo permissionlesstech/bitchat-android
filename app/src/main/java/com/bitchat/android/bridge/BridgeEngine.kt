@@ -28,7 +28,7 @@ internal class BridgeEngine(
     private val nowMs: () -> Long = System::currentTimeMillis,
     private val verifySignature: (NostrEvent) -> Boolean = { it.isValidSignature() },
     private val scheduleTimer: (delayMs: Long, action: () -> Unit) -> Unit = { _, _ -> },
-    jitterDelayMs: () -> Long = { kotlin.random.Random.nextLong(200L, 1_501L) }
+    jitterDelayMs: () -> Long = { 200L + secureRandom.nextInt(1_301).toLong() }
 ) {
     interface Dependencies {
         /** Publishes a signed rendezvous event to the cell's geo relays. Must never fall back to default relays. */
@@ -728,6 +728,7 @@ internal class BridgeEngine(
         tags.firstOrNull { it.size >= 2 && it[0] == name }?.get(1)
 
     companion object {
+        private val secureRandom = java.security.SecureRandom()
         const val MAX_EVENT_AGE_MS = 15L * 60 * 1000
         const val MAX_CONTENT_BYTES = 16_000
         const val MAX_TRACKED_IDS = 512

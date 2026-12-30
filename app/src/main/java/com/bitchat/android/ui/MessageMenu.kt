@@ -212,7 +212,6 @@ internal fun messageMenuActions(
             icon = PaperIcons.User
         )
     }
-    if (onBlock == null) return listOfNotNull(reply, copy, save, profile)
 
     val actions = remember(message, viewModel) { MessageUserActions(viewModel, message) }
     val canBlock = remember(actions) { actions.canBlock }

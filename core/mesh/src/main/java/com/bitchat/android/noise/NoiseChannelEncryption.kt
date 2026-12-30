@@ -192,7 +192,7 @@ class NoiseChannelEncryption {
      */
     fun verifyKeyCommitment(channel: String, commitment: String): Boolean {
         val ourCommitment = calculateKeyCommitment(channel)
-        return ourCommitment?.lowercase() == commitment.lowercase()
+        return ourCommitment?.lowercase(java.util.Locale.ROOT) == commitment.lowercase(java.util.Locale.ROOT)
     }
     
     // MARK: - Channel Key Sharing
@@ -226,7 +226,7 @@ class NoiseChannelEncryption {
     fun processChannelKeyPacket(data: ByteArray): Pair<String, String>? {
         return try {
             val json = String(data, Charsets.UTF_8)
-            val packet = com.google.gson.Gson().fromJson(json, Map::class.java) as Map<String, Any>
+            val packet: Map<*, *> = com.google.gson.Gson().fromJson(json, Map::class.java) ?: return null
             
             val channel = packet["channel"] as? String
             val password = packet["password"] as? String

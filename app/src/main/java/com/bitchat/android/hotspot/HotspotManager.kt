@@ -18,7 +18,6 @@ import android.os.PowerManager
 import android.util.Log
 import java.net.NetworkInterface
 import java.security.SecureRandom
-import kotlin.random.Random
 
 /**
  * Manages Wi-Fi P2P (Wi-Fi Direct) hotspot for offline APK sharing.

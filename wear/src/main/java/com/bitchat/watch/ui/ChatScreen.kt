@@ -275,8 +275,13 @@ fun MessageItem(
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.padding(start = 5.dp).weight(1f, fill = false)
                 )
+                val locale = androidx.compose.ui.platform.LocalConfiguration.current.locales
+                    .takeUnless { it.isEmpty }?.get(0) ?: Locale.ROOT
+                val formattedTime = remember(message.timestamp, locale) {
+                    SimpleDateFormat("HH:mm", locale).format(message.timestamp)
+                }
                 Text(
-                    text = formatTime(message.timestamp),
+                    text = formattedTime,
                     style = ChatVisualTokens.TimestampStyle,
                     color = palette.inkFaint,
                     modifier = Modifier.padding(start = 7.dp)
@@ -346,7 +351,3 @@ internal fun reactionLine(reactions: List<MessageReaction>): String =
 
 internal fun unreadDescription(count: Int): String =
     if (count == 1) "1 unread message" else "$count unread messages"
-
-private val timeFormat = SimpleDateFormat("HH:mm", Locale.getDefault())
-
-private fun formatTime(date: Date): String = timeFormat.format(date)

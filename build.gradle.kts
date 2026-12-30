@@ -72,11 +72,20 @@ tasks.whenTaskAdded {
     }
 }
 
+tasks.register<Exec>("checkGuardrails") {
+    group = "verification"
+    description = "Runs static and structural CI guardrails across all modules."
+    commandLine("python3", file("tools/ci/check_guardrails.py").absolutePath)
+}
+
 tasks.register("clientRewriteContractTest") {
     group = "verification"
     description = "Runs the complete compatibility gate for a from-scratch client rewrite."
     dependsOn(
+        "checkGuardrails",
         ":app:testDebugUnitTest",
+        ":core:domain:testDebugUnitTest",
+        ":core:tor:testDebugUnitTest",
         ":core:mesh:testDebugUnitTest",
     )
 }

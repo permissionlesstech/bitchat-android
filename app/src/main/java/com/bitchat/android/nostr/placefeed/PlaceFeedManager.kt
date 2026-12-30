@@ -830,7 +830,7 @@ class PlaceFeedManager internal constructor(
                 val existingSigner: Pair<String, NostrIdentity>? = when (ownActor) {
                     null -> null
                     ownPlaceHex -> ownPlaceHex to placeIdentity
-                    publicHex -> publicIdentity?.let { ownActor to it }
+                    publicHex -> ownActor to publicIdentity
                     else -> {
                         val cell = _ownCellPubkeys.value[ownActor]
                         val signer = cell?.let {

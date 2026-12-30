@@ -374,7 +374,7 @@ private class CborReader(private val bytes: ByteArray) {
         if (depth >= 16 || itemBudget-- <= 0) return null
         val (major, argument) = readHead() ?: return null
         return when (major) {
-            0 -> CborValue.Unsigned(argument.takeIf { it <= Long.MAX_VALUE }?.toLong() ?: return null)
+            0 -> CborValue.Unsigned(argument.takeIf { it <= Long.MAX_VALUE } ?: return null)
             1 -> CborValue.Opaque
             2 -> if (readBytes(argument) != null) CborValue.Opaque else null
             3 -> readBytes(argument)?.let(::decodeTokenUtf8)?.let(CborValue::Text)

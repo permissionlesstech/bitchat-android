@@ -33,7 +33,7 @@ data class RemoteMediaReference(
         get() {
             val baseName = fileName.substringAfterLast('/').substringAfterLast('\\')
             val stem = baseName.substringBeforeLast('.').take(MAX_FILE_STEM_LENGTH).ifBlank { "media" }
-            val extension = baseName.substringAfterLast('.', "").lowercase()
+            val extension = baseName.substringAfterLast('.', "").lowercaseAscii()
             val safeExtension = when {
                 extension in SAFE_EXTENSIONS -> extension
                 mimeType.startsWith("image/", ignoreCase = true) -> "jpg"
@@ -104,8 +104,8 @@ data class RemoteMediaReference(
                 RemoteMediaReference(
                     url = json.string("u"),
                     key = json.string("k"),
-                    cipherSha256 = json.string("h").lowercase(),
-                    plainSha256 = json.string("p").lowercase(),
+                    cipherSha256 = json.string("h").lowercaseAscii(),
+                    plainSha256 = json.string("p").lowercaseAscii(),
                     mimeType = json.string("m"),
                     fileName = json.string("n"),
                     sizeBytes = json.int("s")

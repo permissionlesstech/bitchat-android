@@ -251,7 +251,7 @@ object RelayDirectory {
                     Log.w(TAG, "HTTP ${'$'}{resp.code} when fetching $url")
                     return false
                 }
-                val body = resp.body ?: return false
+                val body = resp.body
                 FileOutputStream(dest).use { out ->
                     body.byteStream().use { input ->
                         input.copyTo(out)
@@ -312,11 +312,9 @@ object RelayDirectory {
         val result = mutableListOf<RelayInfo>()
         val seen = mutableSetOf<String>()
         BufferedReader(InputStreamReader(input)).use { reader ->
-            var line: String?
             while (true) {
-                line = reader.readLine()
-                if (line == null) break
-                val trimmed = line!!.trim()
+                val line = reader.readLine() ?: break
+                val trimmed = line.trim()
                 if (trimmed.isEmpty()) continue
                 if (trimmed.lowercase().startsWith("relay url")) continue
                 val parts = trimmed.split(",")

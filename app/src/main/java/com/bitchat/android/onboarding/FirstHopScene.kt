@@ -190,7 +190,7 @@ private fun rememberSceneText(name: String): SceneText {
     val you = stringResource(R.string.crew_you)
     val hi = stringResource(R.string.first_hop_hi)
     val answer = stringResource(R.string.first_hop_reply)
-    val locale = LocalConfiguration.current.locales.takeUnless { it.isEmpty }?.get(0) ?: Locale.getDefault()
+    val locale = LocalConfiguration.current.locales.takeUnless { it.isEmpty }?.get(0) ?: Locale.ROOT
     val delivered = stringResource(R.string.first_hop_hops).uppercase(locale)
     val title = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold)
     return remember(measurer, name, you, hi, answer, delivered, title) {
