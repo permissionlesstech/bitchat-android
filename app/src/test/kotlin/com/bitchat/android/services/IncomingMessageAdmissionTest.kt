@@ -8,6 +8,7 @@ import com.bitchat.android.model.BitchatMessageType
 import com.bitchat.android.model.DeliveryStatus
 import com.bitchat.android.ui.ChatState
 import com.bitchat.android.services.DataManager
+import com.bitchat.android.spam.SpamFilter
 import com.bitchat.android.ui.MessageManager
 import com.bitchat.android.ui.NoiseSessionDelegate
 import com.bitchat.android.ui.PrivateChatManager
@@ -51,6 +52,7 @@ class IncomingMessageAdmissionTest {
 
     @After
     fun tearDown() {
+        SpamFilter.shared.reset()
         AppStateStore.resumePrivateConversationsAfterPanic()
         AppStateStore.clear()
         AppStateStore.setConversationRepositoryForTest(null)
@@ -389,6 +391,25 @@ class IncomingMessageAdmissionTest {
         }
 
         assertTrue(admitted.all { it })
+    }
+
+    @Test
+    fun `mesh history from hours ago is shown when it syncs in one burst`() {
+        SpamFilter.shared.reset()
+        val now = System.currentTimeMillis()
+        val words = listOf("gate", "coffee", "jacket", "battery", "rain", "tonight", "shuttle", "keys", "water", "drums")
+        val admitted = words.mapIndexed { i, word ->
+            IncomingMessageAdmission.admitToAppState(
+                BitchatMessage(
+                    id = "synced-$i",
+                    sender = "alice",
+                    content = "$word ".repeat(2) + word.reversed() + i,
+                    senderPeerID = "1122334455667788",
+                    timestamp = Date(now - (300 - i * 20) * 60_000L)
+                )
+            )
+        }
+        assertEquals(List(words.size) { true }, admitted)
     }
 
     private fun privateMessage(id: String) = BitchatMessage(

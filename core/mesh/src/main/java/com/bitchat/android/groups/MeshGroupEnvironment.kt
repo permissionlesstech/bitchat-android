@@ -117,6 +117,10 @@ abstract class MeshGroupEnvironment(
     override fun broadcastMessage(payload: ByteArray, recordForGossip: Boolean) =
         mesh.broadcastGroupMessage(payload, recordForGossip)
 
+    /** Sends a beacon to whoever is near, from a random [senderID]. */
+    fun broadcastCrewBeacon(beacon: ByteArray, senderID: ByteArray) =
+        mesh.broadcastCrewBeacon(beacon, senderID)
+
     // Conversations
 
     override fun appendMessage(conversationID: String, message: BitchatMessage): Boolean =

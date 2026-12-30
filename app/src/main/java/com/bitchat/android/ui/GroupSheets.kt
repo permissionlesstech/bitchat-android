@@ -57,6 +57,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -130,7 +131,7 @@ internal fun NewGroupSheet(
     var problem by remember { mutableStateOf<String?>(null) }
     var isCreating by remember { mutableStateOf(false) }
     var isDone by remember { mutableStateOf(false) }
-    val candidates = inviteCandidates(viewModel)
+    val candidates = inviteCandidates(viewModel)?.filterNot { it.isInviteReply }
     val nickname by viewModel.nickname.collectAsStateWithLifecycle()
     val palette = LocalPaperPalette.current
 
@@ -286,6 +287,7 @@ internal fun GroupInfoPage(
     var showsRadar by rememberSaveable { mutableStateOf(false) }
     val myFingerprint = remember { viewModel.getMyFingerprint().lowercase() }
     val canManage = group.isAdmin(myFingerprint)
+    val canInvite = canManage && group.members.size < BitchatGroup.MAX_MEMBERS
     val loadedRoutes = memberRoutes(group, viewModel)
     val routes = loadedRoutes.orEmpty()
     // They arrive while the page still slides in, and what they add is then simply there.
@@ -294,6 +296,7 @@ internal fun GroupInfoPage(
     var isChanging by remember { mutableStateOf(false) }
     val isBusy = isChanging || isGone
     var isAdding by remember { mutableStateOf(false) }
+    var isInviting by rememberSaveable { mutableStateOf(false) }
     var removing by remember { mutableStateOf<GroupMember?>(null) }
     var isLeaving by remember { mutableStateOf(false) }
 
@@ -394,10 +397,20 @@ internal fun GroupInfoPage(
                         )
                     }
                 }
-                PaperReveal(canManage && group.members.size < BitchatGroup.MAX_MEMBERS) {
+                PaperReveal(canInvite) {
                     Column {
                         PaperDivider(startInset = GroupPersonDividerInset)
-                        AddMembersRow(onClick = { isAdding = true })
+                        MembersActionRow(
+                            title = R.string.group_add_members,
+                            icon = PaperIcons.UserPlus,
+                            onClick = { isAdding = true }
+                        )
+                        PaperDivider(startInset = GroupPersonDividerInset)
+                        MembersActionRow(
+                            title = R.string.group_invite_link,
+                            icon = PaperIcons.Link,
+                            onClick = { isInviting = true }
+                        )
                     }
                 }
             }
@@ -437,6 +450,14 @@ internal fun GroupInfoPage(
             onDismiss = { isAdding = false }
         )
     }
+    if (isInviting) {
+        GroupInviteSheet(
+            group = group,
+            buildInvite = viewModel::buildGroupInvite,
+            onDismiss = { isInviting = false },
+            isOpen = canInvite && !isGone
+        )
+    }
     removing?.let { member ->
         ConfirmationDialog(
             title = stringResource(R.string.group_remove_title, member.nickname),
@@ -470,7 +491,9 @@ private fun AddMembersSheet(
 ) {
     var selected by rememberSaveable(stateSaver = StringSetSaver) { mutableStateOf(emptySet<String>()) }
     var isDone by remember { mutableStateOf(false) }
-    val candidates = inviteCandidates(viewModel)?.filterNot { group.isMember(it.fingerprint) }
+    val everyone = inviteCandidates(viewModel)?.filterNot { group.isMember(it.fingerprint) }
+    val replies = everyone?.filter { it.isInviteReply }?.ifEmpty { null }
+    val candidates = everyone?.filterNot { it.isInviteReply }
     GroupSheet(
         title = R.string.group_add_members,
         onDismiss = onDismiss,
@@ -488,6 +511,18 @@ private fun AddMembersSheet(
     ) {
         item {
             NearbyOffCard(accessPrompts, Modifier.padding(bottom = 12.dp))
+            // Apart from the people we know, because they chose their name themselves.
+            PaperReveal(replies) { shown ->
+                Column(modifier = Modifier.padding(bottom = PaperSpacing.Group)) {
+                    PaperSectionHeader(stringResource(R.string.group_invite_replies))
+                    CandidateList(
+                        candidates = shown,
+                        selected = selected,
+                        emptyText = R.string.group_no_candidates,
+                        onToggle = { selected = selected.toggled(it) }
+                    )
+                }
+            }
             CandidateList(
                 candidates = candidates,
                 selected = selected,
@@ -731,9 +766,9 @@ private fun PersonRow(
     }
 }
 
-/** The way to add someone, lined up with the people above it. */
+/** A way to get someone into the group, lined up with the people above it. */
 @Composable
-private fun AddMembersRow(onClick: () -> Unit) {
+private fun MembersActionRow(@StringRes title: Int, icon: ImageVector, onClick: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -744,10 +779,10 @@ private fun AddMembersRow(onClick: () -> Unit) {
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Box(modifier = Modifier.width(PeerAvatarSize), contentAlignment = Alignment.Center) {
-            PaperRowIcon(icon = PaperIcons.UserPlus)
+            PaperRowIcon(icon = icon)
         }
         Text(
-            text = stringResource(R.string.group_add_members),
+            text = stringResource(title),
             style = MaterialTheme.typography.bodyLarge,
             color = LocalPaperPalette.current.ink
         )
