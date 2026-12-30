@@ -1,5 +1,8 @@
 package com.bitchat.android.wifiaware
 
+import com.bitchat.android.ui.appStrings
+import com.bitchat.android.ui.notice
+import com.bitchat.android.service.notifications.messagePreviewLabels
 import android.Manifest
 import android.annotation.SuppressLint
 import android.content.Context
@@ -17,6 +20,7 @@ import com.bitchat.android.crypto.EncryptionService
 import com.bitchat.android.mesh.DirectLinkAnnouncementPolicy
 import com.bitchat.android.mesh.FragmentingPacketSender
 import com.bitchat.android.mesh.MeshCore
+import com.bitchat.android.mesh.MeshGroupTraffic
 import com.bitchat.android.mesh.MeshService
 import com.bitchat.android.mesh.MeshTransport
 import com.bitchat.android.mesh.NoiseBridgePolicy
@@ -223,6 +227,9 @@ class WifiAwareMeshService(private val context: Context) : MeshService, Transpor
                 leavePayloadProvider = {
                     (delegate?.getNickname() ?: myPeerID).toByteArray(Charsets.UTF_8)
                 },
+                favoriteNotice = { control, peerName, weFavoriteThem ->
+                    control.notice(peerName, weFavoriteThem, context.appStrings())
+                },
                 onPeerFavoritedUs = { conversationID, senderNickname, isMutual ->
                     try {
                         com.bitchat.android.service.notifications.MeshBackgroundNotificationHelper
@@ -251,14 +258,15 @@ class WifiAwareMeshService(private val context: Context) : MeshService, Transpor
 
         if (delegate == null) {
             if (
-                message.isPrivate && message.sender != "system" &&
+                message.isPrivate && !message.isAppNotice &&
                 com.bitchat.android.services.ReactionNotificationPolicy.shouldNotify(message, myPeerID)
             ) {
                 try {
                     val senderPeerID = message.senderPeerID
                     if (senderPeerID != null) {
                         val nick = try { meshCore.getPeerNickname(senderPeerID) } catch (_: Exception) { null } ?: senderPeerID
-                        val preview = com.bitchat.android.service.notifications.NotificationTextUtils.buildPrivateMessagePreview(message)
+                        val preview = com.bitchat.android.service.notifications.NotificationTextUtils
+                            .buildPrivateMessagePreview(message, context.messagePreviewLabels())
                         serviceNotificationManager.setAppBackgroundState(true)
                         serviceNotificationManager.showPrivateMessageNotification(senderPeerID, nick, preview)
                     }
@@ -1021,7 +1029,11 @@ class WifiAwareMeshService(private val context: Context) : MeshService, Transpor
                             meshCore.initiateNoiseHandshake(peerId)
                         }
                         // Ensure fast presence even before handshake settles
-                        serviceScope.launch { delay(150); sendBroadcastAnnounce() }
+                        serviceScope.launch {
+                            delay(150)
+                            sendBroadcastAnnounce()
+                            MeshGroupTraffic.handler?.onLinkReady()
+                        }
                     } catch (ioe: IOException) {
                         if (!ss.isClosed && isActive) {
                             Log.e(TAG, "SERVER: accept failed for ${peerId.take(8)}", ioe)
@@ -1254,7 +1266,11 @@ class WifiAwareMeshService(private val context: Context) : MeshService, Transpor
                             meshCore.initiateNoiseHandshake(peerId)
                         }
                         // Ensure fast presence even before handshake settles
-                        serviceScope.launch { delay(150); sendBroadcastAnnounce() }
+                        serviceScope.launch {
+                            delay(150)
+                            sendBroadcastAnnounce()
+                            MeshGroupTraffic.handler?.onLinkReady()
+                        }
                     } catch (ioe: IOException) {
                         Log.e(TAG, "CLIENT: socket connect failed to ${peerId.take(8)}", ioe)
                         if (shouldRequestRoleReversalAfterClientFailure(peerId)) {
@@ -1557,6 +1573,11 @@ class WifiAwareMeshService(private val context: Context) : MeshService, Transpor
         meshCore.broadcastGroupMessage(payload, recordForGossip)
     }
 
+    override fun broadcastCrewBeacon(payload: ByteArray, senderID: ByteArray) =
+        meshCore.broadcastCrewBeacon(payload, senderID)
+
+    override fun sendBoardPayload(payload: ByteArray): Boolean = meshCore.sendBoardPayload(payload)
+
     override fun sendNostrCarrier(payload: ByteArray, recipientPeerID: String?): Boolean =
         meshCore.sendNostrCarrier(payload, recipientPeerID)
 
@@ -1584,6 +1605,18 @@ class WifiAwareMeshService(private val context: Context) : MeshService, Transpor
     override fun sendVoiceFrame(recipientPeerID: String?, payload: ByteArray) {
         meshCore.sendVoiceFrame(recipientPeerID, payload)
     }
+
+    override fun sendVideoFrame(recipientPeerID: String?, payload: ByteArray) {
+        meshCore.sendVideoFrame(recipientPeerID, payload)
+    }
+
+    override fun sendVideoFeedback(streamerPeerID: String, isPrivate: Boolean, payload: ByteArray) {
+        meshCore.sendVideoFeedback(streamerPeerID, isPrivate, payload)
+    }
+
+    override fun liveSendBacklog(): Int = meshCore.liveSendBacklog()
+
+    override fun liveSendPacketBudget(recipientPeerID: String?): Int = 300
 
     override fun prepareFilePrivate(
         recipientPeerID: String,
@@ -1654,6 +1687,8 @@ class WifiAwareMeshService(private val context: Context) : MeshService, Transpor
      * Retrieves the full profile for a peer, including keys and verification state, if available.
      */
     override fun getPeerInfo(peerID: String): PeerInfo? = meshCore.getPeerInfo(peerID)
+
+    override fun getHistoricalPeerInfo(peerID: String): PeerInfo? = meshCore.getHistoricalPeerInfo(peerID)
 
     /**
      * Updates local metadata for a peer and returns whether the change was applied.

@@ -7,6 +7,8 @@ import androidx.test.core.app.ApplicationProvider
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.BitchatMessageType
 import com.bitchat.android.model.DeliveryStatus
+import com.bitchat.android.model.MessageAuthor
+import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -75,7 +77,7 @@ class ConversationDatabaseTest {
             message = message,
             isRead = false
         )
-        database.markRead(message.id)
+        database.setConversationRead("contact_alice", emptySet(), isRead = true)
         database.updateDeliveryStatus(
             message.id,
             DeliveryStatus.Read("me", Date(124_000L))
@@ -98,9 +100,64 @@ class ConversationDatabaseTest {
             DeliveryStatus.Read("me", Date(124_000L)),
             restoredMessage.deliveryStatus
         )
-        assertEquals(setOf(message.id), restored.readMessageIDs)
+        assertTrue(database.loadUnreadMessageIDs().isEmpty())
         assertEquals(listOf(message.id), restored.arrivalOrder)
         assertEquals("alice", restored.displayNames.getValue("contact_alice"))
+    }
+
+    @Test
+    fun `who a message is from survives a restart, whatever the names`() {
+        val notice = BitchatMessage.appNotice("notice", isPrivate = true, senderPeerID = "contact_alice")
+        val person = message("person", "system", 2L).copy(senderPeerID = "contact_alice")
+        val mine = message("mine", "an earlier name", 3L).copy(author = MessageAuthor.Me)
+        listOf(notice, person, mine).forEach {
+            database.upsertMessage("contact_alice", setOf("contact_alice"), "alice", it, true)
+        }
+
+        assertEquals(
+            listOf(MessageAuthor.App, MessageAuthor.Other, MessageAuthor.Me),
+            restoredMessages().map { it.author }
+        )
+    }
+
+    @Test
+    fun `notices stored by an older version are recognised`() {
+        val notice = BitchatMessage.appNotice("notice", isPrivate = true, senderPeerID = "contact_alice")
+        val person = message("person", "system", 2L)
+            .copy(senderPeerID = "contact_alice", recipientNickname = "me")
+        listOf(notice, person).forEach {
+            database.upsertMessage("contact_alice", setOf("contact_alice"), "alice", it, true)
+            forgetAuthor(it.id)
+        }
+
+        assertEquals(listOf(true, false), restoredMessages().map { it.isAppNotice })
+    }
+
+    private fun restoredMessages(): List<BitchatMessage> {
+        database.close()
+        database = ConversationDatabase(context, databaseName, storageCipher = storageCipher)
+        return database.loadSnapshot().chats.getValue("contact_alice")
+    }
+
+    /** Leaves the row as a version wrote it that did not store who a message is from. */
+    private fun forgetAuthor(messageID: String) {
+        val aad = "message:$messageID".toByteArray()
+        val row = arrayOf(messageID)
+        val payload = database.readableDatabase.query(
+            "private_messages", arrayOf("payload_ciphertext"), "message_id = ?", row, null, null, null
+        ).use { cursor ->
+            assertTrue(cursor.moveToFirst())
+            JSONObject(storageCipher.decrypt(cursor.getBlob(0), aad).toString(Charsets.UTF_8))
+        }
+        assertNotNull(payload.remove("author"))
+        database.writableDatabase.update(
+            "private_messages",
+            ContentValues().apply {
+                put("payload_ciphertext", storageCipher.encrypt(payload.toString().toByteArray(), aad))
+            },
+            "message_id = ?",
+            row
+        )
     }
 
     @Test
@@ -124,7 +181,18 @@ class ConversationDatabaseTest {
             listOf("first", "media-shared", "last"),
             restored.chats.getValue("contact_alice").map { it.id }
         )
-        assertTrue("media-shared" in restored.readMessageIDs)
+        assertEquals(setOf("first", "last"), database.loadUnreadMessageIDs()["contact_alice"])
+    }
+
+    @Test
+    fun `reading a conversation covers aliases that were stored apart`() {
+        database.upsertMessage("mesh-alias", setOf("mesh-alias"), "alice", message("first", "alice", 1L), false)
+        database.upsertMessage("contact_alice", setOf("contact_alice"), "alice", message("second", "alice", 2L), false)
+        database.upsertMessage("contact_bob", setOf("contact_bob"), "bob", message("other", "bob", 3L), false)
+
+        database.setConversationRead("contact_alice", setOf("mesh-alias"), isRead = true)
+
+        assertEquals(mapOf("contact_bob" to setOf("other")), database.loadUnreadMessageIDs())
     }
 
     @Test
@@ -151,6 +219,7 @@ class ConversationDatabaseTest {
         assertEquals(setOf("contact_alice"), restored.chats.keys)
         assertEquals(listOf("first", "second"), restored.chats.getValue("contact_alice").map { it.id })
         assertEquals("alice", restored.displayNames.getValue("contact_alice"))
+        assertEquals(mapOf("contact_alice" to setOf("first", "second")), database.loadUnreadMessageIDs())
     }
 
     @Test
@@ -189,7 +258,7 @@ class ConversationDatabaseTest {
         )
         val restored = database.loadSnapshot()
         assertEquals(listOf("new"), restored.chats.getValue("contact_alice").map { it.id })
-        assertFalse(restored.readMessageIDs.contains("old"))
+        assertEquals(mapOf("contact_alice" to setOf("new")), database.loadUnreadMessageIDs())
         assertTrue(restored.deletedMessageIDs.contains("old"))
     }
 
@@ -248,7 +317,7 @@ class ConversationDatabaseTest {
     }
 
     @Test
-    fun `initial snapshot decrypts only latest row while preserving exact unread count`() {
+    fun `initial snapshot decrypts only latest row`() {
         repeat(3) { index ->
             database.upsertMessage(
                 conversationID = "contact_alice",
@@ -262,8 +331,10 @@ class ConversationDatabaseTest {
         val initial = database.loadInitialSnapshot()
 
         assertEquals(listOf("summary-2"), initial.chats.getValue("contact_alice").map { it.id })
-        assertEquals(2, initial.unreadCounts.getValue("contact_alice"))
-        assertEquals(setOf("summary-2"), initial.readMessageIDs)
+        assertEquals(
+            mapOf("contact_alice" to setOf("summary-0", "summary-1")),
+            database.loadUnreadMessageIDs()
+        )
         assertEquals(3, database.loadConversation("contact_alice").arrivalOrder.size)
     }
 
@@ -547,7 +618,7 @@ class ConversationDatabaseTest {
         database.upsertMessage("unopened", setOf("unopened"), "b", message("new", "b", 2L), false)
         database.writableDatabase.apply {
             dropStrangerColumns()
-            version = 5
+            version = 6
         }
         database.close()
 
@@ -1189,20 +1260,6 @@ class ConversationDatabaseTest {
         "SELECT conversation_id FROM conversations WHERE written_to = 1", null
     ).use { cursor -> buildSet { while (cursor.moveToNext()) add(cursor.getString(0)) } }
 
-    /** Undoes what version 6 added. */
-    private fun SQLiteDatabase.dropStrangerColumns() {
-        val columns = "conversation_id, display_name, display_name_ciphertext, created_at, updated_at"
-        execSQL("PRAGMA foreign_keys = OFF")
-        execSQL(
-            "CREATE TABLE previous (conversation_id TEXT COLLATE NOCASE PRIMARY KEY NOT NULL, " +
-                "display_name TEXT, display_name_ciphertext BLOB, " +
-                "created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL)"
-        )
-        execSQL("INSERT INTO previous SELECT $columns FROM conversations")
-        execSQL("DROP TABLE conversations")
-        execSQL("ALTER TABLE previous RENAME TO conversations")
-    }
-
     private fun message(id: String, sender: String, timestamp: Long) = BitchatMessage(
         id = id,
         sender = sender,
@@ -1211,4 +1268,18 @@ class ConversationDatabaseTest {
         isPrivate = true,
         senderPeerID = "0123456789abcdef"
     )
+}
+
+/** Undoes what version 7 added. */
+internal fun SQLiteDatabase.dropStrangerColumns() {
+    val columns = "conversation_id, display_name, display_name_ciphertext, created_at, updated_at"
+    execSQL("PRAGMA foreign_keys = OFF")
+    execSQL(
+        "CREATE TABLE previous (conversation_id TEXT COLLATE NOCASE PRIMARY KEY NOT NULL, " +
+            "display_name TEXT, display_name_ciphertext BLOB, " +
+            "created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL)"
+    )
+    execSQL("INSERT INTO previous SELECT $columns FROM conversations")
+    execSQL("DROP TABLE conversations")
+    execSQL("ALTER TABLE previous RENAME TO conversations")
 }

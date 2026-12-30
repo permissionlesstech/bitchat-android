@@ -1,24 +1,22 @@
 package com.bitchat.android.groups
 
 import android.content.Context
-import com.bitchat.android.R
 import com.bitchat.android.favorites.FavoritesChangeListener
 import com.bitchat.android.favorites.FavoritesPersistenceService
-import com.bitchat.android.geohash.LiveLocationPrivacyGate
-import com.bitchat.android.features.voice.LiveVoiceTarget
-import com.bitchat.android.mesh.GroupVoiceRoute
-import com.bitchat.android.mesh.MeshGroupTraffic
-import com.bitchat.android.mesh.MeshGroupTrafficHandler
+import com.bitchat.android.geohash.createLocationProvider
+import com.bitchat.android.mesh.HeardCrewBeacon
 import com.bitchat.android.model.NoisePayloadType
+import com.bitchat.android.nostr.NostrEvent
+import com.bitchat.android.nostr.NostrFilter
+import com.bitchat.android.nostr.NostrKind
 import com.bitchat.android.nostr.NostrRelayManager
-import com.bitchat.android.services.AppStateStore
-import com.bitchat.android.services.ContactIdentityResolver
 import com.bitchat.android.service.MeshForegroundService
 import com.bitchat.android.service.notifications.NotificationManager
-import kotlinx.coroutines.CoroutineScope
+import com.bitchat.android.services.ContactIdentityResolver
+import com.bitchat.android.util.hexEncodedString
+import java.util.UUID
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -26,237 +24,156 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
-/** How a message can reach a group member right now. */
-enum class MemberRoute { MESH, NOSTR, NONE }
+/** Private groups on the phone: everything [GroupEngine] does, and Nostr as well. */
+class GroupRuntime private constructor(context: Context) :
+    GroupEngine<AndroidGroupEnvironment>(
+        context,
+        locationProvider = { isAllowed -> createLocationProvider(context, isAllowed) },
+        makeEnvironment = { host -> AndroidGroupEnvironment(context, host) }
+    ) {
 
-/**
- * Runs private groups for the whole process, whether or not any screen is open.
- *
- * Owns the single thread on which all group state changes, and connects [GroupCoordinator] to the
- * mesh, to Nostr and to the rest of the app.
- */
-class GroupRuntime private constructor(private val context: Context) {
-    private val dispatcher = Dispatchers.IO.limitedParallelism(1)
-    private val scope = CoroutineScope(SupervisorJob() + dispatcher)
-    private val store: GroupStore
-    private val environment: AndroidGroupEnvironment
-    private val coordinator: GroupCoordinator
-    private val crewRadar = CrewRadarStore(scope)
-    private val crewLocatorDelegate: Lazy<CrewPinLocator> = lazy {
-        CrewPinLocator(context).also { it.setAllowed(crewConsent.allowsReading) }
-    }
-
-    /**
-     * Reads the location for Crew Mode. Allowed only while [crewConsent] holds, so that a fix is
-     * never read or kept for nothing.
-     */
-    internal val crewLocator: CrewPinLocator by crewLocatorDelegate
-    private val crewConsent: CrewLocationConsent = CrewLocationConsent(
-        locator = { if (crewLocatorDelegate.isInitialized()) crewLocator else null },
-        isSharing = { crewRadar.sharing.value.isNotEmpty() },
-        appLocationOn = { LiveLocationPrivacyGate.isEnabled },
-        isSuspended = { isSuspended },
-        canUseDeviceLocation = { hasLocationPermission(context) && isSystemLocationEnabled(context) }
-    )
-    private val crewSharer: CrewPinSharer
-
-    /** Work queued before a panic wipe must not run after it. */
-    @Volatile
-    private var session = 0
-    @Volatile
-    private var isSuspended = false
-    private var isStarted = false
-
-    init {
-        val (groupVault, outboxVault) = SealedFileVault.open(context, "groups", "outbox")
-        store = GroupStore(groupVault)
-        environment = AndroidGroupEnvironment(
-            context = context,
-            post = ::post,
-            canSendCrewLocation = { conversationID ->
-                !isSuspended && crewConsent.allowsReading && crewRadar.isSharing(conversationID)
-            },
-            isGroupActive = { conversationID ->
-                !isSuspended && store.group(conversationID) != null
-            }
-        )
-        coordinator = GroupCoordinator(store, GroupOutbox(outboxVault), environment, crewRadar)
-        // Leaving a group, being removed or a wipe can end the last share as well.
-        scope.launch { crewRadar.sharing.collect { syncCrewLocationAccess() } }
-        scope.launch {
-            combine(crewRadar.sharing, store.groups) { sharing, groups ->
-                val namesById = groups.associate { it.peerID to it.name }
-                val names = sharing.keys.sorted()
-                    .mapNotNull { id -> namesById[id]?.takeIf(String::isNotBlank) }
-                CrewSharingSnapshot(activeCount = sharing.size, groupNames = names)
-            }.distinctUntilChanged().collect { snapshot ->
-                CrewSharingNotificationState.update(snapshot.activeCount, snapshot.groupNames)
-            }
+    private val relays by lazy { NostrRelayManager.getInstance(context) }
+    private val crewHelp = CrewHelpSetting(context)
+    private val crewFindHelper = CrewFindHelper(
+        SealedFileVault.open(context, "find_reports").single(),
+        object : CrewFindHelper.Dependencies {
+            override val isHelping get() = !isSuspended && crewHelp.isOn.value
+            override val isConnected get() = environment.isNostrConnected
+            override suspend fun position() = positionForReport()
+            override fun publish(event: NostrEvent, onResult: (Boolean) -> Unit) =
+                publishReport(event, { isHelping }, onResult)
         }
-        // Turning the app's location setting off, or losing the permission or device location.
-        LiveLocationPrivacyGate.addRevocationListener(crewConsent::onAppLocationChanged)
-        crewSharer = CrewPinSharer(
-            scope = scope,
-            radar = crewRadar,
-            locator = { crewLocator },
-            prepareAccess = ::syncCrewLocationAccess,
-            batteryPercent = { CrewPinLocator.batteryPercent(context) },
-            send = ::sendCrewLocation
-        )
-    }
+    )
 
-    val groups: StateFlow<List<BitchatGroup>> get() = store.groups
-    val unseenGroupIDs: StateFlow<Set<String>> get() = store.unseenGroupIDs
-    val groupAddedAtMs: StateFlow<Map<String, Long>> get() = store.groupAddedAtMs
+    /** Our own beacons, for crew members who are neither near nor online right now. */
+    private val ownReports = CrewReportOutbox(
+        SealedFileVault.open(context, "own_reports").single(),
+        object : CrewReportOutbox.Relays {
+            override val isAllowed get() = !isSuspended
+            override val isConnected get() = environment.isNostrConnected
+            override fun publish(event: NostrEvent, onResult: (Boolean) -> Unit) =
+                publishReport(event, { isAllowed }, onResult)
+        }
+    )
 
-    /** Crew Mode pins and check-ins by conversation ID. Memory only. */
-    val crewPins: StateFlow<Map<String, CrewGroupPins>> get() = crewRadar.pins
+    private fun publishReport(event: NostrEvent, isAllowed: () -> Boolean, onResult: (Boolean) -> Unit) =
+        relays.sendEventConfirmed(
+            event,
+            queueConnectingInboxes = false,
+            deliveryGuard = isAllowed
+        ) { isAccepted -> post { onResult(isAccepted) } }
 
-    /** Groups with which this device shares its live location, and until when. Memory only. */
-    val crewSharing: StateFlow<Map<String, CrewShare>> get() = crewRadar.sharing
+    /** Opens reports away from the thread of the group state, one at a time. */
+    private val reportReader = Dispatchers.Default.limitedParallelism(1)
 
-    /** How sharing our live location is going. */
-    val crewShareHealth: StateFlow<CrewShareHealth> get() = crewSharer.health
-
-    internal val isCrewLocatorInitialized: Boolean get() = crewLocatorDelegate.isInitialized()
-
-    internal suspend fun <T> withCoordinator(action: GroupCoordinator.() -> T): T =
-        withContext(dispatcher) { coordinator.action() }
-
-    @Synchronized
-    fun start() {
-        if (isStarted) return
-        isStarted = true
-        MeshGroupTraffic.handler = meshHandler
+    override fun onStarted() {
         scope.launch {
-            while (!coordinator.load()) delay(LOAD_RETRY_MS)
-            coordinator.flush()
+            crewFindHelper.load()
+            ownReports.load()
         }
         watchRelays()
-        watchPeers()
-        watchOpenConversation()
         runCatching { FavoritesPersistenceService.shared.addListener(favoritesListener) }
     }
 
-    // Commands from the UI
-
-    suspend fun create(name: String, invitees: List<String> = emptyList()) =
-        command { createGroup(name, invitees) }
-
-    suspend fun invite(conversationID: String, fingerprints: List<String>) =
-        command { invite(conversationID, fingerprints) }
-
-    suspend fun inviteByName(conversationID: String?, name: String) =
-        command { inviteByName(conversationID, name) }
-
-    suspend fun remove(conversationID: String, fingerprint: String) =
-        command { remove(conversationID, fingerprint) }
-
-    suspend fun removeByName(conversationID: String?, name: String) =
-        command { removeByName(conversationID, name) }
-
-    suspend fun setAdmin(conversationID: String, fingerprint: String, isAdmin: Boolean) =
-        command { setAdmin(conversationID, fingerprint, isAdmin) }
-
-    suspend fun leave(conversationID: String?) = command { leave(conversationID) }
-
-    suspend fun list() = command { list() }
-
-    /** Stops pointing out a group we were added to, without opening it. */
-    suspend fun markSeen(conversationID: String) = withContext(dispatcher) {
-        if (!isSuspended) coordinator.markSeen(conversationID)
-    }
-
-    /** Returns whether the message was accepted, so that a refused draft can be kept. */
-    suspend fun send(content: String, conversationID: String): Boolean =
-        withContext(dispatcher) { !isSuspended && coordinator.send(content, conversationID) }
-
     /**
-     * Shares our live location with the group for [duration], from now. Starting again while
-     * sharing sets a new end. Ignored if we are no longer a member of [conversationID].
+     * Ensure a location foreground service runs even when background BLE mesh is disabled or
+     * Bluetooth permissions were not granted, so Crew sharing survives backgrounding.
      */
-    fun startCrewSharing(conversationID: String, duration: CrewShareDuration) {
-        if (isSuspended || !GroupIds.isGroup(conversationID)) return
-        val group = store.group(conversationID) ?: return
-        crewRadar.startSharing(conversationID, duration)
-        val sharing = crewRadar.sharing.value
-        val namesById = store.groups.value.associate { it.peerID to it.name }
-        val names = sharing.keys.sorted()
-            .mapNotNull { id -> (namesById[id] ?: group.name.takeIf { id == conversationID })?.takeIf(String::isNotBlank) }
-        CrewSharingNotificationState.update(sharing.size, names)
-        syncCrewLocationAccess()
-        // Ensure a location foreground service runs even when background BLE mesh is disabled
-        // or Bluetooth permissions were not granted, so Crew sharing survives backgrounding.
+    override fun onCrewSharingStarted() {
         runCatching { MeshForegroundService.start(context) }
     }
 
-    fun stopCrewSharing(conversationID: String) {
-        crewRadar.stopSharing(conversationID)
-        syncCrewLocationAccess()
+    /** Whether this phone helps other crews find their members. */
+    val helpsFindCrews: StateFlow<Boolean> get() = crewHelp.isOn
+
+    fun setHelpsFindCrews(on: Boolean) {
+        crewHelp.set(on)
+        if (!on) post { crewFindHelper.stop() }
     }
 
-    fun stopAllCrewSharing() {
-        crewRadar.stopAllSharing()
-        CrewSharingNotificationState.clear()
-        syncCrewLocationAccess()
+    override val usesLocationForFinding: Flow<Boolean>
+        get() = combine(super.usesLocationForFinding, helpsFindCrews) { isFindable, helps -> isFindable || helps }
+
+    override fun onCrewFindingChanged() {
+        runCatching { MeshForegroundService.start(context) }
+    }
+
+    override fun onCrewBeaconHeard(beacon: HeardCrewBeacon) {
+        scope.launch { crewFindHelper.onBeacon(beacon) }
+    }
+
+    override fun reportOwnBeacon(beacon: ByteArray) {
+        val recipientHex = CrewFindBeacon.publicKey(beacon)?.hexEncodedString() ?: return
+        val nowMs = System.currentTimeMillis()
+        // Where we are is in the beacon itself, signed and sealed for the crew.
+        val report = CrewFindReport(nowMs, position = null, hops = 0, beacon)
+        CrewFindEvents.seal(report, recipientHex, nowMs)?.let(ownReports::add)
+    }
+
+    override fun onWipe(): Boolean {
+        val isHelperWiped = crewFindHelper.wipe()
+        return ownReports.wipe() && isHelperWiped
     }
 
     /**
-     * Our own position for the radar while collected, read on this device only and never sent:
-     * while we share with some group, or while the app's location setting is on.
+     * Asks the relays for reports about the members of a crew, until cancelled. Only while someone
+     * looks at its radar: each time tells the relays that this device follows these keys.
      */
-    internal fun crewOwnPosition(): Flow<CrewFix?> = crewConsent.ownPosition { crewLocator }
-
-    private fun syncCrewLocationAccess() = crewConsent.sync()
-
-    /**
-     * Sends our pin to the group, over the relays as well when [viaRelays]. Refused unless
-     * sharing is on for it and location access still holds, so nothing goes out after sharing
-     * stopped, ended, or lost permission/device location.
-     */
-    private suspend fun sendCrewLocation(
-        conversationID: String,
-        location: CrewLocationBeacon,
-        viaRelays: Boolean
-    ): CrewPinDispatch = withContext(dispatcher) {
-        if (!isSuspended && crewConsent.allowsReading && crewRadar.isSharing(conversationID)) {
-            coordinator.sendCrewLocationDetailed(conversationID, location, viaRelays)
-        } else {
-            CrewPinDispatch.NOT_SENT
+    suspend fun lookUpCrew(conversationID: String) {
+        val search = CrewReportSearch(reportRelays)
+        while (true) {
+            val slots = withCoordinator { crewFinder.lookupSlots(conversationID) }
+            // The next hour has a new key.
+            withTimeoutOrNull(CrewFindKeys.HOUR_MS - System.currentTimeMillis().mod(CrewFindKeys.HOUR_MS)) {
+                if (slots.isEmpty()) awaitCancellation()
+                // Deriving a few dozen keys takes a moment.
+                val slotsByKey = withContext(reportReader) { slots.associateBy { it.keys.publicKeyHex } }
+                search.follow(slotsByKey.keys) { event -> readReport(event, slotsByKey) }
+            }
         }
     }
 
-    /** Sends a check-in. A [location] is dropped unless sharing and location access still hold. */
-    suspend fun sendCrewCheckIn(
-        conversationID: String,
-        status: CrewCheckInStatus,
-        location: CrewLocationBeacon?
-    ): Boolean = withContext(dispatcher) {
-        !isSuspended && coordinator.sendCrewCheckIn(
-            conversationID,
-            status,
-            location?.takeIf { crewConsent.allowsReading && crewRadar.isSharing(conversationID) }
-        )
-    }
+    private val reportRelays = object : CrewReportSearch.Relays {
+        override val urls get() = NostrRelayManager.defaultRelays()
 
-    /** People who can be added to a group. Opens sessions to find out about new ones nearby. */
-    suspend fun inviteCandidates(): List<GroupContact> = withContext(dispatcher) {
-        if (isSuspended) return@withContext emptyList()
-        environment.requestSessionsWithNearbyPeers()
-        environment.contacts().filter {
-            it.isReachable && it.signingKey != null && it.groupSupport == GroupSupport.SUPPORTED
+        override fun subscribe(
+            url: String,
+            keys: Collection<String>,
+            untilSeconds: Int?,
+            onEvent: (NostrEvent) -> Unit,
+            onStored: () -> Unit
+        ): () -> Unit {
+            val filter = NostrFilter.Builder()
+                .kinds(NostrKind.GIFT_WRAP)
+                .tagP(*keys.toTypedArray())
+                .limit(MAX_REPORTS)
+            untilSeconds?.let { filter.until(it * 1000L) }
+            val id = relays.subscribe(
+                filter = filter.build(),
+                id = "crew-find-${UUID.randomUUID()}",
+                handler = onEvent,
+                targetRelayUrls = listOf(url),
+                owner = CREW_FIND_OWNER,
+                // Each relay's answers count for its own pages, also what another one sent before.
+                observeOnly = true,
+                onEose = onStored
+            )
+            return { relays.unsubscribe(id) }
         }
     }
 
-    // Voice. Called from any thread, so it reads the published groups only.
+    private fun readReport(event: NostrEvent, slotsByKey: Map<String, CrewFindSlot>) {
+        val slot = CrewFindEvents.recipientHex(event)?.let(slotsByKey::get) ?: return
+        scope.launch(reportReader) {
+            val report = CrewFindEvents.open(event, slot) ?: return@launch
+            post { crewFinder.onReport(slot, report) }
+        }
+    }
 
-    /** Whether we are in this group now. */
-    fun isMember(conversationID: String): Boolean = currentGroup(conversationID) != null
-
-    /** How many other members would hear us live. */
-    fun liveListenerCount(conversationID: String): Int =
-        currentGroup(conversationID)?.let(::liveListeners)?.size ?: 0
+    override fun onConversationShown(conversationID: String) =
+        NotificationManager.acknowledgeConversation(context, conversationID)
 
     /** How many other members can be reached over Nostr right now. */
     fun internetListenerCount(conversationID: String): Int {
@@ -290,84 +207,6 @@ class GroupRuntime private constructor(private val context: Context) {
     /** Whether Nostr direct-message relays are currently connected. */
     fun isNostrConnected(): Boolean = environment.isNostrConnected
 
-    /** Speaks live to the members in range, or null if there are none. */
-    fun liveVoiceTarget(conversationID: String): LiveVoiceTarget? {
-        val group = currentGroup(conversationID) ?: return null
-        val listeners = liveListeners(group).ifEmpty { return null }
-        return GroupLiveVoiceTarget(
-            group.groupID,
-            listeners,
-            currentGroup = { currentGroup(conversationID) },
-            sendFrame = environment::sendVoiceFrame
-        )
-    }
-
-    /** Opens sessions with members in range, without which they could not hear us live. */
-    fun prepareLiveVoice(conversationID: String) = post {
-        val ownFingerprint = environment.myFingerprint()
-        store.group(conversationID)?.members.orEmpty()
-            .filter { it.fingerprint != ownFingerprint }
-            .forEach { environment.requestSession(it.fingerprint) }
-    }
-
-    /**
-     * Sends [content] as the message [messageID], which the conversation already shows. Reports
-     * how it went on that message, or returns false if the group cannot be sent to.
-     */
-    suspend fun sendPrepared(
-        messageID: String,
-        content: String,
-        conversationID: String,
-        walkiePtt: WalkiePttPayload? = null
-    ): Boolean = withContext(dispatcher) {
-        !isSuspended && coordinator.sendPrepared(messageID, content, conversationID, walkiePtt)
-    }
-
-    private fun currentGroup(conversationID: String): BitchatGroup? =
-        store.groups.value.firstOrNull { it.peerID == conversationID }.takeUnless { isSuspended }
-
-    private fun liveListeners(group: BitchatGroup): Map<String, String> =
-        GroupVoice.listeners(group, environment.myFingerprint(), environment::connectedPeerID)
-
-    /** Current route to every other member, by fingerprint. */
-    suspend fun memberRoutes(conversationID: String): Map<String, MemberRoute> =
-        withContext(dispatcher) {
-            val ownFingerprint = environment.myFingerprint()
-            store.group(conversationID)?.members.orEmpty()
-                .filter { it.fingerprint != ownFingerprint }
-                .associate { member ->
-                    member.fingerprint to when {
-                        environment.connectedPeerID(member.fingerprint) != null -> MemberRoute.MESH
-                        environment.nostrPubkeyHex(member) != null -> MemberRoute.NOSTR
-                        else -> MemberRoute.NONE
-                    }
-                }
-        }
-
-    // Panic wipe
-
-    /** Discards queued work and refuses new work until [resumeAfterPanic]. */
-    fun suspendForPanic() {
-        isSuspended = true
-        session += 1
-        // Coordinates leave memory at once, before anything else of the wipe runs.
-        crewRadar.wipe()
-        CrewSharingNotificationState.clear()
-        syncCrewLocationAccess()
-    }
-
-    suspend fun wipe(): Boolean = withContext(dispatcher) {
-        environment.forget()
-        coordinator.wipe()
-    }
-
-    fun resumeAfterPanic() {
-        isSuspended = false
-        syncCrewLocationAccess()
-    }
-
-    // Events
-
     fun onNostrMessage(payload: ByteArray) = post { coordinator.onMessage(payload, viaNostr = true) }
 
     fun onNostrState(type: NoisePayloadType, payload: ByteArray, senderPubkeyHex: String) = post {
@@ -383,39 +222,6 @@ class GroupRuntime private constructor(private val context: Context) {
         )
     }
 
-    private val meshHandler = object : MeshGroupTrafficHandler {
-        override fun onGroupInvite(remoteStaticKey: ByteArray, payload: ByteArray) =
-            onMeshState(remoteStaticKey, PendingState.INVITE, payload)
-
-        override fun onGroupKeyUpdate(remoteStaticKey: ByteArray, payload: ByteArray) =
-            onMeshState(remoteStaticKey, PendingState.KEY_UPDATE, payload)
-
-        override fun onGroupMessage(payload: ByteArray) {
-            val copy = payload.copyOf()
-            post { coordinator.onMessage(copy, viaNostr = false) }
-        }
-
-        override fun groupVoiceRoute(
-            remoteStaticKey: ByteArray,
-            groupID: ByteArray
-        ): GroupVoiceRoute? = if (isSuspended) null else GroupVoice.route(
-            store.groups.value,
-            groupID,
-            ContactIdentityResolver.fingerprintHex(remoteStaticKey),
-            environment::isBlocked
-        )
-
-        override fun onPeerReady(peerID: String) = post {
-            environment.fingerprintOf(peerID)?.let(coordinator::onPeerConnected)
-        }
-
-        private fun onMeshState(remoteStaticKey: ByteArray, kind: PendingState, payload: ByteArray) {
-            val sender = GroupStateSender(ContactIdentityResolver.fingerprintHex(remoteStaticKey))
-            val copy = payload.copyOf()
-            post { coordinator.onState(sender, kind, copy) }
-        }
-    }
-
     private val favoritesListener = object : FavoritesChangeListener {
         /** A favorite may just have told us their Nostr key. */
         override fun onFavoriteChanged(noiseKeyHex: String) = post { coordinator.flush() }
@@ -423,62 +229,28 @@ class GroupRuntime private constructor(private val context: Context) {
     }
 
     private fun watchRelays() {
-        val relays = NostrRelayManager.getInstance(context)
         scope.launch {
             relays.relays
                 .map(relays::isDirectMessageRelayConnected)
                 .distinctUntilChanged()
                 .collect { isConnected ->
                     if (isSuspended) return@collect
-                    if (isConnected) coordinator.flush() else coordinator.onRelaysDisconnected()
+                    if (isConnected) {
+                        coordinator.flush()
+                        crewFindHelper.flush()
+                        ownReports.flush()
+                    } else {
+                        coordinator.onRelaysDisconnected()
+                    }
                 }
         }
-    }
-
-    /** A returning peer whose session survived does not report [meshHandler]'s onPeerReady. */
-    private fun watchPeers() {
-        scope.launch {
-            var known = emptySet<String>()
-            AppStateStore.peers.collect { peers ->
-                val current = peers.toSet()
-                val returned = current - known
-                known = current
-                if (returned.isEmpty() || isSuspended) return@collect
-                returned.forEach { peerID ->
-                    environment.fingerprintOf(peerID)?.let(coordinator::onPeerConnected)
-                }
-                coordinator.flush()
-            }
-        }
-    }
-
-    private fun watchOpenConversation() {
-        scope.launch {
-            AppStateStore.selectedPrivateChatPeer.collect { conversationID ->
-                if (isSuspended || !GroupIds.isGroup(conversationID)) return@collect
-                coordinator.markSeen(requireNotNull(conversationID))
-                NotificationManager.acknowledgeConversation(context, conversationID)
-            }
-        }
-    }
-
-    private suspend fun command(action: GroupCoordinator.() -> GroupCommandResult) =
-        withContext(dispatcher) {
-            if (isSuspended) {
-                GroupCommandResult(false, context.getString(R.string.group_still_loading))
-            } else {
-                coordinator.action()
-            }
-        }
-
-    private fun post(action: () -> Unit) {
-        val postedIn = session
-        if (isSuspended) return
-        scope.launch { if (postedIn == session && !isSuspended) action() }
     }
 
     companion object {
-        private const val LOAD_RETRY_MS = 5_000L
+        private const val CREW_FIND_OWNER = "crew-find"
+
+        /** As many as the default relays answer with at once. [CrewReportSearch] asks for the rest. */
+        private const val MAX_REPORTS = 500
 
         @Volatile
         private var instance: GroupRuntime? = null

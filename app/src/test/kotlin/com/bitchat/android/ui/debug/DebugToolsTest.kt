@@ -119,6 +119,41 @@ class DebugToolsTest {
         assertFalse(isDirectLink(GraphEdge("b", "c", true), direct, localPeerID = "a"))
     }
 
+    @Test
+    fun `a peer that joins or leaves fades, and then the graph rests again`() {
+        fun nodes(vararg ids: String) = ids.map { GraphNode(it, null) }
+        val link = GraphEdge("a", "b", true)
+        val state = graph("a", "b", edges = listOf(link))
+        assertEquals("a new graph is simply there", 1f, state.presenceOf("b"))
+        state.stepsUntilRest()
+
+        state.setTopology(nodes("a", "b", "c"), listOf(link))
+        assertEquals(0f, state.presenceOf("c"))
+        assertTrue(state.step())
+        assertTrue(state.presenceOf("c")!! in 0.01f..0.5f)
+        assertTrue(state.stepsUntilRest() < 1_000)
+        assertEquals(1f, state.presenceOf("c"))
+
+        val before = state.positionOf("b")
+        state.setTopology(nodes("a", "c"), emptyList())
+        state.step()
+        assertTrue(state.presenceOf("b")!! in 0.5f..0.99f)
+        assertEquals("it fades where it stood", before, state.positionOf("b"))
+        assertNull("it can no longer be dragged", state.nodeAt(before!!.x, before.y)?.takeIf { it == "b" })
+        assertTrue(state.stepsUntilRest() < 1_000)
+        assertNull(state.presenceOf("b"))
+        assertFalse(state.step())
+    }
+
+    @Test
+    fun `with animations off a peer is there or gone after one frame`() {
+        val state = graph("a", "b")
+        state.setTopology(listOf(GraphNode("a", null), GraphNode("c", null)), emptyList())
+        state.step(fade = 1f)
+        assertNull(state.presenceOf("b"))
+        assertEquals(1f, state.presenceOf("c"))
+    }
+
     // MARK: - Lists and controls
 
     @Test

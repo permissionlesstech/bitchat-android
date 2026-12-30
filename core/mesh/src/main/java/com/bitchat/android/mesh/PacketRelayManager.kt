@@ -64,15 +64,32 @@ class PacketRelayManager(private val myPeerID: String) {
         // Decrement TTL by 1
         val networkSize = delegate?.getNetworkSize() ?: 1
         val decrementedTtl = (packet.ttl - 1u).toUByte()
-        val voiceTtl = if (
-            MessageType.fromValue(packet.type) == MessageType.VOICE_FRAME && networkSize > 6
-        ) minOf(decrementedTtl, 5u.toUByte()) else decrementedTtl
-        val relayPacket = packet.copy(ttl = voiceTtl)
-        Log.d(TAG, "Decremented TTL from ${packet.ttl} to ${relayPacket.ttl}")
-        if (MessageType.fromValue(packet.type) == MessageType.VOICE_FRAME) {
-            delay(Random.nextLong(8L, 26L))
+        val messageType = MessageType.fromValue(packet.type)
+        val isLiveMedia = messageType == MessageType.VOICE_FRAME || messageType == MessageType.VIDEO_FRAME
+        // Public live video is conservatively capped at 2 hops total (direct neighbors + 1 relay hop)
+        // even if a remote peer originates with a higher TTL, preventing multi-hop flood amplification.
+        val liveTtl = when {
+            messageType == MessageType.VIDEO_FRAME -> 0u.toUByte()
+            isLiveMedia && networkSize > 6 -> minOf(decrementedTtl, 5u.toUByte())
+            else -> decrementedTtl
         }
-        
+        val relayPacket = packet.copy(ttl = liveTtl)
+        Log.d(TAG, "Decremented TTL from ${packet.ttl} to ${relayPacket.ttl}")
+        if (isLiveMedia) {
+            // Jitter desynchronizes neighbors relaying the same frame. It runs off the caller's
+            // per-peer worker: sleeping there would cap a live stream at ~50 packets/s per hop
+            // and queue every later packet from that peer behind the sleep.
+            relayScope.launch {
+                delay(Random.nextLong(8L, 26L))
+                forward(routed, relayPacket, peerID, networkSize)
+            }
+            return
+        }
+        forward(routed, relayPacket, peerID, networkSize)
+    }
+
+    private suspend fun forward(routed: RoutedPacket, relayPacket: BitchatPacket, peerID: String, networkSize: Int) {
+        val packet = routed.packet
         // Source-based routing: if route is set and includes us, try targeted next-hop forwarding
         val route = relayPacket.route
         if (!route.isNullOrEmpty()) {
@@ -140,8 +157,9 @@ class PacketRelayManager(private val myPeerID: String) {
      * Determine if we should relay this packet based on type and network conditions
      */
     private fun shouldRelayPacket(packet: BitchatPacket, networkSize: Int): Boolean {
-        // Always relay if TTL is high enough (indicates important message)
-        if (packet.ttl >= 4u) {
+        val isLiveVideo = MessageType.fromValue(packet.type) == MessageType.VIDEO_FRAME
+        // Always relay if TTL is high enough (indicates important message), except high-rate live video
+        if (!isLiveVideo && packet.ttl >= 4u) {
             Log.d(TAG, "High TTL (${packet.ttl}), relaying")
             return true
         }

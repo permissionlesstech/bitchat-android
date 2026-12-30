@@ -4,6 +4,10 @@ import android.os.Build
 import com.bitchat.android.model.RoutedPacket
 import com.bitchat.android.protocol.BitchatPacket
 import com.bitchat.android.protocol.MessageType
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -16,14 +20,47 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import java.util.UUID
 
+@OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [Build.VERSION_CODES.P], manifest = Config.NONE)
 class TransportBridgeServiceTest {
     private val targetId = "test-${UUID.randomUUID()}"
+    private val otherTargetId = "test-${UUID.randomUUID()}"
 
     @After
     fun tearDown() {
         TransportBridgeService.unregister(targetId)
+        TransportBridgeService.unregister(otherTargetId)
+    }
+
+    @Test
+    fun `bulk packet waits for a slow transport without holding back a fast one`() = runTest {
+        val slowLinkHasRoom = CompletableDeferred<Unit>()
+        val sent = mutableListOf<String>()
+        TransportBridgeService.register(targetId, object : TransportBridgeService.TransportLayer {
+            override fun send(packet: RoutedPacket) = Unit
+            override suspend fun sendBulkToPeer(peerID: String, packet: BitchatPacket) {
+                slowLinkHasRoom.await()
+                sent += "slow"
+            }
+        })
+        TransportBridgeService.register(otherTargetId, object : TransportBridgeService.TransportLayer {
+            override fun send(packet: RoutedPacket) = Unit
+            override fun sendToPeer(peerID: String, packet: BitchatPacket) {
+                sent += "fast"
+            }
+        })
+        val packet = BitchatPacket(MessageType.MESSAGE.value, 0u, "0101010101010101", byteArrayOf(1))
+
+        val sending = launch { TransportBridgeService.sendBulkToPeerFromLocal("0202020202020202", packet) }
+        runCurrent()
+        assertEquals(listOf("fast"), sent)
+        assertFalse(sending.isCompleted)
+
+        slowLinkHasRoom.complete(Unit)
+        runCurrent()
+        assertEquals(listOf("fast", "slow"), sent)
+        assertTrue(sending.isCompleted)
     }
 
     @Test

@@ -4,7 +4,6 @@ import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.BitchatMessageType
 import com.bitchat.android.model.MessageReaction
 import com.bitchat.android.model.MessageReactionCodec
-import com.bitchat.android.model.OwnMessages
 import com.bitchat.android.model.ReactionAggregator
 import com.bitchat.android.model.ReactionTargets
 import org.junit.Assert.assertEquals
@@ -20,7 +19,7 @@ class RemoteMediaReactionInteropTest {
 
     private val me = "00000000000000aa"
     private val contact = "nostr_synthetic"
-    private val isOwn = OwnMessages.matcher(me, "me")
+    private val isOwn = { message: BitchatMessage -> message.isFromSelf(me) }
 
     @Test
     fun `iOS reactions find a photo this device sent over the internet`() {

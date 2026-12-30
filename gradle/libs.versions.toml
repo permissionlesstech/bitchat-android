@@ -27,9 +27,6 @@ navigation3 = "1.1.6"
 hilt = "2.60.1"
 androidx-hilt = "1.4.0"
 
-# Accompanist
-accompanist-permissions = "0.37.3"
-
 # Wear OS
 wear-compose = "1.6.2"
 wear-tooling-preview = "1.0.0"
@@ -101,6 +98,7 @@ androidx-appcompat = { module = "androidx.appcompat:appcompat", version.ref = "a
 # Compose
 androidx-compose-bom = { module = "androidx.compose:compose-bom", version.ref = "compose-bom" }
 androidx-compose-ui = { module = "androidx.compose.ui:ui" }
+androidx-compose-animation = { module = "androidx.compose.animation:animation" }
 androidx-compose-ui-graphics = { module = "androidx.compose.ui:ui-graphics" }
 androidx-compose-ui-tooling = { module = "androidx.compose.ui:ui-tooling" }
 androidx-compose-ui-tooling-preview = { module = "androidx.compose.ui:ui-tooling-preview" }
@@ -122,9 +120,6 @@ dagger = { module = "com.google.dagger:dagger", version.ref = "hilt" }
 javax-inject = { module = "javax.inject:javax.inject", version = "1" }
 hilt-compiler = { module = "com.google.dagger:hilt-android-compiler", version.ref = "hilt" }
 androidx-hilt-navigation-compose = { module = "androidx.hilt:hilt-navigation-compose", version.ref = "androidx-hilt" }
-
-# Accompanist
-accompanist-permissions = { module = "com.google.accompanist:accompanist-permissions", version.ref = "accompanist-permissions" }
 
 # Wear OS
 androidx-wear-compose-foundation = { module = "androidx.wear.compose:compose-foundation", version.ref = "wear-compose" }

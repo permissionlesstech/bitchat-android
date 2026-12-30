@@ -143,6 +143,10 @@ object ContactDirectory : ConversationTrust {
         return aliases
     }
 
+    /** The key behind the mesh ID of someone who left and with whom we never had a session. */
+    fun noiseKeyOfAbsentPeer(peerID: String): ByteArray? =
+        runCatching { meshProvider?.invoke()?.getHistoricalPeerInfo(peerID)?.noisePublicKey }.getOrNull()
+
     /**
      * The peer ID of this device, or null if it has no identity yet. It is the start of our
      * fingerprint, so it is known without a mesh too, as on start or while only Nostr runs.

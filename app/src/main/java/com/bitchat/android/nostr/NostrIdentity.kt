@@ -16,11 +16,11 @@ import kotlin.concurrent.write
  * Compatible with iOS implementation
  */
 data class NostrIdentity(
-    val privateKeyHex: String,
-    val publicKeyHex: String,
+    override val privateKeyHex: String,
+    override val publicKeyHex: String,
     val npub: String,
     val createdAt: Long
-) {
+) : NostrKeys {
     
     companion object {
         private const val TAG = "NostrIdentity"

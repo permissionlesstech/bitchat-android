@@ -12,12 +12,15 @@
     <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" android:maxSdkVersion="30" />
     <uses-permission android:name="android.permission.BLUETOOTH_ADVERTISE" />
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
-    <uses-permission android:name="android.permission.BLUETOOTH_SCAN" />
+    <!-- Mesh discovery never derives location, so Android 12+ needs no location access for it -->
+    <uses-permission
+        android:name="android.permission.BLUETOOTH_SCAN"
+        android:usesPermissionFlags="neverForLocation"
+        tools:targetApi="s" />
     
-    <!-- Location permission required for BLE scanning -->
+    <!-- Geohash chats, asked for in context. Android 11 and older also need it for BLE scanning -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
-    <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />
     
     <!-- Notification permissions -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
@@ -42,7 +45,7 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
     <!-- Data sync foreground service type (required when declaring dataSync) -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
-    <!-- Location foreground service type required for BLE scanning in background -->
+    <!-- Location foreground service type: only while a crew share runs, and for background BLE scanning on Android 11 and older -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     
@@ -132,6 +135,49 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="bitchat" android:host="verify" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="bitchat" android:host="invite" />
+                <data android:scheme="bitchat" android:host="crew" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="bitchat" android:host="geohash" />
+            </intent-filter>
+            <!-- No autoVerify: avoids an OS-level clearnet request outside Tor on APK install. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data
+                    android:scheme="https"
+                    android:host="bitchat.free"
+                    android:pathPrefix="/invite" />
+                <data
+                    android:scheme="https"
+                    android:host="www.bitchat.free"
+                    android:pathPrefix="/invite" />
+                <data
+                    android:scheme="https"
+                    android:host="bitchat.free"
+                    android:path="/crew" />
+                <data
+                    android:scheme="https"
+                    android:host="bitchat.free"
+                    android:path="/crew/" />
+                <data
+                    android:scheme="https"
+                    android:host="www.bitchat.free"
+                    android:path="/crew" />
+                <data
+                    android:scheme="https"
+                    android:host="www.bitchat.free"
+                    android:path="/crew/" />
             </intent-filter>
         </activity>
 

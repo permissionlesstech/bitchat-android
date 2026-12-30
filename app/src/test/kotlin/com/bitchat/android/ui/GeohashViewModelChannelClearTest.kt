@@ -79,7 +79,8 @@ class GeohashViewModelChannelClearTest {
             messageManager = messageManager,
             dataManager = dataManager,
             coroutineScope = scope,
-            onSwitchToMeshLocation = { manager.select(ChannelID.Mesh) }
+            onSwitchToMeshLocation = { manager.select(ChannelID.Mesh) },
+            strings = EnglishStrings
         )
         viewModel = GeohashSession(
             application = application,
@@ -165,7 +166,8 @@ class GeohashViewModelChannelClearTest {
             messageManager = messageManager,
             dataManager = dataManager,
             coroutineScope = scope,
-            onSwitchToMeshLocation = { locationManager!!.select(ChannelID.Mesh) }
+            onSwitchToMeshLocation = { locationManager!!.select(ChannelID.Mesh) },
+            strings = EnglishStrings
         )
         viewModel!!.initialize()
 

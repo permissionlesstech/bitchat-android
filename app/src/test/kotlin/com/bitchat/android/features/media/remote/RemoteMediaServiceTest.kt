@@ -212,7 +212,7 @@ class RemoteMediaServiceTest {
         withTimeout(TIMEOUT_MS) {
             AppStateStore.privateMessages.first { chats ->
                 chats[group].orEmpty().any {
-                    it.sender == "system" &&
+                    it.isAppNotice &&
                         "text ${R.string.remote_media_error_server}" in it.content
                 }
             }
@@ -275,7 +275,7 @@ class RemoteMediaServiceTest {
         withTimeout(TIMEOUT_MS) {
             AppStateStore.privateMessages.first { chats ->
                 chats.values.flatten().any {
-                    it.sender == "system" &&
+                    it.isAppNotice &&
                         "text ${R.string.remote_media_error_server}" in it.content
                 }
             }

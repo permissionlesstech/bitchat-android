@@ -10,8 +10,10 @@ import com.bitchat.android.groups.GroupIds
 import com.bitchat.android.groups.GroupRuntime
 import com.bitchat.android.services.AppStateStore
 import kotlin.math.abs
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONArray
 import org.json.JSONObject
@@ -59,6 +61,15 @@ internal object GroupTestHook {
             "crew_send_checkin" -> crewSendCheckIn(groups, intent)
             "crew_state" -> crewState(groups)
             "crew_wait" -> crewWait(groups, intent)
+            "crew_find_set" -> {
+                groups.setCrewFindable(intent.required("group"), intent.getBooleanExtra("enabled", true))
+                crewState(groups)
+            }
+            "crew_help_set" -> {
+                groups.setHelpsFindCrews(intent.getBooleanExtra("enabled", true))
+                crewState(groups)
+            }
+            "crew_look_up" -> crewLookUp(groups, intent)
             else -> null
         }
     }
@@ -108,6 +119,16 @@ internal object GroupTestHook {
                 pin.checkIn?.value?.let { checkIn ->
                     obj.put("checkin_status", checkIn.status.name)
                 }
+                pin.lastSeen?.let { seen ->
+                    obj.put("heard_at_ms", seen.heardAtMs).put("seen_until_ms", seen.expiresAtMs)
+                    seen.sighting?.let {
+                        obj.put("seen_lat_micro", it.location.latitudeMicrodegrees)
+                            .put("seen_lon_micro", it.location.longitudeMicrodegrees)
+                            .put("seen_accuracy", it.location.accuracyMeters)
+                            .put("seen_at_ms", it.atMs)
+                            .put("seen_is_own", it.isOwn)
+                    }
+                }
                 pin.batteryPercent?.let { obj.put("battery", it) }
                 members.put(obj)
             }
@@ -117,8 +138,26 @@ internal object GroupTestHook {
             .put("status", "ok")
             .put("pins", byGroup)
             .put("sharing_groups", JSONArray(groups.crewSharing.value.keys.toList()))
+            .put("findable_groups", JSONArray(groups.crewFindable.value.toList()))
+            .put("helps_find", groups.helpsFindCrews.value)
             .put("locator_initialized", groups.isCrewLocatorInitialized)
             .put("app_location_enabled", LiveLocationPrivacyGate.isEnabled)
+    }
+
+    /** Asks the relays about a crew, as its open radar does, until [intent]'s member was seen. */
+    private suspend fun crewLookUp(groups: GroupRuntime, intent: Intent): JSONObject = coroutineScope {
+        val group = intent.required("group")
+        val fingerprint = intent.required("fingerprint").lowercase()
+        val sinceMs = intent.getLongExtra("since_ms", 0)
+        require(GroupIds.isGroup(group))
+        val lookUp = launch { groups.lookUpCrew(group) }
+        val seen = withTimeoutOrNull(intent.getLongExtra("timeout_ms", DEFAULT_TIMEOUT_MS)) {
+            groups.crewPins.first { pins ->
+                (pins[group]?.get(fingerprint)?.lastSeen?.heardAtMs ?: -1) >= sinceMs
+            }
+        } != null
+        lookUp.cancel()
+        crewState(groups).put("status", if (seen) "ok" else "error").put("reached", seen)
     }
 
     private suspend fun crewWait(groups: GroupRuntime, intent: Intent): JSONObject {
@@ -220,7 +259,7 @@ internal object GroupTestHook {
         val group = intent.required("group")
         require(GroupIds.isGroup(group))
         val messageCount = AppStateStore.privateMessages.value[group].orEmpty()
-            .count { it.sender != "system" }
+            .count { !it.isAppNotice }
         return JSONObject()
             .put("status", "ok")
             .put("group", group)
@@ -245,7 +284,7 @@ internal object GroupTestHook {
             if (absent) return current == null
             if (current == null || current.epoch < epoch) return false
             return contains == null || AppStateStore.privateMessages.value[group].orEmpty()
-                .any { it.sender != "system" && it.content.contains(contains) }
+                .any { !it.isAppNotice && it.content.contains(contains) }
         }
         val timeoutMs = intent.getLongExtra("timeout_ms", DEFAULT_TIMEOUT_MS)
         val done = withTimeoutOrNull(timeoutMs) {

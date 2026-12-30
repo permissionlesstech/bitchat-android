@@ -42,4 +42,81 @@ class PrivateChatDraftCanonicalizationTest {
             resolved
         )
     }
+
+    private val stored = mutableMapOf<String, String>()
+    private val field = PrivateDraftField(
+        peerID = "alice-id",
+        load = { stored[it].orEmpty() },
+        save = { id, text -> if (text.isBlank()) stored.remove(id) else stored[id] = text },
+        canonicalize = { it }
+    )
+
+    @Test
+    fun `a reply that failed outside shows below what is typed in the open chat`() {
+        field.edit(TextFieldValue("half a thought ", TextRange(4)))
+
+        stored["alice-id"] = "half a thought\non my way"
+        field.refresh()
+
+        assertEquals("half a thought\non my way", field.value.text)
+    }
+
+    @Test
+    fun `a reply that failed outside shows in an empty field`() {
+        field.edit(TextFieldValue(" "))
+
+        stored["alice-id"] = "on my way"
+        field.refresh()
+
+        assertEquals("on my way", field.value.text)
+    }
+
+    @Test
+    fun `a draft that only follows the typing leaves the field alone`() {
+        val typed = TextFieldValue("half a thought ", TextRange(4))
+        field.edit(typed)
+
+        field.refresh()
+        assertEquals(typed, field.value)
+
+        stored.clear()
+        field.refresh()
+        assertEquals(typed, field.value)
+    }
+
+    @Test
+    fun `sending empties the field and the draft at once`() {
+        field.edit(TextFieldValue("hello"))
+
+        assertEquals("hello", field.take())
+        assertEquals("", field.take())
+        assertEquals(emptyMap<String, String>(), stored)
+    }
+
+    @Test
+    fun `text that was refused returns above what was typed since, also before the field hears of it`() {
+        field.edit(TextFieldValue("refused"))
+        field.take()
+        field.edit(TextFieldValue("next", TextRange(2)))
+
+        stored["alice-id"] = "refused\nnext"
+        field.edit(TextFieldValue("next!", TextRange(5)))
+
+        assertEquals(TextFieldValue("refused\nnext!", TextRange(13)), field.value)
+        assertEquals("refused\nnext!", stored["alice-id"])
+    }
+
+    @Test
+    fun `text that was refused after leaving the chat waits in its draft`() {
+        field.edit(TextFieldValue("refused"))
+        field.take()
+        field.show("bob-id")
+
+        stored["alice-id"] = "refused"
+        field.refresh()
+        assertEquals("", field.value.text)
+
+        field.show("alice-id")
+        assertEquals("refused", field.value.text)
+    }
 }

@@ -86,7 +86,7 @@ class ConversationRepositoryTest {
     }
 
     @Test
-    fun `photos and files are read without the rest of the conversation`() {
+    fun `photos, videos and files are read without the rest of the conversation`() {
         repository = ConversationRepository(
             context = context,
             dispatcher = dispatcher,
@@ -110,12 +110,13 @@ class ConversationRepositoryTest {
         store("peer-alice", "photo", BitchatMessageType.Image)
         store("peer-alice", "text", BitchatMessageType.Message)
         store("peer-alice", "voice", BitchatMessageType.Audio)
+        store("peer-alice", "video", BitchatMessageType.Video)
         store("peer-alice", "file", BitchatMessageType.File)
         store("peer-bob", "other photo", BitchatMessageType.Image)
 
         val media = runBlocking { repository.loadPhotosAndFiles("PEER-alice") }
 
-        assertEquals(listOf("photo", "file"), media.map { it.id })
+        assertEquals(listOf("photo", "video", "file"), media.map { it.id })
         assertEquals("/media/photo", media.first().content)
     }
 
@@ -147,7 +148,6 @@ class ConversationRepositoryTest {
         repository.reload(snapshot::set)
         runBlocking { repository.awaitPendingWrites() }
         assertTrue(snapshot.get().chats.isEmpty())
-        assertTrue(snapshot.get().readMessageIDs.isEmpty())
         assertTrue(snapshot.get().deletedMessageIDs.isEmpty())
     }
 
@@ -362,9 +362,9 @@ class ConversationRepositoryTest {
 
     private fun store(message: BitchatMessage, conversationID: String = "peer-alice") = runBlocking {
         assertTrue(
-            repository.upsertMessageAndWait(
+            repository.upsertMessage(
                 conversationID, setOf(conversationID), null, message, isRead = true
-            )
+            ).await()
         )
     }
 

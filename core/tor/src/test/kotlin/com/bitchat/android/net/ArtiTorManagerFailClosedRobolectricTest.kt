@@ -110,7 +110,6 @@ class ArtiTorManagerFailClosedRobolectricTest {
         assertEquals(ArtiTorManager.FAIL_CLOSED_SOCKS_ADDRESS, manager.currentSocksAddress())
         assertFalse(manager.isProxyEnabled())
 
-        advanceTimeBy(2 * ArtiTorManager.STOP_TIMEOUT_MS + 1_000L)
         runCurrent()
         shutdown.await()
 

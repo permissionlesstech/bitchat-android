@@ -2,8 +2,6 @@ package com.bitchat.android.service
 
 import android.Manifest
 import android.annotation.SuppressLint
-import android.app.NotificationChannel
-import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
@@ -16,6 +14,7 @@ import androidx.core.content.ContextCompat
 import androidx.core.content.edit
 import com.bitchat.android.MainActivity
 import com.bitchat.android.R
+import com.bitchat.android.service.notifications.AppNotificationChannel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -182,7 +181,7 @@ internal class PeerAvailabilityNotifier(
     }
 ) {
     companion object {
-        internal const val CHANNEL_ID = "bitchat_peer_availability_notifications"
+        internal val CHANNEL_ID = AppNotificationChannel.PeersNearby.id
         internal const val NOTIFICATION_ID = 997
         internal const val AGGREGATION_WINDOW_MS = 10_000L
         private const val TAG = "PeerAvailability"
@@ -193,7 +192,7 @@ internal class PeerAvailabilityNotifier(
 
     init {
         require(aggregationWindowMs >= 0) { "aggregationWindowMs must not be negative" }
-        createNotificationChannel()
+        AppNotificationChannel.PeersNearby.create(context) { textProvider.title() }
     }
 
     fun onPeerCountChanged(peerCount: Int, isAppInBackground: Boolean) {
@@ -223,20 +222,6 @@ internal class PeerAvailabilityNotifier(
                 showNotification(peerCount)
             }
         }
-    }
-
-    private fun createNotificationChannel() {
-        val channel = NotificationChannel(
-            CHANNEL_ID,
-            textProvider.title(),
-            NotificationManager.IMPORTANCE_HIGH
-        ).apply {
-            enableVibration(true)
-            setShowBadge(false)
-        }
-        val systemManager =
-            context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        systemManager.createNotificationChannel(channel)
     }
 
     @SuppressLint("MissingPermission")
