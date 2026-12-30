@@ -61,7 +61,7 @@ sourceSets["main"].java.srcDir("../app/src/main/java") // with include filters (
   tracker, permission manager), `FragmentManager`, `SecurityManager`, `PacketProcessor`,
   `MessageHandler`, `PeerManager`, `MeshTransport`, `MeshService`,
   `TransferProgressManager`, `PrivateMediaTransfer`, `PowerManager`
-- `services/AppStateStore.kt` — process-wide state store
+- `conversations/AppStateStore.kt` — process-wide state store
 - `util/AppConstants.kt` — shared constants (GATT UUIDs, fragmentation sizes)
 - Small transitive deps the compiler reveals (known: `ui/debug/DebugSettingsManager.kt` is
   referenced from the mesh layer — include the file, not the package)
@@ -105,8 +105,8 @@ Wear Compose Material3 (round-screen safe by default):
 
 ## 5. Risks & notes
 
-- `BluetoothMeshService` (legacy monolith) vs `MeshCore` — prefer wiring the shared components
-  directly (MeshCore-style composition) in the wear service.
+- The watch and both phone transports run on the shared `MeshCore`; a difference between them is a
+  `MeshHooks` or `MeshPolicy` entry, never a copy of the engine.
 - `mesh/` references `ui/debug/DebugSettingsManager` — include that single file; do not pull in
   the debug UI sheet.
 - Wear BLE MTUs are small; the shared fragmentation layer (469-byte fragments) already handles

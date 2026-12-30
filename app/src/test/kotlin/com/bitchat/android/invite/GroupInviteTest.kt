@@ -1,8 +1,8 @@
 package com.bitchat.android.invite
 
 import com.bitchat.android.groups.BitchatGroup
-import com.bitchat.android.nostr.NostrIdentity
-import com.bitchat.android.services.ContactIdentityResolver
+import com.bitchat.android.identity.ContactIdentityResolver
+import com.bitchat.android.nostr.protocol.NostrIdentity
 import org.bouncycastle.crypto.params.Ed25519PrivateKeyParameters
 import org.bouncycastle.crypto.signers.Ed25519Signer
 import org.junit.Assert.assertEquals

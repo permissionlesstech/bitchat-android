@@ -1,8 +1,8 @@
 package com.bitchat.android.ui.reactions
 
 import com.bitchat.android.core.ui.component.paper.PaperReveal
-import com.bitchat.android.ui.AnimatedCount
-import com.bitchat.android.ui.easedHeight
+import com.bitchat.android.core.ui.easedHeight
+import com.bitchat.android.core.ui.AnimatedCount
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.runtime.derivedStateOf

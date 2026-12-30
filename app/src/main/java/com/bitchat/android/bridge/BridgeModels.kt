@@ -2,7 +2,7 @@ package com.bitchat.android.bridge
 
 import com.bitchat.android.geohash.Geohash
 import com.bitchat.android.model.NostrCarrierPacket
-import com.bitchat.android.nostr.NostrEvent
+import com.bitchat.android.nostr.protocol.NostrEvent
 
 /** Strict base32 geohash validation and precision-6 rendezvous cell canonicalization. */
 object GeohashValidation {

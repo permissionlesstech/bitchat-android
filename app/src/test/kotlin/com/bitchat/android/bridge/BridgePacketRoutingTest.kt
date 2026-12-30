@@ -1,17 +1,17 @@
 package com.bitchat.android.bridge
 
-import com.bitchat.android.mesh.BridgeOutboundPolicy
 import com.bitchat.android.mesh.MeshBridgeTraffic
-import com.bitchat.android.mesh.MeshBridgeTrafficHandler
+import com.bitchat.android.mesh.PacketAdmission
 import com.bitchat.android.mesh.PacketProcessor
 import com.bitchat.android.mesh.PacketProcessorDelegate
-import com.bitchat.android.model.IdentityAnnouncement
+import com.bitchat.android.mesh.peer.VerifiedAnnouncement
 import com.bitchat.android.model.NostrCarrierPacket
-import com.bitchat.android.model.PeerCapabilities
 import com.bitchat.android.model.RoutedPacket
 import com.bitchat.android.protocol.BitchatPacket
 import com.bitchat.android.protocol.MessageType
 import com.bitchat.android.protocol.SpecialRecipients
+import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -22,8 +22,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.util.concurrent.CopyOnWriteArrayList
-import java.util.concurrent.atomic.AtomicInteger
 
 class BridgePacketRoutingTest {
 
@@ -45,7 +43,7 @@ class BridgePacketRoutingTest {
 
         val processor = PacketProcessor(myPeerID = myPeerId, dispatcher = Dispatchers.Unconfined)
         processor.delegate = object : PacketProcessorDelegate {
-            override fun validatePacketSecurity(packet: BitchatPacket, peerID: String): Boolean = true
+            override fun admit(packet: BitchatPacket, peerID: String) = PacketAdmission.Accepted()
             override fun updatePeerLastSeen(peerID: String) {
                 lastSeenCalls.incrementAndGet()
             }
@@ -54,7 +52,7 @@ class BridgePacketRoutingTest {
             override fun getBroadcastRecipient(): ByteArray = SpecialRecipients.BROADCAST
             override suspend fun handleNoiseHandshake(routed: RoutedPacket): Boolean = false
             override suspend fun handleNoiseEncrypted(routed: RoutedPacket): Boolean = false
-            override suspend fun handleAnnounce(routed: RoutedPacket): Boolean = false
+            override suspend fun handleAnnounce(routed: RoutedPacket, verified: VerifiedAnnouncement?) = false
             override suspend fun handleMessage(routed: RoutedPacket): Boolean = true
             override suspend fun handleLeave(routed: RoutedPacket) = Unit
             override fun handleFragment(packet: BitchatPacket): BitchatPacket? = null
@@ -165,7 +163,7 @@ class BridgePacketRoutingTest {
 
         val processor = PacketProcessor(myPeerID = myPeerId, dispatcher = Dispatchers.Unconfined)
         processor.delegate = object : PacketProcessorDelegate {
-            override fun validatePacketSecurity(packet: BitchatPacket, peerID: String): Boolean = true
+            override fun admit(packet: BitchatPacket, peerID: String) = PacketAdmission.Accepted()
             override fun updatePeerLastSeen(peerID: String) {
                 lastSeenCalls.incrementAndGet()
             }
@@ -174,7 +172,7 @@ class BridgePacketRoutingTest {
             override fun getBroadcastRecipient(): ByteArray = SpecialRecipients.BROADCAST
             override suspend fun handleNoiseHandshake(routed: RoutedPacket): Boolean = false
             override suspend fun handleNoiseEncrypted(routed: RoutedPacket): Boolean = false
-            override suspend fun handleAnnounce(routed: RoutedPacket): Boolean = false
+            override suspend fun handleAnnounce(routed: RoutedPacket, verified: VerifiedAnnouncement?) = false
             override suspend fun handleMessage(routed: RoutedPacket): Boolean = true
             override suspend fun handleLeave(routed: RoutedPacket) = Unit
             override fun handleFragment(packet: BitchatPacket): BitchatPacket? = null
@@ -257,7 +255,7 @@ class BridgePacketRoutingTest {
 
         val processor = PacketProcessor(myPeerID = myPeerId, dispatcher = Dispatchers.Unconfined)
         processor.delegate = object : PacketProcessorDelegate {
-            override fun validatePacketSecurity(packet: BitchatPacket, peerID: String): Boolean = true
+            override fun admit(packet: BitchatPacket, peerID: String) = PacketAdmission.Accepted()
             override fun updatePeerLastSeen(peerID: String) {
                 lastSeenCalls.incrementAndGet()
             }
@@ -266,7 +264,7 @@ class BridgePacketRoutingTest {
             override fun getBroadcastRecipient(): ByteArray = SpecialRecipients.BROADCAST
             override suspend fun handleNoiseHandshake(routed: RoutedPacket): Boolean = false
             override suspend fun handleNoiseEncrypted(routed: RoutedPacket): Boolean = false
-            override suspend fun handleAnnounce(routed: RoutedPacket): Boolean = false
+            override suspend fun handleAnnounce(routed: RoutedPacket, verified: VerifiedAnnouncement?) = false
             override suspend fun handleMessage(routed: RoutedPacket): Boolean = true
             override suspend fun handleLeave(routed: RoutedPacket) = Unit
             override fun handleFragment(packet: BitchatPacket): BitchatPacket? = null

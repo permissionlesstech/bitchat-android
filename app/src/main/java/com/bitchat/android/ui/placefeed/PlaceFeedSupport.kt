@@ -1,9 +1,5 @@
 package com.bitchat.android.ui.placefeed
 
-import androidx.compose.ui.text.style.TextDirection
-import androidx.compose.foundation.layout.heightIn
-import com.bitchat.android.ui.avatarInitial
-import com.bitchat.android.ui.theme.animatePaperColorAsState
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -14,7 +10,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -35,40 +31,44 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.bitchat.android.R
+import com.bitchat.android.core.ui.component.paper.PaperButton
+import com.bitchat.android.core.ui.component.paper.PaperButtonStyle
 import com.bitchat.android.core.ui.component.paper.PaperDivider
 import com.bitchat.android.core.ui.component.paper.PaperElevation
 import com.bitchat.android.core.ui.component.paper.PaperGroup
 import com.bitchat.android.core.ui.component.paper.PaperReveal
 import com.bitchat.android.core.ui.component.paper.PaperRevealStyle
 import com.bitchat.android.core.ui.component.paper.PaperRowIconInset
-import com.bitchat.android.core.ui.component.paper.PaperRowIconSlot
 import com.bitchat.android.core.ui.component.paper.PaperShapes
 import com.bitchat.android.core.ui.component.paper.PaperSpacing
 import com.bitchat.android.core.ui.component.paper.PaperSwap
 import com.bitchat.android.core.ui.component.paper.easedTextHeight
 import com.bitchat.android.core.ui.component.paper.paperSurface
+import com.bitchat.android.core.ui.pressScaleClickable
+import com.bitchat.android.model.PeerIdentity
+import com.bitchat.android.model.avatarInitial
 import com.bitchat.android.nostr.Bech32
-import com.bitchat.android.nostr.hexToByteArray
 import com.bitchat.android.nostr.placefeed.PlaceFeedAuthorTrust
 import com.bitchat.android.nostr.placefeed.PlaceFeedFilter
 import com.bitchat.android.nostr.placefeed.PlaceFeedPost
 import com.bitchat.android.nostr.placefeed.PlaceFeedSort
 import com.bitchat.android.nostr.placefeed.PostExpiry
-import com.bitchat.android.ui.PeerIdentity
-import com.bitchat.android.ui.pressScaleClickable
+import com.bitchat.android.nostr.protocol.hexToByteArray
 import com.bitchat.android.ui.theme.BitchatMotion
 import com.bitchat.android.ui.theme.LocalPaperPalette
+import com.bitchat.android.ui.theme.animatePaperColorAsState
 import com.bitchat.android.ui.theme.colorForPeer
 import kotlinx.coroutines.delay
 
@@ -364,9 +364,6 @@ internal fun PlaceFeedSection(
     }
 }
 
-/** Width of a row's leading glyph; dividers inside a card start after it. */
-internal val PlaceFeedRowIconSize = PaperRowIconSlot
-
 /** Inset that lines a card divider up with the row text after the leading glyph. */
 internal val PlaceFeedRowDividerInset = PaperRowIconInset
 
@@ -374,4 +371,15 @@ internal val PlaceFeedRowDividerInset = PaperRowIconInset
 @Composable
 internal fun PlaceFeedRowDivider(startInset: Dp = PlaceFeedRowDividerInset) {
     PaperDivider(startInset = startInset)
+}
+
+/** Compact low-emphasis action for notices and rows: a Soft Paper tonal pill. */
+@Composable
+internal fun TextAction(text: String, onClick: () -> Unit) {
+    PaperButton(
+        text = text,
+        onClick = onClick,
+        style = PaperButtonStyle.Tonal,
+        compact = true
+    )
 }

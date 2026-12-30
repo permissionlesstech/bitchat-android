@@ -1,5 +1,8 @@
 package com.bitchat.android.groups
 
+import com.bitchat.android.groups.crew.CrewCheckInStatus
+import com.bitchat.android.groups.crew.CrewLocationBeacon
+import com.bitchat.android.groups.crew.CrewRadarStore
 
 data class GroupCommandResult(
     val success: Boolean,

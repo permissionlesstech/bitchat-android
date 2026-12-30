@@ -1,6 +1,6 @@
 package com.bitchat.android.groups
 
-import com.bitchat.android.mesh.PeerInfo
+import com.bitchat.android.model.PeerInfo
 import com.bitchat.android.noise.NoiseSession
 
 /** What private groups need of the mesh, whichever app and transports it runs on. */

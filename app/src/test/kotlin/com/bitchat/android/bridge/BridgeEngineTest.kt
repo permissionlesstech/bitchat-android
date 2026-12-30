@@ -4,10 +4,10 @@ import com.bitchat.android.geohash.Geohash
 import com.bitchat.android.mesh.BridgeOutboundPolicy
 import com.bitchat.android.model.MeshMessageIdentity
 import com.bitchat.android.model.NostrCarrierPacket
-import com.bitchat.android.nostr.NostrEvent
-import com.bitchat.android.nostr.NostrIdentity
-import com.bitchat.android.nostr.NostrKind
-import com.bitchat.android.nostr.NostrProtocol
+import com.bitchat.android.nostr.protocol.NostrEvent
+import com.bitchat.android.nostr.protocol.NostrIdentity
+import com.bitchat.android.nostr.protocol.NostrKind
+import com.bitchat.android.nostr.protocol.NostrProtocol
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull

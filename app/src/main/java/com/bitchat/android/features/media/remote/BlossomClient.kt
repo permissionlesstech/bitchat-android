@@ -4,9 +4,9 @@ import com.bitchat.android.features.media.remote.RemoteMediaException.Reason
 import com.bitchat.android.net.ArtiTorManager
 import com.bitchat.android.net.OkHttpProvider
 import com.bitchat.android.net.PublicInternet
-import com.bitchat.android.nostr.NostrEvent
-import com.bitchat.android.nostr.NostrIdentity
-import com.bitchat.android.nostr.NostrKind
+import com.bitchat.android.nostr.protocol.NostrEvent
+import com.bitchat.android.nostr.protocol.NostrIdentity
+import com.bitchat.android.nostr.protocol.NostrKind
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import kotlinx.coroutines.suspendCancellableCoroutine

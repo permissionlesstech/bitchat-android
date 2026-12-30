@@ -1,12 +1,12 @@
 package com.bitchat.android.groups
 
 import android.content.Context
+import com.bitchat.android.conversations.AppStateStore
 import com.bitchat.android.features.voice.LiveVoiceManager
 import com.bitchat.android.identity.SecureIdentityStateManager
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.DeliveryStatus
 import com.bitchat.android.noise.NoiseSession
-import com.bitchat.android.services.AppStateStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob

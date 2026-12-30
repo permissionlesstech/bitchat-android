@@ -110,7 +110,7 @@ class MeshCrewBeaconsTest {
     @Test
     fun `a beacon is passed on, but proves nobody is there`() = runTest {
         val delegate = mock<PacketProcessorDelegate> {
-            on { validatePacketSecurity(any(), any()) } doReturn true
+            on { admit(any(), any()) } doReturn PacketAdmission.Accepted()
             on { getNetworkSize() } doReturn 1
             on { getBroadcastRecipient() } doReturn ByteArray(8) { 0xFF.toByte() }
         }

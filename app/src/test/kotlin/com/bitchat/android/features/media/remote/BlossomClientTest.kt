@@ -1,7 +1,7 @@
 package com.bitchat.android.features.media.remote
 
 import com.bitchat.android.features.media.remote.RemoteMediaException.Reason
-import com.bitchat.android.nostr.NostrEvent
+import com.bitchat.android.nostr.protocol.NostrEvent
 import kotlinx.coroutines.runBlocking
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer

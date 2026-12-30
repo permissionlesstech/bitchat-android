@@ -560,7 +560,6 @@
     <string name="cd_file">文件</string>
     <string name="cd_image">图片</string>
     <string name="cd_cancel">取消</string>
-    <string name="cd_link">链接</string>
     <string name="cd_record_voice">录制语音消息</string>
 
     <string name="image_unavailable">图片不可用</string>

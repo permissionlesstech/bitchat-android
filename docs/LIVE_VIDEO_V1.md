@@ -285,7 +285,7 @@ at the limited rate below, never raise anything above the preset.
 - Resource bounds: 4 concurrent streams, 24 MiB per stream, 96 kB/s per stream
   with a 3 s allowance, 48 tracked blocks, and 192 pending or ready units per
   track. Duplicate packets are dropped via O(1) sliding sequence bitmaps
-  (256-packet in `SecurityManager`, 512-packet in `LiveVideoManager`).
+  (256-packet in `SecurityManager`, 512-packet in `WireSequenceWindow`).
 - **Dropouts.** A stream that goes quiet for 4 s is shown as reconnecting,
   releases its BLE link boost so normal peer scanning/discovery resumes
   immediately, and stays open to continue (re-acquiring link boost) at the next
@@ -472,13 +472,15 @@ The executable vector is `ReedSolomonErasureTest.pinnedParityVectorMatchesSpecif
 
 ## Implementation references
 
-- `core/mesh/src/main/java/com/bitchat/android/features/video/VideoBurstPacket.kt`: wire format (shared by `:app` and `:wear` via `:core:mesh`)
+- `core/protocol/src/main/java/com/bitchat/android/features/video/VideoBurstPacket.kt`: wire format (shared by `:app` and `:wear` via `:core:protocol`)
 - `.../features/video/ReedSolomonErasure.kt`: GF(2^8) Cauchy erasure code
 - `.../features/video/VideoStreamPacketizer.kt`, `VideoStreamAssembler.kt`: sender and receiver state machines
 - `.../features/video/LivePlayoutClock.kt`: playout clock and queue delay estimate
-- `.../features/video/LiveVideoCapture.kt`, `LiveVideoCongestionController.kt`: capture, pacing, rate control
+- `.../features/video/LiveVideoCapture.kt`, `LiveVideoSender.kt`, `LiveVideoCongestionController.kt`: capture, pacing, rate control
 - `.../features/video/LiveVideoCodecs.kt`, `LiveVideoBitstream.kt`, `LiveAudioCodecs.kt`: encoders, bitstream inspection, Opus and the silence gate
-- `.../features/video/LiveVideoManager.kt`, `LiveVideoDecoder.kt`, `LiveAudioPlayout.kt`: receive, decode, playout, reports, reconstruction
+- `.../features/video/LiveVideoManager.kt`, `LiveVideoStream.kt`, `LiveVideoDecoder.kt`, `LiveVideoSound.kt`, `LiveAudioPlayout.kt`: receive, decode, playout
+- `.../features/video/LiveVideoRecordings.kt`, `Mp4Writer.kt`, `AacSilence.kt`: the viewer's own recording
+- `.../features/video/LiveVideoFeedbackReporter.kt`: the viewer's reports
 - `.../features/video/VideoTranscoder.kt`: clip and gallery transcoding, and cutting clips
-- `core/mesh/src/main/java/com/bitchat/android/mesh/LiveMediaLinkBoost.kt`, `BluetoothPacketBroadcaster.kt`: link boost, link choice and queue priority
+- `core/mesh/src/main/java/com/bitchat/android/mesh/LiveMediaLinkBoost.kt`, `bluetooth/BluetoothPacketFlooder.kt`, `bluetooth/BluetoothLinkSendQueue.kt`: link boost, link choice and queue priority
 - `app/src/test/java/com/bitchat/android/features/video/`: wire, FEC, loss-simulation, playout and rate-control tests

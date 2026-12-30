@@ -5,7 +5,6 @@ import android.util.Log
 import com.bitchat.android.mesh.MeshConnectionTracker
 import kotlinx.coroutines.CoroutineScope
 import java.net.ServerSocket
-import java.net.Socket
 import java.util.concurrent.ConcurrentHashMap
 
 /**
@@ -92,12 +91,6 @@ class WifiAwareConnectionTracker(
     }
 
     fun canonicalPeerId(peerId: String): String = resolveCanonicalPeerId(peerId)
-
-    fun rebindPeerId(previousPeerId: String, resolvedPeerId: String, socket: SyncedSocket): String {
-        return synchronized(socketBindingLock) {
-            rebindPeerIdLocked(previousPeerId, resolvedPeerId, socket)
-        }
-    }
 
     /**
      * Atomically require that [expectedSocket] is still the active provisional transport before

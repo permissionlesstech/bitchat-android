@@ -1,6 +1,6 @@
 package com.bitchat.android.nostr.placefeed
 
-import com.bitchat.android.nostr.NostrProtocol
+import com.bitchat.android.nostr.protocol.NostrProtocol
 
 /**
  * Pure deterministic sorting, filtering, and search organizer for Place Feed posts.

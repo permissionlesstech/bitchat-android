@@ -2,6 +2,7 @@ package com.bitchat.android.mesh
 
 import android.util.Log
 import com.bitchat.android.board.MeshBoardTraffic
+import com.bitchat.android.mesh.peer.VerifiedAnnouncement
 import com.bitchat.android.protocol.BitchatPacket
 import com.bitchat.android.protocol.MessageType
 import com.bitchat.android.model.RoutedPacket
@@ -140,9 +141,7 @@ class PacketProcessor(
         val peerID = routed.peerID ?: "unknown"
 
         // Basic validation and security checks
-        if (delegate?.validatePacketSecurity(packet, peerID) != true) {
-            return
-        }
+        val admission = delegate?.admit(packet, peerID) as? PacketAdmission.Accepted ?: return
 
         var validPacket = true
         val messageType = MessageType.fromValue(packet.type)
@@ -160,7 +159,7 @@ class PacketProcessor(
         
         // Handle public packet types (no address check needed)
         when (messageType) {
-            MessageType.ANNOUNCE -> validPacket = handleAnnounce(routed)
+            MessageType.ANNOUNCE -> validPacket = handleAnnounce(routed, admission.announcement)
             MessageType.MESSAGE, MessageType.FILE_TRANSFER -> {
                 if (!BroadcastPacketPolicy.isFreshBroadcast(packet, clockMs())) {
                     validPacket = false
@@ -254,8 +253,8 @@ class PacketProcessor(
     /**
      * Handle announce message
      */
-    private suspend fun handleAnnounce(routed: RoutedPacket): Boolean {
-        return delegate?.handleAnnounce(routed) ?: false
+    private suspend fun handleAnnounce(routed: RoutedPacket, verified: VerifiedAnnouncement?): Boolean {
+        return delegate?.handleAnnounce(routed, verified) ?: false
     }
     
     /**
@@ -343,7 +342,7 @@ class PacketProcessor(
  */
 interface PacketProcessorDelegate {
     // Security validation
-    fun validatePacketSecurity(packet: BitchatPacket, peerID: String): Boolean
+    fun admit(packet: BitchatPacket, peerID: String): PacketAdmission
     
     // Peer management
     fun updatePeerLastSeen(peerID: String)
@@ -356,7 +355,7 @@ interface PacketProcessorDelegate {
     // Message type handlers
     suspend fun handleNoiseHandshake(routed: RoutedPacket): Boolean
     suspend fun handleNoiseEncrypted(routed: RoutedPacket): Boolean
-    suspend fun handleAnnounce(routed: RoutedPacket): Boolean
+    suspend fun handleAnnounce(routed: RoutedPacket, verified: VerifiedAnnouncement?): Boolean
     suspend fun handleMessage(routed: RoutedPacket): Boolean
     suspend fun handleGroupMessage(routed: RoutedPacket): Boolean = false
     suspend fun handleNostrCarrier(routed: RoutedPacket, directedToUs: Boolean): Boolean = false

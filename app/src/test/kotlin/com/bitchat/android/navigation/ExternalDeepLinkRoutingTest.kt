@@ -1,7 +1,6 @@
 package com.bitchat.android.navigation
 
 import com.bitchat.android.invite.GroupInviteTest
-import com.bitchat.android.routeExternalDeepLink
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull

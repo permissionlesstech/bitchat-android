@@ -1,6 +1,6 @@
 package com.bitchat.android.ui.globe
 
-import com.bitchat.android.nostr.GeohashChannelActivity
+import com.bitchat.android.nostr.geohash.GeohashChannelActivity
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue

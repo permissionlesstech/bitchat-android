@@ -1,6 +1,6 @@
 package com.bitchat.android.invite
 
-import com.bitchat.android.services.ContactIdentityResolver
+import com.bitchat.android.identity.ContactIdentityResolver
 import java.io.ByteArrayOutputStream
 import java.util.Locale
 import org.bouncycastle.crypto.params.Ed25519PublicKeyParameters

@@ -2,18 +2,18 @@ package com.bitchat.watch.groups
 
 import android.content.Context
 import androidx.annotation.StringRes
-import com.bitchat.android.groups.CrewCheckInPayload
+import com.bitchat.android.conversations.AppStateStore
 import com.bitchat.android.groups.GroupEngineHost
 import com.bitchat.android.groups.GroupMesh
 import com.bitchat.android.groups.GroupText
 import com.bitchat.android.groups.MeshGroupEnvironment
 import com.bitchat.android.groups.PendingState
-import com.bitchat.android.nostr.NostrKeys
-import com.bitchat.android.services.AppStateStore
+import com.bitchat.android.groups.crew.CrewCheckInPayload
+import com.bitchat.android.nostr.protocol.NostrKeys
 import com.bitchat.watch.R
 import com.bitchat.watch.mesh.WearMeshService
 import com.bitchat.watch.notification.WearNotificationCoordinator
-import com.bitchat.watch.ui.WearChatState
+import com.bitchat.watch.ui.chat.WearChatState
 
 /** Connects the group logic to the watch, which has no internet and so no Nostr. */
 class WearGroupEnvironment internal constructor(

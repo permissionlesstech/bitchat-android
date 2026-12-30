@@ -37,8 +37,7 @@ class WifiAwareServerReadyPortValidationTest {
 
     @Test
     fun `invalid ports leave discovery state and pending server offers intact`() = withService { service, cm, handle ->
-        val tracker = WifiAwareMeshService::class.java.getDeclaredField("connectionTracker")
-            .apply { isAccessible = true }.get(service) as WifiAwareConnectionTracker
+        val tracker = service.part<WifiAwareConnectionTracker>("connectionTracker")
         val serverSocket = mock<ServerSocket> { on { isClosed } doReturn false }
         tracker.addServerSocket(PENDING_SERVER_PEER_ID, serverSocket)
         tracker.addNetworkCallback(PENDING_SERVER_PEER_ID, mock())
@@ -91,12 +90,8 @@ class WifiAwareServerReadyPortValidationTest {
                         whenever(core.fragmentManager).thenReturn(FragmentManager())
                     }.use {
                         service = WifiAwareMeshService(context).also { created ->
-                            WifiAwareMeshService::class.java.getDeclaredField("subscribeSession")
-                                .apply { isAccessible = true }.set(created, mock<SubscribeDiscoverySession>())
-                            val handleServerReady = WifiAwareMeshService::class.java.getDeclaredMethod(
-                                "handleServerReady", PeerHandle::class.java, ByteArray::class.java
-                            ).apply { isAccessible = true }
-                            block(created, cm) { peer, payload -> handleServerReady.invoke(created, peer, payload) }
+                            created.part<WifiAwareSessions>("sessions").subscribe = mock<SubscribeDiscoverySession>()
+                            block(created, cm, created.part<WifiAwareClientDataPath>("clientDataPath")::handleServerReady)
                         }
                     }
                 }
@@ -107,6 +102,10 @@ class WifiAwareServerReadyPortValidationTest {
             MeshServiceHolder.clear()
         }
     }
+
+    @Suppress("UNCHECKED_CAST")
+    private fun <T> WifiAwareMeshService.part(name: String): T =
+        WifiAwareMeshService::class.java.getDeclaredField(name).apply { isAccessible = true }.get(this) as T
 
     private companion object {
         const val LOCAL_PEER_ID = "1111222233334444"

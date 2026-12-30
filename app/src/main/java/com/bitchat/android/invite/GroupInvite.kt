@@ -2,9 +2,9 @@ package com.bitchat.android.invite
 
 import com.bitchat.android.groups.BitchatGroup
 import com.bitchat.android.groups.GroupIds
-import com.bitchat.android.nostr.NostrCrypto
-import com.bitchat.android.nostr.NostrIdentity
-import com.bitchat.android.services.ContactIdentityResolver
+import com.bitchat.android.identity.ContactIdentityResolver
+import com.bitchat.android.nostr.protocol.NostrCrypto
+import com.bitchat.android.nostr.protocol.NostrIdentity
 import com.bitchat.android.util.dataFromHexString
 import com.bitchat.android.util.hexEncodedString
 import java.security.MessageDigest

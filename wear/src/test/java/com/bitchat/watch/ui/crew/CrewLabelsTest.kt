@@ -1,9 +1,9 @@
 package com.bitchat.watch.ui.crew
 
-import com.bitchat.android.groups.CrewCheckInStatus
-import com.bitchat.android.groups.CrewShare
-import com.bitchat.android.groups.CrewShareDuration
-import com.bitchat.android.groups.CrewShareHealth
+import com.bitchat.android.groups.crew.CrewCheckInStatus
+import com.bitchat.android.groups.crew.CrewShare
+import com.bitchat.android.groups.crew.CrewShareDuration
+import com.bitchat.android.groups.crew.CrewShareHealth
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue

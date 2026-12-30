@@ -3,7 +3,8 @@ package com.bitchat.android.features.media
 import android.app.Application
 import android.graphics.Bitmap
 import android.graphics.RenderNode
-import com.bitchat.android.nostr.NostrProtocol
+import com.bitchat.android.features.file.ImageBoundsCache
+import com.bitchat.android.nostr.protocol.NostrProtocol
 import com.bitchat.android.ui.media.PhotoCaption
 import com.bitchat.android.ui.media.VIEWER_MAX_BYTES
 import com.bitchat.android.ui.media.ViewerPhoto

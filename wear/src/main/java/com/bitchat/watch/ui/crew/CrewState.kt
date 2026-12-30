@@ -7,15 +7,15 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import com.bitchat.android.groups.BitchatGroup
-import com.bitchat.android.groups.CrewCheckInOutcome
-import com.bitchat.android.groups.CrewCheckInStatus
-import com.bitchat.android.groups.CrewLocationBeacon
-import com.bitchat.android.groups.CrewMemberPin
-import com.bitchat.android.groups.CrewRadarCenter
-import com.bitchat.android.groups.CrewRadarStore
-import com.bitchat.android.groups.CrewShare
-import com.bitchat.android.groups.CrewShareDuration
-import com.bitchat.android.groups.CrewShareHealth
+import com.bitchat.android.groups.crew.CrewCheckInOutcome
+import com.bitchat.android.groups.crew.CrewCheckInStatus
+import com.bitchat.android.groups.crew.CrewLocationBeacon
+import com.bitchat.android.groups.crew.CrewMemberPin
+import com.bitchat.android.groups.crew.CrewRadarCenter
+import com.bitchat.android.groups.crew.CrewRadarStore
+import com.bitchat.android.groups.crew.CrewShare
+import com.bitchat.android.groups.crew.CrewShareDuration
+import com.bitchat.android.groups.crew.CrewShareHealth
 import com.bitchat.watch.groups.WearGroupRuntime
 import kotlinx.coroutines.delay
 

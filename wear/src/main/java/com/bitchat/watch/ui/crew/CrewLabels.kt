@@ -2,12 +2,12 @@ package com.bitchat.watch.ui.crew
 
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.bitchat.android.core.ui.component.paper.PaperIcons
-import com.bitchat.android.groups.CrewCardinal
-import com.bitchat.android.groups.CrewCheckInStatus
-import com.bitchat.android.groups.CrewMemberPin
-import com.bitchat.android.groups.CrewShare
-import com.bitchat.android.groups.CrewShareDuration
-import com.bitchat.android.groups.CrewShareHealth
+import com.bitchat.android.groups.crew.CrewCardinal
+import com.bitchat.android.groups.crew.CrewCheckInStatus
+import com.bitchat.android.groups.crew.CrewMemberPin
+import com.bitchat.android.groups.crew.CrewShare
+import com.bitchat.android.groups.crew.CrewShareDuration
+import com.bitchat.android.groups.crew.CrewShareHealth
 import java.text.NumberFormat
 import kotlin.math.roundToInt
 

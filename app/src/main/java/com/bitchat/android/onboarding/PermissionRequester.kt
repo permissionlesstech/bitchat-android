@@ -22,9 +22,9 @@ import androidx.core.app.ActivityCompat
 import androidx.core.content.edit
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.bitchat.android.R
-import com.bitchat.android.ui.placefeed.findActivity
-import com.bitchat.android.ui.placefeed.openAppDetailsSettings
-import com.bitchat.android.ui.placefeed.startSettings
+import com.bitchat.android.core.ui.findActivity
+import com.bitchat.android.core.ui.openAppDetailsSettings
+import com.bitchat.android.core.ui.startSettings
 
 internal val MicrophonePermission = listOf(Manifest.permission.RECORD_AUDIO)
 internal val CameraPermission = listOf(Manifest.permission.CAMERA)

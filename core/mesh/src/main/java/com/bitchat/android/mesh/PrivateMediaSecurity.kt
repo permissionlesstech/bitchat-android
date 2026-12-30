@@ -1,5 +1,6 @@
 package com.bitchat.android.mesh
 
+import com.bitchat.android.mesh.peer.AuthenticatedPeerStateStatus
 import com.bitchat.android.model.PeerCapabilities
 import com.bitchat.android.noise.AuthenticatedNoiseSession
 

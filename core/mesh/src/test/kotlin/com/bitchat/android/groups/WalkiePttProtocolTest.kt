@@ -182,7 +182,7 @@ class WalkiePttProtocolTest {
             "25818691a0122880d54523683c7714b6f038ee338605b72596173fd701c4c42e",
             sha256(sealed).hexEncodedString()
         )
-        assertTrue(com.bitchat.android.mesh.GroupMessagePacketPolicy.hasEnvelopeShape(sealed))
+        assertTrue(com.bitchat.android.mesh.incoming.GroupMessagePacketPolicy.hasEnvelopeShape(sealed))
     }
 
     @Test

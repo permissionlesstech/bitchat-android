@@ -84,6 +84,10 @@ kotlin {
 dependencies {
     implementation(project(":core:domain"))
     implementation(project(":core:designsystem"))
+    implementation(project(":core:protocol"))
+    implementation(project(":core:identity"))
+    implementation(project(":core:conversations"))
+    implementation(project(":core:voice"))
     implementation(project(":core:mesh"))
 
     implementation(libs.androidx.core.ktx)
@@ -108,7 +112,7 @@ dependencies {
     implementation(libs.hilt.android)
     ksp(libs.hilt.compiler)
 
-    // Cryptography & secure preferences (aligned with :core:mesh)
+    // Cryptography & secure preferences (aligned with :core:identity)
     implementation(libs.bundles.cryptography)
     implementation(libs.gson)
     implementation(libs.androidx.security.crypto)

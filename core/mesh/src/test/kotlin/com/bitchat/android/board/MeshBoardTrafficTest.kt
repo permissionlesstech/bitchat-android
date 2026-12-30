@@ -2,6 +2,7 @@ package com.bitchat.android.board
 
 import com.bitchat.android.mesh.BroadcastPacketPolicy
 import com.bitchat.android.mesh.FragmentManager
+import com.bitchat.android.mesh.PacketAdmission
 import com.bitchat.android.mesh.PacketProcessor
 import com.bitchat.android.mesh.PacketProcessorDelegate
 import com.bitchat.android.model.RoutedPacket
@@ -10,6 +11,8 @@ import com.bitchat.android.protocol.BitchatPacket
 import com.bitchat.android.protocol.MessageType
 import com.bitchat.android.protocol.SpecialRecipients
 import com.bitchat.android.util.AppConstants
+import java.io.File
+import kotlin.random.Random
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -29,8 +32,6 @@ import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
-import java.io.File
-import kotlin.random.Random
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class MeshBoardTrafficTest {
@@ -82,7 +83,7 @@ class MeshBoardTrafficTest {
     fun `a notice does not make the one who sent it look present`() = runTest {
         val relayed = mutableListOf<BitchatPacket>()
         val delegate = mock<PacketProcessorDelegate>()
-        whenever(delegate.validatePacketSecurity(any(), any())).thenReturn(true)
+        whenever(delegate.admit(any(), any())).thenReturn(PacketAdmission.Accepted())
         whenever(delegate.getNetworkSize()).thenReturn(2)
         whenever(delegate.getBroadcastRecipient()).thenReturn(SpecialRecipients.BROADCAST)
         doAnswer { relayed += it.getArgument<RoutedPacket>(0).packet; Unit }

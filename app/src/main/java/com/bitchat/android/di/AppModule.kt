@@ -2,6 +2,7 @@ package com.bitchat.android.di
 
 import android.content.Context
 import com.bitchat.android.bridge.BridgeRuntime
+import com.bitchat.android.conversations.SeenMessageStore
 import com.bitchat.android.features.media.remote.RemoteMediaService
 import com.bitchat.android.features.video.LiveVideoManager
 import com.bitchat.android.features.voice.LiveVoiceManager
@@ -10,11 +11,11 @@ import com.bitchat.android.geohash.LocationChannelManager
 import com.bitchat.android.groups.GroupRuntime
 import com.bitchat.android.mesh.BluetoothMeshService
 import com.bitchat.android.mesh.MeshService
-import com.bitchat.android.mesh.PowerManager
+import com.bitchat.android.mesh.bluetooth.PowerManager
 import com.bitchat.android.net.ArtiTorManager
 import com.bitchat.android.net.TorAppBackground
-import com.bitchat.android.nostr.NostrRelayManager
 import com.bitchat.android.nostr.placefeed.PlaceFeedManager
+import com.bitchat.android.nostr.relay.NostrRelayManager
 import com.bitchat.android.onboarding.DeviceReadiness
 import com.bitchat.android.onboarding.ReadinessSource
 import com.bitchat.android.panic.AppProcessRestarter
@@ -26,7 +27,6 @@ import com.bitchat.android.panic.ProcessRestarter
 import dagger.multibindings.IntoSet
 import com.bitchat.android.service.MeshServiceHolder
 import com.bitchat.android.services.ConversationListPreferences
-import com.bitchat.android.services.SeenMessageStore
 import com.bitchat.android.diagnostics.DebugSettingsManager
 import com.bitchat.android.diagnostics.TransportToggles
 import com.bitchat.android.wifiaware.WifiAwareController

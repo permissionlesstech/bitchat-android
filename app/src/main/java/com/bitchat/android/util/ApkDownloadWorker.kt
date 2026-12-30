@@ -12,6 +12,12 @@ import androidx.work.ForegroundInfo
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import com.bitchat.android.R
+import com.bitchat.android.features.apk.ApkDownloadException
+import com.bitchat.android.features.apk.ApkDownloadFailureReason
+import com.bitchat.android.features.apk.ApkDownloadRetryPolicy
+import com.bitchat.android.features.apk.ApkDownloader
+import com.bitchat.android.features.apk.UniversalApkManager
+import com.bitchat.android.features.apk.downloadPhaseLabel
 import com.bitchat.android.panic.StartupWipe
 import com.bitchat.android.service.notifications.AppNotificationChannel
 
@@ -22,6 +28,10 @@ import com.bitchat.android.service.notifications.AppNotificationChannel
  *
  * Runs as foreground (dataSync) work when possible so slow transfers (e.g.
  * over Tor) are not killed by WorkManager's background execution window.
+ *
+ * WorkManager stores this class by name with every queued download. It therefore stays in this
+ * package while the rest of the download lives in `features.apk`: a download queued before an
+ * app update could not be started after it otherwise.
  */
 class ApkDownloadWorker(
     appContext: Context,

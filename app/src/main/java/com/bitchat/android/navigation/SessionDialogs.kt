@@ -5,11 +5,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.bitchat.android.R
+import com.bitchat.android.chat.media.LegacyPrivateMediaConsentRequest
 import com.bitchat.android.core.ui.component.paper.PaperAlertDialog
 import com.bitchat.android.core.ui.component.paper.PaperButtonStyle
 import com.bitchat.android.core.ui.component.paper.PaperDialogAction
-import com.bitchat.android.ui.ChannelPasswordPrompt
-import com.bitchat.android.ui.LegacyPrivateMediaConsentRequest
+import com.bitchat.android.ui.chat.ChannelPasswordPrompt
 import kotlinx.coroutines.flow.StateFlow
 
 /**

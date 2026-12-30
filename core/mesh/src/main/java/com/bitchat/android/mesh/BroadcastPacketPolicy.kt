@@ -2,9 +2,11 @@ package com.bitchat.android.mesh
 
 import com.bitchat.android.board.BoardStore
 import com.bitchat.android.board.BoardWire
+import com.bitchat.android.mesh.incoming.GroupMessagePacketPolicy
 import com.bitchat.android.model.FragmentPayload
 import com.bitchat.android.protocol.BitchatPacket
 import com.bitchat.android.protocol.MessageType
+import com.bitchat.android.protocol.PublicMessageWindow
 import com.bitchat.android.protocol.SpecialRecipients
 
 /**
@@ -18,9 +20,9 @@ import com.bitchat.android.protocol.SpecialRecipients
  *   [BoardStore] once it is complete.
  */
 object BroadcastPacketPolicy {
-    const val PUBLIC_MESSAGE_MAX_AGE_MS: Long = 6 * 60 * 60 * 1000L // 6 hours
+    const val PUBLIC_MESSAGE_MAX_AGE_MS: Long = PublicMessageWindow.MAX_AGE_MS // 6 hours
     const val SHORT_PACKET_MAX_AGE_MS: Long = 15 * 60 * 1000L       // 15 minutes
-    const val PUBLIC_PACKET_FUTURE_SKEW_MS: Long = 2 * 60 * 1000L   // 2 minutes
+    const val PUBLIC_PACKET_FUTURE_SKEW_MS: Long = PublicMessageWindow.FUTURE_SKEW_MS // 2 minutes
     private const val BOARD_FRAGMENT_MAX_AGE_MS: Long = BoardWire.MAX_LIFETIME_MS + BoardStore.CLOCK_SKEW_MS
 
     fun isBroadcast(packet: BitchatPacket): Boolean =

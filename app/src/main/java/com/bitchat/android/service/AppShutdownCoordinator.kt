@@ -4,11 +4,12 @@ import android.app.Application
 import android.os.Process
 import androidx.core.app.NotificationManagerCompat
 import com.bitchat.android.mesh.MeshService
-import com.bitchat.android.mesh.PowerManager
+import com.bitchat.android.mesh.bluetooth.PowerManager
 import com.bitchat.android.net.ArtiTorManager
-import com.bitchat.android.nostr.NostrRelayManager
+import com.bitchat.android.nostr.relay.NostrRelayManager
 import com.bitchat.android.panic.ProcessRestarter
-import com.bitchat.android.services.AppStateStore
+import com.bitchat.android.conversations.AppStateStore
+import com.bitchat.android.services.routing.MessageRouterAccess
 import dagger.Lazy
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -54,13 +55,14 @@ class AppShutdownCoordinator internal constructor(
         torManager: Lazy<ArtiTorManager>,
         powerManager: Lazy<PowerManager>,
         restarter: Lazy<ProcessRestarter>,
+        routerAccess: MessageRouterAccess,
     ) : this(
         relayManager = relayManager,
         powerManager = powerManager,
         restarter = restarter,
         stopTor = { _ -> torManager.get().shutdownForExit() },
         awaitConversations = {
-            flushPersistentStateBeforeKill()
+            flushPersistentStateBeforeKill(routerAccess)
             try {
                 AppStateStore.awaitConversationPersistence()
             } catch (e: CancellationException) {
@@ -95,7 +97,7 @@ class AppShutdownCoordinator internal constructor(
     }
 
     internal companion object {
-        internal suspend fun flushPersistentStateBeforeKill() {
+        internal suspend fun flushPersistentStateBeforeKill(routerAccess: MessageRouterAccess) {
             try {
                 MeshServiceHolder.sharedGossipSyncManager?.persistNow()
             } catch (e: CancellationException) {
@@ -108,7 +110,7 @@ class AppShutdownCoordinator internal constructor(
             } catch (_: Exception) { }
             currentCoroutineContext().ensureActive()
             try {
-                com.bitchat.android.services.MessageRouter.tryGetInstance()?.let { router ->
+                routerAccess.current?.let { router ->
                     router.stopOutboxScheduler()
                     router.awaitPersistenceIdle()
                 }

@@ -50,4 +50,4 @@
 # Gson reads and writes these classes reflectively by field name.
 -keep class com.bitchat.android.geohash.OpenStreetMapGeocoderProvider$OsmResponse { *; }
 -keep class com.bitchat.android.geohash.OpenStreetMapGeocoderProvider$OsmAddress { *; }
--keep class com.bitchat.android.geohash.LocationChannelManager$PersistedChannel { *; }
+-keep class com.bitchat.android.geohash.ChannelSelectionStore$PersistedChannel { *; }

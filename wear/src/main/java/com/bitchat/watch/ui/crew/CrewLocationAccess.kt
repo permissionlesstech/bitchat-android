@@ -17,8 +17,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.bitchat.android.geohash.LiveLocationPrivacyGate
-import com.bitchat.android.groups.hasPreciseLocationPermission
-import com.bitchat.android.groups.isSystemLocationEnabled
+import com.bitchat.android.groups.crew.hasPreciseLocationPermission
+import com.bitchat.android.groups.crew.isSystemLocationEnabled
 
 /** What keeps the watch from reading its location, and the word for doing something about it. */
 internal enum class CrewLocationBlocker(val action: String) {

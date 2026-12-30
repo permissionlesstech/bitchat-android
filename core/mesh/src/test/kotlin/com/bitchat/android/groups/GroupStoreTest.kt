@@ -1,6 +1,6 @@
 package com.bitchat.android.groups
 
-import com.bitchat.android.services.ConversationStorageCipher
+import com.bitchat.android.conversations.ConversationStorageCipher
 import java.io.File
 import java.security.KeyStoreException
 import javax.crypto.AEADBadTagException

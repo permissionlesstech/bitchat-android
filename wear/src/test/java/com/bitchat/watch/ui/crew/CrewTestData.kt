@@ -1,16 +1,16 @@
 package com.bitchat.watch.ui.crew
 
 import com.bitchat.android.groups.BitchatGroup
-import com.bitchat.android.groups.CrewCheckInPayload
-import com.bitchat.android.groups.CrewCheckInStatus
-import com.bitchat.android.groups.CrewLastSeen
-import com.bitchat.android.groups.CrewLocationBeacon
-import com.bitchat.android.groups.CrewMemberPin
-import com.bitchat.android.groups.CrewShareDuration
-import com.bitchat.android.groups.CrewShareHealth
-import com.bitchat.android.groups.CrewSighting
-import com.bitchat.android.groups.CrewTimed
 import com.bitchat.android.groups.GroupMember
+import com.bitchat.android.groups.crew.CrewCheckInPayload
+import com.bitchat.android.groups.crew.CrewCheckInStatus
+import com.bitchat.android.groups.crew.CrewLastSeen
+import com.bitchat.android.groups.crew.CrewLocationBeacon
+import com.bitchat.android.groups.crew.CrewMemberPin
+import com.bitchat.android.groups.crew.CrewShareDuration
+import com.bitchat.android.groups.crew.CrewShareHealth
+import com.bitchat.android.groups.crew.CrewSighting
+import com.bitchat.android.groups.crew.CrewTimed
 
 /** A made-up crew around the point where the equator meets the prime meridian, out at sea. */
 internal object CrewTestData {

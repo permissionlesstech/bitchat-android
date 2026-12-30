@@ -4,15 +4,24 @@ import android.content.Context
 import com.bitchat.android.favorites.FavoritesChangeListener
 import com.bitchat.android.favorites.FavoritesPersistenceService
 import com.bitchat.android.geohash.createLocationProvider
+import com.bitchat.android.groups.crew.CrewFindBeacon
+import com.bitchat.android.groups.crew.CrewFindEvents
+import com.bitchat.android.groups.crew.CrewFindHelper
+import com.bitchat.android.groups.crew.CrewFindKeys
+import com.bitchat.android.groups.crew.CrewFindReport
+import com.bitchat.android.groups.crew.CrewFindSlot
+import com.bitchat.android.groups.crew.CrewHelpSetting
+import com.bitchat.android.groups.crew.CrewReportOutbox
+import com.bitchat.android.groups.crew.CrewReportSearch
+import com.bitchat.android.identity.ContactIdentityResolver
 import com.bitchat.android.mesh.HeardCrewBeacon
 import com.bitchat.android.model.NoisePayloadType
-import com.bitchat.android.nostr.NostrEvent
-import com.bitchat.android.nostr.NostrFilter
-import com.bitchat.android.nostr.NostrKind
-import com.bitchat.android.nostr.NostrRelayManager
+import com.bitchat.android.nostr.protocol.NostrEvent
+import com.bitchat.android.nostr.protocol.NostrFilter
+import com.bitchat.android.nostr.protocol.NostrKind
+import com.bitchat.android.nostr.relay.NostrRelayManager
 import com.bitchat.android.service.MeshForegroundService
 import com.bitchat.android.service.notifications.NotificationManager
-import com.bitchat.android.services.ContactIdentityResolver
 import com.bitchat.android.util.hexEncodedString
 import java.util.UUID
 import kotlinx.coroutines.Dispatchers
@@ -147,7 +156,7 @@ class GroupRuntime private constructor(context: Context) :
         ): () -> Unit {
             val filter = NostrFilter.Builder()
                 .kinds(NostrKind.GIFT_WRAP)
-                .tagP(*keys.toTypedArray())
+                .tag("p", *keys.toTypedArray())
                 .limit(MAX_REPORTS)
             untilSeconds?.let { filter.until(it * 1000L) }
             val id = relays.subscribe(
@@ -225,7 +234,6 @@ class GroupRuntime private constructor(context: Context) :
     private val favoritesListener = object : FavoritesChangeListener {
         /** A favorite may just have told us their Nostr key. */
         override fun onFavoriteChanged(noiseKeyHex: String) = post { coordinator.flush() }
-        override fun onAllCleared() = Unit
     }
 
     private fun watchRelays() {

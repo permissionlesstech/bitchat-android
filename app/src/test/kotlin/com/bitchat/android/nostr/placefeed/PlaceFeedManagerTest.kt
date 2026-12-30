@@ -3,11 +3,11 @@ package com.bitchat.android.nostr.placefeed
 import com.bitchat.android.geohash.GeohashChannel
 import com.bitchat.android.geohash.GeohashChannelLevel
 import com.bitchat.android.geohash.GeohashNostrPrivacyPolicy
-import com.bitchat.android.nostr.NostrEvent
-import com.bitchat.android.nostr.NostrFilter
-import com.bitchat.android.nostr.NostrIdentity
-import com.bitchat.android.nostr.NostrKind
-import com.bitchat.android.nostr.NostrProtocol
+import com.bitchat.android.nostr.protocol.NostrEvent
+import com.bitchat.android.nostr.protocol.NostrFilter
+import com.bitchat.android.nostr.protocol.NostrIdentity
+import com.bitchat.android.nostr.protocol.NostrKind
+import com.bitchat.android.nostr.protocol.NostrProtocol
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope

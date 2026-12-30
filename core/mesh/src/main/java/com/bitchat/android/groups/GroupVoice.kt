@@ -1,7 +1,7 @@
 package com.bitchat.android.groups
 
 import com.bitchat.android.features.voice.LiveVoiceTarget
-import com.bitchat.android.mesh.GroupVoiceRoute
+import com.bitchat.android.features.voice.GroupVoiceRoute
 
 /**
  * Who may speak live into a group, and who hears it.

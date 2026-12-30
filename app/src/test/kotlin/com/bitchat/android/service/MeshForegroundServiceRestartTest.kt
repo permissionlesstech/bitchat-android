@@ -6,8 +6,8 @@ import android.app.Service
 import android.content.Intent
 import com.bitchat.android.R
 import com.bitchat.android.mesh.BluetoothMeshService
-import com.bitchat.android.mesh.PowerManager
-import com.bitchat.android.nostr.NostrRelayManager
+import com.bitchat.android.mesh.bluetooth.PowerManager
+import com.bitchat.android.nostr.relay.NostrRelayManager
 import com.bitchat.android.panic.PanicMarker
 import com.bitchat.android.panic.ProcessRestarter
 import com.bitchat.android.panic.StartupWipe

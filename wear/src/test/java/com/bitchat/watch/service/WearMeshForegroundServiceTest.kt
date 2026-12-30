@@ -6,7 +6,7 @@ import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import androidx.wear.ongoing.OngoingActivity
-import com.bitchat.android.groups.CrewSharingNotificationState
+import com.bitchat.android.groups.crew.CrewSharingNotificationState
 import com.bitchat.watch.MainActivity
 import com.bitchat.watch.R
 import org.junit.After

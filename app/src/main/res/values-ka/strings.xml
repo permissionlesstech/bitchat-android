@@ -569,7 +569,6 @@
     <string name="cd_file">ფაილი</string>
     <string name="cd_image">სურათი</string>
     <string name="cd_cancel">გაუქმება</string>
-    <string name="cd_link">ბმული</string>
     <string name="cd_record_voice">ხმოვანი ჩანაწერის ჩაწერა</string>
 
     <string name="image_unavailable">სურათი მიუწვდომელია</string>

@@ -1,17 +1,17 @@
 package com.bitchat.android.sync
 
-import android.content.Context
-import com.bitchat.android.mesh.AnnouncementIdentityValidator
+import com.bitchat.android.conversations.AppStateStore
+import com.bitchat.android.identity.ContactIdentityResolver
 import com.bitchat.android.mesh.BroadcastPacketPolicy
-import com.bitchat.android.mesh.PeerManager
+import com.bitchat.android.mesh.peer.AnnouncementIdentityValidator
+import com.bitchat.android.mesh.peer.PeerManager
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.MessageAuthor
 import com.bitchat.android.model.IdentityAnnouncement
 import com.bitchat.android.model.PeerNickname
 import com.bitchat.android.protocol.BitchatPacket
 import com.bitchat.android.protocol.MessageType
-import com.bitchat.android.services.AppStateStore
-import com.bitchat.android.services.ContactIdentityResolver
+import com.bitchat.android.protocol.sync.PacketIdUtil
 import com.bitchat.android.spam.SpamFilter
 import com.bitchat.android.util.toHexString
 import java.util.Date
@@ -221,17 +221,5 @@ class GossipArchiveRestoreCoordinator(
 
     companion object {
         private const val ED25519_SIGNATURE_BYTES = 64
-        private const val PREFS_NAME = "bitchat_prefs"
-        private const val BLOCKED_USERS_KEY = "blocked_users"
-
-        fun loadBlockedFingerprints(context: Context): Set<String> = try {
-            context.applicationContext
-                .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-                .getStringSet(BLOCKED_USERS_KEY, emptySet())
-                ?.toSet()
-                ?: emptySet()
-        } catch (_: Exception) {
-            emptySet()
-        }
     }
 }

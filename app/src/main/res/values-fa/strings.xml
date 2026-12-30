@@ -569,7 +569,6 @@
     <string name="cd_file">فایل</string>
     <string name="cd_image">تصویر</string>
     <string name="cd_cancel">لغو</string>
-    <string name="cd_link">پیوند</string>
     <string name="cd_record_voice">ضبط پیام صوتی</string>
 
     <string name="image_unavailable">تصویر در دسترس نیست</string>

@@ -8,7 +8,7 @@ import com.bitchat.android.board.MeshBoardTraffic
 import com.bitchat.android.board.MeshNoticeBoard
 import com.bitchat.android.mesh.MeshService
 import com.bitchat.android.service.MeshServiceHolder
-import com.bitchat.android.services.AppStateStore
+import com.bitchat.android.conversations.AppStateStore
 import com.bitchat.android.util.AppConstants
 import com.bitchat.android.util.toHexString
 import kotlinx.coroutines.flow.first

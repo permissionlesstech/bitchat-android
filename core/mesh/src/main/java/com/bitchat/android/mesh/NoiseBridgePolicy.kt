@@ -7,7 +7,7 @@ import com.bitchat.android.util.toHexString
 
 /**
  * Isolates per-transport Noise sessions across local transports bridged via
- * [com.bitchat.android.service.TransportBridgeService].
+ * [com.bitchat.android.mesh.TransportBridgeService].
  *
  * Each local transport (such as BLE and Wi-Fi Aware) owns its own NoiseSessionManager while
  * sharing the same local peer ID. Forwarding a locally originated NOISE_HANDSHAKE or

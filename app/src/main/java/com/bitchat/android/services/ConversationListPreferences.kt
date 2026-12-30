@@ -1,6 +1,7 @@
 package com.bitchat.android.services
 
 import android.content.Context
+import com.bitchat.android.conversations.ContactDirectory
 import com.bitchat.android.identity.SecureIdentityStateManager
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow

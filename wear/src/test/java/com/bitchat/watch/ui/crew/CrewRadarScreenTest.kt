@@ -5,11 +5,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.wear.compose.material3.AppScaffold
-import com.bitchat.android.groups.CrewCheckInOutcome
-import com.bitchat.android.groups.CrewCheckInStatus
-import com.bitchat.android.groups.CrewShare
-import com.bitchat.android.groups.CrewShareDuration
-import com.bitchat.android.groups.CrewShareHealth
+import com.bitchat.android.groups.crew.CrewCheckInOutcome
+import com.bitchat.android.groups.crew.CrewCheckInStatus
+import com.bitchat.android.groups.crew.CrewShare
+import com.bitchat.android.groups.crew.CrewShareDuration
+import com.bitchat.android.groups.crew.CrewShareHealth
 import com.bitchat.watch.ui.WearMotionRule
 import com.bitchat.watch.ui.theme.BitchatWearTheme
 import org.junit.Assert.assertEquals

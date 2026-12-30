@@ -2,6 +2,7 @@ package com.bitchat.android.services
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
+import com.bitchat.android.conversations.ContactDirectory
 import com.bitchat.android.identity.SecureIdentityStateManager
 import org.junit.After
 import org.junit.Assert.assertEquals

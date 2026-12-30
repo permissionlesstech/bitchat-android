@@ -1,6 +1,6 @@
 package com.bitchat.android.sync
 
-import com.bitchat.android.mesh.PowerProfileResolver
+import com.bitchat.android.mesh.bluetooth.PowerProfileResolver
 import com.bitchat.android.model.RequestSyncPacket
 import com.bitchat.android.protocol.BitchatPacket
 import com.bitchat.android.protocol.MessageType

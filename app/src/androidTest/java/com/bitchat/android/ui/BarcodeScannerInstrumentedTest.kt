@@ -7,6 +7,7 @@ import android.os.Handler
 import android.os.HandlerThread
 import androidx.camera.core.ImageInfo
 import androidx.camera.core.ImageProxy
+import com.bitchat.android.ui.verification.QRCodeAnalyzer
 import java.lang.reflect.Proxy
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit

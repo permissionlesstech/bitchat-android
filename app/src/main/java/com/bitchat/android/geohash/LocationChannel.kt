@@ -58,15 +58,6 @@ sealed class ChannelID {
             is Location -> channel.displayName
         }
     
-    /**
-     * Nostr tag value for scoping (geohash), if applicable.
-     */
-    val nostrGeohashTag: String?
-        get() = when (this) {
-            is Mesh -> null
-            is Location -> channel.geohash
-        }
-    
     override fun equals(other: Any?): Boolean {
         return when {
             this is Mesh && other is Mesh -> true

@@ -31,6 +31,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import com.bitchat.android.R
+import com.bitchat.android.core.ui.BitchatScreenContainer
 import com.bitchat.android.core.ui.component.paper.PaperSegmented
 import com.bitchat.android.core.ui.component.paper.PaperSpacing
 import com.bitchat.android.core.ui.component.paper.PaperSwap
@@ -39,10 +40,9 @@ import com.bitchat.android.core.ui.component.sheet.BitchatSheetTopBar
 import com.bitchat.android.diagnostics.ConnectedDevice
 import com.bitchat.android.diagnostics.ConnectionType
 import com.bitchat.android.diagnostics.DebugSettingsManager
+import com.bitchat.android.features.apk.DistributionInfoProvider
 import com.bitchat.android.mesh.BluetoothMeshService
 import com.bitchat.android.net.ArtiTorManager
-import com.bitchat.android.ui.BitchatScreenContainer
-import com.bitchat.android.util.DistributionInfoProvider
 import com.bitchat.android.wifiaware.WifiAwareController
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay

@@ -2,7 +2,9 @@ package com.bitchat.android.mesh
 
 import android.os.Build
 import com.bitchat.android.crypto.EncryptionService
+import com.bitchat.android.mesh.peer.AnnouncementIdentityValidator
 import com.bitchat.android.model.IdentityAnnouncement
+import com.bitchat.android.model.PeerInfo
 import com.bitchat.android.model.RoutedPacket
 import com.bitchat.android.noise.NoiseHandshakeProcessingResult
 import com.bitchat.android.noise.NoisePeerIdentity
@@ -10,13 +12,15 @@ import com.bitchat.android.noise.NoiseSessionError
 import com.bitchat.android.protocol.BitchatPacket
 import com.bitchat.android.protocol.MessageType
 import com.bitchat.android.protocol.SpecialRecipients
-import kotlinx.coroutines.runBlocking
 import java.util.Collections
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -277,6 +281,13 @@ class SecurityManagerTest {
     }
 
     @Test
+    fun `only an announcement is admitted with a proof of its keys`() {
+        setupKnownPeer(otherPeerID, otherSigningKey)
+        val admission = securityManager.admit(signedMessage(offsetMs = 0), otherPeerID) as PacketAdmission.Accepted
+        assertNull(admission.announcement)
+    }
+
+    @Test
     fun `validatePacket - accepts packet with valid signature from known peer`() {
         setupKnownPeer(otherPeerID, otherSigningKey)
         
@@ -444,9 +455,10 @@ class SecurityManagerTest {
 
         whenever(mockDelegate.getPeerInfo(unknownPeerID)).thenReturn(null)
         
-        val result = securityManager.validatePacket(packet, unknownPeerID)
-        
-        assertTrue("ANNOUNCE from unknown peer should be accepted (key extracted from payload)", result)
+        val result = securityManager.admit(packet, unknownPeerID) as? PacketAdmission.Accepted
+
+        assertNotNull("ANNOUNCE from unknown peer should be accepted (key extracted from payload)", result)
+        assertTrue("The admission proves this packet", result!!.announcement!!.covers(packet, unknownPeerID))
         // Verify we used the correct key
         assertTrue("Should have used extracted key for verification", 
             fakeEncryptionService.lastVerifyKey.contentEquals(otherSigningKey))
@@ -949,6 +961,9 @@ class SecurityManagerTest {
             securityManager.validatePacket(realAnnouncePacket, unknownPeerID)
         )
     }
+
+    private fun SecurityManager.validatePacket(packet: BitchatPacket, peerID: String): Boolean =
+        admit(packet, peerID) is PacketAdmission.Accepted
 
     private fun String.hexToByteArrayForTest(): ByteArray =
         chunked(2).map { it.toInt(16).toByte() }.toByteArray()

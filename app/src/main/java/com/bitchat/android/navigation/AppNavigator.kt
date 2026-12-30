@@ -189,15 +189,6 @@ class AppNavigator @Inject constructor() : Navigator {
         }
     }
 
-    /**
-     * Pops every entry matching [predicate] from the top down, never emptying the root.
-     */
-    fun popTopWhile(predicate: (NavKey) -> Boolean) {
-        while (backStack.size > 1 && predicate(backStack.last())) {
-            backStack.removeAt(backStack.lastIndex)
-        }
-    }
-
     fun snapshot(): ArrayList<String> =
         ArrayList(backStack.mapNotNull(AppRouteCodec::encode))
 

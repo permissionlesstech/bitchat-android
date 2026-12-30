@@ -3,6 +3,7 @@ package com.bitchat.android.service
 import android.content.Context
 import androidx.annotation.VisibleForTesting
 import com.bitchat.android.mesh.BluetoothMeshService
+import com.bitchat.android.mesh.TransportBridgeService
 import com.bitchat.android.mesh.UnifiedMeshService
 import com.bitchat.android.model.RoutedPacket
 import com.bitchat.android.protocol.BitchatPacket
@@ -80,16 +81,6 @@ object MeshServiceHolder {
         if (current != null && current !== retiring) {
             current.awaitArchiveIdle()
         }
-    }
-
-    /**
-     * Triggers an immediate archive persist on the active shared gossip manager (if any) without
-     * disposing the underlying mesh transport yet, so callers like `AppShutdownCoordinator` can
-     * await disk completion before process termination even while a leave packet is draining.
-     */
-    fun flushArchive() {
-        val current = synchronized(this) { sharedGossipSyncManager }
-        try { current?.stop() } catch (_: Exception) { }
     }
 
     @Synchronized

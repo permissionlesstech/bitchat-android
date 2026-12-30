@@ -3,10 +3,10 @@ package com.bitchat.watch.groups
 import android.content.Context
 import android.location.LocationManager
 import com.bitchat.android.geohash.SystemLocationProvider
-import com.bitchat.android.groups.CrewCheckInOutcome
-import com.bitchat.android.groups.CrewCheckInStatus
 import com.bitchat.android.groups.GroupEngine
 import com.bitchat.android.groups.addGroupSystemMessage
+import com.bitchat.android.groups.crew.CrewCheckInOutcome
+import com.bitchat.android.groups.crew.CrewCheckInStatus
 import com.bitchat.watch.R
 import com.bitchat.watch.notification.WearNotificationCoordinator
 import com.bitchat.watch.service.WearMeshForegroundService

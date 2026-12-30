@@ -2,7 +2,7 @@ package com.bitchat.android.ui.theme
 
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Color
-import com.bitchat.android.ui.PeerIdentity
+import com.bitchat.android.model.PeerIdentity
 import kotlin.math.abs
 
 /**

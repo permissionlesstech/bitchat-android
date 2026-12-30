@@ -1,5 +1,6 @@
 package com.bitchat.android.services
 
+import com.bitchat.android.conversations.AppStateStore
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.spam.SpamFilter
 import kotlinx.coroutines.runBlocking

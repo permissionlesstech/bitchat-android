@@ -14,15 +14,15 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.app.Person
 import androidx.core.content.ContextCompat
-import com.bitchat.android.groups.CrewCheckInPayload
-import com.bitchat.android.groups.CrewCheckInStatus
+import com.bitchat.android.conversations.NotificationTextUtils
 import com.bitchat.android.groups.GroupIds
+import com.bitchat.android.groups.crew.CrewCheckInPayload
+import com.bitchat.android.groups.crew.CrewCheckInStatus
 import com.bitchat.android.model.BitchatMessage
-import com.bitchat.android.service.notifications.NotificationTextUtils
 import com.bitchat.watch.MainActivity
 import com.bitchat.watch.R
-import com.bitchat.watch.ui.WearChatState
 import com.bitchat.watch.ui.WearHaptics
+import com.bitchat.watch.ui.chat.WearChatState
 import com.bitchat.watch.ui.crew.label
 import java.util.concurrent.ConcurrentHashMap
 

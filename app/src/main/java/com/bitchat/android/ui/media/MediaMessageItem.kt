@@ -13,7 +13,7 @@ import androidx.compose.ui.Modifier
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.BitchatMessageType
 import com.bitchat.android.model.remoteMedia
-import com.bitchat.android.ui.PaperMessageFrame
+import com.bitchat.android.ui.message.PaperMessageFrame
 import com.bitchat.android.ui.theme.BitchatMotion
 import java.text.SimpleDateFormat
 

@@ -4,7 +4,7 @@ import android.content.Context
 import com.bitchat.android.favorites.FavoritesPersistenceService
 import com.bitchat.android.identity.SecureIdentityStateManager
 import com.bitchat.android.nostr.Bech32
-import com.bitchat.android.nostr.hexToByteArray
+import com.bitchat.android.nostr.protocol.hexToByteArray
 
 /**
  * Resolves local trust status for Place Feed author Nostr pubkeys using existing

@@ -7,14 +7,17 @@ and portable across implementations.
 
 ## Test locations
 
+A test lives in the module that owns the class it tests, so `:core:*` modules can be
+checked without building the phone app.
+
 | Test type | Location | Naming |
 |---|---|---|
-| JVM unit and contract tests | `app/src/test/` | `*Test.kt` |
+| JVM unit and contract tests | `<module>/src/test/` | `*Test.kt` |
 | Shared deterministic fakes and fixtures | `app/src/test/**/testsupport/` | Descriptive fixture name |
-| Robolectric tests | `app/src/test/` | `*RobolectricTest.kt` |
+| Robolectric tests | `<module>/src/test/` | `*RobolectricTest.kt` |
 | Android instrumented tests | `app/src/androidTest/` | `*InstrumentedTest.kt` |
 | Coverage-tool tests | `tools/coverage/` | `test_*.py` |
-| Interoperability fixtures | `app/src/test/resources/contracts/` | Protocol and version in filename |
+| Interoperability fixtures | `<module>/src/test/resources/contracts/` | Protocol and version in filename |
 
 ## Required behavior
 
@@ -94,3 +97,9 @@ bridges, and vendored Noise code are excluded from first-party coverage metrics.
 The [composer panic regression](composer-panic-test.md) runs locally in a
 disposable emulator with a separate installation and blocked external egress.
 This destructive UI suite is opt-in; default JVM and CI commands do not execute it.
+
+## File size
+
+No test limits the length of a file. In a review, take a file of more than about 600 lines as a
+reason to ask whether it has several responsibilities. Split it only if it does: state that changes
+together stays together, even in a long file.

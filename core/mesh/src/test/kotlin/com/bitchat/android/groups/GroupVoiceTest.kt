@@ -1,6 +1,6 @@
 package com.bitchat.android.groups
 
-import com.bitchat.android.mesh.GroupVoiceRoute
+import com.bitchat.android.features.voice.GroupVoiceRoute
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull

@@ -587,7 +587,6 @@
     <string name="cd_file">Plik</string>
     <string name="cd_image">Obraz</string>
     <string name="cd_cancel">Anuluj</string>
-    <string name="cd_link">Link</string>
     <string name="cd_record_voice">Nagraj wiadomość głosową</string>
 
     <string name="image_unavailable">Obraz niedostępny</string>

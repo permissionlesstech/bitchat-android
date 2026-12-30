@@ -1,19 +1,19 @@
 package com.bitchat.android.invite
 
 import android.content.Context
+import com.bitchat.android.conversations.AppStateStore
 import com.bitchat.android.favorites.FavoriteControlMessage
 import com.bitchat.android.favorites.FavoritesPersistenceService
 import com.bitchat.android.groups.GroupRuntime
+import com.bitchat.android.identity.ContactIdentityResolver
 import com.bitchat.android.identity.SecureIdentityStateManager
 import com.bitchat.android.mesh.MeshService
 import com.bitchat.android.model.PeerCapabilities
-import com.bitchat.android.nostr.NostrCrypto
-import com.bitchat.android.nostr.NostrIdentity
-import com.bitchat.android.nostr.NostrIdentityBridge
-import com.bitchat.android.nostr.NostrPeerInteropStore
-import com.bitchat.android.nostr.NostrPeerWireMode
-import com.bitchat.android.services.AppStateStore
-import com.bitchat.android.services.ContactIdentityResolver
+import com.bitchat.android.nostr.dm.NostrPeerInteropStore
+import com.bitchat.android.nostr.dm.NostrPeerWireMode
+import com.bitchat.android.nostr.protocol.NostrCrypto
+import com.bitchat.android.nostr.protocol.NostrIdentity
+import com.bitchat.android.nostr.protocol.NostrIdentityBridge
 import com.bitchat.android.services.DataManager
 import com.bitchat.android.util.dataFromHexString
 import com.bitchat.android.util.hexEncodedString

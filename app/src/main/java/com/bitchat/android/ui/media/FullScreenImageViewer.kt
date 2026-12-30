@@ -11,15 +11,15 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.ui.graphics.ImageBitmap
 import com.bitchat.android.features.media.ImageUtils
-import com.bitchat.android.features.media.decodeSampledFile
+import com.bitchat.android.features.file.decodeSampledFile
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.text.style.TextOverflow
+import com.bitchat.android.chat.splitSuffix
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.BitchatMessageType
-import com.bitchat.android.ui.splitSuffix
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue

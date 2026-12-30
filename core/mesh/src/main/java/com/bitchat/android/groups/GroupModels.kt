@@ -1,5 +1,6 @@
 package com.bitchat.android.groups
 
+import com.bitchat.android.groups.crew.CrewTelemetry
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.util.dataFromHexString
 import com.bitchat.android.util.hexEncodedString

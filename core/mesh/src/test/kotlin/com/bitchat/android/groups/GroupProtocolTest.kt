@@ -1,6 +1,6 @@
 package com.bitchat.android.groups
 
-import com.bitchat.android.mesh.GroupMessagePacketPolicy
+import com.bitchat.android.mesh.incoming.GroupMessagePacketPolicy
 import com.bitchat.android.util.hexEncodedString
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals

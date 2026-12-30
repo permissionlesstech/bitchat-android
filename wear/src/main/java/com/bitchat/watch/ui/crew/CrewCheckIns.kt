@@ -44,12 +44,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.wear.compose.material3.Icon
 import androidx.wear.compose.material3.Text
-import com.bitchat.android.groups.CrewCheckInStatus
+import com.bitchat.android.groups.crew.CrewCheckInStatus
 import com.bitchat.android.ui.theme.BitchatMotion
 import com.bitchat.android.ui.theme.LocalPaperPalette
 import com.bitchat.android.ui.theme.sosHoldFill
 import com.bitchat.watch.ui.WearHaptics
-import com.bitchat.watch.ui.pressScale
+import com.bitchat.watch.ui.chat.pressScale
 import com.bitchat.watch.ui.theme.ChatVisualTokens
 import com.bitchat.watch.ui.wearTween
 import kotlinx.coroutines.launch

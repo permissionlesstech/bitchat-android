@@ -39,7 +39,7 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import com.bitchat.android.ui.easedHeight
+import com.bitchat.android.core.ui.easedHeight
 import com.bitchat.android.ui.theme.BitchatMotion
 
 /** How a [PaperReveal] makes room for what it shows. */

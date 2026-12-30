@@ -1,6 +1,6 @@
 # Keep only the real analyzer entry point for tests. Do not keep ML Kit internals:
 # doing so would hide regressions in the production dependency-discovery graph.
--keep class com.bitchat.android.ui.QRCodeAnalyzer {
+-keep class com.bitchat.android.ui.verification.QRCodeAnalyzer {
     <init>(kotlin.jvm.functions.Function1);
     public void analyze(androidx.camera.core.ImageProxy);
 }

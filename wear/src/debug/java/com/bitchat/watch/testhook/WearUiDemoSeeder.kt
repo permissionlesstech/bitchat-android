@@ -7,13 +7,13 @@ import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Shader
 import androidx.core.graphics.createBitmap
+import com.bitchat.android.conversations.AppStateStore
 import com.bitchat.android.features.voice.VoiceWaveformCache
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.BitchatMessageType
 import com.bitchat.android.model.MessageAuthor
-import com.bitchat.android.services.AppStateStore
 import com.bitchat.watch.mesh.WearMeshService
-import com.bitchat.watch.ui.WearChatState
+import com.bitchat.watch.ui.chat.WearChatState
 import org.json.JSONObject
 import java.io.File
 import java.io.FileOutputStream

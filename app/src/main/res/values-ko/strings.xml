@@ -560,7 +560,6 @@
     <string name="cd_file">파일</string>
     <string name="cd_image">이미지</string>
     <string name="cd_cancel">취소</string>
-    <string name="cd_link">링크</string>
     <string name="cd_record_voice">음성 메시지 녹음</string>
 
     <string name="image_unavailable">이미지를 사용할 수 없음</string>

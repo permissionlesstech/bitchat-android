@@ -1,11 +1,11 @@
 package com.bitchat.android.bridge
 
+import com.bitchat.android.conversations.AppStateStore
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.MeshMessageIdentity
 import com.bitchat.android.model.MessageReactionCodec
 import com.bitchat.android.model.ReactionAggregator
 import com.bitchat.android.model.ReactionTargets
-import com.bitchat.android.services.AppStateStore
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse

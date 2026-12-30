@@ -29,8 +29,8 @@ import com.bitchat.android.geohash.GeohashChannelLevel
 import com.bitchat.android.nostr.placefeed.PlaceFeedAuthorTrust
 import com.bitchat.android.nostr.placefeed.PlaceFeedPost
 import com.bitchat.android.nostr.placefeed.PlaceFeedReaction
-import com.bitchat.android.ui.EnglishStrings
-import com.bitchat.android.ui.LocationSearchRow
+import com.bitchat.android.language.EnglishStrings
+import com.bitchat.android.core.ui.LocationSearchRow
 import kotlin.math.abs
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -43,6 +43,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import com.bitchat.android.nostr.placefeed.PlaceFeedDraft
 
 /** What changes in the Place Feed moves its neighbours over several frames, and comes to rest. */
 @RunWith(RobolectricTestRunner::class)
