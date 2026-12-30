@@ -744,7 +744,13 @@ class NostrDirectMessageHandler(
             if (dataManager.isUserBlocked(ContactIdentityResolver.fingerprintHex(noiseKey))) return false
 
             val changed = FavoritesPersistenceService.shared.updatePeerFavoritedUs(noiseKey, control.isFavorite)
-            senderNpub?.let { FavoritesPersistenceService.shared.updateNostrPublicKey(noiseKey, it) }
+            senderNpub?.let {
+                FavoritesPersistenceService.shared.updateNostrPublicKey(
+                    noiseKey,
+                    it,
+                    isUnverified = acceptedInvite?.hasVerifiedEd25519Binding != true
+                )
+            }
             acceptedInvite?.takeIf { it.hasVerifiedEd25519Binding }?.let {
                 FavoritesPersistenceService.shared.updateFromInvite(noiseKey, it.nickname, it.signingPublicKey)
             }

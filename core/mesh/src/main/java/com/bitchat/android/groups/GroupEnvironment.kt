@@ -72,8 +72,11 @@ interface GroupEnvironment {
     /** Starts a session if the member is in range without one. */
     fun requestSession(fingerprint: String)
     fun isBlocked(fingerprint: String): Boolean
-    /** Nostr key exchanged directly with a favorite. */
-    fun favoriteNostrPubkeyHex(fingerprint: String): String?
+    /**
+     * Nostr key exchanged directly with a favorite. Null if it came with another key than
+     * [signingKey]: then a stranger may have named this person's Noise key.
+     */
+    fun favoriteNostrPubkeyHex(fingerprint: String, signingKey: ByteArray?): String?
 
     /** Requires a peer ID from [connectedPeerID]. */
     fun sendState(payload: ByteArray, kind: PendingState, peerID: String)
@@ -191,7 +194,7 @@ fun GroupEnvironment.addGroupSystemMessage(conversationID: String, text: String)
  * group roster says.
  */
 fun GroupEnvironment.nostrPubkeyHex(member: GroupMember): String? =
-    favoriteNostrPubkeyHex(member.fingerprint) ?: member.nostrPubkeyHex
+    favoriteNostrPubkeyHex(member.fingerprint, member.signingKey) ?: member.nostrPubkeyHex
 
 /** Fills in our own and every known Nostr key, so that other members learn the routes too. */
 fun GroupEnvironment.withKnownRoutes(
@@ -203,7 +206,7 @@ fun GroupEnvironment.withKnownRoutes(
         val known = if (member.fingerprint == ownFingerprint) {
             myNostrIdentity()?.publicKeyHex?.lowercase()
         } else {
-            favoriteNostrPubkeyHex(member.fingerprint)
+            favoriteNostrPubkeyHex(member.fingerprint, member.signingKey)
                 ?: record?.verifiedRoutes?.get(member.fingerprint)
                     ?.takeIf { it.signingKeyHex == member.signingKey.toHexKey() }
                     ?.nostrPubkeyHex

@@ -174,6 +174,10 @@ A link with a missing or wrong signature is no invite; only `e` may be missing.
    know the person by other means.
 3. The inviter's app stores the Ed25519 key of a message that has both signatures. That key stays: a
    later invite or acceptance with another one is refused, unless a Noise session has proven it.
+   Neither signature proves the Noise key, so a stranger can name the one of somebody else. An
+   acceptance over Nostr is therefore a route for a member's group state only if it has `e`, and only
+   if its Ed25519 key is the member's. When a Noise session proves the Ed25519 key, an acceptance
+   with another key or without `e` (iOS before 2.2.4) is forgotten.
    *Add members* lists people who favorited us, but are not our favorites, under *Added you*. They
    chose their name themselves, so commands that take a name never pick them.
 4. An admin adds them, and they get the group state like anyone else.

@@ -1,6 +1,8 @@
 package com.bitchat.android.mesh
 
 import android.content.Context
+import android.util.Log
+import com.bitchat.android.favorites.FavoritesPersistenceService
 import com.bitchat.android.identity.SecureIdentityStateManager
 import com.bitchat.android.util.toHexString
 import com.bitchat.android.model.AuthenticatedPeerState
@@ -20,6 +22,8 @@ interface AuthenticatedPeerStateStore {
         state: AuthenticatedPeerState,
         onCommitted: () -> Unit
     ): Boolean
+    /** Follows a successful [persist], outside its locks and before anything is sent to the peer. */
+    fun onProven(noisePublicKey: ByteArray, state: AuthenticatedPeerState) = Unit
     fun isPrivateMediaPinned(fingerprint: String): Boolean
 }
 
@@ -34,6 +38,14 @@ class SecureAuthenticatedPeerStateStore(context: Context) : AuthenticatedPeerSta
         state: AuthenticatedPeerState,
         onCommitted: () -> Unit
     ): Boolean = identityState.storeAuthenticatedPeerState(fingerprint, state, onCommitted)
+
+    override fun onProven(noisePublicKey: ByteArray, state: AuthenticatedPeerState) {
+        try {
+            FavoritesPersistenceService.shared.forgetFalseClaim(noisePublicKey, state.signingPublicKey)
+        } catch (e: IllegalStateException) {
+            Log.w("AuthenticatedPeerState", "No favorites to check: ${e.message}")
+        }
+    }
 
     override fun isPrivateMediaPinned(fingerprint: String): Boolean =
         identityState.isPrivateMediaCapable(fingerprint)
@@ -192,6 +204,7 @@ class AuthenticatedPeerStateCoordinator(
             }
         }
         if (!accepted) return false
+        store.onProven(remoteStatic, state)
         if (shouldEcho) {
             val exactSession = echoSession ?: return false
             runCatching { sendState(peerID, localStateProvider(), exactSession) }

@@ -25,9 +25,18 @@ data class FavoriteRelationship(
      * Ed25519 key from an invite that both this key and [peerNostrPublicKey] signed. It lets us add
      * someone we never met on the mesh to a group. A key proven in a Noise session goes before it.
      */
-    val peerSigningPublicKey: ByteArray? = null
+    val peerSigningPublicKey: ByteArray? = null,
+    /**
+     * [peerNostrPublicKey] accepted our invite over Nostr without the Ed25519 signature, as iOS
+     * before 2.2.4 does. Nothing then shows whether the Noise key is really theirs.
+     */
+    val isNostrKeyUnverified: Boolean = false
 ) {
     val isMutual: Boolean get() = isFavorite && theyFavoritedUs
+
+    /** False if [peerNostrPublicKey] may be from somebody else than the holder of [signingKey]. */
+    fun isNostrKeyOf(signingKey: ByteArray?): Boolean = !isNostrKeyUnverified &&
+        (peerSigningPublicKey == null || peerSigningPublicKey.contentEquals(signingKey))
 
     override fun equals(other: Any?): Boolean {
         if (this === other) return true
@@ -41,6 +50,7 @@ data class FavoriteRelationship(
         if (isFavorite != other.isFavorite) return false
         if (theyFavoritedUs != other.theyFavoritedUs) return false
         if (!peerSigningPublicKey.contentEquals(other.peerSigningPublicKey)) return false
+        if (isNostrKeyUnverified != other.isNostrKeyUnverified) return false
 
         return true
     }
@@ -52,6 +62,7 @@ data class FavoriteRelationship(
         result = 31 * result + isFavorite.hashCode()
         result = 31 * result + theyFavoritedUs.hashCode()
         result = 31 * result + peerSigningPublicKey.contentHashCode()
+        result = 31 * result + isNostrKeyUnverified.hashCode()
         return result
     }
 }
@@ -184,8 +195,11 @@ class FavoritesPersistenceService private constructor(
         return null
     }
 
-    /** Update Nostr public key for a peer (indexed by Noise key) */
-    fun updateNostrPublicKey(noisePublicKey: ByteArray, nostrPubkey: String) {
+    /**
+     * Update Nostr public key for a peer (indexed by Noise key). [isUnverified] is what
+     * [FavoriteRelationship.isNostrKeyUnverified] becomes for an npub that we did not have yet.
+     */
+    fun updateNostrPublicKey(noisePublicKey: ByteArray, nostrPubkey: String, isUnverified: Boolean = false) {
         val keyHex = ContactIdentityResolver.noiseKeyHex(noisePublicKey)
         val normalizedNpub = ContactIdentityResolver.nostrPubkeyHex(nostrPubkey)
             ?.let { ContactIdentityResolver.npubFromHex(it) }
@@ -194,8 +208,12 @@ class FavoritesPersistenceService private constructor(
             val existing = favorites[keyHex]
 
             if (existing != null) {
+                val isKnown = existing.peerNostrPublicKey == normalizedNpub
                 val updated = existing.copy(
                     peerNostrPublicKey = normalizedNpub,
+                    // The old npub signed for this key, the new one did not.
+                    peerSigningPublicKey = existing.peerSigningPublicKey.takeIf { isKnown },
+                    isNostrKeyUnverified = isUnverified && (!isKnown || existing.isNostrKeyUnverified),
                     lastUpdated = Date()
                 )
                 favorites[keyHex] = updated
@@ -207,7 +225,8 @@ class FavoritesPersistenceService private constructor(
                     isFavorite = false,
                     theyFavoritedUs = false,
                     favoritedAt = Date(),
-                    lastUpdated = Date()
+                    lastUpdated = Date(),
+                    isNostrKeyUnverified = isUnverified
                 )
                 favorites[keyHex] = relationship
             }
@@ -334,6 +353,34 @@ class FavoritesPersistenceService private constructor(
             true
         }
         if (changed) notifyChanged(keyHex)
+    }
+
+    /**
+     * A Noise session has proven [signingPublicKey] for this Noise key. If an invite named the Noise
+     * key with another one, somebody else sent it: forget all it told us. Only our own choice to make
+     * this person a favorite stays.
+     */
+    fun forgetFalseClaim(noisePublicKey: ByteArray, signingPublicKey: ByteArray) {
+        val keyHex = ContactIdentityResolver.noiseKeyHex(noisePublicKey)
+        synchronized(dataLock) {
+            val existing = favorites[keyHex]?.takeUnless { it.isNostrKeyOf(signingPublicKey) } ?: return
+            if (existing.isFavorite) {
+                favorites[keyHex] = existing.copy(
+                    peerNostrPublicKey = null,
+                    theyFavoritedUs = false,
+                    peerSigningPublicKey = null,
+                    isNostrKeyUnverified = false,
+                    lastUpdated = Date()
+                )
+            } else {
+                favorites.remove(keyHex)
+            }
+            saveFavoritesLocked()
+            peerIdIndex.remove(ContactIdentityResolver.peerIdForNoiseKey(noisePublicKey))
+            savePeerIdIndexLocked()
+        }
+        notifyChanged(keyHex)
+        Log.w(TAG, "Forgot a claim to a Noise key that its owner's session contradicts")
     }
 
     /** Update favorite status */
@@ -522,7 +569,9 @@ private data class FavoriteRelationshipData(
     val favoritedAt: Long,
     val lastUpdated: Long,
     /** Absent in what older versions stored. */
-    val peerSigningPublicKeyHex: String? = null
+    val peerSigningPublicKeyHex: String? = null,
+    /** Absent in what older versions stored, which reads as false. They took no npub from strangers. */
+    val isNostrKeyUnverified: Boolean = false
 ) {
     companion object {
         fun fromFavoriteRelationship(relationship: FavoriteRelationship): FavoriteRelationshipData {
@@ -535,7 +584,8 @@ private data class FavoriteRelationshipData(
                 favoritedAt = relationship.favoritedAt.time,
                 lastUpdated = relationship.lastUpdated.time,
                 peerSigningPublicKeyHex = relationship.peerSigningPublicKey
-                    ?.let(ContactIdentityResolver::noiseKeyHex)
+                    ?.let(ContactIdentityResolver::noiseKeyHex),
+                isNostrKeyUnverified = relationship.isNostrKeyUnverified
             )
         }
     }
@@ -552,7 +602,8 @@ private data class FavoriteRelationshipData(
             lastUpdated = Date(lastUpdated),
             peerSigningPublicKey = peerSigningPublicKeyHex
                 ?.let(ContactIdentityResolver::bytesFromHex)
-                ?.takeIf { it.size == 32 }
+                ?.takeIf { it.size == 32 },
+            isNostrKeyUnverified = isNostrKeyUnverified
         )
     }
 }
