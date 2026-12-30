@@ -14,6 +14,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -217,8 +218,8 @@ class MediaMessageMotionTest {
 
     @Test
     fun `an outgoing photo with a rejected preview remains cancellable`() {
-        val oversized = ImageDecodeBoundsRobolectricTest.syntheticPngFile(files.root, width = 16_385, height = 100)
-        ImageBoundsCache.put(oversized.path, 16_385, 100)
+        val oversized = ImageDecodeBoundsRobolectricTest.syntheticPngFile(files.root, width = 16_385, height = 1)
+        ImageBoundsCache.put(oversized.path, 16_385, 1)
         setContent()
         arrive(
             media(BitchatMessageType.Image, status = DeliveryStatus.PartiallyDelivered(25, 100))
@@ -226,6 +227,7 @@ class MediaMessageMotionTest {
         )
 
         val cancelLabel = EnglishStrings.get(R.string.cd_cancel)
+        val unavailableLabel = EnglishStrings.get(R.string.image_unavailable)
         val minTapPx = with(compose.density) { 24.dp.toPx() }
         compose.waitUntil(timeoutMillis = 5_000) {
             compose.mainClock.advanceTimeByFrame()
@@ -245,6 +247,18 @@ class MediaMessageMotionTest {
         change { it.copy(deliveryStatus = DeliveryStatus.Delivered("mesh", Date(0))) }
         frames(30)
         cancel.assertDoesNotExist()
-        compose.onNodeWithText(EnglishStrings.get(R.string.image_unavailable)).assertIsDisplayed()
+        compose.waitUntil(timeoutMillis = 5_000) {
+            compose.mainClock.advanceTimeByFrame()
+            compose.onAllNodesWithText(unavailableLabel).fetchSemanticsNodes().isNotEmpty()
+        }
+        frames(20)
+        compose.onNodeWithText(unavailableLabel).assertIsDisplayed()
+
+        // The first tap may happen before decoding finishes. Put the same card back
+        // into the sending state to check that Cancel still works after rejection.
+        change { it.copy(deliveryStatus = DeliveryStatus.PartiallyDelivered(50, 100)) }
+        frames(20)
+        cancel.performClick()
+        assertEquals(listOf("media", "media"), cancelled)
     }
 }
