@@ -1227,6 +1227,8 @@
     <string name="chess_back_to_lobby_short">チェス</string>
     <string name="chess_awaiting_opponent">相手を待っています</string>
     <string name="chess_white_to_move">白の番</string>
+    <string name="chess_your_turn">あなたの番です</string>
+    <string name="chess_opponent_turn">%1$sの番です</string>
     <string name="chess_offered_draw">%1$sが引き分けを提案しました</string>
     <string name="chess_promote_pawn">ポーンを昇格</string>
     <string name="chess_promote_queen">クイーンに昇格</string>

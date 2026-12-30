@@ -1251,6 +1251,8 @@
     <string name="chess_back_to_lobby_short">Échecs</string>
     <string name="chess_awaiting_opponent">En attente de l’adversaire</string>
     <string name="chess_white_to_move">Trait aux blancs</string>
+    <string name="chess_your_turn">À vous de jouer</string>
+    <string name="chess_opponent_turn">À %1$s de jouer</string>
     <string name="chess_offered_draw">%1$s propose nulle</string>
     <string name="chess_promote_pawn">Promotion</string>
     <string name="chess_promote_queen">Promouvoir en dame</string>

@@ -1251,6 +1251,8 @@
     <string name="chess_back_to_lobby_short">Ajedrez</string>
     <string name="chess_awaiting_opponent">Esperando al rival</string>
     <string name="chess_white_to_move">Juegan blancas</string>
+    <string name="chess_your_turn">Tu turno</string>
+    <string name="chess_opponent_turn">%1$s mueve</string>
     <string name="chess_offered_draw">%1$s ofreció tablas</string>
     <string name="chess_promote_pawn">Coronación</string>
     <string name="chess_promote_queen">Coronación a dama</string>

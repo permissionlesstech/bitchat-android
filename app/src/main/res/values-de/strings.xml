@@ -1239,6 +1239,8 @@
     <string name="chess_back_to_lobby_short">Schach</string>
     <string name="chess_awaiting_opponent">Warte auf Gegner</string>
     <string name="chess_white_to_move">Weiß am Zug</string>
+    <string name="chess_your_turn">Du bist am Zug</string>
+    <string name="chess_opponent_turn">%1$s ist am Zug</string>
     <string name="chess_offered_draw">%1$s bietet Remis an</string>
     <string name="chess_promote_pawn">Umwandlung</string>
     <string name="chess_promote_queen">In Dame umwandeln</string>

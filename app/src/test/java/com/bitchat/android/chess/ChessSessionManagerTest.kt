@@ -153,6 +153,92 @@ class ChessSessionManagerTest {
         assertEquals(ChessMatchStatus.FINISHED, manager.matches.value["drawacc"]!!.status)
     }
 
+    @Test
+    fun timeoutOverridesALocallyAcceptedDraw() {
+        val manager = ChessSessionManager()
+        manager.handleIncomingMessage(
+            ChessWireMessage(t = ChessWireKind.INVITE, g = "drawtime", tc = 600, inc = 0, col = "b").encode(),
+            "peer-a",
+            "alice"
+        )
+        manager.acceptInvite("drawtime")
+        manager.handleIncomingMessage(
+            ChessWireMessage(t = ChessWireKind.DRAW_OFFER, g = "drawtime", ply = 0).encode(),
+            "peer-a",
+            "alice"
+        )
+        manager.respondToDrawOffer("drawtime", true)
+        assertEquals(ChessMatchStatus.FINISHED, manager.matches.value["drawtime"]!!.status)
+
+        manager.handleIncomingMessage(
+            ChessWireMessage(t = ChessWireKind.TIMEOUT, g = "drawtime", loser = "b").encode(),
+            "peer-a",
+            "alice"
+        )
+
+        val session = manager.matches.value["drawtime"]!!
+        assertEquals(ChessMatchStatus.FINISHED, session.status)
+        val outcome = session.state.outcome as ChessGameOutcome.Win
+        assertEquals(ChessColor.WHITE, outcome.winner)
+        assertEquals(ChessTerminationReason.TIMEOUT, outcome.reason)
+    }
+
+    @Test
+    fun restoreRebuildsAnUnansweredInviteAndTheMovesThatFollow() {
+        val live = ChessSessionManager()
+        val packets = mutableListOf<ChessHistoricalPacket>()
+        fun record(raw: String, local: Boolean, at: Long) {
+            packets.add(
+                ChessHistoricalPacket(
+                    raw = raw,
+                    messageID = "m${packets.size}",
+                    peerKey = "peer-a",
+                    senderName = "alice",
+                    isLocal = local,
+                    timestampMs = at
+                )
+            )
+        }
+        val invite = ChessWireMessage(t = ChessWireKind.INVITE, g = "restore1", tc = 600, inc = 0, col = "w").encode()
+        live.handleIncomingMessage(invite, "peer-a", "alice")
+        record(invite, local = false, at = 1)
+        live.acceptInvite("restore1")
+        record(ChessWireMessage(t = ChessWireKind.ACCEPT, g = "restore1").encode(), local = true, at = 2)
+        val move = ChessWireMessage(t = ChessWireKind.MOVE, g = "restore1", ply = 1, u = "e2e4", ms = 590_000).encode()
+        live.handleIncomingMessage(move, "peer-a", "alice")
+        record(move, local = false, at = 3)
+
+        val restored = ChessSessionManager()
+        restored.restoreHistoricalPackets(packets)
+        val session = restored.matches.value["restore1"]
+        assertNotNull(session)
+        assertEquals(ChessMatchStatus.ACTIVE, session!!.status)
+        assertEquals(1, session.state.moveHistory.size)
+        assertEquals(ChessColor.BLACK, session.localColor)
+    }
+
+    @Test
+    fun restoreRebuildsAnUnansweredInvite() {
+        val invite = ChessWireMessage(t = ChessWireKind.INVITE, g = "restore2", tc = 600, inc = 0, col = "w").encode()
+        val restored = ChessSessionManager()
+        restored.restoreHistoricalPackets(
+            listOf(
+                ChessHistoricalPacket(
+                    raw = invite,
+                    messageID = "m0",
+                    peerKey = "peer-a",
+                    senderName = "alice",
+                    isLocal = false,
+                    timestampMs = 1
+                )
+            )
+        )
+        val session = restored.matches.value["restore2"]
+        assertNotNull(session)
+        assertEquals(ChessMatchStatus.INCOMING_INVITE, session!!.status)
+        assertEquals(ChessColor.BLACK, session.localColor)
+    }
+
     private fun message(content: String) = BitchatMessage(
         id = content.hashCode().toString(),
         sender = "alice",

@@ -54,6 +54,7 @@ object ChessThemeColors {
     val Surface = Color(0xFF2A2825)
     val SurfaceElevated = Color(0xFF363431)
     val PrimaryGreen = Color(0xFF2E7D32) // >= 5.1:1 contrast with white text
+    val TextGreen = Color(0xFF81C784) // >= 7.3:1 on Surface and Background
     val LightSquare = Color(0xFFEEEED2)
     val DarkSquare = Color(0xFF769656)
     val LastMoveLight = Color(0xFFF5F682)

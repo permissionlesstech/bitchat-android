@@ -1251,6 +1251,8 @@
     <string name="chess_back_to_lobby_short">שחמט</string>
     <string name="chess_awaiting_opponent">ממתין ליריב</string>
     <string name="chess_white_to_move">תור הלבן</string>
+    <string name="chess_your_turn">התור שלך</string>
+    <string name="chess_opponent_turn">התור של %1$s</string>
     <string name="chess_offered_draw">%1$s הציע תיקו</string>
     <string name="chess_promote_pawn">הכתרת רגלי</string>
     <string name="chess_promote_queen">הכתרה למלכה</string>

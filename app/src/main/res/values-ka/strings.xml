@@ -1239,6 +1239,8 @@
     <string name="chess_back_to_lobby_short">ჭადრაკი</string>
     <string name="chess_awaiting_opponent">მეტოქის მოლოდინი</string>
     <string name="chess_white_to_move">თეთრების სვლა</string>
+    <string name="chess_your_turn">თქვენი სვლა</string>
+    <string name="chess_opponent_turn">%1$s-ის სვლა</string>
     <string name="chess_offered_draw">%1$s-მა ყაიმი შესთავაზა</string>
     <string name="chess_promote_pawn">პაიკის გადაქცევა</string>
     <string name="chess_promote_queen">ლაზიერად გადაქცევა</string>

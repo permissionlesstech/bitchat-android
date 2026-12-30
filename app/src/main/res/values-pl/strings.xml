@@ -1263,6 +1263,8 @@
     <string name="chess_back_to_lobby_short">Szachy</string>
     <string name="chess_awaiting_opponent">Oczekiwanie na przeciwnika</string>
     <string name="chess_white_to_move">Ruch białych</string>
+    <string name="chess_your_turn">Twój ruch</string>
+    <string name="chess_opponent_turn">Ruch: %1$s</string>
     <string name="chess_offered_draw">%1$s proponuje remis</string>
     <string name="chess_promote_pawn">Promocja piona</string>
     <string name="chess_promote_queen">Promocja na hetmana</string>

@@ -1227,6 +1227,8 @@
     <string name="chess_back_to_lobby_short">Catur</string>
     <string name="chess_awaiting_opponent">Menunggu lawan</string>
     <string name="chess_white_to_move">Putih bergerak</string>
+    <string name="chess_your_turn">Giliran anda</string>
+    <string name="chess_opponent_turn">Giliran %1$s</string>
     <string name="chess_offered_draw">%1$s menawarkan seri</string>
     <string name="chess_promote_pawn">Naikkan bidak</string>
     <string name="chess_promote_queen">Naikkan kepada menteri</string>

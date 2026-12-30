@@ -1251,6 +1251,8 @@
     <string name="chess_back_to_lobby_short">Xadrez</string>
     <string name="chess_awaiting_opponent">Aguardando o adversário</string>
     <string name="chess_white_to_move">Brancas jogam</string>
+    <string name="chess_your_turn">Sua vez</string>
+    <string name="chess_opponent_turn">Vez de %1$s</string>
     <string name="chess_offered_draw">%1$s ofereceu empate</string>
     <string name="chess_promote_pawn">Promover peão</string>
     <string name="chess_promote_queen">Promover a dama</string>

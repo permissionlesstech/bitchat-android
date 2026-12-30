@@ -1239,6 +1239,8 @@
     <string name="chess_back_to_lobby_short">شطرنج</string>
     <string name="chess_awaiting_opponent">مخالف دا انتظار</string>
     <string name="chess_white_to_move">چٹے دی چال</string>
+    <string name="chess_your_turn">تہاڈی واری</string>
+    <string name="chess_opponent_turn">%1$s دی واری</string>
     <string name="chess_offered_draw">%1$s نے برابر دی پیشکش کیتی</string>
     <string name="chess_promote_pawn">پیادے نوں ودھاؤ</string>
     <string name="chess_promote_queen">وزیر بناؤ</string>

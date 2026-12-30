@@ -1239,6 +1239,8 @@
     <string name="chess_back_to_lobby_short">Schack</string>
     <string name="chess_awaiting_opponent">Väntar på motståndare</string>
     <string name="chess_white_to_move">Vit drar</string>
+    <string name="chess_your_turn">Din tur</string>
+    <string name="chess_opponent_turn">%1$s ska dra</string>
     <string name="chess_offered_draw">%1$s erbjöd remi</string>
     <string name="chess_promote_pawn">Promovera bonde</string>
     <string name="chess_promote_queen">Promovera till dam</string>

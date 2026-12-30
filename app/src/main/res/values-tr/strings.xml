@@ -1239,6 +1239,8 @@
     <string name="chess_back_to_lobby_short">Satranç</string>
     <string name="chess_awaiting_opponent">Rakip bekleniyor</string>
     <string name="chess_white_to_move">Beyaz oynar</string>
+    <string name="chess_your_turn">Sıra sizde</string>
+    <string name="chess_opponent_turn">Sıra %1$s oyuncusunda</string>
     <string name="chess_offered_draw">%1$s beraberlik teklif etti</string>
     <string name="chess_promote_pawn">Piyonu terfi ettir</string>
     <string name="chess_promote_queen">Vezire terfi ettir</string>

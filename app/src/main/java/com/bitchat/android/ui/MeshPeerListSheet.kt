@@ -1175,7 +1175,7 @@ fun PrivateChatSheet(
                                     Text(
                                         text = "♟",
                                         color = if (pendingChessInvite != null) {
-                                            com.bitchat.android.ui.chess.ChessThemeColors.PrimaryGreen
+                                            com.bitchat.android.ui.chess.ChessThemeColors.TextGreen
                                         } else {
                                             palette.ink
                                         },

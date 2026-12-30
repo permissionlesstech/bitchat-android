@@ -1263,6 +1263,8 @@
     <string name="chess_back_to_lobby_short">Шахматы</string>
     <string name="chess_awaiting_opponent">Ожидание соперника</string>
     <string name="chess_white_to_move">Ход белых</string>
+    <string name="chess_your_turn">Ваш ход</string>
+    <string name="chess_opponent_turn">Ход: %1$s</string>
     <string name="chess_offered_draw">%1$s предлагает ничью</string>
     <string name="chess_promote_pawn">Превратить пешку</string>
     <string name="chess_promote_queen">Превратить в ферзя</string>

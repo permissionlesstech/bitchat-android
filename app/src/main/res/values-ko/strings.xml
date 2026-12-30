@@ -1227,6 +1227,8 @@
     <string name="chess_back_to_lobby_short">체스</string>
     <string name="chess_awaiting_opponent">상대를 기다리는 중</string>
     <string name="chess_white_to_move">백 차례</string>
+    <string name="chess_your_turn">당신 차례입니다</string>
+    <string name="chess_opponent_turn">%1$s 차례입니다</string>
     <string name="chess_offered_draw">%1$s님이 무승부를 제안했습니다</string>
     <string name="chess_promote_pawn">폰 승급</string>
     <string name="chess_promote_queen">퀸으로 승급</string>

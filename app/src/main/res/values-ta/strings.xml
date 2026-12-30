@@ -1239,6 +1239,8 @@
     <string name="chess_back_to_lobby_short">சதுரங்கம்</string>
     <string name="chess_awaiting_opponent">எதிராளியை காத்திருக்கிறது</string>
     <string name="chess_white_to_move">வெள்ளை நகர்த்த வேண்டும்</string>
+    <string name="chess_your_turn">உங்கள் முறை</string>
+    <string name="chess_opponent_turn">%1$s முறை</string>
     <string name="chess_offered_draw">%1$s சமநிலை வழங்கினார்</string>
     <string name="chess_promote_pawn">காயை உயர்த்து</string>
     <string name="chess_promote_queen">அரசியாக உயர்த்து</string>

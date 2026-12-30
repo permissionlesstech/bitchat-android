@@ -1227,6 +1227,8 @@
     <string name="chess_back_to_lobby_short">国际象棋</string>
     <string name="chess_awaiting_opponent">等待对手</string>
     <string name="chess_white_to_move">白方行棋</string>
+    <string name="chess_your_turn">轮到你了</string>
+    <string name="chess_opponent_turn">轮到%1$s</string>
     <string name="chess_offered_draw">%1$s 提出和棋</string>
     <string name="chess_promote_pawn">兵升变</string>
     <string name="chess_promote_queen">升变为后</string>

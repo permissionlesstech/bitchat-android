@@ -1264,6 +1264,8 @@
     <string name="chess_back_to_lobby_short">Chess</string>
     <string name="chess_awaiting_opponent">Awaiting opponent</string>
     <string name="chess_white_to_move">White to move</string>
+    <string name="chess_your_turn">Your turn</string>
+    <string name="chess_opponent_turn">%1$s to move</string>
     <string name="chess_offered_draw">%1$s offered a draw</string>
     <string name="chess_promote_pawn">Promote pawn</string>
     <string name="chess_promote_queen">Promote to queen</string>

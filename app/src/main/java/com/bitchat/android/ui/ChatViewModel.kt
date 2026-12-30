@@ -66,6 +66,7 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -353,7 +354,16 @@ class ChatViewModel @Inject constructor(
         com.bitchat.android.chess.ChessSessionManager.shared.peerKeyResolver =
             com.bitchat.android.services.ContactDirectory::canonicalConversationId
         com.bitchat.android.chess.ChessSessionManager.shared.onSendWireMessage = { payload, targetPeerKey ->
-            sendPrivateMessageToPeer(targetPeerKey, payload)
+            messageSender.sendPrivateMessageWithoutSelecting(targetPeerKey, payload) { accepted ->
+                com.bitchat.android.chess.ChessSessionManager.shared.noteAdmission(payload, targetPeerKey, accepted)
+                if (!accepted) recordFailedChessSend(targetPeerKey, payload)
+            }
+        }
+        viewModelScope.launch {
+            com.bitchat.android.services.AppStateStore.conversationStoreState.first {
+                it !is com.bitchat.android.services.ConversationStoreState.Loading
+            }
+            restoreChessSessionsFromHistory()
         }
     }
 
@@ -737,7 +747,47 @@ class ChatViewModel @Inject constructor(
         messageSender.sendMessage(content, onAccepted)
 
     fun sendPrivateMessageToPeer(peerKey: String, content: String) {
-        messageSender.sendPrivateMessageWithoutSelecting(peerKey, content)
+        messageSender.sendPrivateMessageWithoutSelecting(peerKey, content) { accepted ->
+            if (com.bitchat.android.chess.ChessWireMessage.isChessWireMessage(content)) {
+                com.bitchat.android.chess.ChessSessionManager.shared.noteAdmission(content, peerKey, accepted)
+                if (!accepted) recordFailedChessSend(peerKey, content)
+            }
+        }
+    }
+
+    private fun recordFailedChessSend(peerKey: String, content: String) {
+        val message = BitchatMessage(
+            sender = nickname.value,
+            content = content,
+            timestamp = java.util.Date(),
+            isRelay = false,
+            isPrivate = true,
+            senderPeerID = myPeerID,
+            deliveryStatus = com.bitchat.android.model.DeliveryStatus.Failed("Message could not be sent"),
+            author = com.bitchat.android.model.MessageAuthor.Me
+        )
+        messageManager.addPrivateMessage(peerKey, message)
+    }
+
+    private fun restoreChessSessionsFromHistory() {
+        val names = AppStateStore.privateConversationDisplayNames.value
+        val packets = AppStateStore.privateMessages.value.flatMap { (peerKey, messages) ->
+            messages.mapNotNull { message ->
+                if (!com.bitchat.android.chess.ChessWireMessage.isChessWireMessage(message.content)) {
+                    return@mapNotNull null
+                }
+                val local = message.isFromSelf(myPeerID)
+                com.bitchat.android.chess.ChessHistoricalPacket(
+                    raw = message.content,
+                    messageID = message.id,
+                    peerKey = com.bitchat.android.services.ContactDirectory.canonicalConversationId(peerKey),
+                    senderName = if (local) names[peerKey] ?: peerKey else message.sender,
+                    isLocal = local,
+                    timestampMs = message.timestamp.time
+                )
+            }
+        }
+        com.bitchat.android.chess.ChessSessionManager.shared.restoreHistoricalPackets(packets)
     }
 
     fun startReply(composer: String, target: ReplyTarget) = messageSender.startReply(composer, target)

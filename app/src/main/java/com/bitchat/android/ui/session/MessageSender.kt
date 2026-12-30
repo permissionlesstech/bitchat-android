@@ -433,8 +433,12 @@ class MessageSender @Inject constructor(
      * conversation or opening a chat sheet. Chess clock packets use this so a
      * timeout cannot navigate away from the chat the user is typing in.
      */
-    fun sendPrivateMessageWithoutSelecting(targetPeerID: String, content: String) {
-        sendPrivateConversationMessage(targetPeerID, content, selectConversation = false) {}
+    fun sendPrivateMessageWithoutSelecting(
+        targetPeerID: String,
+        content: String,
+        onAccepted: (Boolean) -> Unit = {}
+    ) {
+        sendPrivateConversationMessage(targetPeerID, content, selectConversation = false, onAccepted)
     }
 
     private fun sendPrivateConversationMessage(

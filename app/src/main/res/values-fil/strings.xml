@@ -1239,6 +1239,8 @@
     <string name="chess_back_to_lobby_short">Chess</string>
     <string name="chess_awaiting_opponent">Naghihintay sa kalaban</string>
     <string name="chess_white_to_move">Puti ang gagalaw</string>
+    <string name="chess_your_turn">Ikaw na</string>
+    <string name="chess_opponent_turn">Si %1$s ang susunod</string>
     <string name="chess_offered_draw">Nag-alok ng tabla si %1$s</string>
     <string name="chess_promote_pawn">I-promote ang pawn</string>
     <string name="chess_promote_queen">I-promote sa reyna</string>

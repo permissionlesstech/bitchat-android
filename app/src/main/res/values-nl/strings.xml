@@ -1239,6 +1239,8 @@
     <string name="chess_back_to_lobby_short">Schaken</string>
     <string name="chess_awaiting_opponent">Wachten op tegenstander</string>
     <string name="chess_white_to_move">Wit aan zet</string>
+    <string name="chess_your_turn">Jij bent aan zet</string>
+    <string name="chess_opponent_turn">%1$s is aan zet</string>
     <string name="chess_offered_draw">%1$s biedt remise aan</string>
     <string name="chess_promote_pawn">Pion promoveren</string>
     <string name="chess_promote_queen">Promoveren tot dame</string>

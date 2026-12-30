@@ -1227,6 +1227,8 @@
     <string name="chess_back_to_lobby_short">Cờ vua</string>
     <string name="chess_awaiting_opponent">Đang chờ đối thủ</string>
     <string name="chess_white_to_move">Trắng đi</string>
+    <string name="chess_your_turn">Lượt của bạn</string>
+    <string name="chess_opponent_turn">Lượt của %1$s</string>
     <string name="chess_offered_draw">%1$s đề nghị hòa</string>
     <string name="chess_promote_pawn">Phong cấp tốt</string>
     <string name="chess_promote_queen">Phong thành hậu</string>

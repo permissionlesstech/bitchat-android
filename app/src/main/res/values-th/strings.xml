@@ -1227,6 +1227,8 @@
     <string name="chess_back_to_lobby_short">หมากรุก</string>
     <string name="chess_awaiting_opponent">กำลังรอคู่แข่ง</string>
     <string name="chess_white_to_move">ตาของขาว</string>
+    <string name="chess_your_turn">ตาคุณ</string>
+    <string name="chess_opponent_turn">ตาของ %1$s</string>
     <string name="chess_offered_draw">%1$s เสนอเสมอ</string>
     <string name="chess_promote_pawn">เลื่อนขั้นเบี้ย</string>
     <string name="chess_promote_queen">เลื่อนเป็นเรือราชินี</string>

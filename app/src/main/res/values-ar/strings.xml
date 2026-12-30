@@ -1287,6 +1287,8 @@
     <string name="chess_back_to_lobby_short">شطرنج</string>
     <string name="chess_awaiting_opponent">في انتظار الخصم</string>
     <string name="chess_white_to_move">دور الأبيض</string>
+    <string name="chess_your_turn">دورك</string>
+    <string name="chess_opponent_turn">دور %1$s</string>
     <string name="chess_offered_draw">عرض %1$s التعادل</string>
     <string name="chess_promote_pawn">ترقية البيدق</string>
     <string name="chess_promote_queen">الترقية إلى وزير</string>

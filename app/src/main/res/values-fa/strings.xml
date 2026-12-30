@@ -1239,6 +1239,8 @@
     <string name="chess_back_to_lobby_short">شطرنج</string>
     <string name="chess_awaiting_opponent">در انتظار حریف</string>
     <string name="chess_white_to_move">نوبت سفید</string>
+    <string name="chess_your_turn">نوبت شما</string>
+    <string name="chess_opponent_turn">نوبت %1$s</string>
     <string name="chess_offered_draw">%1$s پیشنهاد مساوی داد</string>
     <string name="chess_promote_pawn">ارتقای پیاده</string>
     <string name="chess_promote_queen">ارتقا به وزیر</string>

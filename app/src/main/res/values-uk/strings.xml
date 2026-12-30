@@ -1263,6 +1263,8 @@
     <string name="chess_back_to_lobby_short">Шахи</string>
     <string name="chess_awaiting_opponent">Очікування суперника</string>
     <string name="chess_white_to_move">Хід білих</string>
+    <string name="chess_your_turn">Ваш хід</string>
+    <string name="chess_opponent_turn">Хід: %1$s</string>
     <string name="chess_offered_draw">%1$s пропонує нічию</string>
     <string name="chess_promote_pawn">Перетворити пішака</string>
     <string name="chess_promote_queen">Перетворити на ферзя</string>

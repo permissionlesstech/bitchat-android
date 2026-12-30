@@ -1239,6 +1239,8 @@
     <string name="chess_back_to_lobby_short">Xakea</string>
     <string name="chess_awaiting_opponent">Aurkariaren zain</string>
     <string name="chess_white_to_move">Zuriak mugitzeko</string>
+    <string name="chess_your_turn">Zure txanda</string>
+    <string name="chess_opponent_turn">%1$s(r)en txanda</string>
     <string name="chess_offered_draw">%1$s jokalariak berdinketa eskaini du</string>
     <string name="chess_promote_pawn">Peoia koronatu</string>
     <string name="chess_promote_queen">Damara koronatu</string>

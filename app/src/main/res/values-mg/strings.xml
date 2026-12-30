@@ -1239,6 +1239,8 @@
     <string name="chess_back_to_lobby_short">Echecs</string>
     <string name="chess_awaiting_opponent">Miandry ny mpifanandrina</string>
     <string name="chess_white_to_move">Fotsy no mandeha</string>
+    <string name="chess_your_turn">Anjaranao</string>
+    <string name="chess_opponent_turn">Anjaran\'i %1$s</string>
     <string name="chess_offered_draw">Nanolotra sahala i %1$s</string>
     <string name="chess_promote_pawn">Ampidiro ho ambony ny miaramila</string>
     <string name="chess_promote_queen">Ataovy mpanjakavavy</string>

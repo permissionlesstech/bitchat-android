@@ -1251,6 +1251,8 @@
     <string name="chess_back_to_lobby_short">Scacchi</string>
     <string name="chess_awaiting_opponent">In attesa dell\'avversario</string>
     <string name="chess_white_to_move">Muove il bianco</string>
+    <string name="chess_your_turn">Tocca a te</string>
+    <string name="chess_opponent_turn">Tocca a %1$s</string>
     <string name="chess_offered_draw">%1$s ha offerto la patta</string>
     <string name="chess_promote_pawn">Promuovi il pedone</string>
     <string name="chess_promote_queen">Promuovi a donna</string>

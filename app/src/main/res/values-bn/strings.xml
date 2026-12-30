@@ -1239,6 +1239,8 @@
     <string name="chess_back_to_lobby_short">দাবা</string>
     <string name="chess_awaiting_opponent">প্রতিপক্ষের অপেক্ষা</string>
     <string name="chess_white_to_move">সাদার চাল</string>
+    <string name="chess_your_turn">আপনার চাল</string>
+    <string name="chess_opponent_turn">%1$s-এর চাল</string>
     <string name="chess_offered_draw">%1$s ড্র প্রস্তাব করেছে</string>
     <string name="chess_promote_pawn">বোড়ে উন্নীত করুন</string>
     <string name="chess_promote_queen">রানিতে উন্নীত করুন</string>
