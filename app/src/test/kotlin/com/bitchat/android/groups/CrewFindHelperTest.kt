@@ -161,4 +161,47 @@ class CrewFindHelperTest {
         assertTrue(helper.wipe())
         assertNull(vault.bytes)
     }
+
+    @Test
+    fun `outbox skips disallowed and untagged reports, discards withdrawn ones across reload, and resumes when allowed`() {
+        fun event(content: String) = NostrEvent(
+            id = content, pubkey = "11".repeat(32), createdAt = 1_700_000_000,
+            kind = NostrKind.GIFT_WRAP, tags = emptyList(), content = content, sig = "22".repeat(64)
+        )
+        val allowed = mutableSetOf("group-b" to 1L)
+        val sent = mutableListOf<String>()
+        var inFlightGuard: (() -> Boolean)? = null
+        val relays = object : CrewReportOutbox.Relays {
+            override val isAllowed = true
+            override val isConnected = true
+            override fun isEventAllowed(conversationID: String?, epoch: Long?) =
+                conversationID != null && epoch != null && (conversationID to epoch) in allowed
+            override fun publish(event: NostrEvent, isAllowed: () -> Boolean, onResult: (Boolean) -> Unit) {
+                if (event.content == "in-flight-c") inFlightGuard = isAllowed
+                else {
+                    sent += event.content
+                    onResult(true)
+                }
+            }
+        }
+        val outbox = CrewReportOutbox(vault, relays) { nowMs }
+        outbox.add(event("legacy-untagged"))
+        outbox.add(event("blocked-a"), "group-a", 2L)
+        outbox.add(event("allowed-b"), "group-b", 1L)
+        assertEquals(listOf("allowed-b"), sent)
+
+        allowed += "group-c" to 1L
+        outbox.add(event("in-flight-c"), "group-c", 1L)
+        assertTrue(inFlightGuard!!.invoke())
+        outbox.discard("group-c")
+        assertFalse(inFlightGuard.invoke())
+        outbox.discard("group-a")
+        outbox.add(event("forget-a"), "group-a", 2L)
+
+        val reloaded = CrewReportOutbox(vault, relays) { nowMs }.apply { load() }
+        allowed += "group-a" to 2L
+        reloaded.flush()
+        assertEquals(listOf("allowed-b", "forget-a"), sent)
+        assertEquals(1, reloaded.size)
+    }
 }

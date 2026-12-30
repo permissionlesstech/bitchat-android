@@ -26,7 +26,8 @@ class GroupCoordinator(
     private val store: GroupStore,
     private val outbox: GroupOutbox,
     private val environment: GroupEnvironment,
-    private val crewRadar: CrewRadarStore
+    private val crewRadar: CrewRadarStore,
+    private val onGroupForgotten: (String) -> Unit = {}
 ) {
     private val keys = GroupKeyDelivery(store, environment)
     private val messages = GroupMessageDelivery(store, outbox, environment, crewRadar)
@@ -135,9 +136,10 @@ class GroupCoordinator(
                 return@asAdmin error(GroupText.CANNOT_REMOVE_CREATOR)
             }
             if (fingerprint == environment.myFingerprint()) return@asAdmin leave(conversationID)
+            val verifiedPubkey = record.verifiedNostrPubkeyHex(member)
             val rotated = rotate(record, group.members - member, group.adminFingerprints)
                 ?: return@asAdmin error(GroupText.ROTATE_FAILED)
-            keys.notifyRemoved(member, rotated)
+            keys.notifyRemoved(member, rotated, verifiedPubkey)
             success(GroupText.REMOVED_MEMBER, member.nickname)
         }
 
@@ -278,7 +280,9 @@ class GroupCoordinator(
         val request = if (kind == PendingState.KEY_UPDATE) GroupKeySyncRequest.decode(payload)
         else null
         if (request != null) {
-            resolveSender(sender, store.group(GroupIds.peerID(request.groupID)))
+            val record = store.record(GroupIds.peerID(request.groupID))
+            resolveSender(sender, record?.group)
+                ?.takeUnless { isSenderBlocked(record, it, sender.nostrPubkeyHex) }
                 ?.let { keys.onKeySyncRequest(request, it) }
         } else {
             applyState(sender, kind, payload)
@@ -338,7 +342,7 @@ class GroupCoordinator(
 
         val senderFingerprint = resolveSender(sender, existing?.group) ?: return
         if (senderFingerprint != state.signerFingerprint) return
-        if (environment.isBlocked(senderFingerprint)) return
+        if (isSenderBlocked(existing, senderFingerprint, sender.nostrPubkeyHex)) return
         if (!state.verify(existing?.group)) return
 
         val key = GroupKey(state.key)
@@ -455,6 +459,16 @@ class GroupCoordinator(
         return rotated
     }
 
+    private fun isSenderBlocked(
+        record: GroupRecord?,
+        fingerprint: String,
+        nostrPubkeyHex: String?
+    ): Boolean = if (nostrPubkeyHex != null) {
+        !environment.isRecipientAllowed(record, fingerprint, nostrPubkeyHex)
+    } else {
+        record?.let { environment.isMemberBlocked(it, fingerprint) } ?: environment.isBlocked(fingerprint)
+    }
+
     private fun forget(
         group: BitchatGroup,
         throughEpoch: Long,
@@ -463,6 +477,7 @@ class GroupCoordinator(
         val conversationID = group.peerID
         if (!store.remove(conversationID, throughEpoch, isRemoteRemoval)) return false
         environment.cancelPendingNostr(conversationID)
+        onGroupForgotten(conversationID)
         messages.removeGroup(conversationID)
         keys.removeGroup(conversationID)
         inbox.removeGroup(conversationID)

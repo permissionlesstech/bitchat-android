@@ -26,11 +26,16 @@ class GroupVoiceTest {
     }
 
     @Test
-    fun `other members in range hear us`() {
-        val inRange = mapOf(alice.fingerprint to "a", bob.fingerprint to "b", dave.fingerprint to "d")
+    fun `other unblocked members in range hear us`() {
+        val inRange = mapOf(
+            alice.fingerprint to "a",
+            bob.fingerprint to "b",
+            carol.fingerprint to "c",
+            dave.fingerprint to "d"
+        )
         assertEquals(
             mapOf(bob.fingerprint to "b"),
-            GroupVoice.listeners(group, alice.fingerprint, inRange::get)
+            GroupVoice.listeners(group, alice.fingerprint, inRange::get) { it == carol.fingerprint }
         )
     }
 
@@ -50,43 +55,30 @@ class GroupVoiceTest {
         )
         val inRange = mapOf(bob.fingerprint to "b")
         val nostrPubkey: (GroupMember) -> String? = { it.nostrPubkeyHex }
-
-        assertEquals(
-            0,
-            GroupVoice.internetListenerCount(
-                routedGroup, alice.fingerprint, isNostrConnected = false, nostrPubkey
-            )
-        )
-        assertEquals(
-            0,
-            GroupVoice.internetOnlyListenerCount(
-                routedGroup, alice.fingerprint, isNostrConnected = false, nostrPubkey, inRange::get
-            )
-        )
+        val allowAll: (String, String) -> Boolean = { _, _ -> true }
+        val blockDave: (String, String) -> Boolean = { fp, _ -> fp != dave.fingerprint }
+        val blockBobKey: (String, String) -> Boolean = { _, key -> key != bob.nostr.publicKeyHex }
+        assertEquals(0, GroupVoice.internetListenerCount(routedGroup, alice.fingerprint, false, nostrPubkey, allowAll))
+        assertEquals(0, GroupVoice.internetOnlyListenerCount(routedGroup, alice.fingerprint, false, nostrPubkey, inRange::get, allowAll))
         // Bob and Dave have Nostr routes; Alice (self) and Carol (no route) are excluded.
-        assertEquals(
-            2,
-            GroupVoice.internetListenerCount(
-                routedGroup, alice.fingerprint, isNostrConnected = true, nostrPubkey
-            )
-        )
+        assertEquals(2, GroupVoice.internetListenerCount(routedGroup, alice.fingerprint, true, nostrPubkey, allowAll))
         // Bob is on mesh, so only Dave is internet-only.
-        assertEquals(
-            1,
-            GroupVoice.internetOnlyListenerCount(
-                routedGroup, alice.fingerprint, isNostrConnected = true, nostrPubkey, inRange::get
-            )
-        )
+        assertEquals(1, GroupVoice.internetOnlyListenerCount(routedGroup, alice.fingerprint, true, nostrPubkey, inRange::get, allowAll))
+        assertEquals(1, GroupVoice.internetListenerCount(routedGroup, alice.fingerprint, true, nostrPubkey, blockDave))
+        assertEquals(0, GroupVoice.internetOnlyListenerCount(routedGroup, alice.fingerprint, true, nostrPubkey, inRange::get, blockDave))
+        assertEquals(1, GroupVoice.internetListenerCount(routedGroup, alice.fingerprint, true, nostrPubkey, blockBobKey))
     }
 
     @Test
-    fun `a hold reaches each listener until they are removed or we leave`() {
+    fun `a hold reaches each listener until they are removed, blocked, or we leave`() {
         var current: BitchatGroup? = group
+        val blocked = mutableSetOf<String>()
         val sent = mutableListOf<Pair<String, ByteArray>>()
         val target = GroupLiveVoiceTarget(
             group.groupID,
             listeners = mapOf(bob.fingerprint to "b", carol.fingerprint to "c"),
             currentGroup = { current },
+            isBlocked = { it in blocked },
             sendFrame = { peerID, packet -> sent += peerID to packet }
         )
         fun heardBy(): List<String> {
@@ -98,6 +90,9 @@ class GroupVoiceTest {
         assertArrayEquals(group.groupID, target.groupID)
         assertEquals(listOf("b", "c"), heardBy())
         assertArrayEquals(byteArrayOf(1), sent.first().second)
+        blocked += carol.fingerprint
+        assertEquals(listOf("b"), heardBy())
+        blocked.clear()
         current = group(alice, bob)
         assertEquals(listOf("b"), heardBy())
         current = null

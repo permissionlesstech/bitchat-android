@@ -38,25 +38,31 @@ class CrewFinderTest {
         val finder = CrewFinder(test.backgroundScope, store, radar, seenVault, this, clock)
         val sent = mutableListOf<Pair<ByteArray, String>>()
         val reported = mutableListOf<ByteArray>()
+        val discarded = mutableListOf<String>()
         val blocked = mutableSetOf<String>()
         var known: KnownPosition? = null
         /** What the next reading of the location finds. */
         var next: KnownPosition? = null
         var readingTakesMs = 0L
+        var refreshCount = 0
 
         override var isSuspended = false
         override fun myFingerprint() = person.fingerprint
         override fun sign(data: ByteArray) = person.sign(data)
-        override fun isBlocked(fingerprint: String) = fingerprint in blocked
+        override fun isBlocked(fingerprint: String, nostrPubkeyHex: String?) = fingerprint in blocked
         override fun batteryPercent(): Int? = 55
         override fun broadcast(beacon: ByteArray, senderID: ByteArray) {
             sent += beacon to senderID.hexEncodedString()
         }
-        override fun report(beacon: ByteArray) {
+        override fun report(beacon: ByteArray, conversationID: String, epoch: Long) {
             reported += beacon
+        }
+        override fun discardReports(conversationID: String) {
+            discarded += conversationID
         }
         override fun knownPosition() = known
         override suspend fun refreshPosition(maxAgeMs: Long): Boolean {
+            refreshCount += 1
             if (known.let { it != null && it.ageMs <= maxAgeMs }) return false
             val found = next ?: return false
             delay(readingTakesMs)
@@ -444,6 +450,43 @@ class CrewFinderTest {
         val sent = phone.sent.size
         advanceTimeBy(5 * CrewFinder.BEACON_INTERVAL_MS)
         assertEquals(sent, phone.sent.size)
+    }
+
+    @Test
+    fun `beacons, reports, and position refreshes stop while a crew member is blocked`() = runTest {
+        val phone = Phone(this, ada)
+        phone.blocked += ben.fingerprint
+        phone.beFound()
+        phone.radar.startSharing(crewID, CrewShareDuration.ONE_HOUR)
+        phone.finder.start()
+        advanceTimeBy(2 * CrewFinder.BEACON_INTERVAL_MS)
+        assertEquals(0, phone.refreshCount)
+        assertTrue(phone.sent.isEmpty())
+        assertTrue(phone.reported.isEmpty())
+        assertFalse(phone.finder.canBroadcastTo(crewID))
+        assertFalse(phone.finder.canBroadcastEpoch(crewID, phone.store.record(crewID)!!.group.epoch))
+        assertFalse(phone.finder.canBroadcastEpoch(null, null))
+
+        // Unblocking lets a location-bearing share report go out; stopping while blocked discards it
+        // and queues a position-free forget report without broadcasting on mesh.
+        phone.blocked.clear()
+        phone.known = KnownPosition(CrewFindPosition(100, 200, 5), 0)
+        advanceTimeBy(CrewFinder.BEACON_INTERVAL_MS)
+        assertEquals(1, phone.sent.size)
+        assertEquals(1, phone.reported.size)
+        val far = Phone(this, ben)
+        assertTrue(far.getsReport(phone.reported.single(), null))
+        assertTrue(far.lastSeen(ada) != null)
+
+        phone.blocked += ben.fingerprint
+        phone.store.update(crewID) { it.copy(isFindable = false) }
+        phone.radar.stopSharing(crewID)
+        runCurrent()
+        assertEquals(listOf(crewID), phone.discarded)
+        assertEquals(1, phone.sent.size)
+        assertEquals(2, phone.reported.size)
+        assertTrue(far.getsReport(phone.reported.last(), null))
+        assertNull(far.lastSeen(ada))
     }
 
     private companion object {

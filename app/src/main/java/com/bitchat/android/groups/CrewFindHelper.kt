@@ -32,7 +32,7 @@ internal class CrewFindHelper(
         object : CrewReportOutbox.Relays {
             override val isAllowed get() = dependencies.isHelping
             override val isConnected get() = dependencies.isConnected
-            override fun publish(event: NostrEvent, onResult: (Boolean) -> Unit) =
+            override fun publish(event: NostrEvent, isAllowed: () -> Boolean, onResult: (Boolean) -> Unit) =
                 dependencies.publish(event, onResult)
         },
         clock

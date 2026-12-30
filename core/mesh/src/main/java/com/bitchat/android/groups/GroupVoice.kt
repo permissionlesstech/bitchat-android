@@ -33,49 +33,54 @@ object GroupVoice {
         isWalkieTunedToGroup: Boolean
     ): Boolean = !isUnsolicitedGroup && isWalkieTunedToGroup
 
-    /** Mesh peer IDs of the other members in range with a session, by fingerprint. */
+    /** Mesh peer IDs of the unblocked other members in range with a session, by fingerprint. */
     fun listeners(
         group: BitchatGroup,
         ownFingerprint: String?,
-        connectedPeerID: (fingerprint: String) -> String?
+        connectedPeerID: (fingerprint: String) -> String?,
+        isBlocked: (fingerprint: String) -> Boolean
     ): Map<String, String> = group.members
-        .filter { it.fingerprint != ownFingerprint }
+        .filter { it.fingerprint != ownFingerprint && !isBlocked(it.fingerprint) }
         .mapNotNull { member -> connectedPeerID(member.fingerprint)?.let { member.fingerprint to it } }
         .toMap()
 
-    /** Other members reachable over Nostr right now. */
+    /** Unblocked other members reachable over Nostr right now. */
     fun internetListenerCount(
         group: BitchatGroup,
         ownFingerprint: String?,
         isNostrConnected: Boolean,
-        nostrPubkeyHex: (GroupMember) -> String?
+        nostrPubkeyHex: (GroupMember) -> String?,
+        isNostrRecipientAllowed: (fingerprint: String, pubkeyHex: String) -> Boolean
     ): Int {
         if (!isNostrConnected) return 0
         return group.members.count { member ->
-            member.fingerprint != ownFingerprint && nostrPubkeyHex(member) != null
+            member.fingerprint != ownFingerprint &&
+                nostrPubkeyHex(member)?.let { isNostrRecipientAllowed(member.fingerprint, it) } == true
         }
     }
 
-    /** Other members reachable only over Nostr (not on the mesh) right now. */
+    /** Unblocked other members reachable only over Nostr (not on the mesh) right now. */
     fun internetOnlyListenerCount(
         group: BitchatGroup,
         ownFingerprint: String?,
         isNostrConnected: Boolean,
         nostrPubkeyHex: (GroupMember) -> String?,
-        connectedPeerID: (fingerprint: String) -> String?
+        connectedPeerID: (fingerprint: String) -> String?,
+        isNostrRecipientAllowed: (fingerprint: String, pubkeyHex: String) -> Boolean
     ): Int {
         if (!isNostrConnected) return 0
         return group.members.count { member ->
             member.fingerprint != ownFingerprint &&
-                nostrPubkeyHex(member) != null &&
+                nostrPubkeyHex(member)?.let { isNostrRecipientAllowed(member.fingerprint, it) } == true &&
                 connectedPeerID(member.fingerprint) == null
         }
     }
 }
 
 /**
- * Speaks one hold into a group. The [listeners] are the members in range when it began, as on iOS.
- * Someone removed meanwhile hears no more of it, and once we are out of the group nobody does.
+ * Speaks one hold into a group. The [listeners] are the unblocked members in range when it began.
+ * Someone removed or blocked meanwhile hears no more of it, and once we are out of the group
+ * nobody does.
  */
 class GroupLiveVoiceTarget(
     override val groupID: ByteArray,
@@ -83,12 +88,13 @@ class GroupLiveVoiceTarget(
     private val listeners: Map<String, String>,
     /** The group as it is now, or null once we left it. */
     private val currentGroup: () -> BitchatGroup?,
+    private val isBlocked: (fingerprint: String) -> Boolean,
     private val sendFrame: (peerID: String, packet: ByteArray) -> Unit
 ) : LiveVoiceTarget {
     override fun send(packet: ByteArray) {
         val group = currentGroup() ?: return
         listeners.forEach { (fingerprint, peerID) ->
-            if (group.isMember(fingerprint)) sendFrame(peerID, packet)
+            if (group.isMember(fingerprint) && !isBlocked(fingerprint)) sendFrame(peerID, packet)
         }
     }
 }

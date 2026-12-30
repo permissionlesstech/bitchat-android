@@ -127,8 +127,9 @@ class GroupInbox(
         // Holding the group key does not make someone the author of a message.
         val member = group.memberWithSigningKey(plaintext.senderSigningKey) ?: return
         if (member.fingerprint == environment.myFingerprint()) return
-        if (environment.isBlocked(member.fingerprint)) return
+        if (environment.isMemberBlocked(record, member.fingerprint)) return
         learnRoute(plaintext, member, record)
+        if (plaintext.senderNostrPubkeyHex?.let { environment.isBlocked(member.fingerprint, it) } == true) return
 
         val nowMs = environment.nowMs
         if (plaintext.timestampMs !in 0..nowMs + MAX_CLOCK_SKEW_MS) return
@@ -245,7 +246,9 @@ class GroupInbox(
                 environment.favoriteNostrPubkeyHex(it.fingerprint) == pubkeyHex
         }
         if (belongsToSomeoneElse) return
-        if (store.recordVerifiedRoute(record.group.peerID, member, pubkeyHex)) onRouteLearned()
+        if (store.recordVerifiedRoute(record.group.peerID, member, pubkeyHex) &&
+            !environment.isBlocked(member.fingerprint, pubkeyHex)
+        ) onRouteLearned()
     }
 
     private fun waitForKey(waiting: Waiting, record: GroupRecord) {
@@ -306,7 +309,7 @@ class GroupInbox(
     ) {
         val group = record.group
         val ownFingerprint = environment.myFingerprint() ?: return
-        if (environment.isBlocked(admin)) return
+        if (environment.isMemberBlocked(record, admin)) return
         val nowMs = environment.nowMs
         val target = group.peerID to admin
         val lastMs = lastKeySyncMs[target]
@@ -317,7 +320,9 @@ class GroupInbox(
         if (peerID == null) environment.requestSession(admin)
         val pubkeyHex = group.member(admin)
             ?.let(environment::nostrPubkeyHex)
-            ?.takeIf { environment.isNostrConnected }
+            ?.takeIf {
+                environment.isNostrConnected && environment.isNostrRecipientAllowed(admin, it)
+            }
         if (peerID == null && pubkeyHex == null) return
 
         val request = GroupKeySyncRequest.makeSigned(
@@ -326,7 +331,7 @@ class GroupInbox(
         lastKeySyncMs[target] = nowMs
         peerID?.let { environment.sendState(request, PendingState.KEY_UPDATE, it) }
         pubkeyHex?.let {
-            environment.sendStateViaNostr(request, PendingState.KEY_UPDATE, it, group.peerID) {}
+            environment.sendStateViaNostr(request, PendingState.KEY_UPDATE, it, group.peerID, admin) {}
         }
     }
 

@@ -335,6 +335,70 @@ class CrewModeDeliveryTest {
     }
 
     @Test
+    fun `blocked members and Nostr keys skip pins and check-ins`() {
+        val group = network.relayTrip(alice, bob, carol)
+        alice.environment.blocked += bob.fingerprint
+        network.link(alice, bob)
+        val broadcastsBefore = alice.environment.broadcasts.size
+        val nostrBefore = alice.environment.nostrMessages.size
+        assertEquals(
+            CrewPinDispatch(accepted = true, sentOverRelays = false),
+            alice.coordinator.sendCrewLocationDetailed(group, pin, viaRelays = false)
+        )
+        assertTrue(alice.coordinator.sendCrewLocation(group, pin))
+        assertTrue(alice.coordinator.sendCrewCheckIn(group, CrewCheckInStatus.SOS, pin))
+        network.run()
+        assertEquals(broadcastsBefore, alice.environment.broadcasts.size)
+        assertEquals(nostrBefore + 2, alice.environment.nostrMessages.size)
+        assertEquals(1, carol.texts(group).size)
+        assertTrue(bob.texts(group).isEmpty())
+
+        network.disconnectRelays(alice)
+        assertFalse(alice.coordinator.sendCrewLocation(group, pin))
+        assertFalse(alice.coordinator.sendCrewCheckIn(group, CrewCheckInStatus.SOS, pin))
+        network.connectRelays(alice)
+
+        network.unlink(alice, bob)
+        alice.environment.blocked.clear()
+        alice.environment.blockedNostrPubkeys += bob.person.nostr.publicKeyHex.lowercase()
+        assertTrue(alice.coordinator.sendCrewLocation(group, pin))
+        network.run()
+        assertEquals(nostrBefore + 3, alice.environment.nostrMessages.size)
+        assertTrue(bob.crewRadar.activePins(group).isEmpty())
+
+        alice.environment.blockedNostrPubkeys.clear()
+        alice.environment.blocked += listOf(bob.fingerprint, carol.fingerprint)
+        assertFalse(alice.coordinator.sendCrewLocation(group, pin))
+        assertFalse(alice.coordinator.sendCrewCheckIn(group, CrewCheckInStatus.SOS, pin))
+        assertFalse(alice.coordinator.sendCrewCheckIn(group, CrewCheckInStatus.SAFE, location = null))
+        network.run()
+        assertEquals(nostrBefore + 3, alice.environment.nostrMessages.size)
+        assertTrue(alice.status("✅ Safe") is DeliveryStatus.Failed)
+    }
+
+    @Test
+    fun `blocking a member mid-flight cancels pin and check-in delivery`() {
+        val group = network.relayTrip(alice, bob, carol)
+        assertTrue(alice.coordinator.sendCrewLocation(group, pin))
+        assertTrue(alice.coordinator.sendCrewCheckIn(group, CrewCheckInStatus.SOS, pin))
+        alice.environment.blocked += bob.fingerprint
+        network.run()
+        assertEquals(pin, carol.crewRadar.activePins(group).single().location?.value)
+        assertEquals(1, carol.texts(group).size)
+        assertTrue(bob.crewRadar.activePins(group).isEmpty())
+        assertTrue(bob.texts(group).isEmpty())
+
+        assertTrue(alice.coordinator.sendCrewCheckIn(group, CrewCheckInStatus.NEED_HELP, pin))
+        alice.environment.blocked += carol.fingerprint
+        network.run()
+        val failed = alice.environment.messages.getValue(group).last()
+        assertEquals(
+            DeliveryStatus.Failed(alice.environment.text(GroupText.MESSAGE_NOT_DELIVERED)),
+            alice.environment.statuses[failed.id] ?: failed.deliveryStatus
+        )
+    }
+
+    @Test
     fun `only members count, and not when blocked, from the future or echoed back`() {
         val group = trip(bob)
         val record = bob.record

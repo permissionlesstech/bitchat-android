@@ -13,6 +13,7 @@ import com.bitchat.android.nostr.NostrRelayManager
 import com.bitchat.android.service.MeshForegroundService
 import com.bitchat.android.service.notifications.NotificationManager
 import com.bitchat.android.services.ContactIdentityResolver
+import com.bitchat.android.services.DataManager
 import com.bitchat.android.util.hexEncodedString
 import java.util.UUID
 import kotlinx.coroutines.Dispatchers
@@ -21,6 +22,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -53,8 +55,10 @@ class GroupRuntime private constructor(context: Context) :
         object : CrewReportOutbox.Relays {
             override val isAllowed get() = !isSuspended
             override val isConnected get() = environment.isNostrConnected
-            override fun publish(event: NostrEvent, onResult: (Boolean) -> Unit) =
-                publishReport(event, { isAllowed }, onResult)
+            override fun isEventAllowed(conversationID: String?, epoch: Long?) =
+                isAllowed && crewFinder.canBroadcastEpoch(conversationID, epoch)
+            override fun publish(event: NostrEvent, isAllowed: () -> Boolean, onResult: (Boolean) -> Unit) =
+                publishReport(event, isAllowed, onResult)
         }
     )
 
@@ -74,6 +78,7 @@ class GroupRuntime private constructor(context: Context) :
             ownReports.load()
         }
         watchRelays()
+        watchBlockList()
         runCatching { FavoritesPersistenceService.shared.addListener(favoritesListener) }
     }
 
@@ -104,13 +109,15 @@ class GroupRuntime private constructor(context: Context) :
         scope.launch { crewFindHelper.onBeacon(beacon) }
     }
 
-    override fun reportOwnBeacon(beacon: ByteArray) {
+    override fun reportOwnBeacon(beacon: ByteArray, conversationID: String, epoch: Long) {
         val recipientHex = CrewFindBeacon.publicKey(beacon)?.hexEncodedString() ?: return
         val nowMs = System.currentTimeMillis()
         // Where we are is in the beacon itself, signed and sealed for the crew.
         val report = CrewFindReport(nowMs, position = null, hops = 0, beacon)
-        CrewFindEvents.seal(report, recipientHex, nowMs)?.let(ownReports::add)
+        CrewFindEvents.seal(report, recipientHex, nowMs)?.let { ownReports.add(it, conversationID, epoch) }
     }
+
+    override fun discardOwnReports(conversationID: String) = ownReports.discard(conversationID)
 
     override fun onWipe(): Boolean {
         val isHelperWiped = crewFindHelper.wipe()
@@ -178,26 +185,19 @@ class GroupRuntime private constructor(context: Context) :
     /** How many other members can be reached over Nostr right now. */
     fun internetListenerCount(conversationID: String): Int {
         if (!environment.isNostrConnected) return 0
-        val group = currentGroup(conversationID) ?: return 0
+        val record = currentRecord(conversationID) ?: return 0
         return GroupVoice.internetListenerCount(
-            group,
-            environment.myFingerprint(),
-            environment.isNostrConnected,
-            environment::nostrPubkeyHex
-        )
+            record.group, environment.myFingerprint(), environment.isNostrConnected, environment::nostrPubkeyHex
+        ) { fp, pubkey -> environment.isRecipientAllowed(record, fp, pubkey) }
     }
 
     /** How many other members are reachable only over Nostr (not on the mesh) right now. */
     fun internetOnlyListenerCount(conversationID: String): Int {
         if (!environment.isNostrConnected) return 0
-        val group = currentGroup(conversationID) ?: return 0
+        val record = currentRecord(conversationID) ?: return 0
         return GroupVoice.internetOnlyListenerCount(
-            group,
-            environment.myFingerprint(),
-            environment.isNostrConnected,
-            environment::nostrPubkeyHex,
-            environment::connectedPeerID
-        )
+            record.group, environment.myFingerprint(), environment.isNostrConnected, environment::nostrPubkeyHex, environment::connectedPeerID
+        ) { fp, pubkey -> environment.isRecipientAllowed(record, fp, pubkey) }
     }
 
     /** Whether at least one other member can be reached over Nostr right now. */
@@ -241,6 +241,19 @@ class GroupRuntime private constructor(context: Context) :
                         ownReports.flush()
                     } else {
                         coordinator.onRelaysDisconnected()
+                    }
+                }
+        }
+    }
+
+    private fun watchBlockList() {
+        scope.launch {
+            DataManager.blockListVersionFlow
+                .filter { it != 0L }
+                .collect {
+                    if (!isSuspended) {
+                        coordinator.flush()
+                        ownReports.flush()
                     }
                 }
         }
