@@ -230,6 +230,16 @@ class NotificationManager(
     fun showPrivateMessageNotification(senderPeerID: String, senderNickname: String, messageContent: String) =
         conversations.showPrivateMessageNotification(senderPeerID, senderNickname, messageContent)
 
+    /**
+     * Show a notification for a private group message with per-sender attribution.
+     */
+    fun showGroupMessageNotification(
+        groupPeerID: String,
+        groupName: String,
+        senderNickname: String,
+        messageContent: String
+    ) = conversations.showGroupMessageNotification(groupPeerID, groupName, senderNickname, messageContent)
+
     /** Show a dedicated notification when the user is added to a private group. */
     fun showGroupInviteNotification(groupPeerID: String, groupName: String, notice: String) =
         groups.showGroupInviteNotification(groupPeerID, groupName, notice)

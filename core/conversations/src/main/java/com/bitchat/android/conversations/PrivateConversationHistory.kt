@@ -120,6 +120,7 @@ internal class PrivateConversationHistory(
             }
 
             merged.values.flatten().forEach { ledger.add(it.id) }
+            ledger.addAll(snapshot.storedMessageIDs)
             ledger.addAll(snapshot.deletedMessageIDs)
             state.displayNames.value =
                 snapshot.displayNames + state.displayNames.value

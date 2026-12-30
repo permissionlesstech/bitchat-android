@@ -30,12 +30,17 @@ internal class MediaChatMessages(
     private val meshService: MeshService
         get() = getMeshService()
 
-    /** Says [text] in the conversation something could not be sent to. */
-    fun addNotice(toPeerIDOrNull: String?, channelOrNull: String?, text: String) {
+    /**
+     * Says [text] in the conversation something could not be sent to. In a channel only while
+     * [requiredMessageID], if given, is still there.
+     */
+    fun addNotice(
+        toPeerIDOrNull: String?, channelOrNull: String?, text: String, requiredMessageID: String? = null
+    ) {
         val notice = BitchatMessage.appNotice(text)
         when {
             toPeerIDOrNull != null -> messageManager.addPrivateMessageNoUnread(toPeerIDOrNull, notice)
-            channelOrNull != null -> messageManager.addChannelMessage(channelOrNull, notice)
+            channelOrNull != null -> messageManager.addChannelMessage(channelOrNull, notice, requiredMessageID)
             else -> messageManager.addSystemMessage(text)
         }
     }

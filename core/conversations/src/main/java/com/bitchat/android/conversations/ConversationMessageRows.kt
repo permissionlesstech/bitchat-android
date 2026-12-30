@@ -21,6 +21,22 @@ internal class ConversationMessageRows(
             arrayOf(messageID)
         ).use { cursor -> if (cursor.moveToFirst()) codec.readMessage(cursor) else null }
 
+    /** Where a stored message is filed, and what is not part of the message itself. */
+    data class Placement(val conversationID: String, val arrivalSequence: Long, val isRead: Boolean)
+
+    fun placementOf(db: SQLiteDatabase, messageID: String): Placement? =
+        db.rawQuery(
+            "SELECT conversation_id, arrival_sequence, is_read FROM private_messages WHERE message_id = ?",
+            arrayOf(messageID)
+        ).use { cursor ->
+            if (!cursor.moveToFirst()) return@use null
+            Placement(
+                conversationID = cursor.string("conversation_id"),
+                arrivalSequence = cursor.long("arrival_sequence"),
+                isRead = cursor.boolean("is_read")
+            )
+        }
+
     /** Returns false, and changes nothing, if a message with this ID is stored already. */
     fun insertIfAbsent(
         db: SQLiteDatabase,
@@ -39,32 +55,19 @@ internal class ConversationMessageRows(
         return true
     }
 
-    /**
-     * Stores [message] in the place of [oldMessageID], keeping its arrival position. Returns null if
-     * the old row is gone or the new ID is already stored.
-     */
+    /** Stores [message] in the place of [oldMessageID], at [arrivalSequence]. */
     fun replace(
         db: SQLiteDatabase,
         oldMessageID: String,
+        arrivalSequence: Long,
         conversationID: String,
         message: BitchatMessage,
         isRead: Boolean
-    ): ConversationUpsertResult? {
-        val sequence = db.rawQuery(
-            "SELECT arrival_sequence FROM private_messages WHERE message_id = ?",
-            arrayOf(oldMessageID)
-        ).use { cursor -> if (cursor.moveToFirst()) cursor.getLong(0) else null }
-            ?: return null
-        val newIDStored = db.rawQuery(
-            "SELECT 1 FROM private_messages WHERE message_id = ?",
-            arrayOf(message.id)
-        ).use { it.moveToFirst() }
-        if (newIDStored) return null
-
+    ): ConversationUpsertResult {
         val attachmentCandidates = attachments.candidates(db, listOf(oldMessageID))
         db.delete("private_messages", "message_id = ?", arrayOf(oldMessageID))
         val values = codec.messageValues(message, conversationID, isRead)
-            .apply { put("arrival_sequence", sequence) }
+            .apply { put("arrival_sequence", arrivalSequence) }
         db.insertOrThrow("private_messages", null, values)
         attachments.register(db, message)
         return ConversationUpsertResult(
@@ -73,20 +76,24 @@ internal class ConversationMessageRows(
         )
     }
 
-    /** Returns false if the message does not exist (any more). */
-    fun replaceContent(db: SQLiteDatabase, messageID: String, content: String): Boolean {
-        val current = find(db, messageID) ?: return false
-        val replacement = current.copy(content = content)
+    /** Deletes a message whose shared ID is stored already. Returns the files nothing uses any more. */
+    fun deleteDuplicate(db: SQLiteDatabase, messageID: String): Set<String> {
+        val attachmentCandidates = attachments.candidates(db, listOf(messageID))
+        db.delete("private_messages", "message_id = ?", arrayOf(messageID))
+        return attachments.unreferencedPaths(db, attachmentCandidates)
+    }
+
+    fun replaceContent(db: SQLiteDatabase, message: BitchatMessage, content: String) {
+        val replacement = message.copy(content = content)
         db.update(
             "private_messages",
             ContentValues().apply {
                 put("payload_ciphertext", codec.encryptMessagePayload(replacement))
             },
             "message_id = ?",
-            arrayOf(messageID)
+            arrayOf(message.id)
         )
         attachments.register(db, replacement)
-        return true
     }
 
     /** Marks messages that were still being sent as failed. */
@@ -127,12 +134,6 @@ internal class ConversationMessageRows(
             arrayOf(messageID)
         )
     }
-
-    fun isRead(db: SQLiteDatabase, messageID: String): Boolean =
-        db.rawQuery(
-            "SELECT is_read FROM private_messages WHERE message_id = ?",
-            arrayOf(messageID)
-        ).use { cursor -> cursor.moveToFirst() && cursor.boolean("is_read") }
 
     /** Marks everything stored for [conversationID] read except [notShownMessageIDs]. */
     fun markConversationRead(

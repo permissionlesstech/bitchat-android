@@ -216,11 +216,7 @@ class GroupInbox(
             notifyCheckIn(checkIn)
         } else if (!environment.isViewing(group.peerID) && withinNotifyWindow) {
             val text = notificationText(message, group.peerID) ?: return
-            environment.notify(
-                group.peerID,
-                environment.text(GroupText.NOTIFICATION_TITLE, sender, group.name),
-                text
-            )
+            environment.notifyGroupMessage(group.peerID, group.name, sender, text)
         }
     }
 

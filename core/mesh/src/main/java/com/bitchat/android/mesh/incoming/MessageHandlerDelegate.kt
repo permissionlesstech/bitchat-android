@@ -14,7 +14,6 @@ interface MessageHandlerDelegate {
     // Peer management
     fun addOrUpdatePeer(peerID: String, nickname: String): Boolean
     fun removePeer(peerID: String)
-    fun updatePeerNickname(peerID: String, nickname: String)
     fun getPeerNickname(peerID: String): String?
     fun getNetworkSize(): Int
     fun getMyNickname(): String?
@@ -53,6 +52,7 @@ interface MessageHandlerDelegate {
     ): com.bitchat.android.noise.NoiseDecryptionResult?
     fun verifyEd25519Signature(signature: ByteArray, data: ByteArray, publicKey: ByteArray): Boolean
     fun getAuthenticatedSigningKey(noisePublicKey: ByteArray): ByteArray? = null
+    fun isPrivateMediaPinned(noisePublicKey: ByteArray): Boolean
     
     // Noise protocol operations
     fun hasNoiseSession(peerID: String): Boolean

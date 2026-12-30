@@ -181,12 +181,12 @@ class ChannelManager(
      * refused. There is no encrypted channel format, and the transport would carry the content
      * as plaintext, so callers must check this before echoing anything locally.
      */
-    fun refuseSendIfPasswordProtected(channel: String): Boolean {
+    fun refuseSendIfPasswordProtected(channel: String, requiredMessageID: String? = null): Boolean {
         if (!isChannelPasswordProtected(channel)) return false
-        addChannelMessage(
+        messageManager.addChannelMessage(
             channel,
             BitchatMessage.appNotice(strings.get(R.string.channel_send_protected)),
-            senderPeerID = null
+            requiredMessageID
         )
         return true
     }

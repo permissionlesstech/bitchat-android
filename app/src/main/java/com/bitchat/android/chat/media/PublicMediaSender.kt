@@ -5,6 +5,7 @@ import com.bitchat.android.R
 import com.bitchat.android.chat.ChannelManager
 import com.bitchat.android.chat.ChatState
 import com.bitchat.android.chat.MessageManager
+import com.bitchat.android.conversations.AppStateStore
 import com.bitchat.android.mesh.MeshPacketUtils
 import com.bitchat.android.mesh.MeshService
 import com.bitchat.android.model.BitchatFilePacket
@@ -47,18 +48,18 @@ internal class PublicMediaSender(
         replacedMessageID: String?
     ) {
         if (!channelOrNull.isNullOrBlank()) {
-            if (channelManager.refuseSendIfPasswordProtected(channelOrNull)) return
             if (channelOrNull !in state.getJoinedChannelsValue()) {
                 // Left while the file was being prepared, so it is for nobody any more.
-                withContext(mediaWorkDispatcher) { File(filePath).delete() }
+                if (replacedMessageID == null) withContext(mediaWorkDispatcher) { File(filePath).delete() }
                 return
             }
+            if (channelManager.refuseSendIfPasswordProtected(channelOrNull, replacedMessageID)) return
         }
 
         val payload = withContext(mediaWorkDispatcher) { filePacket.encode() }
             ?: run {
                 Log.e(TAG, "Failed to encode file packet for broadcast send")
-                messages.addNotice(null, channelOrNull, getString(R.string.media_not_sent))
+                messages.addNotice(null, channelOrNull, getString(R.string.media_not_sent), replacedMessageID)
                 return
             }
 
@@ -81,12 +82,17 @@ internal class PublicMediaSender(
         )
 
         if (!channelOrNull.isNullOrBlank()) {
-            channelManager.addChannelMessage(channelOrNull, message, meshService.myPeerID)
+            if (replacedMessageID != null) {
+                if (!AppStateStore.replaceFailedChannelMessage(channelOrNull, replacedMessageID, message)) return
+                state.setChannelMessages(AppStateStore.channelMessages.value)
+            } else {
+                channelManager.addChannelMessage(channelOrNull, message, meshService.myPeerID)
+            }
         } else {
             messageManager.addMessage(message)
+            // Only now, as a file goes with the last message that uses it.
+            replacedMessageID?.let(messageManager::removeMessageById)
         }
-        // Only now, as a file goes with the last message that uses it.
-        replacedMessageID?.let(messageManager::removeMessageById)
 
         transfers.track(transferId, message.id)
 

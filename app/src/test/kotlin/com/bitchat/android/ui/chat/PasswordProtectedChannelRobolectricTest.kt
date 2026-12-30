@@ -12,8 +12,16 @@ import com.bitchat.android.chat.media.MediaSendingManager
 import com.bitchat.android.conversations.AppStateStore
 import com.bitchat.android.language.EnglishStrings
 import com.bitchat.android.mesh.MeshService
+import com.bitchat.android.model.BitchatMessage
+import com.bitchat.android.model.BitchatMessageType
+import com.bitchat.android.model.DeliveryStatus
+import com.bitchat.android.model.MessageAuthor
+import com.bitchat.android.services.DataManager
+import com.bitchat.android.services.FavoritesAccess
+import com.bitchat.android.services.routing.MessageRouterAccess
 import java.nio.charset.StandardCharsets
 import java.util.Base64
+import java.util.Date
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -33,9 +41,6 @@ import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
-import com.bitchat.android.services.DataManager
-import com.bitchat.android.services.FavoritesAccess
-import com.bitchat.android.services.routing.MessageRouterAccess
 
 /**
  * No encrypted channel format exists, so a password-protected channel cannot carry messages and
@@ -229,5 +234,30 @@ class PasswordProtectedChannelRobolectricTest {
 
         assertNull(state.getCurrentChannelValue())
         assertTrue(state.getMessagesValue().last().content.contains(channel))
+    }
+
+    @Test
+    fun `refusing a protected channel retry suppresses the notice after clear or leave`() {
+        joinAndProtect()
+        val failed = BitchatMessage(
+            id = "FAILED-MEDIA", sender = "me", content = "synthetic-photo.jpg", type = BitchatMessageType.Image,
+            timestamp = Date(), channel = channel, deliveryStatus = DeliveryStatus.Failed("err"), author = MessageAuthor.Me
+        )
+        messages.addChannelMessage(channel, failed)
+        state.setCurrentChannel("#other")
+
+        assertTrue(channels.refuseSendIfPasswordProtected(channel, requiredMessageID = failed.id))
+        assertTrue(timeline().last().content.startsWith("not sent:"))
+
+        messages.clearChannelMessages(channel)
+        assertTrue(channels.refuseSendIfPasswordProtected(channel, requiredMessageID = failed.id))
+        assertTrue(timeline().isEmpty())
+        assertNull(state.getUnreadChannelMessagesValue()[channel])
+
+        channels.leaveChannel(channel)
+        assertTrue(channels.refuseSendIfPasswordProtected(channel, requiredMessageID = failed.id))
+        assertFalse(channel in AppStateStore.channelMessages.value)
+        assertFalse(channel in state.getChannelMessagesValue())
+        assertNull(state.getUnreadChannelMessagesValue()[channel])
     }
 }

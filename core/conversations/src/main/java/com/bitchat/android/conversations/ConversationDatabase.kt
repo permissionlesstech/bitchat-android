@@ -106,6 +106,10 @@ internal class ConversationDatabase(
     fun loadPhotosAndFiles(conversationID: String): List<BitchatMessage> =
         reader.loadPhotosAndFiles(readableDatabase, conversationID)
 
+    /**
+     * Stores [message], or updates its read state if it is stored already. An ID that another
+     * conversation uses is refused, so a sender cannot pull that conversation into their own.
+     */
     fun upsertMessage(
         conversationID: String,
         aliases: Set<String>,
@@ -117,48 +121,29 @@ internal class ConversationDatabase(
         if (normalizedID.isBlank()) {
             return ConversationUpsertResult(inserted = false, orphanedMediaPaths = emptySet())
         }
+        val normalizedAliases = aliasIndex.normalize(normalizedID, aliases)
         val now = System.currentTimeMillis()
         val orphanedMediaPaths = linkedSetOf<String>()
         var messageInserted = false
         writableDatabase.inTransaction {
             if (deletions.isDeleted(this, message.id)) return@inTransaction
+            val existing = messageRows.placementOf(this, message.id)
+            if (existing != null &&
+                !aliasIndex.isSameConversation(this, existing.conversationID, normalizedAliases)
+            ) {
+                return@inTransaction
+            }
             aliasIndex.merge(
                 db = this,
                 targetConversationID = normalizedID,
-                aliases = aliases + normalizedID,
+                aliases = normalizedAliases,
                 displayName = displayName,
                 now = now
             )
-            messageInserted = messageRows.insertIfAbsent(this, message, normalizedID, isRead)
-            if (!messageInserted) {
-                val existingConversation = rawQuery(
-                    "SELECT conversation_id, is_read FROM private_messages WHERE message_id = ?",
-                    arrayOf(message.id)
-                ).use { cursor ->
-                    if (cursor.moveToFirst()) {
-                        cursor.string("conversation_id") to cursor.boolean("is_read")
-                    } else {
-                        null
-                    }
-                }
-                if (existingConversation != null) {
-                    val canonicalExisting = aliasIndex.resolve(
-                        this,
-                        existingConversation.first
-                    )
-                    if (!canonicalExisting.equals(normalizedID, ignoreCase = true)) {
-                        aliasIndex.merge(
-                            db = this,
-                            targetConversationID = normalizedID,
-                            aliases = aliases + canonicalExisting,
-                            displayName = displayName,
-                            now = now
-                        )
-                    }
-                    if (isRead && !existingConversation.second) {
-                        messageRows.markRead(this, message.id)
-                    }
-                }
+            if (existing == null) {
+                messageInserted = messageRows.insertIfAbsent(this, message, normalizedID, isRead)
+            } else if (isRead && !existing.isRead) {
+                messageRows.markRead(this, message.id)
             }
             aliasIndex.updateMetadata(this, normalizedID, displayName, now)
             orphanedMediaPaths += retention.pruneConversation(this, normalizedID)
@@ -183,11 +168,28 @@ internal class ConversationDatabase(
     /**
      * Points a message at new content, such as a just-downloaded media file. That file adds media
      * bytes no insert accounted for, so the retention limits are enforced right away.
-     * `replaced` is false if the message does not exist (any more).
+     * `replaced` is false if the message does not exist (any more), is not the [expected] one, or
+     * belongs to another conversation than [conversationID].
      */
-    fun replaceMessageContent(messageID: String, content: String): ConversationContentReplacement {
+    fun replaceMessageContent(
+        expected: BitchatMessage,
+        content: String,
+        conversationID: String? = null,
+        aliases: Set<String> = emptySet()
+    ): ConversationContentReplacement {
+        val normalizedAliases = conversationID?.trim()?.takeIf(String::isNotBlank)
+            ?.let { aliasIndex.normalize(it, aliases) }
         val replaced = writableDatabase.inTransaction {
-            messageRows.replaceContent(this, messageID, content)
+            val placement = messageRows.placementOf(this, expected.id) ?: return@inTransaction false
+            val stored = messageRows.find(this, expected.id) ?: return@inTransaction false
+            val sameConversation = normalizedAliases != null &&
+                aliasIndex.isSameConversation(this, placement.conversationID, normalizedAliases)
+            if (normalizedAliases != null && !sameConversation) return@inTransaction false
+            if (!stored.matchesContentReplacementTarget(expected, allowLiveVoiceFallback = sameConversation)) {
+                return@inTransaction false
+            }
+            messageRows.replaceContent(this, stored, content)
+            true
         }
         return ConversationContentReplacement(
             replaced = replaced,
@@ -289,8 +291,8 @@ internal class ConversationDatabase(
     /**
      * Stores [message] in the place of [oldMessageID], keeping its arrival position, so a message
      * that learns its shared ID does not move to the end of the conversation. It stays read if the
-     * old row was, or if [isRead] says so. Falls back to a plain upsert when the old row is gone or
-     * the new ID is already stored.
+     * old row was, or if [isRead] says so. Falls back to a plain upsert when the old row is gone;
+     * refuses cross-conversation ID collisions.
      */
     fun replaceMessage(
         oldMessageID: String,
@@ -300,22 +302,49 @@ internal class ConversationDatabase(
         message: BitchatMessage,
         isRead: Boolean
     ): ConversationUpsertResult {
+        val refused = ConversationUpsertResult(inserted = false, orphanedMediaPaths = emptySet())
         val normalizedID = conversationID.trim()
-        var isNowRead = isRead
+        if (normalizedID.isBlank()) return refused
+        val normalizedAliases = aliasIndex.normalize(normalizedID, aliases)
         val replaced = writableDatabase.inTransaction {
-            if (normalizedID.isBlank() || deletions.isDeleted(this, message.id)) {
-                null
-            } else {
-                isNowRead = isRead || messageRows.isRead(this, oldMessageID)
-                messageRows.replace(this, oldMessageID, normalizedID, message, isNowRead)
-            }
-        }
-        return replaced
-            ?: upsertMessage(normalizedID, aliases, displayName, message, isNowRead).let { result ->
-                result.copy(
-                    orphanedMediaPaths = result.orphanedMediaPaths + deleteMessage(oldMessageID)
+            if (deletions.isDeleted(this, message.id)) return@inTransaction refused
+            val oldRow = messageRows.placementOf(this, oldMessageID)
+            val ownsOldRow = oldRow != null &&
+                aliasIndex.isSameConversation(this, oldRow.conversationID, normalizedAliases)
+            val isNowRead = isRead || (ownsOldRow && oldRow?.isRead == true)
+
+            val newRow = messageRows.placementOf(this, message.id)
+            if (newRow != null) {
+                if (!aliasIndex.isSameConversation(this, newRow.conversationID, normalizedAliases)) {
+                    return@inTransaction refused
+                }
+                if (isNowRead && !newRow.isRead) messageRows.markRead(this, message.id)
+                return@inTransaction refused.copy(
+                    orphanedMediaPaths = if (oldMessageID != message.id && ownsOldRow) {
+                        messageRows.deleteDuplicate(this, oldMessageID)
+                    } else {
+                        emptySet()
+                    }
                 )
             }
+            if (oldRow == null) return@inTransaction null
+            if (!ownsOldRow) return@inTransaction refused
+
+            val now = System.currentTimeMillis()
+            aliasIndex.merge(
+                db = this,
+                targetConversationID = normalizedID,
+                aliases = normalizedAliases,
+                displayName = displayName,
+                now = now
+            )
+            val result = messageRows.replace(
+                this, oldMessageID, oldRow.arrivalSequence, normalizedID, message, isNowRead
+            )
+            aliasIndex.updateMetadata(this, normalizedID, displayName, now)
+            result
+        }
+        return replaced ?: upsertMessage(normalizedID, aliases, displayName, message, isRead)
     }
 
     fun deleteMessage(messageID: String): Set<String> =

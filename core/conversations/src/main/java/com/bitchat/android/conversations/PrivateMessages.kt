@@ -45,25 +45,34 @@ internal class PrivateMessages(
             } ?: canonicalID
             val messages = map[matchingKey].orEmpty().toMutableList()
             val index = messages.indexOfFirst { it.id == msg.id }
-            val contentChanged = index >= 0 && messages[index].content != msg.content
+            val previous = messages.getOrNull(index)
             if (index >= 0) {
                 messages[index] = msg
             } else {
+                if (msg.id in ledger) return
                 messages += msg
                 ledger.add(msg.id)
             }
             map[matchingKey] = messages
             state.messages.value = ContactDirectory.canonicalizePrivateChats(map)
+            val aliases = identities.aliasesOf(peerID, canonicalID)
             state.repository?.upsertMessage(
                 conversationID = canonicalID,
-                aliases = identities.aliasesOf(peerID, canonicalID),
+                aliases = aliases,
                 displayName = ContactDirectory.resolve(canonicalID).displayName,
                 message = msg,
                 isRead = forceRead || isReadOnArrival(canonicalID, msg)
             )
             // The stored row keeps the first content it was given, which for a live recording is the
             // partial file that is gone by now.
-            if (contentChanged) state.repository?.replaceMessageContent(msg.id, msg.content)
+            if (previous != null && previous.content != msg.content) {
+                state.repository?.replaceMessageContent(
+                    expected = previous,
+                    content = msg.content,
+                    conversationID = canonicalID,
+                    aliases = aliases
+                )
+            }
         }
     }
 
@@ -86,7 +95,9 @@ internal class PrivateMessages(
             val matchingKey = map.keys.firstOrNull {
                 ContactDirectory.canonicalConversationId(it).equals(canonicalID, ignoreCase = true)
             } ?: canonicalID
-            val messages = map[matchingKey].orEmpty()
+            val existing = map[matchingKey].orEmpty()
+            if (existing.none { it.id == replacement.id } && replacement.id in ledger) return
+            val messages = existing
                 .filterNot { it.id == replacement.id }
                 .toMutableList()
             val index = messages.indexOfFirst { it.id == oldID }
@@ -218,24 +229,47 @@ internal class PrivateMessages(
         .firstNotNullOfOrNull { messages -> messages.firstOrNull { it.id == messageID } }
         ?.deliveryStatus is DeliveryStatus.Failed
 
+    /** The conversation that holds exactly this [message], not just one with the same ID. */
+    fun conversationIdForPrivateMessage(message: BitchatMessage): String? = synchronized(lock) {
+        state.messages.value.entries
+            .firstOrNull { (_, messages) -> messages.any { it.matchesContentReplacementTarget(message) } }
+            ?.key?.let(ContactDirectory::canonicalConversationId)
+    }
+
     /**
      * Points a received media message at its downloaded file. Returns false if the change could not
      * be stored or the message no longer exists; the caller then still owns the file. Once stored,
      * the file belongs to the message even if this process's view of it was cleared meanwhile.
      */
-    suspend fun replacePrivateMessageContent(messageID: String, content: String): Boolean {
+    suspend fun replacePrivateMessageContent(
+        expected: BitchatMessage,
+        content: String,
+        conversationID: String?
+    ): Boolean {
+        val canonicalID = conversationID?.let(ContactDirectory::canonicalConversationId)
+        val aliases = if (conversationID != null && canonicalID != null) {
+            identities.aliasesOf(conversationID, canonicalID)
+        } else {
+            emptySet()
+        }
         val (repository, generation) = synchronized(lock) {
             if (state.writesSuspended) return false
             state.repository to state.generation
         }
-        if (repository?.replaceMessageContentAndWait(messageID, content) != true) return false
+        if (repository?.replaceMessageContentAndWait(expected, content, canonicalID, aliases) != true) {
+            return false
+        }
         synchronized(lock) {
             if (generation != state.generation) return true
-            state.messages.value = state.messages.value.mapValues { (_, messages) ->
-                if (messages.none { it.id == messageID }) {
+            fun BitchatMessage.isTarget() =
+                matchesContentReplacementTarget(expected, allowLiveVoiceFallback = canonicalID != null)
+            state.messages.value = state.messages.value.mapValues { (key, messages) ->
+                val sameConversation = canonicalID == null ||
+                    ContactDirectory.canonicalConversationId(key).equals(canonicalID, ignoreCase = true)
+                if (!sameConversation || messages.none { it.isTarget() }) {
                     messages
                 } else {
-                    messages.map { if (it.id == messageID) it.copy(content = content) else it }
+                    messages.map { if (it.isTarget()) it.copy(content = content) else it }
                 }
             }
         }

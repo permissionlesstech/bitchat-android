@@ -695,6 +695,77 @@ class NotificationManagerTest {
     }
 
     @Test
+    fun `group notification marks group conversation and keeps each sender name`() {
+        manager.showGroupMessageNotification(groupPeerID, "Trail Crew", "alice", "I'm at the north gate")
+        manager.showGroupMessageNotification(groupPeerID, "Trail Crew", "bob", "ok")
+
+        val notification = shadowOf(systemManager).getNotification(groupPeerID.hashCode())
+        // MessagingStyle replaces EXTRA_TITLE with "<conversationTitle>: <latestSender>" for groups.
+        assertEquals("Trail Crew: bob", notification.extras.getString(Notification.EXTRA_TITLE))
+        assertEquals("Trail Crew", notification.extras.getString(Notification.EXTRA_CONVERSATION_TITLE))
+        val shortcut = ShortcutManagerCompat.getDynamicShortcuts(application)
+            .firstOrNull { it.id == notification.shortcutId }
+        assertEquals("Trail Crew", shortcut?.shortLabel?.toString())
+        val launchIntent = shadowOf(notification.contentIntent).savedIntent
+        assertEquals("Trail Crew", launchIntent.getStringExtra(NotificationManager.EXTRA_SENDER_NICKNAME))
+
+        val style = messagingStyleOf(notification)
+        assertTrue(style.isGroupConversation)
+        assertEquals("Trail Crew", style.conversationTitle?.toString())
+        assertEquals(
+            listOf("alice" to "I'm at the north gate", "bob" to "ok"),
+            style.messages.map { it.person?.name?.toString() to it.text?.toString() }
+        )
+        // Android groups consecutive senders by key before falling back to their names.
+        style.messages.forEach { assertNull(it.person?.key) }
+        assertEquals(Notification.VISIBILITY_PRIVATE, notification.visibility)
+        assertEquals("New private message", notification.publicVersion.title())
+        assertEquals("Open bitchat to view it", notification.publicVersion.body())
+        assertNull(NotificationCompat.MessagingStyle.extractMessagingStyleFromNotification(notification.publicVersion))
+        val markRead = shadowOf(notification.actions.single().actionIntent).savedIntent
+        assertEquals(NotificationManager.ACTION_MARK_CONVERSATION_READ, markRead.action)
+        assertEquals(groupPeerID, markRead.getStringExtra(NotificationManager.EXTRA_PEER_ID))
+    }
+
+    @Test
+    fun `direct notification keeps one person when a contact changes name`() {
+        manager.showPrivateMessageNotification(dmPeerID, "alice", "first")
+        manager.showPrivateMessageNotification(dmPeerID, "alice renamed", "second")
+
+        val style = messagingStyleOf(shadowOf(systemManager).getNotification(dmPeerID.hashCode()))
+        assertFalse(style.isGroupConversation)
+        assertNull(style.conversationTitle)
+        assertEquals(
+            listOf("alice renamed" to dmPeerID, "alice renamed" to dmPeerID),
+            style.messages.map { it.person?.name?.toString() to it.person?.key }
+        )
+    }
+
+    @Test
+    fun `summary notification includes group name for single and multiple group messages`() {
+        fun summaryLines(): Set<String> =
+            shadowOf(systemManager).getNotification(999)
+                .extras.getCharSequenceArray(Notification.EXTRA_TEXT_LINES)
+                .orEmpty().map(CharSequence::toString).toSet()
+
+        manager.showPrivateMessageNotification(dmPeerID, "carol", "hey")
+        manager.showGroupMessageNotification(groupPeerID, "Trail Crew", "alice", "north gate")
+        assertEquals(
+            setOf("carol: hey", "Trail Crew: alice: north gate"),
+            summaryLines()
+        )
+
+        manager.showGroupMessageNotification(groupPeerID, "Trail Crew", "bob", "ok")
+        assertEquals(
+            setOf("carol: hey", "Trail Crew: 2 messages"),
+            summaryLines()
+        )
+    }
+
+    private fun messagingStyleOf(notification: Notification): NotificationCompat.MessagingStyle =
+        requireNotNull(NotificationCompat.MessagingStyle.extractMessagingStyleFromNotification(notification))
+
+    @Test
     fun `private message notification with empty or whitespace nickname falls back instead of crashing shortcut publishing`() {
         manager.showPrivateMessageNotification(dmPeerID, "", "first message")
 

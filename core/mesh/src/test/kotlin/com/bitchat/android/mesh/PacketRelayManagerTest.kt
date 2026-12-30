@@ -157,6 +157,25 @@ class PacketRelayManagerTest {
         verify(delegate, never()).sendToPeer(any(), any())
     }
 
+    @Test
+    fun `final relay with TTL 1 forwards routed packet to recipient at TTL 0`() = runTest {
+        val packet = createPacket(listOf(hexStringToPeerBytes(myPeerID)), finalRecipientID).copy(version = 2u, ttl = 1u)
+        whenever(delegate.sendToPeer(any(), any())).thenReturn(true)
+        packetRelayManager.handlePacketRelay(RoutedPacket(packet, otherPeerID))
+        val captor = argumentCaptor<RoutedPacket>()
+        verify(delegate).sendToPeer(org.mockito.kotlin.eq(finalRecipientID), captor.capture())
+        assertEquals(0u.toUByte(), captor.firstValue.packet.ttl)
+        verify(delegate, never()).broadcastPacket(any())
+    }
+
+    @Test
+    fun `intermediate relay drops routed packet arriving with TTL 0`() = runTest {
+        val packet = createPacket(listOf(hexStringToPeerBytes(myPeerID), hexStringToPeerBytes(nextHopPeerID)), finalRecipientID).copy(version = 2u, ttl = 0u)
+        packetRelayManager.handlePacketRelay(RoutedPacket(packet, otherPeerID))
+        verify(delegate, never()).sendToPeer(any(), any())
+        verify(delegate, never()).broadcastPacket(any())
+    }
+
     private fun hexStringToPeerBytes(hex: String): ByteArray {
         val result = ByteArray(8)
         var idx = 0

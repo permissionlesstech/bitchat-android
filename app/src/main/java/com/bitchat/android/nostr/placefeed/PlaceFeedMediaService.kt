@@ -2,10 +2,10 @@ package com.bitchat.android.nostr.placefeed
 
 import android.content.Context
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import android.graphics.Matrix
 import android.net.Uri
 import androidx.exifinterface.media.ExifInterface
+import com.bitchat.android.features.file.decodeSampledBytes
 import com.bitchat.android.features.media.remote.BlossomClient
 import com.bitchat.android.nostr.protocol.NostrProtocol
 import com.bitchat.android.nostr.protocol.toHexString
@@ -22,6 +22,9 @@ import java.security.MessageDigest
  */
 object PlaceFeedMediaService {
     private const val MAX_IMAGE_DIMENSION = 1600
+    private const val MAX_INPUT_SIDE = 16_384
+    private const val MAX_DECODED_SIDE = 4_096
+    private const val MAX_DECODED_BYTES = 48L * 1024L * 1024L
     private const val MAX_UPLOAD_BYTES = 2 * 1024 * 1024 // 2 MiB
     private const val MAX_DOWNLOAD_BYTES = 4 * 1024 * 1024 // 4 MiB
     private const val JPEG_QUALITY = 84
@@ -74,8 +77,13 @@ object PlaceFeedMediaService {
             out.toByteArray()
         } ?: throw IOException("Unable to read selected image")
 
-        val decoded = decodeSampled(rawBytes, MAX_IMAGE_DIMENSION)
-            ?: throw IOException("Unsupported or corrupted image")
+        val decoded = decodeSampledBytes(
+            bytes = rawBytes,
+            maxInputSide = MAX_INPUT_SIDE,
+            maxDecodedSide = MAX_DECODED_SIDE,
+            maxBytes = MAX_DECODED_BYTES,
+            targetMaxSide = MAX_IMAGE_DIMENSION,
+        ) ?: throw IOException("Unsupported or corrupted image")
 
         // Re-encoding drops the EXIF orientation tag, so bake the orientation into the pixels
         // first; otherwise portrait camera photos upload sideways.
@@ -144,22 +152,6 @@ object PlaceFeedMediaService {
             mediaCache.clear()
             cachedBytesTotal = 0
         }
-    }
-
-    /**
-     * Decodes [bytes] with a power-of-two `inSampleSize` so a large camera photo is never held
-     * in memory at full resolution; [scaleDownIfNeeded] then trims it to the exact bound.
-     */
-    private fun decodeSampled(bytes: ByteArray, maxDimension: Int): Bitmap? {
-        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
-        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
-        var sample = 1
-        while (maxOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= maxDimension) {
-            sample *= 2
-        }
-        val options = BitmapFactory.Options().apply { inSampleSize = sample }
-        return BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)
     }
 
     private fun exifOrientation(bytes: ByteArray): Int = try {

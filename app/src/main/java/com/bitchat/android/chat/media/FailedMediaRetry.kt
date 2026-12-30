@@ -84,7 +84,9 @@ internal class FailedMediaRetry(
                 if (!isFailedPublicMessage(message.id)) return@launch
                 val exists = withContext(mediaWorkDispatcher) { File(filePath).isFile }
                 if (!exists) {
-                    messages.addNotice(null, message.channel, getString(R.string.media_retry_file_gone))
+                    messages.addNotice(
+                        null, message.channel, getString(R.string.media_retry_file_gone), message.id
+                    )
                     return@launch
                 }
                 fileSender.readAndSend(

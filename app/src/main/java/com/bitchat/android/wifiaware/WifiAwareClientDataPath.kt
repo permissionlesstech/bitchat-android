@@ -39,10 +39,7 @@ internal class WifiAwareClientDataPath(
         peerHandle: PeerHandle,
         payload: ByteArray
     ) {
-        if (!WifiAwareDiscoveryMessages.hasServerReadyPort(payload)) {
-            return
-        }
-
+        val port = WifiAwareDiscoveryMessages.serverReadyPort(payload) ?: return
         val peerId = resolveServerReadyPeerId(peerHandle, payload) ?: return
         if (peerId == myPeerID) return
         if (roles.amIServerFor(peerId)) return
@@ -60,8 +57,6 @@ internal class WifiAwareClientDataPath(
         if (!connectionTracker.addPendingConnection(peerId)) {
             return
         }
-
-        val port = WifiAwareDiscoveryMessages.serverReadyPort(payload)
 
         val subSession = sessions.subscribe ?: run {
             Log.d(TAG, "CLIENT: subscribe session missing for server-ready from ${peerId.take(8)}")

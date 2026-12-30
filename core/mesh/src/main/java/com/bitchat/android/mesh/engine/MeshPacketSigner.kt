@@ -2,11 +2,8 @@ package com.bitchat.android.mesh.engine
 
 import android.util.Log
 import com.bitchat.android.crypto.EncryptionService
-import com.bitchat.android.mesh.MeshPacketUtils
 import com.bitchat.android.mesh.graph.RoutePlanner
 import com.bitchat.android.protocol.BitchatPacket
-import com.bitchat.android.protocol.SpecialRecipients
-import com.bitchat.android.util.toHexString
 
 /** Attaches a source route to addressed packets and signs them with this peer's Ed25519 key. */
 internal class MeshPacketSigner(
@@ -42,20 +39,8 @@ internal class MeshPacketSigner(
         return routed.copy(signature = signature)
     }
 
-    private fun withRoute(packet: BitchatPacket): BitchatPacket {
-        return try {
-            val recipient = packet.recipientID
-            if (recipient == null || recipient.contentEquals(SpecialRecipients.BROADCAST)) return packet
-            val path = RoutePlanner.shortestPath(myPeerID, recipient.toHexString())
-            if (path == null || path.size < 3) return packet.copy(route = null)
-            packet.copy(
-                route = path.subList(1, path.size - 1).map(MeshPacketUtils::hexStringToByteArray),
-                version = 2u
-            )
-        } catch (_: Exception) {
-            packet
-        }
-    }
+    private fun withRoute(packet: BitchatPacket): BitchatPacket =
+        RoutePlanner.applyRoute(myPeerID, packet)
 
     private companion object {
         const val TAG = "MeshPacketSigner"

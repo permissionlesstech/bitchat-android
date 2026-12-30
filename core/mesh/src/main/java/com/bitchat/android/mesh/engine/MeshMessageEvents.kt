@@ -50,10 +50,6 @@ internal class MeshMessageEvents(
         gossip().removeGroupMessagesFrom(peerID)
     }
 
-    override fun updatePeerNickname(peerID: String, nickname: String) {
-        peerManager.addOrUpdatePeer(peerID, nickname)
-    }
-
     override fun getPeerNickname(peerID: String): String? = peerManager.getPeerNickname(peerID)
 
     override fun getNetworkSize(): Int = peerManager.getActivePeerCount()
@@ -129,6 +125,9 @@ internal class MeshMessageEvents(
 
     override fun getAuthenticatedSigningKey(noisePublicKey: ByteArray): ByteArray? =
         peerState().persistedSigningKeyFor(noisePublicKey)
+
+    override fun isPrivateMediaPinned(noisePublicKey: ByteArray): Boolean =
+        peerState().isPrivateMediaPinned(noisePublicKey)
 
     // Noise sessions
 

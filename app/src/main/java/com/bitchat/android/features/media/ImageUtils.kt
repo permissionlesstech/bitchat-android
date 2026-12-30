@@ -8,6 +8,8 @@ import android.net.Uri
 import androidx.collection.LruCache
 import androidx.exifinterface.media.ExifInterface
 import com.bitchat.android.features.file.ImageBoundsCache
+import com.bitchat.android.features.file.imageBytesPerPixel
+import com.bitchat.android.features.file.safeImageSampleSize
 import java.io.File
 import java.io.FileOutputStream
 import java.io.InputStream
@@ -114,6 +116,10 @@ object ImageUtils {
             .coerceIn(4L * 1024L * 1024L, 16L * 1024L * 1024L)
             .toInt()
 
+    private const val MAX_CHAT_THUMBNAIL_INPUT_SIDE = 16_384
+    private const val MAX_CHAT_THUMBNAIL_DECODED_SIDE = 4_096
+    private const val MAX_CHAT_THUMBNAIL_BYTES = 12L * 1024L * 1024L
+
     private val chatThumbnailCache = ChatThumbnailCache()
 
     /**
@@ -136,7 +142,9 @@ object ImageUtils {
     /** Request size for a chat card: the card width, and height from the photo's aspect ratio. */
     fun chatThumbnailRequest(srcWidth: Int, srcHeight: Int, cardWidthPx: Int): Pair<Int, Int> {
         if (srcWidth <= 0 || srcHeight <= 0 || cardWidthPx <= 0) return cardWidthPx to cardWidthPx
-        val height = (cardWidthPx.toLong() * srcHeight / srcWidth).toInt().coerceAtLeast(1)
+        val height = (cardWidthPx.toLong() * srcHeight / srcWidth)
+            .coerceIn(1L, Int.MAX_VALUE.toLong())
+            .toInt()
         return cardWidthPx to height
     }
 
@@ -153,23 +161,38 @@ object ImageUtils {
         if (path.isBlank() || cardWidthPx <= 0) return null
         val key = ThumbnailCacheKey(path, cardWidthPx, 0)
         chatThumbnailCache.get(key)?.let { return it }
+        val bounds = runCatching {
+            val opts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeFile(path, opts)
+            opts
+        }.getOrNull() ?: return null
+        val boundedSample = safeImageSampleSize(
+            width = bounds.outWidth,
+            height = bounds.outHeight,
+            bytesPerPixel = imageBytesPerPixel(bounds.outConfig),
+            maxInputSide = MAX_CHAT_THUMBNAIL_INPUT_SIDE,
+            maxDecodedSide = MAX_CHAT_THUMBNAIL_DECODED_SIDE,
+            maxBytes = MAX_CHAT_THUMBNAIL_BYTES,
+        ) ?: return null
+        ImageBoundsCache.put(path, bounds.outWidth, bounds.outHeight)
+        val (reqWidth, reqHeight) = chatThumbnailRequest(
+            bounds.outWidth,
+            bounds.outHeight,
+            cardWidthPx,
+        )
+        val baseSample = bitmapInSampleSize(bounds.outWidth, bounds.outHeight, reqWidth, reqHeight)
+        val sample = maxOf(baseSample, boundedSample)
         val decoded = runCatching {
-            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-            BitmapFactory.decodeFile(path, bounds)
-            if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return@runCatching null
-            ImageBoundsCache.put(path, bounds.outWidth, bounds.outHeight)
-            val (reqWidth, reqHeight) = chatThumbnailRequest(
-                bounds.outWidth,
-                bounds.outHeight,
-                cardWidthPx,
-            )
-            val options = BitmapFactory.Options().apply {
-                inSampleSize = bitmapInSampleSize(bounds.outWidth, bounds.outHeight, reqWidth, reqHeight)
-            }
+            val options = BitmapFactory.Options().apply { inSampleSize = sample }
             BitmapFactory.decodeFile(path, options)
         }.getOrNull() ?: return null
         chatThumbnailCache.put(key, decoded)
         return decoded
+    }
+
+    fun clearChatThumbnailCache() {
+        chatThumbnailCache.clear()
+        ImageBoundsCache.clear()
     }
 
     private fun rotateBitmap(src: Bitmap, degrees: Int): Bitmap {

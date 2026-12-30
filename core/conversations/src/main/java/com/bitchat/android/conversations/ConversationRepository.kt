@@ -210,14 +210,29 @@ class ConversationRepository constructor(
     }
 
     /** [replaceMessageContentAndWait], queued behind the writes already under way. */
-    fun replaceMessageContent(messageID: String, content: String) {
-        scope.launch { replaceMessageContentAndWait(messageID, content) }
+    fun replaceMessageContent(
+        expected: BitchatMessage,
+        content: String,
+        conversationID: String? = null,
+        aliases: Set<String> = emptySet()
+    ) {
+        scope.launch { replaceMessageContentAndWait(expected, content, conversationID, aliases) }
     }
 
-    suspend fun replaceMessageContentAndWait(messageID: String, content: String): Boolean =
+    suspend fun replaceMessageContentAndWait(
+        expected: BitchatMessage,
+        content: String,
+        conversationID: String? = null,
+        aliases: Set<String> = emptySet()
+    ): Boolean =
         withContext(dispatcher) {
             try {
-                val result = database.replaceMessageContent(messageID, content)
+                val result = database.replaceMessageContent(
+                    expected = expected,
+                    content = content,
+                    conversationID = conversationID,
+                    aliases = aliases
+                )
                 deleteStoredMedia(result.orphanedMediaPaths)
                 publishUnread()
                 result.replaced

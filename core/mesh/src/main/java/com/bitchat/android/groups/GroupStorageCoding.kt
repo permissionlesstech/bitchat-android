@@ -19,6 +19,11 @@ object GroupStorageCoding {
         add("departed", JsonObject().apply {
             snapshot.departedEpochs.forEach { (id, epoch) -> addProperty(id, epoch) }
         })
+        if (snapshot.unsolicitedDepartedEpochs.isNotEmpty()) {
+            add("unsolicitedDeparted", JsonObject().apply {
+                snapshot.unsolicitedDepartedEpochs.forEach { (id, epoch) -> addProperty(id, epoch) }
+            })
+        }
     }.toString().toByteArray()
 
     fun decodeGroups(data: ByteArray): GroupSnapshot {
@@ -26,11 +31,17 @@ object GroupStorageCoding {
         val records = root.objects("groups").mapNotNull { json ->
             runCatching { decodeRecord(json) }.getOrNull()
         }
-        val departed = root.getAsJsonObject("departed")?.entrySet().orEmpty().mapNotNull { entry ->
-            runCatching { entry.key to entry.value.asLong }.getOrNull()
-        }
-        return GroupSnapshot(records.associateBy { it.group.peerID }, departed.toMap())
+        return GroupSnapshot(
+            records.associateBy { it.group.peerID },
+            decodeEpochs(root, "departed"),
+            decodeEpochs(root, "unsolicitedDeparted")
+        )
     }
+
+    private fun decodeEpochs(root: JsonObject, key: String): Map<String, Long> =
+        root[key]?.takeIf { it.isJsonObject }?.asJsonObject?.entrySet().orEmpty().mapNotNull { entry ->
+            runCatching { entry.key to entry.value.asLong }.getOrNull()
+        }.toMap()
 
     fun encodeOutbox(messages: List<OutboxMessage>): ByteArray =
         array(messages, ::encodeMessage).toString().toByteArray()
@@ -72,6 +83,7 @@ object GroupStorageCoding {
                 addProperty("at", retired.retiredAtMs)
             }
         })
+        addProperty("wasProtectedAtJoin", record.wasProtectedAtJoin)
     }
 
     private fun decodeRecord(json: JsonObject): GroupRecord? {
@@ -116,7 +128,8 @@ object GroupStorageCoding {
                     retired["at"].asLong
                 )
             },
-            json["findable"]?.asBoolean ?: false
+            json["findable"]?.asBoolean ?: false,
+            json["wasProtectedAtJoin"]?.asBoolean ?: true
         )
     }
 

@@ -1,15 +1,11 @@
 package com.bitchat.android.bridge
 
-import com.bitchat.android.mesh.BridgeOutboundPolicy
 import com.bitchat.android.mesh.MeshBridgeTraffic
-import com.bitchat.android.mesh.MeshBridgeTrafficHandler
 import com.bitchat.android.mesh.PacketAdmission
 import com.bitchat.android.mesh.PacketProcessor
 import com.bitchat.android.mesh.PacketProcessorDelegate
 import com.bitchat.android.mesh.peer.VerifiedAnnouncement
-import com.bitchat.android.model.IdentityAnnouncement
 import com.bitchat.android.model.NostrCarrierPacket
-import com.bitchat.android.model.PeerCapabilities
 import com.bitchat.android.model.RoutedPacket
 import com.bitchat.android.protocol.BitchatPacket
 import com.bitchat.android.protocol.MessageType
@@ -57,7 +53,7 @@ class BridgePacketRoutingTest {
             override suspend fun handleNoiseHandshake(routed: RoutedPacket): Boolean = false
             override suspend fun handleNoiseEncrypted(routed: RoutedPacket): Boolean = false
             override suspend fun handleAnnounce(routed: RoutedPacket, verified: VerifiedAnnouncement?) = false
-            override suspend fun handleMessage(routed: RoutedPacket) = Unit
+            override suspend fun handleMessage(routed: RoutedPacket): Boolean = true
             override suspend fun handleLeave(routed: RoutedPacket) = Unit
             override fun handleFragment(packet: BitchatPacket): BitchatPacket? = null
             override fun handleRequestSync(routed: RoutedPacket) = Unit
@@ -177,7 +173,7 @@ class BridgePacketRoutingTest {
             override suspend fun handleNoiseHandshake(routed: RoutedPacket): Boolean = false
             override suspend fun handleNoiseEncrypted(routed: RoutedPacket): Boolean = false
             override suspend fun handleAnnounce(routed: RoutedPacket, verified: VerifiedAnnouncement?) = false
-            override suspend fun handleMessage(routed: RoutedPacket) = Unit
+            override suspend fun handleMessage(routed: RoutedPacket): Boolean = true
             override suspend fun handleLeave(routed: RoutedPacket) = Unit
             override fun handleFragment(packet: BitchatPacket): BitchatPacket? = null
             override fun handleRequestSync(routed: RoutedPacket) = Unit
@@ -269,7 +265,7 @@ class BridgePacketRoutingTest {
             override suspend fun handleNoiseHandshake(routed: RoutedPacket): Boolean = false
             override suspend fun handleNoiseEncrypted(routed: RoutedPacket): Boolean = false
             override suspend fun handleAnnounce(routed: RoutedPacket, verified: VerifiedAnnouncement?) = false
-            override suspend fun handleMessage(routed: RoutedPacket) = Unit
+            override suspend fun handleMessage(routed: RoutedPacket): Boolean = true
             override suspend fun handleLeave(routed: RoutedPacket) = Unit
             override fun handleFragment(packet: BitchatPacket): BitchatPacket? = null
             override fun handleRequestSync(routed: RoutedPacket) = Unit

@@ -36,7 +36,7 @@ internal class ConversationHistoryReader(
             selectionArgs = null,
             orderBy = "arrival_sequence ASC",
             displayNameConversationID = null
-        )
+        ).copy(storedMessageIDs = loadStoredMessageIDs(db))
     }
 
     fun loadConversation(db: SQLiteDatabase, conversationID: String): PersistedConversationSnapshot {
@@ -130,6 +130,11 @@ internal class ConversationHistoryReader(
             }
         }
     }
+
+    private fun loadStoredMessageIDs(db: SQLiteDatabase): Set<String> =
+        db.query("private_messages", arrayOf("message_id"), null, null, null, null, null).use { cursor ->
+            buildSet { while (cursor.moveToNext()) add(cursor.getString(0)) }
+        }
 
     private fun loadDeletedMessageIDs(db: SQLiteDatabase): Set<String> {
         db.query(

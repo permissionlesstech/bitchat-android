@@ -78,7 +78,7 @@ internal fun ImageMessageContent(
         decodeSettled = true
     }
 
-    PaperSwap(bmp == null && decodeSettled) { isUnavailable ->
+    PaperSwap(bmp == null && decodeSettled && onCancelSend == null && message.sendProgress == null) { isUnavailable ->
         if (isUnavailable) {
             Text(
                 text = stringResource(com.bitchat.android.R.string.image_unavailable),
@@ -105,6 +105,8 @@ internal fun ImageMessageContent(
 
 /** Proportions assumed for a photo whose dimensions are not known yet (a photo-like 4:3). */
 private const val PLACEHOLDER_ASPECT = 4f / 3f
+private const val MIN_CARD_ASPECT = 1f / 3f
+private const val MAX_CARD_ASPECT = 3f
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -125,6 +127,7 @@ private fun ImageMessageCard(
     val aspect by animateFloatAsState(
         (bounds?.aspectRatio ?: bmp?.let { it.width.toFloat() / it.height.toFloat() })
             ?.takeIf { it.isFinite() && it > 0f }
+            ?.coerceIn(MIN_CARD_ASPECT, MAX_CARD_ASPECT)
             ?: PLACEHOLDER_ASPECT,
         tween(BitchatMotion.STANDARD_MS, easing = FastOutSlowInEasing),
         label = "photoAspect",

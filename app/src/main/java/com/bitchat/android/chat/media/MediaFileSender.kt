@@ -38,10 +38,12 @@ internal class MediaFileSender(
                 val file = File(filePath)
                 if (!file.exists()) {
                     Log.e(TAG, "Media file does not exist")
-                    messages.addNotice(toPeerIDOrNull, channelOrNull, getString(R.string.media_not_sent))
+                    messages.addNotice(
+                        toPeerIDOrNull, channelOrNull, getString(R.string.media_not_sent), replacedMessageID
+                    )
                     return@withContext null
                 }
-                if (rejectIfOversized(file, toPeerIDOrNull, channelOrNull)) {
+                if (rejectIfOversized(file, toPeerIDOrNull, channelOrNull, replacedMessageID)) {
                     return@withContext null
                 }
                 val (fileName, mimeType) = nameAndMimeType(file)
@@ -63,7 +65,9 @@ internal class MediaFileSender(
             throw e
         } catch (e: Exception) {
             Log.e(TAG, "Media send failed: ${e.message}", e)
-            messages.addNotice(toPeerIDOrNull, channelOrNull, getString(R.string.media_not_sent))
+            messages.addNotice(
+                toPeerIDOrNull, channelOrNull, getString(R.string.media_not_sent), replacedMessageID
+            )
         }
     }
 
@@ -75,7 +79,8 @@ internal class MediaFileSender(
     private fun rejectIfOversized(
         file: File,
         toPeerIDOrNull: String?,
-        channelOrNull: String?
+        channelOrNull: String?,
+        requiredMessageID: String?
     ): Boolean {
         val size = file.length()
         if (size <= MAX_FILE_SIZE) return false
@@ -83,7 +88,7 @@ internal class MediaFileSender(
         val sizeMb = size / (1024 * 1024)
         val maxMb = MAX_FILE_SIZE / (1024 * 1024)
         val text = getString(R.string.file_too_large_to_send).format(file.name, sizeMb, maxMb)
-        messages.addNotice(toPeerIDOrNull, channelOrNull, text)
+        messages.addNotice(toPeerIDOrNull, channelOrNull, text, requiredMessageID)
         return true
     }
 }

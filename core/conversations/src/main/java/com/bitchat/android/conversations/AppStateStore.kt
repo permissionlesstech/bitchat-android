@@ -5,6 +5,7 @@ import com.bitchat.android.favorites.FavoritesPersistenceService
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.BitchatMessageType
 import com.bitchat.android.model.DeliveryStatus
+import com.bitchat.android.model.MessageAuthor
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -22,7 +23,7 @@ object AppStateStore {
 
     private val ledger = MessageIdLedger()
     private val peerPresence = PeerPresenceState(lock = this)
-    private val channelTimelines = ChannelTimelineState(lock = this, ledger)
+    private val channelTimelines = ChannelTimelineState(lock = this, ledger, ::discardUnusedChannelMediaLocked)
     private val privateState = PrivateConversationState(lock = this)
     private val publicTimeline = PublicTimelineState(lock = this, ledger, privateState)
     private val privateIdentities = PrivateConversationIdentities(privateState)
@@ -181,8 +182,14 @@ object AppStateStore {
 
     // --- Channel timelines
 
-    fun addChannelMessage(channel: String, msg: BitchatMessage) =
-        channelTimelines.addChannelMessage(channel, msg)
+    fun addChannelMessage(
+        channel: String,
+        msg: BitchatMessage,
+        requiredMessageID: String? = null
+    ): Boolean = channelTimelines.addChannelMessage(channel, msg, requiredMessageID)
+
+    fun replaceFailedChannelMessage(channel: String, replacedID: String, msg: BitchatMessage): Boolean =
+        channelTimelines.replaceFailedChannelMessage(channel, replacedID, msg)
 
     fun setChannelMessageWireID(channel: String, messageID: String, wireMessageID: String) =
         channelTimelines.setChannelMessageWireID(channel, messageID, wireMessageID)
@@ -209,6 +216,21 @@ object AppStateStore {
     fun discardRefusedMedia(message: BitchatMessage) {
         if (message.type !in MEDIA_MESSAGE_TYPES || isPublicMediaPath(message.content)) return
         privateState.repository?.nearby?.deleteUnusedMedia(message)
+    }
+
+    /** Deletes outgoing channel files dropped from memory when no other timeline or store uses them. */
+    private fun discardUnusedChannelMediaLocked(dropped: Collection<BitchatMessage>) {
+        if (privateState.writesSuspended || dropped.isEmpty()) return
+        val nearby = privateState.repository?.nearby ?: return
+        val candidates = dropped
+            .filter { it.author == MessageAuthor.Me && it.type in MEDIA_MESSAGE_TYPES && it.content.isNotBlank() }
+            .distinctBy(BitchatMessage::content)
+        if (candidates.isEmpty()) return
+        val shownPaths = (sequenceOf(publicMessages.value) + channelMessages.value.values)
+            .flatten()
+            .filter { it.type in MEDIA_MESSAGE_TYPES }
+            .mapTo(HashSet(), BitchatMessage::content)
+        candidates.filterNot { it.content in shownPaths }.forEach(nearby::deleteUnusedMedia)
     }
 
     /** Whether a public message shows the file at [path], even if the system deleted it since. */
@@ -261,8 +283,14 @@ object AppStateStore {
     fun isFailedPrivateMessage(messageID: String): Boolean =
         privateMessageState.isFailedPrivateMessage(messageID)
 
-    suspend fun replacePrivateMessageContent(messageID: String, content: String): Boolean =
-        privateMessageState.replacePrivateMessageContent(messageID, content)
+    fun conversationIdForPrivateMessage(message: BitchatMessage): String? =
+        privateMessageState.conversationIdForPrivateMessage(message)
+
+    suspend fun replacePrivateMessageContent(
+        expected: BitchatMessage,
+        content: String,
+        conversationID: String? = null
+    ): Boolean = privateMessageState.replacePrivateMessageContent(expected, content, conversationID)
 
     fun removePrivateMessage(messageID: String) = privateMessageState.removePrivateMessage(messageID)
 

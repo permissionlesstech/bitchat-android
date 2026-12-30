@@ -19,10 +19,12 @@ internal object WifiAwareDiscoveryMessages {
             .array()
     }
 
-    fun hasServerReadyPort(payload: ByteArray): Boolean = payload.size >= Int.SIZE_BYTES
-
-    fun serverReadyPort(payload: ByteArray): Int =
-        ByteBuffer.wrap(payload, 0, Int.SIZE_BYTES).order(ByteOrder.BIG_ENDIAN).int
+    /** Null if [payload] names no port a server can listen on. */
+    fun serverReadyPort(payload: ByteArray): Int? {
+        if (payload.size < Int.SIZE_BYTES) return null
+        return ByteBuffer.wrap(payload, 0, Int.SIZE_BYTES).order(ByteOrder.BIG_ENDIAN).int
+            .takeIf { it in 1..65535 }
+    }
 
     /** Null for peers that send only their port. */
     fun serverReadyPeerId(payload: ByteArray): String? {

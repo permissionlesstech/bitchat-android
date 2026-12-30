@@ -2,6 +2,7 @@ package com.bitchat.android.conversations
 
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.BitchatMessageType
+import java.io.File
 
 /** Messages whose content is the path of a file. */
 internal val MEDIA_MESSAGE_TYPES = setOf(
@@ -37,5 +38,26 @@ data class PersistedConversationSnapshot(
     val deletedMessageIDs: Set<String>,
     val displayNames: Map<String, String> = emptyMap(),
     val receivedAtByMessageID: Map<String, Long> = emptyMap(),
-    val arrivalSequenceByMessageID: Map<String, Long> = emptyMap()
+    val arrivalSequenceByMessageID: Map<String, Long> = emptyMap(),
+    val storedMessageIDs: Set<String> = emptySet()
 )
+
+/**
+ * Whether this is the message [expected] describes, so that new content reaches no other one that
+ * uses the same ID. With [allowLiveVoiceFallback] a live recording also matches while it is partial.
+ */
+internal fun BitchatMessage.matchesContentReplacementTarget(
+    expected: BitchatMessage,
+    allowLiveVoiceFallback: Boolean = false
+): Boolean =
+    id == expected.id &&
+        type == expected.type &&
+        sender == expected.sender &&
+        senderPeerID == expected.senderPeerID &&
+        senderNostrPubkey == expected.senderNostrPubkey &&
+        (content == expected.content ||
+            (allowLiveVoiceFallback &&
+                type == BitchatMessageType.Audio &&
+                wireMessageID != null &&
+                wireMessageID == expected.wireMessageID &&
+                File(content).name.startsWith("voice_live_")))

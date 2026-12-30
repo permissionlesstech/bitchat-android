@@ -66,8 +66,8 @@ class MessageManager(
     
     // MARK: - Channel Message Management
     
-    fun addChannelMessage(channel: String, message: BitchatMessage) {
-        AppStateStore.addChannelMessage(channel, message)
+    fun addChannelMessage(channel: String, message: BitchatMessage, requiredMessageID: String? = null) {
+        if (!AppStateStore.addChannelMessage(channel, message, requiredMessageID)) return
         state.setChannelMessages(AppStateStore.channelMessages.value)
         
         // Update unread count if not currently viewing this channel

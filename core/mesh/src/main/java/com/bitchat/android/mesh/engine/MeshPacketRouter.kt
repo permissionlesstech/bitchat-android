@@ -63,12 +63,13 @@ internal class MeshPacketRouter(
             }
         }
 
-    override suspend fun handleMessage(routed: RoutedPacket) {
-        if (!messageHandler.handleMessage(routed)) return
+    override suspend fun handleMessage(routed: RoutedPacket): Boolean {
+        if (!messageHandler.handleMessage(routed)) return false
         val packet = routed.packet
         val isSynced = packet.type == MessageType.MESSAGE.value ||
             packet.type == MessageType.FILE_TRANSFER.value
         if (isSynced && BroadcastPacketPolicy.isBroadcast(packet)) recordForGossip(packet)
+        return true
     }
 
     override suspend fun handleGroupMessage(routed: RoutedPacket): Boolean {

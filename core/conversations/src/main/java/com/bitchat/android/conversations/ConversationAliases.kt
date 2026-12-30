@@ -88,6 +88,25 @@ internal class ConversationAliases(private val codec: ConversationRowCodec) {
         }
     }
 
+    /** [conversationID] and all its [aliases], without blanks. */
+    fun normalize(conversationID: String, aliases: Set<String>): Set<String> =
+        (aliases + conversationID)
+            .map(String::trim)
+            .filter(String::isNotBlank)
+            .toSet()
+
+    /** Whether [storedConversationID] is the conversation that [normalizedAliases] stand for. */
+    fun isSameConversation(
+        db: SQLiteDatabase,
+        storedConversationID: String,
+        normalizedAliases: Set<String>
+    ): Boolean {
+        val stored = resolve(db, storedConversationID)
+        return normalizedAliases.any { alias ->
+            alias.equals(stored, ignoreCase = true) || resolve(db, alias).equals(stored, ignoreCase = true)
+        }
+    }
+
     fun updateMetadata(
         db: SQLiteDatabase,
         conversationID: String,

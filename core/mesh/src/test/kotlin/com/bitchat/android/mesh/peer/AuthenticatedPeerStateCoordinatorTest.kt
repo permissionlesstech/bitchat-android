@@ -295,6 +295,30 @@ class AuthenticatedPeerStateCoordinatorTest {
         assertEquals(0, applyCalls)
     }
 
+    @Test
+    fun `isPrivateMediaPinned by noise key works without live session and fails closed on invalid length`() {
+        val store = MemoryStore()
+        val unpinnedKey = ByteArray(32) { 0x45 }
+        store.pins += fingerprint(remoteStatic)
+        val coordinator = AuthenticatedPeerStateCoordinator(
+            scope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
+            authenticatedSessionProvider = { null },
+            withAuthenticatedSession = { _, _, _ -> false },
+            store = store,
+            localStateProvider = { localState },
+            applyAuthenticatedState = { _, _, _ -> },
+            sendState = { _, _, _ -> true },
+            onResolution = {},
+            proofTimeoutMs = 5_000
+        )
+
+        assertTrue(coordinator.isPrivateMediaPinned(remoteStatic))
+        assertFalse(coordinator.isPrivateMediaPinned(unpinnedKey))
+        assertTrue(coordinator.isPrivateMediaPinned(ByteArray(0)))
+        assertTrue(coordinator.isPrivateMediaPinned(ByteArray(31) { 0x11 }))
+        assertTrue(coordinator.isPrivateMediaPinned(ByteArray(33) { 0x11 }))
+    }
+
     private fun fingerprint(key: ByteArray): String =
         MessageDigest.getInstance("SHA-256").digest(key).joinToString("") { "%02x".format(it) }
 }

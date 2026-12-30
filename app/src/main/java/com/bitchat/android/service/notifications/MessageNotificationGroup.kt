@@ -19,7 +19,9 @@ internal data class PendingNotification(
     val senderNickname: String,
     val messageContent: String,
     val timestamp: Long,
-    val isReply: Boolean = false
+    val isReply: Boolean = false,
+    /** Set for messages of a private group, whose senders differ. */
+    val groupName: String? = null
 )
 
 /**
@@ -81,10 +83,12 @@ internal class MessageNotificationGroup(
         pendingNotifications.entries.take(5).forEach { (peerID, notifications) ->
             val latestNotif = notifications.last()
             val count = notifications.size
+            val groupName = latestNotif.groupName
             val line = if (count == 1) {
-                "${latestNotif.senderNickname}: ${latestNotif.messageContent}"
+                val message = "${latestNotif.senderNickname}: ${latestNotif.messageContent}"
+                if (groupName != null) "$groupName: $message" else message
             } else {
-                "${latestNotif.senderNickname}: $count messages"
+                "${groupName ?: latestNotif.senderNickname}: $count messages"
             }
             style.addLine(line)
         }

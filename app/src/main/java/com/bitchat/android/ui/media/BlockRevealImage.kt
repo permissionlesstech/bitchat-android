@@ -1,13 +1,10 @@
 package com.bitchat.android.ui.media
 
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 
@@ -59,7 +56,7 @@ private fun DrawScope.drawProgressive(
         dstH = canvasH
         dstW = canvasH * imageRatio
     }
-    val left = 0f
+    val left = (canvasW - dstW) / 2f
     val top = (canvasH - dstH) / 2f
 
     // Precompute integer edges to avoid 1px gaps due to rounding
