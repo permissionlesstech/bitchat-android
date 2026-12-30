@@ -79,6 +79,8 @@ import com.bitchat.android.core.ui.component.paper.PaperButtonStyle
 import com.bitchat.android.core.ui.component.paper.PaperDot
 import com.bitchat.android.core.ui.component.paper.PaperEmptyState
 import com.bitchat.android.core.ui.component.paper.PaperIcons
+import com.bitchat.android.core.ui.component.paper.PaperIsland
+import com.bitchat.android.core.ui.component.paper.PaperIslandAction
 import com.bitchat.android.core.ui.component.paper.PaperReveal
 import com.bitchat.android.core.ui.component.paper.PaperRevealStyle
 import com.bitchat.android.core.ui.component.paper.PaperShapes
@@ -181,26 +183,28 @@ internal fun PlaceFeedTimeline(
                 )
             },
             actions = {
-                PaperReveal(showFeed, style = PaperRevealStyle.Inline) {
-                    PlaceFeedTopBarAction(
-                        imageVector = if (searchOpen) PaperIcons.Close else PaperIcons.Search,
-                        description = stringResource(
-                            if (searchOpen) R.string.close_plain else R.string.place_feed_search
-                        ),
-                        // Ink while a search is open or still narrowing the feed.
-                        active = searchOpen || query.text.isNotEmpty(),
-                        onClick = {
-                            searchOpen = !searchOpen
-                            focusSearch = searchOpen
-                            if (!searchOpen) query.onTextChange("")
-                        }
+                PaperIsland {
+                    PaperReveal(showFeed, style = PaperRevealStyle.Inline) {
+                        PaperIslandAction(
+                            icon = if (searchOpen) PaperIcons.Close else PaperIcons.Search,
+                            contentDescription = stringResource(
+                                if (searchOpen) R.string.close_plain else R.string.place_feed_search
+                            ),
+                            // Ink while a search is open or still narrowing the feed.
+                            active = searchOpen || query.text.isNotEmpty(),
+                            onClick = {
+                                searchOpen = !searchOpen
+                                focusSearch = searchOpen
+                                if (!searchOpen) query.onTextChange("")
+                            }
+                        )
+                    }
+                    PaperIslandAction(
+                        icon = PaperIcons.Settings,
+                        contentDescription = stringResource(R.string.place_feed_settings_title),
+                        onClick = onOpenSettings
                     )
                 }
-                PlaceFeedTopBarAction(
-                    imageVector = PaperIcons.Settings,
-                    description = stringResource(R.string.place_feed_settings_title),
-                    onClick = onOpenSettings
-                )
             }
         )
 
@@ -462,6 +466,7 @@ private fun ColumnScope.FeedContent(
         isSending = ui.isSending,
         isMining = ui.isMining,
         onSend = onSend,
+        reach = placeReach(feed.place?.geohash, isReply = false),
         // The body already says it when no relay can be reached.
         error = feed.error.takeUnless { it == PlaceFeedError.NO_RELAYS && body != FeedBody.POSTS },
         onDismissError = onDismissError
@@ -582,34 +587,20 @@ private fun PlaceName(place: PlaceFeedTarget?, locating: Boolean) {
                 ?: stringResource(R.string.place_feed_scope_live)
             else -> place.locationName?.takeIf { it.isNotBlank() }
         }
-        // "teleported" is never the part that gets cut: a long place name gives way first.
-        val teleported = place != null && !place.isLiveDerived
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            if (subtitle != null) {
-                Text(
-                    text = subtitle,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = palette.inkMuted,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f, fill = false)
-                )
-            }
-            if (teleported) {
-                Text(
-                    text = if (subtitle != null) {
-                        " · " + stringResource(R.string.place_feed_scope_remote)
-                    } else {
-                        stringResource(R.string.place_feed_scope_remote)
-                    },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = palette.inkMuted,
-                    maxLines = 1,
-                    softWrap = false
-                )
-            }
-        }
+        subtitle?.let { PlaceSubtitle(it) }
     }
+}
+
+/** The name of a place, under its geohash. */
+@Composable
+internal fun PlaceSubtitle(name: String) {
+    Text(
+        text = name,
+        style = MaterialTheme.typography.bodySmall,
+        color = LocalPaperPalette.current.inkMuted,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis
+    )
 }
 
 /** How far the title's pressed pill extends past its content on each side. */

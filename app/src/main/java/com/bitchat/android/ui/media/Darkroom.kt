@@ -50,6 +50,10 @@ internal val ViewerButtonSize = 44.dp
 /** Behind text and glyphs that lie on the picture itself, which may be any colour. */
 internal val PictureScrim = Color.Black.copy(alpha = 0.55f)
 
+/** The frame around the part of a clip that is kept, and what is written on it. */
+internal val TrimYellow = Color(0xFFFFC83D)
+internal val OnTrimYellow = Color(0xFF231900)
+
 /** On air, recording, or a signal about to break: one strong red on every picture, in every theme. */
 private val PictureRed = Color(0xFFDC2F26)
 
