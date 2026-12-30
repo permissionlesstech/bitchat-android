@@ -31,4 +31,11 @@ class MessageTimeTest {
     fun `the time follows the zone it is asked for`() {
         assertEquals("18:35", show(is24Hour = true, zone = "Asia/Kolkata"))
     }
+
+    @Test
+    fun `a 12 hour watch follows the locale field order`() {
+        val korean = messageTimeFormat(false, Locale.KOREA, TimeZone.getTimeZone("UTC")).format(afternoon)
+        assertTrue(korean, korean.contains("1:05"))
+        assertTrue(korean, korean.indexOf("1:05") > 0)
+    }
 }

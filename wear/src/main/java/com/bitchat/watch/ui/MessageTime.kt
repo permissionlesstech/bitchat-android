@@ -10,9 +10,21 @@ import java.util.Locale
 import java.util.TimeZone
 
 /** The clock of a message, the way the watch is set to show time. */
+internal fun messageTimePattern(is24Hour: Boolean, locale: Locale): String {
+    if (is24Hour) return "HH:mm"
+    val best = DateFormat.getBestDateTimePattern(locale, "hma")
+    // Robolectric returns the skeleton unchanged. SimpleDateFormat then reads
+    // "hma" as hour + unpadded minute, so 1:05 PM becomes "15PM".
+    if (best.contains("mm") || best.contains(':')) return best
+    return if (best.startsWith("a") || locale.language in setOf("ko", "ja", "zh")) {
+        "a h:mm"
+    } else {
+        "h:mm a"
+    }
+}
+
 internal fun messageTimeFormat(is24Hour: Boolean, locale: Locale, zone: TimeZone): SimpleDateFormat =
-    SimpleDateFormat(if (is24Hour) "HH:mm" else "h:mm a", locale)
-        .apply { timeZone = zone }
+    SimpleDateFormat(messageTimePattern(is24Hour, locale), locale).apply { timeZone = zone }
 
 /** Read again on each composition, so a new time zone or clock setting takes effect. */
 @Composable
