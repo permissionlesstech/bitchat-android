@@ -460,10 +460,6 @@ class BluetoothMeshService(private val context: Context) : TransportBridgeServic
                 gossipSyncManager.removeGroupMessagesFrom(peerID)
             }
             
-            override fun updatePeerNickname(peerID: String, nickname: String) {
-                peerManager.addOrUpdatePeer(peerID, nickname)
-            }
-            
             override fun getPeerNickname(peerID: String): String? {
                 return peerManager.getPeerNickname(peerID)
             }
@@ -561,6 +557,9 @@ class BluetoothMeshService(private val context: Context) : TransportBridgeServic
 
             override fun getAuthenticatedSigningKey(noisePublicKey: ByteArray): ByteArray? =
                 authenticatedPeerState.persistedSigningKeyFor(noisePublicKey)
+
+            override fun isPrivateMediaPinned(noisePublicKey: ByteArray): Boolean =
+                authenticatedPeerState.isPrivateMediaPinned(noisePublicKey)
             
             // Noise protocol operations
             override fun hasNoiseSession(peerID: String): Boolean {
@@ -816,9 +815,9 @@ class BluetoothMeshService(private val context: Context) : TransportBridgeServic
                 return true
             }
             
-            override suspend fun handleMessage(routed: RoutedPacket) {
+            override suspend fun handleMessage(routed: RoutedPacket): Boolean {
                 val accepted = messageHandler.handleMessage(routed)
-                if (!accepted) return
+                if (!accepted) return false
                 // Track broadcast messages and file transfers for sync
                 try {
                     val pkt = routed.packet
@@ -827,6 +826,7 @@ class BluetoothMeshService(private val context: Context) : TransportBridgeServic
                         recordPublicPacketForGossip(pkt)
                     }
                 } catch (_: Exception) { }
+                return true
             }
 
             override suspend fun handleGroupMessage(routed: RoutedPacket): Boolean {
