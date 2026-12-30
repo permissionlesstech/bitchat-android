@@ -239,10 +239,11 @@ class NotificationManager(
 
     data class PendingNotification(
         val senderPeerID: String,
-        val senderNickname: String, 
+        val senderNickname: String,
         val messageContent: String,
         val timestamp: Long,
-        val isReply: Boolean = false
+        val isReply: Boolean = false,
+        val groupName: String? = null
     )
 
     data class GeohashNotification(
@@ -324,6 +325,37 @@ class NotificationManager(
      * Show a notification for a private message with proper grouping and state awareness
      */
     fun showPrivateMessageNotification(senderPeerID: String, senderNickname: String, messageContent: String) {
+        enqueueConversationNotification(
+            senderPeerID = senderPeerID,
+            senderNickname = senderNickname,
+            messageContent = messageContent,
+            groupName = null
+        )
+    }
+
+    /**
+     * Show a notification for a private group message with per-sender attribution.
+     */
+    fun showGroupMessageNotification(
+        groupPeerID: String,
+        groupName: String,
+        senderNickname: String,
+        messageContent: String
+    ) {
+        enqueueConversationNotification(
+            senderPeerID = groupPeerID,
+            senderNickname = senderNickname,
+            messageContent = messageContent,
+            groupName = PeerNickname.clean(groupName) ?: text(R.string.unknown)
+        )
+    }
+
+    private fun enqueueConversationNotification(
+        senderPeerID: String,
+        senderNickname: String,
+        messageContent: String,
+        groupName: String?
+    ) {
         val conversationID = ContactDirectory.canonicalConversationId(senderPeerID)
         if (isConversationMuted(conversationID)) {
             Log.d(TAG, "Skipping muted conversation notification")
@@ -338,7 +370,12 @@ class NotificationManager(
             return
         }
 
-        val displaySender = resolvePrivateMessageSender(senderPeerID, conversationID, senderNickname)
+        val isGroup = GroupIds.isGroup(conversationID)
+        val displaySender = if (isGroup) {
+            PeerNickname.clean(senderNickname) ?: text(R.string.unknown)
+        } else {
+            resolvePrivateMessageSender(senderPeerID, conversationID, senderNickname)
+        }
 
         Log.d(TAG, "Showing notification for message from $displaySender (conversationID: $conversationID)")
 
@@ -346,7 +383,8 @@ class NotificationManager(
             senderPeerID = conversationID,
             senderNickname = displaySender,
             messageContent = messageContent,
-            timestamp = System.currentTimeMillis()
+            timestamp = System.currentTimeMillis(),
+            groupName = if (isGroup) groupName else null
         )
 
         // Add to pending notifications for this sender
@@ -367,13 +405,16 @@ class NotificationManager(
 
         val latestNotification = notifications.last()
         val messageCount = notifications.size
+        val isGroup = GroupIds.isGroup(senderPeerID)
+        val groupName = if (isGroup) latestNotification.groupName else null
+        val conversationTitle = groupName ?: latestNotification.senderNickname
 
         // Create intent to open the specific private chat
         val intent = Intent(context, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
             putExtra(EXTRA_OPEN_PRIVATE_CHAT, true)
             putExtra(EXTRA_PEER_ID, senderPeerID)
-            putExtra(EXTRA_SENDER_NICKNAME, latestNotification.senderNickname)
+            putExtra(EXTRA_SENDER_NICKNAME, conversationTitle)
         }
 
         val pendingIntent = PendingIntent.getActivity(
@@ -385,13 +426,13 @@ class NotificationManager(
 
         // Create person for better notification styling
         val person = Person.Builder()
-            .setName(latestNotification.senderNickname)
+            .setName(conversationTitle)
             .setKey(senderPeerID)
             .build()
         val shortcutID = conversationShortcutID(senderPeerID)
         publishConversationShortcut(
             shortcutID = shortcutID,
-            shortLabel = truncateShortcutLabel(latestNotification.senderNickname),
+            shortLabel = truncateShortcutLabel(conversationTitle),
             person = person,
             contentIntent = intent
         )
@@ -404,9 +445,9 @@ class NotificationManager(
         }
 
         val contentTitle = if (messageCount == 1) {
-            latestNotification.senderNickname
+            conversationTitle
         } else {
-            "${latestNotification.senderNickname} ($messageCount messages)"
+            "$conversationTitle ($messageCount messages)"
         }
 
         val builder = NotificationCompat.Builder(context, CHANNEL_ID)
@@ -452,7 +493,7 @@ class NotificationManager(
 
         // The reply action sends a direct message. A private group has no single recipient, so it
         // is opened in the app to reply.
-        if (!GroupIds.isGroup(senderPeerID)) {
+        if (!isGroup) {
             val replyIntent = Intent(context, ConversationNotificationReceiver::class.java).apply {
                 action = ACTION_REPLY_TO_CONVERSATION
                 putExtra(EXTRA_PEER_ID, senderPeerID)
@@ -489,12 +530,20 @@ class NotificationManager(
             .setKey("bitchat-self")
             .build()
         val messagingStyle = NotificationCompat.MessagingStyle(self)
-            .setGroupConversation(false)
+            .setGroupConversation(isGroup)
+        if (groupName != null) {
+            messagingStyle.setConversationTitle(groupName)
+        }
         notifications.takeLast(MAX_MESSAGES_IN_NOTIFICATION).forEach { notification ->
+            val messagePerson = if (isGroup) {
+                Person.Builder().setName(notification.senderNickname).build()
+            } else {
+                person
+            }
             messagingStyle.addMessage(
                 notification.messageContent,
                 notification.timestamp,
-                person
+                messagePerson
             )
         }
         builder.setStyle(messagingStyle)
@@ -1056,10 +1105,16 @@ class NotificationManager(
         pendingNotifications.entries.take(5).forEach { (peerID, notifications) ->
             val latestNotif = notifications.last()
             val count = notifications.size
+            val groupName = latestNotif.groupName
             val line = if (count == 1) {
-                "${latestNotif.senderNickname}: ${latestNotif.messageContent}"
+                if (groupName != null) {
+                    "$groupName: ${latestNotif.senderNickname}: ${latestNotif.messageContent}"
+                } else {
+                    "${latestNotif.senderNickname}: ${latestNotif.messageContent}"
+                }
             } else {
-                "${latestNotif.senderNickname}: $count messages"
+                val label = groupName ?: latestNotif.senderNickname
+                "$label: $count messages"
             }
             style.addLine(line)
         }

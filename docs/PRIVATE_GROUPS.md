@@ -75,7 +75,9 @@ A receiver accepts a state only if all of this holds:
    author any rights.
 4. The founder is unchanged.
 5. The epoch is not older than the stored one and not more than 1,024 ahead.
-6. After leaving or being removed, only an invite with a higher epoch counts.
+6. After leaving or being removed, only an invite with a higher epoch counts while that
+   departure remains recorded in the device's bounded 128-entry departure histories (see
+   [Storage and wipe](#storage-and-wipe)).
 
 If the receiver is not in the new roster, they have been removed, and the group and
 its messages are deleted. The notice to a removed member contains a random key that
@@ -224,8 +226,8 @@ still shown.
   and mesh devices do not cache `0x05` silent-telemetry packets in the 6-hour gossip
   store, so live pins neither outlive their short TTL nor evict group chat messages.
 - **Live sharing.** Android shares a live location rather than single pins. The user
-  turns sharing on per group for 1 hour (the default), 3 hours, 8 hours or until
-  they stop. While a share lasts, the device asks for a location update every 30
+  turns sharing on per group for 1 hour, 4 hours (the default), 8 hours, 24 hours or
+  until they stop, and can pick another time while sharing, which counts from then on. While a share lasts, the device asks for a location update every 30
   seconds and sends a pin with it, over the relays at most every 60 seconds. After 3 minutes
   within 30 meters (up to 100 for vague fixes) it does both every 60 seconds, and asks for
   positions from Wi-Fi and cell towers instead of GPS. Those are only used to tell whether the
@@ -421,6 +423,15 @@ Groups, keys, pending deliveries and the outbox are in two files in
 Nothing about a group is written in clear, and backups do not include it. If the key
 store is unavailable, nothing is overwritten and opening is retried. Messages that
 were received are stored with the other private conversations.
+
+Departed groups are tracked in two independent 128-entry maps inside the sealed `groups`
+file. Explicit leaves go into the protected map. Remote removals also go there if the
+group is not marked unsolicited or its active record carries protection from a previous
+departure. Other remote removals go into the separate map and cannot evict protected
+entries. Each map drops its oldest entry when it exceeds 128 entries. When we rejoin
+a group, its active record inherits any protection from the stored departure and the
+group is removed from both maps. Records saved before this flag existed default to
+protected on upgrade.
 
 A panic wipe destroys the Keystore key and both files, also if they could never be
 opened, and discards all queued work. Android has no Stealth mode yet.

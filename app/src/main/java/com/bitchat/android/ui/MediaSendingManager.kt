@@ -181,7 +181,8 @@ class MediaSendingManager(
     private fun rejectIfOversized(
         file: java.io.File,
         toPeerIDOrNull: String?,
-        channelOrNull: String?
+        channelOrNull: String?,
+        requiredMessageID: String? = null
     ): Boolean {
         val size = file.length()
         if (size <= MAX_FILE_SIZE) return false
@@ -189,16 +190,18 @@ class MediaSendingManager(
         val sizeMb = size / (1024 * 1024)
         val maxMb = MAX_FILE_SIZE / (1024 * 1024)
         val text = getString(R.string.file_too_large_to_send).format(file.name, sizeMb, maxMb)
-        addNotice(toPeerIDOrNull, channelOrNull, text)
+        addNotice(toPeerIDOrNull, channelOrNull, text, requiredMessageID)
         return true
     }
 
     /** Says [text] in the conversation something could not be sent to. */
-    private fun addNotice(toPeerIDOrNull: String?, channelOrNull: String?, text: String) {
+    private fun addNotice(
+        toPeerIDOrNull: String?, channelOrNull: String?, text: String, requiredMessageID: String? = null
+    ) {
         val notice = BitchatMessage.appNotice(text)
         when {
             toPeerIDOrNull != null -> messageManager.addPrivateMessageNoUnread(toPeerIDOrNull, notice)
-            channelOrNull != null -> messageManager.addChannelMessage(channelOrNull, notice)
+            channelOrNull != null -> messageManager.addChannelMessage(channelOrNull, notice, requiredMessageID)
             else -> messageManager.addSystemMessage(text)
         }
     }
@@ -318,7 +321,7 @@ class MediaSendingManager(
                 if (!isFailedPublicMessage(message.id)) return@launch
                 val exists = withContext(mediaWorkDispatcher) { java.io.File(filePath).isFile }
                 if (!exists) {
-                    addNotice(null, message.channel, getString(R.string.media_retry_file_gone))
+                    addNotice(null, message.channel, getString(R.string.media_retry_file_gone), message.id)
                     return@launch
                 }
                 readAndSend(
@@ -409,10 +412,10 @@ class MediaSendingManager(
                 val file = java.io.File(filePath)
                 if (!file.exists()) {
                     Log.e(TAG, "Media file does not exist")
-                    addNotice(toPeerIDOrNull, channelOrNull, getString(R.string.media_not_sent))
+                    addNotice(toPeerIDOrNull, channelOrNull, getString(R.string.media_not_sent), replacedMessageID)
                     return@withContext null
                 }
-                if (rejectIfOversized(file, toPeerIDOrNull, channelOrNull)) {
+                if (rejectIfOversized(file, toPeerIDOrNull, channelOrNull, replacedMessageID)) {
                     return@withContext null
                 }
                 val (fileName, mimeType) = nameAndMimeType(file)
@@ -434,7 +437,7 @@ class MediaSendingManager(
             throw e
         } catch (e: Exception) {
             Log.e(TAG, "Media send failed: ${e.message}", e)
-            addNotice(toPeerIDOrNull, channelOrNull, getString(R.string.media_not_sent))
+            addNotice(toPeerIDOrNull, channelOrNull, getString(R.string.media_not_sent), replacedMessageID)
         }
     }
 
@@ -967,18 +970,18 @@ class MediaSendingManager(
         replacedMessageID: String?
     ) {
         if (!channelOrNull.isNullOrBlank()) {
-            if (channelManager.refuseSendIfPasswordProtected(channelOrNull)) return
             if (channelOrNull !in state.getJoinedChannelsValue()) {
                 // Left while the file was being prepared, so it is for nobody any more.
-                withContext(mediaWorkDispatcher) { java.io.File(filePath).delete() }
+                if (replacedMessageID == null) withContext(mediaWorkDispatcher) { java.io.File(filePath).delete() }
                 return
             }
+            if (channelManager.refuseSendIfPasswordProtected(channelOrNull, replacedMessageID)) return
         }
 
         val payload = withContext(mediaWorkDispatcher) { filePacket.encode() }
             ?: run {
                 Log.e(TAG, "Failed to encode file packet for broadcast send")
-                addNotice(null, channelOrNull, getString(R.string.media_not_sent))
+                addNotice(null, channelOrNull, getString(R.string.media_not_sent), replacedMessageID)
                 return
             }
 
@@ -1001,12 +1004,17 @@ class MediaSendingManager(
         )
         
         if (!channelOrNull.isNullOrBlank()) {
-            channelManager.addChannelMessage(channelOrNull, message, meshService.myPeerID)
+            if (replacedMessageID != null) {
+                if (!AppStateStore.replaceFailedChannelMessage(channelOrNull, replacedMessageID, message)) return
+                state.setChannelMessages(AppStateStore.channelMessages.value)
+            } else {
+                channelManager.addChannelMessage(channelOrNull, message, meshService.myPeerID)
+            }
         } else {
             messageManager.addMessage(message)
+            // Only now, as a file goes with the last message that uses it.
+            replacedMessageID?.let(messageManager::removeMessageById)
         }
-        // Only now, as a file goes with the last message that uses it.
-        replacedMessageID?.let(messageManager::removeMessageById)
         
         synchronized(transferMessageMap) {
             transferMessageMap[transferId] = message.id
