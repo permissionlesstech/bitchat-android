@@ -111,8 +111,8 @@ function render(s, isNew) {
   for (const id of by.keys()) if (!people.includes(id)) people.push(id);
   $('#people').replaceChildren(...people.map((id) => el('button.chip' + (only === id ? '.on' : ''), { 'aria-pressed': String(only === id), onclick: () => { if (!by.has(id)) return; only = only === id ? null : id; play('tap'); render(shared.state); } }, face(id), shownName(id), by.has(id) && el('b', {}, number(by.get(id))))));
   tools();
-  $('#actions').replaceChildren(...(film ? [el('button.pill.soft', { onclick: () => { film = 0; render(shared.state); } }, t('Stop'))] : [el('button.pill.soft', { onclick: watch, disabled: s.items.length < 3 }, t('Watch it grow'))]));
-  setMenu(!film && s.items.length > 2 && bitchat.host === bitchat.me && sureButton(t('New wall'), t('Tap again to confirm'), () => sendSoon({ fresh: 1 }), 'button.quiet'));
+  const isHost = bitchat.host === bitchat.me, isFull = s.items.length > 2;
+  actions(film ? el('button.pill.soft', { onclick: () => { film = 0; render(shared.state); } }, t('Stop')) : [isHost && sureButton(t('New wall'), t('Tap again to confirm'), () => sendSoon({ fresh: 1 }), 'button.pill.soft', isFull), el('button.pill.soft', { onclick: watch, disabled: !isFull }, t('Watch it grow'))]);
 }
 const tools = () => $('#stamps').replaceChildren(...STAMPS.map((e, i) => el('button' + (i === stamp ? '.on' : ''), { 'aria-label': `${t('Stamp')} ${e}`, 'aria-pressed': String(i === stamp), onclick: () => { stamp = stamp === i ? -1 : i; play('tap'); tools(); } }, e)));
 $('#wall').addEventListener('click', (e) => { if (e.target.closest('.pots, .width') && stamp >= 0) { stamp = -1; tools(); } });

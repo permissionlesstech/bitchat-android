@@ -334,7 +334,8 @@ const match = Game({
   },
   hint: (s, v) => (s.offer >= 0 && s.offer === v.seat ? t('You offered a draw') : s.offer >= 0 ? t('{0} offers a draw', nameOf(v.players[s.offer])) : inCheck(s.at, s.at.turn) ? t('Check') : ''),
   buttons(s, v, add) {
-    if (v.isMine && s.played.length > 1 && s.offer !== v.seat && !match.isPractice) add(s.offer >= 0 ? t('Accept draw') : t('Offer draw'), () => match.move('draw'), s.offer >= 0 ? 'button.pill' : 'button.quiet');
+    if (match.isPractice || !v.isOn || v.isOver || v.seat < 0 || s.played.length < 2) return;
+    if (v.isMine && s.offer >= 0 && s.offer !== v.seat) add(t('Accept draw'), () => match.move('draw')); else add(t('Offer draw'), v.isMine && s.offer < 0 && (() => match.move('draw')), 'button.pill.soft');
   },
   sound: (v) => (v.last.data === 'draw' ? 'turn' : v.state.at.taken ? 'take' : 'place'),
   render(v) { view = v; chosen = -1; looking = -1; over = -1; paint(v.isStart); if (v.isNew && !v.isOver && inCheck(v.state.at, v.state.at.turn)) buzz('error'); }

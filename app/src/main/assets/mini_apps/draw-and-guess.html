@@ -5,11 +5,12 @@
 <meta name="bitchat-players" content="2-8">
 <!--kit-->
 <style>
-  #pad { width: min(100%, calc(var(--room) - 112px)); margin: 0 auto; } .typing #pad { width: min(100%, calc(100vh - 152px - 3 * var(--gap))); } #low3 { align-items: center; } #low3 .tools { margin: 0; } #word { display: flex; justify-content: center; flex-wrap: wrap; gap: 5px; min-height: 34px; } #word i { font-style: normal; font-weight: 750; font-size: 22px; min-width: 20px; text-align: center; border-bottom: 3px solid var(--ink); } #word i.gap { border: 0; min-width: 8px; }
-  #calls { display: flex; gap: 6px; height: 44px; overflow-x: auto; margin: 0 -16px; padding: 0 16px; scrollbar-width: none; } .call { flex: none; display: flex; gap: 8px; align-items: center; padding: 6px 14px 6px 6px; border-radius: 99px; background: var(--card); white-space: nowrap; } .call.right { background: var(--sage); color: #fff; font-weight: 700; }
+  #pad { width: min(100%, calc(var(--room) - 116px)); margin: 0 auto; } .typing #pad { width: min(100%, calc(100vh - 156px - 3 * var(--gap))); } #low3 { align-items: center; } #low3 .tools { margin: 0; } #word { display: flex; justify-content: center; flex-wrap: wrap; gap: 5px; min-height: 34px; } #word i { font-style: normal; font-weight: 750; font-size: 22px; min-width: 20px; text-align: center; border-bottom: 3px solid var(--ink); } #word i.gap { border: 0; min-width: 8px; }
+  #row { display: flex; align-items: center; gap: 8px; height: 48px; } #leave { flex: none; max-width: 38%; } #leave .pill { font-size: 14px; padding: 0 14px; line-height: 1.15; }
+  #calls { flex: 1; min-width: 0; display: flex; gap: 6px; height: 44px; overflow-x: auto; margin-inline-start: -16px; padding-inline-start: 16px; scrollbar-width: none; } .call { flex: none; display: flex; gap: 8px; align-items: center; padding: 6px 14px 6px 6px; border-radius: 99px; background: var(--card); white-space: nowrap; } .call.right { background: var(--sage); color: #fff; font-weight: 700; }
   #guess { display: flex; gap: 8px; } #guess .field { flex: 1; border-radius: 99px; padding-inline: 20px; background: var(--card); }
 </style>
-<main><div id="word"></div><div id="pad"></div><div id="words"><div id="status" role="status"></div><div id="hint"></div></div><div id="calls"></div><div class="swap" id="low3"><div id="guess" class="away"><input class="field" maxlength="40" autocomplete="off" enterkeyhint="send" dir="auto"><button class="pill"></button></div><div id="actions"></div></div></main>
+<main><div id="word"></div><div id="pad"></div><div id="words"><div id="status" role="status"></div><div id="hint"></div></div><div id="row"><div id="calls"></div><div id="leave"></div></div><div class="swap" id="low3"><div id="guess" class="away"><input class="field" maxlength="40" autocomplete="off" enterkeyhint="send" dir="auto"><button class="pill"></button></div><div id="actions"></div></div></main>
 <script>
 const plain = (x) => x.toLowerCase().normalize('NFKD').replace(/\p{M}|[^\p{L}\p{N}]/gu, '');
 let view;
@@ -37,7 +38,7 @@ const match = Game({
   status: (s, v) => (!s.word ? (v.seat === 0 ? t('Think of a word') : t('{0} thinks of a word', nameOf(v.players[0]))) : v.seat === 0 ? t('Draw this') : s.lines.length ? t('What is it?') : t('{0} is drawing', nameOf(v.players[0]))),
   buttons(s, v, add) { if (v.seat === 0 && v.isOn && !s.word) add(t('Think of a word'), () => ask(t('Think of a word'), { max: 30, onDone: (w) => match.move({ w }) })); },
   render(v) {
-    view = v; const { state: s } = v, shows = v.isOver || v.seat === 0;
+    view = v; $('#leave').replaceChildren(v.leave || ''); const { state: s } = v, shows = v.isOver || v.seat === 0;
     pad.show(s.lines); setShown(tools, v.seat === 0 && v.isOn && !v.isOver && !!s.word);
     $('#word').replaceChildren(...[...s.word].map((c) => el('i' + (/\s/.test(c) ? '.gap' : ''), {}, shows ? c : '\u00a0')));
     setShown($('#guess'), v.isOn && !v.isOver && v.seat > 0 && !!s.word); $('#guess button').textContent = t('Guess'); $('#guess input').placeholder = t('Your guess');

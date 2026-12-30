@@ -122,7 +122,8 @@ Things are cards, or `.line`s in a `.card.lines`. Adding something and its detai
 
 ## A game to play alone
 
-`Scores({ low, day })` lists the best of everyone in the chat in the menu. Call
+`Scores({ low, day })` keeps the best of everyone in the chat. `actions(…)` puts a button with
+a cup next to the others, which opens the list. Call
 `scores.post(value)` when a game ends. With `day: true` everyone has the same puzzle that day, from
 `Random('name|' + dayKey())`, and the list starts anew the next.
 
@@ -139,7 +140,7 @@ Things are cards, or `.line`s in a `.card.lines`. Adding something and its detai
 | `onDrag`, `onSwipe` | Fingers, mouse and arrow keys |
 | `die(n)`, `face(id)`, `stats([[label, value]])` | A die, someone's circle in their own colour, the numbers on top |
 | `setShown(node, isShown)` | Shows or takes away a part that keeps its place |
-| `setMenu(…)` | Buttons for what is rarely needed, behind the menu in the header of BitChat |
+| `actions(…)` | The buttons at the bottom of the page |
 | `sheet(title, fill)`, `ask(title, { onDone })`, `sureButton(…)`, `toast(text)` | Sheets, a line of text, buttons that ask first, a short word |
 | `play('place')`, `tone(…)`, `hiss(…)`, `buzz()` | Sounds made on the spot, and a buzz |
 | `confetti()` | For whoever has won |
@@ -190,8 +191,11 @@ A page is laid out once. After that only the game itself moves, never what is ar
   that is left for the game itself: `width: min(100%, calc(var(--room) * 0.8))`.
 - One main button (`.pill`) at the bottom, as wide as the page, where the rest of BitChat has it. At most one more next
   to it (`.pill.soft`).
-- What is rarely needed, such as giving up, starting over or the currency, goes into the menu with
-  `setMenu` (`button.quiet`). The sound switch is in the header too, one for all apps. Neither takes room on the page.
+- There is no menu and no row for options. Each option is where its subject is: the currency next to the amount, removing
+  what is done at the end of the list. Giving up or starting over is a softer button in the row of the main one. What
+  cannot be undone asks first with `sureButton`. If something else is in that row, `render` can move `view.leave`.
+- Back closes an open `sheet` first.
+- The sound switch is in the header of BitChat, one for all apps.
 - The first look says what to do: one line below the title, no manual, no tour. It goes once the first move is made.
 - An empty list says what it is for and shows how to begin.
 

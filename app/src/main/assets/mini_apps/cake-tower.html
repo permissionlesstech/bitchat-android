@@ -25,7 +25,7 @@ const stage = Stage($('#cake canvas'), { aspect: 0, isLive: true, draw(c, w, h, 
   if (!game.isOver) layer(game.x, -n * HIGH - 3, game.layers[n - 1].w, n); else { const l = game.layers[n - 1]; c.fillStyle = '#c8453d'; c.beginPath(); c.arc(l.x, -n * HIGH - 9, 11, 0, 7); c.fill(); c.strokeStyle = '#4c7a45'; c.lineWidth = 3; c.beginPath(); c.moveTo(l.x, -n * HIGH - 18); c.quadraticCurveTo(l.x + 3, -n * HIGH - 33, l.x + 14, -n * HIGH - 36); c.stroke(); }
   crumbs = crumbs.filter((b) => b.y > view - 260); for (const b of crumbs) { b.dy -= ms * 0.028; b.y += b.dy * ms / 16; b.x += b.dx * ms / 16; b.a += (b.da || 0) * ms / 16; c.save(); c.translate(b.x, -b.y - HIGH / 2); c.rotate(b.a); layer(0, HIGH / 2, b.w, b.c); c.restore(); } c.restore();
 } });
-function show() { const n = game.layers.length - 1; $('#high').textContent = n ? number(n) : ''; $('#status').textContent = game.isOver ? t('Layers: {0}', number(n)) : ''; $('#hint').textContent = n || game.isOver ? '' : t(ABOUT); $('#actions').replaceChildren(...(game.isOver ? [el('button.pill', { onclick: begin }, t('Play again'))] : [])); }
+function show() { const n = game.layers.length - 1; $('#high').textContent = n ? number(n) : ''; $('#status').textContent = game.isOver ? t('Layers: {0}', number(n)) : ''; $('#hint').textContent = n || game.isOver ? '' : t(ABOUT); actions(game.isOver && el('button.pill', { onclick: begin }, t('Play again'))); }
 $('#cake').addEventListener('pointerdown', (e) => { e.preventDefault(); drop(); }); addEventListener('keydown', (e) => { if (e.key === ' ') { e.preventDefault(); drop(); } });
 const shared = Shared({ init: () => ({}), apply() {}, render() { if (game) show(); }, ready() { scores.ready(); begin(); } });
 </script>

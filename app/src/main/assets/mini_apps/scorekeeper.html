@@ -28,8 +28,7 @@ const shared = Shared({
         s.who.map((id, i) => el('tr' + (isOn && sums[i] === top ? '.first' : ''), {}, el('td', {}, el('div.name', {}, face(id), el('span', {}, (isOn && sums[i] === top ? '👑 ' : '') + shownName(id)))), s.rounds.map((r) => el('td', {}, number(r.got[i]))), el('td', {}, number(sums[i])))))));
       if (isNew) $('#table').scrollLeft = document.documentElement.dir === 'rtl' ? -1e6 : 1e6;
     }
-    $('#actions').replaceChildren(el('button.pill', { onclick: () => (s.who.length ? round() : begin()) }, s.who.length ? t('Add a round') : t('New game')));
-    setMenu(s.who.length > 0 && el('button.quiet', { onclick: begin }, t('New game')));
+    actions(s.who.length > 0 && el('button.pill.soft', { onclick: begin }, t('New game')), el('button.pill', { onclick: () => (s.who.length ? round() : begin()) }, s.who.length ? t('Add a round') : t('New game')));
   }
 });
 function begin() {

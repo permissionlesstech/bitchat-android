@@ -224,13 +224,17 @@ function toast(text, long = 2200) {
 }
 
 /** A sheet from below. `fill(close)` returns what is in it. */
+const sheets = new Set();
+bitchat.on('back', () => { const last = [...sheets].pop(); if (last) last(); });
 function sheet(title, fill) {
   const veil = el('div.veil', { onclick: (e) => { if (e.target === veil) close(); } });
-  const close = () => { veil.remove(); removeEventListener('keydown', onKey); };
+  const close = () => { veil.remove(); removeEventListener('keydown', onKey); sheets.delete(close); bitchat.holdBack(sheets.size > 0); };
   const onKey = (e) => { if (e.key === 'Escape') close(); };
   addEventListener('keydown', onKey);
   veil.append(el('div.sheet', { role: 'dialog', 'aria-modal': 'true', 'aria-label': title }, title && el('h2', {}, title), ...[fill(close)].flat()));
   document.body.append(veil);
+  sheets.add(close);
+  bitchat.holdBack(true);
   return close;
 }
 
@@ -265,9 +269,9 @@ function confetti(colors = Object.values(INKS), count = 110) {
   })();
 }
 
-/** A button that has to be tapped twice. */
-function sureButton(label, sure, onclick, tag = 'button.pill.soft') {
-  const texts = [el('span', {}, label), el('span.away', {}, sure)], button = el(tag + '.sure', {}, texts);
+/** A button that has to be tapped twice. Without `isReady` it is there, but cannot be tapped yet. */
+function sureButton(label, sure, onclick, tag = 'button.pill.soft', isReady = true) {
+  const texts = [el('span', {}, label), el('span.away', {}, sure)], button = el(tag + '.sure', { disabled: !isReady }, texts);
   let timer = 0;
   const turn = (isSure) => texts.forEach((node, i) => setShown(node, isSure === !!i));
   button.onclick = () => {
@@ -467,7 +471,7 @@ const onLanguage = () => {
  * breaks the rules; `render(state, isNew)` shows the rest. Both run again from the start if a message turns up late.
  */
 function Shared({ init, apply, render, heard, ready }) {
-  const shared = { state: null, isReady: false, show: (isNew = false) => { if (shared.isReady) render(shared.state, isNew); } };
+  const shared = { state: null, isReady: false, show: (isNew = false) => { if (shared.isReady) { render(shared.state, isNew); fit(); } } };
   const take = (m) => { if (m.data && typeof m.data === 'object') { try { apply(shared.state, m.data, m.from, m); } catch (e) { console.error(e); } } };
   const replay = () => { shared.state = init(); bitchat.messages().forEach(take); };
   bitchat.on('message', (m) => {
@@ -491,34 +495,23 @@ function Shared({ init, apply, render, heard, ready }) {
   return shared;
 }
 
-let extras = [], bestOf = null, hasMenu = false;
 /** The main button goes to the bottom of the screen. */
 function frame() {
   const dock = $('#actions') && $('#actions').closest('main > *');
   if (dock && !$('main.tool')) { dock.classList.add('dock'); $('main').append(dock); }
-  bitchat.on('menu', openMenu);
 }
-const menuItems = () => [bestOf && bestOf(), ...extras].flat().filter(Boolean);
-function openMenu() {
-  if ($('.veil') || !menuItems().length) return;
-  const list = el('div.menu', {}, menuItems());
-  const close = sheet('', () => list);
-  // Gone before the button does its work, unless the button only asks whether we are sure.
-  list.addEventListener('click', (e) => { const button = e.target.closest('button'); if (button && !(button.matches('.sure') && button.lastChild.matches('.away'))) close(); }, true);
-}
-/** What is rarely needed, such as clearing everything, is behind the menu in the header of BitChat, and takes no room here. */
-function setMenu(...nodes) { extras = nodes.filter(Boolean); showMenu(); }
-function showMenu() {
-  const items = menuItems(), list = $('.menu');
-  if (hasMenu !== !!items.length) { hasMenu = !!items.length; bitchat.menu(hasMenu); }
-  if (!list) return;
-  if (items.length) list.replaceChildren(...items); else list.closest('.veil').click();
-}
+let bestOf = null;
+/** The buttons at the bottom. A game with `Scores` starts them with the best results of everyone. */
+const actions = (...nodes) => { const list = nodes.flat().filter(Boolean); $('#actions').replaceChildren(...(bestOf && list.length ? [bestOf()] : []), ...list); };
+/** For a puzzle of the day: the one of today, or once that is done or given up, another one. */
+const otherPuzzle = (seed, begin) => (seed === dayKey() ? el('button.pill.soft', { onclick: () => begin(secret()) }, t('Another one')) : el('button.pill.soft', { onclick: () => begin(dayKey()) }, t('The one of today')));
+/** Starts something again from nothing, once it is tapped twice. */
+const startOver = (isReady, begin) => sureButton(t('Start over'), t('Tap again to confirm'), begin, 'button.pill.soft', isReady);
 /** What a list shows while there is nothing in it. */
 const nothing = (title, text = '', sign = '') => el('div.empty', {}, sign && el('span.sign', { 'aria-hidden': 'true' }, sign), title && el('b', {}, title), text);
 
 /** One `--vh` is a hundredth of the page, and stays that while a keyboard covers half of it. */
-let page = [0, 0];
+let page = [0, 0], less = 0, tries = 0;
 function measure() {
   const isTyping = document.activeElement && document.activeElement.matches('input, textarea');
   // What a keyboard covers least is the part that somebody writes about, so the rows above it make room.
@@ -527,6 +520,20 @@ function measure() {
   page = [innerWidth, innerHeight];
   document.documentElement.style.setProperty('--vh', innerHeight / 100 + 'px');
   document.documentElement.classList.toggle('short', innerHeight <= 700);
+  less = tries = 0;
+  document.documentElement.style.setProperty('--less', '0px');
+  fit();
+}
+/** Larger text takes some of the room of the game, so that the page does not scroll by a few pixels. */
+function fit() {
+  const root = document.documentElement, set = (px) => { less = px; root.style.setProperty('--less', px + 'px'); };
+  if (!$('main') || $('main.tool') || root.classList.contains('typing')) return;
+  const over = root.scrollHeight - innerHeight;
+  if (over <= 0 || over > 60 || tries > 5) return;
+  // A page that is long for another reason stays as it is. A canvas takes a moment to follow.
+  if (++tries > 5) { set(0); return; }
+  set(less + over);
+  requestAnimationFrame(() => requestAnimationFrame(fit));
 }
 measure();
 addEventListener('resize', () => { measure(); const field = document.activeElement; if (field && field.closest('.sheet')) requestAnimationFrame(() => field.scrollIntoView({ block: 'nearest' })); });
@@ -550,10 +557,11 @@ function Scores({ low = false, day = false, format = number } = {}) {
   const list = el('div.scores');
   const show = () => {
     list.replaceChildren(...ranks().map(([id, v], i) => el('div', {}, el('em', {}, String(i + 1)), face(id), el('span', {}, shownName(id)), el('b', {}, format(v)))));
-    showMenu();
+    button.disabled = !ranks().length;
   };
   const title = day ? t('Best today') : t('Best');
-  bestOf = () => ranks().length > 0 && [el('div.caption', {}, title), list];
+  const button = el('button.pill.soft.best', { 'aria-label': title, onclick: () => sheet(title, () => list), html: '<svg viewBox="0 0 24 24"><path d="M8 4h8v6a4 4 0 0 1-8 0zM8 6H4c0 3 1 5 4 5M16 6h4c0 3-1 5-4 5M12 14v6M8 20h8"/></svg>' });
+  bestOf = () => button;
   const scores = {
     get mine() { return best[bitchat.me]; },
     get top() { return Object.values(best).reduce((a, b) => (isBetter(b, a) ? b : a), undefined); },
@@ -777,26 +785,29 @@ function Game(game) {
     const hint = $('#hint');
     if (hint) hint.textContent = busy || match.result ? '' : (game.hint && game.hint(state, view)) || (match.count < 2 && ABOUT ? t(ABOUT) : '');
 
-    const buttons = [], quiet = [];
+    const buttons = [];
     let leave = null;
-    /** Without `onclick` the button is there, but cannot be tapped yet. A `button.quiet` goes into the last row. */
-    const add = (text, onclick, tag = 'button.pill') => (tag === 'button.quiet' ? quiet : buttons).push(el(tag, { onclick, disabled: !onclick }, text));
+    /** Without `onclick` the button is there, but cannot be tapped yet. */
+    const add = (text, onclick, tag = 'button.pill') => buttons.push(el(tag, { onclick, disabled: !onclick }, text));
     const canSit = seat < 0 && !match.waiting.includes(bitchat.me) && (match.isOn ? !isDuel && match.players.length < max : match.players.length < max);
     if (canSit) add(t('Play'), () => act({ k: 'sit' }));
     if (!match.isOn && seat >= 0 && match.players.length >= min) add(t('Start'), () => act({ k: 'go' }));
     if (match.result && seat >= 0) add(t('Play again'), () => (practice ? practise() : act({ k: 'again' })));
     if (game.buttons) game.buttons(state, view, add);
-    if (practice) leave = el('button.quiet', { onclick: () => { practice = null; clearTimeout(botTimer); show(); } }, t('Stop practice'));
+    if (practice) leave = el('button.pill.soft.leave', { onclick: () => { practice = null; clearTimeout(botTimer); show(); } }, t('Stop practice'));
     else {
       const isAlone = !match.players.some((id) => id !== bitchat.me && (bitchat.player(id) || {}).here);
       if (canPractise && !match.result && (seat < 0 || !match.isOn || isAlone && !match.count)) add(t('Practice'), practise, 'button.pill.soft');
       if (match.isOn && !match.result && seat >= 0 && match.count) {
-        if (isDuel) leave = sureButton(t('Give up'), t('Tap again to give up'), () => act({ k: 'quit' }), 'button.quiet');
-        else leave = sureButton(t('New round'), t('Tap again to confirm'), () => act({ k: 'lobby' }), 'button.quiet');
+        if (isDuel) leave = sureButton(t('Give up'), t('Tap again to give up'), () => act({ k: 'quit' }), 'button.pill.soft.leave');
+        else leave = sureButton(t('New round'), t('Tap again to confirm'), () => act({ k: 'lobby' }), 'button.pill.soft.leave');
       }
     }
-    $('#actions').replaceChildren(...(busy ? [] : buttons));
-    setMenu(...quiet, leave);
+    // Giving up stays where it is, whatever comes and goes next to it. A game that needs the room for something else can move `view.leave`.
+    $('#actions').classList.toggle('shared', !!game.buttons);
+    $('#actions').classList.toggle('many', buttons.length > 1);
+    view.leave = leave;
+    actions(leave, busy ? [] : buttons);
 
     game.render(view);
     if (isNew && busy) play(typeof game.sound === 'function' ? game.sound(view) : game.sound || 'place');
@@ -812,6 +823,7 @@ function Game(game) {
       }
     }
     if (!busy) letBotPlay(match);
+    fit();
   }
   return { show, move, act, practise, suggest, get match() { return practice || shared.state; }, get isPractice() { return !!practice; } };
 }

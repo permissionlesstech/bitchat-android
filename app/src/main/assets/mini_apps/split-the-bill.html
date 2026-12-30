@@ -7,7 +7,7 @@
 <style>
   #sum { display: flex; align-items: center; gap: 14px; min-height: 124px; } #sum svg { flex: none; width: 112px; } #sum div { flex: 1; min-width: 0; } #sum b { display: block; font-size: 23px; line-height: 1.2; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; } #sum span { color: var(--muted); font-size: 14px; }
   .plus { color: var(--green); } .minus { color: var(--red); } .to { color: var(--muted); } [dir=rtl] .to { transform: scaleX(-1); } .debt { flex-wrap: wrap; gap: 6px 9px; } .debt .pill { min-height: 48px; padding: 0 16px; } .debt .names { flex: 1 1 60%; display: flex; align-items: center; gap: 8px; font-weight: 600; min-width: 0; overflow-wrap: anywhere; }
-  #amount { font-size: 34px; font-weight: 700; text-align: center; } .own { display: flex; align-items: center; gap: 10px; } .own span { flex: 1; min-width: 0; font-weight: 600; } .own .field { width: 120px; text-align: end; }
+  .price { display: flex; align-items: center; gap: 8px; } .price .field { flex: 1; min-width: 0; } .price .pill { min-width: 66px; min-height: 66px; padding: 0 12px; border-radius: 20px; font-size: 22px; } #amount { font-size: 34px; font-weight: 700; text-align: center; } .own { display: flex; align-items: center; gap: 10px; } .own span { flex: 1; min-width: 0; font-weight: 600; } .own .field { width: 120px; text-align: end; }
 </style>
 <main class="tool"><div class="list"></div><div id="actions"></div></main>
 <script>
@@ -55,7 +55,6 @@ const shared = Shared({
         [a, b].includes(bitchat.me) || a[0] === '+' || b[0] === '+' ? sureButton(t('Paid back'), t('Tap again to confirm'), () => sendSoon({ id: newId(), sum: n, by: a, among: [b], back: 1 })) : null)))] : []),
       caption(t('Paid')), el('div.card.lines', {}, s.bills.slice().reverse().map((b, i) => el('button.line' + (isNew && !i ? '.rise' : ''), { onclick: () => details(b) }, face(b.by), el('div.what', { dir: 'auto' }, b.back ? '🤝' : b.what || '·', el('small', {}, `${shownName(b.by)} → ${partsOf(b).map(([id]) => shownName(id)).join(', ')}`)), el('b', {}, price(b.sum)))))]));
     $('#actions').replaceChildren(el('button.pill', { onclick: pay }, t('Add a bill')));
-    setMenu(el('button.quiet', { onclick: () => sheet(t('Currency'), (close) => el('div.chips', {}, SIGNS.map((x) => el('button.chip' + (x === s.sign ? '.on' : ''), { onclick: () => { close(); sendSoon({ sign: x }); } }, x || '–')))) }, t('Currency') + (s.sign ? ` ${s.sign}` : '')));
   }
 });
 function details(b) {
@@ -68,7 +67,7 @@ function pay() {
   const by = [bitchat.me], among = bitchat.players.map((p) => p.id).concat(guests), own = {};
   let isEqual = true;
   sheet(t('Add a bill'), (close) => {
-    const amount = moneyField('0'), what = field(t('What for'), { max: 60 }), way = el('div'), parts = el('div.part'), left = el('div.muted.small.center');
+    const amount = moneyField('0'), what = field(t('What for'), { max: 60 }), way = el('div'), signs = el('div.chips', { hidden: true }), sign = el('button.pill.soft', { 'aria-label': t('Currency'), onclick: () => { signs.hidden = !signs.hidden; play('tap'); } }), parts = el('div.part'), left = el('div.muted.small.center');
     amount.id = 'amount'; amount.setAttribute('aria-label', t('How much')); amount.oninput = () => count();
     const people = peopleChips(among, { guests: true, all: guests, onchange: () => look() });
     const owned = () => among.map((id) => [id, own[id] || 0]).filter(([, n]) => n);
@@ -76,13 +75,15 @@ function pay() {
       const n = cents(amount.value) || 0;
       left.textContent = isEqual ? (n && among.length ? `${number(among.length)} × ${price(Math.floor(n / among.length))}` : '\u00a0') : t('Still to share: {0}', price(n - owned().reduce((a, [, x]) => a + x, 0)));
     };
+    // Counts for all bills, also those that are there already.
+    const pick = () => { sign.textContent = state.sign || '¤'; signs.replaceChildren(...SIGNS.map((x) => el('button.chip' + (x === state.sign ? '.on' : ''), { onclick: () => { state.sign = x; signs.hidden = true; pick(); count(); sendSoon({ sign: x }); } }, x || '–'))); };
     const look = () => {
       way.replaceChildren(tabs([[true, t('Equal parts')], [false, t('Own amounts')]], isEqual, (x) => { isEqual = x; look(); }));
       parts.replaceChildren(...(isEqual ? [] : among.map((id) => { const f = moneyField('0', own[id]); f.setAttribute('aria-label', shownName(id)); f.oninput = () => { own[id] = cents(f.value) || 0; count(); }; return el('label.own', {}, face(id), el('span', {}, shownName(id)), f); })));
       count();
     };
-    look(); setTimeout(() => amount.focus(), 60);
-    return [amount, what, caption(t('Paid by')), peopleChips(by, { one: true, guests: true, all: guests }), caption(t('Shared by')), people, way, parts, left, el('button.pill', { onclick: () => {
+    pick(); look(); setTimeout(() => amount.focus(), 60);
+    return [el('div.price', {}, amount, sign), signs, what, caption(t('Paid by')), peopleChips(by, { one: true, guests: true, all: guests }), caption(t('Shared by')), people, way, parts, left, el('button.pill', { onclick: () => {
       const n = cents(amount.value), share = owned();
       if (!n) { play('no'); amount.focus(); return; }
       if (!among.length || (!isEqual && !isShare(share, n))) { play('no'); left.classList.remove('shake'); void left.offsetWidth; left.classList.add('shake'); return; }

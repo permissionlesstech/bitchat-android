@@ -12,6 +12,7 @@
   #word { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 18px; min-height: 46px; } #word span { display: inline-flex; flex-wrap: wrap; gap: 5px; }
   #word i { font-style: normal; font-weight: 700; font-size: 26px; min-width: 28px; text-align: center; border-bottom: 3px solid var(--ink); line-height: 40px; padding: 0 3px; } #word i.gap { border: 0; min-width: 12px; } #word i.new { animation: arrive .4s var(--spring); } #word i.missed { color: var(--red); }
   #keys { display: flex; flex-wrap: wrap; justify-content: center; gap: 3px; margin: 0 -6px; } #keys button { min-width: 48px; height: 48px; border-radius: 13px; background: var(--card); font-weight: 650; font-size: 19px; box-shadow: var(--shadow); transition: opacity .3s, transform .1s; }
+  .short #keys button { min-width: 44px; } #keys .leave { flex: 0 1 98px; padding: 0 6px; font-size: 13px; line-height: 1.1; background: var(--sunken); box-shadow: none; }
   #keys button:active { transform: scale(.9); } #keys .hit { background: var(--sage); color: #fff; } #keys .miss { opacity: .3; box-shadow: none; }
 </style>
 <main><div class="grow"></div><div id="sky"></div><div id="word"></div><div id="words"><div id="status" role="status"></div><div id="hint"></div></div><div class="swap"><div id="keys"></div><div id="actions"></div></div><div class="grow"></div></main>
@@ -66,6 +67,7 @@ const match = Game({
     $('#word').replaceChildren(...s.word.split(/\s+/).filter(Boolean).map((part) => el('span', {}, split(part).map((c) => { const isOpen = !isLetter(c) || s.tried.includes(plain(c)); return el('i' + (isLetter(c) ? '' : '.gap') + (isOpen && v.isNew && plain(c) === s.last ? '.new' : '') + (!isOpen && showsAll ? '.missed' : ''), {}, isOpen || showsAll ? c.toUpperCase() : '\u00a0'); }))));
     setShown($('#keys'), !!s.word && v.seat !== 0 && !v.isOver);
     $('#keys').replaceChildren(...(s.word ? keysFor(s.word) : []).map((k) => el('button' + (s.tried.includes(k) ? split(s.word).some((c) => plain(c) === k) ? '.hit' : '.miss' : ''), { disabled: !v.isMine || s.tried.includes(k), onclick: () => match.move({ l: k }) }, k.toUpperCase())));
+    if (v.leave && s.word && v.seat !== 0) $('#keys').append(v.leave);
   }
 });
 </script>

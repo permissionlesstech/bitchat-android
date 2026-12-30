@@ -92,12 +92,12 @@
         applyTheme(api.theme);
         fire('theme', api.theme);
         break;
+      case 'back':
+        fire('back');
+        break;
       case 'sound':
         api.sound = message.sound;
         fire('sound', api.sound);
-        break;
-      case 'menu':
-        fire('menu');
         break;
     }
   };
@@ -142,7 +142,7 @@
       return call('save', { json }).then(() => { api.saved = parse(json); });
     },
     sendLive: (data) => { call('live', { json: stringify(data) }).catch(() => {}); },
-    menu: (isShown) => { port.postMessage(stringify({ id: 0, call: 'menu', shown: !!isShown })); },
+    holdBack: (isHeld) => { port.postMessage(stringify({ id: 0, call: 'back', held: !!isHeld })); },
     haptic: (kind) => { port.postMessage(stringify({ id: 0, call: 'haptic', kind: String(kind || 'tap') })); }
   };
   Object.defineProperty(window, 'bitchat', { value: api, writable: false, configurable: false });

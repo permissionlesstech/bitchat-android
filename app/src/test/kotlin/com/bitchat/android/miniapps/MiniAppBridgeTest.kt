@@ -16,6 +16,7 @@ class MiniAppBridgeTest {
     private val peer = "b2".repeat(32)
     private val conversation = directConversation(peer)
     private val invite = requireNotNull(MiniAppPackage.ofHtml("<!doctype html><title>Test</title>".toByteArray())).invite(ByteArray(16))
+    private var isBackHeld = false
     private var nowMs = 1_700_000_000_000L
     private val sent = mutableListOf<MiniAppFrame>()
     private val answers = mutableListOf<JsonObject>()
@@ -36,11 +37,10 @@ class MiniAppBridgeTest {
     }
     private val coordinator = MiniAppCoordinator(environment, MemoryFiles()) { _, _ -> }
     private val hostID = MiniAppPlayers.id(invite.sessionID, me)
-    private var hasMenu = false
     private val bridge = MiniAppBridge(
         coordinator, conversation, hostID, isGroup = false,
         surroundings = MiniAppSurroundings("en", isDark = false, colors = mapOf("page" to "#fff")),
-        nowMs = { nowMs }, onPlayers = {}, onMenu = { hasMenu = it }, haptic = haptics::add
+        nowMs = { nowMs }, onPlayers = {}, onHoldBack = { isBackHeld = it }, haptic = haptics::add
     ) { answers += JsonParser.parseString(it).asJsonObject }.also { assertTrue(it.open(invite)) }
 
     private fun call(name: String, json: String? = null, id: Int = 1): JsonObject? {
@@ -166,15 +166,16 @@ class MiniAppBridgeTest {
     }
 
     @Test
-    fun `the menu in the header is there when the app has one and opens on its page`() {
+    fun `a page that asks for it gets one Back`() {
         call("start")
-        bridge.onPageMessage("""{"id":0,"call":"menu","shown":true}""")
-        assertTrue(hasMenu)
+        bridge.onPageMessage("""{"id":0,"call":"back","held":true}""")
+        assertTrue(isBackHeld)
         answers.clear()
-        bridge.openMenu()
-        assertEquals(listOf("menu"), answers.map { it.get("event").asString })
-        bridge.onPageMessage("""{"id":0,"call":"menu","shown":[]}""")
-        assertFalse(hasMenu)
+        bridge.goBack()
+        assertEquals(listOf("back"), answers.map { it.get("event").asString })
+        assertFalse(isBackHeld)
+        bridge.onPageMessage("""{"id":0,"call":"back","held":[]}""")
+        assertFalse(isBackHeld)
     }
 
     @Test

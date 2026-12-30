@@ -26,7 +26,7 @@ function go(way) {
 function show() {
   Store.set('game', game); board.show(game.tiles.map((x) => ({ id: x.id, x: x.at % 4, y: Math.floor(x.at / 4), class: x.merged ? 'merged' : '', html: `<div class="tile" style="--of:${TINT[x.n] || '#2b2825'};--ink2:${x.n > 4 ? '#fff' : '#5a4a3a'};--size:${x.n > 999 ? 23 : x.n > 99 ? 29 : 35}px">${x.n}</div>`, z: x.merged ? 2 : 1 })));
   stats([[t('Score'), number(game.score)], [t('Best'), number(Math.max(scores.mine || 0, game.score))]]); $('#status').textContent = game.isOver ? t('No more moves') : ''; $('#hint').textContent = game.score ? '' : t(ABOUT);
-  $('#actions').replaceChildren(...(game.isOver ? [el('button.pill', { onclick: begin }, t('Play again'))] : [])); setMenu(!game.isOver && game.score > 0 && sureButton(t('Start over'), t('Tap again to confirm'), () => { scores.post(game.score); begin(); }, 'button.quiet'));
+  actions(game.isOver ? el('button.pill', { onclick: begin }, t('Play again')) : startOver(game.score > 0, () => { scores.post(game.score); begin(); }));
 }
 onSwipe($('#board'), go);
 const shared = Shared({ init: () => ({}), apply() {}, render() { if (game) show(); }, ready() { scores.ready(); game = Store.get('game', null); if (!game) begin(); } });

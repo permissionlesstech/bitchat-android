@@ -5,6 +5,7 @@
 <meta name="bitchat-players" content="2-6">
 <!--kit-->
 <style>
+  #actions .leave { flex-basis: 31% !important; }
   #table { border-radius: 28px; background: radial-gradient(circle at 50% 30%, #8a4b40, #6c372f); padding: 16px; display: flex; flex-direction: column; gap: 14px; box-shadow: var(--shadow), inset 0 0 0 5px rgba(0,0,0,.12); color: #fbf3e4; direction: ltr; }
   #cups { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; --die: 25px; } #cups.many { grid-template-columns: repeat(3, 1fr); --die: 16px; } .cup { display: flex; flex-direction: column; align-items: center; gap: 5px; font-size: 13px; font-weight: 600; min-width: 0; }
   .cup .box { height: 54px; display: flex; align-items: flex-end; gap: 3px; } .cup svg { width: 50px; } .cup .die { width: var(--die); } .cup .die.hit { box-shadow: 0 0 0 3px var(--ochre); } .cup.turn { color: #ffdf9a; } .cup.turn svg { animation: pulse 1.4s infinite; } .cup.gone { opacity: .4; }

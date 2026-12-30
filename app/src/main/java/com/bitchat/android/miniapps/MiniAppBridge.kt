@@ -31,8 +31,8 @@ class MiniAppBridge(
     private var surroundings: MiniAppSurroundings,
     private val nowMs: () -> Long,
     private val onPlayers: (here: Int) -> Unit,
-    /** Whether the page has a menu to open, see [openMenu]. */
-    private val onMenu: (hasMenu: Boolean) -> Unit,
+    /** Whether the page takes the next Back, for example to close a sheet, see [goBack]. */
+    private val onHoldBack: (isHeld: Boolean) -> Unit,
     private val haptic: (kind: String) -> Unit,
     private val emit: (json: String) -> Unit
 ) : MiniAppListener {
@@ -91,7 +91,7 @@ class MiniAppBridge(
             "send" -> answer(id) { send(message.string("json")) }
             "save" -> answer(id) { save(message.string("json")) }
             "live" -> answer(id) { sendLive(message.string("json")) }
-            "menu" -> onMenu(message.get("shown")?.takeIf { it.isJsonPrimitive }?.asBoolean == true)
+            "back" -> onHoldBack(message.get("held")?.takeIf { it.isJsonPrimitive }?.asBoolean == true)
             "haptic" -> if (buzzing.take(nowMs())) haptic(message.string("kind").orEmpty())
         }
     }
@@ -104,9 +104,10 @@ class MiniAppBridge(
         if (changed.copy(hasSound = before.hasSound) != before) event("theme") { add("theme", theme()) }
     }
 
-    /** Asks the page to show its menu. What is in it stays on the page, away from our own header. */
-    fun openMenu() {
-        if (isStarted) event("menu") {}
+    /** One Back for the page. It has to ask again for the next one, so a page that hangs cannot keep anyone. */
+    fun goBack() {
+        onHoldBack(false)
+        if (isStarted) event("back") {}
     }
 
     private fun start(id: Int) {

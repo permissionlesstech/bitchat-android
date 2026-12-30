@@ -11,9 +11,9 @@
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body { height: 100%; }
 /* As high as the page was before a keyboard came up, so nothing moves when it does. The kit sets it. */
-:root { --vh: 1vh; --gap: 14px; --room: calc(100 * var(--vh) - 238px); }
+:root { --less: 0px; --vh: 1vh; --gap: 14px; --room: calc(100 * var(--vh) - 238px - var(--less)); }
 /* --room is the height that a game has if there are people above it, and words, a button and the last row below. */
-:root.short { --gap: 7px; --room: calc(100 * var(--vh) - 203px); }
+:root.short { --gap: 7px; --room: calc(100 * var(--vh) - 203px - var(--less)); }
 body { margin: 0; background: var(--page); color: var(--ink); font: 16px/1.4 system-ui, sans-serif;
   user-select: none; -webkit-user-select: none; overflow-x: hidden; overscroll-behavior: none; }
 /* Nothing is seen before the whole page is there. */
@@ -73,8 +73,9 @@ button:focus-visible, [tabindex]:focus-visible { outline: 3px solid var(--slate)
 .dock { margin-top: auto; position: sticky; bottom: 12px; z-index: 3; } .dock > #actions, .dock > .part { align-self: end; }
 /* Where a list will be, while there is nothing in it. */
 .empty { padding: 28px 18px; text-align: center; color: var(--muted); text-wrap: balance; } .empty b { display: block; color: var(--ink); font-size: 18px; margin-bottom: 4px; }
-/* What the menu in the header of BitChat opens. */
-.menu { display: flex; flex-direction: column; gap: 8px; } .menu > button { width: 100%; min-height: 48px; border-radius: 99px; background: var(--sunken); color: var(--ink); font-size: 15px; } .menu > .quiet.sure { justify-items: center; }
+/* Best results, and giving up. Both stay where they are when a button next to them comes or goes. */
+#actions .best { flex: none; width: 48px; padding: 0; display: grid; place-items: center; } .best svg { width: 23px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+#actions.shared { justify-content: flex-start; } #actions.shared .leave { flex: 0 0 calc(50% - 4px); } #actions.many .leave { flex-basis: 31%; }
 .quiet { min-height: 48px; padding: 0 12px; border-radius: 99px; color: var(--muted); font-weight: 600; font-size: 14px; line-height: 1.15; }
 /* As wide as the longer of its two texts. */
 .sure { display: inline-grid; align-items: center; justify-items: center; } .sure > span { grid-area: 1 / 1; } .quiet.sure { justify-items: end; }

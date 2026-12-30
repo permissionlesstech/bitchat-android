@@ -3,6 +3,7 @@ package com.bitchat.android.ui.miniapps
 import android.os.Build
 import android.view.HapticFeedbackConstants
 import android.view.ViewGroup
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -99,12 +100,9 @@ internal fun MiniAppScreen(
     var here by remember { mutableIntStateOf(0) }
     val sound = viewModel.miniApps.sound
     val hasSound by sound.isOn.collectAsStateWithLifecycle()
-    var hasMenu by remember { mutableStateOf(false) }
-    var menuTaps by remember { mutableIntStateOf(0) }
 
     LaunchedEffect(invite, appConversation, attempt) {
         progress = null
-        hasMenu = false
         stage = when {
             invite == null || !invite.isSupported -> AppStage.NeedsUpdate
             !MiniAppSandbox.isSupported -> AppStage.OldEngine
@@ -136,12 +134,6 @@ internal fun MiniAppScreen(
                     else -> stringResource(R.string.mini_app_alone)
                 }
             ) {
-                PaperReveal(stage is AppStage.Running && hasMenu) {
-                    ConversationHeaderAction(
-                        onClick = { menuTaps += 1 },
-                        contentDescription = stringResource(R.string.place_feed_more_actions)
-                    ) { HeaderIcon(PaperIcons.EllipsisVertical) }
-                }
                 ConversationHeaderAction(
                     onClick = { sound.set(!hasSound) },
                     contentDescription = stringResource(if (hasSound) R.string.cd_mute else R.string.cd_unmute)
@@ -158,9 +150,7 @@ internal fun MiniAppScreen(
                             host = host,
                             miniApps = viewModel.miniApps,
                             hasSound = hasSound,
-                            menuTaps = menuTaps,
                             onPlayers = { here = it },
-                            onMenu = { hasMenu = it },
                             onLeft = { stage = AppStage.Left },
                             onStopped = { stage = AppStage.Stopped }
                         )
@@ -240,10 +230,7 @@ private fun RunningApp(
     host: String?,
     miniApps: MiniApps,
     hasSound: Boolean,
-    /** Goes up with every tap on the menu in the header. */
-    menuTaps: Int,
     onPlayers: (here: Int) -> Unit,
-    onMenu: (hasMenu: Boolean) -> Unit,
     onLeft: () -> Unit,
     onStopped: () -> Unit
 ) {
@@ -252,6 +239,12 @@ private fun RunningApp(
     val surroundings = remember(palette, language, hasSound) { surroundingsOf(palette, language, hasSound) }
     val hapticView = LocalView.current
     val page = remember(content) { arrayOfNulls<MiniAppWebView>(1) }
+    // The button in the header always leaves, whatever the page says.
+    var isBackHeld by remember(content) { mutableStateOf(false) }
+    BackHandler(enabled = isBackHeld) {
+        isBackHeld = false
+        miniApps.goBack(page)
+    }
 
     DisposableEffect(content, conversationID) {
         miniApps.open(
@@ -261,7 +254,7 @@ private fun RunningApp(
             hostSender = host,
             surroundings = surroundings,
             onPlayers = onPlayers,
-            onMenu = onMenu,
+            onHoldBack = { isBackHeld = it },
             haptic = { kind -> hapticView.performHapticFeedback(hapticOf(kind)) },
             emit = { json -> page[0]?.send(json) },
             onRefused = onLeft,
@@ -273,8 +266,6 @@ private fun RunningApp(
         page[0]?.setSound(surroundings.hasSound)
         miniApps.onSurroundingsChanged(page, surroundings)
     }
-    val tapsBefore = remember(content) { menuTaps }
-    LaunchedEffect(menuTaps) { if (menuTaps > tapsBefore) miniApps.openMenu(page) }
     // Not when paused: next to another app or under a dialog it is still on screen.
     LifecycleStartEffect(content) {
         page[0]?.setOnScreen(true)

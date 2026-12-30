@@ -49,7 +49,7 @@ function paddle(foot) {
   feet();
 }
 const FOOT = '<svg viewBox="0 0 60 60"><path d="M28 6c4 0 5 14 6 22 8 2 18 10 21 18-7 0-10 3-14 7-4-3-8-3-12 0-4-3-8-3-12 0-4-4-7-7-13-7 4-8 13-15 19-18 0-8 1-22 5-22z"/></svg>';
-function feet() { setShown($('#feet'), !!race); $('#feet').replaceChildren(...[0, 1].map((k) => el('button' + (race && race.foot !== k ? '.next' : ''), { html: FOOT, 'aria-label': k ? '→' : '←', onpointerdown: (e) => { e.preventDefault(); paddle(k); } }))); }
+function feet() { setShown($('#feet'), !!race); setShown($('#actions'), !race); $('#feet').replaceChildren(...[0, 1].map((k) => el('button' + (race && race.foot !== k ? '.next' : ''), { html: FOOT, 'aria-label': k ? '→' : '←', onpointerdown: (e) => { e.preventDefault(); paddle(k); } }))); }
 addEventListener('keydown', (e) => { if (e.key === 'ArrowLeft') paddle(0); if (e.key === 'ArrowRight') paddle(1); });
 bitchat.on('live', (m) => { const seat = view ? view.players.indexOf(m.from) : -1; if (seat >= 0 && m.data && typeof m.data.at === 'number') far[seat] = clamp(m.data.at, 0, GOAL); });
 const match = Game({

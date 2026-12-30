@@ -9,7 +9,7 @@
   #pots { display: grid; grid-template-columns: repeat(8, 1fr); gap: 5px; direction: ltr; } #pots button { aspect-ratio: 1; min-width: 0; border-radius: 13px; background: var(--of); box-shadow: inset 0 0 0 1px rgba(128,128,128,.35), inset 0 -4px 0 rgba(0,0,0,.12); transition: transform .2s var(--spring); } #pots button.on { transform: scale(1.1); box-shadow: 0 0 0 3px var(--page), 0 0 0 5px var(--ink); z-index: 1; }
   #who { min-height: 28px; display: flex; justify-content: center; gap: 12px; flex-wrap: wrap; } #who span { display: inline-flex; gap: 6px; align-items: center; font-weight: 600; font-size: 14px; }
 </style>
-<main><div class="grow"></div><div id="frame"><div><canvas></canvas></div></div><div id="pots"></div><div id="who"></div><div class="grow"></div></main>
+<main><div class="grow"></div><div id="frame"><div><canvas></canvas></div></div><div id="pots"></div><div id="who"></div><div class="grow"></div><div id="actions"></div></main>
 <script>
 const N = 24, INK = ['#2b2825', '#6b625a', '#a89f93', '#fffdf6', '#8c3b2e', '#c8553d', '#e08a3c', '#e8c04a', '#f3dfa2', '#4c6b43', '#7fa06a', '#4f918b', '#8cc3cf', '#4f7390', '#7d5f92', '#e2a0ad'];
 let paint = 5, batch = null, fresh = new Map(), last = null, before = null;
@@ -39,7 +39,7 @@ const shared = Shared({
     stage.redraw(); if (batch) batch.p.forEach((i) => { s.cells[i] = batch.c; });
     $('#pots').replaceChildren(...INK.map((c, i) => el('button' + (i === paint ? '.on' : ''), { style: { '--of': c }, 'aria-label': `${t('Color')} ${i + 1}`, onclick: () => { paint = i; play('tap'); shared.show(); } })));
     $('#who').replaceChildren(...Object.entries(s.by).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([id, n]) => el('span', {}, face(id), number(n))));
-    setMenu(s.cells.some((x) => x !== null) && sureButton(t('Clear'), t('Tap again to confirm'), () => sendSoon({ clear: 1 }), 'button.quiet'));
+    actions(sureButton(t('Clear'), t('Tap again to confirm'), () => sendSoon({ clear: 1 }), 'button.pill.soft', s.cells.some((x) => x !== null)));
   }
 });
 const put = (e) => {

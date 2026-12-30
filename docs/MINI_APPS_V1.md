@@ -258,13 +258,13 @@ await bitchat.send({ move: 'e2e4' });
 | `language` | Such as `'pt-BR'`. The page brings its own translations and sets `lang` and `dir` itself |
 | `theme` | `{ dark, colors }` |
 | `sound` | Whether this person wants to hear apps. The switch is in the client's header, so a page needs none |
-| `menu(isShown)` | Shows or hides a menu button in the client's header, for what is rarely needed. A tap fires `menu`, and the page shows what is in it |
 | `send(data)` | Sends any JSON value to everyone, for good. Resolves to `{ seq }`, or rejects with an `Error` |
 | `sendLive(data)` | Sends to whoever has the app open right now, in range. May get lost. For a finger that moves |
 | `messages()` | Everything said so far, in the order that all copies agree on |
 | `save(data)` | Keeps one JSON value of up to 16 KiB on this device, for this session. Nobody else gets it |
 | `saved` | What was last saved, or null |
 | `haptic(kind)` | `'tap'`, `'success'` or `'error'` |
+| `holdBack(isHeld)` | Asks for the next Back of the phone, for example while a sheet is open. It fires `back` once and is given up by that, so ask again for another one |
 | `on(type, listener)` | Returns a function that removes the listener. `off(type, listener)` does too |
 | `version` | `1` |
 
@@ -275,7 +275,7 @@ await bitchat.send({ move: 'e2e4' });
 | `players` | The new `players`: someone came, left or changed their name |
 | `theme` | The new `theme` |
 | `sound` | The new `sound`: true or false |
-| `menu` | None. The menu button was tapped |
+| `back` | None. The person went back while the page held it |
 
 | Limit | |
 |---|---|
@@ -386,7 +386,7 @@ The page side is `bitchat.js`. Its messages are JSON text:
 | `{ id, call: "live", json }` | `{ reply: id, value: {} }` |
 | `{ id, call: "save", json }` | `{ reply: id, value: {} }` or `{ reply: id, error }` |
 | `{ id, call: "haptic", kind }` | None |
-| `{ id, call: "menu", shown }` | None |
+| `{ id, call: "back", held }` | None |
 
 | To the page | |
 |---|---|
@@ -395,7 +395,7 @@ The page side is `bitchat.js`. Its messages are JSON text:
 | `{ event: "players", players }` | |
 | `{ event: "theme", theme }` | |
 | `{ event: "sound", sound }` | Where the client can, it mutes the page as well |
-| `{ event: "menu" }` | |
+| `{ event: "back" }` | For one Back only. The button in the client's header always leaves the app |
 
 `json` and `saved` are JSON text inside a string, so the client never has to parse what an app says.
 

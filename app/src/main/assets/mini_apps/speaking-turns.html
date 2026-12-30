@@ -27,9 +27,8 @@ const shared = Shared({
     const isMe = s.now === bitchat.me, place = s.queue.indexOf(bitchat.me), most = Math.max(1, ...Object.values(s.spoken)), spoken = Object.entries(s.spoken).sort((a, b) => b[1] - a[1]);
     $('.list').replaceChildren(el('div' + (s.now ? '.talks' : ''), { id: 'now' }, s.now ? face(s.now) : el('i.face.none', {}, '…'), el('b', {}, s.now ? shownName(s.now) : t('Nobody is speaking')), el('div', { id: 'time' }, '')),
       caption(t('Hands up')), el('div.card.lines', {}, s.queue.length ? s.queue.map((id, i) => el('div.line', {}, el('b', {}, number(i + 1)), face(id), el('div.what', {}, shownName(id)))) : el('div.line', {}, el('div.what.muted', {}, '–'))),
-      ...(spoken.length ? [caption(t('Spoken so far')), el('div.card.lines', {}, spoken.map(([id, n]) => el('div.line', {}, face(id), el('div.what', {}, shownName(id), el('div.bar', { style: { '--of': colorOf(id), '--part': 100 * n / most + '%' } })), el('b', {}, clock(n)))))] : []));
+      ...(spoken.length ? [caption(t('Spoken so far')), el('div.card.lines', {}, spoken.map(([id, n]) => el('div.line', {}, face(id), el('div.what', {}, shownName(id), el('div.bar', { style: { '--of': colorOf(id), '--part': 100 * n / most + '%' } })), el('b', {}, clock(n)))), el('div.under', { style: { 'justify-content': 'flex-end' } }, sureButton(t('Start over'), t('Tap again to confirm'), () => sendSoon({ fresh: 1 }), 'button.quiet')))] : []));
     $('#actions').replaceChildren(...[!isMe && el('button.pill.soft', { disabled: !s.now, onclick: next }, t('Next one')), isMe ? el('button.pill', { onclick: next }, t('I am done')) : place >= 0 ? el('button.pill.soft', { onclick: () => sendSoon({ hand: 0 }) }, t('Put my hand down')) : el('button.pill', { onclick: () => { buzz('tap'); sendSoon({ hand: 1 }); } }, t('I want to speak'))].filter(Boolean));
-    setMenu(spoken.length > 0 && sureButton(t('Start over'), t('Tap again to confirm'), () => sendSoon({ fresh: 1 }), 'button.quiet'));
     tick();
   }
 });

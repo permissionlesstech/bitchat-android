@@ -193,9 +193,8 @@ more than one screen there, not here.
 - Below them is one card with the apps that were added, and a row to add an HTML file. A tap invites the chat and opens the app.
 - The apps are paper too: flat colours, wood and card instead of gloss, pieces that glide and land, sounds
   made on the spot ([the kit](MINI_APPS_KIT.md)). In the dark their emoji stand on a lighter tile, because some are black.
-- The header of an app ends with one sound switch for all apps. Next to it is a menu if the app has something that is
-  rarely needed, such as giving up or the best results. It opens on the page of the app. The main button is as wide as
-  the page and at the bottom of the screen.
+- The header of an app ends with one sound switch for all apps. Options such as giving up, starting over or the
+  currency are part of the page, where they belong. The main button is at the bottom of the screen.
 - Nothing jumps. Every part has one place for good, buttons are disabled rather than removed, and what comes and goes
   keeps its room. The rules for a page are in the [design guidelines](MINI_APPS_KIT.md#design-guidelines).
 - An invite is a raised ticket in the chat with the app's own emoji, its name and one line: how many have

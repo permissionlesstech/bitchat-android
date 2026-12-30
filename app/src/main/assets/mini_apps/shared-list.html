@@ -8,12 +8,13 @@
   #paper { background: #fffdf2; color: #2f2a24; border-radius: 8px 8px 22px 22px; padding: 30px 0 14px; box-shadow: var(--shadow); position: relative; min-height: 100%; } #paper::before { content: ''; position: absolute; inset: 9px 12px auto; height: 10px; background: radial-gradient(circle, var(--page) 4px, transparent 4.5px) 0 0/20px 10px; }
   .line { display: flex; align-items: center; width: 100%; min-height: 54px; border-bottom: 1px solid #d9e3ec; padding: 0 16px 0 14px; gap: 12px; text-align: start; position: relative; } .line .tick { flex: none; width: 27px; height: 27px; border-radius: 9px; border: 2.5px solid #8b8172; display: grid; place-items: center; transition: all .2s; } .line .tick svg { width: 21px; fill: none; stroke: #fff; stroke-width: 3.6; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 24; stroke-dashoffset: 24; transition: stroke-dashoffset .25s; } .line.done .tick { background: var(--sage); border-color: var(--sage); } .line.done .tick svg { stroke-dashoffset: 0; }
   .line span { flex: 1; min-width: 0; font-size: 17px; font-weight: 550; overflow-wrap: anywhere; } .line span i { font-style: normal; background: linear-gradient(#8b8172, #8b8172) 0 55%/0 2px no-repeat; transition: background-size .3s, color .3s; } .line.done span i { background-size: 100% 2px; color: #a59b8b; } .line .face { width: 24px; height: 24px; font-size: 11px; }
+  .swept { min-height: 48px; display: flex; justify-content: flex-end; padding: 0 8px; } .swept .quiet { color: #6b6257; }
   .line + .line { border-top: 0; } #add { display: flex; gap: 8px; } #add .field { flex: 1; background: var(--card); border-radius: 99px; padding-inline: 20px; } #add button { padding: 0 20px; }
 </style>
 <main class="tool"><div class="list"><div id="paper"></div></div><div id="add"><input class="field" maxlength="120" dir="auto" enterkeyhint="done"><button class="pill"></button></div></main>
 <script>
 const TICK = '<svg viewBox="0 0 24 24"><path d="M5 13l4.500 4.500L19 7"/></svg>'.replace(/500/g, '5');
-const nodes = new Map(), blank = el('div');
+const nodes = new Map(), blank = el('div'), swept = el('div.swept');
 const shared = Shared({
   init: () => ({ list: [], next: 0 }),
   apply(s, d, from) {
@@ -32,7 +33,7 @@ const shared = Shared({
     if (!list.length) blank.replaceChildren(nothing('', ABOUT, '📝'));
     paper.append(blank); blank.hidden = list.length > 0;
     const done = list.filter((x) => x.by).length;
-    setMenu(done > 0 && sureButton(t('Remove what is done'), t('Tap again to confirm'), () => sendSoon({ sweep: 1 }), 'button.quiet'));
+    swept.replaceChildren(done ? sureButton(t('Remove what is done'), t('Tap again to confirm'), () => sendSoon({ sweep: 1 }), 'button.quiet') : ''); paper.append(swept);
     $('#add button').textContent = t('Add'); $('#add input').placeholder = t('Something to add');
   }
 });
