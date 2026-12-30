@@ -8,13 +8,28 @@ import kotlin.random.Random
 
 /** Packetizer -> lossy, reordering channel -> assembler, with synthetic units and a fake clock. */
 class VideoStreamLossTest {
-    private val config = LiveVideoConfig(
+    private val config = configFor(LiveVideoFecPolicy(0.25, 0.5))
+
+    /** A stream announces its own repair window, which is what viewers wait for repairs by. */
+    private fun configFor(fec: LiveVideoFecPolicy) = LiveVideoConfig(
         LiveVideoCodec.H264_ANNEX_B,
         144,
         192,
         8,
         24,
-        LiveVideoAudioCodec.AAC_LC_16K_MONO
+        LiveVideoAudioCodec.AAC_LC_16K_MONO,
+        fec.repairWindowMs
+    )
+
+    /** One unit per packet and no parity, so a test can lose exactly the unit it means to. */
+    private val bare = LiveVideoFecPolicy(parityRatio = 0.0, keyframeParityRatio = 0.0)
+
+    private fun unit(index: Int, keyframe: Boolean = false, discardable: Boolean = false) = LiveMediaUnit(
+        LiveVideoTrack.VIDEO,
+        index * 125L,
+        keyframe,
+        ByteArray(300) { (index + it).toByte() },
+        discardable
     )
 
     private data class SentUnit(val track: LiveVideoTrack, val keyframe: Boolean, val data: ByteArray)
@@ -42,7 +57,7 @@ class VideoStreamLossTest {
         lose: (Int, ByteArray) -> Boolean
     ): Result {
         val random = Random(seed)
-        val packetizer = VideoStreamPacketizer(ByteArray(8) { 9 }, config, fec)
+        val packetizer = VideoStreamPacketizer(ByteArray(8) { 9 }, configFor(fec), fec)
         val assembler = VideoStreamAssembler()
         val sentVideo = mutableListOf<SentUnit>()
         val sentAudio = mutableListOf<SentUnit>()
@@ -116,8 +131,8 @@ class VideoStreamLossTest {
         val bytes = result.sentVideo.sumOf { it.data.size } + result.sentAudio.sumOf { it.data.size }
         val sourcePackets = result.packetizer.packetCount - result.packetizer.parityPackets
         // Far fewer packets than units: small audio/delta units share shards.
-        assertTrue(sourcePackets < (result.sentVideo.size + result.sentAudio.size) * 2 / 3)
-        assertTrue(bytes / sourcePackets > 180)
+        assertTrue("packets $sourcePackets for ${result.sentVideo.size + result.sentAudio.size} units", sourcePackets < (result.sentVideo.size + result.sentAudio.size) * 2 / 3)
+        assertTrue("bytes per packet ${bytes / sourcePackets}", bytes / sourcePackets > 180)
     }
 
     @Test
@@ -134,21 +149,152 @@ class VideoStreamLossTest {
     }
 
     @Test
-    fun interleavedFecRecoversSixPacketConsecutiveBurstWithoutFreezing() {
-        val interleaved = LiveVideoFecPolicy(
-            parityRatio = 0.25,
-            keyframeParityRatio = 0.4,
-            blockWindowMs = 650L,
-            interleaveDepth = 3
-        )
-        // Drop 6 consecutive packets mid-stream; interleaved depth-3 spreads erasures to <=2/block.
-        val result = run(seed = 11, fec = interleaved) { index, _ -> index in 50..55 }
+    fun twoPacketsLostInARowAreRepairedWithoutFreezing() {
+        val fec = LiveVideoFecPolicy(parityRatio = 0.25, keyframeParityRatio = 0.4, maxSourceShards = 16, blockWindowMs = 650L)
+        val result = run(seed = 11, fec = fec) { index, _ -> index in 50..51 }
         val stats = result.assembler.stats()
-        assertTrue("expected FEC recovery, got ${stats.recoveredShards}", stats.recoveredShards >= 4)
-        assertEquals("expected zero skipped video units across 6-packet burst", 0, stats.skippedVideoUnits)
+        assertTrue("expected FEC recovery, got ${stats.recoveredShards}", stats.recoveredShards >= 1)
+        assertEquals("expected zero skipped video units across the burst", 0, stats.skippedVideoUnits)
         assertEquals(result.sentVideo.size, result.video.size)
         assertEquals(result.sentAudio.size, result.audio.size)
         assertTrue(result.ended)
+    }
+
+    @Test
+    fun parityStaysCloseToItsRatio() {
+        val fec = LiveVideoQuality.LOW.fec
+        val result = run(seed = 12, fec = fec) { _, _ -> false }
+        val source = result.packetizer.packetCount - result.packetizer.parityPackets
+        val share = result.packetizer.parityPackets.toDouble() / source
+        // One block at a time: no per-stripe minimum on top of the policy. This stream has a
+        // keyframe every two seconds, four times as often as a real one, and keyframe blocks
+        // carry 30 %, so the share sits between the two ratios.
+        assertTrue("parity share $share", share in 0.18..0.33)
+    }
+
+    @Test
+    fun reportedLossBuysMoreParityUpToALimit() {
+        val fec = LiveVideoQuality.LOW.fec
+        assertEquals(2, fec.parityCount(8, containsKeyframe = false, scale = 1.0))
+        assertEquals(3, fec.parityCount(8, containsKeyframe = false, scale = 1.75))
+        assertEquals(4, fec.parityCount(8, containsKeyframe = false, scale = 2.5))
+        assertEquals(4, fec.parityCount(8, containsKeyframe = false, scale = 9.0))
+        assertEquals(0, fec.parityCount(8, containsKeyframe = false, scale = 0.0))
+    }
+
+    @Test
+    fun picturesNameWhatTheyArePredictedFrom() {
+        val packetizer = VideoStreamPacketizer(ByteArray(8) { 1 }, configFor(bare), bare)
+        val packets = packetizer.add(unit(0, keyframe = true), 0) +
+            packetizer.add(unit(1, discardable = true), 125) +
+            packetizer.add(unit(2), 250) +
+            packetizer.add(unit(3, discardable = true), 375) +
+            packetizer.add(unit(4), 500) +
+            packetizer.finish(1_000, 1_000)
+        val entries = packets.mapNotNull { VideoBurstPacket.decode(it)!!.kind as? VideoBurstPacket.Kind.Data }
+            .flatMap { LiveVideoEntry.decodeAll(it.entriesRegion)!! }
+            .filter { it.fragmentIndex == 0 }
+        assertEquals(listOf(0, 1, 2, 1, 2), entries.map { it.referenceBack })
+        assertEquals(listOf(false, true, false, true, false), entries.map { it.discardable })
+        assertEquals(2, packetizer.discardableUnits)
+    }
+
+    @Test
+    fun pictureThatCannotBeSentWithholdsEverythingPredictedFromIt() {
+        val packetizer = VideoStreamPacketizer(ByteArray(8) { 1 }, configFor(bare), bare)
+        packetizer.add(unit(0, keyframe = true), 0)
+        assertEquals(false, packetizer.needsKeyframe)
+        // Too large for 255 fragments: it never leaves, and what follows was predicted from it.
+        val huge = LiveMediaUnit(LiveVideoTrack.VIDEO, 125, false, ByteArray(120_000))
+        assertTrue(packetizer.add(huge, 125).isEmpty())
+        assertTrue(packetizer.needsKeyframe)
+        assertTrue(packetizer.add(unit(2), 250).isEmpty())
+        assertTrue(packetizer.add(unit(3, keyframe = true), 375).isNotEmpty())
+        assertEquals(false, packetizer.needsKeyframe)
+    }
+
+    /** Sends [units] one per packet, loses those in [lost], and returns what the viewer released. */
+    private fun deliverBare(units: List<LiveMediaUnit>, lost: Set<Int>): Pair<VideoStreamAssembler, List<LiveVideoOutput>> {
+        val packetizer = VideoStreamPacketizer(ByteArray(8) { 2 }, configFor(bare), bare)
+        val assembler = VideoStreamAssembler()
+        val outputs = mutableListOf<LiveVideoOutput>()
+        packetizer.start().forEach { outputs += assembler.onPacket(VideoBurstPacket.decode(it)!!, it.size, 0) }
+        units.forEachIndexed { index, unit ->
+            val now = unit.ptsMs
+            val packets = packetizer.add(unit, now) + packetizer.tick(now + 100)
+            if (index !in lost) {
+                packets.forEach { outputs += assembler.onPacket(VideoBurstPacket.decode(it)!!, it.size, now) }
+            }
+            outputs += assembler.onTick(now)
+        }
+        outputs += assembler.onTick(units.last().ptsMs + 5_000)
+        return assembler to outputs
+    }
+
+    @Test
+    fun lostPictureThatNothingDependsOnCostsOnlyItself() {
+        val units = listOf(unit(0, keyframe = true)) + (1..10).map { unit(it, discardable = it % 2 == 1) }
+        val (assembler, outputs) = deliverBare(units, lost = setOf(5))
+        val video = outputs.filterIsInstance<LiveVideoOutput.Video>()
+        assertEquals((0L..10L).filter { it != 5L }, video.map { it.sequence })
+        assertEquals(1, assembler.stats().skippedVideoUnits)
+        assertEquals(false, assembler.needsKeyframe)
+    }
+
+    @Test
+    fun lostPictureThatOthersDependOnWithholdsThemAndAsksForAKeyframe() {
+        val units = listOf(unit(0, keyframe = true)) + (1..10).map { unit(it, discardable = it % 2 == 1) }
+        val (assembler, outputs) = deliverBare(units, lost = setOf(4))
+        val video = outputs.filterIsInstance<LiveVideoOutput.Video>()
+        // 5 was predicted from 4, and 6 onward from 4 or its successors: none can be decoded.
+        assertEquals(listOf(0L, 1L, 2L, 3L), video.map { it.sequence })
+        assertTrue(assembler.needsKeyframe)
+
+        // The keyframe the viewer asked for gets pictures flowing again.
+        val resumed = units + listOf(unit(11, keyframe = true), unit(12, discardable = true), unit(13))
+        val (recovered, again) = deliverBare(resumed, lost = setOf(4))
+        assertEquals(
+            listOf(0L, 1L, 2L, 3L, 11L, 12L, 13L),
+            again.filterIsInstance<LiveVideoOutput.Video>().map { it.sequence }
+        )
+        assertEquals(false, recovered.needsKeyframe)
+    }
+
+    @Test
+    fun newStreamDoesNotAskForAKeyframeWhileItsFirstOneIsOnTheWay() {
+        val assembler = VideoStreamAssembler()
+        val packetizer = VideoStreamPacketizer(ByteArray(8) { 3 }, configFor(bare), bare)
+        packetizer.start().forEach { assembler.onPacket(VideoBurstPacket.decode(it)!!, it.size, 0) }
+        assertEquals(false, assembler.needsKeyframe)
+    }
+
+    @Test
+    fun viewerJoiningMidStreamAsksForAKeyframe() {
+        val units = listOf(unit(0, keyframe = true)) + (1..6).map { unit(it) }
+        val (assembler, outputs) = deliverBare(units, lost = setOf(0, 1, 2))
+        assertTrue(outputs.filterIsInstance<LiveVideoOutput.Video>().isEmpty())
+        assertTrue(assembler.needsKeyframe)
+    }
+
+    @Test
+    fun missingUnitIsWaitedForUntilTheNextOneIsDueAndNoLonger() {
+        val packetizer = VideoStreamPacketizer(ByteArray(8) { 5 }, configFor(bare), bare)
+        val assembler = VideoStreamAssembler()
+        val outputs = mutableListOf<LiveVideoOutput>()
+        fun deliver(packets: List<ByteArray>, now: Long) {
+            packets.forEach { outputs += assembler.onPacket(VideoBurstPacket.decode(it)!!, it.size, now) }
+        }
+        deliver(packetizer.start(), 0)
+        deliver(packetizer.add(unit(0, keyframe = true), 0), 0)
+        packetizer.add(unit(1, discardable = true), 125) // lost
+        deliver(packetizer.add(unit(2), 250), 250)
+        // Unit 2 is due one repair window plus margin after it was stamped.
+        val due = assembler.clock.dueMs(250)!!
+        assertEquals(250 + bare.repairWindowMs + LivePlayoutClock.MARGIN_MS, due)
+        outputs += assembler.onTick(due - 100)
+        assertEquals(1, outputs.filterIsInstance<LiveVideoOutput.Video>().size)
+        outputs += assembler.onTick(due - 20)
+        assertEquals(listOf(0L, 2L), outputs.filterIsInstance<LiveVideoOutput.Video>().map { it.sequence })
     }
 
     @Test

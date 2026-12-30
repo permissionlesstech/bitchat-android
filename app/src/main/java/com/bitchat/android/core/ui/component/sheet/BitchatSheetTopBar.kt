@@ -16,8 +16,8 @@ import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
@@ -30,6 +30,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.bitchat.android.core.ui.component.paper.MonoLabel
 import com.bitchat.android.ui.theme.LocalPaperPalette
@@ -91,7 +92,7 @@ val WindowInsets.Companion.pageTop: WindowInsets
     @Composable
     get() = statusBars.union(displayCutout.only(WindowInsetsSides.Top))
 
-/** Shows a bar's paper backing and fade only while content is scrolled under it. */
+/** Shows a header's paper and fade only while content is scrolled under it. */
 @Composable
 fun rememberTopBarAlpha(listState: LazyListState): Float {
     val isScrolled by remember(listState) {
@@ -106,33 +107,68 @@ fun rememberTopBarAlpha(listState: LazyListState): Float {
     ).value
 }
 
-/** Height of the soft ramp under a bar with content scrolling beneath it. */
-private val ScrollFadeHeight = 14.dp
+/** How far below a header the fade still covers what scrolls there. */
+private val HeaderFadeReach = 36.dp
+
+/** Room under a header for what must rest clear of the fade. Only its last trace reaches further. */
+internal val HeaderFadeClearance = 28.dp
 
 /**
- * Lets scrolled content dissolve under a top bar instead of being cut off at its edge. Drawn past
- * the bar's bounds, so it takes no room in the layout.
+ * The paper behind a header. Scrolled content dissolves into it bit by bit instead of ending at an
+ * edge: nearly solid behind the title, so that it stays easy to read, and gone [HeaderFadeReach]
+ * below. That part is drawn past the header's bounds and takes no room in the layout. [below] is
+ * the height of what stands under the header without being part of it; the fade begins after it.
  */
-internal fun Modifier.scrollFadeBelow(paper: Color, alpha: Float): Modifier = drawBehind {
+internal fun Modifier.headerFade(paper: Color, alpha: Float = 1f, below: Dp = 0.dp): Modifier = drawBehind {
     if (alpha <= 0f) return@drawBehind
-    val fade = ScrollFadeHeight.toPx()
+    val edge = size.height + below.toPx()
+    val end = edge + HeaderFadeReach.toPx()
+    fun stop(fromEdge: Dp, cover: Float) =
+        ((edge + fromEdge.toPx()) / end).coerceIn(0f, 1f) to paper.copy(alpha = alpha * cover)
     drawRect(
         brush = Brush.verticalGradient(
-            listOf(paper.copy(alpha = alpha), paper.copy(alpha = 0f)),
-            startY = size.height,
-            endY = size.height + fade
+            0f to paper.copy(alpha = alpha),
+            stop((-42).dp, 0.98f),
+            stop((-18).dp, 0.95f),
+            stop(0.dp, 0.86f),
+            stop(14.dp, 0.5f),
+            stop(26.dp, 0.16f),
+            1f to paper.copy(alpha = 0f),
+            startY = 0f,
+            endY = end
         ),
-        topLeft = Offset(0f, size.height),
-        size = Size(size.width, fade)
+        size = Size(size.width, end)
     )
 }
 
+/**
+ * [headerFade] for a page whose content ends at the bar's edge instead of running on behind it.
+ * It starts solid there, or the cut would show.
+ */
+private fun Modifier.scrollFadeBelow(paper: Color, alpha: Float): Modifier = drawBehind {
+    if (alpha <= 0f) return@drawBehind
+    val reach = HeaderFadeReach.toPx()
+    drawRect(
+        brush = Brush.verticalGradient(
+            0f to paper.copy(alpha = alpha),
+            14.dp / HeaderFadeReach to paper.copy(alpha = alpha * 0.5f),
+            26.dp / HeaderFadeReach to paper.copy(alpha = alpha * 0.16f),
+            1f to paper.copy(alpha = 0f),
+            startY = size.height,
+            endY = size.height + reach
+        ),
+        topLeft = Offset(0f, size.height),
+        size = Size(size.width, reach)
+    )
+}
+
+/** [backgroundAlpha] is for a page that scrolls, from [rememberTopBarAlpha]. Any other bar stands on the page. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun BitchatSheetTopBar(
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
-    backgroundAlpha: Float = 1f,
+    backgroundAlpha: Float = 0f,
     title: @Composable () -> Unit,
     navigationIcon: (@Composable () -> Unit)? = null,
     actions: @Composable RowScope.() -> Unit = {}
@@ -157,7 +193,7 @@ fun BitchatSheetTopBar(
 fun BitchatSheetCenterTopBar(
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
-    backgroundAlpha: Float = 1f,
+    backgroundAlpha: Float = 0f,
     title: @Composable () -> Unit,
     navigationIcon: (@Composable () -> Unit)? = null,
     actions: @Composable RowScope.() -> Unit = {}

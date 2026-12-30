@@ -5,27 +5,17 @@ import com.bitchat.android.ui.theme.BitchatMotion
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -36,19 +26,11 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.Hyphens
-import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -68,7 +50,6 @@ import com.bitchat.android.core.ui.component.paper.PaperSpacing
 import com.bitchat.android.core.ui.component.paper.PaperSwap
 import com.bitchat.android.core.ui.component.paper.PaperToggleRow
 import com.bitchat.android.core.ui.component.paper.easedTextHeight
-import com.bitchat.android.core.ui.component.paper.paperCard
 import com.bitchat.android.features.voice.LiveVoicePreferences
 import com.bitchat.android.groups.BitchatGroup
 import com.bitchat.android.groups.GroupIds
@@ -78,7 +59,6 @@ import com.bitchat.android.ui.theme.PaperType
 import com.bitchat.android.ui.theme.animatePaperColorAsState
 import com.bitchat.android.ui.theme.colorForPeer
 import com.bitchat.android.ui.walkie.WalkieTarget
-import kotlin.math.roundToInt
 
 /** The avatar that opens an overview. */
 internal val OverviewAvatarSize = 88.dp
@@ -188,7 +168,7 @@ internal fun LazyListScope.overviewSection(
 @Composable
 internal fun OverviewHero(
     name: String,
-    caption: String,
+    caption: String?,
     modifier: Modifier = Modifier,
     avatar: @Composable () -> Unit
 ) {
@@ -208,164 +188,22 @@ internal fun OverviewHero(
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(top = 4.dp).easedTextHeight()
         )
-        PaperSwap(caption, alignment = Alignment.Center) { MonoLabel(text = it) }
+        PaperReveal(caption) { shown ->
+            PaperSwap(shown, alignment = Alignment.Center) { MonoLabel(text = it) }
+        }
     }
 }
 
-/** The round buttons under an [OverviewHero], centred however many there are. */
+/** Mutes the notifications of a chat. */
 @Composable
-internal fun OverviewActions(content: @Composable RowScope.() -> Unit) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.Center,
-        content = content
-    )
-}
-
-/**
- * One thing to do with whom an overview is about: a round button over its [label]. The others make
- * room for it while [isVisible].
- */
-@Composable
-internal fun RowScope.OverviewAction(
-    label: String,
-    icon: ImageVector,
-    onClick: () -> Unit,
-    isVisible: Boolean = true
-) {
-    val share by animateFloatAsState(
-        targetValue = if (isVisible) 1f else 0f,
-        animationSpec = tween(BitchatMotion.STANDARD_MS, easing = FastOutSlowInEasing),
-        label = "overviewAction"
-    )
-    if (!isVisible && share == 0f) return
-    val interaction = remember { MutableInteractionSource() }
-    OverviewActionButton(
-        label = label,
-        icon = icon,
-        isOn = false,
-        interaction = interaction,
-        share = share.coerceAtLeast(MIN_SHARE),
-        modifier = Modifier.clickable(
-            interactionSource = interaction,
-            indication = null,
-            role = Role.Button,
-            onClick = onClick
-        )
-    )
-}
-
-/** Mutes the notifications of a chat. Filled while they are muted. */
-@Composable
-internal fun RowScope.MuteAction(isMuted: Boolean, onToggle: () -> Unit) {
-    val interaction = remember { MutableInteractionSource() }
-    val label = stringResource(R.string.person_mute)
-    OverviewActionButton(
-        label = if (isMuted) stringResource(R.string.person_muted) else label,
-        // The switch itself tells whether it is on.
-        spokenLabel = label,
+internal fun MuteRow(isMuted: Boolean, onToggle: () -> Unit) {
+    PaperToggleRow(
+        title = stringResource(R.string.person_mute),
         icon = if (isMuted) PaperIcons.BellOff else PaperIcons.Bell,
-        isOn = isMuted,
-        interaction = interaction,
-        modifier = Modifier.toggleable(
-            value = isMuted,
-            interactionSource = interaction,
-            indication = null,
-            role = Role.Switch,
-            onValueChange = { onToggle() }
-        )
+        checked = isMuted,
+        onCheckedChange = { onToggle() }
     )
 }
-
-@Composable
-private fun RowScope.OverviewActionButton(
-    label: String,
-    icon: ImageVector,
-    isOn: Boolean,
-    interaction: MutableInteractionSource,
-    modifier: Modifier,
-    spokenLabel: String = label,
-    /** How much of its room it takes, for one that comes or goes. */
-    share: Float = 1f
-) {
-    val palette = LocalPaperPalette.current
-    val scale = rememberPressScale(interaction, pressedScale = 0.92f)
-    val disc by animatePaperColorAsState(
-        if (isOn) palette.action else palette.card, tween(BitchatMotion.STANDARD_MS), "overviewActionDisc"
-    )
-    val tint by animatePaperColorAsState(
-        if (isOn) palette.onAction else palette.ink, tween(BitchatMotion.STANDARD_MS), "overviewActionIcon"
-    )
-    Column(
-        modifier = Modifier
-            // Side by side at their full width, or narrower where that does not fit.
-            .weight(share, fill = false)
-            .takesShareOfRoom(share)
-            .width(OverviewActionWidth * LocalDensity.current.fontScale.coerceAtLeast(1f))
-            .then(modifier)
-            .semantics { contentDescription = spokenLabel },
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        Box(
-            modifier = Modifier
-                .graphicsLayer {
-                    scaleX = scale
-                    scaleY = scale
-                }
-                .size(52.dp)
-                .paperCard(CircleShape, color = disc),
-            contentAlignment = Alignment.Center
-        ) {
-            PaperSwap(icon) { shown ->
-                Icon(
-                    imageVector = shown,
-                    contentDescription = null,
-                    tint = tint,
-                    modifier = Modifier.size(22.dp)
-                )
-            }
-        }
-        PaperSwap(label, Modifier.clearAndSetSemantics { }, Alignment.TopCenter) { shown ->
-            Text(
-                text = shown,
-                style = MaterialTheme.typography.bodySmall.copy(
-                    // One long word, as in German, in large type.
-                    hyphens = Hyphens.Auto,
-                    lineBreak = LineBreak.Paragraph
-                ),
-                color = palette.inkMuted,
-                textAlign = TextAlign.Center,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
-    }
-}
-
-/**
- * Takes [share] of the room of what it holds, which is measured as if it had its full weight, and
- * fades with it. Clipped meanwhile, so that it catches no tap meant for its neighbours.
- */
-private fun Modifier.takesShareOfRoom(share: Float): Modifier = this
-    .layout { measurable, constraints ->
-        val placeable = measurable.measure(
-            constraints.copy(minWidth = 0, maxWidth = (constraints.maxWidth / share).roundToInt())
-        )
-        val width = (placeable.width * share).roundToInt()
-        layout(width, (placeable.height * share).roundToInt()) {
-            placeable.place((width - placeable.width) / 2, 0)
-        }
-    }
-    .graphicsLayer {
-        alpha = share
-        clip = share < 1f
-    }
-
-/** A weight has to be more than nothing. */
-private const val MIN_SHARE = 0.01f
-
-private val OverviewActionWidth = 100.dp
 
 @Composable
 internal fun rememberIsMuted(conversationID: String, viewModel: ChatViewModel): Boolean {
@@ -460,30 +298,35 @@ private fun PersonInfoPage(
                 )
             }
         }
-        // Nobody we blocked can be written to, or make a sound.
+        // Nobody we blocked can be written to.
         overviewSection("actions", isVisible = !isBlocked) {
-            OverviewActions {
-                OverviewAction(
-                    label = stringResource(R.string.person_message),
-                    icon = PaperIcons.MessageCircle,
+            PaperCard(modifier = Modifier.fillMaxWidth()) {
+                PaperRow(
+                    title = stringResource(R.string.person_message),
+                    leading = { PaperRowIcon(icon = PaperIcons.MessageCircle) },
+                    trailing = { RowChevron() },
                     onClick = { onOpenChat(peerID) }
                 )
-                OverviewAction(
-                    label = stringResource(R.string.walkie_title),
-                    icon = PaperIcons.Radio,
-                    onClick = {
-                        onOpenWalkieTalkie(
-                            WalkieTarget.Direct(
-                                peerID = peerID,
-                                meshPeerID = person.meshPeerID ?: peerID,
-                                displayName = person.name
-                            )
+                // Live voice does not run over Nostr.
+                PaperReveal(isLiveVoiceEnabled && person.isConnected && !person.isReachedOverNostr) {
+                    Column {
+                        PaperDivider(startInset = PaperRowIconInset)
+                        PaperRow(
+                            title = stringResource(R.string.walkie_title),
+                            leading = { PaperRowIcon(icon = PaperIcons.Radio) },
+                            trailing = { RowChevron() },
+                            onClick = {
+                                onOpenWalkieTalkie(
+                                    WalkieTarget.Direct(
+                                        peerID = peerID,
+                                        meshPeerID = person.meshPeerID ?: peerID,
+                                        displayName = person.name
+                                    )
+                                )
+                            }
                         )
-                    },
-                    // Live voice does not run over Nostr.
-                    isVisible = isLiveVoiceEnabled && person.isConnected && !person.isReachedOverNostr
-                )
-                MuteAction(isMuted, onToggle = { viewModel.toggleConversationMuted(peerID) })
+                    }
+                }
             }
         }
         // Someone met in a location channel has neither to offer.
@@ -551,22 +394,31 @@ private fun PersonInfoPage(
         overviewSection("groups", commonGroups.takeIf { it.isNotEmpty() }) { shown ->
             CommonGroups(shown, myFingerprint, onOpen = { onOpenChat(it.peerID) })
         }
-        // Not while we know no identity to block.
-        overviewSection("block", isVisible = viewModel.canBlock(peerID)) {
+        // Nobody we blocked makes a sound, and without a known identity there is nobody to block.
+        val canBlock = viewModel.canBlock(peerID)
+        overviewSection("block", isVisible = canBlock || !isBlocked) {
             PaperCard(modifier = Modifier.fillMaxWidth()) {
-                PaperSwap(
-                    state = isBlocked,
-                    // Outside, so that there is one button all the time, which does what is true now.
-                    modifier = Modifier.clickable(role = Role.Button) {
-                        if (isBlocked) viewModel.unblockConversation(peerID) else asksToBlock = true
+                PaperReveal(!isBlocked) {
+                    Column {
+                        MuteRow(isMuted, onToggle = { viewModel.toggleConversationMuted(peerID) })
+                        PaperReveal(canBlock) { PaperDivider(startInset = PaperRowIconInset) }
                     }
-                ) { shown ->
-                    val tint = if (shown) palette.ink else palette.accentRed
-                    PaperRow(
-                        title = stringResource(if (shown) R.string.person_unblock else R.string.person_block),
-                        titleColor = tint,
-                        leading = { PaperRowIcon(icon = PaperIcons.Ban, tint = tint) }
-                    )
+                }
+                PaperReveal(canBlock) {
+                    PaperSwap(
+                        state = isBlocked,
+                        // Outside, so that there is one button all the time, which does what is true now.
+                        modifier = Modifier.clickable(role = Role.Button) {
+                            if (isBlocked) viewModel.unblockConversation(peerID) else asksToBlock = true
+                        }
+                    ) { shown ->
+                        val tint = if (shown) palette.ink else palette.accentRed
+                        PaperRow(
+                            title = stringResource(if (shown) R.string.person_unblock else R.string.person_block),
+                            titleColor = tint,
+                            leading = { PaperRowIcon(icon = PaperIcons.Ban, tint = tint) }
+                        )
+                    }
                 }
             }
         }

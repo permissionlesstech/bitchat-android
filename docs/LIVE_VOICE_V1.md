@@ -78,7 +78,7 @@ A receiver accepts a group-scoped packet only if all of these hold:
   group and not blocked.
 
 Any other group-scoped packet is dropped. It must never be shown or played as a
-direct message. Clients without groups, such as Wear OS, drop all of them.
+direct message. Clients without groups drop all of them.
 
 If no member can be reached this way when recording begins, the client records
 and sends only the voice note.

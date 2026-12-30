@@ -47,13 +47,17 @@ import com.bitchat.android.geohash.ChannelID
 import com.bitchat.android.geohash.GeohashChannel
 import com.bitchat.android.geohash.GeohashChannelLevel
 import com.bitchat.android.groups.GroupIds
+import com.bitchat.android.invite.ChannelShare
+import com.bitchat.android.invite.InviteLink
 import com.bitchat.android.navigation.AboutRoute
 import com.bitchat.android.navigation.AppNavigator
 import com.bitchat.android.navigation.BitchatNavDisplay
 import com.bitchat.android.navigation.ChatRoute
 import com.bitchat.android.navigation.DebugSettingsRoute
+import com.bitchat.android.navigation.FriendInviteRoute
 import com.bitchat.android.navigation.LocationChannelsRoute
 import com.bitchat.android.navigation.MeshPeerListRoute
+import com.bitchat.android.navigation.PeopleRoute
 import com.bitchat.android.navigation.StartupErrorRoute
 import com.bitchat.android.navigation.WelcomeRoute
 import com.bitchat.android.navigation.LaunchIntentPolicy
@@ -85,10 +89,13 @@ import com.bitchat.android.service.ForegroundServiceStartRetry
 import com.bitchat.android.service.MeshForegroundService
 import com.bitchat.android.services.ContactDirectory
 import com.bitchat.android.ui.AboutSheet
+import com.bitchat.android.ui.AddFriendSheet
 import com.bitchat.android.ui.ChatScreen
 import com.bitchat.android.ui.ChatViewModel
 import com.bitchat.android.ui.LocationChannelsSheet
 import com.bitchat.android.ui.MeshPeerListSheet
+import com.bitchat.android.ui.geohashLevelForLength
+import com.bitchat.android.service.notifications.NotificationFocusState
 import com.bitchat.android.service.notifications.NotificationManager
 import com.bitchat.android.ui.OrientationAwareActivity
 import com.bitchat.android.ui.PrivateChatSheet
@@ -118,6 +125,9 @@ class MainActivity : OrientationAwareActivity() {
     @Inject lateinit var sessionProvider: Lazy<MainActivitySession>
 
     private var session: MainActivitySession? = null
+    private val visibilityOwner = Any()
+    private val isActivityStarted = mutableStateOf(false)
+    private val activityStartGeneration = mutableIntStateOf(0)
     private val chatViewModel: ChatViewModel by viewModels()
     private val accessPrompts: AccessPromptsViewModel by viewModels()
     private val noticesViewModel: NoticesViewModel by viewModels()
@@ -297,7 +307,7 @@ class MainActivity : OrientationAwareActivity() {
                         val pending = launchIntentState.consumePendingIntent()
                         if (pending != null) {
                             handleNotificationIntent(pending, navigator)
-                            handleVerificationIntent(pending, navigator)
+                            handleExternalUriIntent(pending, navigator)
                         }
                     }
                 }
@@ -307,25 +317,67 @@ class MainActivity : OrientationAwareActivity() {
                     liveVideoManager = liveVideoManager
                 )
 
+                val started = isActivityStarted.value
+                val startGen = activityStartGeneration.intValue
                 val currentChannel by chatViewModel.currentChannel.collectAsState()
                 val selectedLocationChannel by chatViewModel.selectedLocationChannel.collectAsState()
+                val selectedPrivateChatPeer by chatViewModel.selectedPrivateChatPeer.collectAsState()
+                val loadedConversationID by chatViewModel.loadedConversationID.collectAsState()
                 val connectedPeers by chatViewModel.connectedPeers.collectAsState()
                 val topRoute = navigator.top
-                LaunchedEffect(topRoute) {
+                val visiblePrivateChatID = if (started && selectedPrivateChatPeer != null) {
+                    val routeConversationID = when (topRoute) {
+                        is PrivateChatRoute -> topRoute.conversationID
+                        is WalkieTalkieRoute -> topRoute.peerID
+                        else -> null
+                    }
+                    if (
+                        routeConversationID != null &&
+                        chatViewModel.isSameConversation(selectedPrivateChatPeer!!, routeConversationID)
+                    ) {
+                        selectedPrivateChatPeer
+                    } else {
+                        null
+                    }
+                } else {
+                    null
+                }
+                val visibleHistoryLoaded = visiblePrivateChatID != null &&
+                    loadedConversationID != null &&
+                    chatViewModel.isSameConversation(visiblePrivateChatID, loadedConversationID!!)
+                LaunchedEffect(visiblePrivateChatID, visibleHistoryLoaded, startGen) {
+                    chatViewModel.setVisiblePrivateChat(visiblePrivateChatID, visibilityOwner)
+                }
+                LaunchedEffect(topRoute, currentChannel, selectedLocationChannel) {
                     val placeFeedFocused = topRoute == PlaceFeedRoute
+                    val publicTimelineFocused = topRoute == ChatRoute
+                    activeSession.notificationManager.setPublicTimelineVisible(publicTimelineFocused)
                     activeSession.notificationManager.setPlaceFeedVisible(placeFeedFocused)
                     if (placeFeedFocused) {
                         activeSession.notificationManager.clearPlaceFeedNotifications()
+                    } else if (publicTimelineFocused) {
+                        val location = selectedLocationChannel
+                        if (location is ChannelID.Location) {
+                            activeSession.notificationManager.clearNotificationsForGeohash(
+                                location.channel.geohash
+                            )
+                        } else if (currentChannel == null) {
+                            activeSession.notificationManager.clearMeshMentionNotifications()
+                        }
                     }
                 }
                 LaunchedEffect(topRoute, currentChannel, selectedLocationChannel, connectedPeers) {
                     when {
                         // The profile of someone whose chat is not open.
-                        topRoute is ConversationRoute && !navigator.isChatOpen(topRoute.conversationID) ->
+                        topRoute is ConversationRoute && !navigator.isChatOpen(topRoute.conversationID) -> {
                             liveVoiceManager.clearVisibleConversation()
+                            liveVideoManager.clearVisibleConversation()
+                        }
                         topRoute is ConversationRoute &&
-                            GroupIds.isGroup(topRoute.conversationID) ->
+                            GroupIds.isGroup(topRoute.conversationID) -> {
                             liveVoiceManager.showGroup(topRoute.conversationID)
+                            liveVideoManager.clearVisibleConversation()
+                        }
                         topRoute is ConversationRoute -> {
                             val meshPeerID = ContactDirectory.resolve(topRoute.conversationID).meshPeerID
                                 ?: topRoute.conversationID
@@ -335,6 +387,7 @@ class MainActivity : OrientationAwareActivity() {
                         topRoute is WalkieTalkieRoute -> {
                             if (topRoute.peerID != null && GroupIds.isGroup(topRoute.peerID)) {
                                 liveVoiceManager.showGroup(topRoute.peerID)
+                                liveVideoManager.clearVisibleConversation()
                             } else if (topRoute.peerID != null) {
                                 val meshPeerID = topRoute.meshPeerID
                                     ?: ContactDirectory.resolve(topRoute.peerID).meshPeerID
@@ -409,6 +462,7 @@ class MainActivity : OrientationAwareActivity() {
                                 accessPrompts = accessPrompts,
                                 noticesViewModel = noticesViewModel,
                                 onOpenPeerList = { navigator.goTo(MeshPeerListRoute) },
+                                onOpenPeople = { navigator.goTo(PeopleRoute) },
                                 onOpenProfile = { navigator.goTo(ProfileRoute) },
                                 onOpenLocationChannels = { navigator.goTo(LocationChannelsRoute) },
                                 onOpenNotices = { navigator.goTo(NoticesRoute) },
@@ -425,7 +479,20 @@ class MainActivity : OrientationAwareActivity() {
                                 viewModel = chatViewModel,
                                 accessPrompts = accessPrompts,
                                 onDismiss = { navigator.remove(MeshPeerListRoute) },
-                                onShowVerification = { navigator.goTo(VerificationRoute()) }
+                                onShowVerification = { navigator.goTo(VerificationRoute()) },
+                                onShowAddFriend = { navigator.goTo(FriendInviteRoute()) }
+                            )
+                        }
+
+                        entry<PeopleRoute> {
+                            MeshPeerListSheet(
+                                isPresented = true,
+                                viewModel = chatViewModel,
+                                accessPrompts = accessPrompts,
+                                onDismiss = { navigator.remove(PeopleRoute) },
+                                onShowVerification = { navigator.goTo(VerificationRoute()) },
+                                onShowAddFriend = { navigator.goTo(FriendInviteRoute()) },
+                                startsAtPeople = true
                             )
                         }
 
@@ -486,7 +553,8 @@ class MainActivity : OrientationAwareActivity() {
                                 viewModel = chatViewModel,
                                 onDismiss = { navigator.remove(ProfileRoute) },
                                 onScan = { navigator.goTo(VerificationRoute(scans = true)) },
-                                onOpenSettings = { navigator.goTo(AboutRoute) }
+                                onOpenSettings = { navigator.goTo(AboutRoute) },
+                                onInviteFriends = { navigator.goTo(FriendInviteRoute()) }
                             )
                         }
 
@@ -550,7 +618,28 @@ class MainActivity : OrientationAwareActivity() {
                                 onDismiss = { navigator.remove(route) },
                                 viewModel = chatViewModel,
                                 targetPeerID = route.peerID,
-                                startsScanning = route.scans
+                                startsScanning = route.scans,
+                                onInviteScanned = { code ->
+                                    navigator.remove(route)
+                                    navigator.goTo(
+                                        FriendInviteRoute(initialInput = code, opensAddTab = true)
+                                    )
+                                }
+                            )
+                        }
+
+                        entry<FriendInviteRoute> { route ->
+                            AddFriendSheet(
+                                viewModel = chatViewModel,
+                                initialInput = route.initialInput,
+                                startsOnAddTab = route.opensAddTab,
+                                onDismiss = { navigator.remove(route) },
+                                onInviteAccepted = { conversationID ->
+                                    // Remove before starting the pending open so navigator.onUserNavigation
+                                    // does not cancel the newly started private-chat transition.
+                                    navigator.remove(route)
+                                    chatViewModel.showPrivateChatSheet(conversationID)
+                                }
                             )
                         }
 
@@ -664,15 +753,36 @@ class MainActivity : OrientationAwareActivity() {
         if (canDeliver) {
             val pending = activeSession.launchIntentState.consumePendingIntent() ?: return
             handleNotificationIntent(pending, activeSession.navigator)
-            handleVerificationIntent(pending, activeSession.navigator)
+            handleExternalUriIntent(pending, activeSession.navigator)
         }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        if (StartupWipe.isIncompleteOnLaunch) return
+        isActivityStarted.value = true
+        activityStartGeneration.intValue += 1
+        NotificationFocusState.onActivityStarted(visibilityOwner)
+        val activeSession = session ?: return
+        activeSession.notificationManager.setAppBackgroundState(false)
+    }
+
+    override fun onStop() {
+        if (!StartupWipe.isIncompleteOnLaunch) {
+            isActivityStarted.value = false
+            NotificationFocusState.onActivityStopped(visibilityOwner)
+            session?.let { activeSession ->
+                activeSession.notificationManager.setAppBackgroundState(true)
+                activeSession.privateChatSession.clearVisibleConversation(visibilityOwner)
+            }
+        }
+        super.onStop()
     }
 
     override fun onResume() {
         super.onResume()
         if (StartupWipe.isIncompleteOnLaunch) return
         val activeSession = session ?: return
-        activeSession.notificationManager.setAppBackgroundState(false)
         activeSession.startupGate.onResumed()
         if (activeSession.startupGate.phase.value == AppPhase.READY) {
             try {
@@ -686,14 +796,15 @@ class MainActivity : OrientationAwareActivity() {
         if (StartupWipe.isIncompleteOnLaunch) return
         val activeSession = session ?: return
         activeSession.startupGate.onPaused()
-        activeSession.notificationManager.setAppBackgroundState(true)
         try {
             activeSession.meshAccess.unified.delegate = null
         } catch (_: Exception) { }
     }
 
     override fun onDestroy() {
+        NotificationFocusState.onActivityStopped(visibilityOwner)
         session?.let { activeSession ->
+            activeSession.privateChatSession.clearVisibleConversation(visibilityOwner)
             activeSession.notificationManager.setPlaceFeedVisible(false)
             activeSession.navigator.onUserNavigation = null
             // Its screen could no longer be pushed, so the open would be left half done.
@@ -813,22 +924,67 @@ class MainActivity : OrientationAwareActivity() {
         }
     }
 
-    private fun handleVerificationIntent(intent: Intent, navigator: AppNavigator) {
+    private fun handleExternalUriIntent(intent: Intent, navigator: AppNavigator) {
         val uri = intent.data ?: return
-        if (uri.scheme != "bitchat" || uri.host != "verify") return
-
-        // Never push verification over the startup error or an uninitialized stack; always unwind
-        // cleanly to ChatRoute first and pass peerID = null so stale private-chat selection
-        // cannot bleed into an external verification deep link.
-        if (!navigator.popTo(ChatRoute)) return
-        navigator.goTo(VerificationRoute(peerID = null))
-        chatViewModel.scanQR(uri.toString())
+        routeExternalDeepLink(
+            rawUri = uri.toString(),
+            scheme = uri.scheme,
+            host = uri.host,
+            navigator = navigator,
+            onVerifyScan = chatViewModel::scanQR,
+            onEndPrivateChat = chatViewModel::endPrivateChat,
+            onSelectGeohash = { geohash ->
+                val channel = GeohashChannel(geohashLevelForLength(geohash.length), geohash)
+                chatViewModel.selectLocationChannel(ChannelID.Location(channel))
+                chatViewModel.setCurrentGeohash(geohash)
+                chatViewModel.clearNotificationsForGeohash(geohash)
+            }
+        )
     }
 
     companion object {
         private const val TAG = "MainActivity"
         private const val KEY_NAV_BACK_STACK = "nav_back_stack"
     }
+}
+
+internal fun routeExternalDeepLink(
+    rawUri: String,
+    scheme: String?,
+    host: String?,
+    navigator: AppNavigator,
+    onVerifyScan: (String) -> Unit,
+    onEndPrivateChat: () -> Unit,
+    onSelectGeohash: (String) -> Unit
+): Boolean {
+    if (scheme.equals("bitchat", ignoreCase = true) && host.equals("verify", ignoreCase = true)) {
+        // Never push verification over the startup error or an uninitialized stack; always unwind
+        // cleanly to ChatRoute first and pass peerID = null so stale private-chat selection
+        // cannot bleed into an external verification deep link.
+        if (!navigator.popTo(ChatRoute)) return false
+        navigator.goTo(VerificationRoute(peerID = null))
+        onVerifyScan(rawUri)
+        return true
+    }
+
+    if (InviteLink.parse(rawUri) != null) {
+        // External invites never auto-accept silently: unwind to ChatRoute and ask first (without
+        // starting the camera scanner).
+        if (!navigator.popTo(ChatRoute)) return false
+        onEndPrivateChat()
+        navigator.goTo(FriendInviteRoute(initialInput = rawUri, opensAddTab = true))
+        return true
+    }
+
+    val geohash = ChannelShare.parseGeohashDeepLink(rawUri)
+    if (geohash != null) {
+        if (!navigator.popTo(ChatRoute)) return false
+        onEndPrivateChat()
+        onSelectGeohash(geohash)
+        return true
+    }
+
+    return false
 }
 
 private fun WalkieTarget.toRoute(): WalkieTalkieRoute = when (this) {

@@ -85,7 +85,7 @@ internal class CameraSession {
     }
 
     private companion object {
-        const val AMBIENT_INTERVAL_NS = 160_000_000L
+        const val AMBIENT_INTERVAL_NS = 300_000_000L
     }
 }
 
@@ -192,9 +192,16 @@ internal fun rememberCameraSession(enabled: Boolean, useFrontCamera: Boolean): C
 
 private const val TAG = "CameraSession"
 
-/** Turns a YUV_420_888 picture into a handful of upright RGB samples for the ambient backdrop. */
+/**
+ * Turns a YUV_420_888 picture into a handful of upright RGB samples for the ambient backdrop. Each is
+ * the average of its patch of the picture: single points of a patterned scene would jump between
+ * light and dark with the slightest movement of the hand.
+ */
 internal object CameraAmbient {
     const val COLUMNS = 12
+
+    /** Points read along each side of a patch. */
+    private const val POINTS = 24
 
     class Sample(val width: Int, val height: Int, val pixels: IntArray)
 
@@ -220,25 +227,33 @@ internal object CameraAmbient {
         val outHeight = ((columns.toLong() * uprightHeight + uprightWidth / 2) / uprightWidth).toInt().coerceAtLeast(1)
         val pixels = IntArray(outWidth * outHeight)
         for (row in 0 until outHeight) {
-            val fy = (row + 0.5f) / outHeight
             for (column in 0 until outWidth) {
-                var fx = (column + 0.5f) / outWidth
-                // The front preview is mirrored; mirror the backdrop with it.
-                if (mirrored) fx = 1f - fx
-                val sx: Float
-                val sy: Float
-                when (rotation) {
-                    90 -> { sx = fy; sy = 1f - fx }
-                    180 -> { sx = 1f - fx; sy = 1f - fy }
-                    270 -> { sx = 1f - fy; sy = fx }
-                    else -> { sx = fx; sy = fy }
+                var lumaSum = 0
+                var cbSum = 0
+                var crSum = 0
+                for (point in 0 until POINTS * POINTS) {
+                    val fy = (row + (point / POINTS + 0.5f) / POINTS) / outHeight
+                    var fx = (column + (point % POINTS + 0.5f) / POINTS) / outWidth
+                    // The front preview is mirrored; mirror the backdrop with it.
+                    if (mirrored) fx = 1f - fx
+                    val sx: Float
+                    val sy: Float
+                    when (rotation) {
+                        90 -> { sx = fy; sy = 1f - fx }
+                        180 -> { sx = 1f - fx; sy = 1f - fy }
+                        270 -> { sx = 1f - fy; sy = fx }
+                        else -> { sx = fx; sy = fy }
+                    }
+                    val x = (sx * width).toInt().coerceIn(0, width - 1)
+                    val yy = (sy * height).toInt().coerceIn(0, height - 1)
+                    val uvIndex = (yy / 2) * uvRowStride + (x / 2) * uvPixelStride
+                    lumaSum += y.byteAt(yy * yRowStride + x * yPixelStride, 0)
+                    cbSum += u.byteAt(uvIndex, 128) - 128
+                    crSum += v.byteAt(uvIndex, 128) - 128
                 }
-                val x = (sx * width).toInt().coerceIn(0, width - 1)
-                val yy = (sy * height).toInt().coerceIn(0, height - 1)
-                val luma = y.byteAt(yy * yRowStride + x * yPixelStride, 0)
-                val uvIndex = (yy / 2) * uvRowStride + (x / 2) * uvPixelStride
-                val cb = u.byteAt(uvIndex, 128) - 128
-                val cr = v.byteAt(uvIndex, 128) - 128
+                val luma = lumaSum / (POINTS * POINTS).toFloat()
+                val cb = cbSum / (POINTS * POINTS).toFloat()
+                val cr = crSum / (POINTS * POINTS).toFloat()
                 val r = (luma + 1.402f * cr).toInt().coerceIn(0, 255)
                 val g = (luma - 0.344f * cb - 0.714f * cr).toInt().coerceIn(0, 255)
                 val b = (luma + 1.772f * cb).toInt().coerceIn(0, 255)

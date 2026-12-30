@@ -10,7 +10,7 @@ import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 
 /**
- * What is typed into the public chats but not sent yet: Nearby, a location channel or a `#channel`
+ * What is typed into the public chats but not sent yet: the mesh, a location channel or a `#channel`
  * each keep their own text, so that none of it ends up in front of another audience. Private chats
  * have their own composer and keep theirs in `ConversationListPreferences`.
  *
