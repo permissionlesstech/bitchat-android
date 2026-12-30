@@ -1,7 +1,6 @@
 package com.bitchat.android.conversations
 
 import com.bitchat.android.model.BitchatMessage
-import com.bitchat.android.model.MessageAuthor
 
 /**
  * Whole private conversations: brings stored ones into memory, joins them with what arrived
@@ -122,15 +121,6 @@ internal class PrivateConversationHistory(
 
             merged.values.flatten().forEach { ledger.add(it.id) }
             ledger.addAll(snapshot.deletedMessageIDs)
-            state.readMessageIDs.value =
-                (snapshot.readMessageIDs + state.readMessageIDs.value) -
-                    snapshot.deletedMessageIDs
-            val unreadCounts = state.unreadCounts.value.toMutableMap()
-            snapshot.unreadCounts.forEach { (conversationID, count) ->
-                if (count > 0) unreadCounts[conversationID] = count
-                else unreadCounts.remove(conversationID)
-            }
-            state.unreadCounts.value = unreadCounts
             state.displayNames.value =
                 snapshot.displayNames + state.displayNames.value
             state.messages.value = ContactDirectory.canonicalizePrivateChats(
@@ -167,9 +157,6 @@ internal class PrivateConversationHistory(
             matchingKeys.forEach(updated::remove)
             state.messages.value = updated
             identities.removeDisplayNamesLocked(canonicalID)
-            state.readMessageIDs.value = state.readMessageIDs.value - messageIDs
-            state.unreadCounts.value =
-                state.unreadCounts.value - matchingKeys - canonicalID
             if (
                 state.selectedPeer.value
                     ?.let(ContactDirectory::canonicalConversationId)
@@ -218,16 +205,7 @@ internal class PrivateConversationHistory(
             }
             state.messages.value = updated
             identities.removeDisplayNamesLocked(deletion.conversationID)
-            state.readMessageIDs.value =
-                state.readMessageIDs.value - deletion.messageIDs
             identities.canonicalizeLocked()
-            val counts = state.unreadCounts.value.toMutableMap()
-            val currentCount = counts[deletion.conversationID] ?: 0
-            val remainingUnread = (currentCount - deletion.unreadMessageCount).coerceAtLeast(0)
-            if (remainingUnread == 0) counts.remove(deletion.conversationID) else {
-                counts[deletion.conversationID] = remainingUnread
-            }
-            state.unreadCounts.value = counts
             if (
                 state.selectedPeer.value
                     ?.let(ContactDirectory::canonicalConversationId)
@@ -264,12 +242,7 @@ internal class PrivateConversationHistory(
         synchronized(lock) {
             ledger.removeAll(deletion.messageIDs)
             deletion.messages.forEach { message ->
-                privateMessages.addPrivateMessageLocked(
-                    peerID = deletion.conversationID,
-                    msg = message,
-                    forceRead = message.id in deletion.readMessageIDs,
-                    persistAsynchronously = false
-                )
+                privateMessages.addPrivateMessageLocked(peerID = deletion.conversationID, msg = message)
             }
             restoredDisplayName?.let {
                 identities.setDisplayNameLocked(deletion.conversationID, it)
@@ -309,7 +282,6 @@ internal class PrivateConversationHistory(
             .flatMap { state.messages.value[it].orEmpty() }
             .distinctBy(BitchatMessage::id)
         val messageIDs = messages.mapTo(linkedSetOf(), BitchatMessage::id)
-        val readIDs = state.readMessageIDs.value.intersect(messageIDs)
         return DeletedPrivateConversation(
             conversationID = canonicalID,
             aliases = aliases,
@@ -321,10 +293,7 @@ internal class PrivateConversationHistory(
                 ?.value
                 ?: ContactDirectory.resolve(canonicalID).displayName,
             messages = messages,
-            readMessageIDs = readIDs,
-            unreadMessageCount = messages.count { message ->
-                message.id !in readIDs && message.author == MessageAuthor.Other
-            }
+            readMessageIDs = messageIDs - state.unreadMessageIDs.value.values.flatten().toSet()
         )
     }
 }
@@ -335,7 +304,6 @@ data class DeletedPrivateConversation(
     val displayName: String?,
     val messages: List<BitchatMessage>,
     val readMessageIDs: Set<String>,
-    val unreadMessageCount: Int,
     val wasPinned: Boolean = false,
     val wasMuted: Boolean = false,
     val draft: String? = null,

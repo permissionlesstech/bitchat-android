@@ -14,7 +14,9 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -250,3 +252,48 @@ fun PaperIconButton(
         }
     }
 }
+
+/**
+ * The actions at the end of a header, joined on one raised pill as high as a [PaperIconButton].
+ * Every action keeps a target of 48 or more, side by side without a line between them. With one
+ * action it is the same round disc as every other header button.
+ */
+@Composable
+fun PaperIsland(modifier: Modifier = Modifier, content: @Composable RowScope.() -> Unit) {
+    Box(modifier = modifier.height(IslandTarget)) {
+        // Behind the actions and smaller than their targets, as the disc of a [PaperIconButton] is.
+        Box(
+            modifier = Modifier
+                .matchParentSize()
+                .padding(IslandInset)
+                .paperSurface(LocalPaperPalette.current, CircleShape),
+        )
+        Row(verticalAlignment = Alignment.CenterVertically, content = content)
+    }
+}
+
+/** A single glyph on a [PaperIsland]. [active] puts it on a disc of ink, for a mode that is on. */
+@Composable
+fun PaperIslandAction(
+    icon: ImageVector,
+    contentDescription: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    active: Boolean = false,
+) {
+    PaperIconButton(
+        icon = icon,
+        contentDescription = contentDescription,
+        onClick = onClick,
+        modifier = modifier.size(IslandTarget),
+        size = 32.dp,
+        filled = active,
+        flat = !active,
+    )
+}
+
+/** Height of a [PaperIsland] with its targets, and the least width of an action on it. */
+val IslandTarget = 48.dp
+
+/** How far the targets of a [PaperIsland] reach past its pill. */
+private val IslandInset = 4.dp

@@ -14,15 +14,15 @@ import com.bitchat.android.R
 import com.bitchat.android.core.ui.BitchatScreenContainer
 import com.bitchat.android.core.ui.rememberIsOnline
 import com.bitchat.android.nostr.PoWPreferenceManager
+import com.bitchat.android.nostr.placefeed.PlaceFeedDraft
+import com.bitchat.android.nostr.placefeed.PlaceFeedDraftStore
+import com.bitchat.android.nostr.placefeed.PlaceFeedDrafts
 import com.bitchat.android.nostr.placefeed.PlaceFeedManager
 import com.bitchat.android.nostr.placefeed.PlaceFeedPreferences
 import com.bitchat.android.nostr.protocol.NostrProtocol
 import com.bitchat.android.services.DataManager
 import com.bitchat.android.ui.chat.ChatViewModel
 import kotlinx.coroutines.flow.drop
-import com.bitchat.android.nostr.placefeed.PlaceFeedDraft
-import com.bitchat.android.nostr.placefeed.PlaceFeedDraftStore
-import com.bitchat.android.nostr.placefeed.PlaceFeedDrafts
 
 /**
  * The Place Feed, end to end. Opened only from the Place Feed button in the top bar.

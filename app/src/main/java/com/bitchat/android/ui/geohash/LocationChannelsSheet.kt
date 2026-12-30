@@ -19,7 +19,10 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -28,6 +31,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.bitchat.android.R
 import com.bitchat.android.core.ui.BitchatScreenContainer
+import com.bitchat.android.core.ui.ConfirmationDialog
+import com.bitchat.android.core.ui.component.paper.PaperButtonStyle
 import com.bitchat.android.core.ui.component.sheet.BitchatSheetTitle
 import com.bitchat.android.core.ui.component.sheet.BitchatSheetTopBar
 import com.bitchat.android.core.ui.component.sheet.PageHeaderHeight
@@ -35,7 +40,9 @@ import com.bitchat.android.core.ui.lastShown
 import com.bitchat.android.geohash.GeohashBookmarksStore
 import com.bitchat.android.geohash.GeohashChannelLevel
 import com.bitchat.android.geohash.LocationChannelManager
+import com.bitchat.android.invite.ChannelShare
 import com.bitchat.android.ui.chat.ChatViewModel
+import com.bitchat.android.ui.invite.sharePlainText
 import com.bitchat.android.ui.notices.NoticesViewModel
 import com.bitchat.android.ui.placefeed.rememberPlaceFeedLocationAccess
 import com.bitchat.android.ui.theme.BitchatMotion
@@ -85,6 +92,17 @@ fun LocationChannelsSheet(
         animationSpec = tween(BitchatMotion.EMPHASIZED_MS, easing = FastOutSlowInEasing),
         label = "topBarAlpha"
     )
+
+    var pendingPrecisionShareGeohash by rememberSaveable { mutableStateOf<String?>(null) }
+    val shareChannelFormat = stringResource(R.string.channel_share_payload)
+    val requestChannelShare: (String) -> Unit = { gh ->
+        val normalized = gh.trim().lowercase()
+        if (ChannelShare.shouldWarn(normalized)) {
+            pendingPrecisionShareGeohash = normalized
+        } else {
+            sharePlainText(context, ChannelShare.payload(normalized, shareChannelFormat))
+        }
+    }
 
     val openMap = rememberMapPicker(onPicked = teleportToGeohash)
 
@@ -138,7 +156,8 @@ fun LocationChannelsSheet(
                     // that change size.
                     nearbyPeopleSection(state, activeMeshCount, notices, onOpenNotices, locationManager, onDismiss)
                     teleportedChannelSection(
-                        selectedChannelOutsideNearby, state, bookmarksStore, locationManager, onDismiss
+                        selectedChannelOutsideNearby, state, bookmarksStore, requestChannelShare,
+                        locationManager, onDismiss
                     )
                     locationChannelsSection(
                         state = state,
@@ -147,11 +166,14 @@ fun LocationChannelsSheet(
                         locationNames = shownNames,
                         locationAccess = locationAccess,
                         bookmarksStore = bookmarksStore,
+                        requestChannelShare = requestChannelShare,
                         locationManager = locationManager,
                         onOpenMap = openMap,
                         onDismiss = onDismiss
                     )
-                    bookmarkedChannelsSection(otherBookmarks, state, bookmarksStore, locationManager, onDismiss)
+                    bookmarkedChannelsSection(
+                        otherBookmarks, state, bookmarksStore, requestChannelShare, locationManager, onDismiss
+                    )
                     placeFeedSection(onOpenPlaceFeed)
                     disableLocationSection(state, locationManager)
                 }
@@ -167,6 +189,19 @@ fun LocationChannelsSheet(
                     }
                 )
             }
+        }
+
+        pendingPrecisionShareGeohash?.let { gh ->
+            ConfirmationDialog(
+                title = stringResource(R.string.channel_share_precision_title),
+                text = stringResource(R.string.channel_share_precision_message),
+                confirm = R.string.channel_share_precision_confirm,
+                confirmStyle = PaperButtonStyle.Primary,
+                onConfirm = {
+                    sharePlainText(context, ChannelShare.payload(gh, shareChannelFormat))
+                },
+                onDismiss = { pendingPrecisionShareGeohash = null }
+            )
         }
     }
 

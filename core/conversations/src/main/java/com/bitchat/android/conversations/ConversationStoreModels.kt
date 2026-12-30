@@ -21,11 +21,6 @@ sealed interface ConversationStoreState {
     data class Error(val message: String) : ConversationStoreState
 }
 
-internal data class ConversationReadResult(
-    val success: Boolean,
-    val affectedMessageID: String? = null
-)
-
 internal data class ConversationUpsertResult(
     val inserted: Boolean,
     val orphanedMediaPaths: Set<String>
@@ -38,11 +33,9 @@ internal data class ConversationContentReplacement(
 
 data class PersistedConversationSnapshot(
     val chats: Map<String, List<BitchatMessage>>,
-    val readMessageIDs: Set<String>,
     val arrivalOrder: List<String>,
     val deletedMessageIDs: Set<String>,
     val displayNames: Map<String, String> = emptyMap(),
-    val unreadCounts: Map<String, Int> = emptyMap(),
     val receivedAtByMessageID: Map<String, Long> = emptyMap(),
     val arrivalSequenceByMessageID: Map<String, Long> = emptyMap()
 )

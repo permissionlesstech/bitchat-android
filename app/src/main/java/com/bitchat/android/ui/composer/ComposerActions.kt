@@ -35,7 +35,7 @@ import com.bitchat.android.ui.theme.BitchatMotion
  * sideways under the user's thumb.
  */
 @Composable
-internal fun RowScope.BridgeScopeSlot(isVisible: Boolean, content: @Composable () -> Unit) {
+internal fun RowScope.ReachSlot(isVisible: Boolean, content: @Composable () -> Unit) {
     AnimatedVisibility(
         visible = isVisible,
         enter = fadeIn(tween(BitchatMotion.STANDARD_MS)) + expandHorizontally(

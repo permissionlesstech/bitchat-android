@@ -113,7 +113,7 @@ internal class ReadReceiptQueue(
                     preferredFormat = format
                 )
                 if (panicGeneration.get() != generation) return@launch
-                accountMessages.dispatchAccountEvents(giftWraps, recipientHex, lookupRelays = format == NostrProtocol.EnvelopeFormat.NIP44_V2)
+                accountMessages.dispatchAccountReceiptEvents(giftWraps, recipientHex, format)
                 scheduleNextReadAck(generation)
             } catch (e: CancellationException) {
                 throw e

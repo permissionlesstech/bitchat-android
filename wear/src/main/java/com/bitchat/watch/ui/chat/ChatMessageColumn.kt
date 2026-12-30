@@ -32,13 +32,15 @@ import androidx.wear.compose.foundation.LocalReduceMotion
 import androidx.wear.compose.foundation.lazy.TransformingLazyColumn
 import androidx.wear.compose.foundation.lazy.TransformingLazyColumnState
 import androidx.wear.compose.foundation.lazy.itemsIndexed
+import androidx.wear.compose.foundation.rotary.RotaryScrollableDefaults
 import androidx.wear.compose.material3.Text
 import androidx.wear.compose.material3.lazy.rememberTransformationSpec
 import androidx.wear.compose.material3.lazy.transformedHeight
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.MessageReaction
+import com.bitchat.android.model.MessageRuns
 import com.bitchat.android.ui.theme.BitchatMotion
-import com.bitchat.android.ui.theme.LocalBitchatPalette
+import com.bitchat.android.ui.theme.LocalPaperPalette
 import com.bitchat.watch.ui.WearSwap
 import com.bitchat.watch.ui.theme.ChatVisualTokens
 import com.bitchat.watch.ui.withVerticalClearance
@@ -53,9 +55,11 @@ internal fun ChatMessageColumn(
     emptyText: String,
     onOpenImage: (String) -> Unit,
     columnState: TransformingLazyColumnState,
+    /** Whether something lies over the chat; it stays where it is then. */
+    isCovered: Boolean,
     scaffoldPadding: PaddingValues
 ) {
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
     val transformationSpec = rememberTransformationSpec()
     val headerClearance = with(LocalDensity.current) {
         maxOf(40.dp, 24.dp + (14f * 1.3f).sp.toDp() / 2 + 6.dp)
@@ -78,6 +82,9 @@ internal fun ChatMessageColumn(
     }
     TransformingLazyColumn(
         state = columnState,
+        // The crown does not turn what is covered.
+        rotaryScrollableBehavior =
+            if (isCovered) null else RotaryScrollableDefaults.behavior(columnState),
         // Keep the list full-screen and geometrically unclipped. Wear's transformation
         // spec curves rows along the round display; a soft destination-alpha mask then
         // makes them fully transparent at the physical edges instead of cutting glyphs.
@@ -112,7 +119,7 @@ internal fun ChatMessageColumn(
                     Text(
                         text = it,
                         style = ChatVisualTokens.SystemActionStyle,
-                        color = palette.textTertiary,
+                        color = palette.inkFaint,
                         textAlign = TextAlign.Center,
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -126,6 +133,7 @@ internal fun ChatMessageColumn(
                 reactions = reactions[message.id].orEmpty(),
                 myPeerID = myPeerID,
                 onOpenImage = onOpenImage,
+                startsRun = !MessageRuns.isContinuation(messages.getOrNull(index - 1), message),
                 animateAppear = animateAppear,
                 modifier = Modifier
                     // MessageItem fades in by itself, together with its slide.

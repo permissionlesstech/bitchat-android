@@ -167,7 +167,6 @@ class CommandProcessorTest {
     execute("/unknown")
 
     assertEquals(1, chatState.getPrivateChatsValue()[peer]?.size)
-    assertTrue(chatState.getUnreadPrivateMessagesValue().isEmpty())
     assertTrue(chatState.getChannelMessagesValue()["#synthetic"].orEmpty().isEmpty())
     assertTrue(chatState.getChannelMessagesValue()["geo:000000"].orEmpty().isEmpty())
   }
@@ -243,12 +242,11 @@ class CommandProcessorTest {
   }
 
   @Test
-  fun `command feedback stays in selected private chat without marking unread`() {
+  fun `command feedback stays in selected private chat`() {
     val peer = "0102030405060708"
     chatState.setSelectedPrivateChatPeer(peer)
     execute("/unknown")
     assertEquals(1, chatState.getPrivateChatsValue()[peer]?.size)
-    assertTrue(chatState.getUnreadPrivateMessagesValue().isEmpty())
     assertTrue(chatState.getMessagesValue().isEmpty())
   }
 
@@ -308,7 +306,7 @@ class CommandProcessorTest {
   }
 
   @Test
-  fun `msg command persists incoming messages as locally read through shared chat opening`() {
+  fun `msg command defers local read until the opened chat is actually viewed`() {
     val peerID = "0102030405060708"
     val message = BitchatMessage(
       id = "message-opened-by-command",
@@ -322,20 +320,21 @@ class CommandProcessorTest {
     chatState.setPrivateChats(mapOf(peerID to listOf(message)))
     whenever(meshService.getPeerNicknames()).thenReturn(mapOf(peerID to "alice"))
 
+    val privateChatManager = PrivateChatManager(
+      state = chatState,
+      messageManager = messageManager,
+      dataManager = DataManager(context = context),
+      noiseSessionDelegate = mock<NoiseSessionDelegate>(),
+      markMessageReadLocally = locallyRead::add,
+      routerAccess = MessageRouterAccess(context),
+      favoritesAccess = FavoritesAccess(context),
+      strings = EnglishStrings
+    )
     commandProcessor = CommandProcessor(
       state = chatState,
       messageManager = messageManager,
       channelManager = channelManager,
-      privateChatManager = PrivateChatManager(
-        state = chatState,
-        messageManager = messageManager,
-        dataManager = DataManager(context = context),
-        noiseSessionDelegate = mock<NoiseSessionDelegate>(),
-        markMessageReadLocally = locallyRead::add,
-        routerAccess = MessageRouterAccess(context),
-        favoritesAccess = FavoritesAccess(context),
-        strings = EnglishStrings
-      ),
+      privateChatManager = privateChatManager,
       strings = EnglishStrings,
       routerAccess = MessageRouterAccess(context)
     )
@@ -348,6 +347,11 @@ class CommandProcessorTest {
       host = null
     )
 
+    // Pre-open selection must not mark unseen messages read if navigation is cancelled.
+    assertTrue(locallyRead.isEmpty())
+
+    // Once the screen actually becomes visible, incoming messages are marked locally read.
+    privateChatManager.onConversationViewed(peerID, meshService)
     assertTrue(locallyRead.contains(message.id))
   }
 

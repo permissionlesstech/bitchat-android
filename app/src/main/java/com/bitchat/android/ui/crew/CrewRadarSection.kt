@@ -35,7 +35,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.bitchat.android.R
-import com.bitchat.android.core.ui.component.paper.PaperDivider
 import com.bitchat.android.core.ui.component.paper.PaperIcons
 import com.bitchat.android.core.ui.component.paper.PaperReveal
 import com.bitchat.android.core.ui.component.paper.PaperRowIcon
@@ -43,6 +42,7 @@ import com.bitchat.android.core.ui.component.paper.PaperShapes
 import com.bitchat.android.core.ui.component.paper.PaperSpacing
 import com.bitchat.android.core.ui.component.paper.PaperSwap
 import com.bitchat.android.core.ui.component.paper.easedTextHeight
+import com.bitchat.android.groups.crew.CrewCardinal
 import com.bitchat.android.groups.crew.CrewLocationBeacon
 import com.bitchat.android.groups.crew.CrewMemberPin
 import com.bitchat.android.groups.crew.CrewRadarCenter
@@ -72,7 +72,7 @@ internal fun CrewRadarSection(
 ) {
     val centerPin = (center as? CrewRadarCenter.Member)?.pin
     val around = others.mapNotNull { pin ->
-        pin.location?.value?.takeIf { pin.fingerprint != centerPin?.fingerprint }?.let { pin to it }
+        pin.place?.takeIf { pin.fingerprint != centerPin?.fingerprint }?.let { pin to it }
     }
     PaperSwap(
         RadarContent(state, center, around),
@@ -106,6 +106,8 @@ private fun NoRadar(center: CrewRadarCenter?) {
         )
         SecondaryText(
             text = when {
+                centerPin?.isPlaceLastSeen == true ->
+                    stringResource(R.string.crew_radar_one_seen, centerPin.nickname)
                 centerPin != null -> stringResource(R.string.crew_radar_one_pin, centerPin.nickname)
                 // Our own position is in, but nobody else's yet.
                 center != null -> stringResource(R.string.crew_radar_no_other_pins)
@@ -152,6 +154,10 @@ private fun Radar(
         is CrewRadarCenter.Member -> null
         is CrewRadarCenter.Middle -> RadarMark.MIDDLE
     }
+    val cardinals = listOf(CrewCardinal.N, CrewCardinal.E, CrewCardinal.S, CrewCardinal.W)
+        .map { stringResource(it.labels().short) }
+    val ringLabels = radarRingMeters(scaleMeters).map { formatCrewDistance(it) }
+    val style = CrewRadarStyle(background = palette.card, nameStyle = MaterialTheme.typography.labelSmall)
     val motion = remember { CrewRadarMotion().apply { isOpening = true } }
     LaunchedEffect(motion) { motion.run() }
     LaunchedEffect(motion) {
@@ -179,14 +185,18 @@ private fun Radar(
                     targets = { motion.targets(palette.accentRed) },
                     color = palette.instrument,
                     heading = heading,
+                    style = style,
                     modifier = Modifier.fillMaxSize()
                 )
-                CrewRadarCanvas(
+                RadarCanvas(
                     motion = motion,
                     members = members,
                     scaleMeters = scaleMeters,
                     centerMark = mark,
+                    cardinals = cardinals,
+                    ringLabels = ringLabels,
                     heading = heading,
+                    style = style,
                     // Its own layer, so that the sweep does not lay out every label again.
                     modifier = Modifier
                         .fillMaxSize()
@@ -233,31 +243,9 @@ private fun radarMember(pin: CrewMemberPin, vector: CrewRelativeVector?): RadarM
         isUrgent = pin.checkIn?.value?.status?.isUrgent == true,
         east = (sin(bearing) * distance).toFloat(),
         north = (cos(bearing) * distance).toFloat(),
-        isCenter = vector == null
+        isCenter = vector == null,
+        isPast = pin.isPlaceLastSeen
     )
-}
-
-/** Puts us on the radar without telling anyone. */
-@Composable
-internal fun CrewPositionControl(state: CrewRadarState, actions: CrewRadarActions) {
-    Column {
-        PaperDivider()
-        CrewSwitchRow(
-            title = stringResource(R.string.crew_show_position),
-            subtitle = stringResource(
-                if (state.showsPosition && state.positionBlocker == CrewLocationBlocker.NONE &&
-                    state.localPosition == null
-                ) {
-                    R.string.crew_share_locating
-                } else {
-                    R.string.crew_show_position_note
-                }
-            ),
-            isOn = state.showsPosition,
-            onChange = actions.onShowsPositionChange
-        )
-        CrewRevealedBlocker(state.positionBlocker, actions.onResolvePositionBlocker)
-    }
 }
 
 @Composable

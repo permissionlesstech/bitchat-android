@@ -73,7 +73,7 @@ class ConversationDatabaseTest {
             message = message,
             isRead = false
         )
-        database.markRead(message.id)
+        database.setConversationRead("contact_alice", emptySet(), isRead = true)
         database.updateDeliveryStatus(
             message.id,
             DeliveryStatus.Read("me", Date(124_000L))
@@ -96,7 +96,7 @@ class ConversationDatabaseTest {
             DeliveryStatus.Read("me", Date(124_000L)),
             restoredMessage.deliveryStatus
         )
-        assertEquals(setOf(message.id), restored.readMessageIDs)
+        assertTrue(database.loadUnreadMessageIDs().isEmpty())
         assertEquals(listOf(message.id), restored.arrivalOrder)
         assertEquals("alice", restored.displayNames.getValue("contact_alice"))
     }
@@ -177,7 +177,18 @@ class ConversationDatabaseTest {
             listOf("first", "media-shared", "last"),
             restored.chats.getValue("contact_alice").map { it.id }
         )
-        assertTrue("media-shared" in restored.readMessageIDs)
+        assertEquals(setOf("first", "last"), database.loadUnreadMessageIDs()["contact_alice"])
+    }
+
+    @Test
+    fun `reading a conversation covers aliases that were stored apart`() {
+        database.upsertMessage("mesh-alias", setOf("mesh-alias"), "alice", message("first", "alice", 1L), false)
+        database.upsertMessage("contact_alice", setOf("contact_alice"), "alice", message("second", "alice", 2L), false)
+        database.upsertMessage("contact_bob", setOf("contact_bob"), "bob", message("other", "bob", 3L), false)
+
+        database.setConversationRead("contact_alice", setOf("mesh-alias"), isRead = true)
+
+        assertEquals(mapOf("contact_bob" to setOf("other")), database.loadUnreadMessageIDs())
     }
 
     @Test
@@ -204,6 +215,7 @@ class ConversationDatabaseTest {
         assertEquals(setOf("contact_alice"), restored.chats.keys)
         assertEquals(listOf("first", "second"), restored.chats.getValue("contact_alice").map { it.id })
         assertEquals("alice", restored.displayNames.getValue("contact_alice"))
+        assertEquals(mapOf("contact_alice" to setOf("first", "second")), database.loadUnreadMessageIDs())
     }
 
     @Test
@@ -242,7 +254,7 @@ class ConversationDatabaseTest {
         )
         val restored = database.loadSnapshot()
         assertEquals(listOf("new"), restored.chats.getValue("contact_alice").map { it.id })
-        assertFalse(restored.readMessageIDs.contains("old"))
+        assertEquals(mapOf("contact_alice" to setOf("new")), database.loadUnreadMessageIDs())
         assertTrue(restored.deletedMessageIDs.contains("old"))
     }
 
@@ -301,7 +313,7 @@ class ConversationDatabaseTest {
     }
 
     @Test
-    fun `initial snapshot decrypts only latest row while preserving exact unread count`() {
+    fun `initial snapshot decrypts only latest row`() {
         repeat(3) { index ->
             database.upsertMessage(
                 conversationID = "contact_alice",
@@ -315,8 +327,10 @@ class ConversationDatabaseTest {
         val initial = database.loadInitialSnapshot()
 
         assertEquals(listOf("summary-2"), initial.chats.getValue("contact_alice").map { it.id })
-        assertEquals(2, initial.unreadCounts.getValue("contact_alice"))
-        assertEquals(setOf("summary-2"), initial.readMessageIDs)
+        assertEquals(
+            mapOf("contact_alice" to setOf("summary-0", "summary-1")),
+            database.loadUnreadMessageIDs()
+        )
         assertEquals(3, database.loadConversation("contact_alice").arrivalOrder.size)
     }
 

@@ -27,6 +27,7 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
 import androidx.wear.compose.foundation.LocalReduceMotion
 import androidx.wear.compose.foundation.lazy.TransformingLazyColumnState
@@ -308,19 +309,21 @@ private fun ChatBody(
     actionBar: @Composable () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val context = LocalContext.current
     val slideToCancel = remember { SlideToCancel() }
-    val hoveringCancel = slideToCancel.isHovering
+    val hoveringCancel = voice.isHolding && slideToCancel.isHovering
     val magnet = slideToCancel.magnet()
-    CancelTargetTicks(isHovering = hoveringCancel, isRecording = voice.recording)
+    CancelTargetTicks(isHovering = hoveringCancel, isHolding = voice.isHolding)
+
+    // Under the open recording view the chat is out of reach for screen readers as well.
+    val covered = if (voice.isOpen) Modifier.clearAndSetSemantics { } else Modifier
 
     Box(
         modifier = modifier
             .fillMaxSize()
-            .stopsRecordingOnLift(voice, slideToCancel, context)
+            .endsRecordingOnLift(voice, slideToCancel)
     ) {
         // The chat header owns the top of the display, so the app-wide TimeText stays hidden.
-        ScreenScaffold(scrollState = columnState, timeText = {}) { scaffoldPadding ->
+        ScreenScaffold(scrollState = columnState, modifier = covered, timeText = {}) { scaffoldPadding ->
             ChatMessageColumn(
                 messages = messages,
                 rowKeys = rowKeys,
@@ -329,6 +332,7 @@ private fun ChatBody(
                 emptyText = emptyText,
                 onOpenImage = onOpenImage,
                 columnState = columnState,
+                isCovered = voice.isOpen,
                 scaffoldPadding = scaffoldPadding
             )
         }
@@ -336,7 +340,7 @@ private fun ChatBody(
         // The header stays put and shrinks to its dense form instead of disappearing;
         // as an overlay its size animation never touches the list's scroll geometry.
         Box(
-            modifier = Modifier
+            modifier = covered
                 .align(Alignment.TopCenter)
                 .fillMaxWidth(),
             contentAlignment = Alignment.TopCenter
@@ -346,7 +350,7 @@ private fun ChatBody(
 
         AnimatedVisibility(
             visible = controlsVisible,
-            modifier = Modifier.align(Alignment.BottomCenter),
+            modifier = covered.align(Alignment.BottomCenter),
             enter = slideInVertically(
                 initialOffsetY = { it },
                 animationSpec = tween(BitchatMotion.STANDARD_MS)

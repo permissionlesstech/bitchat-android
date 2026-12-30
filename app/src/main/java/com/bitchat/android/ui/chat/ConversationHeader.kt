@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -21,8 +20,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.scale
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -106,6 +103,8 @@ fun ConversationHeader(
     onTitleClick: (() -> Unit)? = null,
     /** Says where [onTitleClick] leads, for screen readers. */
     onTitleClickLabel: String? = null,
+    /** [leading] is a bare mark, which stands as close to its title as in [MainHeader], not an avatar. */
+    hasLeadingGlyph: Boolean = false,
     /** A back control placed before the leading glyph, for a conversation shown as a page. */
     navigation: (@Composable () -> Unit)? = null,
     /**
@@ -154,10 +153,21 @@ fun ConversationHeader(
                 },
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Box(modifier = Modifier.size(HeaderTapTarget), contentAlignment = Alignment.Center) {
-                    leading()
+                if (hasLeadingGlyph) {
+                    Box(modifier = Modifier.padding(start = HeaderTitleInset)) { leading() }
+                } else {
+                    Box(modifier = Modifier.size(HeaderTapTarget), contentAlignment = Alignment.Center) {
+                        leading()
+                    }
                 }
-                Column(modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp)) {
+                Column(
+                    modifier = Modifier.padding(
+                        start = if (hasLeadingGlyph) HeaderGlyphGap else HeaderTitleInset,
+                        top = 4.dp,
+                        end = HeaderTitleInset,
+                        bottom = 4.dp
+                    )
+                ) {
                     PaperSwap(title) { shown ->
                         Text(
                             text = shown,
@@ -187,17 +197,6 @@ fun ConversationHeader(
             content = actions
         )
     }
-}
-
-/** A bare glyph for the leading slot of a [ConversationHeader]. */
-@Composable
-fun HeaderGlyph(@DrawableRes iconRes: Int, tint: Color) {
-    Icon(
-        painter = painterResource(iconRes),
-        contentDescription = null,
-        modifier = Modifier.size(HeaderIconSize),
-        tint = tint
-    )
 }
 
 /** An action slot in a [ConversationHeader], matching the main header's icon buttons. */

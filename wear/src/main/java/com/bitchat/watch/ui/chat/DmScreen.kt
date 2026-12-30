@@ -16,23 +16,24 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.Icon
+import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.Text
 import com.bitchat.android.conversations.AppStateStore
 import com.bitchat.android.core.ui.component.paper.PaperRevealStyle
 import com.bitchat.android.model.PeerIdentity
+import com.bitchat.android.ui.theme.BitchatMotion
+import com.bitchat.android.ui.theme.LocalPaperPalette
+import com.bitchat.android.ui.theme.colorForPeer
 import com.bitchat.watch.R
 import com.bitchat.watch.mesh.WearMeshService
 import com.bitchat.watch.notification.WearNotificationCoordinator
+import com.bitchat.watch.ui.TapSafeLiveTarget
 import com.bitchat.watch.ui.WearReveal
 import com.bitchat.watch.ui.media.FullScreenImageViewer
-import com.bitchat.android.ui.theme.BitchatMotion
-import com.bitchat.android.ui.theme.LocalBitchatPalette
-import com.bitchat.android.ui.theme.colorForPeer
 import com.bitchat.watch.ui.people.NoiseLockIcon
 import com.bitchat.watch.ui.people.NoiseSessionUiState
 import com.bitchat.watch.ui.people.WearPeerIdentityState
@@ -52,7 +53,7 @@ fun DmScreen(
     }
     val mesh = WearMeshService.peek()
     val myPeerID = mesh?.myPeerID ?: ""
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
     var viewerPath by remember { mutableStateOf<String?>(null) }
     val liveVoiceManager = remember(context) {
         com.bitchat.android.features.voice.LiveVoiceManager.getInstance(context)
@@ -62,9 +63,7 @@ fun DmScreen(
             val target = if (
                 mesh != null && mesh.hasEstablishedSession(peerID) &&
                 com.bitchat.android.features.voice.LiveVoicePreferences.isEnabled(context)
-            ) com.bitchat.android.features.voice.LiveVoiceTarget { payload ->
-                mesh.sendVoiceFrame(peerID, payload)
-            } else null
+            ) TapSafeLiveTarget({ payload -> mesh.sendVoiceFrame(peerID, payload) }) else null
             com.bitchat.android.features.voice.VoiceRecorder(context, target)
         }
     ) { path -> mesh?.let { sendVoiceNote(it, peerID, path) } }
@@ -92,8 +91,8 @@ fun DmScreen(
         }
     }
 
-    // Push-to-talk drags and the image viewer own the screen; swipe-back must not steal them.
-    val horizontalGestureActive = voice.recording || viewerPath != null
+    // The recording view and the image viewer own the screen; swipe-back must not steal them.
+    val horizontalGestureActive = voice.isOpen || viewerPath != null
     LaunchedEffect(horizontalGestureActive) { onHorizontalGestureActive(horizontalGestureActive) }
 
     LaunchedEffect(peerID) {
@@ -143,7 +142,7 @@ private fun DmHeader(
     isVerified: Boolean,
     onClick: () -> Unit,
 ) {
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
     // Floating title row: full-size at the newest messages, shrinks to its dense form
     // while scrolling up into history. Rendered as an overlay, so the animation only
     // relayouts this row, never the message list.
@@ -174,7 +173,7 @@ private fun DmHeader(
             style = MaterialTheme.typography.titleSmall,
             fontSize = headerTitleSize.sp,
             lineHeight = (headerTitleSize * 1.3f).sp,
-            fontWeight = FontWeight.Bold,
+            fontWeight = FontWeight.SemiBold,
             color = colorForPeer(PeerIdentity.mesh(peerID), palette),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -199,7 +198,7 @@ private fun DmHeader(
             Icon(
                 imageVector = Icons.Filled.Verified,
                 contentDescription = "Verified",
-                tint = MaterialTheme.colorScheme.primary,
+                tint = palette.accentGreen,
                 modifier = Modifier.padding(start = 4.dp).size(headerIconSize),
             )
         }

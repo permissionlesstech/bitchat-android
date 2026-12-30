@@ -31,8 +31,11 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.bitchat.android.R
+import com.bitchat.android.chat.splitSuffix
+import com.bitchat.android.chat.timelineComposerKey
 import com.bitchat.android.core.ui.ConfirmationDialog
 import com.bitchat.android.core.ui.component.button.QuickTaps
 import com.bitchat.android.core.ui.component.paper.PaperButton
@@ -41,6 +44,7 @@ import com.bitchat.android.core.ui.component.paper.PaperEmptyIconSize
 import com.bitchat.android.core.ui.component.paper.PaperHeroIcon
 import com.bitchat.android.core.ui.component.paper.PaperIcons
 import com.bitchat.android.core.ui.component.paper.PaperSwap
+import com.bitchat.android.core.ui.component.sheet.HeaderFadeClearance
 import com.bitchat.android.core.ui.component.sheet.pageTop
 import com.bitchat.android.core.ui.readableContentWidth
 import com.bitchat.android.geohash.ChannelID
@@ -62,9 +66,7 @@ import com.bitchat.android.ui.reactions.rememberReactionPickerState
 import com.bitchat.android.ui.replies.QuotedReplies
 import com.bitchat.android.ui.replies.quoteAccentColor
 import com.bitchat.android.ui.replies.rememberReplyPreviewLabels
-import com.bitchat.android.chat.timelineComposerKey
 import com.bitchat.android.ui.theme.LocalPaperPalette
-import com.bitchat.android.chat.splitSuffix
 
 /**
  * The public chat: one timeline at a time (the mesh, a location channel or a `#channel`) with its
@@ -76,6 +78,7 @@ fun ChatScreen(
     accessPrompts: AccessPromptsViewModel,
     noticesViewModel: NoticesViewModel,
     onOpenPeerList: () -> Unit = { viewModel.showMeshPeerList() },
+    onOpenPeople: () -> Unit = onOpenPeerList,
     onOpenProfile: () -> Unit = {},
     onOpenLocationChannels: () -> Unit = {},
     onOpenNotices: () -> Unit = {},
@@ -162,14 +165,15 @@ fun ChatScreen(
             .background(colorScheme.background) // Extend background to fill entire screen including status bar
     ) {
         val focusManager = LocalFocusManager.current
-        val headerHeight = ChatHeaderHeight
+        // Measured, since the header grows with the text size.
+        var headerHeight by remember { mutableStateOf(ChatHeaderHeight) }
         val statusBarHeight = WindowInsets.pageTop.asPaddingValues().calculateTopPadding()
         var bannersHeight by remember { mutableStateOf(0.dp) }
         val density = LocalDensity.current
 
         // Main content area that responds to keyboard/window insets
         ConversationScaffold(
-            topContentPadding = statusBarHeight + headerHeight + bannersHeight + ConversationHeaderFadeHeight,
+            topContentPadding = statusBarHeight + headerHeight + bannersHeight + HeaderFadeClearance,
             modifier = Modifier
                 .fillMaxSize()
                 .readableContentWidth()
@@ -274,6 +278,8 @@ fun ChatScreen(
             },
             modifier = Modifier
                 .align(Alignment.TopCenter)
+                // Above the header's fade, which begins below them.
+                .zIndex(2f)
                 .padding(top = statusBarHeight + headerHeight)
                 .readableContentWidth()
                 .onSizeChanged { bannersHeight = with(density) { it.height.toDp() } }
@@ -297,7 +303,13 @@ fun ChatScreen(
             onLocationChannelsClick = {
                 focusManager.clearFocus()
                 onOpenLocationChannels()
-            }
+            },
+            onPeopleClick = {
+                focusManager.clearFocus()
+                onOpenPeople()
+            },
+            bannersHeight = bannersHeight,
+            modifier = Modifier.onSizeChanged { headerHeight = with(density) { it.height.toDp() } }
         )
 
         ReactionPickerHost(

@@ -65,6 +65,7 @@ class NostrTransport internal constructor(
         NostrRelayManager.registerPendingGiftWrap(event.id)
         NostrRelayManager.getInstance(context).sendEvent(
             event,
+            relayUrls = NostrRelayManager.geohashDmRelays(),
             ttlMs = com.bitchat.android.util.AppConstants.Router.OUTBOX_MESSAGE_TTL_MS
         )
     },
@@ -96,6 +97,7 @@ class NostrTransport internal constructor(
     private val transportScope = CoroutineScope(dispatcher + SupervisorJob())
     private val recipients = NostrRecipientResolver(peerInteropStore)
     private val accountMessages = AccountDmDispatcher(
+        context,
         peerInteropStore,
         dmRelayResolverProvider,
         accountEventSender,
@@ -252,10 +254,15 @@ class NostrTransport internal constructor(
         readReceipts.enqueue(receipt, to)
     }
 
-    fun sendFavoriteNotification(to: String, isFavorite: Boolean) {
+    fun sendFavoriteNotification(
+        to: String,
+        isFavorite: Boolean,
+        customFavoritePayload: String? = null,
+        recipientNpubHint: String? = null
+    ) {
         transportScope.launch {
             try {
-                val recipientNostrPubkey = recipients.resolveNostrPublicKey(to)
+                val recipientNostrPubkey = recipients.resolveNostrPublicKey(to) ?: recipientNpubHint
                 if (recipientNostrPubkey == null) {
                     Log.w(TAG, "No Nostr public key found for favorite notification to: $to")
                     return@launch
@@ -273,12 +280,24 @@ class NostrTransport internal constructor(
                     return@launch
                 }
 
-                val content = FavoriteControlMessage.encode(isFavorite, senderIdentity.npub)
+                // Android up to 2.2.0 drops messages as long as the signed one, and uses only LEGACY_V2.
+                val content = customFavoritePayload ?: if (isFavorite && mode == NostrPeerWireMode.BITCHAT_NIP44_V2) {
+                    com.bitchat.android.invite.FriendInviteSupport.buildMyFavoriteAcceptancePayload(
+                        context = context,
+                        meshService = com.bitchat.android.service.MeshServiceHolder.unifiedMeshService,
+                        includeEd25519Binding = true
+                    ) ?: FavoriteControlMessage.encode(true, senderIdentity.npub)
+                } else {
+                    FavoriteControlMessage.encode(isFavorite, senderIdentity.npub)
+                }
+                val effectiveSenderPeerID = senderPeerID.ifBlank {
+                    com.bitchat.android.service.MeshServiceHolder.unifiedMeshService?.myPeerID.orEmpty()
+                }
                 val embedded = NostrEmbeddedBitChat.encodePMForNostr(
                     content = content,
                     messageID = UUID.randomUUID().toString(),
                     recipientPeerID = to,
-                    senderPeerID = senderPeerID
+                    senderPeerID = effectiveSenderPeerID
                 )
                 if (embedded == null) {
                     Log.e(TAG, "NostrTransport: failed to embed favorite notification")
@@ -292,7 +311,11 @@ class NostrTransport internal constructor(
                     senderIdentity = senderIdentity,
                     preferredFormat = format
                 )
-                accountMessages.dispatchAccountEvents(giftWraps, recipientHex, lookupRelays = format == NostrProtocol.EnvelopeFormat.NIP44_V2)
+                accountMessages.dispatchAccountEvents(
+                    giftWraps,
+                    recipientHex,
+                    lookupRelays = customFavoritePayload != null || format == NostrProtocol.EnvelopeFormat.NIP44_V2
+                )
             } catch (e: Exception) {
                 Log.e(TAG, "Failed to send favorite notification via Nostr: ${e.message}")
             }
@@ -338,7 +361,7 @@ class NostrTransport internal constructor(
                     senderIdentity = senderIdentity,
                     preferredFormat = format
                 )
-                accountMessages.dispatchAccountEvents(giftWraps, recipientHex, lookupRelays = format == NostrProtocol.EnvelopeFormat.NIP44_V2)
+                accountMessages.dispatchAccountReceiptEvents(giftWraps, recipientHex, format)
             } catch (e: Exception) {
                 Log.e(TAG, "Failed to send delivery ack via Nostr: ${e.message}")
             }
@@ -372,7 +395,7 @@ class NostrTransport internal constructor(
                     senderIdentity = fromIdentity,
                     preferredFormat = format
                 )
-                accountMessages.dispatchAccountEvents(giftWraps, recipientHex, lookupRelays = format == NostrProtocol.EnvelopeFormat.NIP44_V2)
+                accountMessages.dispatchAccountReceiptEvents(giftWraps, recipientHex, format)
             } catch (e: Exception) {
                 Log.e(TAG, "Failed to send account delivery ack: ${e.message}")
             }
@@ -406,7 +429,7 @@ class NostrTransport internal constructor(
                     senderIdentity = fromIdentity,
                     preferredFormat = format
                 )
-                accountMessages.dispatchAccountEvents(giftWraps, recipientHex, lookupRelays = format == NostrProtocol.EnvelopeFormat.NIP44_V2)
+                accountMessages.dispatchAccountReceiptEvents(giftWraps, recipientHex, format)
             } catch (e: Exception) {
                 Log.e(TAG, "Failed to send account read receipt: ${e.message}")
             }

@@ -5,8 +5,10 @@ import com.bitchat.android.features.media.remote.RemoteMediaFixture
 import com.bitchat.android.model.NoisePayload
 import com.bitchat.android.model.NoisePayloadType
 import com.bitchat.android.model.PrivateMessagePacket
+import com.bitchat.android.nostr.protocol.NostrIdentity
 import com.bitchat.android.protocol.BitchatPacket
 import com.bitchat.android.protocol.MessageType
+import java.util.Base64
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -14,7 +16,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
-import java.util.Base64
 
 /**
  * Geohash (recipient-less) envelopes must never carry the mesh peer ID: it is the
@@ -124,6 +125,54 @@ class NostrEmbeddedBitChatTest {
 
         assertNull(NostrEmbeddedBitChat.encodePMForNostrNoRecipient("x".repeat(256), "m1"))
         assertNull(NostrEmbeddedBitChat.encodePMForNostrNoRecipient("$marker hi", "m1"))
+    }
+
+    @Test
+    fun `verified Ed25519 co-signed favorite acceptance bundle encodes via extended TLV while forged bundle fails`() {
+        val noiseKey = ByteArray(32) { (it + 5).toByte() }
+        val edPriv = org.bouncycastle.crypto.params.Ed25519PrivateKeyParameters(
+            ByteArray(32) { (it + 0x22).toByte() },
+            0
+        )
+        val edPub = edPriv.generatePublicKey().encoded
+        val nostr = NostrIdentity.generate()
+        val invite = requireNotNull(
+            com.bitchat.android.invite.FriendInvite.makeSigned(
+                nickname = "alice",
+                noisePublicKey = noiseKey,
+                signingPublicKey = edPub,
+                nostrIdentity = nostr,
+                signWithEd25519 = { msg ->
+                    org.bouncycastle.crypto.signers.Ed25519Signer().run {
+                        init(true, edPriv)
+                        update(msg, 0, msg.size)
+                        generateSignature()
+                    }
+                }
+            )
+        )
+        val signedPayload = invite.favoriteAcceptancePayload(includeEd25519Binding = true)
+        val packet = decode(
+            NostrEmbeddedBitChat.encodePMForNostr(
+                content = signedPayload,
+                messageID = "fav-1",
+                recipientPeerID = "8899aabbccddeeff",
+                senderPeerID = "0011223344556677"
+            )
+        )
+        val payload = NoisePayload.decode(packet.payload)!!
+        assertEquals(signedPayload, PrivateMessagePacket.decode(payload.data)!!.content)
+
+        val signature = signedPayload.substringAfter(":ed25519=").substringBefore(':')
+        val forged = signedPayload.replace(signature, signature.dropLast(4) + "AAAA")
+        assertNull(
+            NostrEmbeddedBitChat.encodePMForNostr(
+                content = forged,
+                messageID = "fav-2",
+                recipientPeerID = "8899aabbccddeeff",
+                senderPeerID = "0011223344556677"
+            )
+        )
     }
 
     private fun decode(embedded: String?): BitchatPacket {

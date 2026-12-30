@@ -11,8 +11,11 @@ sealed interface WearScreen {
     data object Chat : WearScreen
     data object People : WearScreen
     data object Nickname : WearScreen
+    /** A private chat; with the conversation ID of a private group, the chat of that group. */
     data class Dm(val peerID: String) : WearScreen
+    /** What stands behind a private chat's title: the person, or the group. */
     data class UserDetail(val peerID: String) : WearScreen
+    data class CrewRadar(val conversationID: String) : WearScreen
     data class Verification(val peerID: String) : WearScreen
     data class TextInput(val peerID: String?) : WearScreen
     /** A private conversation's walkie-talkie; the mesh one is a page of the home screen. */
@@ -52,6 +55,12 @@ internal class WearNavigationState(
         backStack.clear()
         backStack.add(WearScreen.Chat)
         screen = WearScreen.Dm(peerID)
+    }
+
+    /** Back from the radar leads to the group's chat, as when it was opened from there. */
+    fun openCrewRadarFromNotification(conversationID: String) {
+        openDmFromNotification(conversationID)
+        navigate(WearScreen.CrewRadar(conversationID))
     }
 
     fun goBack(): Boolean {
@@ -123,6 +132,7 @@ internal class WearNavigationState(
             is WearScreen.TextInput -> screen.peerID?.let { "text_dm" to it }
                 ?: ("text_public" to "")
             is WearScreen.Walkie -> "walkie" to screen.peerID
+            is WearScreen.CrewRadar -> "crew_radar" to screen.conversationID
         }
 
         private fun decodeScreen(type: String, peerID: String): WearScreen? = when (type) {
@@ -139,6 +149,7 @@ internal class WearNavigationState(
             "text_dm" -> peerID.takeIf(String::isNotBlank)?.let(WearScreen::TextInput)
             "text_public" -> WearScreen.TextInput(null)
             "walkie" -> peerID.takeIf(String::isNotBlank)?.let(WearScreen::Walkie)
+            "crew_radar" -> peerID.takeIf(String::isNotBlank)?.let(WearScreen::CrewRadar)
             else -> null
         }
     }

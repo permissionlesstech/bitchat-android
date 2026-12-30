@@ -101,16 +101,14 @@ internal class PrivateMessageRetention(private val state: PrivateConversationSta
 
         if (removedIDs.isNotEmpty()) {
             state.messages.value = chats.filterValues { it.isNotEmpty() }
-            state.readMessageIDs.value = state.readMessageIDs.value - removedIDs
         }
     }
 
-    private fun privateMessagePruneComparator(): Comparator<BitchatMessage> =
-        compareByDescending<BitchatMessage> {
-            it.id in state.readMessageIDs.value
-        }.thenBy {
-            PrivateMessageArrivalOrder.sequenceOf(it.id) ?: Long.MAX_VALUE
-        }
+    private fun privateMessagePruneComparator(): Comparator<BitchatMessage> {
+        val unreadIDs = state.unreadMessageIDs.value.values.flatten().toSet()
+        return compareBy<BitchatMessage> { it.id in unreadIDs }
+            .thenBy { PrivateMessageArrivalOrder.sequenceOf(it.id) ?: Long.MAX_VALUE }
+    }
 
     private fun privateMessagePayloadBytes(message: BitchatMessage): Long =
         message.content.toByteArray(Charsets.UTF_8).size.toLong() +

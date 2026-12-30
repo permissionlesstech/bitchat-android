@@ -22,8 +22,10 @@ import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import com.bitchat.android.R
+import com.bitchat.android.chat.ComposerAttachment
 import com.bitchat.android.features.voice.LiveVoiceManager
 import com.bitchat.android.features.voice.VoiceRecorder
+import com.bitchat.android.model.PeerIdentity
 import com.bitchat.android.model.ReplyTarget
 import com.bitchat.android.ui.composer.CommandContext
 import com.bitchat.android.ui.composer.CommandSuggestionsBox
@@ -31,6 +33,8 @@ import com.bitchat.android.ui.composer.ComposerAttachmentCard
 import com.bitchat.android.ui.composer.ComposerPanel
 import com.bitchat.android.ui.composer.ComposerProblem
 import com.bitchat.android.ui.composer.ComposerProblemCard
+import com.bitchat.android.ui.composer.ComposerReach
+import com.bitchat.android.ui.composer.ComposerUnavailableCard
 import com.bitchat.android.ui.composer.ComposerWaitingCard
 import com.bitchat.android.ui.composer.MentionSuggestionsBox
 import com.bitchat.android.ui.composer.MessageInput
@@ -43,11 +47,9 @@ import com.bitchat.android.ui.media.VideoComposerActions
 import com.bitchat.android.ui.media.rememberAttachmentPicker
 import com.bitchat.android.ui.replies.ReplyComposerBanner
 import kotlinx.coroutines.delay
-import com.bitchat.android.chat.ComposerAttachment
-import com.bitchat.android.model.PeerIdentity
 
 @Composable
-fun ChatInputSection(
+internal fun ChatInputSection(
     messageText: TextFieldValue,
     onMessageTextChange: (TextFieldValue) -> Unit,
     onSend: () -> Unit,
@@ -65,9 +67,11 @@ fun ChatInputSection(
     showMediaButtons: Boolean,
     recorderFactory: ((String?, String?) -> VoiceRecorder)? = null,
     videoActions: VideoComposerActions? = null,
-    showBridgeScopeToggle: Boolean = false,
-    bridgeNearbyOnly: Boolean = false,
-    onBridgeNearbyOnlyChange: (Boolean) -> Unit = {},
+    /** Who gets what is typed here, and how far it goes. */
+    reach: ComposerReach? = null,
+    onNearbyOnlyChange: ((Boolean) -> Unit)? = null,
+    /** Why nothing can be sent here, although commands still work. */
+    sendingUnavailable: String? = null,
     onOpenWalkieTalkie: (() -> Unit)? = null,
     isPrivatePeerTalking: Boolean = false,
     /** The photo, video or file waiting to be sent with the text. */
@@ -145,6 +149,7 @@ fun ChatInputSection(
             }
         }
         ComposerPanel(recipientName.orEmpty().takeIf { isMediaWaiting }) { ComposerWaitingCard(it) }
+        ComposerPanel(sendingUnavailable) { ComposerUnavailableCard(it) }
         ComposerPanel(problem) { ComposerProblemCard(it) }
         ComposerPanel(replyTarget) { target ->
             ReplyComposerBanner(
@@ -175,9 +180,8 @@ fun ChatInputSection(
             recorderFactory = recorderFactory,
             videoActions = videoActions,
             activePublicTalker = activePublicTalker,
-            showBridgeScopeToggle = showBridgeScopeToggle,
-            bridgeNearbyOnly = bridgeNearbyOnly,
-            onBridgeNearbyOnlyChange = onBridgeNearbyOnlyChange,
+            reach = reach,
+            onNearbyOnlyChange = onNearbyOnlyChange,
             onOpenWalkieTalkie = onOpenWalkieTalkie,
             isPrivatePeerTalking = isPrivatePeerTalking,
             modifier = Modifier.fillMaxWidth()

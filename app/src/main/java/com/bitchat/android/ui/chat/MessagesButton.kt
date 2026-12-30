@@ -14,19 +14,26 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.bitchat.android.R
+import com.bitchat.android.chat.ConversationSummary
+import com.bitchat.android.core.ui.component.paper.IslandTarget
 import com.bitchat.android.core.ui.component.paper.PaperIcons
 import com.bitchat.android.core.ui.component.paper.PaperReveal
 import com.bitchat.android.core.ui.component.paper.PaperRevealStyle
+import com.bitchat.android.core.ui.pressScaleClickable
 import com.bitchat.android.ui.theme.BitchatMotion
 import com.bitchat.android.ui.theme.LocalPaperPalette
-import com.bitchat.android.chat.ConversationSummary
 
 /** What waits behind the messages button. */
 internal enum class MessagesMark { NONE, UNREAD, ALERT }
@@ -47,7 +54,15 @@ internal fun messagesMark(
 }
 
 @Composable
-internal fun MessagesButton(mark: MessagesMark, onClick: () -> Unit) {
+internal fun rememberMessagesMark(viewModel: ChatViewModel): MessagesMark {
+    val conversations by viewModel.conversations.collectAsStateWithLifecycle()
+    val joinedChannels by viewModel.joinedChannels.collectAsStateWithLifecycle()
+    val unreadChannelMessages by viewModel.unreadChannelMessages.collectAsStateWithLifecycle()
+    return messagesMark(conversations, joinedChannels, unreadChannelMessages)
+}
+
+@Composable
+internal fun MessagesAction(mark: MessagesMark, onClick: () -> Unit) {
     val palette = LocalPaperPalette.current
     val description = stringResource(
         when (mark) {
@@ -56,7 +71,13 @@ internal fun MessagesButton(mark: MessagesMark, onClick: () -> Unit) {
             MessagesMark.NONE -> R.string.messages_title
         }
     )
-    HeaderIconButton(onClick = onClick, contentDescription = description) {
+    Box(
+        modifier = Modifier
+            .size(IslandTarget)
+            .pressScaleClickable(onClick = onClick, role = Role.Button)
+            .semantics { contentDescription = description },
+        contentAlignment = Alignment.Center
+    ) {
         Box {
             Icon(
                 imageVector = PaperIcons.MessagesSquare,
@@ -64,7 +85,7 @@ internal fun MessagesButton(mark: MessagesMark, onClick: () -> Unit) {
                 modifier = Modifier.size(HeaderIconSize),
                 tint = palette.ink
             )
-            // The ring of paper keeps the dot apart from the strokes it sits on.
+            // The ring in the colour of the island keeps the dot apart from the strokes it sits on.
             androidx.compose.animation.AnimatedVisibility(
                 visible = mark == MessagesMark.UNREAD,
                 enter = fadeIn(tween(BitchatMotion.STANDARD_MS)) + scaleIn(tween(BitchatMotion.STANDARD_MS)),
@@ -76,7 +97,7 @@ internal fun MessagesButton(mark: MessagesMark, onClick: () -> Unit) {
                 Box(
                     modifier = Modifier
                         .size(12.dp)
-                        .background(palette.paper, CircleShape)
+                        .background(palette.card, CircleShape)
                         .padding(2.dp)
                         .background(palette.accentOrange, CircleShape)
                 )
@@ -97,7 +118,7 @@ private fun AlertMark() {
     Box(
         modifier = Modifier
             .size(18.dp)
-            .background(palette.paper, CircleShape)
+            .background(palette.card, CircleShape)
             .padding(2.dp)
             .background(palette.accentRed, CircleShape),
         contentAlignment = Alignment.Center

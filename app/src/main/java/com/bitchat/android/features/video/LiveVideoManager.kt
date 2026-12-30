@@ -74,7 +74,7 @@ class LiveVideoManager private constructor(private val context: Context) : LiveV
     private val streams = linkedMapOf<VideoStreamKey, LiveVideoStream>()
     private val streamsByMessageId = ConcurrentHashMap<String, LiveVideoStream>()
     private val finished = linkedMapOf<VideoStreamKey, FinishedVideoStream>()
-    private val rows = LiveVideoRows { peerID -> isVisible(true, peerID) }
+    private val rows = LiveVideoRows()
     private val _live = MutableStateFlow<Map<String, LiveVideoStreamInfo>>(emptyMap())
     /** Live streams keyed by chat message ID. */
     val live: StateFlow<Map<String, LiveVideoStreamInfo>> = _live.asStateFlow()
@@ -483,7 +483,9 @@ class LiveVideoManager private constructor(private val context: Context) : LiveV
     }
 
     private fun isVisible(isPrivate: Boolean, peerID: String): Boolean =
-        visiblePrivate == isPrivate && (!isPrivate || visiblePeerID == peerID)
+        appForeground &&
+            visiblePrivate == isPrivate &&
+            (!isPrivate || visiblePeerID == peerID)
 
     private fun liveDirectory(): File = File(context.cacheDir, "files/incoming").apply { mkdirs() }
 }

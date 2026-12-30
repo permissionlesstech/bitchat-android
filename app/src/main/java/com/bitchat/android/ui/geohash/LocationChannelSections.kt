@@ -1,15 +1,15 @@
 package com.bitchat.android.ui.geohash
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.res.stringResource
 import com.bitchat.android.R
-import com.bitchat.android.notices.NoticesState
-import com.bitchat.android.ui.notices.NoticesRow
 import com.bitchat.android.core.ui.LocationSearchRow
 import com.bitchat.android.core.ui.component.paper.PaperCard
 import com.bitchat.android.core.ui.component.paper.PaperGroup
@@ -26,6 +26,8 @@ import com.bitchat.android.geohash.GeohashBookmarksStore
 import com.bitchat.android.geohash.GeohashChannel
 import com.bitchat.android.geohash.GeohashChannelLevel
 import com.bitchat.android.geohash.LocationChannelManager
+import com.bitchat.android.notices.NoticesState
+import com.bitchat.android.ui.notices.NoticesRow
 import com.bitchat.android.ui.placefeed.PlaceFeedLocationAccess
 import com.bitchat.android.ui.placefeed.PlaceFeedLocationBlocker
 import com.bitchat.android.ui.settings.RowChevron
@@ -69,6 +71,7 @@ internal fun LazyListScope.teleportedChannelSection(
     selectedOutsideNearby: GeohashChannel?,
     state: LocationChannelsState,
     bookmarksStore: GeohashBookmarksStore,
+    requestChannelShare: (String) -> Unit,
     locationManager: LocationChannelManager,
     onDismiss: () -> Unit
 ) {
@@ -88,12 +91,17 @@ internal fun LazyListScope.teleportedChannelSection(
                     isSelected = channel == selectedOutsideNearby,
                     participantCount = state.participantCounts[channel.geohash] ?: 0,
                     trailingContent = {
-                        ChannelBookmarkButton(
-                            bookmarked = isBookmarked,
-                            onClick = {
-                                bookmarksStore.toggle(channel.geohash)
-                            }
-                        )
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            ChannelShareButton(
+                                onClick = { requestChannelShare(channel.geohash) }
+                            )
+                            ChannelBookmarkButton(
+                                bookmarked = isBookmarked,
+                                onClick = {
+                                    bookmarksStore.toggle(channel.geohash)
+                                }
+                            )
+                        }
                     },
                     onClick = {
                         locationManager.select(ChannelID.Location(channel))
@@ -116,6 +124,7 @@ internal fun LazyListScope.locationChannelsSection(
     locationNames: Map<GeohashChannelLevel, String>,
     locationAccess: PlaceFeedLocationAccess,
     bookmarksStore: GeohashBookmarksStore,
+    requestChannelShare: (String) -> Unit,
     locationManager: LocationChannelManager,
     onOpenMap: (String) -> Unit,
     onDismiss: () -> Unit
@@ -176,10 +185,15 @@ internal fun LazyListScope.locationChannelsSection(
                                     isSelected = isChannelSelected(channel, state.selectedChannel),
                                     participantCount = state.participantCounts[geohash] ?: 0,
                                     trailingContent = {
-                                        ChannelBookmarkButton(
-                                            bookmarked = geohash in state.bookmarks,
-                                            onClick = { bookmarksStore.toggle(geohash) }
-                                        )
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            ChannelShareButton(
+                                                onClick = { requestChannelShare(geohash) }
+                                            )
+                                            ChannelBookmarkButton(
+                                                bookmarked = geohash in state.bookmarks,
+                                                onClick = { bookmarksStore.toggle(geohash) }
+                                            )
+                                        }
                                     },
                                     onClick = {
                                         if (locationManager.selectNearby(channel)) {
@@ -212,6 +226,7 @@ internal fun LazyListScope.bookmarkedChannelsSection(
     bookmarks: List<String>,
     state: LocationChannelsState,
     bookmarksStore: GeohashBookmarksStore,
+    requestChannelShare: (String) -> Unit,
     locationManager: LocationChannelManager,
     onDismiss: () -> Unit
 ) {
@@ -231,11 +246,16 @@ internal fun LazyListScope.bookmarkedChannelsSection(
                         isSelected = isChannelSelected(channel, state.selectedChannel),
                         participantCount = state.participantCounts[gh] ?: 0,
                         trailingContent = {
-                            ChannelBookmarkButton(
-                                // Tapped again on its way out, the row comes back.
-                                bookmarked = gh in state.bookmarks,
-                                onClick = { bookmarksStore.toggle(gh) }
-                            )
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                ChannelShareButton(
+                                    onClick = { requestChannelShare(gh) }
+                                )
+                                ChannelBookmarkButton(
+                                    // Tapped again on its way out, the row comes back.
+                                    bookmarked = gh in state.bookmarks,
+                                    onClick = { bookmarksStore.toggle(gh) }
+                                )
+                            }
                         },
                         onClick = {
                             val inRegional =

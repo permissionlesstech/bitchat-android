@@ -87,6 +87,7 @@ import com.bitchat.android.core.ui.component.paper.PaperSpacing
 import com.bitchat.android.core.ui.component.paper.PaperSwap
 import com.bitchat.android.core.ui.component.paper.paperSurface
 import com.bitchat.android.core.ui.component.sheet.BitchatSheetTitle
+import com.bitchat.android.invite.InviteLink
 import com.bitchat.android.onboarding.CameraPermission
 import com.bitchat.android.onboarding.rememberPermissionRequester
 import com.bitchat.android.ui.theme.BitchatMotion
@@ -105,7 +106,8 @@ fun VerificationSheet(
     viewModel: ChatViewModel,
     modifier: Modifier = Modifier,
     targetPeerID: String? = null,
-    startsScanning: Boolean = false
+    startsScanning: Boolean = false,
+    onInviteScanned: (String) -> Unit = {}
 ) {
     if (!isPresented) return
 
@@ -155,7 +157,16 @@ fun VerificationSheet(
                         nickname = nickname,
                         scan = scan
                     )
-                    1 -> ScanTabContent(scan = scan, onScan = viewModel::scanQR)
+                    1 -> ScanTabContent(
+                        scan = scan,
+                        onScan = { code ->
+                            if (InviteLink.parse(code) != null) {
+                                onInviteScanned(code)
+                            } else {
+                                viewModel.scanQR(code)
+                            }
+                        }
+                    )
                 }
             }
 
@@ -489,7 +500,8 @@ private suspend fun readCodes(
     val codes = Channel<String>(Channel.CONFLATED)
     val repeats = ScanRepeats()
     val executor = Executors.newSingleThreadExecutor()
-    val analyzer: ImageAnalysis.Analyzer = QRCodeAnalyzer { text -> codes.trySend(text) }
+    val reader = QRCodeAnalyzer { text -> codes.trySend(text) }
+    val analyzer: ImageAnalysis.Analyzer = reader
     val preview = Preview.Builder().build().also { it.setSurfaceProvider(onSurfaceRequest) }
     val analysis = ImageAnalysis.Builder()
         .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
@@ -515,6 +527,7 @@ private suspend fun readCodes(
         provider.unbind(preview, analysis)
         onSurfaceRequest(null)
         executor.shutdown()
+        reader.close()
     }
 }
 
@@ -561,7 +574,7 @@ internal class ScanRepeats {
 
 internal class QRCodeAnalyzer(
     private val onCode: (String) -> Unit
-) : ImageAnalysis.Analyzer {
+) : ImageAnalysis.Analyzer, AutoCloseable {
     private val scanner = BarcodeScanning.getClient(
         BarcodeScannerOptions.Builder()
             .setBarcodeFormats(Barcode.FORMAT_QR_CODE)
@@ -582,4 +595,7 @@ internal class QRCodeAnalyzer(
             }
             .addOnCompleteListener { imageProxy.close() }
     }
+
+    /** A picture still being read is given up, and closed like any other. */
+    override fun close() = scanner.close()
 }

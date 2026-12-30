@@ -3,6 +3,7 @@ package com.bitchat.android.nostr.relay
 import android.app.Application
 import android.content.SharedPreferences
 import android.util.Log
+import com.bitchat.android.nostr.protocol.NostrProtocol
 import com.bitchat.android.nostr.protocol.toHexString
 import java.io.BufferedReader
 import java.io.File
@@ -137,34 +138,6 @@ object RelayDirectory {
         val a = sin(dLat / 2).pow(2.0) + cos(Math.toRadians(lat1)) * cos(Math.toRadians(lat2)) * sin(dLon / 2).pow(2.0)
         val c = 2 * atan2(sqrt(a), sqrt(1 - a))
         return R * c
-    }
-
-    internal fun canonicalRelayUrl(raw: String): String = normalizeRelayUrl(raw)
-
-    internal fun normalizeRelayUrl(raw: String): String {
-        val trimmed = raw.trim()
-        if (trimmed.isEmpty()) return trimmed
-        val withScheme = if ("://" in trimmed) trimmed else "wss://$trimmed"
-        return try {
-            val uri = java.net.URI(withScheme)
-            val scheme = (uri.scheme ?: "wss").lowercase(java.util.Locale.ROOT)
-            val rawPath = uri.rawPath ?: ""
-            val pathPart = if (rawPath == "/") "" else rawPath
-            val queryPart = uri.rawQuery?.let { "?$it" } ?: ""
-            val host = uri.host?.lowercase(java.util.Locale.ROOT)
-            if (host == null) {
-                val authority = uri.rawAuthority?.lowercase(java.util.Locale.ROOT)
-                    ?: return withScheme
-                return "$scheme://$authority$pathPart$queryPart"
-            }
-            val port = uri.port
-            val includePort = port != -1 &&
-                !((scheme == "wss" && port == 443) || (scheme == "ws" && port == 80))
-            val portPart = if (includePort) ":$port" else ""
-            "$scheme://$host$portPart$pathPart$queryPart"
-        } catch (_: Exception) {
-            withScheme
-        }
     }
 
     private fun relaySortKey(url: String): String =
@@ -346,10 +319,13 @@ object RelayDirectory {
                 if (trimmed.lowercase().startsWith("relay url")) continue
                 val parts = trimmed.split(",")
                 if (parts.size < 3) continue
-                val url = normalizeRelayUrl(parts[0].trim())
+                val rawUrl = parts[0].trim()
+                if (rawUrl.isEmpty()) continue
+                val withScheme = if ("://" in rawUrl) rawUrl else "wss://$rawUrl"
+                val url = NostrProtocol.normalizeRelayUrl(withScheme) ?: continue
                 val lat = parts[1].trim().toDoubleOrNull()
                 val lon = parts[2].trim().toDoubleOrNull()
-                if (url.isEmpty() || lat == null || lon == null) continue
+                if (lat == null || lon == null) continue
                 if (seen.add(url)) {
                     result.add(RelayInfo(url = url, latitude = lat, longitude = lon))
                 }

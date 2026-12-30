@@ -1,9 +1,11 @@
 package com.bitchat.watch.ui.walkie
 
+import android.content.Context
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -17,14 +19,22 @@ import com.bitchat.android.features.voice.VoiceRecorder
 import com.bitchat.android.features.walkie.WalkieTarget
 import com.bitchat.android.features.walkie.WalkieTransmitter
 import com.bitchat.android.features.walkie.asWalkieRecorder
+import com.bitchat.watch.groups.WearGroupRuntime
 import com.bitchat.watch.mesh.WearMeshService
 import com.bitchat.watch.notification.WearNotificationCoordinator
 import com.bitchat.watch.ui.chat.WearChatState
+import com.bitchat.watch.ui.chat.sendGroupVoice
 import com.bitchat.watch.ui.chat.sendVoiceNote
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+
+internal fun canTalkToGroup(
+    context: Context,
+    runtime: WearGroupRuntime,
+    target: WalkieTarget.Group
+): Boolean = LiveVoicePreferences.isEnabled(context) && runtime.liveListenerCount(target.conversationID) > 0
 
 internal fun canStreamWalkieLive(
     peerIDOrNull: String?,
@@ -51,12 +61,38 @@ internal fun releaseDirectWalkieConversation(liveVoice: LiveVoiceManager) {
     liveVoice.clearVisibleConversation()
 }
 
+/** How many members of [target], if it is a group, hear live voice now. Asked anew while [active]. */
+@Composable
+internal fun rememberGroupListeners(target: WalkieTarget, active: Boolean): Int {
+    val context = LocalContext.current
+    val runtime = remember(context) { WearGroupRuntime.getInstance(context) }
+    var groupListeners by remember(target.peerIDOrNull) {
+        mutableIntStateOf((target as? WalkieTarget.Group)?.let { runtime.liveListenerCount(it.conversationID) } ?: 0)
+    }
+    if (target is WalkieTarget.Group) {
+        LaunchedEffect(target.conversationID, active) {
+            if (!active) return@LaunchedEffect
+            runtime.prepareLiveVoice(target.conversationID)
+            while (isActive) {
+                groupListeners = runtime.liveListenerCount(target.conversationID)
+                delay(1_000)
+            }
+        }
+    }
+    return groupListeners
+}
+
 /**
  * Whether audio could stream to [target] right now. While [active], a direct channel without an
  * encrypted session asks for one and keeps checking.
  */
 @Composable
-internal fun canStreamWalkieLiveTo(target: WalkieTarget, active: Boolean, hasPeers: Boolean): Boolean {
+internal fun canStreamWalkieLiveTo(
+    target: WalkieTarget,
+    active: Boolean,
+    hasPeers: Boolean,
+    groupListeners: Int
+): Boolean {
     val mesh = WearMeshService.peek()
     var sessionEstablished by remember(target.peerIDOrNull) {
         mutableStateOf((target as? WalkieTarget.Direct)?.let { mesh?.hasEstablishedSession(it.peerID) } == true)
@@ -80,21 +116,29 @@ internal fun canStreamWalkieLiveTo(target: WalkieTarget, active: Boolean, hasPee
     return when (target) {
         WalkieTarget.PublicMesh -> mesh != null && hasPeers
         is WalkieTarget.Direct -> mesh != null && sessionEstablished
-        // The watch is in no groups, so it never opens on one.
-        is WalkieTarget.Group -> false
+        is WalkieTarget.Group -> groupListeners > 0
     }
 }
 
-/** The transmitter that talks to [peerIDOrNull], or to everyone in range when that is null. */
+/** The transmitter that talks to [target]. */
 @Composable
-internal fun rememberWalkieTransmitter(peerIDOrNull: String?, hasPeers: Boolean): WalkieTransmitter {
+internal fun rememberWalkieTransmitter(target: WalkieTarget, hasPeers: Boolean): WalkieTransmitter {
     val context = LocalContext.current
+    val runtime = remember(context) { WearGroupRuntime.getInstance(context) }
+    val peerIDOrNull = target.peerIDOrNull
     val scope = rememberCoroutineScope()
     val latestHasPeers = rememberUpdatedState(hasPeers)
     return remember(peerIDOrNull) {
         WalkieTransmitter(
             scope = scope,
             recorderFactory = {
+                if (target is WalkieTarget.Group) {
+                    // Checked on press: without a listener the hold does not start.
+                    return@WalkieTransmitter VoiceRecorder(
+                        context,
+                        checkNotNull(runtime.liveVoiceTarget(target.conversationID)) { "No one in range" }
+                    ).asWalkieRecorder()
+                }
                 val currentMesh = WearMeshService.peek()
                 val canLiveNow = canStreamWalkieLive(
                     peerIDOrNull = peerIDOrNull,
@@ -113,11 +157,27 @@ internal fun rememberWalkieTransmitter(peerIDOrNull: String?, hasPeers: Boolean)
             onSend = { path ->
                 WearMeshService.peek()?.let { currentMesh ->
                     currentMesh.serviceScope.launch(Dispatchers.IO) {
-                        sendVoiceNote(currentMesh, peerIDOrNull, path)
+                        if (target is WalkieTarget.Group) {
+                            sendGroupVoice(currentMesh, runtime, target.conversationID, path, isHeard = true)
+                        } else {
+                            sendVoiceNote(currentMesh, peerIDOrNull, path)
+                        }
                     }
                 }
             },
         )
+    }
+}
+
+/** Like [DirectWalkieConversationClaim], for the radio of a private group. */
+@Composable
+internal fun GroupWalkieConversationClaim(conversationID: String, liveVoice: LiveVoiceManager) {
+    val context = LocalContext.current
+    DisposableEffect(conversationID) {
+        liveVoice.showGroup(conversationID)
+        WearChatState.openDm(conversationID)
+        WearNotificationCoordinator.getInstance(context).clearConversation(conversationID)
+        onDispose { releaseDirectWalkieConversation(liveVoice) }
     }
 }
 

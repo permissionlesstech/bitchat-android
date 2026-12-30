@@ -1,7 +1,6 @@
 package com.bitchat.android.chat
 
 import com.bitchat.android.model.BitchatMessage
-import com.bitchat.android.model.MessageAuthor
 import com.bitchat.android.model.DeliveryStatus
 import com.bitchat.android.model.MessageReactionCodec
 import com.bitchat.android.model.canBecome
@@ -128,7 +127,7 @@ class MessageManager(
             false
         }
         if (!accepted) return
-        publishAcceptedPrivateMessage(conversationID, message, forceRead = false)
+        publishAcceptedPrivateMessage(conversationID, message)
     }
 
     /**
@@ -153,14 +152,13 @@ class MessageManager(
             false
         }
         if (!accepted) return false
-        publishAcceptedPrivateMessage(conversationID, message, forceRead)
+        publishAcceptedPrivateMessage(conversationID, message)
         return true
     }
 
     private fun publishAcceptedPrivateMessage(
         conversationID: String,
-        message: BitchatMessage,
-        forceRead: Boolean
+        message: BitchatMessage
     ) {
         val currentPrivateChats = state.getPrivateChatsValue().toMutableMap()
         if (!currentPrivateChats.containsKey(conversationID)) {
@@ -171,20 +169,6 @@ class MessageManager(
         chatMessages.add(message)
         currentPrivateChats[conversationID] = chatMessages
         state.setPrivateChats(ContactDirectory.canonicalizePrivateChats(currentPrivateChats))
-        
-        // Mark as unread if not currently viewing this chat
-        val selectedConversationID = state.getSelectedPrivateChatPeerValue()
-            ?.let(ContactDirectory::canonicalConversationId)
-        if (
-            !forceRead &&
-            !MessageReactionCodec.isReaction(message) &&
-            selectedConversationID != conversationID &&
-            message.author == MessageAuthor.Other
-        ) {
-            val currentUnread = state.getUnreadPrivateMessagesValue().toMutableSet()
-            currentUnread.add(conversationID)
-            state.setUnreadPrivateMessages(currentUnread)
-        }
     }
 
     // Variant that does not mark unread (used when we know the message has been read already, e.g., persisted Nostr read store)
@@ -200,7 +184,7 @@ class MessageManager(
             false
         }
         if (!accepted) return
-        publishAcceptedPrivateMessage(conversationID, message, forceRead = true)
+        publishAcceptedPrivateMessage(conversationID, message)
     }
     
     fun clearPrivateMessages(peerID: String) {
@@ -212,7 +196,6 @@ class MessageManager(
                 .equals(conversationID, ignoreCase = true)
         }
         state.setPrivateChats(updatedChats)
-        clearPrivateUnreadMessages(conversationID)
     }
     
     fun initializePrivateChat(peerID: String) {
@@ -222,20 +205,6 @@ class MessageManager(
         val updatedChats = state.getPrivateChatsValue().toMutableMap()
         updatedChats[conversationID] = emptyList()
         state.setPrivateChats(updatedChats)
-    }
-    
-    fun clearPrivateUnreadMessages(
-        peerID: String,
-        aliases: Set<String> = emptySet()
-    ) {
-        val conversationID = ContactDirectory.canonicalConversationId(peerID)
-        val updatedUnread = state.getUnreadPrivateMessagesValue().toMutableSet()
-        val normalizedAliases = (aliases + peerID + conversationID)
-            .mapTo(mutableSetOf()) { it.lowercase() }
-        updatedUnread.removeAll { unreadID ->
-            unreadID.lowercase() in normalizedAliases
-        }
-        state.setUnreadPrivateMessages(updatedUnread)
     }
     
     // MARK: - Message Deduplication
@@ -448,7 +417,6 @@ class MessageManager(
         state.setMessages(emptyList())
         state.setPrivateChats(emptyMap())
         state.setChannelMessages(emptyMap())
-        state.setUnreadPrivateMessages(emptySet())
         state.setUnreadChannelMessages(emptyMap())
         processedUIMessages.clear()
     }

@@ -1,8 +1,8 @@
 package com.bitchat.android.conversations
 
 /**
- * Keeps each private conversation, its name and its unread count under the one ID of the person it
- * is with, while the IDs that person is known by change. Guarded by the lock of [state].
+ * Keeps each private conversation and its name under the one ID of the person it is with, while the
+ * IDs that person is known by change. Guarded by the lock of [state].
  */
 internal class PrivateConversationIdentities(private val state: PrivateConversationState) {
     private val lock = state.lock
@@ -161,17 +161,6 @@ internal class PrivateConversationIdentities(private val state: PrivateConversat
             state.messages.value = canonicalChats
         }
 
-        val canonicalUnreadCounts = linkedMapOf<String, Int>()
-        state.unreadCounts.value.forEach { (conversationID, count) ->
-            if (count <= 0) return@forEach
-            val canonicalID = ContactDirectory.canonicalConversationId(conversationID)
-            canonicalUnreadCounts[canonicalID] =
-                (canonicalUnreadCounts[canonicalID] ?: 0) + count
-        }
-        if (canonicalUnreadCounts != state.unreadCounts.value) {
-            state.unreadCounts.value = canonicalUnreadCounts
-        }
-
         val canonicalDisplayNames = linkedMapOf<String, String>()
         state.displayNames.value.forEach { (conversationID, displayName) ->
             if (displayName.isBlank()) return@forEach
@@ -188,6 +177,9 @@ internal class PrivateConversationIdentities(private val state: PrivateConversat
             if (canonicalSelected != selected) {
                 state.selectedPeer.value = canonicalSelected
             }
+        }
+        state.visiblePeer.value?.let {
+            state.visiblePeer.value = ContactDirectory.canonicalConversationId(it)
         }
     }
 }

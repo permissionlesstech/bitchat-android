@@ -62,11 +62,15 @@ internal fun VisibleConversationEffect(
     LaunchedEffect(topRoute, currentChannel, selectedLocationChannel, connectedPeers) {
         when {
             // The profile of someone whose chat is not open.
-            topRoute is ConversationRoute && !navigator.isChatOpen(topRoute.conversationID) ->
+            topRoute is ConversationRoute && !navigator.isChatOpen(topRoute.conversationID) -> {
                 liveVoiceManager.clearVisibleConversation()
+                liveVideoManager.clearVisibleConversation()
+            }
             topRoute is ConversationRoute &&
-                GroupIds.isGroup(topRoute.conversationID) ->
+                GroupIds.isGroup(topRoute.conversationID) -> {
                 liveVoiceManager.showGroup(topRoute.conversationID)
+                liveVideoManager.clearVisibleConversation()
+            }
             topRoute is ConversationRoute -> {
                 val meshPeerID = ContactDirectory.resolve(topRoute.conversationID).meshPeerID
                     ?: topRoute.conversationID
@@ -76,6 +80,7 @@ internal fun VisibleConversationEffect(
             topRoute is WalkieTalkieRoute -> {
                 if (topRoute.peerID != null && GroupIds.isGroup(topRoute.peerID)) {
                     liveVoiceManager.showGroup(topRoute.peerID)
+                    liveVideoManager.clearVisibleConversation()
                 } else if (topRoute.peerID != null) {
                     val meshPeerID = topRoute.meshPeerID
                         ?: ContactDirectory.resolve(topRoute.peerID).meshPeerID

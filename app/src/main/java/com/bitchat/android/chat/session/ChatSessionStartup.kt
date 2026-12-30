@@ -19,7 +19,6 @@ import com.bitchat.android.panic.PanicOutcome
 import com.bitchat.android.service.MeshServiceHolder
 import com.bitchat.android.conversations.AppStateStore
 import com.bitchat.android.conversations.ContactDirectory
-import com.bitchat.android.conversations.SeenMessageStore
 import com.bitchat.android.services.DataManager
 import com.bitchat.android.services.FavoritesAccess
 import com.bitchat.android.diagnostics.DebugSettingsManager
@@ -57,7 +56,6 @@ class ChatSessionStartup @Inject constructor(
     private val contactFavorites: ContactFavorites,
     private val conversationDirectory: ConversationDirectory,
     private val identityManager: SecureIdentityStateManager,
-    private val seenMessageStore: SeenMessageStore,
     private val debugSettingsManager: DebugSettingsManager,
     private val powerManager: PowerManager,
     private val meshAccess: MeshAccess,
@@ -115,34 +113,11 @@ class ChatSessionStartup @Inject constructor(
         }
         scope.launch {
             try {
-                combine(
-                    AppStateStore.privateMessages,
-                    AppStateStore.unreadPrivateMessageCounts
-                ) { byPeer, unreadCounts -> byPeer to unreadCounts }
-                    .collect { (byPeer, unreadCounts) ->
-                        val (canonicalChats, unreadConversationIDs) = withContext(Dispatchers.IO) {
-                            val canonical = ContactDirectory.canonicalizePrivateChats(byPeer)
-                            val unread = try {
-                                canonical
-                                    .filterValues { messages ->
-                                        messages.any { message ->
-                                            !message.isFromSelf(meshAccess.myPeerID) &&
-                                                !message.isAppNotice &&
-                                                !AppStateStore.isPrivateMessageRead(message.id) &&
-                                                !seenMessageStore.hasBeenReadLocally(message.id)
-                                        }
-                                    }
-                                    .keys + unreadCounts
-                                        .filterValues { it > 0 }
-                                        .keys
-                            } catch (_: Exception) {
-                                state.getUnreadPrivateMessagesValue()
-                            }
-                            canonical to unread
-                        }
-                        state.setPrivateChats(canonicalChats)
-                        state.setUnreadPrivateMessages(unreadConversationIDs)
-                    }
+                AppStateStore.privateMessages.collect { byPeer ->
+                    state.setPrivateChats(
+                        withContext(Dispatchers.IO) { ContactDirectory.canonicalizePrivateChats(byPeer) }
+                    )
+                }
             } catch (_: Exception) { }
         }
         scope.launch {

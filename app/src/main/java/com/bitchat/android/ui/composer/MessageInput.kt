@@ -41,7 +41,7 @@ import com.bitchat.android.chat.ComposerAttachment
 import com.bitchat.android.model.PeerIdentity
 
 @Composable
-fun MessageInput(
+internal fun MessageInput(
     value: TextFieldValue,
     onValueChange: (TextFieldValue) -> Unit,
     /** Each new non-null value focuses the field and raises the keyboard, as when a reply starts. */
@@ -69,9 +69,10 @@ fun MessageInput(
     recorderFactory: ((String?, String?) -> VoiceRecorder)? = null,
     activePublicTalker: String? = null,
     videoActions: VideoComposerActions? = null,
-    showBridgeScopeToggle: Boolean = false,
-    bridgeNearbyOnly: Boolean = false,
-    onBridgeNearbyOnlyChange: (Boolean) -> Unit = {},
+    /** Who gets what is typed here, for the button at the start of the field. */
+    reach: ComposerReach? = null,
+    /** Offers the choice between the bridge and nearby only; null where there is none. */
+    onNearbyOnlyChange: ((Boolean) -> Unit)? = null,
     /** Opens the walkie-talkie when the microphone is tapped; null where there is none. */
     onOpenWalkieTalkie: (() -> Unit)? = null,
     /** The person in this private chat is talking live, which lights up the microphone. */
@@ -115,18 +116,20 @@ fun MessageInput(
         isRecording = recording.isRecording,
         modifier = modifier.padding(horizontal = 12.dp, vertical = 10.dp)
     ) {
-        val showBridgeToggle = showBridgeScopeToggle && !recording.isRecording
+        val showReach = reach != null && !recording.isRecording
         val fieldStartPadding by animateDpAsState(
-            targetValue = if (showBridgeToggle) 6.dp else 18.dp,
+            targetValue = if (showReach) 6.dp else 18.dp,
             animationSpec = tween(BitchatMotion.STANDARD_MS, easing = FastOutSlowInEasing),
             label = "composerFieldStart",
         )
-        BridgeScopeSlot(isVisible = showBridgeToggle) {
-            BridgeScopeButton(
-                nearbyOnly = bridgeNearbyOnly,
-                onNearbyOnlyChange = onBridgeNearbyOnlyChange,
-                modifier = Modifier.padding(start = ComposerButtonInset, bottom = ComposerButtonInset)
-            )
+        ReachSlot(isVisible = showReach) {
+            reach?.let {
+                ComposerReachButton(
+                    reach = it,
+                    onNearbyOnlyChange = onNearbyOnlyChange,
+                    modifier = Modifier.padding(start = ComposerButtonInset, bottom = ComposerButtonInset)
+                )
+            }
         }
         ComposerField(
             value = value,

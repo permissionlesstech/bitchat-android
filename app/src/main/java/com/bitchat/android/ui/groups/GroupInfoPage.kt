@@ -25,6 +25,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -43,6 +44,7 @@ import com.bitchat.android.core.ui.component.paper.PaperReveal
 import com.bitchat.android.core.ui.component.paper.PaperRevealRows
 import com.bitchat.android.core.ui.component.paper.PaperRow
 import com.bitchat.android.core.ui.component.paper.PaperRowIcon
+import com.bitchat.android.core.ui.component.paper.PaperRowIconInset
 import com.bitchat.android.core.ui.component.paper.PaperSectionHeader
 import com.bitchat.android.core.ui.component.paper.PaperSpacing
 import com.bitchat.android.core.ui.component.paper.PaperSwap
@@ -58,10 +60,9 @@ import com.bitchat.android.onboarding.AccessPromptsViewModel
 import com.bitchat.android.ui.chat.ChatViewModel
 import com.bitchat.android.ui.crew.CrewRadarRow
 import com.bitchat.android.ui.crew.CrewRadarSheet
+import com.bitchat.android.ui.invite.GroupInviteSheet
 import com.bitchat.android.ui.people.GroupAvatar
-import com.bitchat.android.ui.people.MuteAction
-import com.bitchat.android.ui.people.OverviewAction
-import com.bitchat.android.ui.people.OverviewActions
+import com.bitchat.android.ui.people.MuteRow
 import com.bitchat.android.ui.people.OverviewAvatarSize
 import com.bitchat.android.ui.people.OverviewHero
 import com.bitchat.android.ui.people.OverviewPage
@@ -69,7 +70,6 @@ import com.bitchat.android.ui.people.PeerAvatarSize
 import com.bitchat.android.ui.people.SharedMediaStrip
 import com.bitchat.android.ui.people.groupAvatarMembers
 import com.bitchat.android.ui.people.overviewSection
-import com.bitchat.android.ui.people.rememberIsLiveVoiceEnabled
 import com.bitchat.android.ui.people.rememberIsMuted
 import com.bitchat.android.ui.people.rememberSharedMedia
 import com.bitchat.android.ui.settings.RowChevron
@@ -93,11 +93,11 @@ internal fun GroupInfoPage(
 ) {
     val palette = LocalPaperPalette.current
     val isMuted = rememberIsMuted(group.peerID, viewModel)
-    val isLiveVoiceEnabled = rememberIsLiveVoiceEnabled()
     val media = rememberSharedMedia(group.peerID, viewModel).orEmpty()
     var showsRadar by rememberSaveable { mutableStateOf(false) }
     val myFingerprint = remember { viewModel.getMyFingerprint().lowercase() }
     val canManage = group.isAdmin(myFingerprint)
+    val canInvite = canManage && group.members.size < BitchatGroup.MAX_MEMBERS
     val loadedRoutes = memberRoutes(group, viewModel)
     val routes = loadedRoutes.orEmpty()
     // They arrive while the page still slides in, and what they add is then simply there.
@@ -106,6 +106,7 @@ internal fun GroupInfoPage(
     var isChanging by remember { mutableStateOf(false) }
     val isBusy = isChanging || isGone
     var isAdding by remember { mutableStateOf(false) }
+    var isInviting by rememberSaveable { mutableStateOf(false) }
     var removing by remember { mutableStateOf<GroupMember?>(null) }
     var isLeaving by remember { mutableStateOf(false) }
 
@@ -154,25 +155,16 @@ internal fun GroupInfoPage(
                 )
             }
         }
-        overviewSection("actions") {
-            OverviewActions {
-                key(hasRoutes) {
-                    OverviewAction(
-                        label = stringResource(R.string.walkie_title),
-                        icon = PaperIcons.Radio,
-                        onClick = { onOpenWalkieTalkie(WalkieTarget.Group(group.peerID, group.name)) },
-                        // Live voice reaches only members with a session on the mesh.
-                        isVisible = isLiveVoiceEnabled && routes.any { (member, route) ->
-                            route == MemberRoute.MESH && member != myFingerprint
-                        }
-                    )
-                }
-                MuteAction(isMuted, onToggle = { viewModel.toggleConversationMuted(group.peerID) })
-            }
-        }
         overviewSection("radar") {
             PaperCard(modifier = Modifier.fillMaxWidth()) {
                 CrewRadarRow(group, myFingerprint, onOpen = { showsRadar = true })
+                PaperDivider(startInset = PaperRowIconInset)
+                PaperRow(
+                    title = stringResource(R.string.walkie_title),
+                    leading = { PaperRowIcon(icon = PaperIcons.Radio) },
+                    trailing = { RowChevron() },
+                    onClick = { onOpenWalkieTalkie(WalkieTarget.Group(group.peerID, group.name)) }
+                )
             }
         }
         overviewSection("media", media.takeIf { it.isNotEmpty() }) { shown ->
@@ -187,18 +179,22 @@ internal fun GroupInfoPage(
                     routes = routes,
                     hasRoutes = hasRoutes,
                     canManage = canManage,
+                    canInvite = canInvite,
                     isBusy = isBusy,
                     onSetAdmin = { member, isAdmin ->
                         change { setAdmin(group.peerID, member.fingerprint, isAdmin) }
                     },
                     onRemove = { removing = it },
                     onOpen = onOpenMember,
-                    onAdd = { isAdding = true }
+                    onAdd = { isAdding = true },
+                    onInvite = { isInviting = true }
                 )
             }
         }
         overviewSection("leave") {
             PaperCard(modifier = Modifier.fillMaxWidth()) {
+                MuteRow(isMuted, onToggle = { viewModel.toggleConversationMuted(group.peerID) })
+                PaperDivider(startInset = PaperRowIconInset)
                 LeaveGroupRow(isEnabled = !isBusy, onClick = { isLeaving = true })
             }
         }
@@ -224,6 +220,14 @@ internal fun GroupInfoPage(
             onDismiss = { isAdding = false }
         )
     }
+    if (isInviting) {
+        GroupInviteSheet(
+            group = group,
+            buildInvite = viewModel::buildGroupInvite,
+            onDismiss = { isInviting = false },
+            isOpen = canInvite && !isGone
+        )
+    }
     removing?.let { member ->
         ConfirmationDialog(
             title = stringResource(R.string.group_remove_title, member.nickname),
@@ -247,7 +251,7 @@ internal fun GroupInfoPage(
     }
 }
 
-/** The roster, with a way to add someone below it for admins of a group that is not full. */
+/** The roster, with the ways to get someone into the group below it for who [canInvite]. */
 @Composable
 private fun GroupMemberRows(
     group: BitchatGroup,
@@ -256,12 +260,14 @@ private fun GroupMemberRows(
     /** Whether [routes] are loaded. */
     hasRoutes: Boolean,
     canManage: Boolean,
+    canInvite: Boolean,
     /** A change is on its way or the group is gone, so the members cannot be managed right now. */
     isBusy: Boolean,
     onSetAdmin: (GroupMember, Boolean) -> Unit,
     onRemove: (GroupMember) -> Unit,
     onOpen: (GroupMember) -> Unit,
-    onAdd: () -> Unit
+    onAdd: () -> Unit,
+    onInvite: () -> Unit
 ) {
     key(hasRoutes) {
         PaperRevealRows(
@@ -295,10 +301,20 @@ private fun GroupMemberRows(
             )
         }
     }
-    PaperReveal(canManage && group.members.size < BitchatGroup.MAX_MEMBERS) {
+    PaperReveal(canInvite) {
         Column {
             PaperDivider(startInset = GroupPersonDividerInset)
-            AddMembersRow(onClick = onAdd)
+            MembersActionRow(
+                title = R.string.group_add_members,
+                icon = PaperIcons.UserPlus,
+                onClick = onAdd
+            )
+            PaperDivider(startInset = GroupPersonDividerInset)
+            MembersActionRow(
+                title = R.string.group_invite_link,
+                icon = PaperIcons.Link,
+                onClick = onInvite
+            )
         }
     }
 }
@@ -310,18 +326,7 @@ private fun LeaveGroupRow(isEnabled: Boolean, onClick: () -> Unit) {
         title = stringResource(R.string.group_leave),
         titleColor = palette.accentRed,
         enabled = isEnabled,
-        leading = {
-            // As wide as the avatars above, so the text lines up with their names.
-            Box(
-                modifier = Modifier.width(PeerAvatarSize - 2.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                PaperRowIcon(
-                    icon = PaperIcons.LogOut,
-                    tint = palette.accentRed
-                )
-            }
-        },
+        leading = { PaperRowIcon(icon = PaperIcons.LogOut, tint = palette.accentRed) },
         onClick = onClick
     )
 }
@@ -415,9 +420,9 @@ private fun MemberRow(
     }
 }
 
-/** The way to add someone, lined up with the people above it. */
+/** A way to get someone into the group, lined up with the people above it. */
 @Composable
-private fun AddMembersRow(onClick: () -> Unit) {
+private fun MembersActionRow(@StringRes title: Int, icon: ImageVector, onClick: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -428,10 +433,10 @@ private fun AddMembersRow(onClick: () -> Unit) {
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Box(modifier = Modifier.width(PeerAvatarSize), contentAlignment = Alignment.Center) {
-            PaperRowIcon(icon = PaperIcons.UserPlus)
+            PaperRowIcon(icon = icon)
         }
         Text(
-            text = stringResource(R.string.group_add_members),
+            text = stringResource(title),
             style = MaterialTheme.typography.bodyLarge,
             color = LocalPaperPalette.current.ink
         )

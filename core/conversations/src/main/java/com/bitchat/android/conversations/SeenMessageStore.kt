@@ -18,7 +18,8 @@ import kotlinx.coroutines.launch
  * admitted to a completed read-receipt send window.
  *
  * Local read state must not be used as proof that a read-receipt packet reached the sender.
- * Transport delivery is best-effort and retryable, while local read state drives unread UI.
+ * Transport delivery is best-effort and retryable. Local read state only keeps a message that
+ * arrives again from counting as unread; [ConversationRepository] holds what is unread.
  * Limits to last MAX_IDS entries per set to avoid memory bloat.
  */
 class SeenMessageStore internal constructor(
@@ -84,7 +85,6 @@ class SeenMessageStore internal constructor(
             mutationGeneration++
             true
         }
-        AppStateStore.markPrivateMessageRead(id)
         if (added) schedulePersistLocked()
     }
 

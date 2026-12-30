@@ -17,7 +17,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -33,10 +32,7 @@ import com.bitchat.android.R
 import com.bitchat.android.core.ui.ComposerButtonDisc
 import com.bitchat.android.core.ui.ComposerButtonSize
 import com.bitchat.android.core.ui.ComposerIconSize
-import com.bitchat.android.core.ui.component.paper.PaperDropdownMenu
 import com.bitchat.android.core.ui.component.paper.PaperIcons
-import com.bitchat.android.core.ui.component.paper.PaperMenuAction
-import com.bitchat.android.core.ui.component.paper.PaperSwap
 import com.bitchat.android.ui.theme.BitchatMotion
 import com.bitchat.android.ui.theme.LocalPaperPalette
 import com.bitchat.android.ui.theme.animatePaperColorAsState
@@ -60,6 +56,8 @@ internal fun ComposerActionSurface(
     isPressed: Boolean = false,
     /** Fill for the active state. Defaults to ink. */
     activeColor: Color = Color.Unspecified,
+    /** Fill at rest. None by default. */
+    restingColor: Color = Color.Unspecified,
     contentDescription: String? = null,
     content: @Composable (tint: Color) -> Unit
 ) {
@@ -67,13 +65,18 @@ internal fun ComposerActionSurface(
     val accent = if (activeColor == Color.Unspecified) palette.action else activeColor
 
     val container by animatePaperColorAsState(
-        targetValue = if (isActive) accent else accent.copy(alpha = 0f),
+        targetValue = when {
+            isActive -> accent
+            restingColor != Color.Unspecified -> restingColor
+            else -> accent.copy(alpha = 0f)
+        },
         animationSpec = tween(BitchatMotion.STANDARD_MS, easing = FastOutSlowInEasing),
         label = "composerButtonContainer"
     )
     val activeTint = when (activeColor) {
         palette.accentRed -> palette.onAccentRed
         palette.accentOrange -> palette.onAccentOrange
+        palette.accentPurple -> palette.onAccentPurple
         else -> palette.onAction
     }
     val tint by animatePaperColorAsState(
@@ -182,67 +185,6 @@ internal fun SendButton(
             contentDescription = stringResource(id = R.string.send_message),
             modifier = Modifier.size(ComposerIconSize),
             tint = tint
-        )
-    }
-}
-
-/**
- * How far a message in `#mesh` travels while the mesh bridge is on: the bridge's glyph while it also
- * goes over the internet, a radio tower while it stays in radio range. An icon alone cannot explain
- * that, so a tap names both choices instead of switching at once.
- */
-@Composable
-internal fun BridgeScopeButton(
-    nearbyOnly: Boolean,
-    onNearbyOnlyChange: (Boolean) -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val palette = LocalPaperPalette.current
-    val interactionSource = remember { MutableInteractionSource() }
-    val isPressed by interactionSource.collectIsPressedAsState()
-    var isMenuOpen by remember { mutableStateOf(false) }
-    Box(modifier) {
-        ComposerActionSurface(
-            isActive = !nearbyOnly,
-            isPressed = isPressed,
-            activeColor = palette.accentPurple,
-            contentDescription = stringResource(
-                if (nearbyOnly) R.string.cd_bridge_scope_nearby_only else R.string.cd_bridge_scope_bridged
-            ),
-            modifier = Modifier.clickable(
-                interactionSource = interactionSource,
-                // The disc dips under the finger, like every other button in the composer.
-                indication = null,
-                role = Role.Button
-            ) { isMenuOpen = true }
-        ) { tint ->
-            PaperSwap(nearbyOnly) { shown ->
-                Icon(
-                    imageVector = if (shown) PaperIcons.RadioTower else PaperIcons.Mesh,
-                    contentDescription = null,
-                    tint = tint,
-                    modifier = Modifier.size(ComposerIconSize)
-                )
-            }
-        }
-        PaperDropdownMenu(
-            expanded = isMenuOpen,
-            onDismissRequest = { isMenuOpen = false },
-            actions = listOf(
-                PaperMenuAction(
-                    title = stringResource(R.string.about_mesh_bridge_title),
-                    description = stringResource(R.string.bridge_scope_bridged_hint),
-                    icon = PaperIcons.Mesh,
-                    isSelected = !nearbyOnly,
-                    onClick = { onNearbyOnlyChange(false) }
-                ),
-                PaperMenuAction(
-                    title = stringResource(R.string.bridge_scope_nearby_only),
-                    icon = PaperIcons.RadioTower,
-                    isSelected = nearbyOnly,
-                    onClick = { onNearbyOnlyChange(true) }
-                )
-            )
         )
     }
 }

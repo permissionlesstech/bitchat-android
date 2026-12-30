@@ -1,6 +1,5 @@
 package com.bitchat.watch.ui.chat
 
-import android.content.Context
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.NonRestartableComposable
@@ -13,15 +12,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.input.pointer.PointerEventPass
-import androidx.compose.ui.input.pointer.changedToUp
+import androidx.compose.ui.input.pointer.PointerId
+import androidx.compose.ui.input.pointer.changedToDown
+import androidx.compose.ui.input.pointer.changedToUpIgnoreConsumed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import com.bitchat.watch.ui.WearHaptics
 
 /**
- * Slide-to-cancel: while recording, the finger's position is tracked globally; the overlay's mic
- * button reports its bounds and becomes the cancel target when the finger hovers it (with generous
- * slack so the snap engages on approach).
+ * Slide-to-cancel: while holding to record, the finger's position is tracked globally; the
+ * overlay's mic button reports its bounds and becomes the cancel target when the finger hovers it
+ * (with generous slack so the snap engages on approach).
  */
 @Stable
 internal class SlideToCancel {
@@ -31,16 +32,15 @@ internal class SlideToCancel {
 
     val isHovering: Boolean get() = fingerActive && isOnTarget(fingerPos)
 
-    fun moveTo(position: Offset) {
+    /** Returns whether the finger is on the cancel target now. */
+    fun moveTo(position: Offset): Boolean {
         fingerPos = position
         fingerActive = true
+        return isOnTarget(position)
     }
 
-    /** Returns whether the finger was lifted on the cancel target. */
-    fun liftAt(position: Offset): Boolean {
-        val cancel = isOnTarget(position)
+    fun lift() {
         fingerActive = false
-        return cancel
     }
 
     /**
@@ -69,30 +69,44 @@ internal class SlideToCancel {
 internal class CancelMagnet(val proximity: Float, val pull: Offset)
 
 /**
- * Push-to-talk release is tracked globally: once recording, lifting the finger
+ * Push-to-talk release is tracked globally: while holding, lifting the finger
  * ANYWHERE on the screen stops — sending, or cancelling when hovering the
  * cancel target. On a 1.4" round screen it is too easy to drift off the small
  * mic button (the scrollable parent steals the pointer mid-drag), so the
  * button alone must not own the release.
  */
-internal fun Modifier.stopsRecordingOnLift(
+internal fun Modifier.endsRecordingOnLift(
     voice: VoiceNoteController,
-    slideToCancel: SlideToCancel,
-    context: Context
+    slideToCancel: SlideToCancel
 ): Modifier = pointerInput(voice) {
     awaitPointerEventScope {
+        var finger: PointerId? = null
+        var downAt = Offset.Zero
+        var hasMoved = false
         while (true) {
             val event = awaitPointerEvent(PointerEventPass.Initial)
-            if (!voice.recording) continue
-            val change = event.changes.firstOrNull() ?: continue
-            slideToCancel.moveTo(change.position)
-            if (event.changes.any { it.changedToUp() }) {
-                if (slideToCancel.liftAt(change.position)) {
-                    WearHaptics.reject(context)
-                    voice.stop(send = false)
-                } else {
-                    voice.stop(send = true)
+            if (!voice.isHolding) {
+                slideToCancel.lift()
+                // The finger that lands now may be the one that starts a recording.
+                event.changes.firstOrNull { it.changedToDown() }?.let {
+                    finger = it.id
+                    downAt = it.position
+                    hasMoved = false
                 }
+                continue
+            }
+            // Only the finger that holds counts, not a palm on the edge.
+            val change = event.changes.firstOrNull { it.id == finger } ?: continue
+            if ((change.position - downAt).getDistance() > viewConfiguration.touchSlop) hasMoved = true
+            val cancel = slideToCancel.moveTo(change.position)
+            voice.cancelArmed = cancel
+            if (change.changedToUpIgnoreConsumed()) {
+                slideToCancel.lift()
+                // Nothing below has seen the event yet: a lift that is already
+                // consumed means that the system took the touch away.
+                if (cancel || change.isConsumed) voice.cancel()
+                // A flick through the list that began on the microphone is no tap.
+                else voice.release(isTap = !hasMoved)
             }
         }
     }
@@ -101,11 +115,11 @@ internal fun Modifier.stopsRecordingOnLift(
 /** Tactile tick each time the finger enters or leaves the cancel target. */
 @Composable
 @NonRestartableComposable
-internal fun CancelTargetTicks(isHovering: Boolean, isRecording: Boolean) {
+internal fun CancelTargetTicks(isHovering: Boolean, isHolding: Boolean) {
     val context = LocalContext.current
     var hoverHapticState by remember { mutableStateOf(false) }
-    LaunchedEffect(isHovering, isRecording) {
-        if (!isRecording) {
+    LaunchedEffect(isHovering, isHolding) {
+        if (!isHolding) {
             hoverHapticState = false
         } else if (isHovering != hoverHapticState) {
             WearHaptics.tick(context)

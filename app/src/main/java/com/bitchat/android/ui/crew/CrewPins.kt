@@ -9,12 +9,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.bitchat.android.groups.BitchatGroup
-import com.bitchat.android.groups.crew.CrewGeo
-import com.bitchat.android.groups.crew.CrewLocationBeacon
 import com.bitchat.android.groups.crew.CrewMemberPin
-import com.bitchat.android.groups.crew.CrewRadarCenter
 import com.bitchat.android.groups.crew.CrewRadarStore
-import com.bitchat.android.groups.crew.CrewRelativeVector
 import kotlinx.coroutines.delay
 
 /**
@@ -46,9 +42,6 @@ internal fun rememberCurrentCrewPins(
         storedPins.mapNotNull { it.pruned(nowMs) }.filter { it.fingerprint in members }
     }
 }
-
-internal fun CrewRadarCenter.vectorTo(location: CrewLocationBeacon): CrewRelativeVector =
-    CrewGeo.relativeVector(latitude, longitude, location.latitude, location.longitude)
 
 /** The current time, advancing while the sheet is shown so that ages and expiries stay true. */
 @Composable

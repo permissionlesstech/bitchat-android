@@ -1,6 +1,7 @@
 package com.bitchat.android.wifiaware
 
 import com.bitchat.android.mesh.MeshCore
+import com.bitchat.android.mesh.MeshGroupTraffic
 import java.util.concurrent.ExecutorService
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
@@ -26,6 +27,10 @@ internal class WifiAwareLinkStarter(
             meshCore.initiateNoiseHandshake(peerId)
         }
         // Ensure fast presence even before handshake settles
-        scope.launch { delay(150); meshCore.sendBroadcastAnnounce() }
+        scope.launch {
+            delay(150)
+            meshCore.sendBroadcastAnnounce()
+            MeshGroupTraffic.handler?.onLinkReady()
+        }
     }
 }

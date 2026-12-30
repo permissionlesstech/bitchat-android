@@ -5,18 +5,22 @@ import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
 import androidx.core.content.ContextCompat
 import com.bitchat.android.features.walkie.WalkieOutcome
+import com.bitchat.android.features.walkie.WalkieTarget
 import com.bitchat.android.features.walkie.WalkieTransmitter
+import com.bitchat.watch.groups.WearGroupRuntime
 import com.bitchat.watch.ui.WearHaptics
 
 /** The pad wired to the radio: a hold opens the microphone, letting go sends or cancels. */
 @Composable
 internal fun WalkieHoldPad(
+    target: WalkieTarget,
     active: Boolean,
     mode: WalkieMode,
     accent: Color,
@@ -27,6 +31,7 @@ internal fun WalkieHoldPad(
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
+    val runtime = remember(context) { WearGroupRuntime.getInstance(context) }
     WalkiePad(
         active = active,
         mode = mode,
@@ -36,6 +41,11 @@ internal fun WalkieHoldPad(
         shakeOffset = { hold.shake.value },
         onPress = {
             if (!active || !microphoneAllowed()) {
+                false
+            } else if (target is WalkieTarget.Group && !canTalkToGroup(context, runtime, target)) {
+                // Without internet there is no voice note to fall back on.
+                WearHaptics.reject(context)
+                runtime.prepareLiveVoice(target.conversationID)
                 false
             } else {
                 hold.cancelArmed = false

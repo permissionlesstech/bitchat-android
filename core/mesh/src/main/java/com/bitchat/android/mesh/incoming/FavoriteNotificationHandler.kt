@@ -1,6 +1,8 @@
 package com.bitchat.android.mesh.incoming
 
 import com.bitchat.android.favorites.FavoriteControlMessage
+import com.bitchat.android.favorites.FavoritesPersistenceService
+import com.bitchat.android.identity.ContactIdentityResolver
 
 /** Applies "favorited"/"unfavorited" controls received over the mesh and tells the user about them. */
 internal class FavoriteNotificationHandler(
@@ -19,16 +21,35 @@ internal class FavoriteNotificationHandler(
             val peerInfo = delegate?.getPeerInfo(fromPeerID)
             val noiseKey = peerInfo?.noisePublicKey
             if (noiseKey != null) {
-                val changed = com.bitchat.android.favorites.FavoritesPersistenceService.shared.updatePeerFavoritedUs(noiseKey, control.isFavorite)
-                val npub = control.npub
-                if (npub != null) {
-                    com.bitchat.android.favorites.FavoritesPersistenceService.shared.updateNostrPublicKey(noiseKey, npub)
-                    com.bitchat.android.favorites.FavoritesPersistenceService.shared.updateNostrPublicKeyForPeerID(fromPeerID, npub)
+                val favorites = FavoritesPersistenceService.shared
+                val validNpub = control.npub?.takeIf { candidateNpub ->
+                    val isSigned = FavoriteControlMessage.hasSignedIdentityBundle(content)
+                    if (isSigned && !FavoriteControlMessage.verifyAcceptanceBundle(content, noiseKey)) {
+                        return@takeIf false
+                    }
+                    val candidateHex = ContactIdentityResolver.nostrPubkeyHex(candidateNpub)
+                        ?: return@takeIf false
+                    val existingOwner = favorites.findNoiseKey(candidateNpub)
+                    if (existingOwner != null && !existingOwner.contentEquals(noiseKey)) {
+                        return@takeIf false
+                    }
+                    // The session and the signature together prove the pair. What is stored may come
+                    // from somebody who claimed this Noise key over Nostr before we met its owner.
+                    if (isSigned) return@takeIf true
+                    val storedForPeer = favorites.findNostrPubkey(noiseKey)
+                        ?.let { ContactIdentityResolver.nostrPubkeyHex(it) }
+                    storedForPeer == null || storedForPeer == candidateHex
+                }
+                // The session proves who favorited us, so that counts even if their npub does not.
+                val changed = favorites.updatePeerFavoritedUs(noiseKey, control.isFavorite)
+                if (validNpub != null) {
+                    favorites.updateNostrPublicKey(noiseKey, validNpub)
+                    favorites.updateNostrPublicKeyForPeerID(fromPeerID, validNpub)
                 }
                 // A repeated control (e.g. re-sent on reconnect) changes nothing worth announcing.
                 if (!changed) return
 
-                val rel = com.bitchat.android.favorites.FavoritesPersistenceService.shared.getFavoriteStatus(noiseKey)
+                val rel = favorites.getFavoriteStatus(noiseKey)
                 val notice = delegate?.favoriteNotice(control, peerInfo.nickname, weFavoriteThem = rel?.isFavorite == true)
                     ?: return
                 val sys = com.bitchat.android.model.BitchatMessage.appNotice(notice)

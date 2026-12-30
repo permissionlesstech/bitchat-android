@@ -27,6 +27,7 @@ internal fun AppNavigation(
     chatViewModel: ChatViewModel,
     destinations: AppDestinations,
     launchIntents: LaunchIntentHandler,
+    visibility: ActivityVisibility,
     onExit: () -> Unit
 ) {
     val navigator = session.navigator
@@ -60,13 +61,13 @@ internal fun AppNavigation(
     val selectedLocationChannel by chatViewModel.selectedLocationChannel.collectAsState()
     val connectedPeers by chatViewModel.connectedPeers.collectAsState()
     val topRoute = navigator.top
-    LaunchedEffect(topRoute) {
-        val placeFeedFocused = topRoute == PlaceFeedRoute
-        session.notificationManager.setPlaceFeedVisible(placeFeedFocused)
-        if (placeFeedFocused) {
-            session.notificationManager.clearPlaceFeedNotifications()
-        }
-    }
+    VisiblePrivateChatEffect(topRoute, visibility, chatViewModel)
+    PublicScreenNotificationsEffect(
+        topRoute = topRoute,
+        currentChannel = currentChannel,
+        selectedLocationChannel = selectedLocationChannel,
+        notificationManager = session.notificationManager
+    )
     VisibleConversationEffect(
         navigator = navigator,
         topRoute = topRoute,

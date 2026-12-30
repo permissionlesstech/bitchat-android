@@ -106,7 +106,7 @@ class AccessPromptsViewModel internal constructor(
     }
 
     /**
-     * Set when the welcome ends on "Turn on nearby chat". Chat makes the request, as it owns the
+     * Set when the welcome ends on "Turn on mesh chat". Chat makes the request, as it owns the
      * dialogs and outlives the welcome, so their answers are never lost.
      */
     private val _nearbyRequested = MutableStateFlow(false)

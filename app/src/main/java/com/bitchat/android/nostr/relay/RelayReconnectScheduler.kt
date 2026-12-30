@@ -214,7 +214,7 @@ internal class RelayReconnectScheduler(
         val connectedUrls = relaysList.filter { it.isConnected && it.url != relayUrl }
             .mapTo(HashSet()) { it.url }
         if (connectedUrls.isEmpty()) return false
-        // Default relays back the account DM/group inbox (which subscribes with targetRelayUrls = null).
+        // Default relays back the account DM/group inbox (which targets only them).
         // A connected geohash, Place Feed, Bridge, or peer extra relay is NOT a healthy alternative
         // for the default DM pool.
         if (relayUrl in DEFAULT_RELAYS && connectedUrls.none { it in DEFAULT_RELAYS }) {

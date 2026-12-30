@@ -6,6 +6,7 @@ import android.util.Log
 import com.bitchat.android.conversations.AppStateStore
 import com.bitchat.android.crypto.EncryptionService
 import com.bitchat.android.favorites.FavoriteControlMessage
+import com.bitchat.android.groups.GroupMesh
 import com.bitchat.android.mesh.MeshCore
 import com.bitchat.android.mesh.MeshGossipSource
 import com.bitchat.android.mesh.MeshHooks
@@ -30,7 +31,7 @@ import kotlinx.coroutines.launch
  * shared mesh coordinator (MeshCore), mirroring how the phone's Wi-Fi Aware service is built.
  * Bluetooth mesh only — no internet, no other transports.
  */
-class WearMeshService private constructor(private val context: Context) {
+class WearMeshService private constructor(private val context: Context) : GroupMesh {
 
     companion object {
         private const val TAG = "WearMeshService"
@@ -50,7 +51,7 @@ class WearMeshService private constructor(private val context: Context) {
     }
 
     val encryptionService = EncryptionService(context)
-    val myPeerID: String = encryptionService.getIdentityFingerprint().take(16)
+    override val myPeerID: String = encryptionService.getIdentityFingerprint().take(16)
     internal val serviceScope = CoroutineScope(Dispatchers.IO + SupervisorJob())
 
     private val bleTransport = BleTransport()
@@ -82,8 +83,7 @@ class WearMeshService private constructor(private val context: Context) {
                     override fun gcsTargetFpr(): Double = 0.01
                 }
             ),
-            // The watch has no private-group store or UI, so it must not attract invites.
-            localCapabilities = PeerCapabilities.PRIVATE_MEDIA,
+            localCapabilities = PeerCapabilities.LOCAL_SUPPORTED,
             hooks = MeshHooks(
                 onMessageReceived = { message -> handleMessageReceived(message) },
                 onAnnounceProcessed = { routed, _ ->
@@ -255,8 +255,7 @@ class WearMeshService private constructor(private val context: Context) {
                 try { onPrivateMessage?.invoke(message) } catch (_: Exception) { }
                 true
             }
-            !message.isAppNotice &&
-                SpamFilter.shared.shouldHide(message, SpamFilter.meshSenderKey(message)) -> false
+            !message.isAppNotice && SpamFilter.shared.shouldHideFromMesh(message) -> false
             message.channel != null -> {
                 val channel = message.channel ?: return false
                 AppStateStore.addChannelMessage(channel, message)
@@ -362,15 +361,15 @@ class WearMeshService private constructor(private val context: Context) {
         }
     }
 
-    fun initiateNoiseHandshake(peerID: String) = meshCore.initiateNoiseHandshake(peerID)
+    override fun initiateNoiseHandshake(peerID: String) = meshCore.initiateNoiseHandshake(peerID)
 
-    fun hasEstablishedSession(peerID: String): Boolean = meshCore.hasEstablishedSession(peerID)
+    override fun hasEstablishedSession(peerID: String): Boolean = meshCore.hasEstablishedSession(peerID)
 
-    fun getSessionState(peerID: String) = meshCore.getSessionState(peerID)
+    override fun getSessionState(peerID: String) = meshCore.getSessionState(peerID)
 
-    fun getPeerInfo(peerID: String) = meshCore.getPeerInfo(peerID)
+    override fun getPeerInfo(peerID: String) = meshCore.getPeerInfo(peerID)
 
-    fun getIdentityFingerprint(): String = encryptionService.getIdentityFingerprint()
+    override fun getIdentityFingerprint(): String = encryptionService.getIdentityFingerprint()
 
     fun getStaticNoisePublicKey(): ByteArray? = meshCore.getStaticNoisePublicKey()
 
@@ -402,9 +401,25 @@ class WearMeshService private constructor(private val context: Context) {
         meshCore.sendFileBroadcast(file)
     }
 
-    fun sendVoiceFrame(recipientPeerID: String?, payload: ByteArray) {
+    override fun sendVoiceFrame(recipientPeerID: String?, payload: ByteArray) {
         meshCore.sendVoiceFrame(recipientPeerID, payload)
     }
+
+    override fun getSigningPublicKey(): ByteArray? = meshCore.getSigningPublicKey()
+
+    override fun signData(data: ByteArray): ByteArray? = meshCore.signData(data)
+
+    override fun sendGroupInvite(payload: ByteArray, recipientPeerID: String) =
+        meshCore.sendGroupInvite(payload, recipientPeerID)
+
+    override fun sendGroupKeyUpdate(payload: ByteArray, recipientPeerID: String) =
+        meshCore.sendGroupKeyUpdate(payload, recipientPeerID)
+
+    override fun broadcastGroupMessage(payload: ByteArray, recordForGossip: Boolean) =
+        meshCore.broadcastGroupMessage(payload, recordForGossip)
+
+    override fun broadcastCrewBeacon(payload: ByteArray, senderID: ByteArray) =
+        meshCore.broadcastCrewBeacon(payload, senderID)
 
     /**
      * Noise-encrypted private file transfer with session/prep retry (mirrors the phone's
@@ -465,9 +480,9 @@ class WearMeshService private constructor(private val context: Context) {
         }
     }
 
-    fun getPeerFingerprint(peerID: String): String? = meshCore.getPeerFingerprint(peerID)
+    override fun getPeerFingerprint(peerID: String): String? = meshCore.getPeerFingerprint(peerID)
 
-    fun getPeerNicknames(): Map<String, String> = meshCore.getPeerNicknames()
+    override fun getPeerNicknames(): Map<String, String> = meshCore.getPeerNicknames()
 
     fun getPeerRSSI(): Map<String, Int> = meshCore.getPeerRSSI()
 

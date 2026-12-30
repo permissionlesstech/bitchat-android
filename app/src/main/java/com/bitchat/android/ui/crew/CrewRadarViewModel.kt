@@ -3,18 +3,18 @@ package com.bitchat.android.ui.crew
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.bitchat.android.groups.crew.CrewCheckInOutcome
 import com.bitchat.android.groups.GroupRuntime
 import com.bitchat.android.groups.crew.CrewCheckInStatus
 import com.bitchat.android.groups.crew.CrewLocationBeacon
 import com.bitchat.android.groups.crew.CrewMemberPin
-import com.bitchat.android.groups.crew.CrewPinLocator
-import com.bitchat.android.groups.crew.CrewPinSharer
 import com.bitchat.android.groups.crew.CrewRadarStore
 import com.bitchat.android.groups.crew.CrewShare
 import com.bitchat.android.groups.crew.CrewShareDuration
 import com.bitchat.android.groups.crew.CrewShareHealth
 import com.bitchat.android.groups.crew.toBeacon
 import com.bitchat.android.service.notifications.NotificationManager
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -22,22 +22,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-
-/** The outcome of the last check-in, shown while it is still relevant. */
-data class CrewCheckInOutcome(
-    val status: CrewCheckInStatus,
-    val isSent: Boolean,
-    val atMs: Long = System.currentTimeMillis()
-) {
-    fun isLiveAt(nowMs: Long): Boolean {
-        val ttlMs = if (isSent) CrewRadarStore.CHECK_IN_TTL_MS else FAILED_OUTCOME_TTL_MS
-        return nowMs - atMs < ttlMs
-    }
-
-    companion object {
-        private const val FAILED_OUTCOME_TTL_MS = 60_000L
-    }
-}
 
 /**
  * Crew Mode for one group: what the radar sheet shows and the actions it offers.
@@ -77,14 +61,23 @@ class CrewRadarViewModel(
 
     /**
      * Our own position while the radar is shown, read on this device only and never sent: while
-     * we share with some group, or while [showsPosition]. Reading stops as soon as the radar is
-     * no longer shown.
+     * someone else in this group shares theirs or was last seen, or we share with some group.
+     * Reading stops as soon as the radar is no longer shown.
      */
-    val ownPosition: StateFlow<CrewLocationBeacon?> = runtime.crewOwnPosition()
+    val ownPosition: StateFlow<CrewLocationBeacon?> = runtime.crewOwnPositionAmongOthers(conversationID)
         .map { it?.toBeacon(batteryPercent = null) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(), null)
 
-    val showsPosition: StateFlow<Boolean> = runtime.crewShowsPosition
+    /** Whether this crew may find us, also without a connection or location of our own. */
+    val isFindable: StateFlow<Boolean> = runtime.crewFindable
+        .map { conversationID in it }
+        .stateIn(
+            viewModelScope,
+            SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS),
+            conversationID in runtime.crewFindable.value
+        )
+
+    val helpsFind: StateFlow<Boolean> = runtime.helpsFindCrews
 
     private val _lastCheckIn = MutableStateFlow<CrewCheckInOutcome?>(null)
     val lastCheckIn: StateFlow<CrewCheckInOutcome?> = _lastCheckIn.asStateFlow()
@@ -93,27 +86,19 @@ class CrewRadarViewModel(
 
     fun stopSharing() = runtime.stopCrewSharing(conversationID)
 
-    fun setShowsPosition(on: Boolean) = runtime.setCrewShowsPosition(on)
+    fun setFindable(on: Boolean) = runtime.setCrewFindable(conversationID, on)
+
+    fun setHelpsFind(on: Boolean) = runtime.setHelpsFindCrews(on)
+
+    /** Looks for what other phones reported about the members, until cancelled. */
+    fun lookUpMembers(): Job = viewModelScope.launch { runtime.lookUpCrew(conversationID) }
 
     /**
      * Sends a check-in right away. While sharing is on it carries our latest fix, if it is
      * recent; it never waits for a new one.
      */
     fun checkIn(status: CrewCheckInStatus) {
-        viewModelScope.launch {
-            val nowMs = System.currentTimeMillis()
-            // Like a live pin, the one in a check-in never outlives the share.
-            val beacon = runtime.crewSharing.value[conversationID]
-                ?.takeIf { it.isActiveAt(nowMs) }
-                ?.let { share ->
-                    runtime.crewLocator.recentFix()?.toBeacon(
-                        CrewPinLocator.batteryPercent(getApplication()),
-                        CrewPinSharer.pinTtlSeconds(share, nowMs)
-                    )
-                }
-            val isSent = runtime.sendCrewCheckIn(conversationID, status, beacon)
-            _lastCheckIn.value = CrewCheckInOutcome(status, isSent)
-        }
+        viewModelScope.launch { _lastCheckIn.value = runtime.checkIn(conversationID, status) }
     }
 
     /** While the radar is on screen, check-ins of this group need no notification. */

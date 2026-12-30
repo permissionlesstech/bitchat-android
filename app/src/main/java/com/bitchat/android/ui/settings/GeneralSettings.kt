@@ -20,6 +20,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.bitchat.android.R
 import com.bitchat.android.core.ui.AnimatedCountLabel
 import com.bitchat.android.core.ui.component.paper.PaperDivider
@@ -29,9 +30,14 @@ import com.bitchat.android.core.ui.component.paper.PaperShapes
 import com.bitchat.android.core.ui.component.paper.PaperSlider
 import com.bitchat.android.core.ui.component.paper.PaperSpacing
 import com.bitchat.android.core.ui.component.paper.PaperToggleRow
+import com.bitchat.android.geohash.LocationChannelManager
+import com.bitchat.android.groups.GroupRuntime
 import com.bitchat.android.nostr.PoWPreferenceManager
 import com.bitchat.android.nostr.protocol.NostrProofOfWork
 import com.bitchat.android.spam.SpamFilterPreferences
+import com.bitchat.android.ui.crew.CrewLocationBlocker
+import com.bitchat.android.ui.crew.CrewRevealedBlocker
+import com.bitchat.android.ui.crew.rememberCrewLocationAccess
 import com.bitchat.android.ui.theme.LocalPaperPalette
 import com.bitchat.android.ui.theme.PaperType
 import kotlin.math.roundToInt
@@ -49,6 +55,12 @@ internal fun GeneralSettingsGroup(onBackgroundModeChanged: () -> Unit, modifier:
     var liveVoiceEnabled by remember {
         mutableStateOf(com.bitchat.android.features.voice.LiveVoicePreferences.isEnabled(context))
     }
+
+    val groups = remember(context) { GroupRuntime.getInstance(context.applicationContext) }
+    val helpsFind by groups.helpsFindCrews.collectAsStateWithLifecycle()
+    val locationAccess = rememberCrewLocationAccess(
+        remember(context) { LocationChannelManager.getInstance(context.applicationContext) }
+    )
 
     PaperGroup(
         modifier = modifier
@@ -73,6 +85,24 @@ internal fun GeneralSettingsGroup(onBackgroundModeChanged: () -> Unit, modifier:
                     com.bitchat.android.service.MeshForegroundService.start(context)
                 }
             }
+        )
+
+        PaperDivider(startInset = PaperRowDividerInset)
+
+        // Here as well as on the crew radar, for people who are in no crew themselves.
+        PaperToggleRow(
+            icon = PaperIcons.Radar,
+            title = stringResource(R.string.crew_help_find_title),
+            subtitle = stringResource(R.string.crew_help_find_note),
+            checked = helpsFind,
+            onCheckedChange = { helps ->
+                groups.setHelpsFindCrews(helps)
+                if (helps && locationAccess.blocker != CrewLocationBlocker.NONE) locationAccess.request()
+            }
+        )
+        CrewRevealedBlocker(
+            locationAccess.blocker.takeIf { helpsFind } ?: CrewLocationBlocker.NONE,
+            locationAccess.request
         )
 
         PaperDivider(startInset = PaperRowDividerInset)

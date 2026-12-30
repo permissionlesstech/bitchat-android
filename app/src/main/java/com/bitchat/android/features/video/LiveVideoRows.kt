@@ -7,7 +7,7 @@ import java.io.File
 import java.util.Date
 
 /** The chat rows that stand for live streams and their recordings. */
-internal class LiveVideoRows(private val isDirectMessageVisible: (peerID: String) -> Boolean) {
+internal class LiveVideoRows {
 
     fun message(key: VideoStreamKey, id: String, nickname: String, file: File, timestamp: Date): BitchatMessage =
         BitchatMessage(
@@ -28,7 +28,7 @@ internal class LiveVideoRows(private val isDirectMessageVisible: (peerID: String
     /** Shows a stream that runs from now on. */
     fun add(key: VideoStreamKey, message: BitchatMessage) {
         if (key.isPrivate) {
-            AppStateStore.addPrivateMessage(key.peerID, message, isDirectMessageVisible(key.peerID))
+            AppStateStore.addPrivateMessage(key.peerID, message, isRead(key.peerID))
         } else {
             AppStateStore.addPublicMessage(message, isLive = true)
         }
@@ -37,7 +37,7 @@ internal class LiveVideoRows(private val isDirectMessageVisible: (peerID: String
     /** Turns the row of a stream that was closed back into a running one. */
     fun reopen(key: VideoStreamKey, message: BitchatMessage) {
         if (key.isPrivate) {
-            AppStateStore.upsertPrivateMessage(key.peerID, message, isDirectMessageVisible(key.peerID))
+            AppStateStore.upsertPrivateMessage(key.peerID, message, isRead(key.peerID))
         } else {
             AppStateStore.upsertPublicMessage(message, isLive = true)
         }
@@ -46,7 +46,7 @@ internal class LiveVideoRows(private val isDirectMessageVisible: (peerID: String
     /** Points the row at the recording made here, which is deleted if the row is gone. */
     fun showRecording(key: VideoStreamKey, message: BitchatMessage) {
         if (key.isPrivate) {
-            AppStateStore.upsertPrivateMessage(key.peerID, message, isDirectMessageVisible(key.peerID))
+            AppStateStore.upsertPrivateMessage(key.peerID, message, isRead(key.peerID))
         } else {
             val isShown = AppStateStore.upsertPublicMessage(message)
             if (!isShown) File(message.content).delete()
@@ -59,7 +59,7 @@ internal class LiveVideoRows(private val isDirectMessageVisible: (peerID: String
      */
     fun replaceWithFinal(key: VideoStreamKey, message: BitchatMessage, arrivedID: String) {
         if (key.isPrivate) {
-            AppStateStore.upsertPrivateMessage(key.peerID, message, isDirectMessageVisible(key.peerID))
+            AppStateStore.upsertPrivateMessage(key.peerID, message, isRead(key.peerID))
         } else {
             val isShown = AppStateStore.absorbPublicRecording(message.id, message.copy(id = arrivedID))
             if (!isShown) File(message.content).delete()
@@ -74,4 +74,7 @@ internal class LiveVideoRows(private val isDirectMessageVisible: (peerID: String
             AppStateStore.removePublicMessage(messageID)
         }
     }
+
+    /** Video may keep playing on Info/Shared Media, while read state follows the visible chat. */
+    private fun isRead(peerID: String): Boolean = AppStateStore.isViewingPrivateConversation(peerID)
 }

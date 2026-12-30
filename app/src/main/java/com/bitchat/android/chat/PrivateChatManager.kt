@@ -2,14 +2,15 @@ package com.bitchat.android.chat
 
 import android.util.Log
 import com.bitchat.android.R
+import com.bitchat.android.conversations.ContactDirectory
+import com.bitchat.android.groups.GroupIds
+import com.bitchat.android.identity.ContactIdentityResolver
+import com.bitchat.android.identity.PeerFingerprintManager
 import com.bitchat.android.language.AppStrings
 import com.bitchat.android.mesh.MeshService
-import com.bitchat.android.identity.PeerFingerprintManager
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.DeliveryStatus
 import com.bitchat.android.model.MessageAuthor
-import com.bitchat.android.conversations.ContactDirectory
-import com.bitchat.android.identity.ContactIdentityResolver
 import com.bitchat.android.services.DataManager
 import com.bitchat.android.services.FavoritesAccess
 import com.bitchat.android.services.routing.MessageRouterAccess
@@ -27,7 +28,6 @@ class PrivateChatManager(
     private val strings: AppStrings,
     routerAccess: MessageRouterAccess,
     private val favoritesAccess: FavoritesAccess,
-    trackUnreadMessages: Boolean = true,
     hasReadReceiptBeenSent: (messageID: String) -> Boolean = { false },
     markMessageReadLocally: (messageID: String) -> Unit = {}
 ) {
@@ -47,7 +47,6 @@ class PrivateChatManager(
         messageManager = messageManager,
         isPeerBlocked = blocking::isPeerBlocked,
         getMyPeerID = noiseSessionDelegate::getMyPeerID,
-        trackUnreadMessages = trackUnreadMessages,
         hasReadReceiptBeenSent = hasReadReceiptBeenSent,
         markMessageReadLocally = markMessageReadLocally
     )
@@ -56,8 +55,7 @@ class PrivateChatManager(
 
     fun startPrivateChat(
         peerID: String,
-        meshService: MeshService,
-        unreadAliases: Set<String> = emptySet()
+        meshService: MeshService
     ): Boolean {
         val conversationID = ContactDirectory.canonicalConversationId(peerID)
         val route = ContactDirectory.resolve(conversationID)
@@ -79,16 +77,22 @@ class PrivateChatManager(
 
         state.setSelectedPrivateChatPeer(conversationID)
 
-        // Clear unread
-        messageManager.clearPrivateUnreadMessages(conversationID, unreadAliases)
-
         // Initialize chat if needed
         messageManager.initializePrivateChat(conversationID)
 
-        // Send read receipts for all unread messages from this peer
-        sendReadReceiptsForPeer(conversationID, meshPeerID, meshService)
-
         return true
+    }
+
+    /**
+     * Sends the read receipts that the person of the chat is owed now that it is on screen.
+     */
+    fun onConversationViewed(peerID: String, meshService: MeshService) {
+        val conversationID = ContactDirectory.canonicalConversationId(peerID)
+        if (GroupIds.isGroup(conversationID)) return
+
+        val route = ContactDirectory.resolve(conversationID)
+        val meshPeerID = route.meshPeerID ?: peerID.takeIf { ContactIdentityResolver.isMeshPeerId(it) }
+        sendReadReceiptsForPeer(conversationID, meshPeerID, meshService)
     }
 
     fun endPrivateChat() {
@@ -321,10 +325,6 @@ class PrivateChatManager(
 
     fun clearAllPrivateChats() {
         state.setSelectedPrivateChatPeer(null)
-        state.setUnreadPrivateMessages(emptySet())
-
-        // Clear unread messages tracking
-        inbox.forgetUnread()
 
         // Clear fingerprints via centralized manager (only if needed for emergency clear)
         // Note: This will be handled by the parent PeerManager.clearAllPeers()

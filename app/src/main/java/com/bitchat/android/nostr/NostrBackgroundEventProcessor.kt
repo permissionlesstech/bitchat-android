@@ -70,8 +70,7 @@ internal class NostrBackgroundEventProcessor(
         },
         strings = application.appStrings(),
         routerAccess = MessageRouterAccess(application),
-        favoritesAccess = FavoritesAccess(application),
-        trackUnreadMessages = false
+        favoritesAccess = FavoritesAccess(application)
     )
     private val notifications by lazy { NotificationManager.create(application.applicationContext) }
     private val geohashMessageHandler = GeohashMessageHandler(

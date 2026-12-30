@@ -1,10 +1,17 @@
 package com.bitchat.android.ui.chat
 
+import android.app.Application
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import com.bitchat.android.R
+import com.bitchat.android.bridge.BridgeRuntime
+import com.bitchat.android.bridge.BridgeUiState
 import com.bitchat.android.chat.ChannelManager
 import com.bitchat.android.chat.ChatState
 import com.bitchat.android.chat.ComposerAttachment
 import com.bitchat.android.chat.ConversationSummary
 import com.bitchat.android.chat.GeoPerson
+import com.bitchat.android.chat.MessageManager
 import com.bitchat.android.chat.PrivateChatManager
 import com.bitchat.android.chat.QrScan
 import com.bitchat.android.chat.TimelineDrafts
@@ -23,43 +30,43 @@ import com.bitchat.android.chat.session.MessageSender
 import com.bitchat.android.chat.session.PrivateChatSession
 import com.bitchat.android.chat.session.PublicTimeline
 import com.bitchat.android.conversations.AppStateStore
-import com.bitchat.android.features.walkie.WalkieRecordedClip
-import com.bitchat.android.identity.VerificationService
-import com.bitchat.android.model.PeerIdentity
-import com.bitchat.android.model.PeerInfo
-import com.bitchat.android.nostr.protocol.NostrIdentityBridge
-import com.bitchat.android.nostr.relay.NostrRelayManager
-import com.bitchat.android.ui.people.BlockedPerson
-import com.bitchat.android.ui.people.SharedMediaItem
-import com.bitchat.android.ui.people.sharedMediaIn
-import kotlinx.coroutines.withContext
-import kotlinx.coroutines.Dispatchers
-import android.app.Application
-import androidx.lifecycle.AndroidViewModel
-import androidx.lifecycle.viewModelScope
-import com.bitchat.android.bridge.BridgeRuntime
-import com.bitchat.android.bridge.BridgeUiState
 import com.bitchat.android.features.video.LiveVideoTarget
 import com.bitchat.android.features.voice.VoiceRecorder
+import com.bitchat.android.features.walkie.WalkieRecordedClip
 import com.bitchat.android.geohash.ChannelID
 import com.bitchat.android.groups.BitchatGroup
 import com.bitchat.android.groups.GroupCommandResult
 import com.bitchat.android.groups.GroupRuntime
+import com.bitchat.android.identity.VerificationService
+import com.bitchat.android.invite.FriendInvite
+import com.bitchat.android.invite.FriendInviteAcceptResult
+import com.bitchat.android.invite.GroupInvite
+import com.bitchat.android.language.appStrings
 import com.bitchat.android.mesh.BluetoothMeshService
 import com.bitchat.android.mesh.MeshService
 import com.bitchat.android.model.BitchatMessage
+import com.bitchat.android.model.PeerIdentity
+import com.bitchat.android.model.PeerInfo
 import com.bitchat.android.model.ReplyTarget
+import com.bitchat.android.nostr.protocol.NostrIdentityBridge
+import com.bitchat.android.nostr.relay.NostrRelayManager
 import com.bitchat.android.panic.PanicClear
+import com.bitchat.android.service.notifications.NotificationManager
+import com.bitchat.android.services.DataManager
+import com.bitchat.android.ui.people.BlockedPerson
+import com.bitchat.android.ui.people.SharedMediaItem
+import com.bitchat.android.ui.people.sharedMediaIn
 import dagger.hilt.android.lifecycle.HiltViewModel
+import java.io.File
+import javax.inject.Inject
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
-import java.io.File
-import javax.inject.Inject
-import com.bitchat.android.services.DataManager
-import com.bitchat.android.service.notifications.NotificationManager
+import kotlinx.coroutines.withContext
 
 /**
  * Slim Hilt-injected ViewModel facade for the main chat UI.
@@ -81,6 +88,7 @@ class ChatViewModel @Inject constructor(
     private val privateChatSession: PrivateChatSession,
     private val contactFavorites: ContactFavorites,
     private val conversationDirectory: ConversationDirectory,
+    private val messageManager: MessageManager,
     private val messageSender: MessageSender,
     private val chatSessionStartup: ChatSessionStartup,
     private val chatMeshDelegate: ChatMeshDelegate,
@@ -114,7 +122,6 @@ class ChatViewModel @Inject constructor(
     val isConnected: StateFlow<Boolean> = state.isConnected
     val privateChats: StateFlow<Map<String, List<BitchatMessage>>> = state.privateChats
     val selectedPrivateChatPeer: StateFlow<String?> = state.selectedPrivateChatPeer
-    val unreadPrivateMessages: StateFlow<Set<String>> = state.unreadPrivateMessages
     internal val conversationStoreState = AppStateStore.conversationStoreState
     internal val conversations: StateFlow<List<ConversationSummary>> = conversationDirectory.conversations
     val groups: StateFlow<List<BitchatGroup>> = groupChatSession.groups
@@ -126,7 +133,6 @@ class ChatViewModel @Inject constructor(
     val showPasswordPrompt: StateFlow<Boolean> = state.showPasswordPrompt
     val passwordPromptChannel: StateFlow<String?> = state.passwordPromptChannel
     val hasUnreadChannels = state.hasUnreadChannels
-    val hasUnreadPrivateMessages = state.hasUnreadPrivateMessages
     val favoritePeers: StateFlow<Set<String>> = state.favoritePeers
     val peerFavoritedUs: StateFlow<Set<String>> = state.peerFavoritedUs
     val peerSessionStates: StateFlow<Map<String, String>> = state.peerSessionStates
@@ -318,6 +324,9 @@ class ChatViewModel @Inject constructor(
 
     fun endPrivateChatIfShowing(peerID: String) = privateChatSession.end(expectedConversationID = peerID)
 
+    fun setVisiblePrivateChat(peerID: String?, owner: Any) =
+        privateChatSession.setVisibleConversation(peerID, owner)
+
     internal val deletionNotice: StateFlow<ConversationDeletionNotice?> =
         conversationDirectory.deletionNotice
 
@@ -409,6 +418,26 @@ class ChatViewModel @Inject constructor(
     fun isFavorite(peerID: String): Boolean = chatMeshDelegate.isFavorite(peerID)
     internal fun canFavorite(peerID: String): Boolean = privateChatManager.canFavorite(peerID)
     internal fun canBlock(peerID: String): Boolean = privateChatManager.canBlock(peerID)
+    suspend fun buildMyFriendInvite(): FriendInvite? = contactFavorites.buildMyFriendInvite()
+    suspend fun buildGroupInvite(group: BitchatGroup): GroupInvite? = contactFavorites.buildGroupInvite(group)
+
+    /** Goes through with it also if the page that asked is closed meanwhile. */
+    suspend fun acceptInvite(rawText: String): FriendInviteAcceptResult = withContext(NonCancellable) {
+        val result = contactFavorites.acceptInvite(rawText)
+        val invite = (result as? FriendInviteAcceptResult.Accepted)?.invite as? GroupInvite
+            ?: return@withContext result
+        // The chat with the inviter opens next. Without this it would look as if we had joined.
+        messageManager.addPrivateMessageNoUnread(
+            result.conversationID,
+            BitchatMessage.appNotice(
+                content = getApplication<Application>().appStrings()
+                    .get(R.string.group_invite_accepted, invite.groupName, invite.nickname),
+                isPrivate = true,
+                senderPeerID = result.conversationID
+            )
+        )
+        result
+    }
 
     // MARK: - Notifications & Sheet Visibility
     fun setCurrentPrivateChatPeer(peerID: String?) = notificationManager.setCurrentPrivateChatPeer(peerID)

@@ -4,8 +4,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.PowerSettingsNew
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -34,10 +32,11 @@ import androidx.wear.compose.material3.ScreenScaffold
 import androidx.wear.compose.material3.SwitchButton
 import androidx.wear.compose.material3.Text
 import com.bitchat.android.conversations.AppStateStore
+import com.bitchat.android.core.ui.component.paper.PaperIcons
 import com.bitchat.android.features.voice.LiveVoicePreferences
+import com.bitchat.android.ui.theme.LocalPaperPalette
 import com.bitchat.watch.ui.WearSwap
 import com.bitchat.watch.ui.theme.ChatVisualTokens
-import com.bitchat.android.ui.theme.LocalBitchatPalette
 
 private const val MENU_PAGE = 0
 private const val CHAT_PAGE = 1
@@ -88,7 +87,7 @@ fun ChatHomePager(
 @Composable
 fun ChatMenuScreen(onQuit: () -> Unit) {
     val context = LocalContext.current
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
     val peers by AppStateStore.peers.collectAsState()
     val listState = rememberScalingLazyListState()
     var confirmQuit by rememberSaveable { mutableStateOf(false) }
@@ -105,7 +104,7 @@ fun ChatMenuScreen(onQuit: () -> Unit) {
                     Text(
                         text = "bitchat",
                         color = MaterialTheme.colorScheme.primary,
-                        fontWeight = FontWeight.Bold,
+                        fontWeight = FontWeight.SemiBold,
                     )
                 }
             }
@@ -117,7 +116,7 @@ fun ChatMenuScreen(onQuit: () -> Unit) {
                     Text(
                         text = it,
                         style = ChatVisualTokens.SystemActionStyle,
-                        color = palette.textTertiary,
+                        color = palette.inkFaint,
                         textAlign = TextAlign.Center,
                     )
                 }
@@ -143,7 +142,7 @@ fun ChatMenuScreen(onQuit: () -> Unit) {
                     modifier = Modifier.fillMaxWidth(),
                     icon = {
                         Icon(
-                            imageVector = Icons.Filled.PowerSettingsNew,
+                            imageVector = PaperIcons.Power,
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.error,
                         )
@@ -151,7 +150,7 @@ fun ChatMenuScreen(onQuit: () -> Unit) {
                     secondaryLabel = {
                         Text(
                             text = "Ends mesh",
-                            color = palette.textTertiary,
+                            color = palette.inkFaint,
                             maxLines = 1,
                         )
                     },
@@ -167,7 +166,7 @@ fun ChatMenuScreen(onQuit: () -> Unit) {
         onDismissRequest = { confirmQuit = false },
         icon = {
             Icon(
-                imageVector = Icons.Filled.PowerSettingsNew,
+                imageVector = PaperIcons.Power,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.error,
                 modifier = Modifier.size(32.dp),

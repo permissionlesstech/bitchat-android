@@ -25,6 +25,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.bitchat.android.core.ui.ComposerButtonInset
 import com.bitchat.android.core.ui.ComposerTextStyle
 import com.bitchat.android.core.ui.component.paper.MonoLabel
 import com.bitchat.android.core.ui.component.paper.PaperElevation
@@ -32,6 +33,8 @@ import com.bitchat.android.core.ui.component.paper.PaperReveal
 import com.bitchat.android.core.ui.component.paper.PaperRevealStyle
 import com.bitchat.android.core.ui.component.paper.paperCard
 import com.bitchat.android.core.ui.composerOutline
+import com.bitchat.android.ui.composer.ComposerReach
+import com.bitchat.android.ui.composer.ComposerReachButton
 import com.bitchat.android.ui.theme.BitchatMotion
 import com.bitchat.android.ui.theme.LocalPaperPalette
 
@@ -52,13 +55,14 @@ internal fun PostByteCounter(text: String, maxBytes: Int) {
     }
 }
 
-/** The message field for posts: a white capsule with its [actions] inside, at the end. */
+/** The message field for posts: a white capsule with its [reach] at the start and its [actions] at the end. */
 @Composable
 internal fun PostField(
     text: String,
     onTextChange: (String) -> Unit,
     maxBytes: Int,
     placeholder: String,
+    reach: ComposerReach,
     enabled: Boolean = true,
     actions: @Composable RowScope.() -> Unit
 ) {
@@ -80,6 +84,10 @@ internal fun PostField(
             .animateContentSize(tween(BitchatMotion.STANDARD_MS, easing = FastOutSlowInEasing)),
         verticalAlignment = Alignment.Bottom
     ) {
+        ComposerReachButton(
+            reach = reach,
+            modifier = Modifier.padding(start = ComposerButtonInset, bottom = ComposerButtonInset)
+        )
         BasicTextField(
             value = text,
             onValueChange = { next ->
@@ -97,7 +105,7 @@ internal fun PostField(
             modifier = Modifier
                 .weight(1f)
                 .onFocusChanged { fieldFocused = it.isFocused }
-                .padding(start = 20.dp, end = 4.dp, top = 15.dp, bottom = 15.dp),
+                .padding(start = 6.dp, end = 4.dp, top = 15.dp, bottom = 15.dp),
             decorationBox = { inner ->
                 Box(contentAlignment = Alignment.CenterStart) {
                     if (text.isEmpty()) {

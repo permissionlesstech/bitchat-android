@@ -1,20 +1,16 @@
 package com.bitchat.android.ui.people
 
-import androidx.compose.ui.AbsoluteAlignment
-import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.unit.Density
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.expandIn
-import androidx.compose.animation.shrinkOut
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandIn
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
+import androidx.compose.animation.shrinkOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -34,19 +30,22 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
@@ -58,17 +57,18 @@ import com.bitchat.android.core.ui.component.paper.PaperDot
 import com.bitchat.android.core.ui.component.paper.PaperIcons
 import com.bitchat.android.core.ui.component.paper.PaperReveal
 import com.bitchat.android.core.ui.component.paper.PaperRevealStyle
-import com.bitchat.android.core.ui.component.paper.PaperSwap
 import com.bitchat.android.core.ui.component.paper.PaperShapes
+import com.bitchat.android.core.ui.component.paper.PaperSwap
 import com.bitchat.android.groups.GroupMember
 import com.bitchat.android.model.PeerIdentity
+import com.bitchat.android.model.avatarInitial
 import com.bitchat.android.ui.theme.BitchatFontFamily
 import com.bitchat.android.ui.theme.BitchatMotion
 import com.bitchat.android.ui.theme.LocalPaperPalette
 import com.bitchat.android.ui.theme.PaperPalette
 import com.bitchat.android.ui.theme.animatePaperColorAsState
+import com.bitchat.android.ui.theme.avatarWash
 import com.bitchat.android.ui.theme.colorForPeer
-import java.text.BreakIterator
 
 internal val PeerAvatarBadgeSize = 18.dp
 internal val PeerAvatarSize = 44.dp
@@ -265,10 +265,6 @@ private fun GroupMosaic(members: List<AvatarMember>, size: Dp) {
     }
 }
 
-/** An identity colour thinned to a wash on the card. */
-internal fun avatarWash(color: Color, palette: PaperPalette): Color =
-    color.copy(alpha = if (palette.isDark) 0.24f else 0.14f).compositeOver(palette.card)
-
 @Composable
 private fun AvatarInitial(name: String, color: Color, size: Dp) {
     val initial = remember(name) { avatarInitial(name) }
@@ -305,17 +301,6 @@ internal fun groupAvatarMembers(
 /** The colour a member has in the group's chat. */
 internal fun groupMemberColor(fingerprint: String, palette: PaperPalette): Color =
     colorForPeer(PeerIdentity.fingerprint(fingerprint), palette)
-
-/** The first character as people see it, so that a leading emoji stays whole. */
-internal fun avatarInitial(name: String): String {
-    val trimmed = name.trim()
-    if (trimmed.isEmpty()) return "#"
-    val boundaries = BreakIterator.getCharacterInstance()
-    boundaries.setText(trimmed)
-    boundaries.first()
-    val end = boundaries.next()
-    return trimmed.substring(0, if (end == BreakIterator.DONE) trimmed.length else end).uppercase()
-}
 
 /** A small card-coloured button that holds one status glyph on the edge of an avatar. */
 @Composable

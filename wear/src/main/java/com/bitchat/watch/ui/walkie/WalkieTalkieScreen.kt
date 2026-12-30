@@ -23,7 +23,7 @@ import com.bitchat.android.features.walkie.WalkieTalkieRules
 import com.bitchat.android.features.walkie.WalkieTarget
 import com.bitchat.android.features.walkie.WalkieTransmitter
 import com.bitchat.android.model.PeerIdentity
-import com.bitchat.android.ui.theme.LocalBitchatPalette
+import com.bitchat.android.ui.theme.LocalPaperPalette
 import com.bitchat.android.ui.theme.colorForPeer
 import kotlin.math.min
 
@@ -54,7 +54,7 @@ fun WalkieTalkieScreen(
     active: Boolean,
 ) {
     val context = LocalContext.current
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
     val colors = MaterialTheme.colorScheme
 
     val liveVoice = remember(context) { LiveVoiceManager.getInstance(context) }
@@ -62,19 +62,22 @@ fun WalkieTalkieScreen(
     val peers by AppStateStore.peers.collectAsState()
     // Re-read on (re)activation: the switch lives on the menu page beside this one.
     val liveEnabled = remember(active) { LiveVoicePreferences.isEnabled(context) }
-    val canStreamLive = canStreamWalkieLiveTo(target, active, hasPeers = peers.isNotEmpty())
+    val groupListeners = rememberGroupListeners(target, active)
+    val canStreamLive =
+        canStreamWalkieLiveTo(target, active, hasPeers = peers.isNotEmpty(), groupListeners = groupListeners)
     val readiness = WalkieTalkieRules.readiness(liveEnabled, canStreamLive)
     val talker = WalkieTalkieRules.talkerFor(target, talkers)
     val talkerColor = talker?.let { colorForPeer(PeerIdentity.mesh(it.peerID), palette) }
-    val talkerLabel = talker?.let { "@" + ((target as? WalkieTarget.Direct)?.displayName ?: it.nickname) }
+    val talkerLabel = talker?.let { (target as? WalkieTarget.Direct)?.displayName ?: it.nickname }
 
-    val transmitter = rememberWalkieTransmitter(target.peerIDOrNull, hasPeers = peers.isNotEmpty())
+    val transmitter = rememberWalkieTransmitter(target, hasPeers = peers.isNotEmpty())
     val transmitState by transmitter.state.collectAsState()
     val hold = remember { WalkieHoldState() }
 
     CloseMicrophoneWhenAway(transmitter, active)
     if (active) {
         KeepWalkieScreenOn()
+        if (target is WalkieTarget.Group) GroupWalkieConversationClaim(target.conversationID, liveVoice)
         if (target is WalkieTarget.Direct) DirectWalkieConversationClaim(target.peerID, liveVoice)
     }
     WalkieOutcomeFeedback(transmitter, hold)
@@ -84,9 +87,11 @@ fun WalkieTalkieScreen(
     val mode = hold.mode(transmitState, someoneTalking = talker != null)
     val nearLimit = mode == WalkieMode.ON_AIR && hold.pastWarning
     val accent = when (mode) {
-        WalkieMode.CANCEL_ARMED -> colors.error
-        WalkieMode.RECEIVING -> talkerColor ?: colors.primary
-        else -> if (nearLimit) palette.accentOrange else colors.primary
+        // Talking is red already, so leaving it takes the red away.
+        WalkieMode.CANCEL_ARMED -> palette.inkFaint
+        WalkieMode.RECEIVING -> talkerColor ?: palette.ink
+        WalkieMode.ON_AIR -> if (nearLimit) palette.accentOrange else palette.accentRed
+        else -> palette.ink
     }
 
     val microphoneAllowed = rememberMicrophonePermission()
@@ -100,7 +105,6 @@ fun WalkieTalkieScreen(
         val padCenterY = maxHeight * PAD_CENTER_Y
 
         WalkieStage(
-            active = active,
             mode = mode,
             accent = accent,
             micLevel = transmitter.micLevel,
@@ -114,7 +118,11 @@ fun WalkieTalkieScreen(
         // Top: where the voice goes, or the one gesture that is not obvious while holding.
         WalkieChannelLine(
             target = target,
-            peerCount = peers.size,
+            count = when (target) {
+                WalkieTarget.PublicMesh -> peers.size
+                is WalkieTarget.Group -> groupListeners
+                is WalkieTarget.Direct -> null
+            },
             live = readiness == WalkieReadiness.LIVE,
             active = active,
             showCancelHint = mode == WalkieMode.ON_AIR,
@@ -125,6 +133,7 @@ fun WalkieTalkieScreen(
         // neither can start a drag under it, and flipping their swipe switch mid-hold would reset
         // the pointer stream and end the hold early.
         WalkieHoldPad(
+            target = target,
             active = active,
             mode = mode,
             accent = accent,
@@ -139,6 +148,7 @@ fun WalkieTalkieScreen(
             mode = mode,
             isLive = isLive,
             readiness = readiness,
+            isGroup = target is WalkieTarget.Group,
             talkerLabel = talkerLabel,
             talkerColor = talkerColor,
             outcome = hold.outcome,

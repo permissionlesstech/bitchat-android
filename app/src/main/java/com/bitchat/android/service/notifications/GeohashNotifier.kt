@@ -57,6 +57,7 @@ internal class GeohashNotifier(
     ) {
         // Only show notifications if app is in background OR user is not actively viewing this geohash
         val isViewingThisGeohash = !focus.isAppInBackground &&
+            focus.isPublicTimelineVisible &&
             focus.currentPrivateChatPeer == null &&
             !focus.isPlaceFeedVisible &&
             focus.currentGeohash == geohash

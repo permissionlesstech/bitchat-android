@@ -6,6 +6,8 @@ import com.bitchat.android.conversations.ConversationRowCodec.Companion.MESSAGE_
 import com.bitchat.android.conversations.ConversationRowCodec.Companion.PARTIALLY_DELIVERED_TYPE
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.DeliveryStatus
+import com.bitchat.android.model.MessageAuthor
+import com.bitchat.android.model.MessageReactionCodec
 
 /** Stores and changes single messages. Everything that writes runs in the caller's transaction. */
 internal class ConversationMessageRows(
@@ -126,41 +128,58 @@ internal class ConversationMessageRows(
         )
     }
 
-    /** Marks every message as read, or only the latest as unread. Returns the ID of the latter. */
-    fun setConversationRead(
+    fun isRead(db: SQLiteDatabase, messageID: String): Boolean =
+        db.rawQuery(
+            "SELECT is_read FROM private_messages WHERE message_id = ?",
+            arrayOf(messageID)
+        ).use { cursor -> cursor.moveToFirst() && cursor.boolean("is_read") }
+
+    /** Marks everything stored for [conversationID] read except [notShownMessageIDs]. */
+    fun markConversationRead(
         db: SQLiteDatabase,
         conversationID: String,
-        isRead: Boolean
-    ): String? {
-        if (isRead) {
-            db.update(
-                "private_messages",
-                ContentValues().apply { put("is_read", 1) },
-                "conversation_id = ? COLLATE NOCASE",
-                arrayOf(conversationID)
-            )
-            return null
-        }
-        val latestMessageID = db.rawQuery(
+        notShownMessageIDs: Set<String>
+    ) {
+        val notShown = notShownMessageIDs.joinToString(",") { "?" }
+        db.update(
+            "private_messages",
+            ContentValues().apply { put("is_read", 1) },
+            "conversation_id = ? COLLATE NOCASE AND is_read = 0 " +
+                "AND message_id NOT IN ($notShown)",
+            arrayOf(conversationID, *notShownMessageIDs.toTypedArray())
+        )
+    }
+
+    /** Marks the latest incoming message unread, or without one the latest of any kind. */
+    fun markConversationUnread(db: SQLiteDatabase, conversationID: String) {
+        val messageID = messageToMarkUnread(db, conversationID) ?: return
+        db.update(
+            "private_messages",
+            ContentValues().apply { put("is_read", 0) },
+            "message_id = ?",
+            arrayOf(messageID)
+        )
+    }
+
+    private fun messageToMarkUnread(db: SQLiteDatabase, conversationID: String): String? =
+        db.rawQuery(
             """
-            SELECT message_id
+            SELECT ${MESSAGE_COLUMNS.joinToString(",")}
             FROM private_messages
             WHERE conversation_id = ? COLLATE NOCASE
             ORDER BY arrival_sequence DESC
-            LIMIT 1
             """.trimIndent(),
             arrayOf(conversationID)
         ).use { cursor ->
-            if (cursor.moveToFirst()) cursor.getString(0) else null
+            // Encrypted, so only reading a message tells who wrote it and whether it is a reaction.
+            var latestID: String? = null
+            while (cursor.moveToNext()) {
+                val message = codec.readMessage(cursor)
+                if (message.author == MessageAuthor.Other && !MessageReactionCodec.isReaction(message)) {
+                    return message.id
+                }
+                latestID = latestID ?: message.id
+            }
+            latestID
         }
-        if (latestMessageID != null) {
-            db.update(
-                "private_messages",
-                ContentValues().apply { put("is_read", 0) },
-                "message_id = ?",
-                arrayOf(latestMessageID)
-            )
-        }
-        return latestMessageID
-    }
 }

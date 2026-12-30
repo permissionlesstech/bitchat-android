@@ -45,13 +45,7 @@ internal class PlaceFeedPlaceSources(
 
     fun activeChannelPlace(): PlaceFeedTarget? =
         (selectedChannel as? ChannelID.Location)?.let { location ->
-            val live = locationManager.isSelectedChannelLiveDerived(location.channel)
-            PlaceFeedTarget(
-                geohash = location.channel.geohash,
-                locationName = if (live) locationNames[location.channel.level] else bookmarkNames[location.channel.geohash],
-                isLiveDerived = live,
-                isTeleported = !live
-            )
+            placeOf(location.channel, locationManager, locationNames, bookmarkNames)
         }
 
     /** The active location channel, else the building cell when location is on, else null: the user picks. */
@@ -66,6 +60,22 @@ internal class PlaceFeedPlaceSources(
             isTeleported = false
         )
     }
+}
+
+/** The place of the selected location [channel], with its name if that is known. */
+internal fun placeOf(
+    channel: GeohashChannel,
+    locationManager: LocationChannelManager,
+    locationNames: Map<GeohashChannelLevel, String>,
+    bookmarkNames: Map<String, String>
+): PlaceFeedTarget {
+    val live = locationManager.isSelectedChannelLiveDerived(channel)
+    return PlaceFeedTarget(
+        geohash = channel.geohash,
+        locationName = if (live) locationNames[channel.level] else bookmarkNames[channel.geohash],
+        isLiveDerived = live,
+        isTeleported = !live
+    )
 }
 
 @Composable

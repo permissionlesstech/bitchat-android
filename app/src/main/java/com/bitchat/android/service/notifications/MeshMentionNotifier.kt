@@ -38,8 +38,8 @@ internal class MeshMentionNotifier(
         isReply: Boolean = false
     ) {
         // Only show notifications if app is in background OR user is not viewing mesh chat
-        // User is viewing mesh chat when: not in private chat, not in geohash chat, and not in Place Feed
-        val isViewingMeshChat =
+        // User is viewing mesh chat when: on the public timeline, not in private chat, not in geohash chat, and not in Place Feed
+        val isViewingMeshChat = focus.isPublicTimelineVisible &&
             focus.currentPrivateChatPeer == null && focus.currentGeohash == null && !focus.isPlaceFeedVisible
         val shouldNotify = focus.isAppInBackground || !isViewingMeshChat
 

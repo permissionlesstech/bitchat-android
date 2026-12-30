@@ -1,6 +1,7 @@
 package com.bitchat.android.features.voice
 
 import android.content.Context
+import com.bitchat.android.conversations.AppStateStore
 
 /**
  * Which voices may play aloud by themselves: those of the channel the walkie-talkie is tuned to, or
@@ -50,8 +51,17 @@ internal class VoiceAudibility(private val context: Context) {
     }
 
     fun isVisible(scope: LiveVoiceScope, conversationID: String?): Boolean =
-        visibleScope == scope &&
+        appForeground &&
+            visibleScope == scope &&
             (scope == LiveVoiceScope.PUBLIC_MESH || visiblePeerID == conversationID)
+
+    /**
+     * Separate from [isVisible]/[isAudible]: audio may keep playing on Info/Shared Media pages,
+     * while private messages are only marked read when the thread or tuned walkie is active.
+     */
+    fun shouldMarkPrivateRead(scope: LiveVoiceScope, conversationID: String): Boolean =
+        AppStateStore.isViewingPrivateConversation(conversationID) ||
+            (appForeground && tunedScope == scope && tunedPeerID.equals(conversationID, ignoreCase = true))
 
     fun isSilenced(key: VoiceBurstKey): Boolean = key in silencedBursts
 

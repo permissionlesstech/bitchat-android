@@ -27,6 +27,7 @@ import com.bitchat.android.chat.privateComposerKey
 import com.bitchat.android.chat.session.MessageSender
 import com.bitchat.android.chat.splitSuffix
 import com.bitchat.android.conversations.ContactDirectory
+import com.bitchat.android.core.ui.component.sheet.HeaderFadeClearance
 import com.bitchat.android.features.voice.LiveVoiceManager
 import com.bitchat.android.features.walkie.WalkieTalkieRules
 import com.bitchat.android.features.walkie.WalkieTarget
@@ -84,6 +85,12 @@ internal fun PrivateChatPage(
     val nickname by viewModel.nickname.collectAsStateWithLifecycle()
     val messages = timeline.orEmpty()
     val focusManager = LocalFocusManager.current
+    val openWalkieTalkie: (() -> Unit)? = walkieTarget?.let { target ->
+        {
+            focusManager.clearFocus()
+            onOpenWalkieTalkie(target)
+        }
+    }
     val context = LocalContext.current
     val liveTalkers by remember(context) {
         LiveVoiceManager.getInstance(context).activeTalkers
@@ -149,7 +156,7 @@ internal fun PrivateChatPage(
         }
         val density = LocalDensity.current
         ConversationScaffold(
-            topContentPadding = headerHeight + ConversationHeaderFadeHeight,
+            topContentPadding = headerHeight + HeaderFadeClearance,
             modifier = Modifier.fillMaxSize(),
             composer = {
                 PrivateChatComposer(
@@ -174,12 +181,7 @@ internal fun PrivateChatPage(
                         if (attachment == null) sendText() else sendAttachmentAndText()
                     },
                     onVoiceSent = { forceScrollToBottom = !forceScrollToBottom },
-                    onOpenWalkieTalkie = walkieTarget?.let { target ->
-                        {
-                            focusManager.clearFocus()
-                            onOpenWalkieTalkie(target)
-                        }
-                    }
+                    onOpenWalkieTalkie = openWalkieTalkie
                 )
             },
             messages = { listPadding ->
@@ -252,6 +254,7 @@ internal fun PrivateChatPage(
                 onOpenInfo()
             },
             onOpenCrewRadar = onOpenCrewRadar,
+            onOpenWalkieTalkie = { openWalkieTalkie?.invoke() },
             onVerifySecurity = onVerifySecurity,
             onHeightChange = { headerHeight = it },
             modifier = Modifier.align(Alignment.TopCenter)

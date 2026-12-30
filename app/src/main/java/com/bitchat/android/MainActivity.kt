@@ -18,6 +18,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import com.bitchat.android.core.ui.OrientationAwareActivity
+import com.bitchat.android.navigation.ActivityVisibility
 import com.bitchat.android.navigation.AppDestinations
 import com.bitchat.android.navigation.AppNavigation
 import com.bitchat.android.navigation.ChatRoute
@@ -37,6 +38,7 @@ import com.bitchat.android.panic.StartupWipe
 import com.bitchat.android.service.AppShutdownCoordinator
 import com.bitchat.android.service.ForegroundServiceStartRetry
 import com.bitchat.android.service.MeshForegroundService
+import com.bitchat.android.service.notifications.NotificationFocusState
 import com.bitchat.android.ui.chat.ChatViewModel
 import com.bitchat.android.ui.notices.NoticesViewModel
 import com.bitchat.android.ui.theme.BitchatTheme
@@ -61,6 +63,7 @@ class MainActivity : OrientationAwareActivity() {
 
     private var session: MainActivitySession? = null
     private var launchIntents: LaunchIntentHandler? = null
+    private val visibility = ActivityVisibility()
 
     // Passed on as they are: each is created by the first screen that needs it.
     private val chatViewModel = viewModels<ChatViewModel>()
@@ -227,6 +230,7 @@ class MainActivity : OrientationAwareActivity() {
                     chatViewModel = chatViewModel.value,
                     destinations = destinations,
                     launchIntents = launchIntents,
+                    visibility = visibility,
                     onExit = { moveTaskToBack(true) }
                 )
             }
@@ -295,11 +299,31 @@ class MainActivity : OrientationAwareActivity() {
         }
     }
 
+    override fun onStart() {
+        super.onStart()
+        if (StartupWipe.isIncompleteOnLaunch) return
+        visibility.onStart()
+        NotificationFocusState.onActivityStarted(visibility.owner)
+        val activeSession = session ?: return
+        activeSession.notificationManager.setAppBackgroundState(false)
+    }
+
+    override fun onStop() {
+        if (!StartupWipe.isIncompleteOnLaunch) {
+            visibility.onStop()
+            NotificationFocusState.onActivityStopped(visibility.owner)
+            session?.let { activeSession ->
+                activeSession.notificationManager.setAppBackgroundState(true)
+                activeSession.privateChatSession.clearVisibleConversation(visibility.owner)
+            }
+        }
+        super.onStop()
+    }
+
     override fun onResume() {
         super.onResume()
         if (StartupWipe.isIncompleteOnLaunch) return
         val activeSession = session ?: return
-        activeSession.notificationManager.setAppBackgroundState(false)
         activeSession.startupGate.onResumed()
         if (activeSession.startupGate.phase.value == AppPhase.READY) {
             try {
@@ -313,14 +337,15 @@ class MainActivity : OrientationAwareActivity() {
         if (StartupWipe.isIncompleteOnLaunch) return
         val activeSession = session ?: return
         activeSession.startupGate.onPaused()
-        activeSession.notificationManager.setAppBackgroundState(true)
         try {
             activeSession.meshAccess.unified.delegate = null
         } catch (_: Exception) { }
     }
 
     override fun onDestroy() {
+        NotificationFocusState.onActivityStopped(visibility.owner)
         session?.let { activeSession ->
+            activeSession.privateChatSession.clearVisibleConversation(visibility.owner)
             activeSession.notificationManager.setPlaceFeedVisible(false)
             activeSession.privateChatSession.disconnectFrom(activeSession.navigator)
             activeSession.startupGate.setForegroundServiceRequester(null)

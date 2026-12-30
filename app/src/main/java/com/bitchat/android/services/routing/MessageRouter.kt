@@ -292,8 +292,12 @@ class MessageRouter private constructor(
     fun sendDeliveryAck(messageID: String, toPeerID: String) =
         unqueuedSender.sendDeliveryAck(messageID, toPeerID)
 
-    fun sendFavoriteNotification(toPeerID: String, isFavorite: Boolean) =
-        unqueuedSender.sendFavoriteNotification(toPeerID, isFavorite)
+    fun sendFavoriteNotification(
+        toPeerID: String,
+        isFavorite: Boolean,
+        recipientNpubHint: String? = null,
+        customFavoritePayload: String? = null
+    ) = unqueuedSender.sendFavoriteNotification(toPeerID, isFavorite, recipientNpubHint, customFavoritePayload)
 
     /** Flushes due queued/unacknowledged messages for one peer. */
     fun flushOutboxFor(peerID: String) = flusher.flushFor(peerID)

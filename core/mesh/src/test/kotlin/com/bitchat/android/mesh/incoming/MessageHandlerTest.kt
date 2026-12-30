@@ -1,6 +1,9 @@
 package com.bitchat.android.mesh.incoming
 
 import android.os.Build
+import com.bitchat.android.favorites.FavoriteControlMessage
+import com.bitchat.android.favorites.FavoritesPersistenceService
+import com.bitchat.android.identity.SecureIdentityStateManager
 import com.bitchat.android.mesh.BridgeOutboundPolicy
 import com.bitchat.android.mesh.BroadcastPacketPolicy
 import com.bitchat.android.mesh.MeshBridgeTraffic
@@ -16,6 +19,7 @@ import com.bitchat.android.model.NoisePayload
 import com.bitchat.android.model.NoisePayloadType
 import com.bitchat.android.model.PeerCapabilities
 import com.bitchat.android.model.PeerInfo
+import com.bitchat.android.model.PrivateMessagePacket
 import com.bitchat.android.model.RoutedPacket
 import com.bitchat.android.noise.AuthenticatedNoiseSession
 import com.bitchat.android.noise.NoiseDecryptionResult
@@ -23,6 +27,7 @@ import com.bitchat.android.noise.NoisePeerIdentity
 import com.bitchat.android.protocol.BitchatPacket
 import com.bitchat.android.protocol.MessageType
 import com.bitchat.android.protocol.SpecialRecipients
+import com.bitchat.android.identity.ContactIdentityResolver
 import com.bitchat.android.util.AppConstants
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -1245,5 +1250,57 @@ class MessageHandlerTest {
         } finally {
             pm.shutdown()
         }
+    }
+
+    @Test
+    fun `a signed npub over a session replaces one somebody else claimed, a plain one does not`() {
+        val prefs = RuntimeEnvironment.getApplication()
+            .getSharedPreferences("mesh-favorite-test", android.content.Context.MODE_PRIVATE)
+        prefs.edit().clear().commit()
+        FavoritesPersistenceService.initializeForTesting(SecureIdentityStateManager(prefs, testOnly = true))
+        val verifierBefore = FavoriteControlMessage.acceptanceVerifier
+        try {
+            val favorites = FavoritesPersistenceService.shared
+            val (claimed, own, other) = listOf("11", "22", "33").map {
+                requireNotNull(ContactIdentityResolver.npubFromHex(it.repeat(32)))
+            }
+            whenever(delegate.getPeerInfo(peerID)).thenReturn(verifiedPeerInfo())
+            fun signed(npub: String) = "[FAVORITED]:$npub:k:s:b"
+
+            favorites.updateNostrPublicKey(noiseKey, claimed)
+            FavoriteControlMessage.acceptanceVerifier = { _, _ -> true }
+            receivePrivateMessage("[FAVORITED]:$own")
+            assertEquals(claimed, favorites.findNostrPubkey(noiseKey))
+            assertTrue(favorites.getFavoriteStatus(noiseKey)?.theyFavoritedUs == true)
+
+            receivePrivateMessage(signed(own))
+            assertEquals(own, favorites.findNostrPubkey(noiseKey))
+
+            FavoriteControlMessage.acceptanceVerifier = { _, _ -> false }
+            receivePrivateMessage(signed(other))
+            FavoriteControlMessage.acceptanceVerifier = null
+            receivePrivateMessage(signed(other))
+            assertEquals(own, favorites.findNostrPubkey(noiseKey))
+
+            // Nor can they take the npub of someone else.
+            FavoriteControlMessage.acceptanceVerifier = { _, _ -> true }
+            favorites.updateNostrPublicKey(ByteArray(32) { 0x0C }, other)
+            receivePrivateMessage(signed(other))
+            assertEquals(own, favorites.findNostrPubkey(noiseKey))
+        } finally {
+            FavoriteControlMessage.acceptanceVerifier = verifierBefore
+            FavoritesPersistenceService.resetForTesting()
+        }
+    }
+
+    private fun receivePrivateMessage(content: String) = runBlocking {
+        val message = requireNotNull(PrivateMessagePacket("message-id", content).encode())
+        whenever(delegate.decryptFromPeer(any(), eq(peerID))).thenReturn(
+            NoiseDecryptionResult(
+                NoisePayload(NoisePayloadType.PRIVATE_MESSAGE, message).encode(),
+                authenticatedSession
+            )
+        )
+        handler.handleNoiseEncrypted(RoutedPacket(encryptedPacket(), peerID, "direct-link"))
     }
 }

@@ -19,45 +19,16 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
-
-/**
- * Height of the soft fade under a floating conversation header.
- *
- * The header itself is solid paper, so nothing ghosts through behind its title. Below it the
- * transcript dissolves over this short ramp instead of being cut off at a hard edge, the same way
- * it fades out above the floating composer.
- */
-internal val ConversationHeaderFadeHeight: Dp = 14.dp
-
-/** Soft gradient skirt placed directly below a floating conversation header. */
-@Composable
-internal fun ConversationHeaderFade(modifier: Modifier = Modifier) {
-    val bg = MaterialTheme.colorScheme.background
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(ConversationHeaderFadeHeight)
-            .background(
-                Brush.verticalGradient(
-                    0f to bg,
-                    1f to bg.copy(alpha = 0f),
-                )
-            )
-    )
-}
 
 /**
  * Whether there is anything to read. Reactions travel as messages of their own and are drawn on

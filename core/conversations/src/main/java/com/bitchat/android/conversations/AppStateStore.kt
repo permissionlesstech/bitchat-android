@@ -45,11 +45,22 @@ object AppStateStore {
     // Private messages by peerID
     val privateMessages: StateFlow<Map<String, List<BitchatMessage>>> =
         privateState.messages.asStateFlow()
-    val unreadPrivateMessageCounts: StateFlow<Map<String, Int>> =
-        privateState.unreadCounts.asStateFlow()
+
+    /**
+     * The unread messages of each conversation, as [ConversationRepository] last published them.
+     * The database alone decides what is read: this class queues changes there and never edits this.
+     */
+    val unreadPrivateMessageIDs: StateFlow<Map<String, Set<String>>> =
+        privateState.unreadMessageIDs.asStateFlow()
     val privateConversationDisplayNames: StateFlow<Map<String, String>> =
         privateState.displayNames.asStateFlow()
     val selectedPrivateChatPeer: StateFlow<String?> = privateState.selectedPeer.asStateFlow()
+
+    /**
+     * The private or group chat on screen in the foreground. Unlike the selected one, it is null
+     * while the app is in the background or another page covers the chat.
+     */
+    val visiblePrivateChatPeer: StateFlow<String?> = privateState.visiblePeer.asStateFlow()
 
     init {
         FavoritesPersistenceService.onContactsChanged = ::canonicalizePrivateChats
@@ -66,6 +77,17 @@ object AppStateStore {
         privateState.selectedPeer.value = peerID
     }
 
+    fun showPrivateChat(peerID: String, owner: Any) = privateMessageState.showPrivateChat(peerID, owner)
+
+    /**
+     * Takes the visible chat off screen. With [owner] only if that one showed it, so an Activity on
+     * its way out does not hide the chat of its successor. Returns whether it did.
+     */
+    fun hidePrivateChat(owner: Any? = null): Boolean = privateState.hide(owner)
+
+    fun isViewingPrivateConversation(conversationID: String): Boolean =
+        privateState.isVisible(conversationID)
+
     // --- Storage
 
     val conversationStoreState: StateFlow<ConversationStoreState>
@@ -73,7 +95,7 @@ object AppStateStore {
 
     fun initializeConversationPersistence(context: Context) {
         val repository = ConversationRepository.getInstance(context.applicationContext)
-        privateState.repository = repository
+        privateState.attachRepository(repository)
         publicTimeline.isPublicSenderBlocked = BlockedSenders(context.applicationContext)::sent
         repository.initialize(::restorePrivateConversations)
         restoreNearbyHistory(repository)
@@ -85,7 +107,7 @@ object AppStateStore {
      */
     fun reloadConversationPersistence(context: Context) {
         val repository = ConversationRepository.getInstance(context.applicationContext)
-        privateState.repository = repository
+        privateState.attachRepository(repository)
         repository.reload(::restorePrivateConversations)
         restoreNearbyHistory(repository)
     }
@@ -94,7 +116,7 @@ object AppStateStore {
         repository: ConversationRepository?,
         isPublicSenderBlocked: (BitchatMessage) -> Boolean = { false }
     ) {
-        privateState.repository = repository
+        privateState.attachRepository(repository)
         publicTimeline.isPublicSenderBlocked = isPublicSenderBlocked
     }
 
@@ -242,12 +264,6 @@ object AppStateStore {
     suspend fun replacePrivateMessageContent(messageID: String, content: String): Boolean =
         privateMessageState.replacePrivateMessageContent(messageID, content)
 
-    fun markPrivateMessageRead(messageID: String) =
-        privateMessageState.markPrivateMessageRead(messageID)
-
-    fun isPrivateMessageRead(messageID: String): Boolean =
-        privateMessageState.isPrivateMessageRead(messageID)
-
     fun removePrivateMessage(messageID: String) = privateMessageState.removePrivateMessage(messageID)
 
     // --- Private conversations
@@ -321,6 +337,7 @@ object AppStateStore {
             channelTimelines.clearLocked()
             _nickname.value = ""
             privateState.selectedPeer.value = null
+            privateState.hide()
         }
     }
 }

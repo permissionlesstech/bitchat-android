@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Keyboard
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.runtime.Composable
@@ -35,6 +34,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -42,14 +42,16 @@ import androidx.core.content.ContextCompat
 import androidx.wear.compose.material3.Icon
 import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.ripple
+import com.bitchat.android.core.ui.component.paper.PaperIcons
 import com.bitchat.android.ui.theme.BitchatMotion
-import com.bitchat.android.ui.theme.LocalBitchatPalette
+import com.bitchat.android.ui.theme.LocalPaperPalette
 
 /**
  * Native Wear bottom action bar (designed for the ScreenScaffold `edgeButton` slot): a keyboard
- * button that opens the text input screen, and a push-to-talk mic button — press and hold to
- * record, release to send. Recording state lives in [VoiceNoteController], hoisted at screen
- * level so [VoiceRecordOverlay] can render full-screen outside this slot.
+ * button that opens the text input screen, and a mic button — hold it to record and release to
+ * send, or tap it to open the recording view and start from there. Recording state lives in
+ * [VoiceNoteController], hoisted at screen level so [VoiceRecordOverlay] can render full-screen
+ * outside this slot.
  */
 @Composable
 fun ChatActionBar(
@@ -59,25 +61,28 @@ fun ChatActionBar(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
 
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
-    ) { granted -> if (granted) voice.start() }
+    ) { granted -> if (granted) voice.open() } // The finger that asked is long gone.
+    fun canRecord() = ContextCompat.checkSelfPermission(
+        context, Manifest.permission.RECORD_AUDIO
+    ) == PackageManager.PERMISSION_GRANTED
 
-    // Someone else holding the public channel tints the mic amber; recording fills it green.
+    // Someone else holding the public channel tints the mic amber; recording fills it red.
     val micContainer by animateColorAsState(
         targetValue = when {
-            voice.recording -> MaterialTheme.colorScheme.primary
+            voice.recording -> MaterialTheme.colorScheme.error
             busyTalker != null -> palette.accentOrange.copy(alpha = 0.28f)
-            else -> palette.inputButton
+            else -> palette.card
         },
         animationSpec = tween(BitchatMotion.STANDARD_MS),
         label = "micContainer"
     )
     val micTint by animateColorAsState(
         targetValue = when {
-            voice.recording -> MaterialTheme.colorScheme.onPrimary
+            voice.recording -> MaterialTheme.colorScheme.onError
             busyTalker != null -> palette.accentOrange
             else -> MaterialTheme.colorScheme.primary
         },
@@ -91,9 +96,9 @@ fun ChatActionBar(
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        RoundActionButton(onClick = onKeyboard, container = palette.inputButton) {
+        RoundActionButton(onClick = onKeyboard, container = palette.card) {
             Icon(
-                imageVector = Icons.Filled.Keyboard,
+                imageVector = PaperIcons.Keyboard,
                 contentDescription = "Type message",
                 tint = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.size(ActionIconSize)
@@ -105,16 +110,21 @@ fun ChatActionBar(
                 .pressScale(micPressed)
                 .clip(CircleShape)
                 .background(micContainer)
-                .semantics { role = Role.Button }
+                .semantics(mergeDescendants = true) {
+                    role = Role.Button
+                    // Screen readers cannot hold.
+                    onClick {
+                        if (canRecord()) voice.open()
+                        else permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                        true
+                    }
+                }
                 .pointerInput(Unit) {
                     detectTapGestures(
                         onPress = {
                             micPressed = true
-                            val granted = ContextCompat.checkSelfPermission(
-                                context, Manifest.permission.RECORD_AUDIO
-                            ) == PackageManager.PERMISSION_GRANTED
-                            if (granted) {
-                                voice.start()
+                            if (canRecord()) {
+                                voice.press()
                             } else {
                                 permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
                             }
@@ -125,7 +135,7 @@ fun ChatActionBar(
                             val released = tryAwaitRelease()
                             micPressed = false
                             if (released) {
-                                voice.stop(send = true)
+                                voice.release(isTap = true)
                             }
                         }
                     )
@@ -133,8 +143,8 @@ fun ChatActionBar(
             contentAlignment = Alignment.Center
         ) {
             Icon(
-                imageVector = Icons.Filled.Mic,
-                contentDescription = "Hold to talk",
+                imageVector = PaperIcons.Mic,
+                contentDescription = "Record voice message",
                 tint = micTint,
                 modifier = Modifier.size(ActionIconSize)
             )

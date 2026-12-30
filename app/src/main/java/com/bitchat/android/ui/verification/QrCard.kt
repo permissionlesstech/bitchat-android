@@ -3,6 +3,7 @@ package com.bitchat.android.ui.verification
 import android.graphics.Bitmap
 import android.os.Build
 import android.view.WindowManager
+import androidx.annotation.StringRes
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -66,7 +67,13 @@ private val QrPaper = Color.White
  * at full brightness, for a camera that has trouble with the small one.
  */
 @Composable
-internal fun QrCard(data: String, nickname: String, modifier: Modifier = Modifier, size: Dp = 240.dp) {
+internal fun QrCard(
+    data: String,
+    nickname: String,
+    modifier: Modifier = Modifier,
+    size: Dp = 240.dp,
+    @StringRes titleRes: Int = R.string.verify_my_qr_title
+) {
     val palette = LocalPaperPalette.current
     var isEnlarged by rememberSaveable { mutableStateOf(false) }
     Column(
@@ -88,7 +95,7 @@ internal fun QrCard(data: String, nickname: String, modifier: Modifier = Modifie
         }
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text(
-                text = stringResource(R.string.verify_my_qr_title),
+                text = stringResource(titleRes),
                 style = MaterialTheme.typography.bodyLarge,
                 color = palette.ink,
                 textAlign = TextAlign.Center
@@ -101,12 +108,24 @@ internal fun QrCard(data: String, nickname: String, modifier: Modifier = Modifie
             )
         }
     }
-    if (isEnlarged) FullScreenQrCode(data = data, nickname = nickname, onClose = { isEnlarged = false })
+    if (isEnlarged) {
+        FullScreenQrCode(
+            data = data,
+            nickname = nickname,
+            titleRes = titleRes,
+            onClose = { isEnlarged = false }
+        )
+    }
 }
 
 /** The code as wide as the screen on white, with the screen lit up until it is closed. */
 @Composable
-private fun FullScreenQrCode(data: String, nickname: String, onClose: () -> Unit) {
+private fun FullScreenQrCode(
+    data: String,
+    nickname: String,
+    @StringRes titleRes: Int,
+    onClose: () -> Unit
+) {
     // The page is white in every theme, so what stands on it takes the light theme's colours.
     val palette = LightPaperPalette
     Dialog(
@@ -133,7 +152,7 @@ private fun FullScreenQrCode(data: String, nickname: String, onClose: () -> Unit
                             modifier = Modifier.padding(top = 20.dp)
                         )
                         Text(
-                            text = stringResource(R.string.verify_my_qr_title),
+                            text = stringResource(titleRes),
                             style = MaterialTheme.typography.bodyLarge,
                             color = palette.inkMuted,
                             textAlign = TextAlign.Center

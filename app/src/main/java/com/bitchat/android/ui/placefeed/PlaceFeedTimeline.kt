@@ -30,6 +30,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.bitchat.android.R
 import com.bitchat.android.core.ui.component.paper.PaperIcons
+import com.bitchat.android.core.ui.component.paper.PaperIsland
+import com.bitchat.android.core.ui.component.paper.PaperIslandAction
 import com.bitchat.android.core.ui.component.paper.PaperReveal
 import com.bitchat.android.core.ui.component.paper.PaperRevealStyle
 import com.bitchat.android.core.ui.component.paper.PaperSwap
@@ -237,6 +239,7 @@ private fun ColumnScope.FeedContent(
         isSending = ui.isSending,
         isMining = ui.isMining,
         onSend = onSend,
+        reach = placeReach(feed.place?.geohash, isReply = false),
         // The body already says it when no relay can be reached.
         error = feed.error.takeUnless { it == PlaceFeedError.NO_RELAYS && body != FeedBody.POSTS },
         onDismissError = onDismissError
@@ -266,22 +269,24 @@ private fun TimelineTopBar(
             )
         },
         actions = {
-            PaperReveal(showFeed, style = PaperRevealStyle.Inline) {
-                PlaceFeedTopBarAction(
-                    imageVector = if (searchOpen) PaperIcons.Close else PaperIcons.Search,
-                    description = stringResource(
-                        if (searchOpen) R.string.close_plain else R.string.place_feed_search
-                    ),
-                    // Ink while a search is open or still narrowing the feed.
-                    active = searchOpen || hasQuery,
-                    onClick = onToggleSearch
+            PaperIsland {
+                PaperReveal(showFeed, style = PaperRevealStyle.Inline) {
+                    PaperIslandAction(
+                        icon = if (searchOpen) PaperIcons.Close else PaperIcons.Search,
+                        contentDescription = stringResource(
+                            if (searchOpen) R.string.close_plain else R.string.place_feed_search
+                        ),
+                        // Ink while a search is open or still narrowing the feed.
+                        active = searchOpen || hasQuery,
+                        onClick = onToggleSearch
+                    )
+                }
+                PaperIslandAction(
+                    icon = PaperIcons.Settings,
+                    contentDescription = stringResource(R.string.place_feed_settings_title),
+                    onClick = onOpenSettings
                 )
             }
-            PlaceFeedTopBarAction(
-                imageVector = PaperIcons.Settings,
-                description = stringResource(R.string.place_feed_settings_title),
-                onClick = onOpenSettings
-            )
         }
     )
 }

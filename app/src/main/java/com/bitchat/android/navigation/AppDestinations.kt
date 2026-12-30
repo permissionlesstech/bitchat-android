@@ -25,6 +25,7 @@ import com.bitchat.android.ui.chat.ChatViewModel
 import com.bitchat.android.ui.chat.PrivateChatSheet
 import com.bitchat.android.ui.debug.DebugSettingsSheet
 import com.bitchat.android.ui.geohash.LocationChannelsSheet
+import com.bitchat.android.ui.invite.AddFriendSheet
 import com.bitchat.android.ui.notices.NoticesScreen
 import com.bitchat.android.ui.notices.NoticesViewModel
 import com.bitchat.android.ui.people.ConversationInfoScreen
@@ -118,6 +119,7 @@ internal class AppDestinations(
                 accessPrompts = accessPrompts,
                 noticesViewModel = noticesViewModel,
                 onOpenPeerList = { navigator.goTo(MeshPeerListRoute) },
+                onOpenPeople = { navigator.goTo(PeopleRoute) },
                 onOpenProfile = { navigator.goTo(ProfileRoute) },
                 onOpenLocationChannels = { navigator.goTo(LocationChannelsRoute) },
                 onOpenNotices = { navigator.goTo(NoticesRoute) },
@@ -134,7 +136,20 @@ internal class AppDestinations(
                 viewModel = chatViewModel,
                 accessPrompts = accessPrompts,
                 onDismiss = { navigator.remove(MeshPeerListRoute) },
-                onShowVerification = { navigator.goTo(VerificationRoute()) }
+                onShowVerification = { navigator.goTo(VerificationRoute()) },
+                onShowAddFriend = { navigator.goTo(FriendInviteRoute()) }
+            )
+        }
+
+        entry<PeopleRoute> {
+            MeshPeerListSheet(
+                isPresented = true,
+                viewModel = chatViewModel,
+                accessPrompts = accessPrompts,
+                onDismiss = { navigator.remove(PeopleRoute) },
+                onShowVerification = { navigator.goTo(VerificationRoute()) },
+                onShowAddFriend = { navigator.goTo(FriendInviteRoute()) },
+                startsAtPeople = true
             )
         }
     }
@@ -199,7 +214,8 @@ internal class AppDestinations(
                 viewModel = chatViewModel,
                 onDismiss = { navigator.remove(ProfileRoute) },
                 onScan = { navigator.goTo(VerificationRoute(scans = true)) },
-                onOpenSettings = { navigator.goTo(AboutRoute) }
+                onOpenSettings = { navigator.goTo(AboutRoute) },
+                onInviteFriends = { navigator.goTo(FriendInviteRoute()) }
             )
         }
 
@@ -267,7 +283,28 @@ internal class AppDestinations(
                 onDismiss = { navigator.remove(route) },
                 viewModel = chatViewModel,
                 targetPeerID = route.peerID,
-                startsScanning = route.scans
+                startsScanning = route.scans,
+                onInviteScanned = { code ->
+                    navigator.remove(route)
+                    navigator.goTo(
+                        FriendInviteRoute(initialInput = code, opensAddTab = true)
+                    )
+                }
+            )
+        }
+
+        entry<FriendInviteRoute> { route ->
+            AddFriendSheet(
+                viewModel = chatViewModel,
+                initialInput = route.initialInput,
+                startsOnAddTab = route.opensAddTab,
+                onDismiss = { navigator.remove(route) },
+                onInviteAccepted = { conversationID ->
+                    // Remove before starting the pending open so navigator.onUserNavigation
+                    // does not cancel the newly started private-chat transition.
+                    navigator.remove(route)
+                    chatViewModel.showPrivateChatSheet(conversationID)
+                }
             )
         }
 

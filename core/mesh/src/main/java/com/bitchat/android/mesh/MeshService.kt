@@ -1,14 +1,13 @@
 package com.bitchat.android.mesh
 
 import com.bitchat.android.conversations.MeshPeers
+import com.bitchat.android.groups.GroupMesh
 import com.bitchat.android.model.BitchatFilePacket
-import com.bitchat.android.model.PeerInfo
 
 /**
  * Transport-agnostic mesh service API for UI and routing layers.
  */
-interface MeshService : MeshPeers {
-    val myPeerID: String
+interface MeshService : MeshPeers, GroupMesh {
     var delegate: MeshDelegate?
 
     fun startServices()
@@ -30,9 +29,6 @@ interface MeshService : MeshPeers {
     fun sendFavoriteNotification(peerID: String, isFavorite: Boolean) {}
     fun sendVerifyChallenge(peerID: String, noiseKeyHex: String, nonceA: ByteArray)
     fun sendVerifyResponse(peerID: String, noiseKeyHex: String, nonceA: ByteArray)
-    fun sendGroupInvite(payload: ByteArray, recipientPeerID: String)
-    fun sendGroupKeyUpdate(payload: ByteArray, recipientPeerID: String)
-    fun broadcastGroupMessage(payload: ByteArray, recordForGossip: Boolean = true)
     /**
      * Keeps a signed notice, or the deletion of one, and broadcasts it. Returns whether it was
      * accepted; nobody has to be in range.
@@ -41,7 +37,6 @@ interface MeshService : MeshPeers {
     fun sendNostrCarrier(payload: ByteArray, recipientPeerID: String? = null): Boolean = false
     fun sendFileBroadcast(file: BitchatFilePacket)
     fun sendFilePrivate(recipientPeerID: String, file: BitchatFilePacket)
-    fun sendVoiceFrame(recipientPeerID: String?, payload: ByteArray)
     /** Ephemeral live video packet; best-effort, never retransmitted. */
     fun sendVideoFrame(recipientPeerID: String?, payload: ByteArray) {}
     /**
@@ -69,14 +64,8 @@ interface MeshService : MeshPeers {
     fun sendBroadcastAnnounce()
     fun sendAnnouncementToPeer(peerID: String)
 
-    override fun getPeerNicknames(): Map<String, String>
     fun getPeerRSSI(): Map<String, Int>
     fun getActivePeerCount(): Int
-    fun hasEstablishedSession(peerID: String): Boolean
-    fun getSessionState(peerID: String): com.bitchat.android.noise.NoiseSession.NoiseSessionState
-    fun initiateNoiseHandshake(peerID: String)
-    fun getPeerFingerprint(peerID: String): String?
-    override fun getPeerInfo(peerID: String): PeerInfo?
     fun updatePeerInfo(
         peerID: String,
         nickname: String,
@@ -84,10 +73,7 @@ interface MeshService : MeshPeers {
         signingPublicKey: ByteArray,
         isVerified: Boolean
     ): Boolean
-    fun getIdentityFingerprint(): String
     fun getStaticNoisePublicKey(): ByteArray?
-    fun getSigningPublicKey(): ByteArray?
-    fun signData(data: ByteArray): ByteArray?
     fun shouldShowEncryptionIcon(peerID: String): Boolean
     fun getEncryptedPeers(): List<String>
 

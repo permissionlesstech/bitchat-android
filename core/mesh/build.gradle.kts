@@ -17,6 +17,8 @@ dependencies {
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.process)
     implementation(libs.bouncycastle.bcprov)
+    implementation(libs.google.tink.android)
+    implementation(libs.gson)
 
     testImplementation(testFixtures(project(":core:domain")))
     testImplementation(testFixtures(project(":core:conversations")))

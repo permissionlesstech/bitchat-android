@@ -40,7 +40,7 @@ internal class LiveVoiceRows(private val audibility: VoiceAudibility) {
             senderPeerID = key.peerID
         )
         if (conversationID != null) {
-            val isRead = audibility.isVisible(key.scope, conversationID)
+            val isRead = audibility.shouldMarkPrivateRead(key.scope, conversationID)
             if (note != null) AppStateStore.upsertPrivateMessage(conversationID, message, isRead)
             else AppStateStore.addPrivateMessage(conversationID, message, isRead)
         } else {
@@ -65,7 +65,7 @@ internal class LiveVoiceRows(private val audibility: VoiceAudibility) {
             AppStateStore.upsertPrivateMessage(
                 conversationID,
                 finalizedMessage,
-                audibility.isVisible(assembly.key.scope, conversationID)
+                audibility.shouldMarkPrivateRead(assembly.key.scope, conversationID)
             )
         } else {
             val isShown = AppStateStore.upsertPublicMessage(finalizedMessage)
@@ -86,7 +86,7 @@ internal class LiveVoiceRows(private val audibility: VoiceAudibility) {
         AppStateStore.upsertPrivateMessage(
             conversationID,
             restored,
-            audibility.isVisible(assembly.key.scope, conversationID)
+            audibility.shouldMarkPrivateRead(assembly.key.scope, conversationID)
         )
         return restored
     }
@@ -110,7 +110,7 @@ internal class LiveVoiceRows(private val audibility: VoiceAudibility) {
                 peerID = peerID,
                 oldID = finished.messageID,
                 replacement = replacement,
-                forceRead = audibility.isVisible(LiveVoiceScope.DIRECT_MESSAGE, peerID)
+                forceRead = audibility.shouldMarkPrivateRead(LiveVoiceScope.DIRECT_MESSAGE, peerID)
             )
         } else {
             val isShown = AppStateStore.absorbPublicRecording(
@@ -125,7 +125,7 @@ internal class LiveVoiceRows(private val audibility: VoiceAudibility) {
             peerID = conversationID,
             oldID = liveID,
             replacement = row,
-            forceRead = audibility.isVisible(LiveVoiceScope.GROUP, conversationID)
+            forceRead = audibility.shouldMarkPrivateRead(LiveVoiceScope.GROUP, conversationID)
         )
 
     fun groupNoteBurstID(message: BitchatMessage): String? {

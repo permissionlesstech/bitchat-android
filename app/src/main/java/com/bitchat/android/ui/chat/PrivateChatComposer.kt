@@ -3,9 +3,12 @@ package com.bitchat.android.ui.chat
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.bitchat.android.R
 import com.bitchat.android.chat.ComposerAttachment
 import com.bitchat.android.chat.isFromSomeoneElse
@@ -18,6 +21,10 @@ import com.bitchat.android.model.ReplyTarget
 import com.bitchat.android.onboarding.AccessPrompt
 import com.bitchat.android.onboarding.AccessPromptsViewModel
 import com.bitchat.android.ui.composer.CommandContext
+import com.bitchat.android.ui.composer.ComposerReach
+import com.bitchat.android.ui.composer.ReachKind
+import com.bitchat.android.ui.composer.personReach
+import com.bitchat.android.ui.composer.rememberSteadyReach
 import com.bitchat.android.ui.people.ConversationPerson
 import com.bitchat.android.ui.replies.quoteAccentColor
 
@@ -47,6 +54,7 @@ internal fun PrivateChatComposer(
     /** Null where live voice does not reach. */
     onOpenWalkieTalkie: (() -> Unit)?
 ) {
+    val isNostrConnected by viewModel.isNostrConnected.collectAsStateWithLifecycle()
     Column {
         val myPeerID = viewModel.meshServiceFacade.myPeerID
         val isOwnMessage = remember(myPeerID) {
@@ -121,6 +129,7 @@ internal fun PrivateChatComposer(
             nickname = nickname,
             colorScheme = MaterialTheme.colorScheme,
             showMediaButtons = acceptsMedia,
+            reach = privateReach(peerID, isGroupConversation, group, person, isNostrConnected),
             onOpenWalkieTalkie = onOpenWalkieTalkie,
             isPrivatePeerTalking = isPeerTalking,
             replyTarget = replyTarget,
@@ -131,4 +140,43 @@ internal fun PrivateChatComposer(
             onCancelReply = { viewModel.cancelReply(privateComposerKey(peerID)) }
         )
     }
+}
+
+/** Who reads what is written in a private chat, and the way it goes there. */
+@Composable
+private fun privateReach(
+    peerID: String,
+    isGroup: Boolean,
+    group: BitchatGroup?,
+    person: ConversationPerson,
+    isNostrConnected: Boolean
+): ComposerReach {
+    if (isGroup) {
+        return ComposerReach(
+            kind = ReachKind.Group,
+            title = group?.name ?: stringResource(R.string.private_group),
+            detail = group?.let {
+                pluralStringResource(R.plurals.group_member_count, it.members.size, it.members.size)
+            }
+        )
+    }
+    val kind = personReach(
+        isConnected = person.isConnected,
+        isReachedOverNostr = person.isReachedOverNostr,
+        sessionState = person.sessionState,
+        canFallBackToNostr = person.hasNostrFallback && isNostrConnected
+    )
+    return rememberSteadyReach(
+        conversation = peerID,
+        reach = ComposerReach(
+            kind = kind,
+            title = person.title,
+            detail = when (kind) {
+                ReachKind.PersonUnprotected -> stringResource(R.string.cd_handshake_failed)
+                ReachKind.PersonAway -> stringResource(R.string.composer_reach_waiting)
+                ReachKind.PersonOverInternet -> stringResource(R.string.offline_reachable_via_nostr)
+                else -> person.reachability
+            }
+        )
+    )
 }

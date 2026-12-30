@@ -7,6 +7,7 @@ import com.bitchat.android.conversations.SeenMessageStore
 import com.bitchat.android.crypto.EncryptionService
 import com.bitchat.android.mesh.BridgeOutboundPolicy
 import com.bitchat.android.mesh.MeshBridgeTraffic
+import com.bitchat.android.mesh.MeshCrewBeacons
 import com.bitchat.android.mesh.MeshPacketUtils
 import com.bitchat.android.mesh.RetryingControlPacketSender
 import com.bitchat.android.mesh.SecurityManager
@@ -201,6 +202,12 @@ internal class MeshOutbound(
             dispatcher.broadcast(RoutedPacket(packet))
             if (recordForGossip) recordForGossip(packet)
         }
+    }
+
+    /** Unsigned and without our ID, so that only the crew can tell whose it is. */
+    fun crewBeacon(payload: ByteArray, senderID: ByteArray) {
+        val packet = MeshCrewBeacons.createPacket(payload, senderID, System.currentTimeMillis())
+        scope.launch { dispatcher.broadcast(RoutedPacket(packet)) }
     }
 
     /** See [com.bitchat.android.mesh.MeshService.sendBoardPayload]. */

@@ -38,6 +38,7 @@ import androidx.compose.ui.unit.sp
 import com.bitchat.android.R
 import com.bitchat.android.core.ui.AnimatedCountLabel
 import com.bitchat.android.core.ui.component.paper.PaperDivider
+import com.bitchat.android.core.ui.component.paper.PaperIcons
 import com.bitchat.android.core.ui.component.paper.PaperReveal
 import com.bitchat.android.core.ui.component.paper.PaperRevealStyle
 import com.bitchat.android.core.ui.component.paper.PaperRowIcon
@@ -187,6 +188,27 @@ private fun ChannelRadio(selected: Boolean) {
                     alpha = dot
                 }
                 .background(palette.onAction, CircleShape)
+        )
+    }
+}
+
+@Composable
+internal fun ChannelShareButton(
+    onClick: () -> Unit
+) {
+    val palette = LocalPaperPalette.current
+    Box(
+        modifier = Modifier
+            .size(48.dp)
+            .clip(CircleShape)
+            .pressScaleClickable(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            imageVector = PaperIcons.Share,
+            contentDescription = stringResource(R.string.channel_share_action),
+            tint = palette.inkFaint,
+            modifier = Modifier.size(19.dp)
         )
     }
 }

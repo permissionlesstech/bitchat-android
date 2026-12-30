@@ -60,6 +60,8 @@ internal fun WearNavHost(
             when (val target = request.target) {
                 WearLaunchTarget.Chat -> navigation.openChat()
                 is WearLaunchTarget.Dm -> navigation.openDmFromNotification(target.peerID)
+                is WearLaunchTarget.CrewRadar ->
+                    navigation.openCrewRadarFromNotification(target.conversationID)
             }
             onLaunchRequestHandled(request.id)
         }
@@ -111,6 +113,10 @@ internal fun WearNavHost(
                     active = !isBackground,
                     onNavigate = if (isBackground) { _ -> } else ::push,
                     onBack = if (isBackground) { {} } else { { back() } },
+                    onGroupGone = {
+                        lastMove = WearNavMove.Back
+                        navigation.openChat()
+                    },
                     onQuit = onQuit,
                     onGestureOwned = if (isBackground) { _ -> } else { owned ->
                         screenOwnsGesture = owned

@@ -10,6 +10,7 @@ import android.util.Log
 import androidx.core.app.NotificationManagerCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ProcessLifecycleOwner
+import com.bitchat.android.groups.crew.CrewFindForegroundState
 import com.bitchat.android.groups.crew.CrewSharingNotificationState
 import com.bitchat.android.groups.crew.CrewSharingSnapshot
 import com.bitchat.android.groups.crew.hasPreciseLocationPermission
@@ -475,7 +476,7 @@ class MeshForegroundService : LocalizedService() {
             val type = foregroundServiceTypes(
                 meshActive = hasMeshLease(this),
                 locationGranted = hasPreciseLocationPermission(this),
-                isSharingLocation = sharing.isSharing
+                isSharingLocation = sharing.isSharing || CrewFindForegroundState.usesLocation.value
             )
             try {
                 startForeground(NOTIFICATION_ID, notification, type)

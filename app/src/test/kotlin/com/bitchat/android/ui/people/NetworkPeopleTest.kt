@@ -1,6 +1,7 @@
 package com.bitchat.android.ui.people
 
 import com.bitchat.android.groups.GroupMember
+import com.bitchat.android.model.avatarInitial
 import com.bitchat.android.ui.theme.DarkPaperPalette
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals

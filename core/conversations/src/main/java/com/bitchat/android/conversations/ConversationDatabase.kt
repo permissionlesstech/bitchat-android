@@ -205,12 +205,28 @@ internal class ConversationDatabase(
         }
     }
 
-    fun markRead(messageID: String) = messageRows.markRead(writableDatabase, messageID)
+    fun loadUnreadMessageIDs(): Map<String, Set<String>> =
+        reader.loadUnreadMessageIDs(readableDatabase)
 
-    fun setConversationRead(conversationID: String, isRead: Boolean): String? {
-        val resolved = aliasIndex.resolve(writableDatabase, conversationID)
-        return writableDatabase.inTransaction {
-            messageRows.setConversationRead(this, resolved, isRead)
+    /**
+     * Marks everything stored for [conversationID] and its [aliases] read except
+     * [notShownMessageIDs], or its latest incoming message unread. Without an incoming one it is the
+     * latest of any kind.
+     */
+    fun setConversationRead(
+        conversationID: String,
+        aliases: Set<String>,
+        isRead: Boolean,
+        notShownMessageIDs: Set<String> = emptySet()
+    ) {
+        writableDatabase.inTransaction {
+            val resolved = aliasIndex.resolve(this, conversationID)
+            if (isRead) {
+                aliases.mapTo(mutableSetOf(resolved)) { aliasIndex.resolve(this, it) }
+                    .forEach { messageRows.markConversationRead(this, it, notShownMessageIDs) }
+            } else {
+                messageRows.markConversationUnread(this, resolved)
+            }
         }
     }
 
@@ -272,8 +288,9 @@ internal class ConversationDatabase(
 
     /**
      * Stores [message] in the place of [oldMessageID], keeping its arrival position, so a message
-     * that learns its shared ID does not move to the end of the conversation. Falls back to a
-     * plain upsert when the old row is gone or the new ID is already stored.
+     * that learns its shared ID does not move to the end of the conversation. It stays read if the
+     * old row was, or if [isRead] says so. Falls back to a plain upsert when the old row is gone or
+     * the new ID is already stored.
      */
     fun replaceMessage(
         oldMessageID: String,
@@ -284,15 +301,17 @@ internal class ConversationDatabase(
         isRead: Boolean
     ): ConversationUpsertResult {
         val normalizedID = conversationID.trim()
+        var isNowRead = isRead
         val replaced = writableDatabase.inTransaction {
             if (normalizedID.isBlank() || deletions.isDeleted(this, message.id)) {
                 null
             } else {
-                messageRows.replace(this, oldMessageID, normalizedID, message, isRead)
+                isNowRead = isRead || messageRows.isRead(this, oldMessageID)
+                messageRows.replace(this, oldMessageID, normalizedID, message, isNowRead)
             }
         }
         return replaced
-            ?: upsertMessage(normalizedID, aliases, displayName, message, isRead).let { result ->
+            ?: upsertMessage(normalizedID, aliases, displayName, message, isNowRead).let { result ->
                 result.copy(
                     orphanedMediaPaths = result.orphanedMediaPaths + deleteMessage(oldMessageID)
                 )

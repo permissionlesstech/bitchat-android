@@ -27,7 +27,6 @@ import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -35,7 +34,6 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import com.bitchat.android.R
 import com.bitchat.android.chat.QrScan
-import com.bitchat.android.core.ui.component.paper.PaperIcons
 import com.bitchat.android.groups.GroupContact
 import com.bitchat.android.groups.GroupSupport
 import com.bitchat.android.ui.groups.GroupCandidateList
@@ -71,11 +69,11 @@ class PeoplePagesMotionTest {
         })
         .around(compose)
 
-    private fun show(fontScale: Float = 1f, content: @Composable () -> Unit) {
+    private fun show(content: @Composable () -> Unit) {
         compose.setContent {
             CompositionLocalProvider(
                 LocalResources provides labelResources(),
-                LocalDensity provides Density(1f, fontScale)
+                LocalDensity provides Density(1f)
             ) {
                 Box(Modifier.width(340.dp)) { content() }
             }
@@ -104,8 +102,6 @@ class PeoplePagesMotionTest {
     }
 
     private fun top(node: SemanticsNodeInteraction) = node.getUnclippedBoundsInRoot().top.value
-    private fun centre(node: SemanticsNodeInteraction) =
-        node.getUnclippedBoundsInRoot().let { (it.left.value + it.right.value) / 2 }
 
     private fun assertGlides(frames: List<Float>, share: Float = 0.3f) {
         val way = abs(frames.last() - frames.first())
@@ -129,30 +125,6 @@ class PeoplePagesMotionTest {
         assertEquals(120f, opening.last() - opening.first(), 1f)
         assertGlides(opening)
         assertGlides(framesOf(below) { isVisible = false })
-    }
-
-    @Test
-    fun `the round buttons glide apart for one that arrives`() = roundButtonsGlide(fontScale = 1f)
-
-    /** Where there is room for two at full width, but not for three. */
-    @Test
-    fun `the round buttons get narrower bit by bit in large type`() = roundButtonsGlide(fontScale = 1.6f)
-
-    private fun roundButtonsGlide(fontScale: Float) {
-        var isNear by mutableStateOf(false)
-        show(fontScale) {
-            OverviewActions {
-                OverviewAction("Message", PaperIcons.MessageCircle, onClick = {})
-                OverviewAction("Talk", PaperIcons.Radio, onClick = {}, isVisible = isNear)
-                OverviewAction("Mute", PaperIcons.Bell, onClick = {})
-            }
-        }
-        listOf("Message", "Mute").forEach { label ->
-            val node = compose.onNodeWithContentDescription(label)
-            assertGlides(framesOf({ centre(node) }) { isNear = true })
-            assertGlides(framesOf({ centre(node) }) { isNear = false })
-        }
-        compose.onNodeWithContentDescription("Talk").assertDoesNotExist()
     }
 
     @Test

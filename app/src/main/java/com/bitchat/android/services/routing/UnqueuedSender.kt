@@ -4,8 +4,8 @@ import android.content.Context
 import android.util.Log
 import com.bitchat.android.conversations.ContactDirectory
 import com.bitchat.android.conversations.GeohashAliasRegistry
-import com.bitchat.android.favorites.FavoriteControlMessage
 import com.bitchat.android.identity.ContactIdentityResolver
+import com.bitchat.android.invite.FriendInviteSupport
 import com.bitchat.android.mesh.MeshService
 import com.bitchat.android.model.ReadReceipt
 import com.bitchat.android.nostr.dm.NostrTransport
@@ -89,16 +89,26 @@ internal class UnqueuedSender(
         }
     }
 
-    fun sendFavoriteNotification(toPeerID: String, isFavorite: Boolean) {
+    fun sendFavoriteNotification(
+        toPeerID: String,
+        isFavorite: Boolean,
+        recipientNpubHint: String? = null,
+        customFavoritePayload: String? = null
+    ) {
         val resolution = ContactDirectory.resolve(toPeerID)
         val meshTarget = resolution.meshPeerID ?: toPeerID.takeIf { ContactIdentityResolver.isMeshPeerId(it) }
         if (meshTarget != null && mesh.getPeerInfo(meshTarget)?.isConnected == true && mesh.hasEstablishedSession(meshTarget)) {
             val myNpub = try { NostrIdentityBridge.getCurrentNostrIdentity(context)?.npub } catch (_: Exception) { null }
-            val content = FavoriteControlMessage.encode(isFavorite, myNpub)
             val nickname = mesh.getPeerNicknames()[meshTarget] ?: meshTarget
+            val content = FriendInviteSupport.meshFavoriteControl(context, mesh, meshTarget, isFavorite, myNpub)
             mesh.sendPrivateMessage(content, meshTarget, nickname, null)
         } else {
-            nostr.sendFavoriteNotification(resolution.noiseKeyHex ?: toPeerID, isFavorite)
+            nostr.sendFavoriteNotification(
+                to = resolution.noiseKeyHex ?: toPeerID,
+                isFavorite = isFavorite,
+                customFavoritePayload = customFavoritePayload,
+                recipientNpubHint = recipientNpubHint
+            )
         }
     }
 

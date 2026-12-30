@@ -29,8 +29,8 @@
     <string name="group_add_members_optional">إضافة أعضاء (اختياري)</string>
     <string name="group_add_members">إضافة أعضاء</string>
     <string name="group_add_selected">إضافة</string>
-    <string name="group_no_candidates_create">لا يوجد حاليًا أشخاص قريبون أو مفضّلون يمكن إضافتهم. يمكنك إنشاء المجموعة الآن وإضافة الأشخاص لاحقًا.</string>
-    <string name="group_no_candidates">لا يوجد حاليًا أشخاص آخرون قريبون أو مفضّلون يمكن إضافتهم.</string>
+    <string name="group_no_candidates_create">لا يوجد حاليًا أشخاص على شبكة mesh أو مفضّلون يمكن إضافتهم. يمكنك إنشاء المجموعة الآن وإضافة الأشخاص لاحقًا.</string>
+    <string name="group_no_candidates">لا يوجد حاليًا أشخاص آخرون على شبكة mesh أو مفضّلون يمكن إضافتهم.</string>
     <string name="group_info">معلومات المجموعة</string>
     <string name="group_members">الأعضاء</string>
     <string name="group_members_summary">الأعضاء: %1$d من %2$d · مشفّرة</string>
@@ -81,7 +81,7 @@
     <string name="group_already_member">سبق أن انضم %1$s إلى المجموعة</string>
     <string name="group_not_supported">يستخدم %1$s إصدارًا من التطبيق لا يدعم المجموعات الخاصة</string>
     <string name="group_support_unknown">لم يتأكد بعد أن تطبيق %1$s يدعم المجموعات الخاصة، حاول مرة أخرى بعد لحظات</string>
-    <string name="group_not_reachable">ليس %1$s قريبًا ولا يمكن الوصول إليه عبر Nostr</string>
+    <string name="group_not_reachable">ليس %1$s على شبكة mesh ولا يمكن الوصول إليه عبر Nostr</string>
     <string name="group_cannot_remove_creator">لا يمكن إزالة منشئ المجموعة</string>
     <string name="group_cannot_demote_creator">يبقى منشئ المجموعة مشرفًا دائمًا</string>
     <string name="group_unavailable">هذه المجموعة الخاصة غير متاحة</string>
@@ -105,9 +105,6 @@
     </plurals>
     <string name="crew_alert_sos">أرسل %1$s نداء SOS</string>
     <string name="crew_alert_need_help">يحتاج %1$s إلى مساعدة</string>
-    <string name="crew_alert_show_position">اعرض موقعي لمعرفة الطريق</string>
-    <string name="crew_show_position">اعرض موقعي</string>
-    <string name="crew_show_position_note">على هذا الهاتف فقط. لا تتم مشاركته.</string>
     <string name="crew_offer_share_title">مشاركة موقعك؟</string>
     <string name="crew_offer_share_text">ليتمكن #%1$s من العثور عليك. يمكنك الإيقاف في أي وقت.</string>
     <string name="crew_offer_share_confirm">مشاركة</string>
@@ -116,6 +113,7 @@
     <string name="crew_compass">البوصلة</string>
     <string name="cd_crew_compass">البوصلة، تدير الرادار مع حركة هاتفك</string>
     <string name="crew_radar_one_pin">لا يشارك موقعه سوى %1$s.</string>
+    <string name="crew_radar_one_seen">أظهر موقعك لترى أين كان %1$s.</string>
     <string name="crew_radar_center_local">أنت في المركز · موقعك غير مُشارَك</string>
     <string name="crew_radar_center_member">المسافات من %1$s</string>
     <string name="crew_radar_center_middle">المركز وسط الرفاق</string>
@@ -215,7 +213,12 @@
     <string name="crew_distance_meters">%1$d م</string>
     <string name="crew_distance_kilometers">%1$s كم</string>
     <string name="cd_crew_battery">البطارية %1$d بالمئة</string>
-    <string name="crew_privacy_footer">مشفّر · في الذاكرة فقط</string>
+    <string name="crew_findable_title">السماح لفريقي بالعثور عليّ</string>
+    <string name="crew_findable_note">تنقل الهواتف القريبة مكانك، حتى دون شبكة أو GPS.</string>
+    <string name="crew_help_find_title">المساعدة في العثور على الآخرين</string>
+    <string name="crew_help_find_note">يُشارَك موقعك مشفّرًا مع فريق الشخص القريب منك فقط.</string>
+    <string name="crew_last_seen">آخر ظهور</string>
+    <string name="crew_privacy_footer">مشفّر · يُحفظ آخر ظهور لمدة 24 ساعة</string>
     <string name="crew_direction_n">ش</string>
     <string name="crew_direction_ne">ش ق</string>
     <string name="crew_direction_e">ق</string>
@@ -237,7 +240,6 @@
     <string name="cd_messages_unread">الرسائل، توجد رسائل غير مقروءة</string>
     <string name="profile_title">الملف الشخصي</string>
     <string name="person_mute">كتم</string>
-    <string name="person_muted">مكتوم</string>
     <string name="person_message">مراسلة</string>
     <string name="person_groups_in_common">المجموعات المشتركة</string>
     <string name="shared_media_title">الوسائط المشتركة</string>
@@ -272,7 +274,7 @@
     <string name="command_pass">تعيين كلمة مرور القناة</string>
     <string name="command_pass_next">اكتب كلمة مرور جديدة ثم أرسل</string>
     <string name="erase_everything">محو كل شيء</string>
-    <string name="chat_empty_mesh">لا أحد بالقرب منك بعد</string>
+    <string name="chat_empty_mesh">لا أحد على شبكة mesh بعد</string>
     <string name="chat_empty_mesh_next">اطلب من شخص قريب أن يفتح bitchat، أو تحدّث عبر الإنترنت في إحدى القنوات.</string>
     <string name="chat_empty_mesh_channels">فتح القنوات</string>
     <string name="chat_empty">لا رسائل بعد</string>
@@ -298,7 +300,7 @@
     <string name="first_hop_name_action">هذا أنا</string>
     <string name="first_hop_live_title">والآن جرّبها فعلًا</string>
     <string name="first_hop_live_body">يستخدم bitchat تقنية Bluetooth للعثور على الهواتف من حولك.</string>
-    <string name="first_hop_live_action">تشغيل الدردشة القريبة</string>
+    <string name="first_hop_live_action">تشغيل محادثة mesh</string>
 
     <!-- Notifications -->
     <string name="notification_messages_from_people">الرسائل: %1$d · الأشخاص: %2$d</string>
@@ -363,7 +365,7 @@
     <string name="cd_delivery_partial">جارٍ إرسال الرسالة، تم تسليم %1$d من %2$d من الأجزاء</string>
     <string name="a11y_incoming_message">رسالة جديدة من %1$s: %2$s</string>
     <string name="a11y_incoming_voice_message">رسالة صوتية</string>
-    <string name="offline_not_in_mesh">ليس قريبًا</string>
+    <string name="offline_not_in_mesh">ليس على شبكة mesh</string>
     <string name="offline_reachable_via_nostr">عبر الإنترنت</string>
     <string name="delete">حذف</string>
     <string name="clear">مسح</string>
@@ -423,8 +425,6 @@
     <string name="you">أنت</string>
     <string name="cd_teleported">منتقل آنيًا</string>
     <string name="cd_open_location_channels">فتح إعدادات الموقع والقنوات</string>
-    <string name="cd_connected_peers">الأقران المتصلون</string>
-    <string name="cd_geohash_participants">المشاركون في geohash</string>
     <string name="cd_handshake_failed">فشلت المصافحة</string>
 
     <!-- One-shot private-media downgrade consent -->
@@ -590,9 +590,9 @@
     <string name="hotspot_disconnect_confirm">قطع الاتصال والبدء</string>
 
     <!-- Generic content descriptions -->
-    <string name="cd_direct_wifi_aware">قريب عبر Wi-Fi</string>
-    <string name="cd_direct_bluetooth">قريب عبر Bluetooth</string>
-    <string name="cd_routed_mesh">قريب عبر هواتف أخرى</string>
+    <string name="cd_direct_wifi_aware">mesh عبر Wi-Fi</string>
+    <string name="cd_direct_bluetooth">mesh عبر Bluetooth</string>
+    <string name="cd_routed_mesh">mesh عبر هواتف أخرى</string>
     <string name="cd_open_map">فتح الخريطة</string>
     <string name="cd_remove_bookmark">إزالة الإشارة المرجعية</string>
     <string name="notification_action_quit_bitchat">إنهاء bitchat</string>
@@ -652,7 +652,7 @@
     <string name="location_channels_desc">محادثات حسب الموقع التقريبي. لا تتم أبدًا مشاركة موقع GPS الدقيق.</string>
 
     <!-- Location channels sheet: sections and Tor routing -->
-    <string name="section_nearby">بالقرب منك</string>
+    <string name="section_nearby">Mesh</string>
 
     <!-- People sheet -->
     <string name="people_count_title">الأشخاص (%1$d)</string>
@@ -682,7 +682,6 @@
     <string name="place_feed_search">البحث في المنشورات</string>
     <string name="place_feed_search_placeholder">ابحث عن منشورات أو @أسماء</string>
     <string name="place_feed_scope_live">بالقرب منك</string>
-    <string name="place_feed_scope_remote">منتقل آنيًا</string>
     <string name="place_feed_sort_latest">الأحدث</string>
     <string name="place_feed_sort_top">الأبرز</string>
     <string name="place_feed_filter_all">الكل</string>
@@ -982,9 +981,9 @@
     <!-- Walkie-talkie -->
     <string name="walkie_title">اللاسلكي</string>
     <string name="cd_open_walkie">فتح اللاسلكي</string>
-    <string name="walkie_nearby_count">بالقرب منك: %1$d</string>
+    <string name="walkie_nearby_count">على شبكة mesh: %1$d</string>
     <string name="walkie_online_count">متصل الآن: %1$d</string>
-    <string name="walkie_nearby_and_online_count">بالقرب منك: %1$d · متصل الآن: %2$d</string>
+    <string name="walkie_nearby_and_online_count">على شبكة mesh: %1$d · متصل الآن: %2$d</string>
     <string name="walkie_hold_to_talk">اضغط مطوّلًا للتحدث</string>
     <string name="walkie_on_air">على الهواء</string>
     <string name="walkie_recording">جارٍ التسجيل</string>
@@ -1004,10 +1003,10 @@
     <string name="walkie_a11y_previous_channel">القناة السابقة</string>
     <string name="walkie_alone_title">لا أحد في النطاق بعد</string>
     <string name="walkie_alone_hint">اطلب من شخص قريب أن يفتح bitchat. يمكنك التحدث فور ظهوره.</string>
-    <string name="nearby_card_title">تشغيل الدردشة القريبة</string>
+    <string name="nearby_card_title">تشغيل محادثة mesh</string>
     <string name="nearby_card_body">راسِل من حولك عبر البلوتوث دون الحاجة إلى إنترنت.</string>
     <string name="nearby_card_location_note">يحتاج Android أيضًا إلى الوصول إلى الموقع للعثور على أجهزة البلوتوث. لا يتتبّعك bitchat أبدًا.</string>
-    <string name="nearby_off">الدردشة القريبة متوقفة</string>
+    <string name="nearby_off">محادثة mesh متوقفة</string>
     <string name="nearby_bluetooth_off">البلوتوث متوقف</string>
     <string name="nearby_location_off">الموقع متوقف</string>
     <string name="turn_on">تشغيل</string>
@@ -1032,9 +1031,9 @@
     <string name="about_mesh_bridge_no_cell">لا خلية التقاء بعد — يلزم إذن الموقع أو قرين قريب يعمل كجسر</string>
     <string name="bridge_people_section_title">عبر الجسر</string>
     <string name="cd_bridge_scope_bridged">عبر الجسر: تصل الرسائل أيضًا إلى من هم على الجانب الآخر من جسر mesh</string>
-    <string name="cd_bridge_scope_nearby_only">القريبون فقط: تبقى الرسائل ضمن نطاق الراديو المحلي</string>
-    <string name="bridge_scope_bridged_hint">القريبون + الإنترنت</string>
-    <string name="bridge_scope_nearby_only">القريبون فقط</string>
+    <string name="cd_bridge_scope_nearby_only">mesh فقط: تبقى الرسائل ضمن نطاق الراديو المحلي</string>
+    <string name="bridge_scope_bridged_hint">mesh + الإنترنت</string>
+    <string name="bridge_scope_nearby_only">mesh فقط</string>
     <string name="cd_bridged_message">وصلت عبر جسر mesh</string>
     <string name="cd_bridged_peers">الأشخاص عبر الجسر: %1$d</string>
 
@@ -1097,7 +1096,7 @@
     <string name="attach_camera">الكاميرا</string>
     <string name="cd_attach">إرفاق</string>
     <string name="attachment_to">إلى %1$s</string>
-    <string name="attachment_to_nearby">إلى كل من بالقرب</string>
+    <string name="attachment_to_nearby">إلى كل من على شبكة mesh</string>
     <string name="media_waiting_for">جارٍ الاتصال بـ %1$s…</string>
     <string name="media_not_sent">تعذّر إرسال ذلك. حاول مرة أخرى.</string>
     <string name="voice_seconds_left">بقي %1$d ث</string>
@@ -1150,6 +1149,8 @@
     <string name="cmd_unknown">أمر غير معروف: %1$s. اكتب / لعرض كل الأوامر</string>
     <string name="channel_join_protected">تعذّر الانضمام إلى %1$s: القنوات المحمية بكلمة مرور لا تعمل بعد</string>
     <string name="channel_send_protected">لم يُرسل: لا يمكن الكتابة بعد في القنوات المحمية بكلمة مرور</string>
+    <string name="composer_channel_protected">لا يمكن الكتابة بعد في القنوات المحمية بكلمة مرور</string>
+    <string name="composer_reach_waiting">تُرسل عندما يصبح في المتناول</string>
     <string name="geohash_not_sent_location">لم يُرسل: موقعك لم يعد متاحًا. للكتابة هناك، شغّل الموقع أو استخدم الانتقال الآني إلى ذلك المكان</string>
     <string name="chat_blocked_person">لقد حظرت %1$s. ألغِ الحظر لتتمكن من الكتابة</string>
     <string name="cmd_blocked">تم حظر %1$s</string>
@@ -1157,7 +1158,7 @@
     <string name="cmd_not_blocked">لا يوجد حظر على %1$s</string>
     <string name="cmd_blocked_count">عدد المحظورين: %1$d</string>
     <string name="favorite_removed_notice">لم تعد في مفضّلة %1$s. ستتوقف الرسائل عبر Nostr حتى يضيف كلٌّ منكما الآخر إلى المفضّلة من جديد.</string>
-    <string name="media_error_unreachable">لم يُرسل. هذا الشخص ليس قريبًا ولا يمكن الوصول إليه عبر الإنترنت.</string>
+    <string name="media_error_unreachable">لم يُرسل. هذا الشخص ليس على شبكة mesh ولا يمكن الوصول إليه عبر الإنترنت.</string>
     <string name="media_error_busy">لم يُرسل. ما زال ملف آخر قيد الإرسال. حاول مرة أخرى بعد قليل.</string>
     <string name="media_error_too_large_nearby">لم يُرسل. هذا الملف أكبر من أن يُرسل بدون إنترنت.</string>
     <string name="media_error_not_encrypted">لم يُرسل. لا يستطيع تطبيق الطرف الآخر استقبال ملفات مشفّرة الآن.</string>
@@ -1172,21 +1173,21 @@
     <string name="cd_mention_person">الإشارة إلى %1$s</string>
     <!-- Notices on the mesh board -->
     <string name="notices_title">الإعلانات</string>
-    <string name="notices_channels_subtitle">اترك إعلانًا للأشخاص القريبين</string>
+    <string name="notices_channels_subtitle">اترك إعلانًا للأشخاص على شبكة mesh</string>
     <string name="notices_composer_placeholder">اكتب إعلانًا</string>
     <string name="notices_empty_title">لا إعلانات بعد</string>
-    <string name="notices_empty_body">يبقى الإعلان ظاهرًا لكل من هم بالقرب، حتى بعد مغادرتك.</string>
+    <string name="notices_empty_body">يبقى الإعلان ظاهرًا لكل من هم على شبكة mesh، حتى بعد مغادرتك.</string>
     <string name="notices_replaces_oldest">سيحلّ هذا محل أقدم إعلان لك.</string>
     <string name="notices_hide">إخفاء على هذا الهاتف</string>
     <string name="notices_delete_title">حذف الإعلان؟</string>
-    <string name="notices_delete_text">سيُزال أيضًا من الهواتف القريبة، ومن البقية عند عودتها إلى النطاق.</string>
+    <string name="notices_delete_text">سيُزال أيضًا من الهواتف الموجودة على شبكة mesh، ومن البقية عند عودتها إلى النطاق.</string>
     <plurals name="notices_from_others">
-        <item quantity="zero">لا إعلانات من القريبين</item>
-        <item quantity="one">إعلان واحد من القريبين</item>
-        <item quantity="two">إعلانان من القريبين</item>
-        <item quantity="few">%d إعلانات من القريبين</item>
-        <item quantity="many">%d إعلانًا من القريبين</item>
-        <item quantity="other">%d إعلان من القريبين</item>
+        <item quantity="zero">لا إعلانات من أشخاص على شبكة mesh</item>
+        <item quantity="one">إعلان واحد من أشخاص على شبكة mesh</item>
+        <item quantity="two">إعلانان من أشخاص على شبكة mesh</item>
+        <item quantity="few">%d إعلانات من أشخاص على شبكة mesh</item>
+        <item quantity="many">%d إعلانًا من أشخاص على شبكة mesh</item>
+        <item quantity="other">%d إعلان من أشخاص على شبكة mesh</item>
     </plurals>
 
     <!-- Camera, live video and video messages -->
@@ -1210,7 +1211,7 @@
     <string name="video_preparing">جارٍ تجهيز الفيديو…</string>
     <string name="video_finishing">جارٍ الإنهاء…</string>
     <string name="video_mode_clip">فيديو</string>
-    <string name="video_live_nobody_nearby">لا أحد بالقرب لمشاهدة البث المباشر. سيُسجَّل مقطع بدلًا من ذلك.</string>
+    <string name="video_live_nobody_nearby">لا أحد على شبكة mesh لمشاهدة البث المباشر. سيُسجَّل مقطع بدلًا من ذلك.</string>
     <string name="video_live_not_in_chat">البث المباشر غير ممكن في هذه المحادثة بعد. سيُسجَّل مقطع بدلًا من ذلك.</string>
     <string name="video_live_busy">%1$s في بث مباشر بالفعل على mesh</string>
     <string name="video_quality_low">منخفضة</string>
@@ -1239,4 +1240,34 @@
     <string name="photo_capture_failed">تعذّر التقاط الصورة</string>
     <string name="cd_shutter">التقط صورة أو سجّل فيديو</string>
     <string name="cd_stop_recording">إيقاف التسجيل</string>
+    <string name="friend_invite_title">دعوة وإضافة أصدقاء</string>
+    <string name="friend_invite_tab_my_invite">دعوتي</string>
+    <string name="friend_invite_tab_add_friend">إضافة صديق</string>
+    <string name="friend_invite_qr_title">امسح الرمز لإضافتي</string>
+    <string name="friend_invite_subtitle">شارك هذا الرابط أو رمز QR مع صديق. النقر عليه يربطكما بتشفير تام بين الطرفين — عبر الإنترنت باستخدام Nostr ودون اتصال عبر شبكة بلوتوث.</string>
+    <string name="friend_invite_share">مشاركة رابط الدعوة</string>
+    <string name="friend_invite_copy">نسخ رابط الدعوة</string>
+    <string name="friend_invite_paste_label">أو الصق رابط دعوة</string>
+    <string name="friend_invite_add">إضافة</string>
+    <string name="friend_invite_share_payload">أضفني (@%1$s) على bitchat للدردشة بخصوصية — حتى دون اتصال:\n%2$s\n\nاحصل على bitchat: %3$s / %4$s</string>
+    <string name="friend_invite_error_invalid">لا يبدو هذا رابط دعوة bitchat صالحًا.</string>
+    <string name="friend_invite_error_identity_unavailable">مفاتيح هويتك ليست جاهزة بعد. حاول مجددًا بعد لحظة.</string>
+    <string name="friend_invite_error_self">هذا رابط الدعوة الخاص بك — شاركه مع صديق بدلًا من ذلك.</string>
+    <string name="friend_invite_error_blocked">لقد حظرت هذا الشخص. ألغِ الحظر من الإعدادات أولًا.</string>
+    <string name="friend_invite_confirm">%1$s يدعوك إلى الدردشة. سيصبح كل منكما في مفضلة الآخر.</string>
+    <string name="group_invite_link">الدعوة عبر رابط</string>
+    <string name="group_invite_explanation">شارك هذا مع من تريد انضمامه. بعد أن يقبل، أضفه من “%1$s”.</string>
+    <string name="group_invite_qr_title">امسح الرمز للانضمام</string>
+    <string name="group_invite_share_payload">انضم إلى “%1$s” على bitchat:\n%2$s\n\nاحصل على bitchat: %3$s / %4$s</string>
+    <string name="group_invite_replies">أضافوك</string>
+    <string name="group_invite_confirm">%1$s يدعوك إلى هذه المجموعة. اقبل ليتمكن من إضافتك.</string>
+    <string name="group_invite_accept">قبول</string>
+    <string name="group_invite_accepted">قبلت الدعوة إلى %1$s. يمكن لـ %2$s إضافتك الآن.</string>
+    <string name="group_invite_error_member">أنت بالفعل في هذه المجموعة.</string>
+    <string name="friend_invite_error_conflict">لا يطابق هذا الرابط الشخص الذي تعرفه بالفعل. اطلب منه رابطًا جديدًا.</string>
+    <string name="channel_share_action">مشاركة القناة</string>
+    <string name="channel_share_payload">انضم إلى قناة #%1$s على bitchat: bitchat://geohash/%1$s — جديد على bitchat؟ حمّله من %2$s / %3$s ثم اكتب #%1$s ضمن قنوات الموقع.</string>
+    <string name="channel_share_precision_title">مشاركة قناة موقع دقيقة؟</string>
+    <string name="channel_share_precision_message">تغطي هذه القناة منطقة صغيرة. الدعوة عبر الرسائل تظهر لمشغّل الشبكة والجهازين — وتكشف الاهتمام بذلك المكان، وليس فقط أن شخصًا يستخدم bitchat.</string>
+    <string name="channel_share_precision_confirm">المشاركة على أي حال</string>
 </resources>

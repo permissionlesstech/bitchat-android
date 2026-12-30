@@ -42,7 +42,7 @@ import com.bitchat.android.features.walkie.WalkieTalkieRules
 import com.bitchat.android.features.walkie.WalkieTarget
 import com.bitchat.android.model.PeerIdentity
 import com.bitchat.android.ui.theme.BitchatMotion
-import com.bitchat.android.ui.theme.LocalBitchatPalette
+import com.bitchat.android.ui.theme.LocalPaperPalette
 import com.bitchat.android.ui.theme.colorForPeer
 import com.bitchat.watch.ui.WearSwap
 import com.bitchat.watch.ui.easedCountWidth
@@ -50,18 +50,18 @@ import com.bitchat.watch.ui.theme.ChatVisualTokens
 import kotlin.math.PI
 import kotlin.math.sin
 
-/** "#mesh · 3" or "@alice", with a light that breathes while a live route is up. */
+/** "Mesh 3" or "alice", with a light that breathes while a live route is up. */
 @Composable
 internal fun WalkieChannelLine(
     target: WalkieTarget,
-    peerCount: Int,
+    /** How many would hear us, where that is not just one person. */
+    count: Int?,
     live: Boolean,
     active: Boolean,
     showCancelHint: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    val palette = LocalBitchatPalette.current
-    val colors = MaterialTheme.colorScheme
+    val palette = LocalPaperPalette.current
     AnimatedContent(
         targetState = showCancelHint,
         transitionSpec = {
@@ -73,15 +73,15 @@ internal fun WalkieChannelLine(
     ) { hint ->
         if (hint) {
             Text(
-                text = "slide off to cancel",
-                style = ChatVisualTokens.TimestampStyle,
-                color = palette.textTertiary,
+                text = "Slide off to cancel",
+                style = ChatVisualTokens.HintStyle,
+                color = palette.inkFaint,
                 maxLines = 1,
                 modifier = Modifier.clearAndSetSemantics { },
             )
         } else {
             val dotColor by animateColorAsState(
-                targetValue = if (live) colors.primary else palette.textTertiary,
+                targetValue = if (live) palette.accentGreen else palette.inkFaint,
                 animationSpec = tween(BitchatMotion.STANDARD_MS),
                 label = "walkieLinkDot",
             )
@@ -96,10 +96,10 @@ internal fun WalkieChannelLine(
                 null
             }
             val (name, nameColor) = when (target) {
-                WalkieTarget.PublicMesh -> "#mesh" to colors.primary
+                WalkieTarget.PublicMesh -> "Mesh" to palette.ink
                 is WalkieTarget.Direct ->
-                    "@${target.displayName}" to colorForPeer(PeerIdentity.mesh(target.peerID), palette)
-                is WalkieTarget.Group -> "#${target.name}" to colors.primary
+                    target.displayName to colorForPeer(PeerIdentity.mesh(target.peerID), palette)
+                is WalkieTarget.Group -> target.name to palette.ink
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(
@@ -111,19 +111,19 @@ internal fun WalkieChannelLine(
                 )
                 Text(
                     text = name,
-                    style = ChatVisualTokens.SystemActionStyle,
+                    style = ChatVisualTokens.SenderStyle,
                     color = nameColor,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.padding(start = 5.dp).weight(1f, fill = false),
                 )
-                if (target == WalkieTarget.PublicMesh) {
+                if (count != null) {
                     Text(
-                        text = " · $peerCount",
-                        style = ChatVisualTokens.SystemActionStyle,
-                        color = colors.onSurfaceVariant,
+                        text = "$count",
+                        style = ChatVisualTokens.MonoValueStyle,
+                        color = palette.inkFaint,
                         maxLines = 1,
-                        modifier = Modifier.easedCountWidth(),
+                        modifier = Modifier.padding(start = 6.dp).easedCountWidth(),
                     )
                 }
             }
@@ -139,6 +139,8 @@ internal fun WalkieStatus(
     mode: WalkieMode,
     isLive: Boolean,
     readiness: WalkieReadiness,
+    /** A group is only ever heard live. */
+    isGroup: Boolean,
     talkerLabel: String?,
     talkerColor: Color?,
     outcome: WalkieOutcome?,
@@ -147,31 +149,31 @@ internal fun WalkieStatus(
     modifier: Modifier = Modifier,
 ) {
     val colors = MaterialTheme.colorScheme
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
     val headline: Pair<String, Color> = when {
-        mode == WalkieMode.CANCEL_ARMED -> "lift to cancel" to colors.error
-        mode == WalkieMode.SENDING -> "sending…" to colors.primary
-        mode == WalkieMode.ON_AIR -> (if (isLive) "on air" else "recording") to accent
+        mode == WalkieMode.CANCEL_ARMED -> "Lift to cancel" to colors.onSurface
+        mode == WalkieMode.SENDING -> "Sending…" to colors.onSurface
+        mode == WalkieMode.ON_AIR -> (if (isLive) "On air" else "Recording") to accent
         outcome != null -> when (outcome) {
-            WalkieOutcome.SENT -> "sent" to colors.primary
-            WalkieOutcome.SENT_AT_LIMIT -> "sent · 1 min limit" to colors.primary
-            WalkieOutcome.CANCELED -> "canceled" to colors.onSurfaceVariant
-            WalkieOutcome.TOO_SHORT -> "hold longer" to palette.accentOrange
-            WalkieOutcome.FAILED -> "mic unavailable" to colors.error
+            WalkieOutcome.SENT -> "Sent" to colors.onSurface
+            WalkieOutcome.SENT_AT_LIMIT -> "Sent · 1 min limit" to colors.onSurface
+            WalkieOutcome.CANCELED -> "Canceled" to colors.onSurfaceVariant
+            WalkieOutcome.TOO_SHORT -> "Hold longer" to palette.accentOrange
+            WalkieOutcome.FAILED -> "Mic unavailable" to colors.error
         }
         mode == WalkieMode.RECEIVING && talkerLabel != null -> talkerLabel to (talkerColor ?: colors.primary)
-        else -> "hold to talk" to colors.onSurface
+        else -> "Hold to talk" to colors.onSurface
     }
     val transmitting = mode == WalkieMode.ON_AIR || mode == WalkieMode.CANCEL_ARMED || mode == WalkieMode.SENDING
     val detail = when {
         transmitting -> WalkieTalkieRules.clockLabel(elapsedMs) + " / " +
             WalkieTalkieRules.clockLabel(WalkieTalkieRules.MAX_TRANSMISSION_MS)
-        mode == WalkieMode.RECEIVING -> "talking · live"
+        mode == WalkieMode.RECEIVING -> "Talking · live"
         else -> when (readiness) {
-            WalkieReadiness.LIVE -> "live"
-            WalkieReadiness.INTERNET -> "online"
-            WalkieReadiness.VOICE_NOTE -> "no live link · note"
-            WalkieReadiness.LIVE_OFF -> "live off · note"
+            WalkieReadiness.LIVE -> "Live"
+            WalkieReadiness.INTERNET -> "Online"
+            WalkieReadiness.VOICE_NOTE -> if (isGroup) "No one in range" else "No live link · note"
+            WalkieReadiness.LIVE_OFF -> if (isGroup) "Turn on Live talk" else "Live off · note"
         }
     }
 
@@ -189,7 +191,7 @@ internal fun WalkieStatus(
             ) { (text, color) ->
                 Text(
                     text = text,
-                    style = ChatVisualTokens.SenderStyle.copy(fontSize = 15.sp, lineHeight = 18.sp),
+                    style = ChatVisualTokens.SenderStyle.copy(fontSize = 15.sp, lineHeight = 19.sp),
                     color = color,
                     textAlign = TextAlign.Center,
                     maxLines = 1,
@@ -206,7 +208,7 @@ internal fun WalkieStatus(
             Text(
                 text = shown.text,
                 style = ChatVisualTokens.TimestampStyle,
-                color = if (shown.isClock) colors.onSurface.copy(alpha = 0.8f) else palette.textTertiary,
+                color = if (shown.isClock) palette.inkMuted else palette.inkFaint,
                 textAlign = TextAlign.Center,
                 maxLines = 1,
             )

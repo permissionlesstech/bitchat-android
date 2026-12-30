@@ -4,18 +4,20 @@ import android.content.Context
 import android.util.Log
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.DeliveryStatus
+import java.io.File
+import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.io.File
-import java.util.concurrent.Executors
-import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Process-wide, serialized persistence for private conversations and the public mesh chat ([nearby]).
@@ -72,6 +74,22 @@ class ConversationRepository constructor(
         MutableStateFlow<ConversationStoreState>(ConversationStoreState.Loading)
     val storeState: StateFlow<ConversationStoreState> = _storeState.asStateFlow()
 
+    /**
+     * Called on the writer with every unread message by conversation, after each write that may have
+     * changed them. In the order of the writes, so the last call is always right.
+     */
+    @Volatile
+    internal var onUnreadChanged: ((Map<String, Set<String>>) -> Unit)? = null
+
+    private fun publishUnread() {
+        val listener = onUnreadChanged ?: return
+        try {
+            listener(database.loadUnreadMessageIDs())
+        } catch (error: Exception) {
+            Log.e(TAG, "Unable to read unread messages: ${error.message}")
+        }
+    }
+
     fun initialize(onLoaded: (PersistedConversationSnapshot) -> Unit) {
         if (!initialized.compareAndSet(false, true)) return
         enqueueSnapshotLoad(pruneFirst = true, onLoaded = onLoaded)
@@ -101,6 +119,7 @@ class ConversationRepository constructor(
                     database.failInterruptedTransfers()
                 }
                 onLoaded(database.loadInitialSnapshot())
+                publishUnread()
                 _storeState.value = ConversationStoreState.Ready
             } catch (error: Exception) {
                 Log.e(TAG, "Unable to restore private conversations", error)
@@ -143,25 +162,14 @@ class ConversationRepository constructor(
             }
         }
 
+    /** Queued at the call, not when awaited. Returns whether the message was not stored before. */
     fun upsertMessage(
         conversationID: String,
         aliases: Set<String>,
         displayName: String?,
         message: BitchatMessage,
         isRead: Boolean
-    ) {
-        scope.launch {
-            upsertMessageLocked(conversationID, aliases, displayName, message, isRead)
-        }
-    }
-
-    suspend fun upsertMessageAndWait(
-        conversationID: String,
-        aliases: Set<String>,
-        displayName: String?,
-        message: BitchatMessage,
-        isRead: Boolean
-    ): Boolean = withContext(dispatcher) {
+    ): Deferred<Boolean> = scope.async {
         upsertMessageLocked(conversationID, aliases, displayName, message, isRead)
     }
 
@@ -180,6 +188,7 @@ class ConversationRepository constructor(
             isRead = isRead
         )
         deleteStoredMedia(result.orphanedMediaPaths)
+        publishUnread()
         _storeState.value = ConversationStoreState.Ready
         result.inserted
     } catch (error: Exception) {
@@ -210,6 +219,7 @@ class ConversationRepository constructor(
             try {
                 val result = database.replaceMessageContent(messageID, content)
                 deleteStoredMedia(result.orphanedMediaPaths)
+                publishUnread()
                 result.replaced
             } catch (error: Exception) {
                 Log.e(TAG, "Unable to persist message content: ${error.message}")
@@ -217,31 +227,23 @@ class ConversationRepository constructor(
             }
         }
 
-    fun markRead(messageID: String) {
-        scope.launch {
-            try {
-                database.markRead(messageID)
-            } catch (error: Exception) {
-                Log.e(TAG, "Unable to persist local read state: ${error.message}")
-            }
-        }
-    }
-
-    internal suspend fun setConversationReadAndWait(
+    /** Queued at the call, not when awaited. Returns whether the change is stored. */
+    fun setConversationRead(
         conversationID: String,
-        isRead: Boolean
-    ): ConversationReadResult = withContext(dispatcher) {
+        aliases: Set<String>,
+        isRead: Boolean,
+        notShownMessageIDs: Set<String> = emptySet()
+    ): Deferred<Boolean> = scope.async {
         try {
-            ConversationReadResult(
-                success = true,
-                affectedMessageID = database.setConversationRead(conversationID, isRead)
-            )
+            database.setConversationRead(conversationID, aliases, isRead, notShownMessageIDs)
+            publishUnread()
+            true
         } catch (error: Exception) {
             Log.e(TAG, "Unable to update conversation read state", error)
             _storeState.value = ConversationStoreState.Error(
                 error.message ?: "Unable to update conversation"
             )
-            ConversationReadResult(success = false)
+            false
         }
     }
 
@@ -249,6 +251,7 @@ class ConversationRepository constructor(
         scope.launch {
             try {
                 database.mergeAliases(targetConversationID, aliases)
+                publishUnread()
             } catch (error: Exception) {
                 Log.e(TAG, "Unable to merge conversation aliases: ${error.message}")
             }
@@ -263,6 +266,7 @@ class ConversationRepository constructor(
         scope.launch {
             try {
                 database.updateConversationIdentity(conversationID, aliases, displayName)
+                publishUnread()
             } catch (error: Exception) {
                 Log.e(TAG, "Unable to persist conversation identity: ${error.message}")
             }
@@ -325,6 +329,7 @@ class ConversationRepository constructor(
                     readMessageIDs
                 )
             )
+            publishUnread()
             _storeState.value = ConversationStoreState.Ready
             true
         } catch (error: Exception) {
@@ -342,6 +347,7 @@ class ConversationRepository constructor(
         pendingDeletionID: String? = null
     ): Boolean = try {
         deleteStoredMedia(database.deleteConversation(conversationID, aliases, pendingDeletionID))
+        publishUnread()
         _storeState.value = ConversationStoreState.Ready
         true
     } catch (error: Exception) {
@@ -367,6 +373,7 @@ class ConversationRepository constructor(
                     oldMessageID, conversationID, aliases, displayName, message, isRead
                 )
                 deleteStoredMedia(result.orphanedMediaPaths)
+                publishUnread()
                 _storeState.value = ConversationStoreState.Ready
             } catch (error: Exception) {
                 Log.e(TAG, "Unable to replace private message", error)
@@ -381,6 +388,7 @@ class ConversationRepository constructor(
         scope.launch {
             try {
                 deleteStoredMedia(database.deleteMessage(messageID))
+                publishUnread()
             } catch (error: Exception) {
                 Log.e(TAG, "Unable to delete private message: ${error.message}")
             }

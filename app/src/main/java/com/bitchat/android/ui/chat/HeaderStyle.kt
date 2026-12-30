@@ -54,6 +54,12 @@ internal val HeaderTapTarget = 44.dp
 /** What a [BackButton] takes too. */
 internal val HeaderButtonTarget = 48.dp
 
+/** Between a title's mark and its name. */
+internal val HeaderGlyphGap = 8.dp
+
+/** Around a title, inside its tap target. */
+internal val HeaderTitleInset = 6.dp
+
 /** Corner radius for the header's tappable label+icon clusters. */
 internal val HeaderClusterShape = RoundedCornerShape(8.dp)
 

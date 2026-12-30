@@ -6,10 +6,7 @@ import android.content.Intent
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bluetooth
-import androidx.compose.material.icons.filled.BluetoothDisabled
-import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.runtime.Composable
 import androidx.wear.compose.material3.AlertDialogContent
 import androidx.wear.compose.material3.AlertDialogDefaults
@@ -17,11 +14,12 @@ import androidx.wear.compose.material3.Icon
 import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.ScreenScaffold
 import androidx.wear.compose.material3.Text
+import com.bitchat.android.core.ui.component.paper.PaperIcons
+import com.bitchat.android.ui.theme.LocalPaperPalette
 import com.bitchat.watch.MainActivity
 import com.bitchat.watch.ui.FormEdgeButton
 import com.bitchat.watch.ui.WearFormScreen
 import com.bitchat.watch.ui.formHeader
-import com.bitchat.android.ui.theme.LocalBitchatPalette
 
 @Composable
 fun NotificationPermissionScreen(onResult: (Boolean) -> Unit, onSkip: () -> Unit) {
@@ -50,7 +48,7 @@ fun NotificationPermissionScreen(onResult: (Boolean) -> Unit, onSkip: () -> Unit
             dismissButton = { AlertDialogDefaults.DismissButton(onClick = onSkip) },
             icon = {
                 Icon(
-                    imageVector = Icons.Filled.Notifications,
+                    imageVector = PaperIcons.Bell,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.primary,
                 )
@@ -78,7 +76,7 @@ fun PermissionRequestScreen(onGranted: () -> Unit) {
         formHeader(
             title = "bitchat",
             body = "Mesh chat over Bluetooth",
-            icon = Icons.Filled.Bluetooth,
+            icon = PaperIcons.Bluetooth,
         )
     }
 }
@@ -89,7 +87,7 @@ fun BluetoothEnableScreen(onEnabled: () -> Unit) {
         rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
             onEnabled()
         }
-    val warning = LocalBitchatPalette.current.accentOrange
+    val warning = LocalPaperPalette.current.accentOrange
 
     WearFormScreen(
         edgeButton = {
@@ -102,7 +100,7 @@ fun BluetoothEnableScreen(onEnabled: () -> Unit) {
         formHeader(
             title = "Bluetooth off",
             body = "Needed to mesh",
-            icon = Icons.Filled.BluetoothDisabled,
+            icon = PaperIcons.BluetoothOff,
             iconTint = warning,
         )
     }

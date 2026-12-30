@@ -74,7 +74,6 @@ internal class ConversationHistoryReader(
         displayNameConversationID: String?
     ): PersistedConversationSnapshot {
         val chats = linkedMapOf<String, MutableList<BitchatMessage>>()
-        val readIDs = linkedSetOf<String>()
         val arrivalOrder = mutableListOf<String>()
         val receivedAtByMessageID = linkedMapOf<String, Long>()
         val arrivalSequenceByMessageID = linkedMapOf<String, Long>()
@@ -94,16 +93,13 @@ internal class ConversationHistoryReader(
                 arrivalOrder.add(message.id)
                 receivedAtByMessageID[message.id] = cursor.long("received_at")
                 arrivalSequenceByMessageID[message.id] = cursor.long("arrival_sequence")
-                if (cursor.boolean("is_read")) readIDs.add(message.id)
             }
         }
         return PersistedConversationSnapshot(
             chats = chats.mapValues { it.value.toList() },
-            readMessageIDs = readIDs,
             arrivalOrder = arrivalOrder,
             deletedMessageIDs = loadDeletedMessageIDs(db),
             displayNames = loadConversationDisplayNames(db, displayNameConversationID),
-            unreadCounts = loadUnreadCounts(db),
             receivedAtByMessageID = receivedAtByMessageID,
             arrivalSequenceByMessageID = arrivalSequenceByMessageID
         )
@@ -151,18 +147,15 @@ internal class ConversationHistoryReader(
         }
     }
 
-    private fun loadUnreadCounts(db: SQLiteDatabase): Map<String, Int> =
+    fun loadUnreadMessageIDs(db: SQLiteDatabase): Map<String, Set<String>> =
         db.rawQuery(
-            """
-            SELECT conversation_id, COUNT(*)
-            FROM private_messages
-            WHERE is_read = 0
-            GROUP BY conversation_id
-            """.trimIndent(),
+            "SELECT conversation_id, message_id FROM private_messages WHERE is_read = 0",
             null
         ).use { cursor ->
-            buildMap {
-                while (cursor.moveToNext()) put(cursor.getString(0), cursor.getInt(1))
+            buildMap<String, MutableSet<String>> {
+                while (cursor.moveToNext()) {
+                    getOrPut(cursor.getString(0)) { mutableSetOf() }.add(cursor.getString(1))
+                }
             }
         }
 }

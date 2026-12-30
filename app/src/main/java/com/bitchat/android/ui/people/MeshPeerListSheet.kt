@@ -1,23 +1,6 @@
 package com.bitchat.android.ui.people
 
-import com.bitchat.android.chat.ConversationSummary
-import com.bitchat.android.chat.session.ConversationDeletionNotice
-import com.bitchat.android.conversations.ConversationStoreState
-import com.bitchat.android.core.ui.BitchatScreenContainer
-import com.bitchat.android.core.ui.ConfirmationDialog
-import com.bitchat.android.core.ui.SearchField
-import com.bitchat.android.core.ui.easedHeight
-import com.bitchat.android.core.ui.component.sheet.PageHeaderHeight
 import android.content.Context
-import com.bitchat.android.core.ui.component.paper.PaperIcons
-import com.bitchat.android.core.ui.component.paper.PaperReveal
-import com.bitchat.android.core.ui.component.paper.PaperRevealStyle
-import com.bitchat.android.core.ui.component.paper.rememberArrangedItems
-import com.bitchat.android.R
-import com.bitchat.android.ui.chat.ChatViewModel
-import com.bitchat.android.ui.chat.NearbyOffCard
-import com.bitchat.android.ui.groups.NewGroupSheet
-import com.bitchat.android.util.RtlBidiHelper
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -27,23 +10,48 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.bitchat.android.R
+import com.bitchat.android.chat.ConversationSummary
+import com.bitchat.android.chat.session.ConversationDeletionNotice
+import com.bitchat.android.conversations.ConversationStoreState
+import com.bitchat.android.core.ui.BitchatScreenContainer
+import com.bitchat.android.core.ui.ConfirmationDialog
+import com.bitchat.android.core.ui.SearchField
 import com.bitchat.android.core.ui.component.paper.PaperButtonStyle
-import com.bitchat.android.core.ui.component.paper.PaperIconButton
+import com.bitchat.android.core.ui.component.paper.PaperIcons
+import com.bitchat.android.core.ui.component.paper.PaperIsland
+import com.bitchat.android.core.ui.component.paper.PaperIslandAction
+import com.bitchat.android.core.ui.component.paper.PaperReveal
+import com.bitchat.android.core.ui.component.paper.PaperRevealStyle
 import com.bitchat.android.core.ui.component.paper.PaperShapes
 import com.bitchat.android.core.ui.component.paper.PaperSpacing
+import com.bitchat.android.core.ui.component.paper.rememberArrangedItems
 import com.bitchat.android.core.ui.component.sheet.BitchatSheetTitle
 import com.bitchat.android.core.ui.component.sheet.BitchatSheetTopBar
+import com.bitchat.android.core.ui.component.sheet.PageHeaderHeight
+import com.bitchat.android.core.ui.easedHeight
 import com.bitchat.android.geohash.ChannelID
+import com.bitchat.android.onboarding.AccessPromptsViewModel
+import com.bitchat.android.ui.chat.ChatViewModel
+import com.bitchat.android.ui.chat.NearbyOffCard
+import com.bitchat.android.ui.groups.NewGroupSheet
 import com.bitchat.android.ui.theme.BitchatMotion
 import com.bitchat.android.ui.theme.LocalPaperPalette
-import com.bitchat.android.onboarding.AccessPromptsViewModel
+import com.bitchat.android.util.RtlBidiHelper
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
+
+/** How long the page may take to find the people it was opened for. */
+private const val PEOPLE_WAIT_MS = 1_000L
 
 /**
  * Everyone we can talk to: conversations and favorites in one list, then the rest of the mesh or
@@ -56,7 +64,10 @@ fun MeshPeerListSheet(
     accessPrompts: AccessPromptsViewModel,
     onDismiss: () -> Unit,
     onShowVerification: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onShowAddFriend: () -> Unit = {},
+    /** Opens at the people around instead of at the newest conversation. */
+    startsAtPeople: Boolean = false
 ) {
     if (!isPresented) return
     val conversations by viewModel.conversations.collectAsStateWithLifecycle()
@@ -103,6 +114,7 @@ fun MeshPeerListSheet(
     val matching = entries.matching(search)
     val arranged = rememberArrangedItems(
         MeshPeerListContent(
+            isLoaded = people != null && storeState !is ConversationStoreState.Loading,
             hasNearbyCard = !isLocationChannel,
             notice = when {
                 conversations.isEmpty() && storeState is ConversationStoreState.Loading -> NetworkNoticeKind.LOADING
@@ -177,6 +189,17 @@ fun MeshPeerListSheet(
     }
 
     val listState = rememberLazyListState()
+    var hasFoundPeople by rememberSaveable { mutableStateOf(!startsAtPeople) }
+    LaunchedEffect(Unit) {
+        if (hasFoundPeople) return@LaunchedEffect
+        // They are loaded with the page. Whoever turns up later must not move what is being read.
+        withTimeoutOrNull(PEOPLE_WAIT_MS) {
+            snapshotFlow { arranged.current.peopleIndex() }
+                .filterNotNull()
+                .first()
+        }?.let { listState.scrollToItem(it) }
+        hasFoundPeople = true
+    }
     val isScrolled by remember {
         derivedStateOf {
             listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 0
@@ -263,6 +286,7 @@ fun MeshPeerListSheet(
 
         MeshPeerListTopBar(
             backgroundAlpha = topBarAlpha,
+            onShowAddFriend = onShowAddFriend,
             onShowVerification = onShowVerification.takeIf { !isLocationChannel },
             onClose = {
                 viewModel.cancelPendingChatOpen()
@@ -341,6 +365,7 @@ fun MeshPeerListSheet(
 @Composable
 private fun MeshPeerListTopBar(
     backgroundAlpha: Float,
+    onShowAddFriend: () -> Unit,
     onShowVerification: (() -> Unit)?,
     onClose: () -> Unit
 ) {
@@ -348,15 +373,19 @@ private fun MeshPeerListTopBar(
         title = { BitchatSheetTitle(text = stringResource(id = R.string.messages_title)) },
         backgroundAlpha = backgroundAlpha,
         actions = {
-            if (onShowVerification != null) {
-                PaperIconButton(
-                    icon = PaperIcons.QrCode,
-                    contentDescription = stringResource(R.string.verify_title),
-                    onClick = onShowVerification,
-                    size = 36.dp,
-                    iconSize = 18.dp,
-                    modifier = Modifier.padding(end = 6.dp)
+            PaperIsland {
+                PaperIslandAction(
+                    icon = PaperIcons.UserPlus,
+                    contentDescription = stringResource(R.string.friend_invite_title),
+                    onClick = onShowAddFriend
                 )
+                if (onShowVerification != null) {
+                    PaperIslandAction(
+                        icon = PaperIcons.QrCode,
+                        contentDescription = stringResource(R.string.verify_title),
+                        onClick = onShowVerification
+                    )
+                }
             }
         },
         onClose = onClose,

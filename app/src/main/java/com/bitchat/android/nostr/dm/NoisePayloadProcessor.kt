@@ -2,12 +2,20 @@ package com.bitchat.android.nostr.dm
 
 import android.app.Application
 import android.util.Log
-import com.bitchat.android.conversations.ContactDirectory
+import com.bitchat.android.chat.ChatState
+import com.bitchat.android.chat.PrivateChatManager
+import com.bitchat.android.chat.PrivateMessageOrigin
+import com.bitchat.android.chat.notice
+import com.bitchat.android.conversations.AppStateStore
+import com.bitchat.android.conversations.ReactionNotificationPolicy
 import com.bitchat.android.conversations.SeenMessageStore
 import com.bitchat.android.favorites.FavoriteControlMessage
 import com.bitchat.android.favorites.FavoritesPersistenceService
 import com.bitchat.android.features.file.FileUtils
 import com.bitchat.android.identity.ContactIdentityResolver
+import com.bitchat.android.invite.FriendInvite
+import com.bitchat.android.invite.FriendInviteSupport
+import com.bitchat.android.language.AppStrings
 import com.bitchat.android.model.BitchatFilePacket
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.BitchatMessageType
@@ -17,14 +25,11 @@ import com.bitchat.android.model.NoisePayloadType
 import com.bitchat.android.model.PrivateMessagePacket
 import com.bitchat.android.model.RemoteMediaReference
 import com.bitchat.android.nostr.protocol.NostrIdentity
-import com.bitchat.android.chat.ChatState
-import com.bitchat.android.chat.PrivateChatManager
-import com.bitchat.android.chat.PrivateMessageOrigin
-import com.bitchat.android.language.appStrings
-import com.bitchat.android.chat.notice
+import com.bitchat.android.service.MeshServiceHolder
+import com.bitchat.android.services.DataManager
+import java.util.Date
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import java.util.Date
 
 /**
  * Handles the payload of a BitChat packet received over Nostr: stores messages, files and favorite
@@ -33,6 +38,7 @@ import java.util.Date
 internal class NoisePayloadProcessor(
     private val application: Application,
     private val state: ChatState,
+    private val dataManager: DataManager,
     private val privateChatManager: PrivateChatManager,
     private val updateDeliveryStatus: (String, DeliveryStatus) -> Unit,
     seenStore: Lazy<SeenMessageStore>,
@@ -49,7 +55,9 @@ internal class NoisePayloadProcessor(
         conversationID: String,
         senderNickname: String,
         isMutual: Boolean
-    ) -> Unit
+    ) -> Unit,
+    private val peerInteropStore: NostrPeerInteropStore,
+    private val strings: AppStrings
 ) {
     private companion object {
         const val TAG = "NostrDirectMessageHandler"
@@ -73,11 +81,13 @@ internal class NoisePayloadProcessor(
                 val favoriteControl = FavoriteControlMessage.parse(pm.content)
                 if (favoriteControl != null) {
                     val admitted = handleFavoriteControl(
-                        favoriteControl,
-                        conversationID,
-                        senderNickname,
-                        timestamp,
-                        senderPubkey
+                        control = favoriteControl,
+                        rawContent = pm.content,
+                        conversationID = conversationID,
+                        senderNickname = senderNickname,
+                        timestamp = timestamp,
+                        senderPubkey = senderPubkey,
+                        isGeohashDm = isGeohashDm
                     )
                     if (!admitted) return
                     if (!seenStore.hasDelivered(pm.messageID)) {
@@ -120,8 +130,6 @@ internal class NoisePayloadProcessor(
                     wireMessageID = pm.messageID.takeIf { type != BitchatMessageType.Message }
                 )
 
-                val isViewing = !isAppInBackground() &&
-                    state.getSelectedPrivateChatPeerValue() == conversationID
                 val suppressUnread = seenStore.hasBeenReadLocally(pm.messageID)
 
                 val admitted = withContext(Dispatchers.Main) {
@@ -147,6 +155,9 @@ internal class NoisePayloadProcessor(
                 sendDeliveryAck(pm.messageID, senderPubkey, recipientIdentity, isGeohashDm)
                 seenStore.markDelivered(pm.messageID)
 
+                // Asked only now: the chat may have been left while the message was being written.
+                val isViewing = !isAppInBackground() &&
+                    AppStateStore.isViewingPrivateConversation(conversationID)
                 if (isViewing && !suppressUnread) {
                     sendReadReceipt(pm.messageID, senderPubkey, recipientIdentity, isGeohashDm)
                     seenStore.markReadLocally(pm.messageID)
@@ -154,7 +165,7 @@ internal class NoisePayloadProcessor(
                 } else if (
                     !suppressUnread &&
                     isRecentForNotification(timestamp) &&
-                    com.bitchat.android.conversations.ReactionNotificationPolicy.shouldNotify(
+                    ReactionNotificationPolicy.shouldNotify(
                         message,
                         myPeerIDProvider()
                     )
@@ -267,25 +278,99 @@ internal class NoisePayloadProcessor(
 
     private suspend fun handleFavoriteControl(
         control: FavoriteControlMessage,
+        rawContent: String,
         conversationID: String,
         senderNickname: String,
         timestamp: Date,
-        senderPubkey: String
+        senderPubkey: String,
+        isGeohashDm: Boolean
     ): Boolean {
+        if (isGeohashDm) return false
         return try {
-            val senderNpub = control.npub ?: ContactIdentityResolver.npubFromHex(senderPubkey)
-            val noiseKey = senderNpub?.let { FavoritesPersistenceService.shared.findNoiseKey(it) }
-                ?: FavoritesPersistenceService.shared.findNoiseKey(senderPubkey)
+            val normalizedSenderHex = senderPubkey.trim().lowercase()
+            val controlNpub = control.npub
+            if (controlNpub != null) {
+                val claimedHex = ContactIdentityResolver.nostrPubkeyHex(controlNpub)
+                if (claimedHex != normalizedSenderHex) {
+                    Log.w(TAG, "Rejecting Nostr favorite control whose npub does not match sender")
+                    return false
+                }
+            }
+
+            val senderNpub = controlNpub ?: ContactIdentityResolver.npubFromHex(normalizedSenderHex)
+            var acceptedInvite: FriendInvite? = null
+            var noiseKey = senderNpub?.let { FavoritesPersistenceService.shared.findNoiseKey(it) }
+                ?: FavoritesPersistenceService.shared.findNoiseKey(normalizedSenderHex)
+
+            if (control.isFavorite) {
+                val verifiedInvite = FriendInvite.parseFavoriteAcceptancePayload(
+                    content = rawContent.trim(),
+                    expectedSenderPubkeyHex = normalizedSenderHex,
+                    nickname = senderNickname
+                )
+                val isAboutSomeoneElse = noiseKey != null &&
+                    verifiedInvite?.noisePublicKey?.contentEquals(noiseKey) == false
+                if (verifiedInvite != null && !isAboutSomeoneElse) {
+                    val identityManager = FavoritesPersistenceService.shared.identityStateManager
+                    // Messages can come in before the mesh has started.
+                    val myNoiseKey = MeshServiceHolder.unifiedMeshService?.getStaticNoisePublicKey()
+                        ?: identityManager.loadStaticKey()?.second
+                    val fingerprint = verifiedInvite.noiseFingerprint
+                    val isSelf = myNoiseKey == null || myNoiseKey.contentEquals(verifiedInvite.noisePublicKey)
+                    val isBlocked = dataManager.isUserBlocked(fingerprint) ||
+                        dataManager.isGeohashUserBlocked(normalizedSenderHex)
+                    val canBind = !isSelf &&
+                        !isBlocked &&
+                        FriendInviteSupport.canBindNostrIdentityFromUnauthenticatedChannel(
+                            noiseKey = verifiedInvite.noisePublicKey,
+                            signingKey = verifiedInvite.signingPublicKey,
+                            nostrNpub = verifiedInvite.nostrNpub,
+                            hasVerifiedEd25519Binding = verifiedInvite.hasVerifiedEd25519Binding,
+                            favorites = FavoritesPersistenceService.shared,
+                            identityManager = identityManager,
+                            meshService = MeshServiceHolder.unifiedMeshService,
+                            isKnownGroupMember = { fp ->
+                                FriendInviteSupport.isGroupMemberKnown(application, fp)
+                            }
+                        )
+                    if (!canBind) {
+                        Log.w(TAG, "Rejecting Nostr invite acceptance bundle due to policy/conflict")
+                        return false
+                    }
+                    FriendInviteSupport.cacheVerifiedInviteIdentity(
+                        invite = verifiedInvite,
+                        identityManager = identityManager,
+                        peerInteropStore = peerInteropStore
+                    )
+                    FavoritesPersistenceService.shared.updateNostrPublicKeyForPeerID(
+                        verifiedInvite.shortPeerID,
+                        verifiedInvite.nostrNpub
+                    )
+                    noiseKey = verifiedInvite.noisePublicKey
+                    acceptedInvite = verifiedInvite
+                }
+            }
 
             if (noiseKey == null) {
                 Log.w(TAG, "Favorite notification from Nostr sender without known Noise key: ${senderPubkey.take(16)}...")
                 return false
             }
 
+            if (dataManager.isUserBlocked(ContactIdentityResolver.fingerprintHex(noiseKey))) return false
+
             val changed = FavoritesPersistenceService.shared.updatePeerFavoritedUs(noiseKey, control.isFavorite)
             senderNpub?.let { FavoritesPersistenceService.shared.updateNostrPublicKey(noiseKey, it) }
+            acceptedInvite?.takeIf { it.hasVerifiedEd25519Binding }?.let {
+                FavoritesPersistenceService.shared.updateFromInvite(noiseKey, it.nickname, it.signingPublicKey)
+            }
+            val peerFavoritedSet = FavoritesPersistenceService.shared
+                .getAllRelationships()
+                .filter { it.theyFavoritedUs }
+                .map { ContactIdentityResolver.fingerprintHex(it.peerNoisePublicKey) }
+                .toSet()
+            state.setPeerFavoritedUs(peerFavoritedSet)
             if (!changed) return true
-            val targetConversationID = ContactDirectory.canonicalConversationId(conversationID)
+            val targetConversationID = ContactIdentityResolver.contactConversationIdForNoiseKey(noiseKey)
 
             val relationship = FavoritesPersistenceService.shared.getFavoriteStatus(noiseKey)
             val displayName = relationship
@@ -296,7 +381,7 @@ internal class NoisePayloadProcessor(
                 content = control.notice(
                     displayName,
                     weFavoriteThem = relationship?.isFavorite == true,
-                    strings = application.appStrings()
+                    strings = strings
                 ),
                 timestamp = timestamp,
                 isPrivate = true,

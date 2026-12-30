@@ -18,7 +18,7 @@ long-press still records inline in the composer, sending on release.
 | --- | --- | --- |
 | Public `#mesh` timeline | Tap the composer's microphone (Bluetooth mesh only) | `#mesh` broadcast |
 | 1:1 private chat with a mesh peer | Tap the composer's microphone | Noise-encrypted DM |
-| Private group | Tap the composer's microphone | Noise-encrypted live to members in range, with seamless encrypted Internet fallback (`GROUP_MESSAGE` + Blossom) for online members |
+| Private group | Tap the walkie-talkie in the chat's header, its row on the group's page, or the composer's microphone | Noise-encrypted live to members in range, with seamless encrypted Internet fallback (`GROUP_MESSAGE` + Blossom) for online members |
 
 Named `#channels`, geohash identities and Nostr-only contacts have no live voice
 route, so tapping opens nothing there; where the microphone is shown, a long-press
@@ -183,7 +183,7 @@ gesture.
 | Hold lifecycle (start, meter, tail, cap, cancel) | `core/voice/src/main/java/com/bitchat/android/features/walkie/WalkieTransmitter.kt` |
 | Pure rules (readiness, talker, level, cancel, channel list, tuner snapping) | `core/voice/src/main/java/com/bitchat/android/features/walkie/WalkieTalkieModel.kt` |
 | Internet walkie file playback (speaker routing, PCM loudness meter) | `core/voice/src/main/java/com/bitchat/android/features/voice/WalkieFilePlayer.kt` |
-| Signed Walkie PTT v1 group message metadata (`0x0E`/`0x0F`) | `app/src/main/java/com/bitchat/android/groups/WalkiePttPayload.kt` |
+| Signed Walkie PTT v1 group message metadata (`0x0E`/`0x0F`) | `core/mesh/src/main/java/com/bitchat/android/groups/WalkiePttPayload.kt` |
 | Active talkers, playback loudness, tuning, BLE/internet dedup | `LiveVoiceManager.activeTalkers`, `LiveVoiceManager.playbackLevel`, `LiveVoiceManager.tuneWalkie` |
 
 Unit tests live in `core/voice/src/test/kotlin/com/bitchat/android/features/walkie/` (shared rules) and
@@ -201,11 +201,15 @@ watch-specific.
 | --- | --- | --- |
 | Public `#mesh` | Swipe left from the chat (the page after the menu pages) | `#mesh` broadcast |
 | 1:1 private chat | Tap the DM header to open the peer's details, then **Walkie-talkie** | Noise-encrypted DM |
+| Private group | Tap the group's name in its chat, then **Walkie-talkie** | Group members on the mesh, live only |
 
 - **Round layout.** A channel line at the top (`#mesh · N` or `@name`, with a dot
   that pulses while a live link is up) sits above a centred pad. The talker's
   name replaces the prompt under the pad while someone is talking. The status lines go
   below it, and the 60 s clock is drawn as an arc along the bezel.
+- **Groups.** The number beside the name is how many members can hear you now. With nobody in range,
+  or with Live talk turned off, a press gives a reject buzz and does not go on air: the watch has no
+  internet to send a voice note to a group with.
 - **Gestures.** The pad consumes the whole hold, so a slide to cancel never
   turns into a page swipe or swipe-to-dismiss. The pager and the dismiss gesture
   are not switched off mid-hold, because doing so restarts the pointer stream

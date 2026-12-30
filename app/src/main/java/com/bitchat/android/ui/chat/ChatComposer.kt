@@ -5,16 +5,22 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.bitchat.android.geohash.ChannelID
-import com.bitchat.android.model.BitchatMessage
-import com.bitchat.android.model.ReplyTarget
-import com.bitchat.android.onboarding.AccessPromptsViewModel
+import com.bitchat.android.R
+import com.bitchat.android.bridge.BridgeUiState
 import com.bitchat.android.chat.TimelineDrafts
 import com.bitchat.android.chat.attachmentChat
+import com.bitchat.android.geohash.ChannelID
+import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.PeerIdentity
+import com.bitchat.android.model.ReplyTarget
+import com.bitchat.android.onboarding.AccessPromptsViewModel
 import com.bitchat.android.ui.composer.CommandContext
+import com.bitchat.android.ui.composer.ComposerReach
+import com.bitchat.android.ui.composer.ReachKind
+import com.bitchat.android.util.RtlBidiHelper
 
 /** Where the public chat is written, and what may ask for attention above it. */
 @Composable
@@ -36,6 +42,7 @@ internal fun ChatComposer(
 ) {
     val messageText = drafts[composerKey]
     val bridgeUiState by viewModel.bridgeUiState.collectAsStateWithLifecycle()
+    val protectedChannels by viewModel.passwordProtectedChannels.collectAsStateWithLifecycle()
     // Location channels take text only.
     val showMediaButtons = !timeline.isLocation
     val attachments by viewModel.attachments.collectAsStateWithLifecycle()
@@ -104,9 +111,11 @@ internal fun ChatComposer(
             nickname = nickname,
             colorScheme = MaterialTheme.colorScheme,
             showMediaButtons = showMediaButtons,
-            showBridgeScopeToggle = bridgeUiState.enabled && timeline.isMesh,
-            bridgeNearbyOnly = bridgeUiState.nearbyOnly,
-            onBridgeNearbyOnlyChange = viewModel::setBridgeNearbyOnly,
+            reach = publicReach(timeline, bridgeUiState),
+            onNearbyOnlyChange = if (bridgeUiState.enabled) viewModel::setBridgeNearbyOnly else null,
+            sendingUnavailable = if (timeline.channel != null && timeline.channel in protectedChannels) {
+                stringResource(R.string.composer_channel_protected)
+            } else null,
             // Live voice belongs to the Bluetooth mesh, so the walkie-talkie is offered only there.
             onOpenWalkieTalkie = onOpenWalkieTalkie.takeIf {
                 timeline.channel == null && timeline.location is ChannelID.Mesh
@@ -116,4 +125,25 @@ internal fun ChatComposer(
             onCancelReply = { viewModel.cancelReply(composerKey) }
         )
     }
+}
+
+/** Who reads what is written in [timeline]: a #channel, a location channel, or everyone nearby. */
+@Composable
+private fun publicReach(timeline: ChatTimeline, bridge: BridgeUiState): ComposerReach = when {
+    timeline.channel != null -> ComposerReach(
+        kind = ReachKind.Channel,
+        title = RtlBidiHelper.isolateLtr("#${timeline.channel.removePrefix("#")}"),
+        detail = stringResource(R.string.bridge_scope_nearby_only)
+    )
+    timeline.location is ChannelID.Location -> ComposerReach(
+        kind = ReachKind.LocationChannel,
+        title = RtlBidiHelper.isolateLtr("#${timeline.location.channel.geohash}"),
+        detail = stringResource(R.string.offline_reachable_via_nostr)
+    )
+    bridge.enabled && !bridge.nearbyOnly -> ComposerReach(
+        kind = ReachKind.Bridged,
+        title = stringResource(R.string.about_mesh_bridge_title),
+        detail = stringResource(R.string.bridge_scope_bridged_hint)
+    )
+    else -> ComposerReach(ReachKind.Nearby, stringResource(R.string.bridge_scope_nearby_only))
 }

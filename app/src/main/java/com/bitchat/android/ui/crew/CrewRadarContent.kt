@@ -49,7 +49,7 @@ internal fun LazyListScope.crewRadarItems(
     val others = state.pins.filter { it.fingerprint != state.myFingerprint }
     // A member alone at the center draws no radar, so the roster measures nothing from them.
     val rosterCenter = center.takeIf { center !is CrewRadarCenter.Member ||
-        others.any { it.location != null && it.fingerprint != center.pin.fingerprint } }
+        others.any { it.place != null && it.fingerprint != center.pin.fingerprint } }
 
     // Always there, with or without alerts: a list at its top holds on to it and so shows an alert
     // that arrives, while one scrolled further down stays put, so that nothing moves under a finger.
@@ -65,9 +65,6 @@ internal fun LazyListScope.crewRadarItems(
                     reference,
                     state.nowMs,
                     heading,
-                    onShowPosition = { actions.onShowsPositionChange(true) }.takeUnless {
-                        state.isSharing || state.showsPosition
-                    },
                     blocker = if (state.isSharing) state.blocker else state.positionBlocker,
                     onResolveBlocker =
                         if (state.isSharing) actions.onResolveShareBlocker else actions.onResolvePositionBlocker
@@ -82,12 +79,7 @@ internal fun LazyListScope.crewRadarItems(
     item(key = "radar") {
         PaperCard(modifier = Modifier.padding(top = CrewItemGap).fillMaxWidth()) {
             CrewRadarSection(state, center, others, actions, heading)
-            // Sharing shows us as well, and without anyone else there is nothing to measure to.
-            PaperReveal(
-                state.takeIf { !it.isSharing && (it.showsPosition || others.any { pin -> pin.location != null }) }
-            ) { shown ->
-                CrewPositionControl(shown, actions)
-            }
+            CrewRevealedBlocker(state.positionBlocker, actions.onResolvePositionBlocker)
         }
     }
     item(key = "crew") {
@@ -119,6 +111,11 @@ internal fun LazyListScope.crewRadarItems(
                 ),
                 modifier = Modifier.padding(start = 6.dp, end = 6.dp, top = PaperSpacing.Label)
             )
+        }
+    }
+    item(key = "find") {
+        PaperCard(modifier = Modifier.padding(top = PaperSpacing.Group).fillMaxWidth()) {
+            CrewFindControls(state, actions)
         }
     }
     item(key = "footer") {

@@ -32,8 +32,6 @@ import androidx.compose.ui.unit.sp
 import com.bitchat.android.R
 import com.bitchat.android.core.ui.ConfirmationDialog
 import com.bitchat.android.core.ui.component.paper.MonoLabel
-import com.bitchat.android.core.ui.component.paper.PaperButton
-import com.bitchat.android.core.ui.component.paper.PaperButtonStyle
 import com.bitchat.android.core.ui.component.paper.PaperIcons
 import com.bitchat.android.core.ui.component.paper.PaperReveal
 import com.bitchat.android.core.ui.component.paper.PaperRevealStyle
@@ -129,15 +127,13 @@ internal fun CrewAlertCard(
     reference: CrewLocationBeacon?,
     nowMs: Long,
     heading: () -> Float,
-    /** Null once we show or share our position, and only wait for it or for [blocker]. */
-    onShowPosition: (() -> Unit)?,
     blocker: CrewLocationBlocker,
     onResolveBlocker: () -> Unit
 ) {
     val palette = LocalPaperPalette.current
     val checkIn = pin.checkIn ?: return
     val status = checkIn.value.status
-    val location = pin.location?.value
+    val location = pin.place
     val vector = if (reference != null && location != null) {
         CrewGeo.relativeVector(reference, location)
     } else {
@@ -156,7 +152,8 @@ internal fun CrewAlertCard(
     val detail = listOfNotNull(
         location?.accuracyMeters?.takeIf { it in 1 until 0xFFFF }
             ?.let { stringResource(R.string.crew_accuracy, formatCrewDistance(it.toDouble())) },
-        pin.location?.let { crewRelativeTime(it.sentAtMs, nowMs) }
+        stringResource(R.string.crew_last_seen).takeIf { pin.isPlaceLastSeen },
+        pin.placeAtMs?.let { crewRelativeTime(it, nowMs) }
     ).joinToString(" · ")
     val description = listOfNotNull(
         title,
@@ -219,8 +216,7 @@ internal fun CrewAlertCard(
         val missing = when {
             vector != null || location == null -> null
             blocker != CrewLocationBlocker.NONE -> AlertMissing.Access(blocker)
-            onShowPosition == null -> AlertMissing.Fix
-            else -> AlertMissing.Position(onShowPosition)
+            else -> AlertMissing.Fix
         }
         PaperReveal(missing) { needed ->
             PaperSwap(needed, modifier = Modifier.fillMaxWidth(), contentKey = { it::class }) { shown ->
@@ -236,13 +232,6 @@ internal fun CrewAlertCard(
                                 end = PaperSpacing.Card,
                                 bottom = 14.dp
                             )
-                        )
-                        is AlertMissing.Position -> PaperButton(
-                            text = stringResource(R.string.crew_alert_show_position),
-                            onClick = shown.onShow,
-                            style = PaperButtonStyle.Tonal,
-                            compact = true,
-                            modifier = Modifier.padding(start = PaperSpacing.Card, bottom = 10.dp)
                         )
                     }
                 }
@@ -260,5 +249,4 @@ private data class AlertWay(val vector: CrewRelativeVector, val distance: String
 private sealed interface AlertMissing {
     class Access(val blocker: CrewLocationBlocker) : AlertMissing
     data object Fix : AlertMissing
-    class Position(val onShow: () -> Unit) : AlertMissing
 }

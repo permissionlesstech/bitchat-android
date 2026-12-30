@@ -2,12 +2,8 @@ package com.bitchat.watch.ui.walkie
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.fillMaxSize
@@ -24,21 +20,22 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.dp
 import com.bitchat.android.ui.theme.BitchatMotion
-import com.bitchat.android.ui.theme.LocalBitchatPalette
+import com.bitchat.android.ui.theme.LocalPaperPalette
 import kotlin.math.min
 
-private const val BREATH_MS = 2_800
-private const val WAVE_MS = 1_500
+
+/** How far the halo stands out from the pad, as a share of its radius: in silence, and what a full
+ * voice adds. Together they end where the status line begins. */
+private const val HALO_REST = 0.08f
+private const val HALO_REACH = 0.12f
 
 /**
- * Everything around the pad, drawn on one canvas across the whole display so the waves can run
- * to the physical edge: an idle breath, waves leaving the pad while talking and arriving from
- * the edge while listening, a loudness halo, the sent ring, and the time budget around the
- * bezel. Per-frame values are read in the draw phase only.
+ * Everything around the pad, drawn on one canvas across the whole display: a halo that is the
+ * level of the voice, the ring that leaves with a sent message, and the time budget around the
+ * bezel. At rest it draws nothing. Per-frame values are read in the draw phase only.
  */
 @Composable
 internal fun WalkieStage(
-    active: Boolean,
     mode: WalkieMode,
     accent: Color,
     micLevel: kotlinx.coroutines.flow.StateFlow<Float>,
@@ -48,7 +45,7 @@ internal fun WalkieStage(
     progress: () -> Float,
     sentPulse: () -> Float,
 ) {
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
     val animatedAccent by animateColorAsState(accent, tween(BitchatMotion.STANDARD_MS), label = "walkieStageAccent")
     val transmitting = mode == WalkieMode.ON_AIR || mode == WalkieMode.CANCEL_ARMED || mode == WalkieMode.SENDING
     val mic by micLevel.collectAsState()
@@ -61,58 +58,22 @@ internal fun WalkieStage(
     val level = remember { Animatable(0f) }
     LaunchedEffect(rawLevel) { level.animateTo(rawLevel, tween(90, easing = LinearEasing)) }
 
-    val breathing by animateFloatAsState(if (mode == WalkieMode.IDLE) 1f else 0f, tween(BitchatMotion.EMPHASIZED_MS), label = "walkieBreath")
-    val outward by animateFloatAsState(if (mode == WalkieMode.ON_AIR) 1f else 0f, tween(BitchatMotion.EMPHASIZED_MS), label = "walkieOut")
-    val inward by animateFloatAsState(if (mode == WalkieMode.RECEIVING) 1f else 0f, tween(BitchatMotion.EMPHASIZED_MS), label = "walkieIn")
+    val hasVoice = mode == WalkieMode.ON_AIR || mode == WalkieMode.RECEIVING
+    val halo by animateFloatAsState(if (hasVoice) 1f else 0f, tween(BitchatMotion.EMPHASIZED_MS), label = "walkieHalo")
     val bezel by animateFloatAsState(if (transmitting) 1f else 0f, tween(BitchatMotion.EMPHASIZED_MS), label = "walkieBezel")
-    val infinite = if (active) rememberInfiniteTransition(label = "walkieStage") else null
-    val breathPhaseState = infinite?.animateFloat(0f, 1f, infiniteRepeatable(tween(BREATH_MS, easing = FastOutSlowInEasing)), label = "walkieBreathPhase")
-    val wavePhaseState = infinite?.animateFloat(0f, 1f, infiniteRepeatable(tween(WAVE_MS, easing = LinearEasing)), label = "walkieWavePhase")
-    val trackColor = palette.inputButton
+    val trackColor = palette.hairline
 
     Canvas(Modifier.fillMaxSize()) {
         val center = Offset(size.width / 2f, size.height * padCenterYFraction)
         val padRadius = padDiameter.toPx() / 2f
-        // Waves run to the display edge, measured from the pad's (slightly raised) centre.
+        // The sent ring runs to the display edge, measured from the pad's (slightly raised) centre.
         val reach = min(size.width, size.height) / 2f + (size.height / 2f - center.y)
         val currentLevel = level.value
-        val breathPhase = breathPhaseState?.value ?: 0f
-        val wavePhase = wavePhaseState?.value ?: 0f
 
-        if (breathing > 0f) {
+        if (halo > 0f) {
             drawCircle(
-                color = animatedAccent.copy(alpha = 0.24f * (1f - breathPhase) * breathing),
-                radius = padRadius * (1f + 0.22f * breathPhase),
-                center = center,
-                style = Stroke(width = 1.dp.toPx()),
-            )
-        }
-        if (outward > 0f) {
-            for (i in 0 until 3) {
-                val p = (wavePhase + i / 3f) % 1f
-                drawCircle(
-                    color = animatedAccent.copy(alpha = (1f - p) * 0.34f * (0.35f + 0.65f * currentLevel) * outward),
-                    radius = padRadius + (reach - padRadius) * p,
-                    center = center,
-                    style = Stroke(width = (1.25f + 1.75f * currentLevel).dp.toPx()),
-                )
-            }
-        }
-        if (inward > 0f) {
-            for (i in 0 until 3) {
-                val p = (wavePhase + i / 3f) % 1f
-                drawCircle(
-                    color = animatedAccent.copy(alpha = p * 0.32f * (0.35f + 0.65f * currentLevel) * inward),
-                    radius = reach - (reach - padRadius) * p,
-                    center = center,
-                    style = Stroke(width = (1f + 1.75f * currentLevel).dp.toPx()),
-                )
-            }
-        }
-        if (currentLevel > 0.001f) {
-            drawCircle(
-                color = animatedAccent.copy(alpha = 0.18f),
-                radius = padRadius * (1.04f + 0.26f * currentLevel),
+                color = animatedAccent.copy(alpha = 0.24f),
+                radius = padRadius * (1f + (HALO_REST + HALO_REACH * currentLevel) * halo),
                 center = center,
             )
         }

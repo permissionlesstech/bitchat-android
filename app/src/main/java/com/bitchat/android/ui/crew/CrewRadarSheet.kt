@@ -60,8 +60,8 @@ import kotlinx.coroutines.launch
 /**
  * Crew Mode for a private group: anyone who asked for help first, our own live location, a radar
  * of the members' live locations that turns with the phone, the crew and check-ins. Works
- * offline; distances are measured from our own last pin, so the screen never reads the location
- * by itself.
+ * offline. While someone else is on the radar, live or last seen, our own position is read on this
+ * device to centre the radar on us, if the location may be used. It is only sent while we share.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -80,12 +80,17 @@ internal fun CrewRadarSheet(
         crew.onRadarShown()
         onStopOrDispose { crew.onRadarHidden() }
     }
+    LifecycleStartEffect(crew, "reports") {
+        val lookUp = crew.lookUpMembers()
+        onStopOrDispose { lookUp.cancel() }
+    }
     val storedPins by crew.pins.collectAsStateWithLifecycle()
     val share by crew.share.collectAsStateWithLifecycle()
     val shareHealth by crew.shareHealth.collectAsStateWithLifecycle()
     val lastCheckIn by crew.lastCheckIn.collectAsStateWithLifecycle()
     val ownPosition by crew.ownPosition.collectAsStateWithLifecycle()
-    val showsPosition by crew.showsPosition.collectAsStateWithLifecycle()
+    val isFindable by crew.isFindable.collectAsStateWithLifecycle()
+    val helpsFind by crew.helpsFind.collectAsStateWithLifecycle()
     val nowMs = rememberCrewClock()
 
     val pins = rememberCurrentCrewPins(storedPins, group, nowMs)
@@ -124,11 +129,15 @@ internal fun CrewRadarSheet(
         duration = share?.duration ?: pickedDuration,
         lastCheckIn = lastCheckIn?.takeIf { it.isLiveAt(nowMs) },
         blocker = access.blocker.takeIf { share != null || wantsSharing } ?: CrewLocationBlocker.NONE,
-        showsPosition = showsPosition,
-        positionBlocker = access.blocker.takeIf { showsPosition } ?: CrewLocationBlocker.NONE,
+        positionBlocker = access.blocker.takeIf {
+            share == null && pins.any { it.fingerprint != myFingerprint && it.place != null }
+        } ?: CrewLocationBlocker.NONE,
         hasCompass = hasCompass,
         followsPhone = followsPhone,
-        localPosition = ownPosition
+        localPosition = ownPosition,
+        isFindable = isFindable,
+        helpsFind = helpsFind,
+        helpBlocker = access.blocker.takeIf { helpsFind } ?: CrewLocationBlocker.NONE
     )
     val center = remember(state.myFingerprint, pins, ownPosition) { state.center }
     val actions = CrewRadarActions(
@@ -149,14 +158,9 @@ internal fun CrewRadarSheet(
             pickedDuration = duration
             if (share != null) crew.startSharing(duration)
         },
-        onShowsPositionChange = { shows ->
-            // Location allowed for this must not start a share that was left waiting for it.
-            wantsSharing = false
-            crew.setShowsPosition(shows)
-            if (shows && access.blocker != CrewLocationBlocker.NONE) access.request()
-        },
         onResolveShareBlocker = access.request,
         onResolvePositionBlocker = {
+            // Location allowed for this must not start a share that was left waiting for it.
             wantsSharing = false
             access.request()
         },
@@ -165,7 +169,14 @@ internal fun CrewRadarSheet(
             crew.checkIn(CrewCheckInStatus.SOS)
             offersSharing = share == null
         },
-        onFollowsPhoneChange = { followsPhone = it }
+        onFollowsPhoneChange = { followsPhone = it },
+        // Works without our location, so it does not ask for it.
+        onFindableChange = crew::setFindable,
+        onHelpsFindChange = { helps ->
+            wantsSharing = false
+            crew.setHelpsFind(helps)
+            if (helps && access.blocker != CrewLocationBlocker.NONE) access.request()
+        }
     )
     val heading = rememberDeviceHeading(
         enabled = hasCompass && followsPhone && center != null,

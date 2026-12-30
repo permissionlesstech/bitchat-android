@@ -43,7 +43,7 @@ internal fun rememberNearbyOffer(
 ): NearbyOffer {
     val access by accessPrompts.state.collectAsStateWithLifecycle()
     val nearbySwitch = rememberNearbySwitch(accessPrompts, access.nearby)
-    // The welcome ended on "Turn on nearby chat": ask right away, over the card that explains it.
+    // The welcome ended on "Turn on mesh chat": ask right away, over the card that explains it.
     val nearbyRequested by accessPrompts.nearbyRequested.collectAsStateWithLifecycle()
     LaunchedEffect(nearbyRequested) {
         if (nearbyRequested && accessPrompts.takeNearbyRequest() && access.nearby != NearbyStatus.READY) {

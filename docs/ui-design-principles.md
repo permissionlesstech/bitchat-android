@@ -57,7 +57,7 @@ words are the loudest thing. It ships in two styles, **Paper** and **Matrix**, e
 layouts are identical in all four; only tokens differ. Never write a hex value in a screen, and never
 branch on the mode: if two styles must differ, that is a token, or a material derived from the palette in
 one place (`WalkieDeckColors`). Fixed black and white are only for `Darkroom` and QR codes. The watch
-does not use this palette (section 9).
+has one theme, dark Paper on true black (section 9).
 
 The styles must be told apart at a glance. Paper is **stationery**: warm neutrals, ink-black actions,
 flat instruments, no glow, green only for success. Matrix is **lit hardware**: green actions, links
@@ -220,6 +220,7 @@ same thing a second time, put it in the kit.
 | Main action | `PaperButton` `Primary`: 48 pill, 22 at the sides, label up to 2 lines, `loading`. `compact` draws it 36 high |
 | Other actions | `Secondary` (1.5 outline), `Tonal` (in a card), `Text` ("Not now"), `Destructive` |
 | Icon action | `PaperIconButton`: 40 disc, glyph 19; `flat = true` inside a card or the composer; `filled` for the armed one |
+| Two or more actions of a header | `PaperIsland`: one 40 high pill, a 48 target for each, no line between them. `PaperIslandAction` is a glyph on it |
 | Way out | `BackButton` on a page, `CloseButton` on a sheet |
 | Settings, details | `PaperGroup` with `PaperRow`, `PaperToggleRow`, `PaperRowIcon`, `PaperDivider(startInset = PaperRowIconInset)` |
 | One of 2 to 5 short options | `PaperSegmented`: at least 40 high, the thumb slides in 180 |
@@ -253,9 +254,11 @@ bottom of a column. One primary per screen. If labels do not fit side by side, s
 
 ### Anatomy
 
-- **Header**: `PageHeaderHeight` 52, title 17/22, an optional second line in `bodySmall`, actions at the
-  end as discs. It is the same height on every page, so the way back never moves; only a chat's grows
-  with large text. It is solid `paper` over a 14 fade, without a line (`rememberTopBarAlpha`).
+- **Header**: `PageHeaderHeight` 52, title 17/22, an optional second line in `bodySmall`, one action at
+  the end as a disc, more joined on a `PaperIsland`. It is the same height on every page, so the way back never moves; only a chat's grows
+  with large text. Content fades out under it over 36, without a line. A chat runs on behind its
+  header, 95% covered at the title (`headerFade`), and rests 28 below it. A page ends at the header,
+  which shows its paper only while scrolled (`rememberTopBarAlpha`).
 - **Order of content**: what needs action now, the main thing, related things, settings, and what
   destroys last. Label a group only if the label says something its rows do not.
 - **Width**: at most 600, centred (`readableContentWidth()`).
@@ -279,7 +282,8 @@ message. Lists rest at the newest message, and only a reader who is there is mov
 - Text colours on a bubble come from `PaperBubbleStyle`, so every message type works on both.
 - **A message has its final size in its first frame**, and sending, sent and loaded look alike in size. Media
   reserve their real proportions (4:3 if unknown), a voice note is as high while it is processed.
-- Composer: a floating pill, at least 52 high, corner 26, buttons 36 in 48. What will be sent waits
+- Composer: a floating pill, at least 52 high, corner 26, buttons 36 in 48. The disc at its start says who
+  gets the message (`ComposerReachButton`); a new kind of message field needs one. What will be sent waits
   above the field and can be removed.
 - Every new kind of message needs: a bubble or framed figure in the kit's style, sending, failed and
   retry states, reactions, reply and quote, the hold menu, a one-line preview without emoji, a
@@ -331,6 +335,7 @@ floats. Put padding and gaps *inside* what is revealed; outside, or from `spaced
 | Sheet | Slides up while the scrim fades in | Slides down, also when closed from code |
 | Change of the root screen | Crossfade 180 | 180 |
 | Header fade, compass, sheet-level | 240 | 240 |
+| Composer's reach glyph | Fade 100 after 54, spring .62 / 700 from scale .6 | 90 |
 | Reaction bar and menu | Spring .72 / 900 from scale .7 and .85 | 120 |
 | New message | Spring 1 / 520, shared by the message and all that it pushes | Fades, then the room closes |
 
@@ -447,8 +452,9 @@ shows, since the scene itself is silent for TalkBack. Skipping is always possibl
   a line of explanation is one sentence, and most screens need none.
 - Sentence case, no emoji. Buttons are verbs.
 - Fixed words: geohash, teleport, PoW, npub, mesh, Tor, Nostr. Messages is the list of chats, Channels
-  the places. Reach is always "Nearby over Bluetooth", "Nearby through other phones", "Over the
-  internet" or "Not nearby". A video is "Video", a photo is "Photo".
+  the places. Reach is always "Mesh over Bluetooth", "Mesh through other phones", "Over the
+  internet" or "Not on the mesh".
+  "Nearby" is only for what is physically close, such as the places around you. A video is "Video", a photo is "Photo".
 - States are words ("Connecting 40%"), never only a colour or a dot. Times are words too: `24 min`.
 - Private groups go by their name; `#` is for channels. Replies to typed commands are lowercase.
 - Logs, raw errors, radio details and words like "APK" or "mesh islands" belong in Debug.
@@ -473,8 +479,23 @@ shows, since the scene itself is silent for TalkBack. Skipping is always possibl
 
 ## 9. Watch
 
-- Its own theme: true black, `BitchatWearColorScheme`, Geist Mono for everything (body 13/17, time
-  10/12). No paper, no shadows, no light theme.
+- One theme: `WearPaperPalette`, the phone's dark Paper on a true black page. No Matrix, no light theme,
+  no shadows and no hairlines around cards. Take colours from `LocalPaperPalette`; Wear Material's
+  `primary` is ink, as on the phone.
+- Sans to read (`MessageBodyStyle` 14/18, names 13/15 SemiBold), mono for times, counts, durations and
+  codes (`TimestampStyle` 10/12, `MonoValueStyle` 12/16).
+- **No bubbles in a chat**: lines on black hold more. The name, its dot and the time stand above the first
+  message of a run (`MessageRuns`, the same rule as on the phone), the rest follow without them.
+- `PaperIcons` like the phone. Marks of 11 to 14 beside text come from `WearGlyphs`, with a heavier
+  stroke.
+- The app icon and the notification icon are the phone's BIT letters, ink on black, in the heavy cut of
+  `ic_notification`.
+- **Large areas stay dark at rest.** The walkie-talkie's key is a `card` disc, not a bright one, because
+  its screen stays on. Red fills it, and the microphone of a voice note, only while on air.
+- **The microphone works held or tapped.** Held, it records until the finger lifts. A tap opens the same
+  view with the microphone off: a dark disc and "Tap to record". The next tap starts, and the one after
+  sends. A cross closes it, as Back does. Too short to send never ends in nothing: it waits there again.
+- **Canceling takes the red away**: the disc empties around a large cross and the rest turns grey.
 - The same meaning of colours, the same people's hues and the same motion rule. Use `WearReveal`,
   `WearSwap` and `wearTween`, which respect the watch's reduced motion.
 - Use Wear Material: `TransformingLazyColumn`, `EdgeButton`, rows of equal height. Keep its shape-aware

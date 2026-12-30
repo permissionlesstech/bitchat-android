@@ -1,6 +1,7 @@
 package com.bitchat.android.ui.crew
 
 import androidx.compose.runtime.Immutable
+import com.bitchat.android.groups.crew.CrewCheckInOutcome
 import com.bitchat.android.groups.crew.CrewCheckInStatus
 import com.bitchat.android.groups.crew.CrewLocationBeacon
 import com.bitchat.android.groups.crew.CrewMemberPin
@@ -30,15 +31,19 @@ internal data class CrewRadarState(
     val hasCompass: Boolean,
     /** Whether the radar turns with the phone rather than keeping north up. */
     val followsPhone: Boolean,
-    /** Whether the user shows their own position on the radar without sharing it. */
-    val showsPosition: Boolean = false,
-    /** What keeps [showsPosition] from working. */
+    /** What keeps us off the radar while someone else is on it and we do not share. */
     val positionBlocker: CrewLocationBlocker = CrewLocationBlocker.NONE,
     /**
-     * Our position read on this device only, while [showsPosition]. Never sent; centers the
-     * radar on us while we do not share.
+     * Our position read on this device only, while someone else is on the radar. Never sent; centers
+     * the radar on us while we do not share.
      */
-    val localPosition: CrewLocationBeacon? = null
+    val localPosition: CrewLocationBeacon? = null,
+    /** Whether this crew may find us through the phones of others. */
+    val isFindable: Boolean = false,
+    /** Whether this phone does the same for members of other crews. */
+    val helpsFind: Boolean = false,
+    /** What keeps [helpsFind] from adding where this phone is. */
+    val helpBlocker: CrewLocationBlocker = CrewLocationBlocker.NONE
 ) {
     val isSharing: Boolean get() = share != null
 
@@ -52,12 +57,13 @@ internal class CrewRadarActions(
     val onSharingChange: (Boolean) -> Unit,
     /** While sharing, picking a duration starts it again from now. */
     val onDurationChange: (CrewShareDuration) -> Unit,
-    val onShowsPositionChange: (Boolean) -> Unit,
     val onResolveShareBlocker: () -> Unit,
     val onResolvePositionBlocker: () -> Unit,
     /** Urgent statuses are confirmed by the caller before they are sent. */
     val onCheckIn: (CrewCheckInStatus) -> Unit,
     /** SOS, already confirmed by holding its button. */
     val onSosHeld: () -> Unit,
-    val onFollowsPhoneChange: (Boolean) -> Unit
+    val onFollowsPhoneChange: (Boolean) -> Unit,
+    val onFindableChange: (Boolean) -> Unit = {},
+    val onHelpsFindChange: (Boolean) -> Unit = {}
 )

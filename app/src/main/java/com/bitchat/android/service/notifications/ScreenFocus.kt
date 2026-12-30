@@ -16,6 +16,9 @@ internal class ScreenFocus {
     @Volatile
     var isPlaceFeedVisible = false
 
+    @Volatile
+    var isPublicTimelineVisible = true
+
     /** Takes over the state of the whole process. */
     fun syncFromApp() {
         isAppInBackground = NotificationFocusState.isAppInBackground()
@@ -23,5 +26,6 @@ internal class ScreenFocus {
             ?.let(ContactDirectory::canonicalConversationId)
         currentGeohash = NotificationFocusState.currentGeohash
         isPlaceFeedVisible = NotificationFocusState.isPlaceFeedVisible
+        isPublicTimelineVisible = NotificationFocusState.isPublicTimelineVisible
     }
 }

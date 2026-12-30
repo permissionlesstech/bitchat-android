@@ -176,6 +176,7 @@ internal fun createChatViewModelForTest(
         sessionScope = sessionScope
     )
     val privateChatSession = PrivateChatSession(
+        application = application,
         state = state,
         privateChatManager = privateChatManager,
         notificationManager = notificationManager,
@@ -185,6 +186,7 @@ internal fun createChatViewModelForTest(
         sessionScope = sessionScope
     )
     val contactFavorites = ContactFavorites(
+        application = application,
         state = state,
         dataManager = dataManager,
         privateChatManager = privateChatManager,
@@ -239,7 +241,6 @@ internal fun createChatViewModelForTest(
         contactFavorites = contactFavorites,
         conversationDirectory = conversationDirectory,
         identityManager = identityManager,
-        seenMessageStore = seenMessageStore,
         debugSettingsManager = debugSettingsManager,
         powerManager = powerManager,
         meshAccess = meshAccess,
@@ -293,6 +294,7 @@ internal fun createChatViewModelForTest(
         privateChatSession = privateChatSession,
         contactFavorites = contactFavorites,
         conversationDirectory = conversationDirectory,
+        messageManager = messageManager,
         messageSender = messageSender,
         chatSessionStartup = chatSessionStartup,
         chatMeshDelegate = chatMeshDelegate,

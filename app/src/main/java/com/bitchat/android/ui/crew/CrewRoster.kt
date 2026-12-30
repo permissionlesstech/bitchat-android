@@ -45,6 +45,7 @@ import com.bitchat.android.core.ui.component.paper.PaperRevealStyle
 import com.bitchat.android.core.ui.component.paper.PaperSpacing
 import com.bitchat.android.core.ui.component.paper.PaperSwap
 import com.bitchat.android.core.ui.component.paper.easedTextHeight
+import com.bitchat.android.groups.crew.CrewCheckInOutcome
 import com.bitchat.android.groups.crew.CrewCheckInStatus
 import com.bitchat.android.groups.crew.CrewMemberPin
 import com.bitchat.android.groups.crew.CrewRadarCenter
@@ -60,7 +61,7 @@ internal fun crewRosterOrder(
 ): List<CrewMemberPin> = pins.sortedWith(
     compareByDescending<CrewMemberPin> { it.checkIn?.value?.status?.isUrgent == true }
         .thenBy { pin ->
-            val location = pin.location?.value
+            val location = pin.place
             if (center != null && location != null) center.vectorTo(location).distanceMeters
             else Double.MAX_VALUE
         }
@@ -249,7 +250,7 @@ internal fun CrewMemberRow(
     val checkIn = pin.checkIn
     val status = checkIn?.value?.status
     val isUrgent = status?.isUrgent == true
-    val location = pin.location?.value
+    val location = pin.place
     val centerMember = (center as? CrewRadarCenter.Member)?.pin
     val isCenter = centerMember?.fingerprint == pin.fingerprint
     // From us with a direction, or from the member at the center without one.
@@ -262,11 +263,17 @@ internal fun CrewMemberRow(
         null
     }
     val fromName = centerMember?.nickname
-    val age = (checkIn?.sentAtMs ?: pin.location?.sentAtMs)?.let { crewRelativeTime(it, nowMs) }
-    val detail = status?.let { stringResource(crewStatusShortLabel(it)) }
+    val isPast = pin.location == null && pin.lastSeen != null
+    val lastSeen = stringResource(R.string.crew_last_seen)
+    val age = (checkIn?.sentAtMs ?: pin.placeAtMs ?: pin.lastSeen?.heardAtMs)?.let { crewRelativeTime(it, nowMs) }
+    val detail = status?.let { stringResource(crewStatusShortLabel(it)) } ?: lastSeen.takeIf { isPast }
     val trailing = when {
+        // Where they were, or where whoever heard them was.
+        vector != null && isPast -> "~" + formatCrewDistance(vector.distanceMeters)
         vector != null -> formatCrewDistance(vector.distanceMeters)
         isCenter -> stringResource(R.string.crew_member_is_center)
+        // The row already says "Last seen", and how far away takes a position of ours.
+        location != null && isPast -> ""
         location != null -> stringResource(R.string.crew_member_no_reference)
         else -> stringResource(R.string.crew_member_no_pin)
     }
@@ -283,8 +290,9 @@ internal fun CrewMemberRow(
                 )
             }
         } ?: pin.nickname,
-        trailing.takeIf { vector == null },
+        trailing.takeIf { vector == null && it.isNotEmpty() },
         status?.let { stringResource(crewStatusLabel(it)) },
+        lastSeen.takeIf { isPast && status == null },
         age,
         pin.batteryPercent?.let { stringResource(R.string.cd_crew_battery, it) }
     ).joinToString(", ")
@@ -322,7 +330,11 @@ internal fun CrewMemberRow(
                         } else {
                             PaperType.monoValue
                         },
-                        color = if (shown.vector != null) palette.ink else palette.inkFaint
+                        color = when {
+                            shown.vector == null -> palette.inkFaint
+                            isPast -> palette.inkMuted
+                            else -> palette.ink
+                        }
                     )
                 }
             }

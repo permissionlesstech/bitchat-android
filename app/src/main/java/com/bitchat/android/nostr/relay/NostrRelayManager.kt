@@ -76,6 +76,9 @@ class NostrRelayManager internal constructor(
         internal fun pendingGiftWrapCount(): Int = PendingGiftWraps.count()
 
         fun defaultRelays(): List<String> = DEFAULT_RELAYS
+
+        /** Relays that carry location-channel DMs. */
+        fun geohashDmRelays(): List<String> = DEFAULT_RELAYS + LEGACY_GEOHASH_DM_RELAY
     }
 
     /**

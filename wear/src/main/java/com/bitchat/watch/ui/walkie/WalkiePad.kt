@@ -18,8 +18,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Mic
@@ -33,6 +31,7 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
@@ -41,13 +40,14 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.wear.compose.material3.Icon
-import androidx.wear.compose.material3.MaterialTheme
+import com.bitchat.android.core.ui.component.paper.PaperIcons
 import com.bitchat.android.features.walkie.WalkieTalkieRules
 import com.bitchat.android.ui.theme.BitchatMotion
+import com.bitchat.android.ui.theme.LocalPaperPalette
+import com.bitchat.android.ui.theme.avatarWash
 
-/** The talk pad: a tinted disc whose touch target is the disc itself. */
+/** The talk pad: a flat disc that fills with red on air, and whose touch target is the disc itself. */
 @Composable
 internal fun WalkiePad(
     active: Boolean,
@@ -61,7 +61,6 @@ internal fun WalkiePad(
     onRelease: (cancel: Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val animatedAccent by animateColorAsState(accent, tween(BitchatMotion.STANDARD_MS), label = "walkiePadAccent")
     val transmitting = mode == WalkieMode.ON_AIR || mode == WalkieMode.CANCEL_ARMED || mode == WalkieMode.SENDING
     val padScale by animateFloatAsState(
         targetValue = when (mode) {
@@ -72,15 +71,25 @@ internal fun WalkiePad(
         animationSpec = spring(dampingRatio = 0.55f, stiffness = Spring.StiffnessMediumLow),
         label = "walkiePadScale",
     )
-    val fillAlpha by animateFloatAsState(
+    val palette = LocalPaperPalette.current
+    val fill by animateColorAsState(
         targetValue = when (mode) {
-            WalkieMode.IDLE -> 0.14f
-            WalkieMode.RECEIVING -> 0.22f
-            WalkieMode.SENDING -> 0.2f
-            else -> 0.32f
+            WalkieMode.ON_AIR -> accent
+            WalkieMode.RECEIVING -> avatarWash(accent, palette)
+            else -> palette.card
         },
         animationSpec = tween(BitchatMotion.STANDARD_MS),
         label = "walkiePadFill",
+    )
+    val glyphTint by animateColorAsState(
+        targetValue = when (mode) {
+            WalkieMode.ON_AIR -> palette.onAccentRed
+            WalkieMode.RECEIVING -> accent
+            WalkieMode.CANCEL_ARMED -> palette.accentRed
+            else -> palette.ink
+        },
+        animationSpec = tween(BitchatMotion.STANDARD_MS),
+        label = "walkiePadGlyph",
     )
     val latestActive = rememberUpdatedState(active)
     val latestOnPress = rememberUpdatedState(onPress)
@@ -93,7 +102,7 @@ internal fun WalkiePad(
             .size(diameter)
             .scale(padScale)
             .clip(CircleShape)
-            .background(animatedAccent.copy(alpha = fillAlpha))
+            .background(fill)
             .semantics {
                 role = Role.Button
                 contentDescription = "Hold to talk"
@@ -134,10 +143,10 @@ internal fun WalkiePad(
         contentAlignment = Alignment.Center,
     ) {
         val glyph: ImageVector = when {
-            showSentGlyph && mode == WalkieMode.IDLE -> Icons.Filled.Check
-            mode == WalkieMode.CANCEL_ARMED -> Icons.Filled.Close
-            mode == WalkieMode.RECEIVING -> Icons.AutoMirrored.Filled.VolumeUp
-            else -> Icons.Filled.Mic
+            showSentGlyph && mode == WalkieMode.IDLE -> PaperIcons.Check
+            mode == WalkieMode.CANCEL_ARMED -> PaperIcons.Close
+            mode == WalkieMode.RECEIVING -> PaperIcons.Volume
+            else -> PaperIcons.Mic
         }
         AnimatedContent(
             targetState = glyph,
@@ -151,9 +160,9 @@ internal fun WalkiePad(
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                // Red on a red pad reads poorly on a small screen; the cancel mark goes light.
-                tint = if (icon == Icons.Filled.Close) MaterialTheme.colorScheme.onSurface else animatedAccent,
-                modifier = Modifier.size(diameter * 0.34f),
+                tint = glyphTint,
+                // The cross is what tells canceling from talking, so it is the largest.
+                modifier = Modifier.size(diameter * if (icon == PaperIcons.Close) 0.5f else 0.36f),
             )
         }
     }

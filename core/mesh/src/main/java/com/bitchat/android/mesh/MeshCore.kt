@@ -364,6 +364,9 @@ class MeshCore(
     fun broadcastGroupMessage(payload: ByteArray, recordForGossip: Boolean = true) =
         outbound.groupMessage(payload, recordForGossip)
 
+    fun broadcastCrewBeacon(payload: ByteArray, senderID: ByteArray) =
+        outbound.crewBeacon(payload, senderID)
+
     fun sendBoardPayload(payload: ByteArray): Boolean = outbound.boardPayload(payload)
 
     fun sendNostrCarrier(payload: ByteArray, recipientPeerID: String? = null): Boolean =

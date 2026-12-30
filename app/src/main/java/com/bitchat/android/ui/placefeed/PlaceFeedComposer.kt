@@ -41,7 +41,10 @@ import com.bitchat.android.core.ui.component.paper.PaperRevealStyle
 import com.bitchat.android.core.ui.component.paper.PaperSwap
 import com.bitchat.android.nostr.placefeed.PlaceFeedValidation
 import com.bitchat.android.nostr.protocol.NostrProtocol
+import com.bitchat.android.ui.composer.ComposerReach
 import com.bitchat.android.ui.theme.LocalPaperPalette
+import com.bitchat.android.ui.composer.ReachKind
+import com.bitchat.android.util.RtlBidiHelper
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.launch
 import com.bitchat.android.nostr.placefeed.PlaceFeedDraft
@@ -64,6 +67,7 @@ internal fun PlaceFeedComposer(
     isSending: Boolean,
     isMining: Boolean,
     onSend: () -> Unit,
+    reach: ComposerReach,
     modifier: Modifier = Modifier,
     error: PlaceFeedError? = null,
     onDismissError: () -> Unit = {},
@@ -116,7 +120,8 @@ internal fun PlaceFeedComposer(
             onPickPhoto = {
                 photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
             },
-            onSend = onSend
+            onSend = onSend,
+            reach = reach
         )
     }
 }
@@ -196,6 +201,14 @@ private fun PostChoicesRow(draft: PlaceFeedDraft, isMining: Boolean) {
         }
     }
 }
+
+/** Everyone who opens [geohash] can read a post or reply there. */
+@Composable
+internal fun placeReach(geohash: String?, isReply: Boolean): ComposerReach = ComposerReach(
+    kind = if (isReply) ReachKind.PlaceReply else ReachKind.PlacePost,
+    title = geohash?.let { RtlBidiHelper.isolateLtr("#$it") } ?: stringResource(R.string.place_feed_title),
+    detail = stringResource(R.string.offline_reachable_via_nostr)
+)
 
 /** A photo above the field, with the number it has among the others. */
 private data class PendingPhoto(val number: Int, val attachment: NostrProtocol.MediaAttachment)
@@ -279,7 +292,8 @@ private fun ComposerField(
     canAttach: Boolean,
     canSend: Boolean,
     onPickPhoto: () -> Unit,
-    onSend: () -> Unit
+    onSend: () -> Unit,
+    reach: ComposerReach
 ) {
     val palette = LocalPaperPalette.current
     PostField(
@@ -287,6 +301,7 @@ private fun ComposerField(
         onTextChange = { draft.text = it },
         maxBytes = PlaceFeedValidation.MAX_COMPOSER_BYTES,
         placeholder = placeholder,
+        reach = reach,
         enabled = !isSending
     ) {
         ComposerDisc(

@@ -58,7 +58,7 @@ internal fun NewGroupSheet(
     var problem by remember { mutableStateOf<String?>(null) }
     var isCreating by remember { mutableStateOf(false) }
     var isDone by remember { mutableStateOf(false) }
-    val candidates = inviteCandidates(viewModel)
+    val candidates = inviteCandidates(viewModel)?.filterNot { it.isInviteReply }
     val nickname by viewModel.nickname.collectAsStateWithLifecycle()
     val palette = LocalPaperPalette.current
 

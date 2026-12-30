@@ -9,6 +9,7 @@ import android.util.Log
 import com.bitchat.android.diagnostics.DebugSettingsManager
 import com.bitchat.android.mesh.FragmentManager
 import com.bitchat.android.mesh.LiveMediaLinkBoost
+import com.bitchat.android.mesh.MeshGroupTraffic
 import com.bitchat.android.mesh.TransferProgressManager
 import com.bitchat.android.model.RoutedPacket
 import com.bitchat.android.protocol.BitchatPacket
@@ -109,6 +110,10 @@ class BluetoothConnectionManager internal constructor(
             // Trigger limit enforcement immediately upon any new connection
             enforceStrictLimits()
             delegate?.onDeviceConnected(device, linkID, isClient)
+            // Whoever connected to us hears nothing until they subscribed, which is told separately.
+            val isSubscribed = linkID?.let { connectionTracker.getDeviceConnection(device.address, it) }
+                ?.isSubscribed == true
+            if (isClient || isSubscribed) MeshGroupTraffic.handler?.onLinkReady()
         }
 
         override fun onDeviceDisconnected(device: BluetoothDevice, linkID: String?, peerID: String?) {

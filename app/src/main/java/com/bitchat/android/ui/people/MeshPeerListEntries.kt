@@ -7,10 +7,25 @@ internal enum class NetworkNoticeKind { LOADING, ERROR, NO_RESULTS, EMPTY }
 
 /** What [MeshPeerListSheet] lists. */
 internal data class MeshPeerListContent(
+    /** False while some of the lists are still empty only because they are being read. */
+    val isLoaded: Boolean,
     val hasNearbyCard: Boolean,
     val notice: NetworkNoticeKind?,
     val entries: MeshPeerListEntries
 ) {
+    /**
+     * Where the crowd begins: the heading above everyone we have neither a conversation with nor
+     * marked as a favorite. Null while nobody else is there, or while that is not known yet.
+     */
+    fun peopleIndex(): Int? {
+        if (!isLoaded || !entries.hasCrowd) return null
+        val search = 1
+        val nearbyCard = if (hasNearbyCard) 1 else 0
+        val noticeRow = if (notice != null) 1 else 0
+        val channelRows = if (entries.channels.isEmpty()) 0 else entries.channels.size + 1
+        return search + nearbyCard + noticeRow + entries.conversations.size + entries.favorites.size + channelRows
+    }
+
     /** Which items there are and in what order, whatever they show. */
     fun arrangement(): List<Any?> = buildList {
         add(hasNearbyCard)
@@ -39,6 +54,11 @@ internal data class MeshPeerListEntries(
     val count: Int
         get() = conversations.size + favorites.size + channels.size + others.size +
             bridgedPeople.size + (geohashPeople?.count ?: 0)
+
+    /** Whether there is anyone we have neither a conversation with nor marked as a favorite. */
+    val hasCrowd: Boolean
+        get() = others.isNotEmpty() || bridgedPeople.isNotEmpty() ||
+            geohashPeople?.sections?.let { it.onLocation.isNotEmpty() || it.teleportedIn.isNotEmpty() } == true
 
     /** Only the entries that contain [search], or all of them while it is empty. */
     fun matching(search: String): MeshPeerListEntries {

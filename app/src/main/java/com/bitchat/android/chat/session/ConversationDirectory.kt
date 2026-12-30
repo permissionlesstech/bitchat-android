@@ -1,5 +1,8 @@
 package com.bitchat.android.chat.session
 
+import android.app.Application
+import android.os.Build
+import android.view.accessibility.AccessibilityManager
 import com.bitchat.android.chat.ChatState
 import com.bitchat.android.chat.ConversationSummary
 import com.bitchat.android.chat.DirectMessageTransport
@@ -7,37 +10,34 @@ import com.bitchat.android.chat.PrivateChatManager
 import com.bitchat.android.chat.buildConnectedConversationDisplayNames
 import com.bitchat.android.chat.buildConversationSummaries
 import com.bitchat.android.chat.buildGroupConversationSummaries
-import com.bitchat.android.chat.matchingUnreadAliases
 import com.bitchat.android.chat.projectGeohashConversationNames
 import com.bitchat.android.chat.resolveConversationDisplayName
 import com.bitchat.android.chat.sortConversationSummaries
 import com.bitchat.android.chat.unknownPersonLabel
-import com.bitchat.android.groups.crew.CrewGroupPins
-import com.bitchat.android.nostr.geohash.GeohashConversationRegistry
-import kotlinx.coroutines.flow.asStateFlow
-import android.view.accessibility.AccessibilityManager
-import android.os.Build
-import android.app.Application
+import com.bitchat.android.conversations.AppStateStore
+import com.bitchat.android.conversations.ContactDirectory
+import com.bitchat.android.conversations.DeletedPrivateConversation
+import com.bitchat.android.conversations.SeenMessageStore
 import com.bitchat.android.favorites.FavoritesChangeListener
 import com.bitchat.android.groups.BitchatGroup
 import com.bitchat.android.groups.GroupIds
 import com.bitchat.android.groups.GroupRuntime
-import com.bitchat.android.conversations.AppStateStore
-import com.bitchat.android.conversations.ContactDirectory
+import com.bitchat.android.groups.crew.CrewGroupPins
 import com.bitchat.android.identity.ContactIdentityResolver
-import com.bitchat.android.services.ConversationListPreferences
-import com.bitchat.android.conversations.DeletedPrivateConversation
-import com.bitchat.android.services.FavoritesAccess
-import com.bitchat.android.conversations.SeenMessageStore
-import com.bitchat.android.services.routing.MessageRouterAccess
+import com.bitchat.android.nostr.geohash.GeohashConversationRegistry
 import com.bitchat.android.service.notifications.NotificationManager
+import com.bitchat.android.services.ConversationListPreferences
+import com.bitchat.android.services.FavoritesAccess
+import com.bitchat.android.services.routing.MessageRouterAccess
 import dagger.hilt.android.scopes.ActivityRetainedScoped
+import javax.inject.Inject
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOn
@@ -46,7 +46,6 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import javax.inject.Inject
 
 private data class ConversationLiveIdentityState(
     val connectedPeerIDs: List<String>,
@@ -146,11 +145,10 @@ class ConversationDirectory @Inject constructor(
     }
 
     private val baseConversations = combine(
-        state.unreadPrivateMessages,
         state.privateChats,
         conversationLiveIdentityState,
-        AppStateStore.unreadPrivateMessageCounts
-    ) { unreadConversationIDs, chats, liveIdentity, unreadCounts ->
+        AppStateStore.unreadPrivateMessageIDs
+    ) { chats, liveIdentity, unreadMessageIDs ->
         val connectedPeerByIdentity = buildMap {
             liveIdentity.connectedPeerIDs.forEach { peerID ->
                 val identities = runCatching {
@@ -163,17 +161,10 @@ class ConversationDirectory @Inject constructor(
             }
         }
         buildConversationSummaries(
-            unreadConversationIDs = unreadConversationIDs.filterNotTo(mutableSetOf()) {
-                GroupIds.isGroup(it)
-            },
+            unreadMessageIDs = unreadMessageIDs,
             privateChats = chats.filterKeys { !GroupIds.isGroup(it) },
             myPeerID = meshAccess.myPeerID,
             canonicalize = ContactDirectory::canonicalConversationId,
-            isMessageRead = { message ->
-                AppStateStore.isPrivateMessageRead(message.id) ||
-                    seenMessageStore.hasBeenReadLocally(message.id)
-            },
-            persistedUnreadCounts = unreadCounts,
             unnamedLabel = unknownPersonLabel(application)
         ).map { summary ->
             val resolution = ContactDirectory.resolve(summary.conversationID)
@@ -236,18 +227,16 @@ class ConversationDirectory @Inject constructor(
             groupRuntime.crewPins,
             ::GroupListState
         ),
-        state.unreadPrivateMessages,
         state.privateChats,
-        AppStateStore.unreadPrivateMessageCounts
-    ) { (groups, newGroupIDs, addedAtMs, crewPins), unreadIDs, chats, unreadCounts ->
+        AppStateStore.unreadPrivateMessageIDs
+    ) { (groups, newGroupIDs, addedAtMs, crewPins), chats, unreadMessageIDs ->
         buildGroupConversationSummaries(
             groups = groups,
             newGroupIDs = newGroupIDs,
             addedAtMs = addedAtMs,
-            unreadConversationIDs = unreadIDs,
+            unreadMessageIDs = unreadMessageIDs,
             privateChats = chats,
             myPeerID = meshAccess.myPeerID,
-            persistedUnreadCounts = unreadCounts,
             crewPins = crewPins,
             myFingerprint = if (crewPins.isEmpty()) "" else meshAccess.unified.getIdentityFingerprint()
         )
@@ -431,11 +420,6 @@ class ConversationDirectory @Inject constructor(
         val wasPinned = conversationListPreferences.isPinned(canonicalID)
         val wasMuted = conversationListPreferences.isMuted(canonicalID)
         val draft = conversationListPreferences.draftFor(canonicalID)
-        val unreadAliases = matchingUnreadAliases(
-            unreadConversationIDs = state.getUnreadPrivateMessagesValue(),
-            canonicalConversationID = canonicalID,
-            canonicalize = ContactDirectory::canonicalConversationId
-        )
         val deletion = withContext(Dispatchers.IO) {
             AppStateStore.deletePrivateConversationAndWait(canonicalID)
         }?.copy(
@@ -455,9 +439,6 @@ class ConversationDirectory @Inject constructor(
 
         state.setPrivateChats(
             ContactDirectory.canonicalizePrivateChats(AppStateStore.privateMessages.value)
-        )
-        state.setUnreadPrivateMessages(
-            state.getUnreadPrivateMessagesValue() - unreadAliases
         )
         seenMessageStore.remove(deletion.messageIDs)
 
@@ -493,32 +474,13 @@ class ConversationDirectory @Inject constructor(
         state.setPrivateChats(
             ContactDirectory.canonicalizePrivateChats(AppStateStore.privateMessages.value)
         )
-        if (deletion.unreadMessageCount > 0) {
-            state.setUnreadPrivateMessages(
-                state.getUnreadPrivateMessagesValue() + deletion.conversationID
-            )
-        }
         return true
     }
 
     suspend fun setConversationRead(conversationID: String, isRead: Boolean): Boolean {
         val canonicalID = ContactDirectory.canonicalConversationId(conversationID)
         if (isRead && GroupIds.isGroup(canonicalID)) groupRuntime.markSeen(canonicalID)
-        val updated = withContext(Dispatchers.IO) {
-            AppStateStore.setPrivateConversationRead(canonicalID, isRead)
-        }
-        if (!updated) return false
-        state.setUnreadPrivateMessages(
-            if (isRead) {
-                state.getUnreadPrivateMessagesValue().filterNotTo(mutableSetOf()) {
-                    ContactDirectory.canonicalConversationId(it)
-                        .equals(canonicalID, ignoreCase = true)
-                }
-            } else {
-                state.getUnreadPrivateMessagesValue() + canonicalID
-            }
-        )
-        return true
+        return AppStateStore.setPrivateConversationRead(canonicalID, isRead)
     }
 
     fun toggleConversationPinned(conversationID: String) {

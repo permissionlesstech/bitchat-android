@@ -213,6 +213,11 @@ class NotificationManager(
         NotificationFocusState.isPlaceFeedVisible = visible
     }
 
+    fun setPublicTimelineVisible(visible: Boolean) {
+        focus.isPublicTimelineVisible = visible
+        NotificationFocusState.isPublicTimelineVisible = visible
+    }
+
     /**
      * Synchronizes this manager instance with process-wide UI focus state before posting from a
      * background or service-owned runtime.

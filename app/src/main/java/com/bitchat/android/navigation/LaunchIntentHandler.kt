@@ -5,10 +5,13 @@ import com.bitchat.android.geohash.ChannelID
 import com.bitchat.android.geohash.GeohashChannel
 import com.bitchat.android.geohash.GeohashChannelLevel
 import com.bitchat.android.groups.GroupIds
+import com.bitchat.android.invite.ChannelShare
+import com.bitchat.android.invite.InviteLink
 import com.bitchat.android.service.notifications.NotificationManager
 import com.bitchat.android.ui.chat.ChatViewModel
+import com.bitchat.android.ui.geohash.geohashLevelForLength
 
-/** Opens what the user tapped outside the app: a notification or a verification link. */
+/** Opens what the user tapped outside the app: a notification or a link. */
 internal class LaunchIntentHandler(
     private val state: LaunchIntentState,
     private val navigator: AppNavigator,
@@ -22,7 +25,7 @@ internal class LaunchIntentHandler(
     fun deliverPending() {
         val pending = state.consumePendingIntent() ?: return
         handleNotificationIntent(pending)
-        handleVerificationIntent(pending)
+        handleExternalUriIntent(pending)
     }
 
     private fun handleNotificationIntent(intent: Intent) {
@@ -90,15 +93,61 @@ internal class LaunchIntentHandler(
         }
     }
 
-    private fun handleVerificationIntent(intent: Intent) {
+    private fun handleExternalUriIntent(intent: Intent) {
         val uri = intent.data ?: return
-        if (uri.scheme != "bitchat" || uri.host != "verify") return
+        routeExternalDeepLink(
+            rawUri = uri.toString(),
+            scheme = uri.scheme,
+            host = uri.host,
+            navigator = navigator,
+            onVerifyScan = chatViewModel::scanQR,
+            onEndPrivateChat = chatViewModel::endPrivateChat,
+            onSelectGeohash = { geohash ->
+                val channel = GeohashChannel(geohashLevelForLength(geohash.length), geohash)
+                chatViewModel.selectLocationChannel(ChannelID.Location(channel))
+                chatViewModel.setCurrentGeohash(geohash)
+                chatViewModel.clearNotificationsForGeohash(geohash)
+            }
+        )
+    }
+}
 
+/** Opens a verification, invite or channel link. False if it is none, or the chat is not ready. */
+internal fun routeExternalDeepLink(
+    rawUri: String,
+    scheme: String?,
+    host: String?,
+    navigator: AppNavigator,
+    onVerifyScan: (String) -> Unit,
+    onEndPrivateChat: () -> Unit,
+    onSelectGeohash: (String) -> Unit
+): Boolean {
+    if (scheme.equals("bitchat", ignoreCase = true) && host.equals("verify", ignoreCase = true)) {
         // Never push verification over the startup error or an uninitialized stack; always unwind
         // cleanly to ChatRoute first and pass peerID = null so stale private-chat selection
         // cannot bleed into an external verification deep link.
-        if (!navigator.popTo(ChatRoute)) return
+        if (!navigator.popTo(ChatRoute)) return false
         navigator.goTo(VerificationRoute(peerID = null))
-        chatViewModel.scanQR(uri.toString())
+        onVerifyScan(rawUri)
+        return true
     }
+
+    if (InviteLink.parse(rawUri) != null) {
+        // External invites never auto-accept silently: unwind to ChatRoute and ask first (without
+        // starting the camera scanner).
+        if (!navigator.popTo(ChatRoute)) return false
+        onEndPrivateChat()
+        navigator.goTo(FriendInviteRoute(initialInput = rawUri, opensAddTab = true))
+        return true
+    }
+
+    val geohash = ChannelShare.parseGeohashDeepLink(rawUri)
+    if (geohash != null) {
+        if (!navigator.popTo(ChatRoute)) return false
+        onEndPrivateChat()
+        onSelectGeohash(geohash)
+        return true
+    }
+
+    return false
 }

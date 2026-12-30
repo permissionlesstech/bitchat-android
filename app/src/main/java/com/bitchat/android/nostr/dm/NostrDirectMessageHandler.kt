@@ -2,8 +2,12 @@ package com.bitchat.android.nostr.dm
 
 import android.app.Application
 import android.util.Log
+import com.bitchat.android.chat.ChatState
+import com.bitchat.android.chat.PrivateChatManager
 import com.bitchat.android.conversations.ContactDirectory
 import com.bitchat.android.conversations.SeenMessageStore
+import com.bitchat.android.language.AppStrings
+import com.bitchat.android.language.appStrings
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.DeliveryStatus
 import com.bitchat.android.model.NoisePayloadType
@@ -14,15 +18,13 @@ import com.bitchat.android.nostr.protocol.NostrProtocol
 import com.bitchat.android.nostr.protocol.NostrTimestampPolicy
 import com.bitchat.android.service.MeshServiceHolder
 import com.bitchat.android.service.notifications.NotificationFocusState
-import com.bitchat.android.chat.ChatState
-import com.bitchat.android.chat.PrivateChatManager
+import java.util.Date
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import java.util.Date
 
 /**
  * Receives gift wraps for the account and geohash identities: drops duplicates, decrypts and
@@ -69,7 +71,8 @@ class NostrDirectMessageHandler(
         senderNickname: String,
         isMutual: Boolean
     ) -> Unit = { _, _, _ -> },
-    private val decryptionDispatcher: CoroutineDispatcher? = null
+    private val decryptionDispatcher: CoroutineDispatcher? = null,
+    strings: AppStrings = application.appStrings()
 ) {
     companion object {
         private const val TAG = "NostrDirectMessageHandler"
@@ -86,6 +89,7 @@ class NostrDirectMessageHandler(
     private val noisePayloads = NoisePayloadProcessor(
         application = application,
         state = state,
+        dataManager = dataManager,
         privateChatManager = privateChatManager,
         updateDeliveryStatus = updateDeliveryStatus,
         seenStore = seenStore,
@@ -94,7 +98,9 @@ class NostrDirectMessageHandler(
         myPeerIDProvider = myPeerIDProvider,
         isRecentForNotification = ::isRecentForNotification,
         onNotifyPrivateMessage = onNotifyPrivateMessage,
-        onNotifyFavorite = onNotifyFavorite
+        onNotifyFavorite = onNotifyFavorite,
+        peerInteropStore = peerInteropStore,
+        strings = strings
     )
     private val accountMessages = AccountDmReceiver(
         state = state,

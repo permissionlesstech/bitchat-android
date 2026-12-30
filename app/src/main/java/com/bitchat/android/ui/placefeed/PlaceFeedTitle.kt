@@ -112,34 +112,20 @@ private fun PlaceName(place: PlaceFeedTarget?, locating: Boolean) {
                 ?: stringResource(R.string.place_feed_scope_live)
             else -> place.locationName?.takeIf { it.isNotBlank() }
         }
-        // "teleported" is never the part that gets cut: a long place name gives way first.
-        val teleported = place != null && !place.isLiveDerived
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            if (subtitle != null) {
-                Text(
-                    text = subtitle,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = palette.inkMuted,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f, fill = false)
-                )
-            }
-            if (teleported) {
-                Text(
-                    text = if (subtitle != null) {
-                        " · " + stringResource(R.string.place_feed_scope_remote)
-                    } else {
-                        stringResource(R.string.place_feed_scope_remote)
-                    },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = palette.inkMuted,
-                    maxLines = 1,
-                    softWrap = false
-                )
-            }
-        }
+        subtitle?.let { PlaceSubtitle(it) }
     }
+}
+
+/** The name of a place, under its geohash. */
+@Composable
+internal fun PlaceSubtitle(name: String) {
+    Text(
+        text = name,
+        style = MaterialTheme.typography.bodySmall,
+        color = LocalPaperPalette.current.inkMuted,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis
+    )
 }
 
 /** How far the title's pressed pill extends past its content on each side. */

@@ -78,7 +78,7 @@ A receiver accepts a group-scoped packet only if all of these hold:
   group and not blocked.
 
 Any other group-scoped packet is dropped. It must never be shown or played as a
-direct message. Clients without groups, such as Wear OS, drop all of them.
+direct message. Clients without groups drop all of them.
 
 If no member can be reached this way when recording begins, the client records
 and sends only the voice note.
@@ -315,8 +315,8 @@ The corresponding executable Android vectors live in
 - `core/voice/src/main/java/com/bitchat/android/features/voice/LiveVoiceReceiver.kt`
 - `core/voice/src/main/java/com/bitchat/android/features/voice/InternetBurstPlayer.kt`
 - `core/voice/src/main/java/com/bitchat/android/features/voice/WalkieFilePlayer.kt`
-- `app/src/main/java/com/bitchat/android/groups/GroupVoice.kt`
-- `app/src/main/java/com/bitchat/android/groups/WalkiePttPayload.kt`
+- `core/mesh/src/main/java/com/bitchat/android/groups/GroupVoice.kt`
+- `core/mesh/src/main/java/com/bitchat/android/groups/WalkiePttPayload.kt`
 - `core/voice/src/test/kotlin/com/bitchat/android/features/voice/VoiceBurstPacketTest.kt`
 - `app/src/test/kotlin/com/bitchat/android/features/voice/GroupLiveVoiceTest.kt`
 - `app/src/test/kotlin/com/bitchat/android/features/voice/InternetWalkiePlaybackTest.kt`

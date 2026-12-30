@@ -1,6 +1,10 @@
 package com.bitchat.android.nostr.dm
 
+import android.content.Context
 import android.util.Log
+import com.bitchat.android.conversations.ContactDirectory
+import com.bitchat.android.favorites.FavoritesPersistenceService
+import com.bitchat.android.identity.ContactIdentityResolver
 import com.bitchat.android.nostr.protocol.NostrEvent
 import com.bitchat.android.nostr.protocol.NostrIdentity
 import com.bitchat.android.nostr.protocol.NostrProtocol
@@ -11,6 +15,7 @@ import java.security.MessageDigest
  * of the recipient. Also picks the envelope format and builds plain NIP-17 messages.
  */
 internal class AccountDmDispatcher(
+    private val context: Context,
     private val peerInteropStore: NostrPeerInteropStore,
     private val dmRelayResolverProvider: () -> DmRelayListResolver,
     private val accountEventSender: (NostrEvent, List<String>) -> Unit,
@@ -79,6 +84,27 @@ internal class AccountDmDispatcher(
         // Our own inbox is the default relay set our kind-10050 list advertises.
         accountEventSender(outgoing.selfCopy, emptyList())
     }
+
+    fun dispatchAccountReceiptEvents(
+        events: List<NostrEvent>,
+        recipientHex: String,
+        format: NostrProtocol.EnvelopeFormat
+    ) {
+        if (mayReceiptsUseInboxRelays(recipientHex)) {
+            dispatchAccountEvents(events, recipientHex, lookupRelays = format == NostrProtocol.EnvelopeFormat.NIP44_V2)
+        } else {
+            events.forEach { accountEventSender(it, emptyList()) }
+        }
+    }
+
+    /** Whether receipts, which leave without the user acting, may reach relays this person chose. */
+    private fun mayReceiptsUseInboxRelays(recipientHex: String): Boolean = runCatching {
+        FavoritesPersistenceService.shared.getAllRelationships().any {
+            it.peerNostrPublicKey?.let(ContactIdentityResolver::nostrPubkeyHex) == recipientHex &&
+                (it.isFavorite || ContactDirectory.identityManagerProvider(context)
+                    .isVerifiedFingerprint(ContactIdentityResolver.fingerprintHex(it.peerNoisePublicKey)))
+        }
+    }.getOrDefault(false)
 
     fun dispatchAccountEvents(
         events: List<NostrEvent>,

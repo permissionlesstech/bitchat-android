@@ -38,9 +38,11 @@ internal class MessageIdLedger {
     /** Claims a private message while it is being stored. Returns false if it is claimed already. */
     fun reserve(messageID: String): Boolean = reservedPrivateMessageIds.add(messageID)
 
-    fun release(messageID: String) {
-        reservedPrivateMessageIds.remove(messageID)
-    }
+    /** Returns false if the message was not claimed any more. */
+    fun release(messageID: String): Boolean = reservedPrivateMessageIds.remove(messageID)
+
+    /** Private messages that are stored or about to be, but have not been added yet. */
+    fun reservedButNotAdded(): Set<String> = reservedPrivateMessageIds - seenMessageIds
 
     fun hasPublicMessage(messageID: String): Boolean =
         seenMessageIds.contains(messageID) || retainedPublicMessageIds.contains(messageID)

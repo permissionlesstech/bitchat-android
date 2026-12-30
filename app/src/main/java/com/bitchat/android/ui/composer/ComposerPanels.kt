@@ -24,12 +24,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -307,6 +305,19 @@ internal fun ComposerWaitingCard(name: String, modifier: Modifier = Modifier) {
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f)
+        )
+    }
+}
+
+/** Nothing can be sent to this chat, and [reason] says why. Commands still work in the field below. */
+@Composable
+internal fun ComposerUnavailableCard(reason: String, modifier: Modifier = Modifier) {
+    ComposerCard(modifier) {
+        Text(
+            text = reason,
+            style = MaterialTheme.typography.bodyMedium,
+            color = LocalPaperPalette.current.inkMuted,
+            modifier = Modifier.weight(1f).padding(horizontal = 6.dp)
         )
     }
 }

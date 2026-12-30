@@ -210,12 +210,24 @@ object NostrEmbeddedBitChat {
     }
 
     /**
-     * Only media references may exceed 255 bytes. Plain text keeps the old limit, because clients
-     * without extended content would silently drop it.
+     * Only media references and cryptographically verified Ed25519-co-signed `[FAVORITED]`
+     * acceptance bundles may exceed 255 bytes (`0x02` extended TLV, matching iOS `Packets.swift`).
+     * Plain text keeps the 255-byte `0x01` limit so older clients never silently drop long messages.
      */
+    internal fun allowsExtendedEncodingOverNostr(content: String): Boolean {
+        if (RemoteMediaReference.parse(content) != null) return true
+        return content.startsWith("[FAVORITED]:") &&
+            content.contains(":ed25519=") &&
+            com.bitchat.android.invite.FriendInvite.parseFavoriteAcceptancePayload(
+                content = content,
+                expectedSenderPubkeyHex = null,
+                nickname = ""
+            ) != null
+    }
+
     private fun privateMessagePayload(content: String, messageID: String): ByteArray? {
         val tlv = PrivateMessagePacket(messageID = messageID, content = content)
-            .encode(allowExtendedContent = RemoteMediaReference.parse(content) != null)
+            .encode(allowExtendedContent = allowsExtendedEncodingOverNostr(content))
             ?: return null
         return byteArrayOf(NoisePayloadType.PRIVATE_MESSAGE.value.toByte()) + tlv
     }

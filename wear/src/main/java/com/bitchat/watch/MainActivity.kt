@@ -21,6 +21,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.core.content.ContextCompat
 import androidx.wear.compose.material3.AppScaffold
 import androidx.wear.compose.material3.TimeText
+import com.bitchat.android.groups.GroupIds
 import com.bitchat.watch.mesh.WearMeshService
 import com.bitchat.watch.navigation.LocalTimeTextAlpha
 import com.bitchat.watch.navigation.ScreenEntrance
@@ -62,9 +63,9 @@ class MainActivity : ComponentActivity() {
             savedInstanceState?.getLong(KEY_NEXT_LAUNCH_REQUEST_ID, 0L) ?: 0L,
             pendingLaunchRequest?.id ?: 0L
         )
-        val notificationPeer = consumePrivateMessagePeer(intent)
-        if (savedInstanceState == null && notificationPeer != null) {
-            requestLaunch(WearLaunchTarget.Dm(notificationPeer))
+        val notificationTarget = consumeNotificationTarget(intent)
+        if (savedInstanceState == null && notificationTarget != null) {
+            requestLaunch(notificationTarget)
         }
         refreshState()
         setContent {
@@ -166,10 +167,7 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        val notificationPeer = consumePrivateMessagePeer(intent)
-        requestLaunch(
-            notificationPeer?.let(WearLaunchTarget::Dm) ?: WearLaunchTarget.Chat
-        )
+        requestLaunch(consumeNotificationTarget(intent) ?: WearLaunchTarget.Chat)
     }
 
     private fun refreshState() {
@@ -186,7 +184,7 @@ class MainActivity : ComponentActivity() {
 
     private fun startMeshService() {
         WearMeshService.getOrCreate(applicationContext)
-        startForegroundService(Intent(this, WearMeshForegroundService::class.java))
+        WearMeshForegroundService.start(this)
     }
 
     /**
@@ -198,11 +196,18 @@ class MainActivity : ComponentActivity() {
         finishAndRemoveTask()
     }
 
-    private fun consumePrivateMessagePeer(intent: Intent?): String? {
+    private fun consumeNotificationTarget(intent: Intent?): WearLaunchTarget? {
         val peerID = privateMessagePeerFromIntent(intent)
+        val opensRadar =
+            intent?.getBooleanExtra(WearNotificationCoordinator.EXTRA_OPEN_CREW_RADAR, false) == true
         intent?.removeExtra(WearNotificationCoordinator.EXTRA_OPEN_DM)
         intent?.removeExtra(WearNotificationCoordinator.EXTRA_PEER_ID)
-        return peerID
+        intent?.removeExtra(WearNotificationCoordinator.EXTRA_OPEN_CREW_RADAR)
+        return when {
+            peerID == null -> null
+            opensRadar && GroupIds.isGroup(peerID) -> WearLaunchTarget.CrewRadar(peerID)
+            else -> WearLaunchTarget.Dm(peerID)
+        }
     }
 
     private fun privateMessagePeerFromIntent(intent: Intent?): String? {
