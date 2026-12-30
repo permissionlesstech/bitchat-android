@@ -4,6 +4,8 @@ import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.ChessControlCodec
+import com.bitchat.android.services.ContactIdentityResolver
+import com.bitchat.android.services.DataManager
 import com.bitchat.android.services.ReactionNotificationPolicy
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -439,6 +441,105 @@ class ChessSessionManagerTest {
         assertTrue(sent.any { ChessWireMessage.decode(it)?.t == ChessWireKind.TIMEOUT })
         assertEquals(1, restored.ratingProfile.value.stats(ChessRatingCategory.BULLET).gamesPlayed)
         assertEquals(1, restored.ratingProfile.value.stats(ChessRatingCategory.BULLET).losses)
+    }
+
+    @Test
+    fun restoreReconcilesAReplayedTimeoutAgainstTheRatingJournal() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        context.getSharedPreferences("bitchat_chess_fide_ratings", Context.MODE_PRIVATE).edit().clear().commit()
+        val live = ChessSessionManager(context)
+        live.attachContext(context)
+        live.onSendWireMessage = { _, _ -> }
+        val invite = ChessWireMessage(t = ChessWireKind.INVITE, g = "rate0002", tc = 600, inc = 0, col = "w", elo = 1400).encode()
+        live.handleIncomingMessage(invite, "peer-a", "alice")
+        live.acceptInvite("rate0002")
+        live.handleIncomingMessage(
+            ChessWireMessage(t = ChessWireKind.DRAW_OFFER, g = "rate0002", ply = 0).encode(),
+            "peer-a",
+            "alice"
+        )
+        live.respondToDrawOffer("rate0002", true)
+        assertEquals(1, live.ratingProfile.value.stats(ChessRatingCategory.RAPID).draws)
+
+        val restarted = ChessSessionManager(context)
+        restarted.attachContext(context)
+        restarted.restoreHistoricalPackets(
+            listOf(
+                ChessHistoricalPacket(invite, "j-invite", "peer-a", "alice", false, 1, 1, 1),
+                ChessHistoricalPacket(ChessWireMessage(t = ChessWireKind.ACCEPT, g = "rate0002").encode(), "j-accept", "peer-a", "alice", true, 2, 2, 2),
+                ChessHistoricalPacket(ChessWireMessage(t = ChessWireKind.DRAW_OFFER, g = "rate0002", ply = 0).encode(), "j-offer", "peer-a", "alice", false, 3, 3, 3),
+                ChessHistoricalPacket(ChessWireMessage(t = ChessWireKind.DRAW_ACCEPT, g = "rate0002", ply = 0).encode(), "j-draw", "peer-a", "alice", true, 4, 4, 4),
+                ChessHistoricalPacket(ChessWireMessage(t = ChessWireKind.TIMEOUT, g = "rate0002", loser = "w").encode(), "j-timeout", "peer-a", "alice", false, 5, 5, 5)
+            )
+        )
+        val stats = restarted.ratingProfile.value.stats(ChessRatingCategory.RAPID)
+        assertEquals(1, stats.gamesPlayed)
+        assertEquals(1, stats.wins)
+        assertEquals(0, stats.draws)
+    }
+
+    @Test
+    fun restoreKeepsSpentClockTimeAcrossADrawOffer() {
+        val invite = ChessWireMessage(t = ChessWireKind.INVITE, g = "clock002", tc = 60, inc = 0, col = "w").encode()
+        val accept = ChessWireMessage(t = ChessWireKind.ACCEPT, g = "clock002").encode()
+        val offer = ChessWireMessage(t = ChessWireKind.DRAW_OFFER, g = "clock002", ply = 0).encode()
+        val restored = ChessSessionManager()
+        val startedAt = System.currentTimeMillis() - 56_000
+        val offeredAt = System.currentTimeMillis() - 1_000
+        restored.restoreHistoricalPackets(
+            listOf(
+                ChessHistoricalPacket(invite, "d-invite", "peer-a", "alice", false, startedAt, 1, startedAt),
+                ChessHistoricalPacket(accept, "d-accept", "peer-a", "alice", true, startedAt, 2, startedAt),
+                ChessHistoricalPacket(offer, "d-offer", "peer-a", "alice", true, offeredAt, 3, offeredAt)
+            )
+        )
+        val session = restored.matches.value["clock002"]
+        assertNotNull(session)
+        assertEquals(ChessMatchStatus.ACTIVE, session!!.status)
+        assertTrue(session.whiteRemainingMs <= 6_000)
+        assertTrue(session.whiteRemainingMs >= 2_000)
+    }
+
+    @Test
+    fun restoreSkipsAnInviteFromABlockedSender() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val noiseKey = ByteArray(32) { 0x47 }
+        val peerKey = ContactIdentityResolver.noiseKeyHex(noiseKey)
+        val fingerprint = ContactIdentityResolver.fingerprintHex(noiseKey)
+        val dataManager = DataManager(context)
+        dataManager.addBlockedUser(fingerprint)
+        val restored = ChessSessionManager(context)
+        restored.attachContext(context)
+        val invite = ChessWireMessage(t = ChessWireKind.INVITE, g = "block001", tc = 600, inc = 0, col = "w").encode()
+        restored.restoreHistoricalPackets(
+            listOf(
+                ChessHistoricalPacket(invite, "b-invite", peerKey, "alice", false, 1, 1, 1)
+            )
+        )
+        assertTrue(restored.matches.value.isEmpty())
+        dataManager.removeBlockedUser(fingerprint)
+    }
+
+    @Test
+    fun restoreRatesAFinishedGameThatHistoryRebuiltWithoutAJournalRow() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        context.getSharedPreferences("bitchat_chess_fide_ratings", Context.MODE_PRIVATE).edit().clear().commit()
+        val restored = ChessSessionManager(context)
+        restored.attachContext(context)
+        val invite = ChessWireMessage(t = ChessWireKind.INVITE, g = "rated001", tc = 600, inc = 0, col = "w", elo = 1400).encode()
+        restored.restoreHistoricalPackets(
+            listOf(
+                ChessHistoricalPacket(invite, "rated-invite", "peer-a", "alice", false, 1, 1, 1),
+                ChessHistoricalPacket(ChessWireMessage(t = ChessWireKind.ACCEPT, g = "rated001").encode(), "rated-accept", "peer-a", "alice", true, 2, 2, 2),
+                ChessHistoricalPacket(ChessWireMessage(t = ChessWireKind.RESIGN, g = "rated001").encode(), "rated-resign", "peer-a", "alice", true, 3, 3, 3)
+            )
+        )
+        val session = restored.matches.value["rated001"]
+        assertNotNull(session)
+        assertEquals(ChessMatchStatus.FINISHED, session!!.status)
+        assertTrue(session.ratingApplied)
+        assertEquals(1, restored.ratingProfile.value.stats(ChessRatingCategory.RAPID).gamesPlayed)
+        assertEquals(1, restored.ratingProfile.value.stats(ChessRatingCategory.RAPID).losses)
     }
 
     private fun message(content: String) = BitchatMessage(

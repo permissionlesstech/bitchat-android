@@ -62,6 +62,7 @@ data class ChessHistoricalPacket(
 class ChessSessionManager(context: Context? = null) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var ratingStore: FideRatingStore = FideRatingStore(context)
+    private var appContext: Context? = context?.applicationContext
     private var clockJob: Job? = null
 
     private val _ratingProfile = MutableStateFlow(ratingStore.load())
@@ -105,6 +106,7 @@ class ChessSessionManager(context: Context? = null) {
     }
 
     fun attachContext(context: Context) {
+        appContext = context.applicationContext
         ratingStore = FideRatingStore(context.applicationContext)
         if (ratingContextAttached) return
         val loaded = ratingStore.load()
@@ -672,10 +674,19 @@ class ChessSessionManager(context: Context? = null) {
             for (packet in ordered) {
                 val wire = ChessWireMessage.decode(packet.raw) ?: continue
                 val gameID = if (wire.t == ChessWireKind.REMATCH) (wire.ng ?: wire.g) else wire.g
-                if (packet.receivedAtMs > 0L) lastReceiptByGame[gameID] = packet.receivedAtMs
+                // Draw offers and other control packets do not snapshot the clock.
+                // Recovery has to keep the last accept or move receipt, or spent
+                // time disappears while the process was dead.
+                if (packet.receivedAtMs > 0L &&
+                    (wire.t == ChessWireKind.ACCEPT || wire.t == ChessWireKind.MOVE)
+                ) {
+                    lastReceiptByGame[gameID] = packet.receivedAtMs
+                }
                 if (packet.isLocal) {
                     applyLocalHistoricalPacket(wire, packet)
                 } else {
+                    val blockedContext = appContext
+                    if (blockedContext != null && isSenderBlocked(blockedContext, packet.peerKey)) continue
                     handleIncomingMessage(packet.raw, packet.peerKey, packet.senderName)
                 }
             }
@@ -696,7 +707,29 @@ class ChessSessionManager(context: Context? = null) {
                 }
             }
         }
+        reconcileRestoredRatings()
         ensureClockRunning()
+    }
+
+    /**
+     * Replay suppresses rating, so a finished game rebuilt from history can stay
+     * unrated, and a persisted provisional draw can keep the wrong score after a
+     * later timeout or resignation in that same history.
+     */
+    private fun reconcileRestoredRatings() {
+        for (session in _matches.value.values) {
+            if (session.isComputerGame || session.status != ChessMatchStatus.FINISHED) continue
+            val score = session.state.outcome.scoreFor(session.localColor) ?: continue
+            val event = RatingEvent(
+                gameId = session.id,
+                category = session.timeControl.category,
+                opponentRating = session.opponentRating,
+                score = score
+            )
+            val existing = ratingEvents.indexOfFirst { it.gameId == session.id }
+            if (existing >= 0) ratingEvents[existing] = event else ratingEvents.add(event)
+        }
+        rebuildRatingsFromEvents()
     }
 
     private fun applyLocalHistoricalPacket(wire: ChessWireMessage, packet: ChessHistoricalPacket) {

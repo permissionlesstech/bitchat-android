@@ -561,7 +561,7 @@ private fun ChessMatchScreen(
                         fontSize = 12.sp,
                         modifier = Modifier
                             .clip(RoundedCornerShape(4.dp))
-                            .background(if (isCurrent) ChessThemeColors.PrimaryGreen.copy(alpha = 0.35f) else Color.Transparent)
+                            .background(if (isCurrent) ChessThemeColors.PrimaryGreen else Color.Transparent)
                             .clickable { viewingPly = rec.ply }
                             .padding(horizontal = 5.dp, vertical = 2.dp)
                     )

@@ -70,6 +70,9 @@ Chess packets use the same durable private-message path as chat. A packet that
 cannot be admitted, or that later expires in the outbox, stays visible as a
 failed Chess row and can be retried with the same message id. After process
 death, retained private history is replayed to rebuild pending challenges and
-in-progress games without sending those packets again. A restored clock that
-has already expired is finalized after that replay, so the timeout packet and
-rating are recorded.
+in-progress games without sending those packets again. Inbound packets from a
+blocked sender are skipped during that replay. Clock recovery uses the last
+accept or move receipt, not a later draw offer. A restored clock that has
+already expired is finalized after that replay, so the timeout packet and
+rating are recorded. Finished games rebuilt from history are then reconciled
+with the rating journal.

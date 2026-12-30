@@ -31,6 +31,8 @@ class ChessContrastTest {
             }
             val button = contrastRatio(colors.onPrimary, colors.primary)
             assertTrue("${paletteName(palette)} button contrast is ${"%.2f".format(button)}:1", button >= 4.5)
+            val selectedMove = contrastRatio(colors.onPrimary, colors.primary)
+            assertTrue("${paletteName(palette)} selected move is ${"%.2f".format(selectedMove)}:1", selectedMove >= 4.5)
             val runningClock = contrastRatio(colors.onInk, colors.textPrimary)
             assertTrue("${paletteName(palette)} running clock is ${"%.2f".format(runningClock)}:1", runningClock >= 4.5)
             val lowClock = contrastRatio(colors.onPrimary, colors.checkRed)
