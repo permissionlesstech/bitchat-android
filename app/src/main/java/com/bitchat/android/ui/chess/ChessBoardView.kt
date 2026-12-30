@@ -17,6 +17,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import com.bitchat.android.ui.theme.LocalPaperPalette
+import com.bitchat.android.ui.theme.PaperPalette
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -49,20 +51,54 @@ import com.bitchat.android.chess.ChessPiece
 import com.bitchat.android.chess.ChessPieceType
 import com.bitchat.android.chess.ChessSquare
 
+data class ChessPaletteColors(
+    val background: Color,
+    val surface: Color,
+    val surfaceElevated: Color,
+    val primary: Color,
+    val onPrimary: Color,
+    val textGreen: Color,
+    val checkRed: Color,
+    val textPrimary: Color,
+    val textSecondary: Color
+)
+
+fun chessPaletteColors(palette: PaperPalette) = ChessPaletteColors(
+    background = palette.paper,
+    surface = palette.card,
+    surfaceElevated = palette.sunken,
+    primary = palette.action,
+    onPrimary = palette.onAction,
+    textGreen = palette.accentGreen,
+    checkRed = palette.accentRed,
+    textPrimary = palette.ink,
+    textSecondary = palette.inkMuted
+)
+
 object ChessThemeColors {
-    val Background = Color(0xFF1E1D1B)
-    val Surface = Color(0xFF2A2825)
-    val SurfaceElevated = Color(0xFF363431)
-    val PrimaryGreen = Color(0xFF2E7D32) // >= 5.1:1 contrast with white text
-    val TextGreen = Color(0xFF81C784) // >= 7.3:1 on Surface and Background
+    val Background: Color
+        @Composable get() = LocalPaperPalette.current.paper
+    val Surface: Color
+        @Composable get() = LocalPaperPalette.current.card
+    val SurfaceElevated: Color
+        @Composable get() = LocalPaperPalette.current.sunken
+    val PrimaryGreen: Color
+        @Composable get() = LocalPaperPalette.current.action
+    val OnPrimary: Color
+        @Composable get() = LocalPaperPalette.current.onAction
+    val TextGreen: Color
+        @Composable get() = LocalPaperPalette.current.accentGreen
     val LightSquare = Color(0xFFEEEED2)
     val DarkSquare = Color(0xFF769656)
     val LastMoveLight = Color(0xFFF5F682)
     val LastMoveDark = Color(0xFFBACA44)
     val SelectedSquare = Color(0xFFF6EA5A)
-    val CheckRed = Color(0xFFE53935)
-    val TextPrimary = Color.White
-    val TextSecondary = Color(0xFFADADAD)
+    val CheckRed: Color
+        @Composable get() = LocalPaperPalette.current.accentRed
+    val TextPrimary: Color
+        @Composable get() = LocalPaperPalette.current.ink
+    val TextSecondary: Color
+        @Composable get() = LocalPaperPalette.current.inkMuted
 }
 
 @Composable
@@ -79,6 +115,8 @@ fun ChessBoardView(
     val ranks = if (perspective == ChessColor.WHITE) (7 downTo 0).toList() else (0..7).toList()
     val files = if (perspective == ChessColor.WHITE) (0..7).toList() else (7 downTo 0).toList()
     val checkedKing = if (state.isInCheck(state.activeColor)) state.kingSquare(state.activeColor) else null
+    val checkRed = ChessThemeColors.CheckRed
+    val boardRim = ChessThemeColors.TextSecondary.copy(alpha = 0.24f)
 
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
     BoxWithConstraints(
@@ -91,7 +129,7 @@ fun ChessBoardView(
                 .size(boardSide)
                 .align(Alignment.Center)
                 .clip(RoundedCornerShape(6.dp))
-                .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(6.dp))
+                .border(1.dp, boardRim, RoundedCornerShape(6.dp))
         ) {
             ranks.forEachIndexed { rowIdx, rank ->
                 Row(modifier = Modifier.weight(1f)) {
@@ -154,7 +192,7 @@ fun ChessBoardView(
                                 Canvas(modifier = Modifier.fillMaxSize()) {
                                     drawCircle(
                                         brush = Brush.radialGradient(
-                                            colors = listOf(ChessThemeColors.CheckRed.copy(alpha = 0.9f), Color.Transparent),
+                                            colors = listOf(checkRed.copy(alpha = 0.9f), Color.Transparent),
                                             center = center,
                                             radius = size.minDimension * 0.55f
                                         )

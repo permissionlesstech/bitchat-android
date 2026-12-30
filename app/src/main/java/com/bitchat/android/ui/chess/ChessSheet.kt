@@ -238,7 +238,7 @@ private fun ChessLobbyScreen(
                             onClick = { manager.acceptInvite(invite.id); onOpenMatch(invite.id) },
                             colors = ButtonDefaults.buttonColors(containerColor = ChessThemeColors.PrimaryGreen),
                             modifier = Modifier.weight(1f)
-                        ) { Text(stringResource(R.string.chess_accept), color = Color.White, fontWeight = FontWeight.Bold) }
+                        ) { Text(stringResource(R.string.chess_accept), color = ChessThemeColors.OnPrimary, fontWeight = FontWeight.Bold) }
                         Button(
                             onClick = { manager.declineInvite(invite.id) },
                             colors = ButtonDefaults.buttonColors(containerColor = ChessThemeColors.SurfaceElevated),
@@ -336,7 +336,7 @@ private fun ChessLobbyScreen(
                     .fillMaxWidth()
                     .height(52.dp)
             ) {
-                Text(stringResource(R.string.chess_play_opponent, opponentName), color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 18.sp)
+                Text(stringResource(R.string.chess_play_opponent, opponentName), color = ChessThemeColors.OnPrimary, fontWeight = FontWeight.ExtraBold, fontSize = 18.sp)
             }
 
             if (failedSends) {
@@ -555,7 +555,7 @@ private fun ChessMatchScreen(
                     val prefix = if (rec.ply % 2 == 1) "${(rec.ply + 1) / 2}. " else ""
                     Text(
                         text = "$prefix${rec.san}",
-                        color = if (isCurrent) Color.White else ChessThemeColors.TextPrimary,
+                        color = if (isCurrent) ChessThemeColors.OnPrimary else ChessThemeColors.TextPrimary,
                         fontFamily = FontFamily.Monospace,
                         fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.Medium,
                         fontSize = 12.sp,
@@ -581,7 +581,7 @@ private fun ChessMatchScreen(
             ) {
                 Text(
                     stringResource(R.string.chess_offered_draw, session.opponentName),
-                    color = Color.White,
+                    color = ChessThemeColors.TextPrimary,
                     fontSize = 13.sp,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 2,
@@ -590,7 +590,7 @@ private fun ChessMatchScreen(
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
                         stringResource(R.string.chess_accept),
-                        color = Color.White,
+                        color = ChessThemeColors.OnPrimary,
                         fontWeight = FontWeight.Bold,
                         fontSize = 13.sp,
                         modifier = Modifier
@@ -663,7 +663,7 @@ private fun ChessMatchScreen(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Text(stringResource(R.string.chess_promote_pawn), color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                    Text(stringResource(R.string.chess_promote_pawn), color = ChessThemeColors.TextPrimary, fontWeight = FontWeight.Bold, fontSize = 15.sp)
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         ChessPieceType.promotionChoices.forEach { promo ->
                             val spoken = when (promo) {
@@ -705,7 +705,7 @@ private fun ChessMatchScreen(
                         .padding(18.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    Text(stringResource(R.string.chess_waiting_for, session.opponentName), color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                    Text(stringResource(R.string.chess_waiting_for, session.opponentName), color = ChessThemeColors.TextPrimary, fontWeight = FontWeight.Bold, fontSize = 16.sp)
                     Text(stringResource(R.string.chess_challenge_sent), color = ChessThemeColors.TextSecondary, fontSize = 13.sp)
                 }
             } else if (session.status == ChessMatchStatus.FINISHED && isViewingLive) {
@@ -723,7 +723,7 @@ private fun ChessMatchScreen(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Text(stringResource(R.string.chess_challenge_declined), color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                    Text(stringResource(R.string.chess_challenge_declined), color = ChessThemeColors.TextPrimary, fontWeight = FontWeight.Bold, fontSize = 16.sp)
                     Text(stringResource(R.string.chess_declined_game, session.opponentName), color = ChessThemeColors.TextSecondary, fontSize = 13.sp)
                     TextButton(onClick = onBackToLobby) {
                         Text(stringResource(R.string.chess_back_to_lobby), color = ChessThemeColors.TextGreen, fontWeight = FontWeight.SemiBold)
@@ -860,11 +860,11 @@ private fun PlayerBar(
             val isLow = remainingMs < 30_000
             val bg = when {
                 isTicking && isLow -> ChessThemeColors.CheckRed
-                isTicking -> Color.White
+                isTicking -> ChessThemeColors.TextPrimary
                 else -> ChessThemeColors.SurfaceElevated
             }
             val fg = when {
-                isTicking && isLow -> Color.White
+                isTicking && isLow -> ChessThemeColors.OnPrimary
                 isTicking -> Color.Black
                 else -> ChessThemeColors.TextSecondary
             }
@@ -926,7 +926,7 @@ private fun GameOverCard(session: ChessMatchSession, onRematch: () -> Unit, onLo
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        Text(title, color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 20.sp)
+        Text(title, color = ChessThemeColors.TextPrimary, fontWeight = FontWeight.ExtraBold, fontSize = 20.sp)
         Text(subtitle, color = ChessThemeColors.TextSecondary, fontSize = 13.sp)
         session.localRatingUpdate?.let { upd ->
             val sign = if (upd.delta >= 0) "+" else ""
@@ -945,7 +945,7 @@ private fun GameOverCard(session: ChessMatchSession, onRematch: () -> Unit, onLo
             Button(
                 onClick = onRematch,
                 colors = ButtonDefaults.buttonColors(containerColor = ChessThemeColors.PrimaryGreen)
-            ) { Text(stringResource(R.string.chess_rematch), color = Color.White, fontWeight = FontWeight.Bold) }
+            ) { Text(stringResource(R.string.chess_rematch), color = ChessThemeColors.OnPrimary, fontWeight = FontWeight.Bold) }
             Button(
                 onClick = onLobby,
                 colors = ButtonDefaults.buttonColors(containerColor = ChessThemeColors.SurfaceElevated)

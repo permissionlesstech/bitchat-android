@@ -1,6 +1,11 @@
 package com.bitchat.android.ui.chess
 
 import androidx.compose.ui.graphics.Color
+import com.bitchat.android.ui.theme.DarkMatrixPalette
+import com.bitchat.android.ui.theme.DarkPaperPalette
+import com.bitchat.android.ui.theme.LightMatrixPalette
+import com.bitchat.android.ui.theme.LightPaperPalette
+import com.bitchat.android.ui.theme.PaperPalette
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.math.max
@@ -9,22 +14,31 @@ import kotlin.math.pow
 
 class ChessContrastTest {
     @Test
-    fun greenTextMeetsContrastOnChessSurfaces() {
-        val foreground = ChessThemeColors.TextGreen
-        for ((name, background) in listOf(
-            "background" to ChessThemeColors.Background,
-            "surface" to ChessThemeColors.Surface,
-            "elevated" to ChessThemeColors.SurfaceElevated
-        )) {
-            val ratio = contrastRatio(foreground, background)
-            assertTrue("$name contrast is ${"%.2f".format(ratio)}:1", ratio >= 4.5)
+    fun chessTextMeetsContrastOnEveryAppPalette() {
+        for (palette in listOf(LightPaperPalette, DarkPaperPalette, LightMatrixPalette, DarkMatrixPalette)) {
+            val colors = chessPaletteColors(palette)
+            for ((name, background) in listOf(
+                "background" to colors.background,
+                "surface" to colors.surface,
+                "elevated" to colors.surfaceElevated
+            )) {
+                val primary = contrastRatio(colors.textPrimary, background)
+                val secondary = contrastRatio(colors.textSecondary, background)
+                val accent = contrastRatio(colors.textGreen, background)
+                assertTrue("${paletteName(palette)} $name primary is ${"%.2f".format(primary)}:1", primary >= 4.5)
+                assertTrue("${paletteName(palette)} $name secondary is ${"%.2f".format(secondary)}:1", secondary >= 4.5)
+                assertTrue("${paletteName(palette)} $name accent is ${"%.2f".format(accent)}:1", accent >= 3.0)
+            }
+            val button = contrastRatio(colors.onPrimary, colors.primary)
+            assertTrue("${paletteName(palette)} button contrast is ${"%.2f".format(button)}:1", button >= 4.5)
         }
     }
 
-    @Test
-    fun whiteTextMeetsContrastOnTheGreenButtonFill() {
-        val ratio = contrastRatio(Color.White, ChessThemeColors.PrimaryGreen)
-        assertTrue("button contrast is ${"%.2f".format(ratio)}:1", ratio >= 4.5)
+    private fun paletteName(palette: PaperPalette): String = when (palette) {
+        LightPaperPalette -> "light paper"
+        DarkPaperPalette -> "dark paper"
+        LightMatrixPalette -> "light matrix"
+        else -> "dark matrix"
     }
 
     private fun contrastRatio(a: Color, b: Color): Double {

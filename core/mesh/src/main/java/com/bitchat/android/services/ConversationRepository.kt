@@ -190,6 +190,16 @@ class ConversationRepository constructor(
         }
     }
 
+    /** Every retained private message, in arrival order. Used when a feature must replay full histories. */
+    suspend fun loadFullSnapshot(): PersistedConversationSnapshot? = withContext(dispatcher) {
+        try {
+            database.loadSnapshot()
+        } catch (error: Exception) {
+            Log.e(TAG, "Unable to load private histories", error)
+            null
+        }
+    }
+
     /** The photos, videos and files of a conversation in arrival order, without reading its other messages. */
     suspend fun loadPhotosAndFiles(conversationID: String): List<BitchatMessage> =
         withContext(dispatcher) {

@@ -54,7 +54,9 @@ data class ChessHistoricalPacket(
     val peerKey: String,
     val senderName: String,
     val isLocal: Boolean,
-    val timestampMs: Long
+    val timestampMs: Long,
+    val arrivalSequence: Long = 0L,
+    val receivedAtMs: Long = 0L
 )
 
 class ChessSessionManager(context: Context? = null) {
@@ -107,7 +109,16 @@ class ChessSessionManager(context: Context? = null) {
         if (ratingContextAttached) return
         val loaded = ratingStore.load()
         _ratingProfile.value = loaded
-        ratingBaseline = loaded
+        val journal = ratingStore.loadCorrectionJournal()
+        if (journal != null) {
+            ratingBaseline = journal.baseline
+            ratingEvents.clear()
+            ratingEvents.addAll(journal.events.map {
+                RatingEvent(it.gameId, it.category, it.opponentRating, it.score)
+            })
+        } else {
+            ratingBaseline = loaded
+        }
         ratingContextAttached = true
     }
 
@@ -576,6 +587,14 @@ class ChessSessionManager(context: Context? = null) {
         }
         _ratingProfile.value = next
         ratingStore.save(next)
+        ratingStore.saveCorrectionJournal(
+            ChessRatingJournal(
+                baseline = ratingBaseline,
+                events = ratingEvents.map {
+                    ChessRatingEventRecord(it.gameId, it.category, it.opponentRating, it.score)
+                }
+            )
+        )
         _matches.value = updatedMatches
     }
 
@@ -635,7 +654,7 @@ class ChessSessionManager(context: Context? = null) {
 
     /**
      * Rebuilds chess sessions from retained private history after process death.
-     * Packets are replayed in timestamp order without sending or rating again.
+     * Packets are replayed in durable arrival order without sending or rating again.
      */
     fun restoreHistoricalPackets(packets: List<ChessHistoricalPacket>) {
         if (historyRestored || packets.isEmpty()) return
@@ -643,8 +662,16 @@ class ChessSessionManager(context: Context? = null) {
         historyReplay = true
         suppressRating = true
         try {
-            for (packet in packets.sortedWith(compareBy<ChessHistoricalPacket> { it.timestampMs }.thenBy { it.messageID })) {
+            val ordered = if (packets.any { it.arrivalSequence > 0L }) {
+                packets.sortedWith(compareBy<ChessHistoricalPacket> { it.arrivalSequence }.thenBy { it.messageID })
+            } else {
+                packets
+            }
+            val lastReceiptByGame = mutableMapOf<String, Long>()
+            for (packet in ordered) {
                 val wire = ChessWireMessage.decode(packet.raw) ?: continue
+                val gameID = if (wire.t == ChessWireKind.REMATCH) (wire.ng ?: wire.g) else wire.g
+                if (packet.receivedAtMs > 0L) lastReceiptByGame[gameID] = packet.receivedAtMs
                 if (packet.isLocal) {
                     applyLocalHistoricalPacket(wire, packet)
                 } else {
@@ -652,10 +679,13 @@ class ChessSessionManager(context: Context? = null) {
                 }
             }
             val now = clockNow()
+            val wall = wallNow()
             _matches.update { current ->
-                current.mapValues { (_, session) ->
+                current.mapValues { (id, session) ->
                     if (session.status == ChessMatchStatus.ACTIVE && !session.state.outcome.isFinished) {
-                        session.copy(lastClockTickMs = now)
+                        val receivedAt = lastReceiptByGame[id]
+                        val elapsed = if (receivedAt != null) maxOf(0L, wall - receivedAt) else 0L
+                        applyElapsedClock(session.copy(lastClockTickMs = now - elapsed), now)
                     } else {
                         session
                     }

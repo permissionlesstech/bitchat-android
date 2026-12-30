@@ -204,8 +204,106 @@ class FideRatingStore(context: Context?) {
         p.edit().putString(KEY_PROFILE, root.toString()).apply()
     }
 
+    fun saveCorrectionJournal(journal: ChessRatingJournal) {
+        val p = prefs ?: return
+        if (journal.events.isEmpty()) {
+            p.edit().remove(KEY_JOURNAL).apply()
+            return
+        }
+        val root = JSONObject()
+        root.put("baseline", encodeProfile(journal.baseline))
+        val events = org.json.JSONArray()
+        for (event in journal.events) {
+            events.put(
+                JSONObject().apply {
+                    put("gameId", event.gameId)
+                    put("category", event.category.key)
+                    put("opponentRating", event.opponentRating)
+                    put("score", event.score)
+                }
+            )
+        }
+        root.put("events", events)
+        p.edit().putString(KEY_JOURNAL, root.toString()).apply()
+    }
+
+    fun loadCorrectionJournal(): ChessRatingJournal? {
+        val raw = prefs?.getString(KEY_JOURNAL, null) ?: return null
+        return try {
+            val root = JSONObject(raw)
+            val baseline = decodeProfile(root.getJSONObject("baseline"))
+            val eventsJson = root.optJSONArray("events") ?: return null
+            val events = buildList {
+                for (i in 0 until eventsJson.length()) {
+                    val obj = eventsJson.getJSONObject(i)
+                    val category = ChessRatingCategory.entries.firstOrNull { it.key == obj.optString("category") }
+                        ?: continue
+                    add(
+                        ChessRatingEventRecord(
+                            gameId = obj.getString("gameId"),
+                            category = category,
+                            opponentRating = obj.optInt("opponentRating", FideRatingCalculator.INITIAL_RATING),
+                            score = obj.optDouble("score", 0.0)
+                        )
+                    )
+                }
+            }
+            ChessRatingJournal(baseline, events)
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    private fun encodeProfile(profile: FideRatingProfile): JSONObject {
+        val root = JSONObject()
+        for ((cat, s) in profile.statsByCategory) {
+            root.put(
+                cat.key,
+                JSONObject().apply {
+                    put("rating", s.rating)
+                    put("gamesPlayed", s.gamesPlayed)
+                    put("wins", s.wins)
+                    put("draws", s.draws)
+                    put("losses", s.losses)
+                    put("peakRating", s.peakRating)
+                }
+            )
+        }
+        return root
+    }
+
+    private fun decodeProfile(root: JSONObject): FideRatingProfile {
+        val map = ChessRatingCategory.entries.associateWith { cat ->
+            val obj = root.optJSONObject(cat.key)
+            if (obj != null) {
+                FideCategoryStats(
+                    rating = max(FideRatingCalculator.RATING_FLOOR, obj.optInt("rating", FideRatingCalculator.INITIAL_RATING)),
+                    gamesPlayed = max(0, obj.optInt("gamesPlayed", 0)),
+                    wins = max(0, obj.optInt("wins", 0)),
+                    draws = max(0, obj.optInt("draws", 0)),
+                    losses = max(0, obj.optInt("losses", 0)),
+                    peakRating = max(FideRatingCalculator.RATING_FLOOR, obj.optInt("peakRating", FideRatingCalculator.INITIAL_RATING))
+                )
+            } else FideCategoryStats()
+        }
+        return FideRatingProfile(map)
+    }
+
     companion object {
         private const val PREFS_NAME = "bitchat_chess_fide_ratings"
         private const val KEY_PROFILE = "profile_v1"
+        private const val KEY_JOURNAL = "correction_journal_v1"
     }
 }
+
+data class ChessRatingEventRecord(
+    val gameId: String,
+    val category: ChessRatingCategory,
+    val opponentRating: Int,
+    val score: Double
+)
+
+data class ChessRatingJournal(
+    val baseline: FideRatingProfile,
+    val events: List<ChessRatingEventRecord>
+)

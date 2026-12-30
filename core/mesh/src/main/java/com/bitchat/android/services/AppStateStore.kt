@@ -212,6 +212,14 @@ object AppStateStore {
         return true
     }
 
+    /** Loads every retained private message so a one-shot replay is not limited to the startup preview. */
+    suspend fun loadAllPrivateConversationHistories(): Boolean {
+        val repository = conversationRepository ?: return false
+        val snapshot = repository.loadFullSnapshot() ?: return false
+        restorePrivateConversations(snapshot)
+        return true
+    }
+
     /**
      * Every photo, video and file of a private conversation in arrival order, whether or not its history
      * is loaded. What is in memory wins over what is stored, which may lag behind it.

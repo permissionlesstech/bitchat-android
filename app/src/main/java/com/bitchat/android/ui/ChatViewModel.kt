@@ -363,6 +363,7 @@ class ChatViewModel @Inject constructor(
             com.bitchat.android.services.AppStateStore.conversationStoreState.first {
                 it !is com.bitchat.android.services.ConversationStoreState.Loading
             }
+            com.bitchat.android.services.AppStateStore.loadAllPrivateConversationHistories()
             restoreChessSessionsFromHistory()
         }
     }
@@ -783,7 +784,10 @@ class ChatViewModel @Inject constructor(
                     peerKey = com.bitchat.android.services.ContactDirectory.canonicalConversationId(peerKey),
                     senderName = if (local) names[peerKey] ?: peerKey else message.sender,
                     isLocal = local,
-                    timestampMs = message.timestamp.time
+                    timestampMs = message.timestamp.time,
+                    arrivalSequence = com.bitchat.android.services.PrivateMessageArrivalOrder.sequenceOf(message.id) ?: 0L,
+                    receivedAtMs = com.bitchat.android.services.PrivateMessageArrivalOrder.receivedAtOf(message.id)
+                        ?: message.timestamp.time
                 )
             }
         }
