@@ -20,7 +20,6 @@ import com.bitchat.android.protocol.MessageType
 import com.bitchat.android.protocol.SpecialRecipients
 import com.bitchat.android.service.TransportBridgeService
 import com.bitchat.android.sync.GossipSyncManager
-import com.bitchat.android.util.toHexString
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
@@ -386,10 +385,6 @@ class MeshCore(
                 gossipSyncManager.removeGroupMessagesFrom(peerID)
             }
 
-            override fun updatePeerNickname(peerID: String, nickname: String) {
-                peerManager.addOrUpdatePeer(peerID, nickname)
-            }
-
             override fun getPeerNickname(peerID: String): String? {
                 return peerManager.getPeerNickname(peerID)
             }
@@ -484,6 +479,9 @@ class MeshCore(
 
             override fun getAuthenticatedSigningKey(noisePublicKey: ByteArray): ByteArray? =
                 authenticatedPeerState.persistedSigningKeyFor(noisePublicKey)
+
+            override fun isPrivateMediaPinned(noisePublicKey: ByteArray): Boolean =
+                authenticatedPeerState.isPrivateMediaPinned(noisePublicKey)
 
             override fun hasNoiseSession(peerID: String): Boolean {
                 return encryptionService.hasEstablishedSession(peerID)
@@ -638,9 +636,9 @@ class MeshCore(
                 }
             }
 
-            override suspend fun handleMessage(routed: RoutedPacket) {
+            override suspend fun handleMessage(routed: RoutedPacket): Boolean {
                 val accepted = messageHandler.handleMessage(routed)
-                if (!accepted) return
+                if (!accepted) return false
                 try {
                     val pkt = routed.packet
                     val isBroadcast = BroadcastPacketPolicy.isBroadcast(pkt)
@@ -648,6 +646,7 @@ class MeshCore(
                         recordPublicPacketForGossip(pkt)
                     }
                 } catch (_: Exception) { }
+                return true
             }
 
             override suspend fun handleGroupMessage(routed: RoutedPacket): Boolean {
@@ -1376,31 +1375,8 @@ class MeshCore(
     fun clearAllEncryptionData(): Boolean =
         encryptionService.clearPersistentIdentity()
 
-    private fun applyRouteIfAvailable(packet: BitchatPacket): BitchatPacket {
-        return try {
-            val recipient = packet.recipientID
-            if (recipient != null && !recipient.contentEquals(SpecialRecipients.BROADCAST)) {
-                val destination = recipient.toHexString()
-                val path = com.bitchat.android.services.meshgraph.RoutePlanner.shortestPath(
-                    myPeerID,
-                    destination
-                )
-                if (path != null && path.size >= 3) {
-                    val intermediates = path.subList(1, path.size - 1)
-                    packet.copy(
-                        route = intermediates.map { MeshPacketUtils.hexStringToByteArray(it) },
-                        version = 2u
-                    )
-                } else {
-                    packet.copy(route = null)
-                }
-            } else {
-                packet
-            }
-        } catch (_: Exception) {
-            packet
-        }
-    }
+    private fun applyRouteIfAvailable(packet: BitchatPacket): BitchatPacket =
+        com.bitchat.android.services.meshgraph.RoutePlanner.applyRoute(myPeerID, packet)
 
     private fun routeAndSignPrivateMediaStrict(packet: BitchatPacket): BitchatPacket? {
         val routed = applyRouteIfAvailable(packet)

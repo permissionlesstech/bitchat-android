@@ -375,6 +375,80 @@ class GroupCoordinatorTest {
     }
 
     @Test
+    fun `unsolicited invite-then-remove churn cannot evict protected departed groups`() {
+        val churner = TestPhone(network, TestPerson(14))
+
+        // Engaged group removed remotely stays protected.
+        val engaged = churnGroup(bob, alice, 0x01, tag = 0x10)
+        val engagedKey = GroupKey(ByteArray(32) { 0x11 })
+        receive(alice, engaged, bob, PendingState.INVITE, engagedKey)
+        assertTrue(alice.coordinator.send("hi", engaged.peerID))
+        val engagedRemoved = engaged.copy(epoch = 2, members = listOf(bob.person.member()))
+        receive(alice, engagedRemoved, bob, PendingState.KEY_UPDATE, engagedKey)
+
+        // Explicitly left unsolicited group stays protected.
+        val leftUnsol = churnGroup(carol, alice, 0x02, tag = 0x10)
+        receive(alice, leftUnsol, carol, PendingState.INVITE)
+        assertTrue(alice.coordinator.leave(leftUnsol.peerID).success)
+
+        // Previously protected group rejoined, restarted, and remotely removed stays protected.
+        val rejoined = churnGroup(dave, alice, 0x03, tag = 0x10)
+        receive(alice, rejoined, dave, PendingState.INVITE)
+        assertTrue(alice.coordinator.leave(rejoined.peerID).success)
+        receive(alice, rejoined.copy(epoch = 2), dave, PendingState.INVITE)
+        alice.restart()
+        assertTrue(alice.store.record(rejoined.peerID)!!.wasProtectedAtJoin)
+        receive(alice, rejoined.copy(epoch = 3, members = listOf(dave.person.member())), dave)
+
+        // 129 invite-then-remove cycles churn only the evictable unsolicited history.
+        val cycles = GroupStore.MAX_DEPARTED + 1
+        val churnerOnly = listOf(churner.person.member())
+        repeat(cycles) { idx ->
+            val churn = churnGroup(churner, alice, idx)
+            receive(alice, churn, churner, PendingState.INVITE)
+            assertNotNull(alice.store.group(churn.peerID))
+            receive(alice, churn.copy(epoch = 2, members = churnerOnly), churner)
+            assertNull(alice.store.group(churn.peerID))
+        }
+        // Unsolicited rejoin clears its old entry and returns to unsolicited history on removal.
+        val newestChurn = churnGroup(churner, alice, cycles - 1)
+        receive(alice, newestChurn.copy(epoch = 3), churner, PendingState.INVITE)
+        alice.restart()
+        assertFalse(alice.store.record(newestChurn.peerID)!!.wasProtectedAtJoin)
+        assertFalse(
+            newestChurn.peerID in GroupStorageCoding.decodeGroups(alice.groupVault.bytes!!)
+                .unsolicitedDepartedEpochs
+        )
+        receive(alice, newestChurn.copy(epoch = 4, members = churnerOnly), churner)
+
+        alice.restart()
+        val snapshot = GroupStorageCoding.decodeGroups(alice.groupVault.bytes!!)
+        assertEquals(
+            mapOf(engaged.peerID to 2L, leftUnsol.peerID to 1L, rejoined.peerID to 3L),
+            snapshot.departedEpochs
+        )
+        assertEquals(GroupStore.MAX_DEPARTED, snapshot.unsolicitedDepartedEpochs.size)
+        assertFalse(churnGroup(churner, alice, 0).peerID in snapshot.unsolicitedDepartedEpochs)
+        assertEquals(4L, snapshot.unsolicitedDepartedEpochs[newestChurn.peerID])
+
+        // Stale states are rejected; departed unsolicited groups still require an invite.
+        receive(alice, engaged.copy(epoch = 2), bob, PendingState.INVITE, engagedKey)
+        receive(alice, engaged, bob, PendingState.KEY_UPDATE, engagedKey)
+        receive(alice, leftUnsol, carol, PendingState.INVITE)
+        receive(alice, rejoined.copy(epoch = 3), dave, PendingState.INVITE)
+        receive(alice, newestChurn.copy(epoch = 4), churner, PendingState.INVITE)
+        receive(alice, newestChurn.copy(epoch = 5), churner, PendingState.KEY_UPDATE)
+        assertTrue(alice.store.groups.value.isEmpty())
+    }
+
+    private fun churnGroup(founder: TestPhone, victim: TestPhone, index: Int, tag: Byte = 0x50) =
+        BitchatGroup(
+            ByteArray(16).also { it[0] = tag; it[1] = (index shr 8).toByte(); it[2] = index.toByte() },
+            "Group $tag-$index", 1,
+            listOf(founder.person.member(), victim.person.member()), founder.fingerprint
+        )
+
+    @Test
     fun `blocked people cannot add us or write to us`() {
         val group = trip(bob, carol)
         network.link(bob, carol)

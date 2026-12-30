@@ -161,20 +161,15 @@ class PacketProcessor(
         // Handle public packet types (no address check needed)
         when (messageType) {
             MessageType.ANNOUNCE -> validPacket = handleAnnounce(routed)
-            MessageType.MESSAGE -> {
+            MessageType.MESSAGE, MessageType.FILE_TRANSFER -> {
                 if (!BroadcastPacketPolicy.isFreshBroadcast(packet, clockMs())) {
                     validPacket = false
-                    Log.w(TAG, "Dropping stale or future-dated broadcast MESSAGE from ${peerID.take(8)}")
+                    Log.w(TAG, "Dropping stale or future-dated broadcast ${messageType.name} from ${peerID.take(8)}")
                 } else {
-                    handleMessage(routed)
-                }
-            }
-            MessageType.FILE_TRANSFER -> {
-                if (!BroadcastPacketPolicy.isFreshBroadcast(packet, clockMs())) {
-                    validPacket = false
-                    Log.w(TAG, "Dropping stale or future-dated broadcast FILE_TRANSFER from ${peerID.take(8)}")
-                } else {
-                    handleMessage(routed) // treat same routing path; parsing happens in handler
+                    val accepted = handleMessage(routed)
+                    if (packetRelayManager.isPacketAddressedToMe(packet)) {
+                        validPacket = accepted
+                    }
                 }
             }
             MessageType.GROUP_MESSAGE -> validPacket = handleGroupMessage(routed)
@@ -266,8 +261,8 @@ class PacketProcessor(
     /**
      * Handle regular message
      */
-    private suspend fun handleMessage(routed: RoutedPacket) {
-        delegate?.handleMessage(routed)
+    private suspend fun handleMessage(routed: RoutedPacket): Boolean {
+        return delegate?.handleMessage(routed) ?: false
     }
 
     /** Rejected group packets are not relayed and do not prove the sender is nearby. */
@@ -362,7 +357,7 @@ interface PacketProcessorDelegate {
     suspend fun handleNoiseHandshake(routed: RoutedPacket): Boolean
     suspend fun handleNoiseEncrypted(routed: RoutedPacket): Boolean
     suspend fun handleAnnounce(routed: RoutedPacket): Boolean
-    suspend fun handleMessage(routed: RoutedPacket)
+    suspend fun handleMessage(routed: RoutedPacket): Boolean
     suspend fun handleGroupMessage(routed: RoutedPacket): Boolean = false
     suspend fun handleNostrCarrier(routed: RoutedPacket, directedToUs: Boolean): Boolean = false
     suspend fun handleNostrCarrierForRelay(routed: RoutedPacket): Boolean = false

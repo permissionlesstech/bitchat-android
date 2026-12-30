@@ -1174,6 +1174,10 @@ class WifiAwareMeshService(private val context: Context) : MeshService, Transpor
         if (payload.size < Int.SIZE_BYTES) {
             return
         }
+        val port = ByteBuffer.wrap(payload, 0, Int.SIZE_BYTES).order(ByteOrder.BIG_ENDIAN).int
+        if (port !in 1..65535) {
+            return
+        }
 
         val peerId = resolveServerReadyPeerId(peerHandle, payload) ?: return
         if (peerId == myPeerID) return
@@ -1192,8 +1196,6 @@ class WifiAwareMeshService(private val context: Context) : MeshService, Transpor
         if (!connectionTracker.addPendingConnection(peerId)) {
             return
         }
-
-        val port = ByteBuffer.wrap(payload, 0, Int.SIZE_BYTES).order(ByteOrder.BIG_ENDIAN).int
 
         val subSession = subscribeSession ?: run {
             Log.d(TAG, "CLIENT: subscribe session missing for server-ready from ${peerId.take(8)}")
