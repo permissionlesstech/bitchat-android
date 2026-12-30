@@ -13,6 +13,10 @@
     <uses-feature
         android:name="android.hardware.sensor.compass"
         android:required="false" />
+    <!-- RECORD_AUDIO alone would make Google Play hide the app from watches without a microphone -->
+    <uses-feature
+        android:name="android.hardware.microphone"
+        android:required="false" />
 
     <!-- Bluetooth mesh only. Deliberately NO android.permission.INTERNET. -->
     <uses-permission
