@@ -273,6 +273,7 @@ class AndroidGroupEnvironment internal constructor(
         runCatching {
             RemoteMediaService.getInstance(context).loadForWalkie(
                 message = message,
+                conversationID = conversationID,
                 allowGroupMemberWithoutFavorite = allowGroupMemberWithoutFavorite
             ) { file ->
                 if (
