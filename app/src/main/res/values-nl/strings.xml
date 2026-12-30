@@ -1189,6 +1189,49 @@
     <string name="photo_capture_failed">Kan de foto niet maken</string>
     <string name="cd_shutter">Maak een foto of neem video op</string>
     <string name="cd_stop_recording">Opname stoppen</string>
+
+    <!-- Mini apps -->
+    <string name="mini_app">Mini-app</string>
+    <string name="mini_apps_title">Apps</string>
+    <string name="mini_apps_explanation">Kies een app om samen te openen. Wat de app verstuurt, blijft in deze chat.</string>
+    <string name="mini_apps_for_two">Voor twee</string>
+    <string name="mini_apps_for_groups">Groepsspellen</string>
+    <string name="mini_apps_useful">Handig</string>
+    <string name="mini_apps_together">Samen</string>
+    <string name="mini_apps_alone">Alleen</string>
+    <string name="mini_apps_added">Toegevoegd</string>
+    <string name="mini_app_add">App toevoegen</string>
+    <string name="mini_app_add_hint">Eén HTML-bestand met alles erin, tot 512 KB</string>
+    <string name="mini_app_not_an_app">Dit is geen HTML-bestand van maximaal 512 KB</string>
+    <string name="mini_app_no_space">Er is geen ruimte voor meer apps. Verwijder er eerst een.</string>
+    <string name="mini_app_remove">App verwijderen</string>
+    <string name="mini_app_preview">Mini-app: %1$s</string>
+    <string name="mini_app_open">Openen</string>
+    <string name="mini_app_news">Iets nieuws</string>
+    <string name="mini_app_alone">Er is nog niemand anders</string>
+    <string name="mini_app_loading">App wordt opgehaald</string>
+    <string name="mini_app_loading_hint">De app komt van iemand in deze chat en kan niet bij het internet of je andere chats.</string>
+    <string name="mini_app_unavailable">Kan de app niet ophalen</string>
+    <string name="mini_app_unavailable_hint">Iemand die de app heeft, moet in de buurt of online zijn.</string>
+    <string name="mini_app_needs_update">Nieuwere BitChat nodig</string>
+    <string name="mini_app_needs_update_hint">Werk BitChat bij om deze app te openen.</string>
+    <string name="mini_app_old_engine">Android System WebView is te oud</string>
+    <string name="mini_app_old_engine_hint">Werk het bij om apps te openen. Deze versie kan ze niet van het internet afschermen.</string>
+    <string name="mini_app_left">Je kunt deze app niet openen</string>
+    <string name="mini_app_left_hint">Dat kunnen alleen mensen in de chat.</string>
+    <string name="mini_app_closed">%1$s gesloten</string>
+    <string name="mini_app_stopped">De app is gestopt</string>
+    <string name="mini_app_stopped_hint">Wat is verstuurd, blijft bewaard.</string>
+    <string name="cd_open_mini_apps">Apps openen</string>
+    <string name="cd_app_options">App-opties</string>
+    <plurals name="mini_app_joined">
+        <item quantity="one">%d persoon doet mee</item>
+        <item quantity="other">%d personen doen mee</item>
+    </plurals>
+    <plurals name="mini_app_here">
+        <item quantity="one">%d persoon hier</item>
+        <item quantity="other">%d personen hier</item>
+    </plurals>
     <string name="friend_invite_title">Vrienden uitnodigen &amp; toevoegen</string>
     <string name="friend_invite_tab_my_invite">Mijn uitnodiging</string>
     <string name="friend_invite_tab_add_friend">Vriend toevoegen</string>

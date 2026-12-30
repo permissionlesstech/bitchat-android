@@ -1,0 +1,34 @@
+<!doctype html>
+<title>Harp</title>
+<meta name="description" content="Stroke the strings. Everyone who is here hears it.">
+<meta name="bitchat-icon" content="🎶">
+<meta name="bitchat-players" content="1-64">
+<!--kit-->
+<style>#harp { height: calc(var(--room) - 4px); border-radius: 30px; overflow: hidden; box-shadow: var(--shadow); touch-action: none; } #scales { display: flex; justify-content: center; gap: 10px; } #scales button { width: 54px; height: 54px; border-radius: 50%; font-size: 26px; background: var(--card); box-shadow: var(--shadow); } #scales button.on { box-shadow: inset 0 0 0 3px var(--ink); }</style>
+<main><div id="harp"><canvas></canvas></div><div id="scales"></div><div id="words"><div id="status" role="status"></div><div id="hint"></div></div><div id="actions"></div></main>
+<script>
+const N = 15, MODES = [['🌞', [0, 2, 4, 7, 9]], ['🌙', [0, 3, 5, 7, 10]], ['🏯', [0, 1, 5, 7, 8]], ['🌊', [0, 2, 4, 6, 9]]]; let mode = 0, last = {}, batch = [], timer = 0, sparks = [];
+const strings = range(N, () => ({ amp: 0, color: '#f3dfb0', at: 0 }));
+const hz = (i, m) => { const s = MODES[m][1]; return 196 * 2 ** ((s[i % 5] + 12 * Math.floor(i / 5)) / 12); };
+function pluck(i, m, color, loud = 1, at = 0) { const f = hz(i, m); tone(f, { at, long: 1.5, kind: 'triangle', loud: 0.15 * loud }); tone(f * 2.003, { at, long: 0.8, loud: 0.05 * loud }); tone(f * 3, { at, long: 0.25, loud: 0.02 * loud }); setTimeout(() => Object.assign(strings[i], { amp: 1, color, at: performance.now() }), at * 1000); }
+const xOf = (i, w) => w * 0.09 + i * w * 0.82 / (N - 1), peak = (i, h) => h * (0.1 + 0.055 * Math.sin(i / 2.7) + 0.013 * i), low = (i, h) => h * (0.95 - 0.028 * i);
+const stage = Stage($('#harp canvas'), { aspect: 0, isLive: true, draw(c, w, h, ms) {
+  const now = performance.now(), g = c.createLinearGradient(0, 0, w, h); g.addColorStop(0, '#2f3a4a'); g.addColorStop(1, '#4a3a4f'); c.fillStyle = g; c.fillRect(0, 0, w, h);
+  c.strokeStyle = '#c59a5c'; c.lineCap = 'round'; c.lineWidth = 17; c.beginPath(); for (let i = -0.6; i <= N - 0.4; i += 0.4) c.lineTo(xOf(i, w), peak(i, h) - 12); c.stroke(); c.strokeStyle = '#a87c42'; c.beginPath(); c.moveTo(xOf(-0.6, w), low(-0.6, h) + 10); c.lineTo(xOf(N - 0.4, w), low(N - 0.4, h) + 10); c.stroke(); c.strokeStyle = '#e4be84'; c.lineWidth = 4; c.beginPath(); for (let i = -0.6; i <= N - 0.4; i += 0.4) c.lineTo(xOf(i, w), peak(i, h) - 16); c.stroke();
+  strings.forEach((s, i) => { s.amp *= 0.5 ** (ms / 260); const x = xOf(i, w), a = peak(i, h), b = low(i, h), sway = Math.sin(now / 9 + i) * s.amp * 11; if (s.amp > 0.03) { c.strokeStyle = s.color; c.globalAlpha = s.amp * 0.35; c.lineWidth = 12; c.beginPath(); c.moveTo(x, a); c.quadraticCurveTo(x + sway * 2, (a + b) / 2, x, b); c.stroke(); c.globalAlpha = 1; } c.strokeStyle = s.amp > 0.05 ? s.color : i % 5 ? 'rgba(243,232,205,.72)' : '#f0a58c'; c.lineWidth = 3.4 - i * 0.12; c.beginPath(); c.moveTo(x, a); c.quadraticCurveTo(x + sway * 2, (a + b) / 2, x, b); c.stroke(); });
+  sparks = sparks.filter((p) => (p.l -= ms / 900) > 0); for (const p of sparks) { p.y -= ms * 0.04; c.globalAlpha = p.l; c.fillStyle = p.c; c.beginPath(); c.arc(p.x + Math.sin(p.y / 13) * 5, p.y, 3.4, 0, 7); c.fill(); } c.globalAlpha = 1;
+} });
+function touch(e, isStart) {
+  const [x, y] = stage.at(e), at = (x - 0.09) / 0.82 * (N - 1), was = isStart ? null : last[e.pointerId]; last[e.pointerId] = at; if (y < 0 || y > 1) return;
+  const hits = was === null || was === undefined ? (Math.abs(at - Math.round(at)) < 0.5 ? [Math.round(at)] : []) : range(N).filter((i) => (i > Math.min(was, at) && i <= Math.max(was, at))); if (was > at) hits.reverse();
+  hits.filter((i) => i >= 0 && i < N).forEach((i) => { pluck(i, mode, colorOf(bitchat.me)); sparks.push({ x: xOf(i, stage.w), y: y * stage.h, l: 1, c: colorOf(bitchat.me) }); batch.push([i, performance.now()]); });
+  if (batch.length && !timer) timer = setTimeout(() => { const start = batch[0][1]; needsNearby(); bitchat.sendLive({ m: mode, p: batch.slice(0, 40).map(([i, at]) => [i, Math.round(at - start)]) }); batch = []; timer = 0; }, 160);
+}
+$('#harp').addEventListener('pointerdown', (e) => { touch(e, true); buzz('tap'); }); $('#harp').addEventListener('pointermove', (e) => { if (e.buttons || e.pointerType === 'touch') touch(e); });
+let lastFrom = null;
+bitchat.on('live', ({ from, data }) => { if (!data || !isInt(data.m, 0, 3) || !Array.isArray(data.p)) return; data.p.slice(0, 40).forEach((p) => { if (Array.isArray(p) && isInt(p[0], 0, N - 1) && isInt(p[1], 0, 2000)) pluck(p[0], data.m, colorOf(from), 0.8, p[1] / 1000); }); lastFrom = from; shared.show(); clearTimeout(touch.t); touch.t = setTimeout(() => { lastFrom = null; shared.show(); }, 2500); });
+const shared = Shared({ init: () => ({}), apply() {}, render() {
+  $('#scales').replaceChildren(...MODES.map(([sign], i) => el('button' + (i === mode ? '.on' : ''), { 'aria-label': `${i + 1}`, 'aria-pressed': String(i === mode), onclick: () => { mode = i; range(5, (k) => pluck(k + 5, i, '#f3dfb0', 0.6, k * 0.07)); shared.show(); } }, sign)));
+  const here = bitchat.players.filter((p) => p.here && !p.me); $('#status').textContent = lastFrom ? t('{0} is playing', nameOf(lastFrom)) : ''; $('#hint').textContent = here.length ? '' : t(ABOUT); $('#actions').replaceChildren(...here.slice(0, 8).map((p) => face(p.id)));
+} });
+</script>

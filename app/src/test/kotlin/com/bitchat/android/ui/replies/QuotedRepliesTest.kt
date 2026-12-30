@@ -3,6 +3,7 @@ package com.bitchat.android.ui.replies
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.BitchatMessageType
 import com.bitchat.android.model.MessageReplyCodec
+import com.bitchat.android.model.MiniAppInvite
 import com.bitchat.android.model.ReplyTarget
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -47,6 +48,14 @@ class QuotedRepliesTest {
             "File",
             QuotedReplies.target(message("a", "/files/x.pdf", BitchatMessageType.File), labels)?.snippet
         )
+    }
+
+    @Test
+    fun `a mini app is quoted by its name`() {
+        val invite = MiniAppInvite(ByteArray(16), ByteArray(32), MiniAppInvite.FORMAT_HTML, 100, 2, "Chess", "")
+        val message = message("alice", invite.encode()).copy(isPrivate = true)
+
+        assertEquals("Mini app: Chess", QuotedReplies.target(message, labels)?.snippet)
     }
 
     @Test

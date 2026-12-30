@@ -1189,6 +1189,49 @@
     <string name="photo_capture_failed">Det gick inte att ta fotot</string>
     <string name="cd_shutter">Ta ett foto eller spela in video</string>
     <string name="cd_stop_recording">Stoppa inspelning</string>
+
+    <!-- Mini apps -->
+    <string name="mini_app">Miniapp</string>
+    <string name="mini_apps_title">Appar</string>
+    <string name="mini_apps_explanation">Välj en app att öppna tillsammans. Det den skickar stannar i den här chatten.</string>
+    <string name="mini_apps_for_two">För två</string>
+    <string name="mini_apps_for_groups">Sällskapsspel</string>
+    <string name="mini_apps_useful">Användbart</string>
+    <string name="mini_apps_together">Tillsammans</string>
+    <string name="mini_apps_alone">På egen hand</string>
+    <string name="mini_apps_added">Tillagda</string>
+    <string name="mini_app_add">Lägg till en app</string>
+    <string name="mini_app_add_hint">En HTML-fil med allt i, upp till 512 KB</string>
+    <string name="mini_app_not_an_app">Det här är inte en HTML-fil på högst 512 KB</string>
+    <string name="mini_app_no_space">Det finns inte plats för fler appar. Ta bort en först.</string>
+    <string name="mini_app_remove">Ta bort app</string>
+    <string name="mini_app_preview">Miniapp: %1$s</string>
+    <string name="mini_app_open">Öppna</string>
+    <string name="mini_app_news">Något nytt</string>
+    <string name="mini_app_alone">Ingen annan är här ännu</string>
+    <string name="mini_app_loading">Hämtar appen</string>
+    <string name="mini_app_loading_hint">Den kommer från någon i den här chatten. Den kommer inte åt internet eller dina andra chattar.</string>
+    <string name="mini_app_unavailable">Det gick inte att hämta appen</string>
+    <string name="mini_app_unavailable_hint">Någon som har den måste vara inom räckhåll eller online.</string>
+    <string name="mini_app_needs_update">Kräver ett nyare BitChat</string>
+    <string name="mini_app_needs_update_hint">Uppdatera BitChat för att öppna appen.</string>
+    <string name="mini_app_old_engine">Android System WebView är för gammalt</string>
+    <string name="mini_app_old_engine_hint">Uppdatera det för att öppna appar. Den här versionen kan inte hålla dem borta från internet.</string>
+    <string name="mini_app_left">Du kan inte öppna den här appen</string>
+    <string name="mini_app_left_hint">Det kan bara personer i chatten.</string>
+    <string name="mini_app_closed">%1$s stängdes</string>
+    <string name="mini_app_stopped">Appen stannade</string>
+    <string name="mini_app_stopped_hint">Det som har skickats finns kvar.</string>
+    <string name="cd_open_mini_apps">Öppna appar</string>
+    <string name="cd_app_options">Appalternativ</string>
+    <plurals name="mini_app_joined">
+        <item quantity="one">%d person har gått med</item>
+        <item quantity="other">%d personer har gått med</item>
+    </plurals>
+    <plurals name="mini_app_here">
+        <item quantity="one">%d person här</item>
+        <item quantity="other">%d personer här</item>
+    </plurals>
     <string name="friend_invite_title">Bjud in och lägg till vänner</string>
     <string name="friend_invite_tab_my_invite">Min inbjudan</string>
     <string name="friend_invite_tab_add_friend">Lägg till vän</string>

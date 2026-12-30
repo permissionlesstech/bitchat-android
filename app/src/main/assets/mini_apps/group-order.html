@@ -1,0 +1,54 @@
+<!doctype html>
+<title>Group order</title>
+<meta name="description" content="Collect what everyone wants, with prices and a total">
+<meta name="bitchat-icon" content="🥡">
+<meta name="bitchat-players" content="2-64">
+<!--kit-->
+<style>
+  .part2 { margin-top: 10px; border-top: 1px solid var(--line); padding-top: 6px; } .who { display: flex; align-items: center; gap: 10px; min-height: 48px; font-weight: 650; } .who b { margin-inline-start: auto; font-variant-numeric: tabular-nums; } .who.paid b { color: var(--green); } .who button { margin-inline-end: -8px; }
+  .wish { display: flex; align-items: center; gap: 10px; min-height: 40px; padding-inline-start: 38px; } .wish span { flex: 1; min-width: 0; overflow-wrap: anywhere; } .wish em { font-style: normal; color: var(--muted); font-variant-numeric: tabular-nums; } .all { display: flex; justify-content: space-between; align-items: baseline; font-weight: 700; font-size: 19px; margin-top: 12px; border-top: 2px solid var(--ink); padding-top: 10px; font-variant-numeric: tabular-nums; }
+  .all small { font-size: 14px; color: var(--muted); font-weight: 600; } .card > .pill { width: 100%; margin-top: 12px; }
+</style>
+<main class="tool"><div class="list"></div><div id="actions"></div></main>
+<script>
+const shared = Shared({
+  init: () => ({ orders: [] }),
+  apply(s, d, from) {
+    if (isWritten(d.where, 60) && isWritten(d.id, 20) && !s.orders.some((o) => o.id === d.id)) { s.orders.push({ id: d.id, from, where: d.where, isOpen: true, items: [], paid: [] }); return; }
+    const o = s.orders.find((x) => x.id === d.order);
+    if (!o) return;
+    if (o.isOpen && isWritten(d.wish, 80) && isWritten(d.item, 20) && isInt(d.n, 1, 20) && (d.price === 0 || isInt(d.price, 1, 1e9)) && o.items.length < 300) o.items.push({ id: d.item, from, wish: d.wish, n: d.n, price: d.price });
+    if (o.isOpen && d.drop) o.items = o.items.filter((x) => x.id !== d.drop || x.from !== from);
+    if (from !== o.from && from !== bitchat.host) return;
+    if (d.open !== undefined) o.isOpen = !!d.open;
+    if (isPerson(d.paid)) o.paid = o.paid.includes(d.paid) ? o.paid.filter((id) => id !== d.paid) : o.paid.concat(d.paid);
+    if (d.gone) s.orders = s.orders.filter((x) => x !== o);
+  },
+  heard(s, m) { play(m.data.wish || m.data.paid ? 'coin' : m.data.open === 0 ? 'win' : 'slide'); },
+  render(s, isNew) {
+    $('.list').replaceChildren(...(s.orders.length ? s.orders.slice().reverse().map((o, i) => card(o, isNew && !i && !o.items.length)) : [nothing(t('Nothing here yet'), ABOUT, '🥡')]));
+    $('#actions').replaceChildren(el('button.pill' + (s.orders.some((o) => o.isOpen) ? '.soft' : ''), { onclick: () => ask(t('Where do we order?'), { max: 60, done: t('Start'), onDone: (where) => sendSoon({ id: newId(), where }) }) }, t('New order')));
+  }
+});
+const total = (items) => items.reduce((a, x) => a + x.n * x.price, 0);
+function card(o, isFresh) {
+  const who = [...new Set(o.items.map((x) => x.from))], isOwn = o.from === bitchat.me || bitchat.me === bitchat.host;
+  return el('div.card' + (isFresh ? '.rise' : ''), {}, el('div.by', {}, face(o.from), shownName(o.from), el('span.end', {}, o.isOpen ? '' : t('Closed'))), el('h2', { dir: 'auto' }, o.where),
+    who.map((id) => {
+      const items = o.items.filter((x) => x.from === id), isPaid = o.paid.includes(id);
+      return el('div.part2', {}, el('div.who' + (isPaid ? '.paid' : ''), {}, face(id), shownName(id), el('b', {}, (isPaid ? '✓ ' : '') + (total(items) ? money(total(items)) : '')), isOwn && !o.isOpen && el('button.quiet', { 'aria-pressed': String(isPaid), onclick: () => sendSoon({ order: o.id, paid: id }) }, isPaid ? t('Undo') : t('Paid'))),
+        items.map((x) => el('div.wish', {}, el('span', { dir: 'auto' }, (x.n > 1 ? `${number(x.n)} × ` : '') + x.wish), el('em', {}, x.price ? money(x.n * x.price) : ''), o.isOpen && id === bitchat.me && binButton(() => sendSoon({ order: o.id, drop: x.id })))));
+    }),
+    el('div.all', {}, el('span', {}, t('Total')), el('small', {}, `× ${number(o.items.reduce((a, x) => a + x.n, 0))}`), el('span', {}, money(total(o.items)))),
+    o.isOpen && el('button.pill', { onclick: () => wish(o) }, t('I would like…')),
+    isOwn && el('div.under', {}, sureButton(t('Remove'), t('Tap again to confirm'), () => sendSoon({ order: o.id, gone: 1 }), 'button.quiet'), o.isOpen ? sureButton(t('Close the order'), t('Tap again to confirm'), () => sendSoon({ order: o.id, open: 0 }), 'button.quiet') : el('button.quiet', { onclick: () => sendSoon({ order: o.id, open: 1 }) }, t('Open again'))));
+}
+function wish(o) {
+  sheet(o.where, (close) => {
+    let n = 1;
+    const what = field(t('I would like…')), cost = moneyField(t('Price')), done = () => { if (!what.value.trim()) { what.focus(); play('no'); return; } close(); sendSoon({ order: o.id, item: newId(), wish: what.value.trim(), n, price: Math.min(1e9, cents(cost.value) || 0) }); };
+    cost.onkeydown = (e) => { if (e.key === 'Enter') done(); }; setTimeout(() => what.focus(), 60);
+    return [what, cost, el('div.row', { style: { 'justify-content': 'space-between' } }, t('How many'), stepper(1, 1, 20, (x) => { n = x; })), el('button.pill', { onclick: done }, t('Add'))];
+  });
+}
+</script>

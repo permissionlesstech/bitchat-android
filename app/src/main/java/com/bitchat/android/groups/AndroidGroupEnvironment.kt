@@ -7,8 +7,10 @@ import com.bitchat.android.favorites.FavoritesPersistenceService
 import com.bitchat.android.features.media.remote.RemoteMediaService
 import com.bitchat.android.features.voice.LiveVoiceManager
 import com.bitchat.android.mesh.MeshService
+import com.bitchat.android.miniapps.MiniAppCoordinator
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.NoisePayloadType
+import com.bitchat.android.model.PeerNickname
 import com.bitchat.android.model.mediaFileName
 import com.bitchat.android.nostr.AccountNostrConversations
 import com.bitchat.android.nostr.DmRelayListResolver
@@ -19,8 +21,10 @@ import com.bitchat.android.nostr.NostrPeerInteropStore
 import com.bitchat.android.nostr.NostrPeerWireMode
 import com.bitchat.android.nostr.NostrProtocol
 import com.bitchat.android.nostr.NostrRelayManager
+import com.bitchat.android.nostr.RelayPriority
 import com.bitchat.android.service.MeshServiceHolder
 import com.bitchat.android.services.AppStateStore
+import com.bitchat.android.services.ContactDirectory
 import com.bitchat.android.services.ContactIdentityResolver
 import com.bitchat.android.services.ConversationListPreferences
 import com.bitchat.android.services.DataManager
@@ -104,6 +108,10 @@ class AndroidGroupEnvironment internal constructor(
     override fun favoriteNostrPubkeyHex(fingerprint: String): String? =
         favorites().firstOrNull { fingerprintOf(it) == fingerprint }?.let(::nostrPubkeyHex)
 
+    /** Only while both have each other as a favorite, which is when private messages go over Nostr. */
+    fun mutualFavoriteNostrPubkeyHex(fingerprint: String): String? =
+        favorites().firstOrNull { it.isMutual && fingerprintOf(it) == fingerprint }?.let(::nostrPubkeyHex)
+
     private fun favorites(): List<FavoriteRelationship> =
         runCatching { FavoritesPersistenceService.shared.getAllRelationships() }
             .getOrDefault(emptyList())
@@ -118,6 +126,11 @@ class AndroidGroupEnvironment internal constructor(
             ?.let(ContactIdentityResolver::nostrPubkeyHex)
             ?.lowercase()
             ?.takeIf { fixedHex(it) != null }
+
+    fun displayName(fingerprint: String): String = PeerNickname.orAnonymous(
+        ContactDirectory.resolve(MiniAppCoordinator.directConversation(fingerprint)).displayName,
+        fingerprint
+    )
 
     // Transports
 
@@ -143,6 +156,44 @@ class AndroidGroupEnvironment internal constructor(
             onResult = onResult
         )
     }
+
+    /** Sends what a mini app says to this favorite. It waits for them at their relays, like a message. */
+    fun sendMiniAppFrameViaNostr(
+        frame: ByteArray,
+        pubkeyHex: String,
+        priority: RelayPriority,
+        isWanted: () -> Boolean,
+        onResult: (Boolean) -> Unit
+    ) = publish(
+        content = NostrEmbeddedBitChat.encodeMiniAppFrameForNostr(frame, pubkeyHex, myPeerID),
+        pubkeyHex = pubkeyHex,
+        ephemeral = false,
+        owner = null,
+        deliveryGuard = isWanted,
+        priority = priority,
+        onResult = onResult
+    )
+
+    /** The same for a member of a group, with a sealed group message as [payload]. */
+    fun sendGroupMiniAppFrameViaNostr(
+        payload: ByteArray,
+        pubkeyHex: String,
+        conversationID: String,
+        priority: RelayPriority,
+        isWanted: () -> Boolean,
+        onResult: (Boolean) -> Unit
+    ) = publish(
+        content = NostrEmbeddedBitChat.encodeGroupMessageForNostr(payload, pubkeyHex, myPeerID),
+        pubkeyHex = pubkeyHex,
+        ephemeral = false,
+        owner = groupOwner(conversationID),
+        deliveryGuard = { host.isGroupActive(conversationID) && isWanted() },
+        priority = priority,
+        onResult = onResult
+    )
+
+    /** How long until the relays have room for [events] more of a mini app, or null without a relay. */
+    fun miniAppRelayWaitMs(events: Int): Long? = relays.directMessageWaitMs(RelayPriority.BACKGROUND, events)
 
     override fun sendMessageViaNostr(
         payload: ByteArray,
@@ -184,6 +235,7 @@ class AndroidGroupEnvironment internal constructor(
         ephemeral: Boolean,
         owner: String?,
         deliveryGuard: (() -> Boolean)?,
+        priority: RelayPriority = RelayPriority.MESSAGE,
         onResult: (Boolean) -> Unit
     ) {
         if (deliveryGuard?.invoke() == false) return host.post { onResult(false) }
@@ -219,6 +271,7 @@ class AndroidGroupEnvironment internal constructor(
                     queueConnectingInboxes = !ephemeral,
                     deliveryGuard = deliveryGuard,
                     owner = owner,
+                    priority = priority,
                     ttlMs = ttlMs
                 ) { accepted ->
                     host.post { onResult(accepted) }
@@ -239,7 +292,8 @@ class AndroidGroupEnvironment internal constructor(
                                     inboxRelayUrls = missedRelays,
                                     deliveryGuard = deliveryGuard,
                                     owner = owner,
-                                    ttlMs = ttlMs
+                                    ttlMs = ttlMs,
+                                    priority = priority
                                 )
                             }
                         }
@@ -250,6 +304,13 @@ class AndroidGroupEnvironment internal constructor(
     }
 
     // Conversations
+
+    /** Set by [GroupRuntime], which runs the mini apps. */
+    var miniAppFrames: (conversationID: String, fingerprint: String, frame: ByteArray) -> Unit = { _, _, _ -> }
+    var onConversationDeleted: (conversationID: String) -> Unit = {}
+
+    override fun onMiniAppFrame(conversationID: String, fingerprint: String, frame: ByteArray) =
+        miniAppFrames(conversationID, fingerprint, frame)
 
     override fun onInternetWalkieVoice(
         conversationID: String,
@@ -309,6 +370,7 @@ class AndroidGroupEnvironment internal constructor(
         ConversationListPreferences.getInstance(context).removeConversation(conversationID)
         NotificationManager.acknowledgeConversation(context, conversationID)
         notifications.removeConversationShortcut(conversationID)
+        onConversationDeleted(conversationID)
     }
 
     override fun isViewing(conversationID: String): Boolean =

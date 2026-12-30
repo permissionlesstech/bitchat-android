@@ -10,6 +10,7 @@ import com.bitchat.android.model.MessageReactionCodec
 import com.bitchat.android.model.MessageReplyCodec
 import com.bitchat.android.model.ParsedReply
 import com.bitchat.android.model.ReplyTarget
+import com.bitchat.android.model.miniAppInvite
 import com.bitchat.android.ui.CashuTokenDecoder
 
 /**
@@ -20,7 +21,9 @@ data class ReplyPreviewLabels(
     val photo: String,
     val voice: String,
     val video: String,
-    val file: String
+    val file: String,
+    /** A format for the name of the app. */
+    val miniApp: String = "Mini app: %1\$s"
 ) {
     companion object {
         /** The labels an English-language iPhone sends, and ours for a video, which iOS has no word for. */
@@ -36,7 +39,9 @@ fun rememberReplyPreviewLabels(): ReplyPreviewLabels {
     val voice = stringResource(R.string.reply_preview_voice)
     val video = stringResource(R.string.reply_preview_video)
     val file = stringResource(R.string.reply_preview_file)
-    return remember(photo, voice, video, file) { ReplyPreviewLabels(photo, voice, video, file) }
+    // The format itself: the name comes later.
+    val miniApp = stringResource(R.string.mini_app_preview)
+    return remember(photo, voice, video, file, miniApp) { ReplyPreviewLabels(photo, voice, video, file, miniApp) }
 }
 
 /** Replying to messages and finding the message a reply quotes. */
@@ -65,6 +70,7 @@ object QuotedReplies {
         BitchatMessageType.Video -> labels.video
         BitchatMessageType.File -> labels.file
         else -> {
+            message.miniAppInvite?.let { return labels.miniApp.format(it.name) }
             val body = MessageReplyCodec.bodyOf(message.content)
             if (CashuTokenDecoder.extractTokens(body, max = 1).isNotEmpty()) CASHU_PREVIEW
             else MessageReplyCodec.singleLine(body)
@@ -97,7 +103,7 @@ object QuotedReplies {
         candidate: BitchatMessage,
         labels: ReplyPreviewLabels
     ): Boolean {
-        val isText = candidate.type == BitchatMessageType.Message
+        val isText = candidate.type == BitchatMessageType.Message && candidate.miniAppInvite == null
         // A media message holds a file path or a server reference, never words to match.
         val rawBody = if (isText) candidate.content else null
         if (MessageReplyCodec.matchesSnippet(snippet, preview(candidate, labels), rawBody)) {

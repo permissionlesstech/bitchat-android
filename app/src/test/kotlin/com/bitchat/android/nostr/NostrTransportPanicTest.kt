@@ -66,8 +66,8 @@ class NostrTransportPanicTest {
             peerInteropStore = NostrPeerInteropStore.shared,
             accountIdentityProvider = { sender },
             dmRelayResolverProvider = { noOpResolver },
-            accountEventSender = { event, _ -> outbound += event },
-            accountInboxEventSender = { _, _ -> },
+            accountEventSender = { event, _, _ -> outbound += event },
+            accountInboxEventSender = { _, _, _ -> },
             nowSeconds = { fixedNow },
             dispatcher = Dispatchers.Unconfined
         )
@@ -114,8 +114,8 @@ class NostrTransportPanicTest {
             peerInteropStore = NostrPeerInteropStore.shared,
             accountIdentityProvider = { sender },
             dmRelayResolverProvider = { noOpResolver },
-            accountEventSender = { event, _ -> outbound += event },
-            accountInboxEventSender = { _, _ -> },
+            accountEventSender = { event, _, _ -> outbound += event },
+            accountInboxEventSender = { _, _, _ -> },
             dispatcher = dispatcher
         )
         NostrPeerInteropStore.shared.recordAccountDmAlias(alias, recipient.publicKeyHex)
@@ -174,11 +174,11 @@ class NostrTransportPanicTest {
                 sender
             },
             dmRelayResolverProvider = { noOpResolver },
-            accountEventSender = { event, _ ->
+            accountEventSender = { event, _, _ ->
                 outbound += event
                 postPanicSent.countDown()
             },
-            accountInboxEventSender = { _, _ -> },
+            accountInboxEventSender = { _, _, _ -> },
             dispatcher = dispatcher
         )
         try {

@@ -29,7 +29,9 @@ enum class NoisePayloadType(val value: UByte) {
     VERIFY_RESPONSE(0x11u),     // Verification response
     FILE_TRANSFER(0x20u),
     /** Authenticated capabilities + Ed25519 binding for the current Noise generation. */
-    PEER_STATE(0x21u);
+    PEER_STATE(0x21u),
+    /** What the copies of a mini app in a private chat say to each other. */
+    MINI_APP(0x40u);
 
 
     companion object {

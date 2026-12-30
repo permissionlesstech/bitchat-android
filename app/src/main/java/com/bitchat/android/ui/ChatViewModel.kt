@@ -31,6 +31,7 @@ import com.bitchat.android.invite.FriendInvite
 import com.bitchat.android.invite.FriendInviteAcceptResult
 import com.bitchat.android.invite.GroupInvite
 import com.bitchat.android.mesh.BluetoothMeshService
+import com.bitchat.android.miniapps.MiniApps
 import com.bitchat.android.mesh.MeshService
 import com.bitchat.android.mesh.PeerInfo
 import com.bitchat.android.mesh.PowerManager
@@ -371,6 +372,7 @@ class ChatViewModel @Inject constructor(
     internal val conversationStoreState = AppStateStore.conversationStoreState
     internal val conversations: StateFlow<List<ConversationSummary>> = conversationDirectory.conversations
     val groups: StateFlow<List<BitchatGroup>> = groupChatSession.groups
+    val miniApps: MiniApps get() = groupChatSession.miniApps
     val joinedChannels: StateFlow<Set<String>> = state.joinedChannels
     val currentChannel: StateFlow<String?> = state.currentChannel
     val channelMessages: StateFlow<Map<String, List<BitchatMessage>>> = state.channelMessages

@@ -1178,6 +1178,47 @@
     <string name="photo_capture_failed">사진을 찍을 수 없습니다</string>
     <string name="cd_shutter">사진 찍기 또는 동영상 녹화</string>
     <string name="cd_stop_recording">녹화 중지</string>
+
+    <!-- Mini apps -->
+    <string name="mini_app">미니 앱</string>
+    <string name="mini_apps_title">앱</string>
+    <string name="mini_apps_explanation">함께 열 앱을 고르세요. 앱이 보내는 내용은 이 채팅에만 남습니다.</string>
+    <string name="mini_apps_for_two">둘이서</string>
+    <string name="mini_apps_for_groups">파티 게임</string>
+    <string name="mini_apps_useful">유용한 앱</string>
+    <string name="mini_apps_together">함께</string>
+    <string name="mini_apps_alone">혼자서</string>
+    <string name="mini_apps_added">추가됨</string>
+    <string name="mini_app_add">앱 추가</string>
+    <string name="mini_app_add_hint">모든 것이 담긴 HTML 파일, 최대 512KB</string>
+    <string name="mini_app_not_an_app">512KB 이하의 HTML 파일이 아닙니다</string>
+    <string name="mini_app_no_space">앱을 더 추가할 공간이 없습니다. 먼저 하나를 삭제하세요.</string>
+    <string name="mini_app_remove">앱 삭제</string>
+    <string name="mini_app_preview">미니 앱: %1$s</string>
+    <string name="mini_app_open">열기</string>
+    <string name="mini_app_news">새로운 내용</string>
+    <string name="mini_app_alone">아직 다른 사람이 없습니다</string>
+    <string name="mini_app_loading">앱을 가져오는 중</string>
+    <string name="mini_app_loading_hint">이 채팅에 있는 사람이 보낸 앱입니다. 인터넷이나 다른 채팅에 접근할 수 없습니다.</string>
+    <string name="mini_app_unavailable">앱을 가져올 수 없습니다</string>
+    <string name="mini_app_unavailable_hint">앱을 가진 사람이 범위 안에 있거나 온라인이어야 합니다.</string>
+    <string name="mini_app_needs_update">최신 BitChat이 필요합니다</string>
+    <string name="mini_app_needs_update_hint">이 앱을 열려면 BitChat을 업데이트하세요.</string>
+    <string name="mini_app_old_engine">Android System WebView가 너무 오래되었습니다</string>
+    <string name="mini_app_old_engine_hint">앱을 열려면 업데이트하세요. 이 버전은 앱을 인터넷에서 차단할 수 없습니다.</string>
+    <string name="mini_app_left">이 앱을 열 수 없습니다</string>
+    <string name="mini_app_left_hint">채팅에 있는 사람만 열 수 있습니다.</string>
+    <string name="mini_app_closed">%1$s 닫힘</string>
+    <string name="mini_app_stopped">앱이 중지되었습니다</string>
+    <string name="mini_app_stopped_hint">보낸 내용은 그대로 남아 있습니다.</string>
+    <string name="cd_open_mini_apps">앱 열기</string>
+    <string name="cd_app_options">앱 옵션</string>
+    <plurals name="mini_app_joined">
+        <item quantity="other">%d명 참여함</item>
+    </plurals>
+    <plurals name="mini_app_here">
+        <item quantity="other">%d명 있음</item>
+    </plurals>
     <string name="friend_invite_title">친구 초대 및 추가</string>
     <string name="friend_invite_tab_my_invite">내 초대</string>
     <string name="friend_invite_tab_add_friend">친구 추가</string>

@@ -1,0 +1,40 @@
+<!doctype html>
+<title>Sudoku together</title>
+<meta name="description" content="One puzzle a day for the whole chat. Everyone fills in a bit.">
+<meta name="bitchat-icon" content="✏️">
+<meta name="bitchat-players" content="1-64">
+<!--kit-->
+<style>
+  #grid { display: grid; grid-template-columns: repeat(9, 1fr); direction: ltr; background: #fffdf4; color: #2b2825; border-radius: 16px; overflow: hidden; box-shadow: 0 0 0 2.5px #4a433c, var(--shadow); width: min(100%, calc(var(--room) + 20px)); margin: 0 auto; } #grid button { aspect-ratio: 1; font-size: 21px; font-weight: 500; border: solid #ddd4c1; border-width: 0 1px 1px 0; display: grid; place-items: center; transition: background .15s; font-variant-numeric: tabular-nums; }
+  #grid button:nth-child(3n) { border-right: 2px solid #4a433c; } #grid button:nth-child(9n) { border-right: 0; } #grid button:nth-child(n+19):nth-child(-n+27), #grid button:nth-child(n+46):nth-child(-n+54) { border-bottom: 2px solid #4a433c; } #grid button:nth-child(n+73) { border-bottom: 0; }
+  #grid .given { font-weight: 750; } #grid .own { color: var(--of); font-weight: 650; } #grid .near { background: #f4ecd9; } #grid .same { background: #f1dcae; } #grid .at { background: #f3c96d; } #grid .bad { color: #c1301f; text-decoration: underline wavy 1.5px; } #grid .new { animation: arrive .3s var(--spring); }
+  #keys { display: grid; grid-template-columns: repeat(5, 1fr); gap: 7px; direction: ltr; } #keys button { min-height: 52px; border-radius: 16px; background: var(--card); box-shadow: var(--shadow); font-size: 23px; font-weight: 650; display: grid; place-items: center; } #keys button:active { transform: scale(.94); } #keys button[disabled] { opacity: .28; } #keys svg { width: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; } #who { display: flex; justify-content: center; gap: 13px; flex-wrap: wrap; } #who span { display: inline-flex; align-items: center; gap: 6px; font-weight: 650; }
+  #top { min-height: 40px; align-items: center; } #low3 { align-items: center; }
+</style>
+<main><div class="swap" id="top"><div id="who"></div><div id="hint"></div></div><div id="grid"></div><div class="swap" id="low3"><div id="keys"></div><div id="status" role="status"></div></div></main>
+<script>
+const near = range(81, (i) => range(81).filter((k) => k !== i && (k % 9 === i % 9 || Math.floor(k / 9) === Math.floor(i / 9) || Math.floor(k / 27) === Math.floor(i / 27) && Math.floor(k % 9 / 3) === Math.floor(i % 9 / 3))));
+const fits = (b, i) => range(9, (n) => n + 1).filter((n) => !near[i].some((k) => b[k] === n));
+function count(b, most = 2) { let best = -1, options = null; for (let i = 0; i < 81; i++) if (!b[i]) { const o = fits(b, i); if (!options || o.length < options.length) { options = o; best = i; if (o.length < 2) break; } } if (best < 0) return 1; let n = 0; for (const v of options) { b[best] = v; n += count(b, most - n); b[best] = 0; if (n >= most) break; } return n; }
+function puzzle(seed) {
+  const r = Random('sudoku|' + seed), three = () => r.shuffle([0, 1, 2]), rows = three().flatMap((b) => three().map((x) => b * 3 + x)), cols = three().flatMap((b) => three().map((x) => b * 3 + x)), names = r.shuffle(range(9, (n) => n + 1)), whole = rows.flatMap((y) => cols.map((x) => names[(y * 3 + Math.floor(y / 3) + x) % 9])), b = whole.slice(); let left = 81;
+  for (const i of r.shuffle(range(81))) { if (left <= 34) break; const v = b[i]; b[i] = 0; if (count(b.slice()) > 1) b[i] = v; else left--; } return { given: b, whole };
+}
+let at = null, map = null; const today = dayKey();
+const board = (s) => map.given.map((v, i) => v || (s.put[i] ? s.put[i].v : 0)), clash = (b, i) => b[i] && near[i].some((k) => b[k] === b[i]);
+const shared = Shared({
+  init: () => ({ put: {} }),
+  apply(s, d, from) { if (d.day !== today || !isInt(d.i, 0, 80) || !isInt(d.v, 0, 9) || !map || map.given[d.i]) return; if (d.v) s.put[d.i] = { v: d.v, from }; else delete s.put[d.i]; s.last = d.i; },
+  heard(s, m) { if (m.data.day !== today) return; const b = board(s), isDone = b.every((v, i) => v === map.whole[i]); if (isDone) { play('win'); buzz('success'); confetti(); } else play(m.data.v ? 'tap' : 'slide'); },
+  ready() { map = puzzle(today); bitchat.messages().forEach((m) => { if (m.data && typeof m.data === 'object') shared.redo(m); }); },
+  render(s, isNew) {
+    if (!map) return; const b = board(s), grid = $('#grid'), isDone = b.every((v, i) => v === map.whole[i]);
+    if (!grid.children.length) grid.append(...range(81, (i) => el('button', { onclick: () => { at = at === i ? null : i; play('tap'); shared.show(); } })));
+    [...grid.children].forEach((n, i) => { const own = s.put[i]; n.textContent = b[i] || ''; n.className = [map.given[i] ? 'given' : own ? 'own' : '', !isDone && at !== null ? i === at ? 'at' : b[at] && b[i] === b[at] ? 'same' : near[at].includes(i) ? 'near' : '' : '', clash(b, i) && own ? 'bad' : '', isNew && s.last === i ? 'new' : ''].filter(Boolean).join(' '); if (own) n.style.setProperty('--of', colorOf(own.from)); n.setAttribute('aria-label', `${'ABCDEFGHI'[i % 9]}${Math.floor(i / 9) + 1} ${b[i] || ''}`); });
+    const canPut = at !== null && !map.given[at] && !isDone; setShown($('#keys'), !isDone); $('#keys').replaceChildren(...range(9, (n) => el('button', { disabled: !canPut || b.filter((v) => v === n + 1).length >= 9 && b[at] !== n + 1, onclick: () => put(n + 1) }, String(n + 1))), el('button', { disabled: !canPut || !s.put[at], 'aria-label': t('Remove'), html: `<svg viewBox="0 0 24 24">${ICONS.close}</svg>`, onclick: () => put(0) }));
+    const by = {}; Object.values(s.put).forEach((p) => { by[p.from] = (by[p.from] || 0) + 1; }); $('#who').replaceChildren(...Object.entries(by).sort((a, c) => c[1] - a[1]).slice(0, 6).map(([id, n]) => el('span', {}, face(id), number(n)))); $('#status').textContent = isDone ? t('Solved! See you tomorrow.') : ''; $('#hint').textContent = Object.keys(s.put).length || isDone ? '' : t(ABOUT);
+  }
+});
+shared.redo = (m) => { const d = m.data; if (d.day === today && isInt(d.i, 0, 80) && isInt(d.v, 0, 9) && !map.given[d.i]) { if (d.v) shared.state.put[d.i] = { v: d.v, from: m.from }; else delete shared.state.put[d.i]; } };
+function put(v) { buzz('tap'); sendSoon({ day: today, i: at, v }); } addEventListener('keydown', (e) => { if (/^[1-9]$/.test(e.key) && at !== null && !map.given[at]) put(+e.key); if (e.key === 'Backspace' && at !== null && shared.state.put[at]) put(0); });
+</script>

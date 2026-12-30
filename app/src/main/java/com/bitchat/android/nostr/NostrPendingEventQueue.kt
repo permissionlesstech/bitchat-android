@@ -19,7 +19,11 @@ internal class NostrPendingEventQueue(
         val event: NostrEvent,
         val liveLocationToken: Long?,
         val owner: String? = null,
-        val deliveryGuard: (() -> Boolean)? = null
+        val deliveryGuard: (() -> Boolean)? = null,
+        val priority: RelayPriority = RelayPriority.MESSAGE,
+        val expiresAtMonoMs: Long? = null,
+        /** Counts how often relays refused it for being too fast, starting at 1. */
+        val attempt: Int = 1
     )
 
     private data class Entry(
@@ -29,7 +33,9 @@ internal class NostrPendingEventQueue(
         val liveLocationToken: Long?,
         val owner: String? = null,
         val deliveryGuard: (() -> Boolean)? = null,
-        val expiresAtMonoMs: Long? = null
+        val expiresAtMonoMs: Long? = null,
+        val priority: RelayPriority = RelayPriority.MESSAGE,
+        val attempt: Int = 1
     )
 
     private val lock = Any()
@@ -42,7 +48,9 @@ internal class NostrPendingEventQueue(
         liveLocationToken: Long?,
         owner: String? = null,
         deliveryGuard: (() -> Boolean)? = null,
-        expiresAtMonoMs: Long? = null
+        expiresAtMonoMs: Long? = null,
+        priority: RelayPriority = RelayPriority.MESSAGE,
+        attempt: Int = 1
     ): Long? {
         val pendingRelays = relayUrls.filterTo(linkedSetOf()) { it.isNotBlank() }
         if (pendingRelays.isEmpty()) return null
@@ -61,7 +69,9 @@ internal class NostrPendingEventQueue(
                     liveLocationToken = liveLocationToken,
                     owner = owner,
                     deliveryGuard = deliveryGuard,
-                    expiresAtMonoMs = expiresAtMonoMs
+                    expiresAtMonoMs = expiresAtMonoMs,
+                    priority = priority,
+                    attempt = attempt
                 )
             )
             queueId
@@ -79,7 +89,10 @@ internal class NostrPendingEventQueue(
                     event = it.event,
                     liveLocationToken = it.liveLocationToken,
                     owner = it.owner,
-                    deliveryGuard = it.deliveryGuard
+                    deliveryGuard = it.deliveryGuard,
+                    priority = it.priority,
+                    expiresAtMonoMs = it.expiresAtMonoMs,
+                    attempt = it.attempt
                 )
             }
             .toList()
@@ -88,6 +101,11 @@ internal class NostrPendingEventQueue(
     fun hasPendingFor(relayUrl: String): Boolean = synchronized(lock) {
         pruneExpiredLocked(monotonicClockMs())
         entries.any { relayUrl in it.pendingRelayUrls }
+    }
+
+    fun isPending(queueId: Long, relayUrl: String): Boolean = synchronized(lock) {
+        pruneExpiredLocked(monotonicClockMs())
+        entries.any { it.queueId == queueId && relayUrl in it.pendingRelayUrls }
     }
 
     fun markDelivered(queueId: Long, relayUrl: String) {

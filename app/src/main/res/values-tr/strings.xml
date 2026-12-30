@@ -1189,6 +1189,49 @@
     <string name="photo_capture_failed">Fotoğraf çekilemedi</string>
     <string name="cd_shutter">Fotoğraf çek veya video kaydet</string>
     <string name="cd_stop_recording">Kaydı durdur</string>
+
+    <!-- Mini apps -->
+    <string name="mini_app">Mini uygulama</string>
+    <string name="mini_apps_title">Uygulamalar</string>
+    <string name="mini_apps_explanation">Birlikte açmak için bir uygulama seç. Gönderdikleri bu sohbette kalır.</string>
+    <string name="mini_apps_for_two">İki kişilik</string>
+    <string name="mini_apps_for_groups">Parti oyunları</string>
+    <string name="mini_apps_useful">Faydalı</string>
+    <string name="mini_apps_together">Birlikte</string>
+    <string name="mini_apps_alone">Tek başına</string>
+    <string name="mini_apps_added">Eklenenler</string>
+    <string name="mini_app_add">Uygulama ekle</string>
+    <string name="mini_app_add_hint">Her şeyi içinde olan, en fazla 512 KB\'lık bir HTML dosyası</string>
+    <string name="mini_app_not_an_app">Bu, en fazla 512 KB\'lık bir HTML dosyası değil</string>
+    <string name="mini_app_no_space">Daha fazla uygulama için yer yok. Önce birini kaldır.</string>
+    <string name="mini_app_remove">Uygulamayı kaldır</string>
+    <string name="mini_app_preview">Mini uygulama: %1$s</string>
+    <string name="mini_app_open">Aç</string>
+    <string name="mini_app_news">Yeni bir şey var</string>
+    <string name="mini_app_alone">Henüz başka kimse yok</string>
+    <string name="mini_app_loading">Uygulama alınıyor</string>
+    <string name="mini_app_loading_hint">Bu sohbetteki birinden geliyor. İnternete ve diğer sohbetlerine erişemez.</string>
+    <string name="mini_app_unavailable">Uygulama alınamadı</string>
+    <string name="mini_app_unavailable_hint">Uygulamaya sahip birinin menzilde veya çevrimiçi olması gerekir.</string>
+    <string name="mini_app_needs_update">Daha yeni bir BitChat gerekiyor</string>
+    <string name="mini_app_needs_update_hint">Bu uygulamayı açmak için BitChat\'i güncelle.</string>
+    <string name="mini_app_old_engine">Android System WebView çok eski</string>
+    <string name="mini_app_old_engine_hint">Uygulamaları açmak için onu güncelle. Bu sürüm onları internetten uzak tutamaz.</string>
+    <string name="mini_app_left">Bu uygulamayı açamazsın</string>
+    <string name="mini_app_left_hint">Yalnızca sohbettekiler açabilir.</string>
+    <string name="mini_app_closed">%1$s kapatıldı</string>
+    <string name="mini_app_stopped">Uygulama durdu</string>
+    <string name="mini_app_stopped_hint">Gönderilenler saklandı.</string>
+    <string name="cd_open_mini_apps">Uygulamaları aç</string>
+    <string name="cd_app_options">Uygulama seçenekleri</string>
+    <plurals name="mini_app_joined">
+        <item quantity="one">%d kişi katıldı</item>
+        <item quantity="other">%d kişi katıldı</item>
+    </plurals>
+    <plurals name="mini_app_here">
+        <item quantity="one">%d kişi burada</item>
+        <item quantity="other">%d kişi burada</item>
+    </plurals>
     <string name="friend_invite_title">Arkadaş Davet Et ve Ekle</string>
     <string name="friend_invite_tab_my_invite">Davetim</string>
     <string name="friend_invite_tab_add_friend">Arkadaş Ekle</string>

@@ -21,8 +21,8 @@ class GroupMessageEnvelope(
     /** ChaCha20-Poly1305 ciphertext followed by its 16-byte tag. */
     val ciphertext: ByteArray,
     /**
-     * Set on Crew Mode pins without text (field `0x05`), so that a receiver can skip alerting
-     * before it decrypts anything. It is a hint only: the decrypted message decides what is shown.
+     * Set on Crew Mode pins without text and on mini app traffic (field `0x05`), so that a receiver
+     * can skip alerting before it decrypts anything. It is a hint only: the decrypted message decides what is shown.
      */
     val isSilentTelemetry: Boolean = false
 ) {
@@ -83,12 +83,15 @@ object GroupCrypto {
     private const val FIELD_SIGNATURE_V2 = 0x0d
     private const val FIELD_WALKIE_PTT = 0x0e
     private const val FIELD_WALKIE_PTT_SIGNATURE = 0x0f
+    private const val FIELD_APP_FRAME = 0x10
+    private const val FIELD_APP_SIGNATURE = 0x11
 
     private const val MAX_MESSAGE_ID_BYTES = 128
     private val MESSAGE_SIGNING_DOMAIN = "bitchat-group-msg-v2".toByteArray()
     private val NOSTR_BINDING_DOMAIN = "bitchat-group-nostr-bind-v1".toByteArray()
     private val CREW_TELEMETRY_DOMAIN = "bitchat-crew-v1".toByteArray()
     private val WALKIE_PTT_DOMAIN = "bitchat-walkie-v1".toByteArray()
+    private val APP_FRAME_DOMAIN = "bitchat-app-v1".toByteArray()
     private val random = SecureRandom()
 
     /**
@@ -111,6 +114,7 @@ object GroupCrypto {
         key: ByteArray,
         crew: CrewTelemetry? = null,
         walkiePtt: WalkiePttPayload? = null,
+        appFrame: ByteArray? = null,
         nonce: ByteArray = ByteArray(12).also(random::nextBytes),
         sign: (ByteArray) -> ByteArray?
     ): ByteArray {
@@ -131,6 +135,12 @@ object GroupCrypto {
             sign(
                 walkiePttSigningContent(groupID, epoch, messageID, timestampMs, walkiePttBytes)
             )?.takeIf { it.size == 64 } ?: throw GroupCryptoException.SigningFailed()
+        } else {
+            null
+        }
+        val appSignature = if (appFrame != null) {
+            sign(appFrameSigningContent(groupID, epoch, messageID, timestampMs, appFrame))
+                ?.takeIf { it.size == 64 } ?: throw GroupCryptoException.SigningFailed()
         } else {
             null
         }
@@ -163,6 +173,8 @@ object GroupCrypto {
             telemetrySignature?.let { fields += FIELD_CREW_TELEMETRY_SIGNATURE to it }
             walkiePttBytes?.let { fields += FIELD_WALKIE_PTT to it }
             walkiePttSignature?.let { fields += FIELD_WALKIE_PTT_SIGNATURE to it }
+            appFrame?.let { fields += FIELD_APP_FRAME to it }
+            appSignature?.let { fields += FIELD_APP_SIGNATURE to it }
             val ciphertext = crypt(
                 encrypt = true, key, nonce, additionalData(groupID, epoch), GroupTlv.encode(fields)
             )
@@ -171,7 +183,8 @@ object GroupCrypto {
                 epoch,
                 nonce,
                 ciphertext,
-                isSilentTelemetry = content.isBlank() && crew?.location != null && crew.checkIn == null
+                isSilentTelemetry = content.isBlank() &&
+                    (appFrame != null || (crew?.location != null && crew.checkIn == null))
             ).encode()
         } catch (_: Exception) {
             throw GroupCryptoException.SealFailed()
@@ -278,6 +291,20 @@ object GroupCrypto {
             null
         }
 
+        // Holders of the group key can add fields to a message, so what an app says needs its author's
+        // signature as well. It is never mixed with text.
+        val appFrame = parsed.lastOrNull { it.type == FIELD_APP_FRAME }?.value?.takeIf { frame ->
+            content.isEmpty() && lastField(FIELD_APP_SIGNATURE, 64)?.let { appSignature ->
+                verify(
+                    appSignature,
+                    appFrameSigningContent(
+                        envelope.groupID, envelope.epoch, messageID, timestampMs, frame
+                    ),
+                    signingKey
+                )
+            } == true
+        }
+
         return GroupMessagePlaintext(
             messageID,
             signingKey,
@@ -294,7 +321,8 @@ object GroupCrypto {
                 null
             },
             walkiePtt = walkiePtt,
-            hasWalkiePttExtension = hasWalkiePttExtension
+            hasWalkiePttExtension = hasWalkiePttExtension,
+            appFrame = appFrame
         )
     }
 
@@ -406,6 +434,27 @@ object GroupCrypto {
             GroupTlv.timestampData(timestampMs),
             byteArrayOf(pttBytes.size.toByte()),
             pttBytes
+        )
+    }
+
+    /** Bytes covered by the signature of a mini app frame, binding it to this message. */
+    internal fun appFrameSigningContent(
+        groupID: ByteArray,
+        epoch: Long,
+        messageID: String,
+        timestampMs: Long,
+        frame: ByteArray
+    ): ByteArray {
+        val messageIDBytes = messageID.toByteArray()
+        return concat(
+            APP_FRAME_DOMAIN,
+            groupID,
+            GroupTlv.epochData(epoch),
+            GroupTlv.uint32(messageIDBytes.size),
+            messageIDBytes,
+            GroupTlv.timestampData(timestampMs),
+            GroupTlv.uint32(frame.size),
+            frame
         )
     }
 

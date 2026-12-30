@@ -87,7 +87,7 @@ is used for nothing else.
 
 Outer fields: `0x01` group ID, `0x02` epoch, `0x03` nonce (12 bytes), `0x04`
 ciphertext, and `0x05 = 0x01` on a Crew Mode pin without text (see
-[Crew Mode](#crew-mode)). Encryption is ChaCha20-Poly1305 with `groupID ‖ epoch` as
+[Crew Mode](#crew-mode)) and on what a mini app sends. Encryption is ChaCha20-Poly1305 with `groupID ‖ epoch` as
 additional data.
 
 | Encrypted field | Content |
@@ -103,6 +103,8 @@ additional data.
 | `0x0A`–`0x0C` | Optional Crew Mode pin, check-in and their signature, see below |
 | `0x0E` | Optional Walkie PTT v1 header, 16 bytes: `version(u8=1) ‖ flags(u8) ‖ burstID(8) ‖ sequence(u16 BE) ‖ durationMs(u32 BE)` (see [Voice and photos](#voice-and-photos)) |
 | `0x0F` | Optional author's Ed25519 signature over the Walkie PTT v1 header, 64 bytes |
+| `0x10` | Optional mini app frame, only without text (see [Mini apps v1](MINI_APPS_V1.md#private-groups)) |
+| `0x11` | Author's Ed25519 signature over the mini app frame, 64 bytes |
 
 Signature v2 is the author's Ed25519 signature over the following, where `len` is
 4 bytes:

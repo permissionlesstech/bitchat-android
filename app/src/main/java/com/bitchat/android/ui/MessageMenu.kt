@@ -14,6 +14,7 @@ import com.bitchat.android.geohash.ChannelID
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.BitchatMessageType
 import com.bitchat.android.model.MessageReplyCodec
+import com.bitchat.android.model.miniAppInvite
 import com.bitchat.android.core.ui.component.paper.PaperMenuAction
 import com.bitchat.android.services.ContactDirectory
 import com.bitchat.android.ui.media.canSaveToDownloads
@@ -174,7 +175,8 @@ internal fun messageMenuActions(
     ) else null
     // Only text: a media message holds a file path, or the key to a file still on a server.
     // A reply copies what its author wrote, without the quote.
-    val copy = if (message.type == BitchatMessageType.Message) PaperMenuAction(
+    // The text of an invite only means something in the chat it was sent to.
+    val copy = if (message.type == BitchatMessageType.Message && message.miniAppInvite == null) PaperMenuAction(
         title = stringResource(R.string.action_copy_message_title),
         onClick = {
             clipboardManager.setText(AnnotatedString(MessageReplyCodec.bodyOf(message.content)))

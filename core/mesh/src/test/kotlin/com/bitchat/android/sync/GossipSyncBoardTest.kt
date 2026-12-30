@@ -1,8 +1,10 @@
 package com.bitchat.android.sync
 
+import com.bitchat.android.model.FragmentPayload
 import com.bitchat.android.model.RequestSyncPacket
 import com.bitchat.android.protocol.BitchatPacket
 import com.bitchat.android.protocol.MessageType
+import com.bitchat.android.protocol.SpecialRecipients
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -123,6 +125,26 @@ class GossipSyncBoardTest {
         assertTrue(sent.isNotEmpty())
         assertEquals(0, sent.count { it.asksForNotices() })
         manager.stop()
+    }
+
+    @Test
+    fun `fragments of a packet that nobody needs later are dropped, and the others stay`() {
+        val manager = manager()
+        fun fragment(id: Int, index: Int) = BitchatPacket(
+            type = MessageType.FRAGMENT.value,
+            senderID = ByteArray(8) { 0x44 },
+            recipientID = SpecialRecipients.BROADCAST,
+            timestamp = (NOW_MS - 1_000 + index).toULong(),
+            payload = FragmentPayload(
+                ByteArray(8) { id.toByte() }, index, 3, MessageType.GROUP_MESSAGE.value, byteArrayOf(1)
+            ).encode(),
+            ttl = 7u
+        )
+        for (id in 1..2) for (index in 0..2) manager.onPublicPacketSeen(fragment(id, index))
+        manager.removeFragmentsLike(fragment(1, 0))
+        manager.handleRequestSync(PEER_ID, emptyRequest(SyncTypeFlags.FRAGMENTS_AND_FILES))
+        scope.advanceUntilIdle()
+        assertEquals(listOf(2, 2, 2), sent.map { it.payload.first().toInt() })
     }
 
     private fun manager(keepsNotices: Boolean = true) = GossipSyncManager(

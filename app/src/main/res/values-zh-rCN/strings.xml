@@ -1178,6 +1178,47 @@
     <string name="photo_capture_failed">无法拍摄照片</string>
     <string name="cd_shutter">拍照或录像</string>
     <string name="cd_stop_recording">停止录像</string>
+
+    <!-- Mini apps -->
+    <string name="mini_app">小应用</string>
+    <string name="mini_apps_title">应用</string>
+    <string name="mini_apps_explanation">选择一个应用一起打开。它发送的内容只留在此聊天中。</string>
+    <string name="mini_apps_for_two">两人玩</string>
+    <string name="mini_apps_for_groups">聚会游戏</string>
+    <string name="mini_apps_useful">实用工具</string>
+    <string name="mini_apps_together">一起玩</string>
+    <string name="mini_apps_alone">自己玩</string>
+    <string name="mini_apps_added">已添加</string>
+    <string name="mini_app_add">添加应用</string>
+    <string name="mini_app_add_hint">包含全部内容的 HTML 文件，最大 512 KB</string>
+    <string name="mini_app_not_an_app">这不是 512 KB 以内的 HTML 文件</string>
+    <string name="mini_app_no_space">没有空间添加更多应用。请先移除一个。</string>
+    <string name="mini_app_remove">移除应用</string>
+    <string name="mini_app_preview">小应用：%1$s</string>
+    <string name="mini_app_open">打开</string>
+    <string name="mini_app_news">有新内容</string>
+    <string name="mini_app_alone">还没有其他人</string>
+    <string name="mini_app_loading">正在获取应用</string>
+    <string name="mini_app_loading_hint">它来自此聊天中的某个人，无法访问互联网或你的其他聊天。</string>
+    <string name="mini_app_unavailable">无法获取应用</string>
+    <string name="mini_app_unavailable_hint">拥有它的人需要在范围内或在线。</string>
+    <string name="mini_app_needs_update">需要更新版本的 BitChat</string>
+    <string name="mini_app_needs_update_hint">更新 BitChat 以打开此应用。</string>
+    <string name="mini_app_old_engine">Android System WebView 版本过旧</string>
+    <string name="mini_app_old_engine_hint">更新后才能打开应用。此版本无法将应用与互联网隔离。</string>
+    <string name="mini_app_left">你无法打开此应用</string>
+    <string name="mini_app_left_hint">只有聊天中的人可以打开。</string>
+    <string name="mini_app_closed">已关闭 %1$s</string>
+    <string name="mini_app_stopped">应用已停止</string>
+    <string name="mini_app_stopped_hint">已发送的内容会保留。</string>
+    <string name="cd_open_mini_apps">打开应用</string>
+    <string name="cd_app_options">应用选项</string>
+    <plurals name="mini_app_joined">
+        <item quantity="other">%d 人已加入</item>
+    </plurals>
+    <plurals name="mini_app_here">
+        <item quantity="other">%d 人在此</item>
+    </plurals>
     <string name="friend_invite_title">邀请与添加好友</string>
     <string name="friend_invite_tab_my_invite">我的邀请</string>
     <string name="friend_invite_tab_add_friend">添加好友</string>

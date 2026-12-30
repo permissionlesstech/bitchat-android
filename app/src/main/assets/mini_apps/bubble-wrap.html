@@ -1,0 +1,31 @@
+<!doctype html>
+<title>Bubble wrap</title>
+<meta name="description" content="Pop. Pop. Pop. Pop.">
+<meta name="bitchat-icon" content="🫧">
+<meta name="bitchat-players" content="1-64">
+<!--kit-->
+<style>#wrap { border-radius: 24px; overflow: hidden; box-shadow: var(--shadow); touch-action: none; } #count { display: flex; justify-content: center; gap: 14px; flex-wrap: wrap; min-height: 30px; } #count span { display: inline-flex; align-items: center; gap: 6px; font-weight: 650; font-variant-numeric: tabular-nums; }</style>
+<main><div id="count"></div><div id="wrap"><canvas></canvas></div><div id="words"><div id="status" role="status"></div><div id="hint"></div></div><div id="actions"></div><div class="grow"></div></main>
+<script>
+const COLS = 8, ROWS = 10, N = 75, own = new Set(), popped = new Map(); let batch = [], timer = 0;
+const spot = (i) => { const two = Math.floor(i / 15), k = i % 15, isOdd = k >= COLS; return [isOdd ? k - COLS + 1 : k + 0.5, (two * 2 + (isOdd ? 1 : 0)) * 0.87 + 0.55]; };
+const stage = Stage($('#wrap canvas'), { aspect: COLS / (ROWS * 0.87 + 0.25), draw(c, w, h) {
+  const s = shared.state, k = w / COLS, now = performance.now(), g = c.createLinearGradient(0, 0, w, h); g.addColorStop(0, '#c6d9dc'); g.addColorStop(1, '#a9c4cb'); c.fillStyle = g; c.fillRect(0, 0, w, h); if (!s) return; let isMoving = false;
+  range(N, (i) => {
+    const [x, y] = spot(i).map((v) => v * k), r = k * 0.45, by = s.by[i] || (own.has(i) ? bitchat.me : null), t = popped.has(i) ? clamp((now - popped.get(i)) / 280, 0, 1) : 1;
+    if (!by) { const b = c.createRadialGradient(x - r * 0.35, y - r * 0.4, r * 0.05, x, y, r); b.addColorStop(0, 'rgba(255,255,255,.95)'); b.addColorStop(0.35, 'rgba(230,242,245,.6)'); b.addColorStop(0.85, 'rgba(140,175,186,.5)'); b.addColorStop(1, 'rgba(110,150,162,.75)'); c.fillStyle = 'rgba(70,105,118,.22)'; c.beginPath(); c.arc(x + 1.5, y + 3, r, 0, 7); c.fill(); c.fillStyle = b; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); c.strokeStyle = 'rgba(255,255,255,.85)'; c.lineWidth = r * 0.12; c.lineCap = 'round'; c.beginPath(); c.arc(x, y, r * 0.7, 3.5, 4.5); c.stroke(); return; }
+    if (t < 1) isMoving = true; else popped.delete(i); const color = colorOf(by), seed = Random(i * 7 + s.sheet); c.strokeStyle = 'rgba(80,115,128,.5)'; c.lineWidth = 1.4; c.beginPath(); c.arc(x, y, r * (1 - 0.04 * t), 0, 7); c.stroke(); c.fillStyle = color + '3a'; c.fill();
+    c.strokeStyle = 'rgba(70,105,118,.45)'; for (let q = 0; q < 4; q++) { const a = seed.next() * 6.3, b = a + 1 + seed.next() * 2; c.beginPath(); c.moveTo(x + Math.cos(a) * r * 0.75, y + Math.sin(a) * r * 0.75); c.quadraticCurveTo(x + (seed.next() - 0.5) * r, y + (seed.next() - 0.5) * r, x + Math.cos(b) * r * 0.75, y + Math.sin(b) * r * 0.75); c.stroke(); }
+    if (t < 1) { c.strokeStyle = color; c.globalAlpha = 1 - t; c.lineWidth = 3; for (let q = 0; q < 7; q++) { const a = q * 0.9 + i; c.beginPath(); c.moveTo(x + Math.cos(a) * r * (0.6 + t * 0.6), y + Math.sin(a) * r * (0.6 + t * 0.6)); c.lineTo(x + Math.cos(a) * r * (0.8 + t * 0.9), y + Math.sin(a) * r * (0.8 + t * 0.9)); c.stroke(); } c.globalAlpha = 1; }
+  }); if (isMoving) stage.redraw();
+} });
+const snap = () => { hiss({ long: 0.05, hz: 1200 + Math.random() * 900, loud: 0.5 }); tone(180 + Math.random() * 90, { long: 0.07, to: 70, loud: 0.3 }); };
+const shared = Shared({
+  init: () => ({ sheet: 0, by: {}, score: {} }),
+  apply(s, d, from) { if (d.s !== s.sheet || !Array.isArray(d.p)) return; for (const i of d.p.slice(0, N)) if (isInt(i, 0, N - 1) && !s.by[i]) { s.by[i] = from; s.score[from] = (s.score[from] || 0) + 1; } if (Object.keys(s.by).length === N) { s.sheet++; s.by = {}; s.fresh = true; } else s.fresh = false; },
+  heard(s, m) { if (m.from !== bitchat.me && m.data && Array.isArray(m.data.p)) m.data.p.slice(0, N).forEach((i, k) => setTimeout(() => { popped.set(i, performance.now()); snap(); stage.redraw(); }, k * 45)); if (s.fresh) { own.clear(); batch = []; play('win'); toast(t('A new sheet')); } else if (m.from === bitchat.me) (m.data.p || []).forEach((i) => own.delete(i)); },
+  render(s) { stage.redraw(); const list = Object.entries(s.score).sort((a, b) => b[1] - a[1]).slice(0, 5); $('#count').replaceChildren(...list.map(([id, n]) => el('span', {}, face(id), number(n)))); $('#hint').textContent = list.length ? '' : t(ABOUT); }
+});
+const pop = (e) => { const [x, y] = stage.at(e), i = range(N).find((k) => { const [a, b] = spot(k); return Math.hypot(a - x * COLS, b - y * stage.h / stage.w * COLS) < 0.46; }); if (i === undefined || own.has(i) || shared.state.by[i]) return; own.add(i); popped.set(i, performance.now()); snap(); buzz('tap'); batch.push(i); stage.redraw(); clearTimeout(timer); timer = setTimeout(() => { if (batch.length) sendSoon({ s: shared.state.sheet, p: batch }); batch = []; }, 350); };
+$('#wrap').addEventListener('pointerdown', (e) => shared.isReady && pop(e)); $('#wrap').addEventListener('pointermove', (e) => { if (shared.isReady && (e.buttons || e.pointerType === 'touch')) pop(e); });
+</script>

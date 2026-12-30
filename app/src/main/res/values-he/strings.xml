@@ -1200,6 +1200,51 @@
     <string name="photo_capture_failed">לא ניתן היה לצלם</string>
     <string name="cd_shutter">צילום תמונה או הקלטת וידאו</string>
     <string name="cd_stop_recording">הפסקת ההקלטה</string>
+
+    <!-- Mini apps -->
+    <string name="mini_app">מיני-אפליקציה</string>
+    <string name="mini_apps_title">אפליקציות</string>
+    <string name="mini_apps_explanation">בחירת אפליקציה לפתיחה משותפת. מה שהיא שולחת נשאר בצ\'אט הזה.</string>
+    <string name="mini_apps_for_two">לשניים</string>
+    <string name="mini_apps_for_groups">משחקי חברה</string>
+    <string name="mini_apps_useful">שימושי</string>
+    <string name="mini_apps_together">ביחד</string>
+    <string name="mini_apps_alone">לבד</string>
+    <string name="mini_apps_added">נוספו</string>
+    <string name="mini_app_add">הוספת אפליקציה</string>
+    <string name="mini_app_add_hint">קובץ HTML שהכול כלול בו, עד 512 KB</string>
+    <string name="mini_app_not_an_app">זה לא קובץ HTML של עד 512 KB</string>
+    <string name="mini_app_no_space">אין מקום לאפליקציות נוספות. יש להסיר אחת קודם.</string>
+    <string name="mini_app_remove">הסרת האפליקציה</string>
+    <string name="mini_app_preview">מיני-אפליקציה: %1$s</string>
+    <string name="mini_app_open">פתיחה</string>
+    <string name="mini_app_news">משהו חדש</string>
+    <string name="mini_app_alone">עדיין אין כאן אף אחד אחר</string>
+    <string name="mini_app_loading">האפליקציה בדרך</string>
+    <string name="mini_app_loading_hint">היא מגיעה ממישהו בצ\'אט הזה. אין לה גישה לאינטרנט או לצ\'אטים האחרים שלך.</string>
+    <string name="mini_app_unavailable">לא ניתן היה לקבל את האפליקציה</string>
+    <string name="mini_app_unavailable_hint">מישהו שיש לו אותה צריך להיות בטווח או מחובר.</string>
+    <string name="mini_app_needs_update">נדרשת גרסה חדשה יותר של BitChat</string>
+    <string name="mini_app_needs_update_hint">יש לעדכן את BitChat כדי לפתוח את האפליקציה.</string>
+    <string name="mini_app_old_engine">Android System WebView ישן מדי</string>
+    <string name="mini_app_old_engine_hint">יש לעדכן אותו כדי לפתוח אפליקציות. הגרסה הזו לא יכולה להרחיק אותן מהאינטרנט.</string>
+    <string name="mini_app_left">אי אפשר לפתוח את האפליקציה הזו</string>
+    <string name="mini_app_left_hint">רק מי שנמצא בצ\'אט יכול.</string>
+    <string name="mini_app_closed">סגרת את %1$s</string>
+    <string name="mini_app_stopped">האפליקציה נעצרה</string>
+    <string name="mini_app_stopped_hint">מה שנשלח נשמר.</string>
+    <string name="cd_open_mini_apps">פתיחת אפליקציות</string>
+    <string name="cd_app_options">אפשרויות האפליקציה</string>
+    <plurals name="mini_app_joined">
+        <item quantity="one">אדם אחד הצטרף</item>
+        <item quantity="two">שני אנשים הצטרפו</item>
+        <item quantity="other">%d אנשים הצטרפו</item>
+    </plurals>
+    <plurals name="mini_app_here">
+        <item quantity="one">אדם אחד כאן</item>
+        <item quantity="two">שני אנשים כאן</item>
+        <item quantity="other">%d אנשים כאן</item>
+    </plurals>
     <string name="friend_invite_title">הזמנה והוספת חברים</string>
     <string name="friend_invite_tab_my_invite">ההזמנה שלי</string>
     <string name="friend_invite_tab_add_friend">הוסף חבר</string>

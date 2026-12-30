@@ -412,6 +412,9 @@ class WearMeshService private constructor(private val context: Context) : GroupM
     override fun sendGroupKeyUpdate(payload: ByteArray, recipientPeerID: String) =
         meshCore.sendGroupKeyUpdate(payload, recipientPeerID)
 
+    override fun sendMiniAppFrame(frame: ByteArray, recipientPeerID: String) =
+        meshCore.sendMiniAppFrame(frame, recipientPeerID)
+
     override fun broadcastGroupMessage(payload: ByteArray, recordForGossip: Boolean) =
         meshCore.broadcastGroupMessage(payload, recordForGossip)
 

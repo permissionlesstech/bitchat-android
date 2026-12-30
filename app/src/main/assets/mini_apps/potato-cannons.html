@@ -1,0 +1,118 @@
+<!doctype html>
+<title>Potato cannons</title>
+<meta name="description" content="Pull back to aim, mind the wind and hit the other garden">
+<meta name="bitchat-icon" content="🥔">
+<meta name="bitchat-players" content="2">
+<!--kit-->
+<style>#field { border-radius: 24px; overflow: hidden; box-shadow: var(--shadow); } #wind { display: flex; justify-content: center; align-items: center; gap: 8px; color: var(--muted); font-size: 14px; font-weight: 600; direction: ltr; min-height: 22px; }</style>
+<main><div class="grow"></div><div id="wind"></div><div id="field"><canvas></canvas></div><div id="words"><div id="status" role="status"></div><div id="hint"></div></div><div id="actions"></div><div class="grow"></div></main>
+<script>
+// A field of 1000 by 900. Heights are whole numbers and flights use plain sums, so every phone sees the same hit.
+const W = 1000, H = 900, N = 200, CELL = W / N, COLORS = [INKS.clay, INKS.slate], BLAST = 62;
+let view, aim = null, film = null, bits = [], quake = 0;
+const ground = (s, x) => s.land[clamp(Math.floor(x / CELL), 0, N - 1)];
+const mouth = (s, seat) => [s.at[seat], ground(s, s.at[seat]) - 34];
+function flight(s, seat, [vx, vy]) {
+  let [x, y] = mouth(s, seat), dx = vx / 100, dy = vy / 100;
+  const path = [];
+  for (let i = 0; i < 1500; i++) {
+    dx += s.wind / 9000; dy += 0.042; x += dx; y += dy;
+    if (i % 3 === 0) path.push([x, y]);
+    if (x < -300 || x > W + 300) break;
+    if (x >= 0 && x < W && y >= ground(s, x)) return { path, hit: [Math.round(x), Math.round(y)] };
+    const o = 1 - seat, ox = s.at[o], oy = ground(s, ox) - 22;
+    if ((x - ox) * (x - ox) + (y - oy) * (y - oy) < 30 * 30) return { path, hit: [Math.round(x), Math.round(y)] };
+  }
+  return { path, hit: null };
+}
+function blast(s, [x, y]) {
+  const hurt = [0, 1].map((k) => { const dx = s.at[k] - x, dy = ground(s, s.at[k]) - 22 - y, far = Math.sqrt(dx * dx + dy * dy); return far > 95 ? 0 : Math.round(clamp(52 - far * 0.42, 8, 45)); });
+  s.land = s.land.map((h, i) => { const dx = (i + 0.5) * CELL - x; if (Math.abs(dx) >= BLAST) return h; const deep = Math.sqrt(BLAST * BLAST - dx * dx); return h > y + deep ? h : Math.min(H - 40, Math.max(h, Math.round(y + deep))); });
+  s.life = s.life.map((l, k) => Math.max(0, l - hurt[k]));
+  return hurt;
+}
+function sky(c, s) {
+  const g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#8fb9cf'); g.addColorStop(0.75, '#f1e3c4'); c.fillStyle = g; c.fillRect(0, 0, W, H);
+  c.fillStyle = 'rgba(255,240,200,.9)'; c.beginPath(); c.arc(790, 170, 52, 0, 7); c.fill();
+  const t = performance.now() / 1000;
+  c.fillStyle = 'rgba(255,255,255,.75)'; for (const [x, y, k] of [[180, 150, 1], [520, 90, 0.7], [860, 260, 0.85]]) { const px = ((x + t * s.wind * 0.8) % 1200 + 1200) % 1200 - 100; c.beginPath(); c.arc(px, y, 34 * k, 0, 7); c.arc(px + 36 * k, y - 16 * k, 42 * k, 0, 7); c.arc(px + 78 * k, y, 32 * k, 0, 7); c.fill(); }
+  c.fillStyle = 'rgba(111,143,99,.45)'; c.beginPath(); c.moveTo(0, H); for (let x = 0; x <= W; x += 20) c.lineTo(x, 520 + Math.sin(x / 130 + 1) * 46 + Math.sin(x / 47) * 12); c.lineTo(W, H); c.fill();
+}
+function draw(c, w, h, ms) {
+  if (!view) return;
+  const s = film ? film.before : view.state;
+  c.save(); c.scale(w / W, w / W);
+  if (quake) { quake = Math.max(0, quake - ms / 400); c.translate((Math.random() - 0.5) * 22 * quake, (Math.random() - 0.5) * 22 * quake); }
+  sky(c, view.state);
+  c.beginPath(); c.moveTo(0, H); s.land.forEach((y, i) => c.lineTo((i + 0.5) * CELL, y)); c.lineTo(W, H); c.closePath(); c.fillStyle = '#7c5a3e'; c.fill();
+  c.save(); c.clip(); c.strokeStyle = '#7fa06a'; c.lineWidth = 34; c.lineJoin = 'round'; c.beginPath(); s.land.forEach((y, i) => c.lineTo((i + 0.5) * CELL, y)); c.stroke(); c.fillStyle = 'rgba(0,0,0,.09)'; for (let i = 0; i < 46; i++) { c.beginPath(); c.ellipse((i * 173) % W, 560 + (i * 97) % 330, 12 + i % 7, 7, 0, 0, 7); c.fill(); } c.restore();
+  for (const k of [0, 1]) {
+    const x = s.at[k], y = ground(s, x), way = k ? -1 : 1, isDead = s.life[k] <= 0, a = aim && view.seat === k ? Math.atan2(aim[1], aim[0]) : k ? -Math.PI + 0.75 : -0.75;
+    c.save(); c.translate(x, y - 24);
+    c.save(); c.rotate(isDead ? 0.6 * way : a); c.fillStyle = '#4a433c'; c.beginPath(); c.roundRect(-14, -13, 62, 26, 9); c.fill(); c.fillStyle = '#6b6259'; c.fillRect(38, -16, 10, 32); c.restore();
+    c.fillStyle = COLORS[k]; c.beginPath(); c.arc(0, 4, 25, Math.PI, 0); c.lineTo(28, 14); c.lineTo(-28, 14); c.fill();
+    for (const wx of [-17, 17]) { c.fillStyle = '#3a332c'; c.beginPath(); c.arc(wx, 16, 12, 0, 7); c.fill(); c.fillStyle = '#c9ab78'; c.beginPath(); c.arc(wx, 16, 5, 0, 7); c.fill(); }
+    if (isDead) { c.fillStyle = 'rgba(60,55,50,.5)'; for (let i = 0; i < 4; i++) { const p = (performance.now() / 1400 + i / 4) % 1; c.beginPath(); c.arc(Math.sin(p * 5 + i) * 10, -20 - p * 110, 8 + p * 18, 0, 7); c.fill(); } }
+    c.fillStyle = 'rgba(30,25,20,.3)'; c.beginPath(); c.roundRect(-42, -72, 84, 13, 7); c.fill(); c.fillStyle = s.life[k] > 40 ? '#5f9657' : '#c8553d'; if (s.life[k]) { c.beginPath(); c.roundRect(-40, -70, 80 * s.life[k] / 100, 9, 5); c.fill(); }
+    c.restore();
+  }
+  if (aim) { let [x, y] = mouth(s, view.seat), dx = aim[0] / 100, dy = aim[1] / 100; for (let i = 1; i < 62; i++) { dx += s.wind / 9000; dy += 0.042; x += dx; y += dy; if (i % 6 === 0) { c.fillStyle = `rgba(255,255,255,${0.95 - i / 70})`; c.beginPath(); c.arc(x, y, 7, 0, 7); c.fill(); } } }
+  if (film) {
+    film.at += ms / 16.7 * film.speed;
+    const i = Math.min(film.path.length - 1, Math.floor(film.at)), p = film.path[i];
+    film.path.slice(Math.max(0, i - 14), i).forEach(([x, y], k) => { c.fillStyle = `rgba(255,250,235,${k / 26})`; c.beginPath(); c.arc(x, y, 4 + k * 0.5, 0, 7); c.fill(); });
+    c.save(); c.translate(...p); c.rotate(film.at / 5); c.fillStyle = '#c99a5b'; c.beginPath(); c.ellipse(0, 0, 18, 13, 0, 0, 7); c.fill(); c.fillStyle = '#a87c42'; for (const [x, y] of [[-6, -3], [5, 4], [8, -4]]) { c.beginPath(); c.arc(x, y, 2, 0, 7); c.fill(); } c.restore();
+    if (p[1] < 0) { c.fillStyle = '#fff'; c.beginPath(); c.moveTo(p[0], 12); c.lineTo(p[0] - 12, 34); c.lineTo(p[0] + 12, 34); c.fill(); }
+    if (film.at >= film.path.length) {
+      if (film.hit) { quake = 1; play('boom'); buzz(film.hurt.some(Boolean) ? 'error' : 'tap'); bits = range(46, () => ({ x: film.hit[0], y: film.hit[1], dx: (Math.random() - 0.5) * 13, dy: -Math.random() * 13 - 1, r: 4 + Math.random() * 10, c: ['#7c5a3e', '#e6b96a', '#f4d58d', '#7fa06a'][Math.floor(Math.random() * 4)], l: 1 })); }
+      film = null;
+    }
+  }
+  bits = bits.filter((b) => b.l > 0); for (const b of bits) { b.x += b.dx; b.y += b.dy; b.dy += 0.5; b.l -= ms / 900; c.globalAlpha = Math.max(0, b.l); c.fillStyle = b.c; c.beginPath(); c.arc(b.x, b.y, b.r, 0, 7); c.fill(); } c.globalAlpha = 1;
+  c.restore();
+}
+const stage = Stage($('#field canvas'), { aspect: W / H, isLive: true, draw });
+let from;
+onDrag($('#field'), {
+  down(e) { if (!view || !view.isMine) return false; from = stage.at(e); },
+  move(e) { const at = stage.at(e), dx = (from[0] - at[0]) * W, dy = (from[1] - at[1]) * H, long = Math.sqrt(dx * dx + dy * dy); if (long < 30) { aim = null; return; } const k = Math.min(long, 420) * 2.35 / long; aim = [Math.round(dx * k), Math.round(dy * k)]; },
+  up() { const d = aim; aim = null; if (d && view.isMine) match.move(d); }
+});
+const match = Game({
+  seats: 2, colors: COLORS, botWait: 1000,
+  setup({ random }) {
+    const base = random.between(560, 640), waves = range(4, () => [random.between(0, 6.28), random.between(0.6, 2.8), random.between(12, 62)]);
+    // Rounded to whole numbers, which leaves no room for phones to differ.
+    const land = range(N, (i) => Math.round(clamp(base + waves.reduce((sum, [a, b, c]) => sum + Math.sin(a + b * i / N * 6.28) * c, 0), 400, 800)));
+    const at = [70 + random.int(110), W - 70 - random.int(110)];
+    at.forEach((x) => { const i = Math.floor(x / CELL); for (let k = i - 7; k <= i + 7; k++) if (land[k] !== undefined) land[k] = land[i]; });
+    return { turn: 0, land, at, life: [100, 100], wind: random.int(21) - 10, seed: random.int(1e9), shots: 0 };
+  },
+  play(s, d, seat) {
+    if (!Array.isArray(d) || !isInt(d[0], -1000, 1000) || !isInt(d[1], -1000, 1000) || d[0] * d[0] + d[1] * d[1] > 1002 * 1002) return false;
+    const shot = flight(s, seat, d);
+    s.old = { land: s.land, life: s.life, at: s.at, wind: s.wind };
+    s.hurt = shot.hit ? blast(s, shot.hit) : [0, 0];
+    s.shots++; s.wind = Random(s.seed + s.shots).int(21) - 10; s.turn = 1 - seat;
+  },
+  result: (s) => (s.life[0] && s.life[1] ? null : { winner: s.life[0] ? 0 : s.life[1] ? 1 : -1 }),
+  points: (s, seat) => '♥' + s.life[seat],
+  bot(s, seat, random) {
+    let best = null, top = 1e9;
+    range(60, () => { const d = [Math.round((seat ? -1 : 1) * random.between(200, 750)), -Math.round(random.between(250, 640))], { hit } = flight(s, seat, d); if (!hit) return; const far = Math.abs(hit[0] - s.at[1 - seat]); if (far < top) { top = far; best = d; } });
+    best = best || [seat ? -500 : 500, -500];
+    return best.map((x) => clamp(x + random.int(61) - 30, -700, 700));
+  },
+  takes(v) {
+    const { old, hurt } = v.state, shot = flight(old, v.last.seat, v.last.data), ms = clamp(shot.path.length * 13, 700, 3200);
+    film = { ...shot, before: old, hurt, at: 0, speed: shot.path.length / (ms / 16.7) };
+    return ms + 900;
+  },
+  sound: 'whoosh',
+  render(v) {
+    view = v;
+    if (v.isStart) film = null;
+    const wind = v.state.wind; $('#wind').replaceChildren(el('span', { 'aria-label': t('Wind') }, '🍃'), wind ? el('span', {}, (wind < 0 ? '←' : '→') + ' ' + number(Math.abs(wind))) : '0');
+  }
+});
+</script>

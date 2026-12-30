@@ -201,6 +201,9 @@ dependencies {
     // Coroutines
     implementation(libs.kotlinx.coroutines.android)
     
+    // WebView, for mini apps
+    implementation(libs.androidx.webkit)
+
     // Bluetooth
     implementation(libs.nordic.ble)
 

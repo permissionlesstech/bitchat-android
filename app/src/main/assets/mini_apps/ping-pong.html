@@ -1,0 +1,95 @@
+<!doctype html>
+<title>Ping-pong</title>
+<meta name="description" content="The ball leaves your screen and lands on the other one">
+<meta name="bitchat-icon" content="🏓">
+<meta name="bitchat-players" content="2">
+<!--kit-->
+<style>
+  #table { position: relative; width: min(100%, calc(var(--room) - 60px) * .74); margin: 0 auto; border-radius: 0 0 26px 26px; overflow: hidden; box-shadow: var(--shadow); }
+  #trip { display: flex; align-items: center; gap: 12px; direction: ltr; justify-content: center; }
+  #trip .phone { width: 26px; height: 40px; border-radius: 6px; background: var(--of); box-shadow: inset 0 0 0 3px rgba(0,0,0,.12); display: grid; place-items: center; color: #fff; font-weight: 700; font-size: 13px; }
+  #trip .way { position: relative; width: 130px; height: 24px; border-bottom: 2px dashed var(--line); } #trip .way i { position: absolute; width: 12px; height: 12px; border-radius: 50%; background: var(--clay); bottom: -7px; left: var(--at); transition: left .6s linear; }
+</style>
+<main><div class="grow"></div><div id="trip"></div><div id="table"><canvas></canvas></div><div id="words"><div id="status" role="status"></div><div id="hint"></div></div><div id="actions"></div><div class="grow"></div></main>
+<script>
+// The table is 740 wide and 1000 deep. Whoever the ball flies to says if it was hit.
+const W = 740, H = 1000, GOAL = 7, PAD = 78, LINE = 880, COLORS = [INKS.clay, INKS.slate];
+let view = null, paddle = W / 2, ball = null, trail = [], swing = 0, flash = 0;
+const speedOf = (n) => 0.62 + Math.min(n, 24) * 0.026;
+const canServe = (v) => v.isMine && !v.state.ball;
+function hit() {
+  const off = clamp((ball.x - paddle) / PAD, -1, 1), n = view.state.hits;
+  const aim = clamp(ball.x + off * 420 + (Math.random() - 0.5) * 60, 60, W - 60);
+  swing = 1; play('pop'); buzz('tap');
+  fly({ from: ball.x, to: aim });
+  match.move({ h: [Math.round(ball.x), Math.round(aim)], n });
+}
+function fly({ from, to }) { ball = { x: from, y: LINE - 20, x0: from, y0: LINE - 20, x1: to, y1: -80, t: 0, isOut: true }; }
+function draw(c, w, h, ms) {
+  c.save(); c.scale(w / W, w / W);
+  const felt = c.createLinearGradient(0, 0, 0, H); felt.addColorStop(0, '#356a5c'); felt.addColorStop(1, '#3f7d6c');
+  c.fillStyle = felt; c.fillRect(0, 0, W, H);
+  c.fillStyle = 'rgba(255,255,255,.85)'; c.fillRect(0, 0, 10, H); c.fillRect(W - 10, 0, 10, H); c.fillRect(0, H - 10, W, 10); c.fillStyle = 'rgba(255,255,255,.35)'; c.fillRect(W / 2 - 3, 0, 6, H);
+  c.fillStyle = 'rgba(20,40,35,.35)'; c.fillRect(0, 0, W, 34); c.strokeStyle = 'rgba(255,255,255,.55)'; c.lineWidth = 2; for (let x = 0; x <= W; x += 18) { c.beginPath(); c.moveTo(x, 0); c.lineTo(x, 26); c.stroke(); } c.fillStyle = '#fff'; c.fillRect(0, 24, W, 9);
+  if (ball && !ball.isHeld) {
+    const speed = speedOf(view.state.hits);
+    ball.t += ms * speed / (ball.isOut ? 800 : 980);
+    const t = Math.min(1.12, ball.t);
+    ball.x = ball.x0 + (ball.x1 - ball.x0) * t; ball.y = ball.y0 + (ball.y1 - ball.y0) * t;
+    ball.up = ball.isOut ? Math.sin(Math.min(1, t) * 2.6) * 46 : Math.abs(Math.sin((0.62 - t) * 3.3)) * 70;
+    if (!ball.isOut && !ball.bounced && t > 0.62) { ball.bounced = true; tone(720, { long: 0.05, kind: 'triangle', loud: 0.1 }); }
+    if (!ball.isOut && ball.y >= LINE - 26 && !ball.isMissed) { if (Math.abs(ball.x - paddle) < PAD + 20) hit(); else { ball.isMissed = true; play('no'); buzz('error'); flash = 1; match.move({ miss: 1, n: view.state.hits }); } }
+    if (ball && ball.t > 1.1) ball = null;
+  }
+  if (ball) {
+    trail.push([ball.x, ball.y - (ball.up || 0)]); trail = trail.slice(-9);
+    trail.forEach(([x, y], i) => { c.fillStyle = `rgba(255,248,225,${i / 34})`; c.beginPath(); c.arc(x, y, 8 + i, 0, 7); c.fill(); });
+    c.fillStyle = 'rgba(10,30,25,.3)'; c.beginPath(); c.ellipse(ball.x + 8, ball.y + 14, 17, 11, 0, 0, 7); c.fill();
+    const r = 18 + (ball.up || 0) / 9; c.fillStyle = '#fdf3da'; c.beginPath(); c.arc(ball.x, ball.y - (ball.up || 0), r, 0, 7); c.fill(); c.fillStyle = '#fff'; c.beginPath(); c.arc(ball.x - r * 0.3, ball.y - (ball.up || 0) - r * 0.3, r * 0.35, 0, 7); c.fill();
+  } else trail = [];
+  swing = Math.max(0, swing - ms / 180); flash = Math.max(0, flash - ms / 400);
+  const seat = view && view.seat >= 0 ? view.seat : 0;
+  c.save(); c.translate(paddle, LINE + 18 - Math.sin(swing * 3) * 36); c.rotate((paddle - W / 2) / W * 0.5);
+  c.fillStyle = 'rgba(10,30,25,.25)'; c.beginPath(); c.ellipse(8, 14, PAD, 58, 0, 0, 7); c.fill();
+  c.fillStyle = '#c99c66'; c.beginPath(); c.roundRect(-14, 30, 28, 92, 12); c.fill(); c.fillStyle = '#a97e4c'; c.fillRect(-14, 74, 28, 5);
+  c.fillStyle = COLORS[seat]; c.beginPath(); c.ellipse(0, 0, PAD, 58, 0, 0, 7); c.fill(); c.fillStyle = 'rgba(255,255,255,.14)'; c.beginPath(); c.ellipse(-16, -14, PAD * 0.62, 34, -0.3, 0, 7); c.fill(); c.restore();
+  if (flash) { c.fillStyle = `rgba(179,38,30,${flash * 0.35})`; c.fillRect(0, 0, W, H); }
+  c.restore();
+}
+const stage = Stage($('#table canvas'), { aspect: W / H, isLive: true, draw });
+const follow = (e) => { paddle = clamp(stage.at(e)[0] * W, PAD * 0.6, W - PAD * 0.6); if (ball && ball.isHeld) ball.x = paddle; };
+let start = null;
+onDrag($('#table'), { down(e) { follow(e); start = [e.clientY, Date.now()]; }, move: follow, up(e) { if (start && view && canServe(view) && view.isOn) serve(); start = null; } });
+function serve() { if (!ball) return; ball.isHeld = false; hit(); }
+function incoming() { const [from, to] = view.state.ball; ball = { x0: W - from, x1: W - to, x: W - from, y0: -60, y1: LINE, y: -60, t: 0 }; }
+const match = Game({
+  seats: 2, colors: COLORS, botWait: 1150,
+  setup: () => ({ turn: 0, ball: null, hits: 0, best: 0, points: [0, 0] }),
+  play(s, d, seat) {
+    if (!d || d.n !== s.hits) return false;
+    if (d.miss) { if (!s.ball) return false; s.points[1 - seat]++; s.ball = null; s.best = Math.max(s.best, s.hits); s.hits = 0; return; }
+    if (!Array.isArray(d.h) || !d.h.every((x) => isInt(x, 0, W))) return false;
+    s.ball = d.h; s.hits++; s.turn = 1 - seat;
+  },
+  result: (s) => (Math.max(...s.points) >= GOAL ? { winner: s.points[0] > s.points[1] ? 0 : 1 } : null),
+  points: (s, seat) => s.points[seat],
+  bot(s, seat, random) {
+    if (s.ball && random.next() < 0.05 + s.hits * 0.022) return { miss: 1, n: s.hits };
+    return { h: [s.ball ? W - s.ball[1] : 370, random.int(W - 120) + 60], n: s.hits };
+  },
+  sound: (v) => (v.last.data.miss ? 'coin' : ''),
+  status: (s, v) => (s.hits > 2 ? t('{0} hits in a row', number(s.hits)) : canServe(v) ? t('Swipe to serve') : ''),
+  // For a ball that came while the app was closed. One that has just been hit flies by itself.
+  buttons(s, v, add) { if (v.isMine && s.ball && !ball && !(v.isNew && v.last.seat !== v.seat)) add(t('Ready'), () => { incoming(); match.show(); }); },
+  render(v) {
+    const was = view; view = v;
+    const { state: s } = v;
+    if (canServe(v) && (!ball || ball.isMissed)) ball = { x: paddle, y: LINE - 90, isHeld: true };
+    else if (v.isMine && s.ball && v.isNew && v.last.seat !== v.seat) incoming();
+    else if (!v.isOn || v.isOver) ball = null;
+    if (v.isStart && !canServe(v)) ball = null;
+    const me = Math.max(0, v.seat), id = (k) => v.players[k] || bitchat.me;
+    $('#trip').replaceChildren(el('div.phone', { style: { '--of': COLORS[me] } }), el('div.way', {}, el('i', { style: { '--at': (s.turn === me ? 0 : 100) + '%' } })), el('div.phone', { style: { '--of': COLORS[1 - me] } }));
+  }
+});
+</script>

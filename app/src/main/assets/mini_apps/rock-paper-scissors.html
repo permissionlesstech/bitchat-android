@@ -1,0 +1,81 @@
+<!doctype html>
+<title>Rock, paper, scissors</title>
+<meta name="description" content="Both choose, then both hands open at once">
+<meta name="bitchat-icon" content="✌️">
+<meta name="bitchat-players" content="2">
+<!--kit-->
+<style>
+  #ring { display: flex; flex-direction: column; gap: 10px; }
+  .side { position: relative; height: min(172px, calc((var(--room) - 110px) / 2)); border-radius: 28px; display: grid; place-items: center; background: var(--of); overflow: hidden; transition: filter .4s; }
+  .side::before { content: ''; position: absolute; width: 220px; height: 220px; border-radius: 50%; background: rgba(255,255,255,.13); }
+  .side .hand { position: relative; font-size: 88px; line-height: 1; filter: drop-shadow(0 6px 6px rgba(0,0,0,.18)); }
+  .side.top .hand { transform: rotate(180deg) scaleX(-1); }
+  .side.ready .hand { animation: think 1.6s ease-in-out infinite; } @keyframes think { 50% { translate: 0 -8px; } }
+  .side.shake .hand { animation: beat .3s 3 ease-in-out; } @keyframes beat { 50% { translate: 0 -26px; } }
+  .side.lost { filter: saturate(.35) brightness(.85); } .side.won .hand { animation: pulse .5s 2; }
+  .side.empty .hand { opacity: .35; }
+  .pips { position: absolute; inset-inline-start: 16px; bottom: 14px; display: flex; gap: 5px; } .side.top .pips { bottom: auto; top: 14px; }
+  .pips i { width: 12px; height: 12px; border-radius: 50%; background: rgba(255,255,255,.28); } .pips i.on { background: #fff; }
+  #hands { display: flex; gap: 10px; }
+  #hands button { flex: 1; height: 84px; border-radius: 22px; background: var(--card); box-shadow: var(--shadow); font-size: 42px; transition: transform .2s var(--spring), opacity .2s; }
+  #hands button:active { transform: scale(.92); } #hands button[disabled] { opacity: .45; } #hands button.on { opacity: 1; box-shadow: inset 0 0 0 3px var(--ink); transform: translateY(-4px); }
+</style>
+<main><div class="grow"></div><div id="ring"></div><div id="words"><div id="status" role="status"></div><div id="hint"></div></div><div id="hands"></div><div id="actions"></div><div class="grow"></div></main>
+<script>
+// Each sends a hash first and shows the hand once both have. Nobody can wait and see.
+const HANDS = ['✊', '✋', '✌️'], NAMES = ['Rock', 'Paper', 'Scissors'], GOAL = 5;
+// texts: Rock | Paper | Scissors
+const sealed = (round, hand, key) => sha256(`${round}|${hand}|${key}`).slice(0, 16);
+const bot = {};
+let sent = '', timer, isChoosing = false;
+const match = Game({
+  seats: 2, isFree: true, botWait: 500, colors: [INKS.clay, INKS.slate],
+  setup: () => ({ round: 0, seals: [null, null], open: [null, null], past: [], points: [0, 0] }),
+  canAct: (s, seat) => s.seals[seat] === null,
+  play(s, d, seat) {
+    if (!d || d.n !== s.round) return false;
+    if (typeof d.h === 'string') { if (s.seals[seat] !== null) return false; s.seals[seat] = d.h; return; }
+    if (s.seals.includes(null) || s.open[seat] !== null || !isInt(d.v, 0, 2) || sealed(d.n, d.v, d.key) !== s.seals[seat]) return false;
+    s.open[seat] = d.v;
+    if (s.open.includes(null)) return;
+    const [a, b] = s.open, winner = a === b ? -1 : (a - b + 3) % 3 === 1 ? 0 : 1;
+    if (winner >= 0) s.points[winner]++;
+    s.past.push({ open: s.open, winner }); s.round++; s.seals = [null, null]; s.open = [null, null];
+  },
+  result: (s) => (Math.max(...s.points) >= GOAL ? { winner: s.points[0] > s.points[1] ? 0 : 1 } : null),
+  points: (s, seat) => s.points[seat],
+  bot(s, seat, random) {
+    if (s.seals[seat] === null) { bot.round = s.round; bot.v = random.int(3); bot.key = secret(); return { n: s.round, h: sealed(s.round, bot.v, bot.key) }; }
+    return s.seals.includes(null) || s.open[seat] !== null ? null : { n: s.round, v: bot.v, key: bot.key };
+  },
+  takes: (v) => (v.state.past.length && !v.state.seals.some(Boolean) ? 1100 : 0),
+  sound: (v) => (v.flight ? 'dice' : 'tap'),
+  status(s, v) {
+    if (v.isMine) { const l = s.past[s.past.length - 1]; return l && !s.seals.some(Boolean) ? (l.winner < 0 ? t('A draw') : l.winner === v.seat ? t('Your point') : t('Point for {0}', nameOf(v.players[l.winner]))) : t('Choose your hand'); }
+    return s.seals.includes(null) ? t('Waiting for {0}', nameOf(v.players[1 - Math.max(0, v.seat)])) : '';
+  },
+  render(v) {
+    const { state: s, seat } = v, me = Math.max(0, seat), choice = Store.get('choice', {}), mine = choice.n === s.round && choice.round === match.match.round && s.seals[me] !== null ? choice : null;
+    const last = s.past[s.past.length - 1], isRest = last && !s.seals.some(Boolean);
+    const side = (k) => {
+      const isShaking = v.flight > 0, won = isRest && !isShaking && last.winner;
+      const hand = isShaking ? '✊' : isRest ? HANDS[last.open[k]] : k === me && mine ? HANDS[mine.v] : '✊';
+      return el('div.side' + (k === me ? '' : '.top') + (isShaking ? '.shake' : isRest ? last.winner < 0 ? '' : won === k ? '.won' : '.lost' : s.seals[k] ? '.ready' : '.empty'), { style: { '--of': [INKS.clay, INKS.slate][k] } },
+        el('div.hand', { role: 'img', 'aria-label': hand }, hand), el('div.pips', {}, range(GOAL, (i) => el('i' + (i < s.points[k] ? '.on' : '')))));
+    };
+    $('#ring').replaceChildren(side(1 - me), side(me));
+    if (v.flight) range(3, (i) => setTimeout(() => play('place'), 150 + i * 300));
+    setShown($('#hands'), seat >= 0);
+    $('#hands').replaceChildren(...HANDS.map((h, i) => el('button' + (mine && mine.v === i ? '.on' : ''), { disabled: !v.isMine, 'aria-label': t(NAMES[i]), onclick: async () => {
+      // A second one would overwrite what opens the first.
+      if (isChoosing) return;
+      isChoosing = true;
+      try { const key = secret(); Store.set('choice', { round: match.match.round, n: s.round, v: i, key }); await Store.flush(); await match.move({ n: s.round, h: sealed(s.round, i, key) }); } finally { isChoosing = false; }
+    } }, h)));
+    if (seat >= 0 && v.isOn && mine && !s.seals.includes(null) && s.open[seat] === null) {
+      clearTimeout(timer);
+      timer = setTimeout(function again() { const now = match.match; if (now.state.round !== mine.n || now.round !== mine.round || now.state.open[seat] !== null || sent === mine.key + now.count) return; sent = mine.key + now.count; match.move({ n: mine.n, v: mine.v, key: mine.key }); }, 120);
+    }
+  }
+});
+</script>

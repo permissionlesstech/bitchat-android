@@ -1189,6 +1189,49 @@
     <string name="photo_capture_failed">Hindi makakuha ng larawan</string>
     <string name="cd_shutter">Kumuha ng larawan o mag-record ng video</string>
     <string name="cd_stop_recording">Itigil ang pagre-record</string>
+
+    <!-- Mini apps -->
+    <string name="mini_app">Mini app</string>
+    <string name="mini_apps_title">Mga app</string>
+    <string name="mini_apps_explanation">Pumili ng app na sabay ninyong bubuksan. Mananatili sa chat na ito ang ipinapadala nito.</string>
+    <string name="mini_apps_for_two">Para sa dalawa</string>
+    <string name="mini_apps_for_groups">Mga larong pang-grupo</string>
+    <string name="mini_apps_useful">Kapaki-pakinabang</string>
+    <string name="mini_apps_together">Sama-sama</string>
+    <string name="mini_apps_alone">Mag-isa</string>
+    <string name="mini_apps_added">Idinagdag</string>
+    <string name="mini_app_add">Magdagdag ng app</string>
+    <string name="mini_app_add_hint">Isang HTML file na kumpleto na, hanggang 512 KB</string>
+    <string name="mini_app_not_an_app">Hindi ito HTML file na hanggang 512 KB</string>
+    <string name="mini_app_no_space">Wala nang espasyo para sa iba pang app. Mag-alis muna ng isa.</string>
+    <string name="mini_app_remove">Alisin ang app</string>
+    <string name="mini_app_preview">Mini app: %1$s</string>
+    <string name="mini_app_open">Buksan</string>
+    <string name="mini_app_news">May bago</string>
+    <string name="mini_app_alone">Wala pang ibang tao rito</string>
+    <string name="mini_app_loading">Kinukuha ang app</string>
+    <string name="mini_app_loading_hint">Galing ito sa isang tao sa chat na ito. Hindi nito maaabot ang internet o ang iba mo pang chat.</string>
+    <string name="mini_app_unavailable">Hindi makuha ang app</string>
+    <string name="mini_app_unavailable_hint">Kailangang malapit o online ang isang taong mayroon nito.</string>
+    <string name="mini_app_needs_update">Kailangan ng mas bagong BitChat</string>
+    <string name="mini_app_needs_update_hint">I-update ang BitChat para mabuksan ang app na ito.</string>
+    <string name="mini_app_old_engine">Masyadong luma ang Android System WebView</string>
+    <string name="mini_app_old_engine_hint">I-update ito para makapagbukas ng mga app. Hindi sila kayang ilayo ng bersyong ito sa internet.</string>
+    <string name="mini_app_left">Hindi mo mabubuksan ang app na ito</string>
+    <string name="mini_app_left_hint">Mga tao lang sa chat ang makakapagbukas.</string>
+    <string name="mini_app_closed">Isinara ang %1$s</string>
+    <string name="mini_app_stopped">Huminto ang app</string>
+    <string name="mini_app_stopped_hint">Naka-save ang mga naipadala.</string>
+    <string name="cd_open_mini_apps">Buksan ang mga app</string>
+    <string name="cd_app_options">Mga opsyon sa app</string>
+    <plurals name="mini_app_joined">
+        <item quantity="one">%d tao ang sumali</item>
+        <item quantity="other">%d na tao ang sumali</item>
+    </plurals>
+    <plurals name="mini_app_here">
+        <item quantity="one">%d tao ang narito</item>
+        <item quantity="other">%d na tao ang narito</item>
+    </plurals>
     <string name="friend_invite_title">Mag-imbita at Magdagdag ng Kaibigan</string>
     <string name="friend_invite_tab_my_invite">Aking Imbitasyon</string>
     <string name="friend_invite_tab_add_friend">Magdagdag ng Kaibigan</string>

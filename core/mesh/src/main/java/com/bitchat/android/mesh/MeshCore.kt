@@ -683,7 +683,14 @@ class MeshCore(
                         recordPublicPacketForGossip(packet)
                     }
                 } catch (_: Exception) { }
-                return fragmentManager.handleFragment(packet)
+                val assembled = fragmentManager.handleFragment(packet)
+                // Only the whole packet says that it counts for a moment and that nobody needs it later.
+                if (assembled?.type == MessageType.GROUP_MESSAGE.value &&
+                    GroupMessagePacketPolicy.isSilentTelemetry(assembled.payload)
+                ) {
+                    gossipSyncManager.removeFragmentsLike(packet)
+                }
+                return assembled
             }
 
             override fun sendAnnouncementToPeer(peerID: String) {
@@ -1046,6 +1053,10 @@ class MeshCore(
             NoisePayload(NoisePayloadType.GROUP_KEY_UPDATE, payload),
             recipientPeerID
         )
+    }
+
+    fun sendMiniAppFrame(frame: ByteArray, recipientPeerID: String) {
+        sendNoisePayloadToPeer(NoisePayload(NoisePayloadType.MINI_APP, frame), recipientPeerID)
     }
 
     fun sendBoardPayload(payload: ByteArray): Boolean {

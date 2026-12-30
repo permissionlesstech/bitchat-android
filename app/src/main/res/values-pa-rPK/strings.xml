@@ -1189,6 +1189,49 @@
     <string name="photo_capture_failed">تصویر نہیں کھچی جا سکی</string>
     <string name="cd_shutter">تصویر کھچو یا ویڈیو ریکارڈ کرو</string>
     <string name="cd_stop_recording">ریکارڈنگ بند کرو</string>
+
+    <!-- Mini apps -->
+    <string name="mini_app">منی ایپ</string>
+    <string name="mini_apps_title">ایپاں</string>
+    <string name="mini_apps_explanation">اکٹھے کھولݨ لئی کوئی ایپ چݨو۔ ایہہ جو گھلدی اے اوہ ایسے چیٹ وچ رہندا اے۔</string>
+    <string name="mini_apps_for_two">دو لئی</string>
+    <string name="mini_apps_for_groups">محفل دیاں کھیڈاں</string>
+    <string name="mini_apps_useful">کم دیاں شیواں</string>
+    <string name="mini_apps_together">رل کے</string>
+    <string name="mini_apps_alone">کلّے</string>
+    <string name="mini_apps_added">شامل کیتیاں</string>
+    <string name="mini_app_add">ایپ شامل کرو</string>
+    <string name="mini_app_add_hint">اک HTML فائل جس وچ سب کجھ ہووے، 512 KB تک</string>
+    <string name="mini_app_not_an_app">ایہہ 512 KB تک دی HTML فائل نہیں اے</string>
+    <string name="mini_app_no_space">ہور ایپاں لئی تھاں نہیں اے۔ پہلاں اک ہٹاؤ۔</string>
+    <string name="mini_app_remove">ایپ ہٹاؤ</string>
+    <string name="mini_app_preview">منی ایپ: %1$s</string>
+    <string name="mini_app_open">کھولو</string>
+    <string name="mini_app_news">کجھ نواں</string>
+    <string name="mini_app_alone">اجے ایتھے ہور کوئی نہیں</string>
+    <string name="mini_app_loading">ایپ لیائی جا رہی اے</string>
+    <string name="mini_app_loading_hint">ایہہ ایسے چیٹ دے کسے بندے ولوں اے۔ ایہہ انٹرنیٹ یا تہاڈیاں ہور چیٹاں تک نہیں پہنچ سکدی۔</string>
+    <string name="mini_app_unavailable">ایپ نہیں مل سکی</string>
+    <string name="mini_app_unavailable_hint">جیہدے کول ایہہ اے اوہدا حد وچ یا آن لائن ہوݨا ضروری اے۔</string>
+    <string name="mini_app_needs_update">نواں BitChat چاہیدا اے</string>
+    <string name="mini_app_needs_update_hint">ایہہ ایپ کھولݨ لئی BitChat اپ ڈیٹ کرو۔</string>
+    <string name="mini_app_old_engine">Android System WebView بہت پراݨا اے</string>
+    <string name="mini_app_old_engine_hint">ایپاں کھولݨ لئی ایہنوں اپ ڈیٹ کرو۔ ایہہ ورژن اوہناں نوں انٹرنیٹ توں دور نہیں رکھ سکدا۔</string>
+    <string name="mini_app_left">تسیں ایہہ ایپ نہیں کھول سکدے</string>
+    <string name="mini_app_left_hint">صرف چیٹ وچ موجود لوک کھول سکدے نیں۔</string>
+    <string name="mini_app_closed">%1$s بند ہو گئی</string>
+    <string name="mini_app_stopped">ایپ رک گئی</string>
+    <string name="mini_app_stopped_hint">جو گھلیا گیا اوہ محفوظ اے۔</string>
+    <string name="cd_open_mini_apps">ایپاں کھولو</string>
+    <string name="cd_app_options">ایپ دے اختیارات</string>
+    <plurals name="mini_app_joined">
+        <item quantity="one">%d بندہ شامل ہویا</item>
+        <item quantity="other">%d بندے شامل ہوئے</item>
+    </plurals>
+    <plurals name="mini_app_here">
+        <item quantity="one">%d بندہ ایتھے اے</item>
+        <item quantity="other">%d بندے ایتھے نیں</item>
+    </plurals>
     <string name="friend_invite_title">دوستاں نوں بلاؤ تے شامل کرو</string>
     <string name="friend_invite_tab_my_invite">میرا سدا</string>
     <string name="friend_invite_tab_add_friend">دوست شامل کرو</string>

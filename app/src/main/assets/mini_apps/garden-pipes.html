@@ -1,0 +1,28 @@
+<!doctype html>
+<title>Garden pipes</title>
+<meta name="description" content="Turn the pipes until every flower gets water">
+<meta name="bitchat-icon" content="🚰">
+<meta name="bitchat-players" content="1-64">
+<!--kit-->
+<style>
+  #plot { display: grid; grid-template-columns: repeat(6, 1fr); gap: 3px; background: #6d4c37; border-radius: 22px; padding: 9px; box-shadow: var(--shadow); direction: ltr; width: min(100%, calc(var(--room) - 14px) * .85); margin: 0 auto; } #plot button { aspect-ratio: 1; border-radius: 9px; background: #8b6549; position: relative; touch-action: manipulation; } #plot button:nth-child(odd) { background: #916b4e; }
+  #plot svg { position: absolute; inset: 0; width: 100%; height: 100%; } #plot .turn { transition: transform .22s var(--ease); transform-origin: 50px 50px; } #plot .pipe { stroke: #c4b8a5; stroke-width: 25; fill: none; stroke-linecap: butt; stroke-linejoin: round; } #plot .in { stroke: #6f665b; stroke-width: 13; fill: none; stroke-linejoin: round; transition: stroke .35s; } #plot .wet .in { stroke: #58b4d1; } #plot .head { transition: opacity .3s, transform .45s var(--spring); transform-origin: 50px 50px; transform: scale(.5); } #plot .wet .head { transform: scale(1); } #plot .bud { fill: #7d9a5a; } #plot .petal { opacity: 0; transition: opacity .3s; } #plot .wet .petal { opacity: 1; }
+</style>
+<main><div id="stats"></div><div id="plot"></div><div id="words"><div id="status" role="status"></div><div id="hint"></div></div><div id="actions"></div></main>
+<script>
+// A tile has bits for up 1, right 2, down 4 and left 8.
+const W = 6, H = 7, WAYS = [[0, -1, 1, 4], [1, 0, 2, 8], [0, 1, 4, 1], [-1, 0, 8, 2]], turnBits = (b, n) => { for (let i = 0; i < n % 4; i++) b = (b << 1 & 15) | b >> 3; return b; }, scores = Scores({ low: true, day: true, format: clock }), PINK = ['#e6a0ad', '#e8c04a', '#c8a2dc', '#f0b080', '#fbf6ea']; let game = null;
+const beside = (i, k) => { const x = i % W + WAYS[k][0], y = Math.floor(i / W) + WAYS[k][1]; return x < 0 || y < 0 || x >= W || y >= H ? -1 : y * W + x; }, SOURCE = 3 * W + 2;
+function begin(seed) { const r = Random('pipes|' + seed), bits = Array(W * H).fill(0), open = [SOURCE], seen = new Set(open); while (open.length) { const i = r.next() < 0.62 ? open[open.length - 1] : r.pick(open), k = r.shuffle([0, 1, 2, 3]).find((q) => beside(i, q) >= 0 && !seen.has(beside(i, q)) && bits[i].toString(2).replace(/0/g, '').length < 3); if (k === undefined) { open.splice(open.indexOf(i), 1); continue; } const to = beside(i, k); bits[i] |= WAYS[k][2]; bits[to] |= WAYS[k][3]; seen.add(to); open.push(to); } game = { seed, bits, turns: bits.map(() => 1 + r.int(3)), time: 0, moves: 0, isOver: false }; show(); }
+function wet() { const out = new Set([SOURCE]); for (const i of out) range(4, (k) => { const to = beside(i, k); if (to >= 0 && turnBits(game.bits[i], game.turns[i]) & WAYS[k][2] && turnBits(game.bits[to], game.turns[to]) & WAYS[k][3]) out.add(to); }); return out; }
+function tap(i) { if (game.isOver) return; game.turns[i]++; game.moves++; const n = wet().size; buzz('tap'); if (n > (tap.last || 0)) tone(280 + n * 13, { long: 0.16, to: 420 + n * 15, loud: 0.12 }); else play('tap'); tap.last = n; if (n === W * H) { game.isOver = true; if (!(game.seed === dayKey() && scores.post(game.time))) play('win'); buzz('success'); confetti(PINK, 80); } show(); }
+function show() {
+  Store.set('game', game); const plot = $('#plot'), water = wet();
+  if (plot.dataset.seed !== game.seed) { plot.dataset.seed = game.seed; plot.replaceChildren(...game.bits.map((b, i) => { const d = [1, 2, 4, 8].map((bit, k) => (b & bit ? `M50 50L${[[50, 0], [100, 50], [50, 100], [0, 50]][k].join(' ')}` : '')).join(''), isEnd = [1, 2, 4, 8].includes(b), color = PINK[i % 5]; return el('button', { onclick: () => tap(i), html: `<svg viewBox="0 0 100 100"><g class="turn"><path class="pipe" d="${d}"/><circle cx="50" cy="50" r="12.5" fill="#c4b8a5"/><path class="in" d="${d}"/></g>${i === SOURCE ? '<circle cx="50" cy="50" r="27" fill="#4f7390"/><circle cx="50" cy="50" r="17" fill="#7ec3da"/><path d="M50 38q9 11 9 16a9 9 0 0 1-18 0q0-5 9-16z" fill="#fff"/>' : isEnd ? `<g class="head">${range(7, (q) => `<ellipse class="petal" cx="50" cy="29" rx="10" ry="16" fill="${color}" transform="rotate(${q * 360 / 7} 50 50)"/>`).join('')}<circle class="bud" cx="50" cy="50" r="22"/><circle class="petal" cx="50" cy="50" r="13" fill="#8a5a33"/></g>` : ''}</svg>` }); })); }
+  [...plot.children].forEach((n, i) => { $('.turn', n).style.transform = `rotate(${game.turns[i] * 90}deg)`; n.classList.toggle('wet', water.has(i)); n.setAttribute('aria-label', `${'ABCDEF'[i % W]}${Math.floor(i / W) + 1}${water.has(i) ? ' 💧' : ''}`); });
+  const ends = range(W * H).filter((i) => i !== SOURCE && [1, 2, 4, 8].includes(game.bits[i])); stats([[t('Time'), clock(game.time)], ['🌼', ratio(ends.filter((i) => water.has(i)).length, ends.length)]]); $('#status').textContent = game.isOver ? t('Everything blooms') : ''; $('#hint').textContent = game.moves < 3 ? t(ABOUT) : '';
+  actions((game.isOver || game.seed !== dayKey()) && otherPuzzle(game.seed, begin));
+}
+setInterval(() => { if (game && !game.isOver && game.moves && !document.hidden) { game.time++; $('#stats b').textContent = clock(game.time); if (game.time % 5 === 0) Store.set('game', game); } }, 1000);
+const shared = Shared({ init: () => ({}), apply() {}, render() { if (game) show(); }, ready() { scores.ready(); const saved = Store.get('game', null); if (saved && saved.seed === dayKey()) { game = saved; show(); } else begin(dayKey()); } });
+</script>

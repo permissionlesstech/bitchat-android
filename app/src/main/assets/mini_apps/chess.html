@@ -1,0 +1,343 @@
+<!doctype html>
+<title>Chess</title>
+<meta name="description" content="Take the king. All the rules, with draws and castling.">
+<meta name="bitchat-icon" content="♟️">
+<meta name="bitchat-players" content="2">
+<!--kit-->
+<style>
+  main { gap: 10px; }
+  #board { width: min(100%, calc(var(--room) - 134px)); margin: 0 auto; padding: 10px; border-radius: 20px; background: #6b4c38; touch-action: none; box-shadow: var(--shadow); } #board .pieces { inset: 10px; }
+  .cells { border-radius: 9px; overflow: hidden; }
+  .cells button { position: relative; } .cells .l { background: #efe3cd; } .cells .d { background: #b18d6b; }
+  .cells .last { box-shadow: inset 0 0 0 99px rgba(217, 180, 74, .42); } .cells .from { box-shadow: inset 0 0 0 99px rgba(200, 115, 79, .72); }
+  .cells .check { background: radial-gradient(circle, #d8432f 20%, rgba(216, 67, 47, .25) 78%), #efe3cd; }
+  .cells .to::after { content: ''; position: absolute; inset: 35%; border-radius: 50%; background: rgba(60, 84, 50, .62); }
+  .cells .to.full::after { inset: 5%; background: none; border: 4px solid rgba(60, 84, 50, .62); }
+  .cells .over { box-shadow: inset 0 0 0 4px rgba(255, 255, 255, .85); }
+  .cells .file::before, .cells .rank::before { content: attr(data-at); position: absolute; font: 650 9px/1 system-ui; color: rgba(50, 32, 18, .6); }
+  .cells .file::before { right: 3px; bottom: 3px; } .cells .rank::before { left: 3px; top: 3px; }
+  .piece svg { width: 94%; height: 94%; filter: drop-shadow(0 2px 1.5px rgba(40, 24, 10, .35)); transition: transform .15s var(--ease); }
+  .piece.up { z-index: 5 !important; } .piece.up svg { transform: scale(1.12) translateY(-4%); } .piece.held { transition: none; } .piece.held svg { transform: scale(1.5) translateY(-22%); }
+  .fallen svg { transform: rotate(78deg) translate(6%, 6%); transition-duration: .7s; }
+  .tray { height: 22px; display: flex; align-items: center; padding: 0 6px; direction: ltr; } .tray svg { width: 22px; height: 22px; margin-right: -8px; animation: arrive .3s var(--spring); filter: drop-shadow(0 0 .7px var(--muted)) drop-shadow(0 0 .7px var(--muted)); }
+  .tray svg.gap { margin-right: 0; } .tray b { margin-left: 14px; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  #moves { display: flex; gap: 6px; overflow-x: auto; margin: 0 -16px; padding: 0 16px; scrollbar-width: none; direction: ltr; } #moves::-webkit-scrollbar { display: none; } #moves { min-height: 48px; }
+  #moves button { flex: none; min-height: 48px; min-width: 48px; padding: 0 10px; font: 600 14px ui-monospace, monospace; border-radius: 14px; color: var(--muted); } #moves button small { opacity: .6; margin-right: 5px; }
+  #moves button.on { background: var(--card); color: var(--ink); box-shadow: var(--shadow); }
+  .choice { display: flex; justify-content: center; gap: 8px; } .choice button { flex: 1; max-width: 84px; aspect-ratio: 1; padding: 6px; border-radius: 18px; background: #b18d6b; }
+</style>
+<main><div class="tray" id="theirs"></div><div id="board"></div><div class="tray" id="mine"></div><div id="words"><div id="status" role="status"></div><div id="hint"></div></div><div id="actions"></div><div id="moves"></div></main>
+<script>
+// texts: Checkmate | Stalemate | Nobody can win | The same position three times | Fifty moves without progress | pawn | rook | knight | bishop | queen | king
+// The rules. Squares count from 0 (a8) to 63 (h1). A piece is a letter, upper case for white.
+const KNIGHT = [[1, 2], [2, 1], [2, -1], [1, -2], [-1, -2], [-2, -1], [-2, 1], [-1, 2]];
+const DIAGONAL = [[1, 1], [1, -1], [-1, 1], [-1, -1]];
+const STRAIGHT = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+const squareName = (s) => 'abcdefgh'[s % 8] + (8 - (s >> 3));
+const isWhite = (piece) => piece < 'a';
+const sideOf = (piece) => (isWhite(piece) ? 'w' : 'b');
+const other = (color) => (color === 'w' ? 'b' : 'w');
+
+function fromFen(fen) {
+  const [rows, turn, castling, ep, quiet] = fen.split(' ');
+  const board = [];
+  for (const c of rows.replace(/\//g, '')) {
+    if (c > '0' && c < '9') for (let i = 0; i < +c; i++) board.push(''); else board.push(c);
+  }
+  const passed = ep === '-' ? -1 : 'abcdefgh'.indexOf(ep[0]) + (8 - ep[1]) * 8;
+  return { board, turn, castling: castling === '-' ? '' : castling, ep: passed, quiet: +quiet || 0 };
+}
+const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0';
+
+function step(from, [dx, dy]) {
+  const x = (from % 8) + dx, y = (from >> 3) + dy;
+  return x < 0 || x > 7 || y < 0 || y > 7 ? -1 : y * 8 + x;
+}
+
+function isAttacked(board, square, by) {
+  const piece = (letter) => (by === 'w' ? letter.toUpperCase() : letter);
+  const pawnRow = by === 'w' ? 1 : -1;
+  for (const dx of [-1, 1]) {
+    const s = step(square, [dx, pawnRow]);
+    if (s >= 0 && board[s] === piece('p')) return true;
+  }
+  for (const d of KNIGHT) { const s = step(square, d); if (s >= 0 && board[s] === piece('n')) return true; }
+  for (const d of [...STRAIGHT, ...DIAGONAL]) { const s = step(square, d); if (s >= 0 && board[s] === piece('k')) return true; }
+  for (const [directions, slider] of [[STRAIGHT, 'r'], [DIAGONAL, 'b']]) {
+    for (const d of directions) {
+      for (let s = step(square, d); s >= 0; s = step(s, d)) {
+        if (!board[s]) continue;
+        if (board[s] === piece(slider) || board[s] === piece('q')) return true;
+        break;
+      }
+    }
+  }
+  return false;
+}
+
+const inCheck = (position, color) =>
+  isAttacked(position.board, position.board.indexOf(color === 'w' ? 'K' : 'k'), other(color));
+
+function* reachable(position) {
+  const { board, turn, castling, ep } = position;
+  for (let from = 0; from < 64; from++) {
+    const piece = board[from];
+    if (!piece || sideOf(piece) !== turn) continue;
+    const kind = piece.toLowerCase();
+    if (kind === 'p') {
+      const forward = turn === 'w' ? -1 : 1, home = turn === 'w' ? 6 : 1, last = turn === 'w' ? 0 : 7;
+      const targets = [];
+      const one = step(from, [0, forward]);
+      if (!board[one]) {
+        targets.push(one);
+        const two = one + forward * 8;
+        if (from >> 3 === home && !board[two]) targets.push(two);
+      }
+      for (const dx of [-1, 1]) {
+        const to = step(from, [dx, forward]);
+        if (to >= 0 && ((board[to] && sideOf(board[to]) !== turn) || to === ep)) targets.push(to);
+      }
+      for (const to of targets) {
+        if (to >> 3 === last) for (const promotion of 'qrbn') yield { from, to, promotion };
+        else yield { from, to };
+      }
+      continue;
+    }
+    const slides = 'rbq'.includes(kind);
+    const directions = kind === 'n' ? KNIGHT : kind === 'r' ? STRAIGHT : kind === 'b' ? DIAGONAL : [...STRAIGHT, ...DIAGONAL];
+    for (const d of directions) {
+      for (let to = step(from, d); to >= 0; to = step(to, d)) {
+        if (board[to] && sideOf(board[to]) === turn) break;
+        yield { from, to };
+        if (board[to] || !slides) break;
+      }
+    }
+    if (kind === 'k') {
+      const enemy = other(turn);
+      const rights = turn === 'w' ? ['K', 'Q'] : ['k', 'q'];
+      const free = (...squares) => squares.every((s) => !board[s]);
+      const safe = (...squares) => squares.every((s) => !isAttacked(board, s, enemy));
+      if (castling.includes(rights[0]) && free(from + 1, from + 2) && safe(from, from + 1, from + 2)) yield { from, to: from + 2 };
+      if (castling.includes(rights[1]) && free(from - 1, from - 2, from - 3) && safe(from, from - 1, from - 2)) yield { from, to: from - 2 };
+    }
+  }
+}
+
+function after(position, move) {
+  const board = position.board.slice();
+  const piece = board[move.from], kind = piece.toLowerCase();
+  let taken = board[move.to];
+  board[move.from] = '';
+  board[move.to] = move.promotion ? (position.turn === 'w' ? move.promotion.toUpperCase() : move.promotion) : piece;
+  if (kind === 'p' && move.to === position.ep) {
+    const passed = move.to + (position.turn === 'w' ? 8 : -8);
+    taken = board[passed];
+    board[passed] = '';
+  }
+  if (kind === 'k' && Math.abs(move.to - move.from) === 2) {
+    const isShort = move.to > move.from;
+    const corner = isShort ? move.from + 3 : move.from - 4;
+    board[(move.from + move.to) / 2] = board[corner];
+    board[corner] = '';
+  }
+  const lost = { 60: 'KQ', 4: 'kq', 63: 'K', 56: 'Q', 7: 'k', 0: 'q' };
+  const gone = (lost[move.from] || '') + (lost[move.to] || '');
+  const doubled = kind === 'p' && Math.abs(move.to - move.from) === 16;
+  return {
+    board,
+    turn: other(position.turn),
+    castling: [...position.castling].filter((c) => !gone.includes(c)).join(''),
+    ep: doubled ? (move.from + move.to) / 2 : -1,
+    quiet: kind === 'p' || taken ? 0 : position.quiet + 1,
+    taken
+  };
+}
+
+function legalMoves(position) {
+  const moves = [];
+  for (const move of reachable(position)) if (!inCheck(after(position, move), position.turn)) moves.push(move);
+  return moves;
+}
+
+// The same position for the threefold rule. En passant only counts if someone can use it.
+function keyOf(position, moves) {
+  const usesPassing = position.ep >= 0 && moves.some((m) => m.to === position.ep && position.board[m.from].toLowerCase() === 'p');
+  return position.board.map((p) => p || '.').join('') + position.turn + position.castling + (usesPassing ? position.ep : '');
+}
+
+function isDead(board) {
+  const left = board.map((p, s) => [p.toLowerCase(), s]).filter(([p]) => p && p !== 'k');
+  if (left.length < 2) return left.every(([p]) => 'nb'.includes(p));
+  const shade = (s) => (s + (s >> 3)) % 2;
+  return left.every(([p, s]) => p === 'b' && shade(s) === shade(left[0][1]));
+}
+
+const PIECES = {
+  p: '<circle cx="22.5" cy="13.5" r="5.5"/><path d="M16.5 20.5h12l-2 3c.8 4.8 3.4 7.8 6 11h-20c2.6-3.2 5.2-6.2 6-11z"/>',
+  r: '<path d="M12 8.500h5v4h3.500v-4h4v4H28v-4h5V18l-3.5 3v10.500l2.5 3H13l2.5-3V21L12 18z"/>',
+  n: '<path d="M13.5 34.500c0-8 8.5-10 8-16.500l-6 5c-2 1-4.2-.4-4.5-2.5 2-4.8 5-7.5 7-11l.8-4 3.7 3.200c8.5.8 12.5 8.3 11.5 25.800z"/><circle class="mark" cx="19.6" cy="13.7" r="1.1"/>',
+  b: '<circle cx="22.5" cy="8" r="2.5"/><path d="M22.5 11c-5 4.5-8.5 8.5-8.5 13 0 3.3 1.7 5.5 3.5 7-.8 1.5-2 2.5-3.5 3.500h17c-1.5-1-2.7-2-3.5-3.5 1.8-1.5 3.5-3.7 3.5-7 0-4.5-3.5-8.5-8.5-13z"/><path class="mark" d="M22.5 17v8M18.5 21h8"/>',
+  q: '<path d="M8.5 15l6 19.500h16l6-19.5-8 7.5-1.5-12-4.5 11.5-4.5-11.5-1.5 12z"/><circle cx="8.5" cy="13" r="2.2"/><circle cx="18" cy="9" r="2.2"/><circle cx="27" cy="9" r="2.2"/><circle cx="36.5" cy="13" r="2.2"/>',
+  k: '<path d="M22.5 4.500v8M19 8h7"/><path d="M22.5 13c-3 0-4 2.5-3 5-4-3-10-1-10 4.5 0 5 4.2 7.5 5 12h16c.8-4.5 5-7 5-12 0-5.5-6-7.5-10-4.5 1-2.5 0-5-3-5z"/>'
+};
+const drawn = {};
+function draw(piece) {
+  if (drawn[piece]) return drawn[piece];
+  const white = isWhite(piece);
+  const [fill, line, mark] = white ? ['#fffdf9', '#2b2724', '#2b2724'] : ['#2b2724', '#14110f', '#f3ece2'];
+  return drawn[piece] = `<svg viewBox="0 0 45 45" aria-hidden="true" fill="${fill}" stroke="${line}" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round">` +
+    PIECES[piece.toLowerCase()].replace(/class="mark"/g, `fill="none" stroke="${mark}"`) +
+    '<rect x="11" y="34.5" width="23" height="4.5" rx="2"/></svg>';
+}
+
+const KINDS = { p: 'pawn', r: 'rook', n: 'knight', b: 'bishop', q: 'queen', k: 'king' };
+const WORTH = { p: 100, n: 320, b: 335, r: 500, q: 920, k: 0 };
+
+/** How a move is written down, such as Nbxd5+. */
+function notation(position, moves, move, next, nextMoves) {
+  const kind = position.board[move.from].toLowerCase(), suffix = inCheck(next, next.turn) ? (nextMoves.length ? '+' : '#') : '';
+  if (kind === 'k' && Math.abs(move.to - move.from) === 2) return (move.to > move.from ? 'O-O' : 'O-O-O') + suffix;
+  const from = squareName(move.from), to = squareName(move.to);
+  if (kind === 'p') return (next.taken ? from[0] + 'x' : '') + to + (move.promotion ? '=' + move.promotion.toUpperCase() : '') + suffix;
+  const rivals = moves.filter((m) => m.to === move.to && m.from !== move.from && position.board[m.from] === position.board[move.from]).map((m) => squareName(m.from));
+  const which = !rivals.length ? '' : !rivals.some((r) => r[0] === from[0]) ? from[0] : !rivals.some((r) => r[1] === from[1]) ? from[1] : from;
+  return kind.toUpperCase() + which + (next.taken ? 'x' : '') + to + suffix;
+}
+
+let view, chosen = -1, looking = -1, over = -1, isQuiet = false;
+const board = Board($('#board'), { cols: 8, rows: 8, tap: (x, y, i) => { if (!isQuiet) touch(flip(i)); }, cellClass: (x, y) => ((x + y) % 2 ? 'd' : 'l'),
+  label: (x, y, i) => { const p = view && scene().board[flip(i)]; return squareName(flip(i)) + (p ? `, ${t(isWhite(p) ? 'White' : 'Black')} ${t(KINDS[p.toLowerCase()])}` : ''); } });
+const flip = (i) => (view && view.seat === 1 ? 63 - i : i);
+/** What the board shows: the game as it is, or an earlier move that was tapped. */
+const scene = () => (looking >= 0 && view.state.played[looking]) || { board: view.state.at.board, ids: view.state.ids, last: view.state.last };
+
+function touch(i) {
+  if (looking >= 0) { looking = -1; paint(); return; }
+  if (!view.isMine) return;
+  const { board: b, turn } = view.state.at;
+  const fits = view.state.moves.filter((m) => m.from === chosen && m.to === i);
+  if (fits.length) {
+    const from = chosen;
+    chosen = -1;
+    if (fits.length === 1) { match.move([from, i]); return; }
+    paint();
+    sheet(t('Choose a piece'), (close) => el('div.choice', {}, fits.map((m) => el('button', { 'aria-label': t(KINDS[m.promotion]), html: draw(turn === 'w' ? m.promotion.toUpperCase() : m.promotion), onclick: () => { close(); match.move([from, i, m.promotion]); } }))));
+    return;
+  }
+  const isOwn = b[i] && sideOf(b[i]) === turn;
+  if (isOwn && !view.state.moves.some((m) => m.from === i)) play('no');
+  else if (isOwn && chosen !== i) play('tap');
+  chosen = isOwn && chosen !== i ? i : -1;
+  paint();
+}
+
+// A piece can also be dragged.
+$('#board').addEventListener('pointerdown', (e) => {
+  const cell = board.cells.indexOf(e.target), from = flip(cell);
+  if (cell < 0 || !view || !view.isMine || looking >= 0 || !view.state.moves.some((m) => m.from === from)) return;
+  const box = board.layer.getBoundingClientRect(), size = box.width / 8;
+  const node = [...board.layer.children].find((n) => n.classList.contains('i' + view.state.ids[from]));
+  const under = (ev) => { const x = Math.floor((ev.clientX - box.left) / size), y = Math.floor((ev.clientY - box.top) / size); return x >= 0 && x < 8 && y >= 0 && y < 8 ? y * 8 + x : -1; };
+  let isMoving = false;
+  const move = (ev) => {
+    if (ev.pointerId !== e.pointerId) return;
+    if (!isMoving) {
+      if (Math.hypot(ev.clientX - e.clientX, ev.clientY - e.clientY) < 9) return;
+      isMoving = true; chosen = from; paint(); node.classList.add('held');
+    }
+    node.style.left = (ev.clientX - box.left - size / 2) / box.width * 100 + '%'; node.style.top = (ev.clientY - box.top - size / 2) / box.height * 100 + '%';
+    const now = under(ev);
+    if (now !== over) { over = now; mark(); }
+  };
+  const up = (ev) => {
+    if (ev.pointerId !== e.pointerId) return;
+    removeEventListener('pointermove', move); removeEventListener('pointerup', up); removeEventListener('pointercancel', up);
+    if (!isMoving) return;
+    node.classList.remove('held');
+    const to = flip(under(ev));
+    over = -1; isQuiet = true; setTimeout(() => { isQuiet = false; }, 0);
+    if (ev.type === 'pointerup' && under(ev) >= 0 && view.isMine && view.state.moves.some((m) => m.from === from && m.to === to)) touch(to); else { chosen = -1; paint(); }
+  };
+  addEventListener('pointermove', move); addEventListener('pointerup', up); addEventListener('pointercancel', up);
+});
+
+function mark() {
+  const { state: s, isMine } = view, now = scene(), all = isMine && looking < 0 ? s.moves : [];
+  const king = looking < 0 && inCheck(s.at, s.at.turn) ? s.at.board.indexOf(s.at.turn === 'w' ? 'K' : 'k') : -1;
+  const on = (test) => (x, y, i) => test(flip(i), i);
+  board.mark('from', on((i) => chosen === i)); board.mark('last', on((i) => now.last.includes(i) && chosen !== i)); board.mark('check', on((i) => i === king));
+  board.mark('to', on((i) => chosen >= 0 && all.some((m) => m.from === chosen && m.to === i))); board.mark('full', on((i) => !!now.board[i])); board.mark('over', on((i, cell) => cell === over));
+}
+function paint(isFirst) {
+  const { state: s, seat, isOver } = view, now = scene(), lost = isOver && looking < 0 && s.end && s.end.mate ? s.at.board.indexOf(s.at.turn === 'w' ? 'K' : 'k') : -1;
+  board.show(now.board.map((p, i) => p && { id: now.ids[i], x: flip(i) % 8, y: flip(i) >> 3, html: draw(p), class: `i${now.ids[i]}${chosen === i ? ' up' : ''}${i === lost ? ' fallen' : ''}`, z: now.last[1] === i ? 2 : 1 }).filter(Boolean), isFirst);
+  board.cells.forEach((cell, i) => { const name = squareName(flip(i)); cell.classList.toggle('file', i > 55); cell.classList.toggle('rank', i % 8 === 0 && i < 56); cell.dataset.at = i > 55 ? name[0] : name[1]; });
+  mark();
+  // What was taken, and how far ahead that is.
+  const sum = (side) => s.at.board.reduce((n, p) => n + (p && sideOf(p) === side ? Math.round(WORTH[p.toLowerCase()] / 100) : 0), 0);
+  const near = seat === 1 ? 'b' : 'w';
+  for (const [id, side] of [['#mine', near], ['#theirs', other(near)]]) {
+    const taken = s.taken.filter((p) => sideOf(p) !== side).sort((a, b) => WORTH[a.toLowerCase()] - WORTH[b.toLowerCase()]), more = sum(side) - sum(other(side));
+    $(id).innerHTML = taken.map((p, i) => (p !== taken[i + 1] ? draw(p).replace('<svg', '<svg class="gap"') : draw(p))).join('') + (more > 0 ? `<b>+${more}</b>` : '');
+  }
+  const count = s.played.length, list = $('#moves'), at = looking < 0 ? count - 1 : looking;
+  list.replaceChildren(...s.played.map((m, i) => el('button' + (i === at ? '.on' : ''), { onclick: () => { looking = i === count - 1 ? -1 : i; chosen = -1; play('tap'); paint(); } }, i % 2 ? null : el('small', {}, `${i / 2 + 1}.`), m.text)));
+  const current = list.children[at];
+  if (current) list.scrollLeft = current.offsetLeft - list.clientWidth / 2;
+}
+
+const CENTRE = range(64, (i) => 14 - (Math.abs(i % 8 - 3.5) + Math.abs((i >> 3) - 3.5)) * 4);
+const match = Game({
+  seats: 2, colors: ['#c9b48e', '#3a332c'], depth: 5, think: 700,
+  setup() {
+    const at = fromFen(START), moves = legalMoves(at);
+    return { turn: 0, at, moves, ids: range(64), seen: { [keyOf(at, moves)]: 1 }, played: [], taken: [], last: [], end: null, offer: -1 };
+  },
+  copy: (s) => ({ ...s, ids: s.ids, seen: {}, played: [], taken: [], isTrial: true }),
+  moves: (s) => s.moves.filter((m) => !m.promotion || m.promotion === 'q').map((m) => ({ m, v: s.at.board[m.to] ? WORTH[s.at.board[m.to].toLowerCase()] * 10 - WORTH[s.at.board[m.from].toLowerCase()] : m.promotion ? 9000 : -1000 })).sort((a, b) => b.v - a.v).map(({ m }) => (m.promotion ? [m.from, m.to, m.promotion] : [m.from, m.to])),
+  play(s, d, seat) {
+    if (d === 'draw') {
+      if (s.offer === seat) return false;
+      if (s.offer === 1 - seat) s.end = { winner: -1 }; else s.offer = seat;
+      return;
+    }
+    if (!Array.isArray(d)) return false;
+    const move = s.moves.find((m) => m.from === d[0] && m.to === d[1] && m.promotion === d[2]);
+    if (!move) return false;
+    const next = after(s.at, move), moves = legalMoves(next);
+    if (!s.isTrial) {
+      const ids = s.ids.slice(), { from, to } = move;
+      ids[to] = s.ids[from]; ids[from] = -1;
+      if (s.at.board[from].toLowerCase() === 'k' && Math.abs(to - from) === 2) ids[(from + to) / 2] = s.ids[to > from ? from + 3 : from - 4];
+      s.played = s.played.concat({ text: notation(s.at, s.moves, move, next, moves), board: next.board, ids, last: [from, to] });
+      s.ids = ids; s.last = [from, to];
+      if (next.taken) s.taken = s.taken.concat(next.taken);
+      const key = keyOf(next, moves);
+      s.seen[key] = (s.seen[key] || 0) + 1;
+      if (s.seen[key] >= 3) s.end = { winner: -1, why: 'The same position three times' };
+    }
+    s.at = next; s.moves = moves; s.turn = 1 - seat;
+    if (s.offer === 1 - seat) s.offer = -1;
+    if (!moves.length) s.end = inCheck(next, next.turn) ? { winner: seat, why: 'Checkmate', mate: true } : { winner: -1, why: 'Stalemate' };
+    else if (isDead(next.board)) s.end = { winner: -1, why: 'Nobody can win' };
+    else if (next.quiet >= 100) s.end = { winner: -1, why: 'Fifty moves without progress' };
+  },
+  result: (s) => s.end,
+  rate(s, seat) {
+    const men = s.at.board.filter(Boolean).length;
+    return s.at.board.reduce((sum, p, i) => {
+      if (!p) return sum;
+      const kind = p.toLowerCase(), row = isWhite(p) ? 7 - (i >> 3) : i >> 3;
+      const place = kind === 'p' ? row * (men < 14 ? 14 : 5) + CENTRE[i] : kind === 'k' ? (men < 14 ? CENTRE[i] * 2 : -row * 14 - CENTRE[i]) : kind === 'q' ? CENTRE[i] / 2 : CENTRE[i] * 1.6 + (row ? 8 : 0);
+      return sum + (isWhite(p) === (seat === 0) ? 1 : -1) * (WORTH[kind] + place);
+    }, 0) + (s.turn === seat ? 1 : -1) * s.moves.length;
+  },
+  hint: (s, v) => (s.offer >= 0 && s.offer === v.seat ? t('You offered a draw') : s.offer >= 0 ? t('{0} offers a draw', nameOf(v.players[s.offer])) : inCheck(s.at, s.at.turn) ? t('Check') : ''),
+  buttons(s, v, add) {
+    if (match.isPractice || !v.isOn || v.isOver || v.seat < 0 || s.played.length < 2) return;
+    if (v.isMine && s.offer >= 0 && s.offer !== v.seat) add(t('Accept draw'), () => match.move('draw')); else add(t('Offer draw'), v.isMine && s.offer < 0 && (() => match.move('draw')), 'button.pill.soft');
+  },
+  sound: (v) => (v.last.data === 'draw' ? 'turn' : v.state.at.taken ? 'take' : 'place'),
+  render(v) { view = v; chosen = -1; looking = -1; over = -1; paint(v.isStart); if (v.isNew && !v.isOver && inCheck(v.state.at, v.state.at.turn)) buzz('error'); }
+});
+</script>

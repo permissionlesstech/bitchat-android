@@ -98,7 +98,7 @@ class GeohashSendRobolectricTest {
         whenever(
             relays.sendEventToGeohash(
                 any(), eq("s0000"), any(), any(), anyOrNull(), any(), anyOrNull(), anyOrNull(),
-                any(), any(), anyOrNull()
+                any(), any(), anyOrNull(), any()
             )
         ).thenAnswer { answer() }
     }
@@ -144,7 +144,8 @@ class GeohashSendRobolectricTest {
         assertFalse(send())
 
         verify(relays, never()).sendEventToGeohash(
-            any(), any(), any(), any(), anyOrNull(), any(), anyOrNull(), anyOrNull(), any(), any(), anyOrNull()
+            any(), any(), any(), any(), anyOrNull(), any(), anyOrNull(), anyOrNull(), any(), any(), anyOrNull(),
+            any()
         )
         assertEquals(
             listOf(EnglishStrings.get(R.string.geohash_not_sent_location)), textsIn("s0000")

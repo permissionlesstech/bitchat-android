@@ -1,0 +1,67 @@
+<!doctype html>
+<title>Four in a row</title>
+<meta name="description" content="Line up four before the other does">
+<meta name="bitchat-icon" content="🔴">
+<meta name="bitchat-players" content="2">
+<!--kit-->
+<style>
+  #board { margin-top: 44px; border-radius: 22px; }
+  #board .pieces { z-index: 0; inset: 8px; } #board .cells { position: relative; z-index: 1; padding: 8px; border-radius: 22px; overflow: hidden; }
+  #board .cells button { position: relative; background: radial-gradient(circle at 50% 50%, transparent 58%, #5f7f8f 59.5%); background-size: 116% 116%; background-position: center; }
+  #board::before { content: ''; position: absolute; inset: 0; border-radius: 22px; border: 8px solid #5f7f8f; z-index: 2; pointer-events: none; }
+  .disc { width: 88%; }
+  .piece.new { animation: none; }
+  .piece.new .disc { animation: fall var(--t) cubic-bezier(.45, 0, .85, .6), bump .18s var(--t) ease-out; }
+  @keyframes fall { from { transform: translateY(var(--from)); } }
+  @keyframes bump { 40% { transform: translateY(-9%); } }
+  .piece.won .disc { box-shadow: inset 0 0 0 5px #fff; animation: pulse 1.1s infinite; }
+  #ghost { position: absolute; top: -42px; width: 12%; aspect-ratio: 1; border-radius: 50%; background: var(--of); transition: left .18s var(--ease), opacity .2s; opacity: 0; box-shadow: inset 0 -3px 0 rgba(0,0,0,.18); }
+</style>
+<main><div class="grow"></div><div id="board"></div><div id="words"><div id="status" role="status"></div><div id="hint"></div></div><div id="actions"></div><div class="grow"></div></main>
+<script>
+const W = 7, H = 6, board = Board($('#board'), { cols: W, rows: H, tap: (x) => drop(x), label: (x, y) => `${t('Column {0}', x + 1)}` });
+const ghost = $('#board').appendChild(el('i', { id: 'ghost' }));
+const LINES = [];
+for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) for (const [dx, dy] of [[1, 0], [0, 1], [1, 1], [1, -1]]) {
+  const line = range(4, (i) => [x + i * dx, y + i * dy]);
+  if (line.every(([a, b]) => a >= 0 && a < W && b >= 0 && b < H)) LINES.push(line.map(([a, b]) => a * H + b));
+}
+const at = (s, i) => s.cols[Math.floor(i / H)][i % H];
+const colors = [INKS.clay, INKS.ochre];
+let view;
+const drop = (x) => { if (view.isMine && view.state.cols[x].length < H) match.move(x); };
+$('#board').addEventListener('pointerover', (e) => { const i = board.cells.indexOf(e.target); if (i >= 0) hover(i % W); });
+const hover = (x) => { ghost.style.left = `calc(8px + (100% - 16px) * ${(x + 0.5) / W} - 6%)`; };
+const match = Game({
+  seats: 2, colors, depth: 7,
+  setup: () => ({ turn: 0, cols: range(W, () => []), last: -1 }),
+  moves: (s) => [3, 2, 4, 1, 5, 0, 6].filter((x) => s.cols[x].length < H),
+  play(s, x) {
+    if (!isInt(x, 0, W - 1) || s.cols[x].length >= H) return false;
+    s.cols[x].push(s.turn); s.last = x; s.turn = 1 - s.turn;
+  },
+  result(s) {
+    const line = LINES.find((l) => at(s, l[0]) !== undefined && l.every((i) => at(s, i) === at(s, l[0])));
+    if (line) return { winner: at(s, line[0]), line };
+    return s.cols.every((c) => c.length === H) ? { winner: -1 } : null;
+  },
+  rate(s, seat) {
+    let sum = 0;
+    for (const l of LINES) {
+      const mine = l.filter((i) => at(s, i) === seat).length, other = l.filter((i) => at(s, i) === 1 - seat).length;
+      if (!other) sum += [0, 1, 4, 14][mine] || 0; if (!mine) sum -= [0, 1, 4, 14][other] || 0;
+    }
+    return sum;
+  },
+  render(v) {
+    view = v;
+    const line = LINES.filter((l) => at(v.state, l[0]) !== undefined && l.every((i) => at(v.state, i) === at(v.state, l[0]))).flat();
+    board.show(v.state.cols.flatMap((c, x) => c.map((seat, y) => ({ id: `${x}.${y}`, x, y: H - 1 - y, color: colors[seat], class: v.isOver && line.includes(x * H + y) ? 'won' : '' }))), v.isStart);
+    const last = v.state.last >= 0 && $('#board .pieces').lastChild;
+    if (last && v.isNew) { const y = H - v.state.cols[v.state.last].length; last.style.setProperty('--from', `${-(y + 1.6) * 114}%`); last.style.setProperty('--t', `${0.16 + 0.075 * y}s`); }
+    ghost.style.setProperty('--of', colors[Math.max(0, v.seat)]);
+    ghost.style.opacity = v.isMine ? 1 : 0;
+    if (v.isStart) hover(3);
+  }
+});
+</script>

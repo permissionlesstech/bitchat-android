@@ -1,0 +1,68 @@
+<!doctype html>
+<title>Five dice</title>
+<meta name="description" content="Roll three times, keep the good ones and fill your card">
+<meta name="bitchat-icon" content="🎲">
+<meta name="bitchat-players" content="2-6">
+<!--kit-->
+<style>
+  #tray { display: flex; justify-content: center; gap: 10px; padding: 14px 12px; border-radius: 24px; background: #3f7d6c; box-shadow: inset 0 0 0 5px #35695b, inset 0 6px 16px rgba(0,0,0,.25); direction: ltr; min-height: 84px; align-items: center; }
+  #tray button { width: 16.5%; max-width: 58px; transition: transform .25s var(--spring); } #tray button.kept { transform: translateY(-9px); } #tray button.kept .die { box-shadow: 0 0 0 4px var(--ochre), 0 8px 10px rgba(0,0,0,.25); }
+  #tray button.roll .die { animation: tumble .55s var(--ease) both; } @keyframes tumble { from { transform: translateY(-46px) rotate(calc(var(--turn) * 1deg)) scale(1.2); } 60% { transform: translateY(0) rotate(calc(var(--turn) * -.12deg)); } }
+  #tray.idle button { opacity: .3; }
+  #paper { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 10px; padding: 12px; direction: ltr; }
+  .slot { display: flex; align-items: center; gap: 8px; min-height: clamp(33px, calc((100 * var(--vh) - 440px) / 8), 48px); padding: 0 10px; border-radius: 13px; background: transparent; }
+  .slot b { margin-inline-start: auto; font-size: 19px; font-variant-numeric: tabular-nums; } .slot.can { background: var(--sunken); } .slot.can b { color: var(--muted); font-weight: 500; } .slot.full b { color: var(--ink); } .slot.new { animation: pulse .5s; background: var(--sunken); }
+  .slot .set { display: flex; gap: 2px; } .slot .die { width: 17px; box-shadow: 0 0 0 1px rgba(120,100,80,.35); } .slot .one .die { width: 28px; } .slot em { font-style: normal; font-weight: 700; font-size: 17px; }
+  #whose { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; font-weight: 600; } #whose b { margin-inline-start: auto; font-size: 20px; }
+  .short #tray { min-height: 70px; padding-block: 8px; }
+</style>
+<main><div id="tray"></div><div id="words"><div id="status" role="status"></div><div id="hint"></div></div><div id="actions"></div><div id="paper" class="card"></div></main>
+<script>
+const total = (d) => d.reduce((a, b) => a + b, 0), counts = (d) => range(6, (i) => d.filter((x) => x === i + 1).length);
+const run = (d) => { let best = 0, now = 0; counts(d).forEach((n) => { now = n ? now + 1 : 0; best = Math.max(best, now); }); return best; };
+const RULES = [...range(6, (i) => (d) => (i + 1) * counts(d)[i]), (d) => (Math.max(...counts(d)) >= 3 ? total(d) : 0), (d) => (Math.max(...counts(d)) >= 4 ? total(d) : 0),
+  (d) => (counts(d).includes(3) && counts(d).includes(2) || counts(d).includes(5) ? 25 : 0), (d) => (run(d) >= 4 ? 30 : 0), (d) => (run(d) >= 5 ? 40 : 0), (d) => (counts(d).includes(5) ? 50 : 0), total];
+const SIGNS = [...range(6, (i) => [i + 1]), [5, 5, 5], [5, 5, 5, 5], [3, 3, 3, 2, 2], [1, 2, 3, 4], [2, 3, 4, 5, 6], [6, 6, 6, 6, 6], null];
+const bonus = (card) => (total(card.slice(0, 6).map((x) => x || 0)) >= 63 ? 35 : 0), sum = (card) => total(card.map((x) => x || 0)) + bonus(card);
+let keep = [false, false, false, false, false], look = null;
+const match = Game({
+  seats: [2, 6], hasDice: true, bots: 1, botWait: 1100,
+  setup: ({ n }) => ({ turn: 0, n, dice: [], rolls: 0, cards: range(n, () => Array(13).fill(null)) }),
+  play(s, d, seat, { random }) {
+    if (!d) return false;
+    if (Array.isArray(d.keep)) {
+      if (s.rolls >= 3 || d.keep.length !== 5) return false;
+      s.fell = range(5, (i) => !(s.dice.length && d.keep[i])); s.dice = range(5, (i) => (s.fell[i] ? random.int(6) + 1 : s.dice[i])); s.rolls++; s.put = null; return;
+    }
+    if (!isInt(d.put, 0, 12) || !s.rolls || s.cards[seat][d.put] !== null) return false;
+    s.cards[seat][d.put] = RULES[d.put](s.dice); s.put = [seat, d.put]; s.rolls = 0; s.old = s.dice; s.dice = []; s.turn = (seat + 1) % s.n;
+  },
+  result(s) { if (s.cards.some((c) => c.includes(null))) return null; const all = s.cards.map(sum), top = Math.max(...all); return { winner: range(s.n).filter((i) => all[i] === top) }; },
+  points: (s, seat) => sum(s.cards[seat]),
+  bot(s, seat, random) {
+    if (!s.rolls) return { keep: Array(5).fill(false) };
+    const card = s.cards[seat], worth = [2, 4, 6, 8, 11, 13, 20, 12, 17, 18, 16, 6, 22];
+    const best = range(13).filter((i) => card[i] === null).map((i) => [RULES[i](s.dice) - worth[i], i]).sort((a, b) => b[0] - a[0])[0];
+    if (s.rolls >= 3 || best[0] > 9) return { put: best[1] };
+    const n = counts(s.dice), top = n.lastIndexOf(Math.max(...n)) + 1;
+    if (run(s.dice) >= 4 && card[10] === null) { const seen = []; return { keep: s.dice.map((x) => { const isNew = !seen.includes(x); seen.push(x); return isNew; }) }; }
+    return { keep: s.dice.map((x) => x === top) };
+  },
+  sound: (v) => (v.state.put ? 'coin' : 'dice'),
+  buttons(s, v, add) { if (v.isOn && !v.isOver && v.seat >= 0) add(v.isMine && s.rolls ? t('Roll again') : t('Roll'), v.isMine && s.rolls < 3 && !(s.rolls && keep.every(Boolean)) && (() => { const d = { keep: s.rolls ? keep : Array(5).fill(false) }; match.move(d); })); },
+  status: (s, v) => (v.isMine && s.rolls ? t('Tap dice to keep them') : ''),
+  render(v) {
+    const { state: s, isMine } = v;
+    if (v.isNew && (s.rolls <= 1) || v.isStart) { keep = Array(5).fill(false); look = null; }
+    $('#tray').classList.toggle('idle', !s.dice.length);
+    $('#tray').replaceChildren(...(s.dice.length ? s.dice : s.old || [1, 2, 3, 4, 5]).map((n, i) => el('button' + (isMine && keep[i] && s.rolls ? '.kept' : '') + (v.isNew && !s.put && s.fell && s.fell[i] ? '.roll' : ''), { 'aria-label': String(n), 'aria-pressed': String(!!keep[i]), style: { '--turn': 200 + i * 77 }, onclick: () => { if (!isMine || s.rolls >= 3) return; keep[i] = !keep[i]; play('tap'); match.show(); } }, die(n))));
+    const at = look !== null ? look : v.isOver || isMine ? Math.max(0, v.seat) : s.turn, card = s.cards[at], can = isMine && at === v.seat && s.rolls > 0;
+    const order = range(6).flatMap((i) => [i, i + 6]).concat(12);
+    $('#paper').replaceChildren(el('div', { id: 'whose' }, v.players[at] && face(v.players[at]), v.players[at] ? shownName(v.players[at]) : '', el('b', {}, String(sum(card)))),
+      ...order.map((i) => el('button.slot' + (card[i] !== null ? '.full' : can ? '.can' : '') + (v.isNew && s.put && s.put[0] === at && s.put[1] === i ? '.new' : ''), { onclick: () => can && card[i] === null && match.move({ put: i }), 'aria-label': SIGNS[i] ? SIGNS[i].join(' ') : '?' },
+        SIGNS[i] ? el('div.set' + (i < 6 ? '.one' : ''), {}, SIGNS[i].map((n) => die(n))) : el('em', {}, '?'), el('b', {}, card[i] !== null ? String(card[i]) : can ? String(RULES[i](s.dice)) : ''))),
+      el('div.slot', {}, el('span.muted.small', {}, '1–6 ≥ 63'), el('b', {}, '+' + (bonus(card) || 35))));
+    document.querySelectorAll('.person').forEach((node) => { node.onclick = () => { look = v.players.indexOf(node.dataset.id); match.show(); }; });
+  }
+});
+</script>

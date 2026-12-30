@@ -1,0 +1,48 @@
+<!doctype html>
+<title>Whose turn</title>
+<meta name="description" content="Dishes, trash, coffee: see who is next">
+<meta name="bitchat-icon" content="🧽">
+<meta name="bitchat-players" content="2-64">
+<!--kit-->
+<style>
+  .chore { display: flex; flex-direction: column; gap: 10px; } .next { display: flex; align-items: center; gap: 14px; min-height: 64px; } .next .face { width: 60px; height: 60px; font-size: 26px; } .next div { flex: 1; min-width: 0; } .next b { display: block; font-size: 19px; line-height: 1.25; overflow-wrap: anywhere; } .next small { color: var(--muted); font-size: 14px; }
+  .queue { display: flex; align-items: center; gap: 6px; min-height: 30px; overflow-x: auto; scrollbar-width: none; color: var(--faint); } .queue .face { width: 26px; height: 26px; font-size: 12px; } .do { display: flex; gap: 8px; } .do .pill:first-child { flex: 1; } .chore.mine { box-shadow: var(--shadow), inset 0 0 0 2px var(--ink); }
+</style>
+<main class="tool"><div class="list"></div><div id="actions"></div></main>
+<script>
+// Everyone stands in a queue. Whoever has done it goes to its end, also if it was not their turn.
+const shared = Shared({
+  init: () => ({ chores: [] }),
+  apply(s, d, from) {
+    if (isWritten(d.what, 60) && isWritten(d.id, 20) && Array.isArray(d.who) && d.who.length && d.who.length <= 32 && d.who.every(isPerson) && !s.chores.some((c) => c.id === d.id)) { s.chores.push({ id: d.id, from, what: d.what, queue: [...new Set(d.who)], log: [] }); return; }
+    const c = s.chores.find((x) => x.id === d.chore);
+    if (!c) return;
+    if (d.did && c.queue.includes(d.did) && isInt(d.at, 0, 4e12)) { c.queue = c.queue.filter((id) => id !== d.did).concat(d.did); c.log = c.log.concat([[d.did, d.at]]).slice(-30); }
+    if (d.skip && c.queue[0] === d.skip && c.queue.length > 1) c.queue = [c.queue[1], c.queue[0], ...c.queue.slice(2)];
+    if (d.gone && (from === c.from || from === bitchat.host)) s.chores = s.chores.filter((x) => x !== c);
+  },
+  heard(s, m) { play(m.data.did ? 'win' : m.data.what ? 'coin' : 'slide'); },
+  render(s, isNew) {
+    $('.list').replaceChildren(...(s.chores.length ? s.chores.map((c, i) => card(c, isNew && i === s.chores.length - 1 && !c.log.length)) : [nothing(t('Nothing here yet'), ABOUT, '🧽')]));
+    $('#actions').replaceChildren(el('button.pill', { onclick: add }, t('Add something')));
+  }
+});
+const daysAgo = (at) => dayFromNow(Math.min(0, daysUntil(dayKey(new Date(at)))));
+function card(c, isFresh) {
+  const next = c.queue[0], last = c.log[c.log.length - 1], isMe = next === bitchat.me, did = (who) => { buzz('success'); sendSoon({ chore: c.id, did: who, at: Date.now() }); };
+  return el('div.card.chore' + (isMe ? '.mine' : '') + (isFresh ? '.rise' : ''), {}, el('div.next', {}, face(next), el('div', {}, el('small', { dir: 'auto' }, c.what), el('b', {}, isMe ? t('Your turn') : t("{0}'s turn", nameOf(next))), el('small', {}, last ? `✓ ${shownName(last[0])}, ${daysAgo(last[1])}` : t('Not done yet'))), el('button.icon', { 'aria-label': t('Everyone'), onclick: () => history(c, did) }, '⋯')),
+    el('div.queue', { 'aria-hidden': 'true' }, c.queue.slice(1).flatMap((id, i) => [i ? '›' : '', face(id)])),
+    el('div.do', {}, sureButton(isMe ? t('I did it') : t('It is done'), t('Tap again to confirm'), () => did(next), isMe ? 'button.pill' : 'button.pill.soft'), el('button.pill.soft', { disabled: c.queue.length < 2, onclick: () => sendSoon({ chore: c.id, skip: next }) }, t('Later'))));
+}
+function history(c, did) {
+  sheet(c.what, (close) => [caption(t('Somebody else did it')), el('div.chips', {}, c.queue.slice(1).map((id) => el('button.chip', { onclick: () => { close(); did(id); } }, face(id), shownName(id)))),
+    ...(c.log.length ? [caption(t('So far')), el('div.card.lines', {}, c.log.slice(-10).reverse().map(([id, at]) => el('div.line', {}, face(id), el('div.what', {}, shownName(id)), el('small', {}, daysAgo(at)))))] : []),
+    (c.from === bitchat.me || bitchat.me === bitchat.host) && sureButton(t('Remove'), t('Tap again to confirm'), () => { close(); sendSoon({ chore: c.id, gone: 1 }); })]);
+}
+function add() {
+  sheet(t('Add something'), (close) => {
+    const what = field(t('What has to be done?'), { max: 60 }), who = bitchat.players.map((p) => p.id); setTimeout(() => what.focus(), 60);
+    return [what, caption(t('Who takes part?')), peopleChips(who, { guests: true }), el('button.pill', { onclick: () => { if (!what.value.trim() || !who.length) { what.focus(); play('no'); return; } close(); sendSoon({ id: newId(), what: what.value.trim(), who }); } }, t('Add'))];
+  });
+}
+</script>

@@ -1,0 +1,54 @@
+<!doctype html>
+<title>Pairs</title>
+<meta name="description" content="Turn over two cards. Keep them if they match and go again.">
+<meta name="bitchat-icon" content="🃏">
+<meta name="bitchat-players" content="2-6">
+<!--kit-->
+<style>
+  #board { display: grid; grid-template-columns: repeat(4, 1fr); gap: 9px; direction: ltr; width: min(100%, calc(var(--room)) * .79); margin: 0 auto; }
+  .card3 { aspect-ratio: 1; perspective: 600px; } .card3 > div { position: relative; width: 100%; height: 100%; transform-style: preserve-3d; transition: transform .45s var(--ease); } .card3.up > div { transform: rotateY(180deg); }
+  .card3 span { position: absolute; inset: 0; border-radius: 18px; backface-visibility: hidden; display: grid; place-items: center; font-size: 36px; }
+  .card3 .back { background: var(--back) center/22px 22px; background-image: radial-gradient(circle at 25% 25%, rgba(255,255,255,.28) 2.5px, transparent 3px), radial-gradient(circle at 75% 75%, rgba(255,255,255,.28) 2.5px, transparent 3px); box-shadow: inset 0 0 0 5px rgba(255,255,255,.16), var(--shadow); }
+  .card3 .front { background: #fffaf0; transform: rotateY(180deg); box-shadow: inset 0 0 0 4px var(--of, #eadfc8); } .card3.done { transition: opacity .4s .3s; opacity: .42; } .card3:not(.up):active > div { transform: scale(.94); }
+</style>
+<main><div class="grow"></div><div id="board"></div><div id="words"><div id="status" role="status"></div><div id="hint"></div></div><div id="actions"></div><div class="grow"></div></main>
+<script>
+const SETS = ['🦊🐙🦉🐢🦋🐌🦔🐳🦩🐝🦀🐧', '🍓🥑🍋🥐🍄🌶️🍩🥨🍇🥥🧀🍉', '🚲⛵🎈🚂🛸🚀🛶🚜🛴🚁🛵🏎️', '🌵🌻🍁🌊🔥🌙⭐🌈❄️🌷🍀⚡'], BACKS = [INKS.slate, INKS.plum, INKS.teal, INKS.clay], known = {};
+const signs = (text) => text.match(/\p{Extended_Pictographic}\uFE0F?/gu);
+const match = Game({
+  seats: [2, 6], bots: 1, botWait: 750,
+  setup({ n, random, round }) { const set = round % SETS.length, some = random.shuffle(signs(SETS[set])).slice(0, 10); return { turn: 0, n, set, cards: random.shuffle([...some, ...some]), owner: Array(20).fill(null), up: [], shown: [], points: Array(n).fill(0) }; },
+  play(s, i, seat) {
+    if (!isInt(i, 0, 19) || s.owner[i] !== null || s.up.includes(i)) return false;
+    s.isPair = false; s.up.push(i); s.shown = s.up.slice();
+    if (s.up.length < 2) return;
+    const [a, b] = s.up; s.up = [];
+    if (s.cards[a] === s.cards[b]) { s.owner[a] = s.owner[b] = seat; s.points[seat]++; s.isPair = true; } else s.turn = (seat + 1) % s.n;
+  },
+  result(s) { if (s.owner.includes(null)) return null; const top = Math.max(...s.points); const w = range(s.n).filter((i) => s.points[i] === top); return { winner: w.length === s.n ? -1 : w }; },
+  points: (s, seat) => s.points[seat],
+  bot(s, seat, random) {
+    const free = range(20).filter((i) => s.owner[i] === null && !s.up.includes(i)), knows = (i) => known[i] === s.cards[i];
+    if (s.up.length) { const mate = free.find((i) => s.cards[i] === s.cards[s.up[0]]); return knows(mate) ? mate : random.pick(free); }
+    const pair = free.find((i) => knows(i) && free.some((k) => k !== i && knows(k) && s.cards[k] === s.cards[i])); return pair !== undefined ? pair : random.pick(free);
+  },
+  takes: (v) => (v.state.shown.length === 2 ? (v.state.isPair ? 650 : 1250) : 0),
+  sound: 'slide',
+  render(v) {
+    const { state: s } = v;
+    if (v.isStart) for (const k in known) delete known[k];
+    s.shown.forEach((i) => { if (Math.random() < 0.6) known[i] = s.cards[i]; });
+    if (v.flight && s.isPair) setTimeout(() => play('coin'), 380);
+    const board = $('#board');
+    if (board.children.length !== 20) board.replaceChildren(...range(20, (i) => el('button.card3', { onclick: () => match.tap(i) }, el('div', {}, el('span.back'), el('span.front')))));
+    [...board.children].forEach((node, i) => {
+      const isUp = s.owner[i] !== null || s.up.includes(i) || v.flight && s.shown.includes(i);
+      node.classList.toggle('up', isUp); node.classList.toggle('done', s.owner[i] !== null && !v.isOver && !(v.flight && s.shown.includes(i)));
+      node.style.setProperty('--back', BACKS[s.set]); if (s.owner[i] !== null && v.players[s.owner[i]]) node.style.setProperty('--of', colorOf(v.players[s.owner[i]])); else node.style.removeProperty('--of');
+      if (isUp) $('.front', node).textContent = s.cards[i]; else setTimeout(() => { if (!node.classList.contains('up')) $('.front', node).textContent = ''; }, 400);
+      node.setAttribute('aria-label', isUp ? s.cards[i] : String(i + 1));
+    });
+    match.tap = (i) => { if (v.isMine && s.owner[i] === null && !s.up.includes(i)) match.move(i); };
+  }
+});
+</script>

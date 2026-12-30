@@ -1211,6 +1211,53 @@
     <string name="photo_capture_failed">Не вдалося зробити фото</string>
     <string name="cd_shutter">Зробити фото або записати відео</string>
     <string name="cd_stop_recording">Зупинити запис</string>
+
+    <!-- Mini apps -->
+    <string name="mini_app">Мінізастосунок</string>
+    <string name="mini_apps_title">Застосунки</string>
+    <string name="mini_apps_explanation">Виберіть застосунок, щоб відкрити його разом. Усе, що він надсилає, лишається в цьому чаті.</string>
+    <string name="mini_apps_for_two">Для двох</string>
+    <string name="mini_apps_for_groups">Ігри для компанії</string>
+    <string name="mini_apps_useful">Корисне</string>
+    <string name="mini_apps_together">Разом</string>
+    <string name="mini_apps_alone">Наодинці</string>
+    <string name="mini_apps_added">Додані</string>
+    <string name="mini_app_add">Додати застосунок</string>
+    <string name="mini_app_add_hint">HTML-файл, у якому є все потрібне, до 512 КБ</string>
+    <string name="mini_app_not_an_app">Це не HTML-файл розміром до 512 КБ</string>
+    <string name="mini_app_no_space">Для нових застосунків немає місця. Спершу видаліть один.</string>
+    <string name="mini_app_remove">Видалити застосунок</string>
+    <string name="mini_app_preview">Мінізастосунок: %1$s</string>
+    <string name="mini_app_open">Відкрити</string>
+    <string name="mini_app_news">Є нове</string>
+    <string name="mini_app_alone">Поки тут більше нікого немає</string>
+    <string name="mini_app_loading">Отримання застосунку</string>
+    <string name="mini_app_loading_hint">Його надіслав хтось із цього чату. Він не має доступу до інтернету та інших ваших чатів.</string>
+    <string name="mini_app_unavailable">Не вдалося отримати застосунок</string>
+    <string name="mini_app_unavailable_hint">Той, хто його має, повинен бути поруч або в мережі.</string>
+    <string name="mini_app_needs_update">Потрібна новіша версія BitChat</string>
+    <string name="mini_app_needs_update_hint">Оновіть BitChat, щоб відкрити цей застосунок.</string>
+    <string name="mini_app_old_engine">Android System WebView застарів</string>
+    <string name="mini_app_old_engine_hint">Оновіть його, щоб відкривати застосунки. Ця версія не може відрізати їх від інтернету.</string>
+    <string name="mini_app_left">Ви не можете відкрити цей застосунок</string>
+    <string name="mini_app_left_hint">Це можуть лише учасники чату.</string>
+    <string name="mini_app_closed">Закрито: %1$s</string>
+    <string name="mini_app_stopped">Застосунок зупинився</string>
+    <string name="mini_app_stopped_hint">Усе надіслане збережено.</string>
+    <string name="cd_open_mini_apps">Відкрити застосунки</string>
+    <string name="cd_app_options">Параметри застосунку</string>
+    <plurals name="mini_app_joined">
+        <item quantity="one">Приєдналася %d людина</item>
+        <item quantity="few">Приєдналися %d людини</item>
+        <item quantity="many">Приєдналося %d людей</item>
+        <item quantity="other">Приєдналося %d людини</item>
+    </plurals>
+    <plurals name="mini_app_here">
+        <item quantity="one">Тут %d людина</item>
+        <item quantity="few">Тут %d людини</item>
+        <item quantity="many">Тут %d людей</item>
+        <item quantity="other">Тут %d людини</item>
+    </plurals>
     <string name="friend_invite_title">Запросити й додати друзів</string>
     <string name="friend_invite_tab_my_invite">Моє запрошення</string>
     <string name="friend_invite_tab_add_friend">Додати друга</string>

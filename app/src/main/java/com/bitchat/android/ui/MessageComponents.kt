@@ -106,6 +106,7 @@ import com.bitchat.android.core.ui.component.text.AnnotatedClickableText
 import com.bitchat.android.mesh.MeshService
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.BitchatMessageType
+import com.bitchat.android.model.miniAppInvite
 import com.bitchat.android.model.remoteMedia
 import com.bitchat.android.model.DeliveryStatus
 import com.bitchat.android.model.MessageAuthor
@@ -122,6 +123,7 @@ import com.bitchat.android.ui.theme.MessageBodyTextStyle
 import com.bitchat.android.model.MessageReplyCodec
 import com.bitchat.android.ui.replies.QuotedMessagePreview
 import com.bitchat.android.ui.replies.QuotedReplies
+import com.bitchat.android.ui.miniapps.MiniAppInviteMessage
 import com.bitchat.android.ui.replies.ReplyPreviewLabels
 import com.bitchat.android.ui.replies.ShownQuote
 import com.bitchat.android.ui.replies.quoteAccentColor
@@ -1038,6 +1040,21 @@ private fun MessageTextWithClickableNicknames(
         return
     }
 
+    val miniApp = remember(message) { message.miniAppInvite }
+    if (miniApp != null) {
+        MiniAppInviteMessage(
+            message = message,
+            invite = miniApp,
+            myPeerID = meshService.myPeerID,
+            showSender = showSender,
+            timeFormatter = timeFormatter,
+            onNicknameClick = onNicknameClick,
+            onLongPress = { onMessageLongPress?.invoke(message) },
+            modifier = modifier
+        )
+        return
+    }
+
     val cashuTokens = remember(message.content) {
         CashuTokenDecoder.extractTokens(message.content)
     }
@@ -1657,8 +1674,9 @@ private fun IncomingMessageAccessibilityAnnouncer(
 
 private fun messagePreviewForAccessibility(context: Context, message: BitchatMessage): String {
     return when (message.type) {
-        BitchatMessageType.Message ->
-            message.content.replace('\n', ' ').trim().take(120)
+        BitchatMessageType.Message -> message.miniAppInvite?.let {
+            getStringOrFallback(context, R.string.mini_app_preview, it.name, it.name)
+        } ?: message.content.replace('\n', ' ').trim().take(120)
         BitchatMessageType.Audio ->
             getStringOrFallback(context, R.string.a11y_incoming_voice_message, "Voice message")
         BitchatMessageType.Image ->

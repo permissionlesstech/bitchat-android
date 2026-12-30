@@ -86,6 +86,17 @@ BitChat Android supports two distinct private-envelope formats for kind-`1059` g
 - Location-channel DMs are sent to and read from `NostrRelayManager.geohashDmRelays()`: the default relays plus `wss://offchain.pub`, a default of v2.2.0 that later versions dropped because it refuses Tor. Without it, those DMs would share only `relay.primal.net` with v2.2.0. Subscription IDs carry a keyed hash instead of the geohash, and the key changes on panic wipe.
 - Private group deliveries (`NostrRelayManager.sendEventConfirmed`) go to the connected default relays plus the recipient's cached inbox relays. An inbox relay that is still connecting gets the event queued until it connects, because the group outbox stops retrying once a default relay accepts the event. For a `BITCHAT_NIP44_V2` member the inbox list is also refreshed, as for direct messages, and the event follows to newly advertised inbox relays.
 
+### Pace and Rate Limits
+
+Relays do not announce how much they take, count by IP address and may ban whoever goes on. `RelaySendPacer` therefore stands before every event we publish, whatever it belongs to. It works per relay, so a strict or slow one does not hold up the others.
+
+- **Pace:** 30 events at once, then one a second.
+- **Order:** what someone wrote goes first, then receipts, then what nobody waits for, such as presence in location channels (`RelayPriority`). Receipts leave a fifth of the burst free. Background traffic leaves half of it free and gets at most one event every three seconds.
+- **Refusals:** an `OK` or `NOTICE` that says `rate-limited` pauses the relay for 15 seconds and halves its pace, up to four times in a row, with a longer pause each time. All refusals during a pause count as one. After five minutes without another, the pace goes up a step. The refused event is sent again up to three times, if an `OK` names it. A `NOTICE` does not. A confirmed send only does so once another relay has accepted the event, because the sender retries on its own when every relay fails.
+- **Waiting:** queued events keep their expiry, owner and delivery guard, which are checked again when the turn comes. One that is no longer wanted leaves its turn to the next. When the connection is lost they stay in the queue, and events for a relay that is still connecting wait there until it is open. After a reconnect they get in line before anything newer. What is only true right now is dropped after ten seconds, and a confirmed send reports failure after a minute in line.
+- **Memory:** the pace outlives a connection, as the relay remembers us too. Relays that are back at full pace are forgotten, and so are those of a live location when it is turned off, and all but the defaults on a panic wipe.
+- **No network:** when the phone has no network at all, every relay socket is dropped at once. A missed ping would only tell up to 90 seconds later, and until then events would go nowhere.
+
 ## 5. Encrypted Persistence & Panic Wipe
 
 - `NostrPeerInteropStore` persists account-level peer modes, account DM aliases, kind-`10050` relay hints, and the rumor IDs of standard NIP-17 messages this device sent in the last `72` hours (the 48-hour history replay plus margin; at most `4096`), encrypted at rest in `noBackupFilesDir/nostr_interop/peer_interop.bin` using AES-256-GCM via Android Keystore (`AndroidConversationStorageCipher("bitchat_nostr_interop_v1")`) with atomic file replacement.

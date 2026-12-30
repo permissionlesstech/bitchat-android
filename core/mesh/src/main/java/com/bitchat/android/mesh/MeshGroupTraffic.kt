@@ -11,6 +11,8 @@ interface MeshGroupTrafficHandler {
     fun onGroupInvite(remoteStaticKey: ByteArray, payload: ByteArray)
     fun onGroupKeyUpdate(remoteStaticKey: ByteArray, payload: ByteArray)
     fun onGroupMessage(payload: ByteArray)
+    /** A mini app in a private chat. Only the phone runs them. */
+    fun onMiniAppFrame(remoteStaticKey: ByteArray, frame: ByteArray) = Unit
 
     /** Someone nearby, of any crew, wants to be found; see [MeshCrewBeacons]. */
     fun onCrewBeacon(beacon: HeardCrewBeacon) = Unit

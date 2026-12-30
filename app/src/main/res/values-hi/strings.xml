@@ -1189,6 +1189,49 @@
     <string name="photo_capture_failed">फ़ोटो नहीं ली जा सकी</string>
     <string name="cd_shutter">फ़ोटो लें या वीडियो रिकॉर्ड करें</string>
     <string name="cd_stop_recording">रिकॉर्डिंग बंद करें</string>
+
+    <!-- Mini apps -->
+    <string name="mini_app">मिनी ऐप</string>
+    <string name="mini_apps_title">ऐप</string>
+    <string name="mini_apps_explanation">साथ में खोलने के लिए कोई ऐप चुनें। ऐप जो भेजता है, वह इसी चैट में रहता है।</string>
+    <string name="mini_apps_for_two">दो के लिए</string>
+    <string name="mini_apps_for_groups">पार्टी गेम</string>
+    <string name="mini_apps_useful">काम की चीज़ें</string>
+    <string name="mini_apps_together">साथ में</string>
+    <string name="mini_apps_alone">अकेले</string>
+    <string name="mini_apps_added">जोड़े गए</string>
+    <string name="mini_app_add">ऐप जोड़ें</string>
+    <string name="mini_app_add_hint">एक HTML फ़ाइल जिसमें सब कुछ हो, 512 KB तक</string>
+    <string name="mini_app_not_an_app">यह 512 KB तक की HTML फ़ाइल नहीं है</string>
+    <string name="mini_app_no_space">और ऐप के लिए जगह नहीं है। पहले कोई एक हटाएँ।</string>
+    <string name="mini_app_remove">ऐप हटाएँ</string>
+    <string name="mini_app_preview">मिनी ऐप: %1$s</string>
+    <string name="mini_app_open">खोलें</string>
+    <string name="mini_app_news">कुछ नया</string>
+    <string name="mini_app_alone">अभी यहाँ कोई और नहीं है</string>
+    <string name="mini_app_loading">ऐप लाया जा रहा है</string>
+    <string name="mini_app_loading_hint">यह इसी चैट के किसी व्यक्ति से आ रहा है। यह इंटरनेट या आपकी दूसरी चैट तक नहीं पहुँच सकता।</string>
+    <string name="mini_app_unavailable">ऐप नहीं मिल सका</string>
+    <string name="mini_app_unavailable_hint">जिसके पास यह ऐप है, उसे रेंज में या ऑनलाइन होना होगा।</string>
+    <string name="mini_app_needs_update">नया BitChat चाहिए</string>
+    <string name="mini_app_needs_update_hint">यह ऐप खोलने के लिए BitChat अपडेट करें।</string>
+    <string name="mini_app_old_engine">Android System WebView बहुत पुराना है</string>
+    <string name="mini_app_old_engine_hint">ऐप खोलने के लिए इसे अपडेट करें। यह संस्करण उन्हें इंटरनेट से दूर नहीं रख सकता।</string>
+    <string name="mini_app_left">आप यह ऐप नहीं खोल सकते</string>
+    <string name="mini_app_left_hint">सिर्फ़ चैट में मौजूद लोग खोल सकते हैं।</string>
+    <string name="mini_app_closed">%1$s बंद किया गया</string>
+    <string name="mini_app_stopped">ऐप रुक गया</string>
+    <string name="mini_app_stopped_hint">जो भेजा गया, वह सुरक्षित है।</string>
+    <string name="cd_open_mini_apps">ऐप की सूची खोलें</string>
+    <string name="cd_app_options">ऐप के विकल्प</string>
+    <plurals name="mini_app_joined">
+        <item quantity="one">%d व्यक्ति शामिल हुआ</item>
+        <item quantity="other">%d लोग शामिल हुए</item>
+    </plurals>
+    <plurals name="mini_app_here">
+        <item quantity="one">%d व्यक्ति यहाँ है</item>
+        <item quantity="other">%d लोग यहाँ हैं</item>
+    </plurals>
     <string name="friend_invite_title">मित्रों को आमंत्रित करें और जोड़ें</string>
     <string name="friend_invite_tab_my_invite">मेरा आमंत्रण</string>
     <string name="friend_invite_tab_add_friend">मित्र जोड़ें</string>

@@ -1,0 +1,39 @@
+<!doctype html>
+<title>Teams</title>
+<meta name="description" content="Fair teams at the tap of a button, the same on every phone">
+<meta name="bitchat-icon" content="🤝">
+<meta name="bitchat-players" content="2-64">
+<!--kit-->
+<style>
+  #teams { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; } .team { min-height: calc(74px + 40px * var(--rows)); padding: 12px 14px; border-radius: 22px; background: color-mix(in srgb, var(--of) 22%, var(--card)); } .team h3 { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; font-size: 30px; line-height: 1.2; } .team h3 small { margin-inline-start: auto; font-size: 15px; color: var(--muted); }
+  .mate { display: flex; align-items: center; gap: 9px; min-height: 40px; font-weight: 600; min-width: 0; } .mate span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .team.rise { animation-delay: calc(var(--i) * 90ms); } .set { display: flex; justify-content: space-between; align-items: center; min-height: 48px; font-weight: 600; }
+</style>
+<main class="tool"><div class="list"></div><div id="actions"></div></main>
+<script>
+// Each draw goes on from the one before, so nobody can try out a draw before sending it.
+const SIGNS = ['🦊', '🐻', '🐼', '🦁', '🐸', '🐙', '🦉', '🐝'], COLORS = [INKS.clay, INKS.slate, INKS.sage, INKS.ochre, INKS.teal, INKS.plum, INKS.cocoa, INKS.rose];
+const joined = (s) => bitchat.players.map((p) => p.id).filter((id) => !s.out.includes(id)).concat(s.extra);
+const shared = Shared({
+  init: () => ({ out: [], extra: [], n: 2, teams: null, pool: '' }),
+  apply(s, d) {
+    if (isPerson(d.on) && !s.extra.includes(d.on)) { if (d.on[0] === '+' && s.extra.length < 60) s.extra.push(d.on); else s.out = s.out.filter((id) => id !== d.on); }
+    if (isPerson(d.off)) { if (d.off[0] === '+') s.extra = s.extra.filter((id) => id !== d.off); else if (!s.out.includes(d.off)) s.out.push(d.off); }
+    if (isInt(d.n, 2, 8)) s.n = d.n;
+    if (typeof d.draw === 'string' && Array.isArray(d.who) && d.who.length <= 64 && d.who.every(isPerson) && isInt(d.of, 2, 8) && d.who.length >= d.of) {
+      s.pool = sha256(`${s.pool}|${d.draw}|${d.who.join('|')}`);
+      const order = Random(s.pool).shuffle([...new Set(d.who)]);
+      s.teams = range(d.of, (i) => order.filter((_, k) => k % d.of === i));
+    }
+  },
+  heard(s, m) { play(m.data.draw ? 'dice' : 'tap'); if (m.data.draw) buzz('success'); },
+  render(s, isNew) {
+    const who = joined(s), on = who.slice(), drawn = JSON.stringify(s.teams), isDrawn = isNew && drawn !== shared.drawn;
+    shared.drawn = drawn;
+    const chips = el('div.chips', {}, bitchat.players.map((p) => p.id).concat(s.extra).map((id) => el('button.chip' + (on.includes(id) ? '.on' : ''), { 'aria-pressed': String(on.includes(id)), onclick: () => sendSoon(on.includes(id) ? { off: id } : { on: id }) }, face(id), shownName(id))), el('button.chip', { onclick: () => ask(t('Add a name'), { max: 24, onDone: (name) => sendSoon({ on: '+' + name }) }) }, '+ ' + t('Add a name')));
+    const rows = s.teams && Math.max(...s.teams.map((x) => x.length));
+    $('.list').replaceChildren(s.teams ? el('div', { id: 'teams' }, s.teams.map((team, i) => el('div.team' + (isDrawn ? '.rise' : ''), { style: { '--of': COLORS[i], '--rows': rows, '--i': i } }, el('h3', {}, SIGNS[i], el('small', {}, number(team.length))), team.map((id) => el('div.mate', {}, face(id), el('span', {}, shownName(id))))))) : nothing(t('Nothing here yet'), ABOUT, '🤝'),
+      el('div.set', {}, t('How many teams'), stepper(s.n, 2, 8, (n) => sendSoon({ n }))), caption(t('Who takes part?')), chips);
+    $('#actions').replaceChildren(el('button.pill', { disabled: who.length < s.n, onclick: () => sendSoon({ draw: secret(), who, of: s.n }) }, t('Shuffle')));
+  }
+});
+</script>

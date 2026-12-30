@@ -1,0 +1,114 @@
+<!doctype html>
+<title>Curling</title>
+<meta name="description" content="Pull back and let go. The closest stones score.">
+<meta name="bitchat-icon" content="🥌">
+<meta name="bitchat-players" content="2">
+<!--kit-->
+<style>#rink { border-radius: 22px; overflow: hidden; box-shadow: var(--shadow); width: min(100%, calc(var(--room) - 34px) * .62); margin: 0 auto; } #left { display: flex; justify-content: space-between; min-height: 18px; direction: ltr; } #left div { display: flex; gap: 4px; } #left i { width: 18px; height: 18px; border-radius: 50%; background: var(--of); box-shadow: inset 0 0 0 3px #9b958c; }</style>
+<main><div class="grow"></div><div id="left"></div><div id="rink"><canvas></canvas></div><div id="words"><div id="status" role="status"></div><div id="hint"></div></div><div id="actions"></div><div class="grow"></div></main>
+<script>
+// The ice is 1000 wide and 1613 long. Every phone moves the stones by the same steps, so only the push is sent.
+const W = 1000, H = 1613, R = 52, HOME = [500, 400], START = [500, 1440], EACH = 4, COLORS = [INKS.clay, INKS.slate], RINGS = [[300, '#5f88a3'], [200, '#eef4f5'], [105, '#c8734f'], [30, '#fbf6ea']];
+let view, pull = null, film = null;
+function slide(stones, record) {
+  const balls = stones.map((s) => ({ ...s, vx: s.vx || 0, vy: s.vy || 0 }));
+  for (let step = 0; step < 2400; step++) {
+    let isMoving = false;
+    for (const b of balls) {
+      const v = Math.sqrt(b.vx * b.vx + b.vy * b.vy);
+      if (v < 0.09) { b.vx = b.vy = 0; continue; }
+      isMoving = true;
+      const k = (v - 0.034) / v;
+      b.vx *= k; b.vy *= k; b.x += b.vx; b.y += b.vy;
+    }
+    for (let i = 0; i < balls.length; i++) for (let j = i + 1; j < balls.length; j++) {
+      const a = balls[i], b = balls[j], dx = b.x - a.x, dy = b.y - a.y, far = Math.sqrt(dx * dx + dy * dy);
+      if (far >= 2 * R || !far) continue;
+      const nx = dx / far, ny = dy / far, push = (a.vx - b.vx) * nx + (a.vy - b.vy) * ny, over = (2 * R - far) / 2;
+      a.x -= nx * over; a.y -= ny * over; b.x += nx * over; b.y += ny * over;
+      if (push > 0) { a.vx -= push * nx * 0.96; a.vy -= push * ny * 0.96; b.vx += push * nx * 0.96; b.vy += push * ny * 0.96; if (record) record.hits.push([step, push]); }
+    }
+    for (let i = balls.length - 1; i >= 0; i--) if (balls[i].x < R || balls[i].x > W - R || balls[i].y < R - 40) balls.splice(i, 1);
+    if (record && step % 3 === 0) record.frames.push(balls.map((b) => ({ x: b.x, y: b.y, seat: b.seat, id: b.id })));
+    if (!isMoving) break;
+  }
+  return balls.filter((b) => b.y < 1260).map((b) => ({ x: Math.round(b.x), y: Math.round(b.y), seat: b.seat, id: b.id }));
+}
+const far = (b) => Math.sqrt((b.x - HOME[0]) ** 2 + (b.y - HOME[1]) ** 2);
+function score(stones) {
+  const near = stones.filter((b) => far(b) < 300 + R).sort((a, b) => far(a) - far(b));
+  if (!near.length) return [0, 0];
+  const n = near.findIndex((b) => b.seat !== near[0].seat), points = n < 0 ? near.length : n;
+  return near[0].seat ? [0, points] : [points, 0];
+}
+const thrown = (s, seat, [vx, vy]) => s.stones.concat([{ x: START[0], y: START[1], vx: vx / 100, vy: vy / 100, seat, id: s.count }]);
+function draw(c, w) {
+  const k = w / W;
+  c.save(); c.scale(k, k);
+  c.fillStyle = '#eaf2f4'; c.fillRect(0, 0, W, H);
+  c.strokeStyle = 'rgba(120,160,175,.16)'; c.lineWidth = 3;
+  for (let i = 0; i < 26; i++) { c.beginPath(); c.moveTo((i * 397) % W, (i * 211) % H); c.lineTo((i * 397) % W + 90 - (i % 5) * 40, (i * 211) % H + 170); c.stroke(); }
+  for (const [r, color] of RINGS) { c.fillStyle = color; c.beginPath(); c.arc(...HOME, r, 0, 7); c.fill(); }
+  c.strokeStyle = 'rgba(60,80,90,.35)'; c.lineWidth = 4; c.beginPath(); c.moveTo(500, 60); c.lineTo(500, H - 100); c.moveTo(40, 400); c.lineTo(W - 40, 400); c.stroke();
+  c.strokeStyle = '#b3594f'; c.lineWidth = 10; c.beginPath(); c.moveTo(0, 1260); c.lineTo(W, 1260); c.stroke();
+  let stones = view ? view.state.stones : [];
+  if (film) {
+    film.at += film.isFirst ? 0 : film.speed; film.isFirst = false;
+    while (film.hits.length && film.hits[0][0] <= film.at * 3) { const [, push] = film.hits.shift(); tone(210, { long: 0.12, kind: 'triangle', loud: clamp(push / 30, 0.03, 0.25) }); hiss({ long: 0.05, hz: 1400, loud: clamp(push / 30, 0.04, 0.3) }); }
+    stones = film.frames[Math.min(Math.floor(film.at), film.frames.length - 1)] || [];
+    if (film.at >= film.frames.length) { film = null; stage.isLive = false; stones = view.state.stones; }
+  }
+  const stone = (x, y, seat) => {
+    c.fillStyle = 'rgba(40,60,70,.22)'; c.beginPath(); c.arc(x + 5, y + 10, R, 0, 7); c.fill();
+    c.fillStyle = '#8d8a85'; c.beginPath(); c.arc(x, y, R, 0, 7); c.fill(); c.fillStyle = '#aaa7a1'; c.beginPath(); c.arc(x, y - 3, R - 7, 0, 7); c.fill();
+    c.fillStyle = COLORS[seat]; c.beginPath(); c.arc(x, y - 3, 31, 0, 7); c.fill(); c.strokeStyle = 'rgba(255,255,255,.75)'; c.lineWidth = 11; c.lineCap = 'round'; c.beginPath(); c.moveTo(x - 14, y + 3); c.lineTo(x + 14, y - 9); c.stroke();
+  };
+  for (const s of stones) stone(s.x, s.y, s.seat);
+  if (view && view.isMine) {
+    if (pull) {
+      const [vx, vy] = pull, n = 9;
+      for (let i = 1; i <= n; i++) { c.fillStyle = COLORS[view.seat]; c.globalAlpha = 1 - i / (n + 2); c.beginPath(); c.arc(START[0] + vx * 0.045 * i, START[1] + vy * 0.045 * i, 13 - i * 0.7, 0, 7); c.fill(); }
+      c.globalAlpha = 1;
+      stone(START[0] - vx * 0.03, START[1] - vy * 0.03, view.seat);
+    } else { c.strokeStyle = COLORS[view.seat]; c.lineWidth = 6; c.globalAlpha = 0.5; c.beginPath(); c.arc(...START, R + 16, 0, 7); c.stroke(); c.globalAlpha = 1; stone(...START, view.seat); }
+  }
+  c.restore();
+}
+const stage = Stage($('#rink canvas'), { aspect: W / H, draw });
+let from;
+onDrag($('#rink'), {
+  down(e) { if (!view || !view.isMine) return false; from = stage.at(e); pull = null; },
+  move(e) {
+    if (!from || !view.isMine) return;
+    const at = stage.at(e), dx = (from[0] - at[0]) * W, dy = (from[1] - at[1]) * H;
+    pull = dy > -25 ? null : [Math.round(clamp(dx * 1.15, -500, 500)), Math.round(clamp(dy * 3.1, -1100, -200))]; stage.redraw();
+  },
+  up() { const d = pull; pull = null; from = null; stage.redraw(); if (d && view.isMine) match.move(d); }
+});
+const match = Game({
+  seats: 2, colors: COLORS, botWait: 900,
+  setup: () => ({ turn: 0, count: 0, stones: [] }),
+  play(s, d, seat) {
+    if (!Array.isArray(d) || !isInt(d[0], -500, 500) || !isInt(d[1], -1100, -200)) return false;
+    s.film = null; const before = { stones: s.stones, count: s.count };
+    s.stones = slide(thrown(before, seat, d)); s.before = before; s.count++; s.turn = 1 - seat;
+  },
+  result(s) { if (s.count < EACH * 2) return null; const [a, b] = score(s.stones); return { winner: a === b ? -1 : a > b ? 0 : 1 }; },
+  points: (s, seat) => score(s.stones)[seat],
+  bot(s, seat, random) {
+    let best = null, top = -1e9;
+    range(26, () => {
+      const d = [Math.round(random.between(-130, 130)), -Math.round(random.between(760, 900))], next = slide(thrown(s, seat, d)), p = score(next);
+      const v = (p[seat] - p[1 - seat]) * 200 - Math.min(400, ...next.filter((b) => b.seat === seat).map(far)); if (v > top) { top = v; best = d; }
+    });
+    return [clamp(best[0] + random.int(29) - 14, -500, 500), clamp(best[1] + random.int(31) - 15, -1100, -200)];
+  },
+  takes(v) {
+    film = { frames: [], hits: [], at: 0, isFirst: true }; slide(thrown(v.state.before, v.last.seat, v.last.data), film);
+    const ms = clamp(film.frames.length * 11, 900, 3600); film.speed = film.frames.length / (ms / 16.7); stage.isLive = true;
+    return ms + 150;
+  },
+  sound: 'whoosh',
+  render(v) { view = v; if (!v.isNew && !v.flight && v.isStart) film = null; const left = (k) => range(EACH - Math.floor((v.state.count + (k ? 0 : 1)) / 2)); $('#left').replaceChildren(...[0, 1].map((k) => el('div', { style: { '--of': COLORS[k] } }, left(k).map(() => el('i'))))); stage.redraw(); }
+});
+</script>

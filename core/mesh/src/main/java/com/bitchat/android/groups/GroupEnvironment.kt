@@ -170,6 +170,9 @@ interface GroupEnvironment {
         hasLocation: Boolean
     )
 
+    /** What the copy of a mini app of this member says. Only the phone runs mini apps. */
+    fun onMiniAppFrame(conversationID: String, fingerprint: String, frame: ByteArray) = Unit
+
     fun text(id: GroupText, vararg arguments: Any): String
     /** The words a notification uses for a message that is no text. */
     val previewLabels: NotificationTextUtils.Labels get() = NotificationTextUtils.Labels.ENGLISH

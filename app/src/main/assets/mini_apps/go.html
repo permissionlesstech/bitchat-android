@@ -1,0 +1,88 @@
+<!doctype html>
+<title>Little Go</title>
+<meta name="description" content="Surround space and stones. Take what has no air left before you pass.">
+<meta name="bitchat-icon" content="⚫">
+<meta name="bitchat-players" content="2">
+<!--kit-->
+<style>
+  #board { padding: 6px; border-radius: 14px; background: #dcb67c; box-shadow: inset 0 0 0 2px rgba(110,75,35,.25), var(--shadow); } #board .pieces { inset: 6px; }
+  .cells button { position: relative; }
+  .cells button::before, .cells button::after { content: ''; position: absolute; background: rgba(75,50,22,.6); }
+  .cells button::before { left: 0; right: 0; top: calc(50% - .5px); height: 1px; } .cells button::after { top: 0; bottom: 0; left: calc(50% - .5px); width: 1px; }
+  .cells .w::before { left: 50%; } .cells .e::before { right: 50%; } .cells .n::after { top: 50%; } .cells .s::after { bottom: 50%; }
+  .cells .hoshi { background: radial-gradient(circle, rgba(75,50,22,.85) 3px, transparent 3.5px); }
+  .stone { width: 94%; aspect-ratio: 1; border-radius: 50%; box-shadow: 0 2px 4px rgba(60,35,10,.45); display: grid; place-items: center; }
+  .a .stone { background: radial-gradient(circle at 35% 30%, #5d5850, #1e1b18 60%); } .b .stone { background: radial-gradient(circle at 35% 30%, #fff, #e6dfd0 75%); }
+  .last .stone::after { content: ''; width: 26%; aspect-ratio: 1; border-radius: 50%; background: var(--clay); }
+  .land { width: 30%; aspect-ratio: 1; border-radius: 3px; background: var(--of); box-shadow: 0 0 0 1px rgba(75,50,22,.4); }
+</style>
+<main><div class="grow"></div><div id="board"></div><div id="words"><div id="status" role="status"></div><div id="hint"></div></div><div id="actions"></div><div class="grow"></div></main>
+<script>
+const N = 9, KOMI = 5.5, NEAR = range(N * N, (i) => [i % N ? i - 1 : -1, i % N < N - 1 ? i + 1 : -1, i - N, i + N].filter((k) => k >= 0 && k < N * N));
+let view;
+const board = Board($('#board'), { cols: N, rows: N, tap: (x, y, i) => { if (!view.isMine) return; if (put(view.state, i, view.seat)) match.move(i); else play('no'); },
+  cellClass: (x, y) => `${x ? '' : 'w '}${x === N - 1 ? 'e ' : ''}${y ? '' : 'n '}${y === N - 1 ? 's ' : ''}${[2, 6].includes(x) && [2, 6].includes(y) || x === 4 && y === 4 ? 'hoshi' : ''}`,
+  label: (x, y, i) => { const p = view && view.state.b[i]; return `${String.fromCharCode(65 + x)}${N - y}${p === 0 ? ', ' + t('Black') : p === 1 ? ', ' + t('White') : ''}`; } });
+function group(b, i) {
+  const list = [i], air = new Set();
+  for (const k of list) for (const n of NEAR[k]) if (b[n] === null) air.add(n); else if (b[n] === b[i] && !list.includes(n)) list.push(n);
+  return { list, air };
+}
+/** The board after a stone, or null if it may not go there. */
+function put(s, i, seat) {
+  if (s.b[i] !== null) return null;
+  const b = s.b.slice(); b[i] = seat;
+  let taken = 0;
+  for (const n of NEAR[i]) if (b[n] === 1 - seat) { const g = group(b, n); if (!g.air.size) { taken += g.list.length; g.list.forEach((k) => { b[k] = null; }); } }
+  if (!group(b, i).air.size || s.past.includes(b.map((x) => (x === null ? '.' : x)).join(''))) return null;
+  return { b, taken };
+}
+function land(b) {
+  const owner = Array(N * N).fill(null), seen = new Set();
+  b.forEach((p, i) => {
+    if (p !== null || seen.has(i)) return;
+    const list = [i], next = new Set();
+    for (const k of list) { seen.add(k); for (const n of NEAR[k]) if (b[n] === null) { if (!list.includes(n)) list.push(n); } else next.add(b[n]); }
+    if (next.size === 1) list.forEach((k) => { owner[k] = [...next][0]; });
+  });
+  return owner;
+}
+const points = (s, seat) => { const l = land(s.b); return s.b.filter((x) => x === seat).length + l.filter((x) => x === seat).length + (seat ? KOMI : 0); };
+const isEye = (b, i, seat) => NEAR[i].every((n) => b[n] === seat);
+const match = Game({
+  seats: 2, colors: ['#26231f', '#b9ab92'],
+  setup: () => ({ turn: 0, passes: 0, last: -1, taken: [0, 0], b: Array(N * N).fill(null), past: [] }),
+  play(s, i, seat) {
+    if (i === -1) { s.passes++; s.last = -1; s.turn = 1 - seat; return; }
+    if (!isInt(i, 0, N * N - 1)) return false;
+    const next = put(s, i, seat);
+    if (!next) return false;
+    s.past = s.past.concat(s.b.map((x) => (x === null ? '.' : x)).join('')).slice(-12);
+    s.b = next.b; s.taken[seat] += next.taken; s.passes = 0; s.last = i; s.took = next.taken; s.turn = 1 - seat;
+  },
+  result: (s) => (s.passes >= 2 ? { winner: points(s, 0) > points(s, 1) ? 0 : 1 } : null),
+  bot(s, seat, random) {
+    let best = -1, top = s.passes ? 0.2 : -0.6;
+    for (const i of random.shuffle(range(N * N))) {
+      if (isEye(s.b, i, seat)) continue;
+      const next = put(s, i, seat);
+      if (!next) continue;
+      const own = group(next.b, i), x = i % N, y = Math.floor(i / N), edge = Math.min(x, y, 8 - x, 8 - y);
+      let v = next.taken * 9 + Math.min(own.air.size, 5) * 0.5 - (own.air.size === 1 ? 7 + own.list.length * 2 : 0) + [-1.6, 0.1, 1.2, 0.9, 0.7][edge] + random.next();
+      for (const n of NEAR[i]) { if (s.b[n] === seat) { const g = group(s.b, n); if (g.air.size === 1 && own.air.size > 1) v += 5 + g.list.length * 2; v -= 0.3; } if (next.b[n] === 1 - seat) { const g = group(next.b, n); v += g.air.size === 1 ? 3 + g.list.length : 0.7; } }
+      const l = land(s.b); if (l[i] === seat) v -= 4; if (l[i] === 1 - seat && next.b.filter((p) => p !== null).length > 30) v -= 4;
+      if (v > top) { top = v; best = i; }
+    }
+    return best;
+  },
+  points: (s, seat) => (s.passes >= 2 ? points(s, seat) : s.taken[seat]),
+  sound: (v) => (v.last.data < 0 ? 'slide' : v.state.took ? 'take' : 'place'),
+  status: (s, v) => (s.passes === 1 && !v.isOver ? `${t('{0} passed', shownName(v.last.from))} · ${v.isMine ? t('Your turn') : t("{0}'s turn", nameOf(v.players[s.turn]))}` : ''),
+  buttons(s, v, add) { if (v.isOn && !v.isOver && v.seat >= 0) add(t('Pass'), v.isMine && (() => match.move(-1)), 'button.pill.soft'); },
+  render(v) {
+    view = v;
+    const own = v.isOver ? land(v.state.b) : [];
+    board.show(v.state.b.map((p, i) => (p !== null ? { id: i + '.' + p, x: i % N, y: Math.floor(i / N), html: '<div class="stone"></div>', class: `${p ? 'b' : 'a'} ${i === v.state.last ? 'last' : ''}` } : v.isOver && own[i] !== null ? { id: 'l' + i, x: i % N, y: Math.floor(i / N), html: '<div class="land"></div>', color: own[i] ? '#fbf6ea' : '#26231f' } : false)).filter(Boolean), v.isStart);
+  }
+});
+</script>

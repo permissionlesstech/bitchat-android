@@ -1189,6 +1189,49 @@
     <string name="photo_capture_failed">புகைப்படம் எடுக்க முடியவில்லை</string>
     <string name="cd_shutter">புகைப்படம் எடு அல்லது வீடியோ பதிவுசெய்</string>
     <string name="cd_stop_recording">பதிவை நிறுத்து</string>
+
+    <!-- Mini apps -->
+    <string name="mini_app">மினி ஆப்</string>
+    <string name="mini_apps_title">ஆப்ஸ்</string>
+    <string name="mini_apps_explanation">ஒன்றாகத் திறக்க ஓர் ஆப்பைத் தேர்ந்தெடுக்கவும். அது அனுப்புவது இந்த அரட்டையிலேயே இருக்கும்.</string>
+    <string name="mini_apps_for_two">இருவருக்கு</string>
+    <string name="mini_apps_for_groups">குழு விளையாட்டுகள்</string>
+    <string name="mini_apps_useful">பயனுள்ளவை</string>
+    <string name="mini_apps_together">சேர்ந்து</string>
+    <string name="mini_apps_alone">தனியாக</string>
+    <string name="mini_apps_added">சேர்த்தவை</string>
+    <string name="mini_app_add">ஆப்பைச் சேர்</string>
+    <string name="mini_app_add_hint">அனைத்தும் அடங்கிய HTML கோப்பு, 512 KB வரை</string>
+    <string name="mini_app_not_an_app">இது 512 KB வரையிலான HTML கோப்பு அல்ல</string>
+    <string name="mini_app_no_space">மேலும் ஆப்ஸுக்கு இடமில்லை. முதலில் ஒன்றை அகற்றவும்.</string>
+    <string name="mini_app_remove">ஆப்பை அகற்று</string>
+    <string name="mini_app_preview">மினி ஆப்: %1$s</string>
+    <string name="mini_app_open">திற</string>
+    <string name="mini_app_news">புதியது உள்ளது</string>
+    <string name="mini_app_alone">இங்கு இன்னும் வேறு யாரும் இல்லை</string>
+    <string name="mini_app_loading">ஆப் பெறப்படுகிறது</string>
+    <string name="mini_app_loading_hint">இது இந்த அரட்டையில் உள்ள ஒருவரிடமிருந்து வருகிறது. இதனால் இணையத்தையோ உங்கள் பிற அரட்டைகளையோ அணுக முடியாது.</string>
+    <string name="mini_app_unavailable">ஆப்பைப் பெற முடியவில்லை</string>
+    <string name="mini_app_unavailable_hint">இதை வைத்திருக்கும் ஒருவர் அருகில் அல்லது ஆன்லைனில் இருக்க வேண்டும்.</string>
+    <string name="mini_app_needs_update">புதிய BitChat தேவை</string>
+    <string name="mini_app_needs_update_hint">இந்த ஆப்பைத் திறக்க BitChat-ஐப் புதுப்பிக்கவும்.</string>
+    <string name="mini_app_old_engine">Android System WebView மிகவும் பழையது</string>
+    <string name="mini_app_old_engine_hint">ஆப்ஸைத் திறக்க அதைப் புதுப்பிக்கவும். இந்தப் பதிப்பால் அவற்றை இணையத்திலிருந்து விலக்கி வைக்க முடியாது.</string>
+    <string name="mini_app_left">இந்த ஆப்பை உங்களால் திறக்க முடியாது</string>
+    <string name="mini_app_left_hint">அரட்டையில் உள்ளவர்களால் மட்டுமே முடியும்.</string>
+    <string name="mini_app_closed">%1$s மூடப்பட்டது</string>
+    <string name="mini_app_stopped">ஆப் நின்றுவிட்டது</string>
+    <string name="mini_app_stopped_hint">அனுப்பியவை சேமிக்கப்பட்டுள்ளன.</string>
+    <string name="cd_open_mini_apps">ஆப்ஸைத் திற</string>
+    <string name="cd_app_options">ஆப் விருப்பங்கள்</string>
+    <plurals name="mini_app_joined">
+        <item quantity="one">%d நபர் சேர்ந்தார்</item>
+        <item quantity="other">%d பேர் சேர்ந்தனர்</item>
+    </plurals>
+    <plurals name="mini_app_here">
+        <item quantity="one">%d நபர் இங்கே</item>
+        <item quantity="other">%d பேர் இங்கே</item>
+    </plurals>
     <string name="friend_invite_title">நண்பர்களை அழை &amp; சேர்</string>
     <string name="friend_invite_tab_my_invite">எனது அழைப்பு</string>
     <string name="friend_invite_tab_add_friend">நண்பரைச் சேர்</string>

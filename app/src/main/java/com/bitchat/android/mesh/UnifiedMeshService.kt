@@ -175,6 +175,13 @@ class UnifiedMeshService(
         }
     }
 
+    override fun sendMiniAppFrame(frame: ByteArray, recipientPeerID: String) {
+        when {
+            isBleReady(recipientPeerID) -> bluetooth.sendMiniAppFrame(frame, recipientPeerID)
+            isWifiReady(recipientPeerID) -> wifiService()?.sendMiniAppFrame(frame, recipientPeerID)
+        }
+    }
+
     override fun broadcastGroupMessage(payload: ByteArray, recordForGossip: Boolean) {
         when {
             isBleEnabled() -> bluetooth.broadcastGroupMessage(payload, recordForGossip)

@@ -46,6 +46,7 @@ import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.BitchatMessageType
 import com.bitchat.android.model.DeliveryStatus
 import com.bitchat.android.model.MessageReaction
+import com.bitchat.android.model.miniAppInvite
 import com.bitchat.android.model.remoteMedia
 import com.bitchat.android.services.AppStateStore
 import com.bitchat.android.ui.peerIdentityForMessage
@@ -284,7 +285,11 @@ fun MessageItem(
             }
         }
         val remote = message.remoteMedia
-        if (remote != null) {
+        val miniApp = message.miniAppInvite
+        if (miniApp != null) {
+            // The watch has no browser engine to run it.
+            FileMessageChip(name = miniApp.name, detail = "Open on phone")
+        } else if (remote != null) {
             // Its file is on the internet, where the watch never goes.
             FileMessageChip(name = remoteMediaLabel(message.type), detail = "Open on phone")
         } else when (message.type) {

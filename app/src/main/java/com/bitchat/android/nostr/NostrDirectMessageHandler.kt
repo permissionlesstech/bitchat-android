@@ -50,6 +50,7 @@ class NostrDirectMessageHandler(
         SeenMessageStore.getInstance(application)
     },
     private val onGroupMessage: (payload: ByteArray) -> Unit = {},
+    private val onMiniAppFrame: (frame: ByteArray, senderPubkeyHex: String) -> Unit = { _, _ -> },
     private val onGroupState: (
         type: NoisePayloadType,
         payload: ByteArray,
@@ -344,6 +345,10 @@ class NostrDirectMessageHandler(
             onGroupState(noisePayload.type, noisePayload.data, senderPubkey)
             return
         }
+        if (noisePayload.type == NoisePayloadType.MINI_APP) {
+            onMiniAppFrame(noisePayload.data, senderPubkey)
+            return
+        }
 
         // Account mailbox DM: record alias in NostrPeerInteropStore (never GeohashConversationRegistry).
         peerInteropStore.recordAccountDmAlias(convKey, senderPubkey)
@@ -382,7 +387,8 @@ class NostrDirectMessageHandler(
 
         val noisePayload = NoisePayload.decode(packet.payload) ?: return
         if (noisePayload.type == NoisePayloadType.GROUP_INVITE ||
-            noisePayload.type == NoisePayloadType.GROUP_KEY_UPDATE
+            noisePayload.type == NoisePayloadType.GROUP_KEY_UPDATE ||
+            noisePayload.type == NoisePayloadType.MINI_APP
         ) {
             return
         }
@@ -629,7 +635,8 @@ class NostrDirectMessageHandler(
             NoisePayloadType.GROUP_KEY_UPDATE,
             NoisePayloadType.VOICE_FRAME,
             NoisePayloadType.VIDEO_FRAME,
-            NoisePayloadType.PEER_STATE -> Unit
+            NoisePayloadType.PEER_STATE,
+            NoisePayloadType.MINI_APP -> Unit
         }
     }
 

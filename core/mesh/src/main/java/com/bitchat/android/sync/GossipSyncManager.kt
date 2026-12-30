@@ -1678,6 +1678,18 @@ class GossipSyncManager(
         if (changed) invalidateSnapshotCache()
     }
 
+    /** Drops all fragments of the packet that [fragment] is a part of. */
+    fun removeFragmentsLike(fragment: BitchatPacket) {
+        val fragmentID = FragmentPayload.decode(fragment.payload)?.fragmentID ?: return
+        val wasRemoved = synchronized(fragments) {
+            fragments.values.removeAll {
+                it.senderID.contentEquals(fragment.senderID) &&
+                    FragmentPayload.decode(it.payload)?.fragmentID?.contentEquals(fragmentID) == true
+            }
+        }
+        if (wasRemoved) invalidateSnapshotCache()
+    }
+
     /**
      * Drops cached public messages, fragments, file transfers, and announcement from a blocked
      * peer, persisting the pruned archive immediately.

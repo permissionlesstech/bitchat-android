@@ -1,0 +1,277 @@
+<!doctype html>
+<title>Sea battle</title>
+<meta name="description" content="Hide your ships and find all of theirs. A hit gives you another go.">
+<meta name="bitchat-icon" content="🚢">
+<meta name="bitchat-players" content="2">
+<!--kit-->
+<style>
+  main { gap: 10px; }
+  #sea { width: min(100%, calc(var(--room) - 128px)); margin: 0 auto; } .sea { border-radius: 22px; overflow: hidden; box-shadow: var(--shadow); touch-action: none; background: #2f6277; } .sea canvas { position: absolute; inset: 0; }
+  #low2 { display: flex; gap: 14px; align-items: center; } #home { width: 168px; } .short #home { width: 142px; } #home .sea { border-radius: 16px; } #home .cells { pointer-events: none; }
+  #home small, #left small { display: block; font-size: 13px; font-weight: 600; color: var(--muted); margin-bottom: 6px; }
+  #side { flex: 1; min-width: 0; }
+  #leave { min-height: 48px; margin-top: 8px; } #leave .pill { width: 100%; padding: 0 10px; font-size: 14px; line-height: 1.15; } .short #leave { margin-top: 4px; }
+  #left { display: flex; flex-direction: column; gap: 5px; }
+  .boat { display: flex; gap: 3px; height: 18px; } .boat i { width: 20px; height: 14px; background: var(--ink); opacity: .82; transition: background .4s, opacity .4s; } .boat i:first-child { border-radius: 4px 2px 2px 4px; } .boat i:last-child { border-radius: 2px 9px 9px 2px; }
+  .short #left { gap: 2px; } .short .boat { height: 15px; }
+  .boat.down i { background: var(--red); opacity: .28; } .jolt { animation: shake .12s 4; }
+</style>
+<main><div id="sea" class="sea"></div><div id="words"><div id="status" role="status"></div><div id="hint"></div></div><div class="swap"><div id="low2"><div id="home"><small></small><div class="sea"></div></div><div id="side"><div id="left"></div><div id="leave"></div></div></div><div id="actions"></div></div></main>
+<script>
+// Nobody sends where their ships are, only the hash of it with a random salt. Each shot is answered by the one
+// it was aimed at. Whoever wins has to show their ships, and everyone checks them against the hash and every answer.
+const SIZE = 10, SHIPS = [5, 4, 3, 3, 2], ALL_HITS = 17;
+// texts: All ships sunk | {0} did not play fair
+
+/** The cells of each ship, or null if this is no proper fleet. A fleet is five of [cell, isDown]. */
+function layout(fleet) {
+  if (!Array.isArray(fleet) || fleet.length !== SHIPS.length) return null;
+  const ships = fleet.map((ship, i) => {
+    if (!Array.isArray(ship) || !isInt(ship[0], 0, 99) || (ship[1] ? Math.floor(ship[0] / SIZE) : ship[0] % SIZE) + SHIPS[i] > SIZE) return null;
+    return range(SHIPS[i], (k) => ship[0] + k * (ship[1] ? SIZE : 1));
+  });
+  return ships.some((cells) => !cells) || new Set(ships.flat()).size !== ALL_HITS ? null : ships;
+}
+function randomFleet() {
+  const random = Random(secret());
+  for (;;) { const fleet = SHIPS.map(() => [random.int(100), random.int(2)]); if (layout(fleet)) return fleet; }
+}
+const sealOf = (seat, { salt, fleet }) => sha256(['sea', seat, salt, JSON.stringify(fleet)].join('|')).slice(0, 32);
+const lastShot = (s) => s.shots[s.shots.length - 1];
+const isAsked = (s) => s.shots.length > 0 && lastShot(s).hit === undefined;
+const isRunning = (s) => s.seals.every(Boolean) && s.won < 0 && !s.end;
+const shooter = (s) => { const last = lastShot(s); return !last ? 0 : last.hit ? last.seat : 1 - last.seat; };
+const answer = (ships, shots, at) => { const ship = ships.find((cells) => cells.includes(at)), hits = new Set(shots.filter((x) => x.hit).map((x) => x.at).concat(at)); return [!!ship, ship && ship.every((c) => hits.has(c)) ? ship : []]; };
+function isHonest(s, seat, kept) {
+  const ships = layout(kept.fleet), before = [];
+  if (!ships || sealOf(seat, kept) !== s.seals[seat]) return false;
+  return s.shots.filter((x) => x.seat !== seat && x.hit !== undefined).every((x) => { const [hit, sunk] = answer(ships, before, x.at); before.push(x); return hit === x.hit && JSON.stringify(sunk) === JSON.stringify(x.sunk); });
+}
+/** What a phone owes the others without anyone tapping. */
+function duty(s, seat, kept) {
+  if (!kept || !s.seals[seat] || s.end) return null;
+  if (isRunning(s) && isAsked(s) && lastShot(s).seat !== seat) { const [hit, sunk] = answer(layout(kept.fleet), s.shots.filter((x) => x.seat !== seat), lastShot(s).at); return { n: s.shots.length - 1, hit, sunk }; }
+  return s.won === seat ? { salt: kept.salt, fleet: kept.fleet } : null;
+}
+
+// Our ships stay on this phone until the end. Those of a practice game are not kept at all.
+let view, draft = null, trial = null, held = null, aim = -1, sent = '', shotAt = 0;
+const robots = {}, effects = [];
+const ours = () => { const kept = match.isPractice ? trial : Store.get('fleet'); return kept && view.seat >= 0 && kept.seal && kept.seal === view.state.seals[view.seat] ? kept : null; };
+const foe = () => (view.seat < 0 ? 1 : 1 - view.seat);
+const isHiding = () => view.seat >= 0 && view.isOn && !view.isOver && !view.state.seals[view.seat];
+const shotsAt = (seat) => view.state.shots.filter((x) => x.seat !== seat);
+const canShoot = () => view.seat >= 0 && !view.isOver && isRunning(view.state) && !isAsked(view.state) && shooter(view.state) === view.seat;
+
+function hull(c, S, start, length, isDown, look) {
+  c.save();
+  c.translate((start % SIZE) * S, Math.floor(start / SIZE) * S);
+  if (isDown) { c.translate(S, 0); c.rotate(Math.PI / 2); }
+  const L = length * S, body = (inset) => { const a = S * (0.07 + inset), b = L - S * (0.05 + inset * 1.6), t = S * (0.17 + inset), u = S * (0.83 - inset); c.beginPath(); c.moveTo(a, t + S * 0.09); c.quadraticCurveTo(a, t, a + S * 0.12, t); c.lineTo(b - S * 0.62, t); c.quadraticCurveTo(b - S * 0.12, t + S * 0.06, b, S / 2); c.quadraticCurveTo(b - S * 0.12, u - S * 0.06, b - S * 0.62, u); c.lineTo(a + S * 0.12, u); c.quadraticCurveTo(a, u, a, u - S * 0.09); c.closePath(); };
+  const [dark, mid, light] = look === 'bad' ? ['#8c2f22', '#c8553d', '#e08a72'] : look === 'sunk' ? ['#2c2522', '#4a3d37', '#5e4e46'] : ['#3b474d', '#8d9a9c', '#b6c0bf'];
+  if (look === 'held') { c.shadowColor = 'rgba(0,0,0,.45)'; c.shadowBlur = 14; c.shadowOffsetY = 7; }
+  body(0); c.fillStyle = dark; c.fill(); c.shadowColor = 'transparent';
+  body(0.06); c.fillStyle = mid; c.fill(); body(0.15); c.fillStyle = light; c.fill();
+  c.fillStyle = dark;
+  const guns = length > 3 ? [0.75, length - 1.35] : length === 3 ? [length - 1.3] : [];
+  for (const g of guns) { c.beginPath(); c.arc(g * S, S / 2, S * 0.15, 0, 7); c.fill(); c.fillRect(g * S, S * 0.465, S * 0.36, S * 0.07); }
+  const mast = (length > 3 ? length / 2 - 0.3 : 0.62) * S; c.fillStyle = mid; c.beginPath(); c.roundRect(mast, S * 0.33, S * 0.5, S * 0.34, S * 0.08); c.fill(); c.fillStyle = dark; c.beginPath(); c.roundRect(mast + S * 0.12, S * 0.41, S * 0.2, S * 0.18, S * 0.05); c.fill();
+  c.restore();
+}
+function water(c, w, S) {
+  const g = c.createLinearGradient(0, 0, w, w); g.addColorStop(0, '#3f7d92'); g.addColorStop(1, '#28566b'); c.fillStyle = g; c.fillRect(0, 0, w, w);
+  const now = performance.now() / 1000;
+  c.strokeStyle = 'rgba(255,255,255,.13)'; c.lineWidth = Math.max(1, S * 0.05); c.lineCap = 'round';
+  for (let i = 0; i < 26; i++) { const x = ((i * 0.377 + now * 0.012 * (1 + i % 3)) % 1.1 - 0.05) * w, y = (i * 0.613 % 1) * w + Math.sin(now + i) * S * 0.1, l = S * (0.3 + i % 4 * 0.1); c.globalAlpha = 0.5 + 0.5 * Math.sin(now * 1.3 + i * 2); c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x + l / 2, y - S * 0.13, x + l, y); c.stroke(); }
+  c.globalAlpha = 1; c.strokeStyle = 'rgba(255,255,255,.1)'; c.lineWidth = 1; c.beginPath(); for (let i = 1; i < SIZE; i++) { c.moveTo(i * S, 0); c.lineTo(i * S, w); c.moveTo(0, i * S); c.lineTo(w, i * S); } c.stroke();
+}
+const middle = (at, S) => [(at % SIZE + 0.5) * S, (Math.floor(at / SIZE) + 0.5) * S];
+function fire(c, x, y, S, seed) {
+  const now = performance.now() / 1000 + seed;
+  c.fillStyle = 'rgba(30,18,12,.55)'; c.beginPath(); c.arc(x, y, S * 0.33, 0, 7); c.fill();
+  for (let i = 0; i < 3; i++) { const p = (now * 0.45 + i / 3) % 1; c.fillStyle = `rgba(60,52,48,${0.34 * (1 - p)})`; c.beginPath(); c.arc(x + Math.sin(now + i * 2) * S * 0.12, y - p * S * 0.85, S * (0.12 + p * 0.22), 0, 7); c.fill(); }
+  for (const [r, color] of [[0.27, '#d8532f'], [0.19, '#f0913a'], [0.1, '#ffe08a']]) { const f = S * r * (1 + 0.16 * Math.sin(now * 9 + r * 40)); c.fillStyle = color; c.beginPath(); c.moveTo(x, y - f * 1.75); c.quadraticCurveTo(x + f * 1.25, y - f * 0.1, x + f * 0.8, y + f * 0.55); c.quadraticCurveTo(x, y + f * 1.2, x - f * 0.8, y + f * 0.55); c.quadraticCurveTo(x - f * 1.25, y - f * 0.1, x, y - f * 1.75); c.fill(); }
+}
+function drawSea(c, w, seat) {
+  if (!view) return;
+  const S = w / SIZE, s = view.state, isMain = seat === foe() || isHiding();
+  water(c, w, S);
+  if (isMain && isHiding()) {
+    (draft || []).forEach((ship, i) => { if (!held || held.i !== i) hull(c, S, ship[0], SHIPS[i], ship[1]); });
+    if (held) hull(c, S, held.ship[0], SHIPS[held.i], held.ship[1], held.isFree ? 'held' : 'bad');
+    return;
+  }
+  const shots = shotsAt(seat), sunk = shots.filter((x) => x.sunk.length).map((x) => x.sunk), kept = seat === view.seat ? ours() : null;
+  const fleet = kept ? kept.fleet : s.shown[seat];
+  if (fleet) { const cells = layout(fleet), down = new Set(sunk.flat()); fleet.forEach((ship, i) => hull(c, S, ship[0], SHIPS[i], ship[1], cells[i].every((x) => down.has(x)) ? 'sunk' : '')); }
+  else for (const cells of sunk) hull(c, S, cells[0], cells.length, cells[1] - cells[0] === SIZE, 'sunk');
+  const now = performance.now();
+  for (const x of shots) {
+    const [px, py] = middle(x.at, S), e = effects.find((f) => f.seat === seat && f.at === x.at), age = e ? (now - e.from) / 900 : 9;
+    if (x.hit === undefined) {
+      const p = (now / 700) % 1; c.strokeStyle = `rgba(255,255,255,${1 - p})`; c.lineWidth = S * 0.07; c.beginPath(); c.arc(px, py, S * (0.12 + p * 0.36), 0, 7); c.stroke();
+      const fall = clamp((now - shotAt) / 420, 0, 1); c.fillStyle = '#211c19'; c.beginPath(); c.arc(px, py - (1 - fall) * w * 0.5, S * (0.3 - 0.14 * fall), 0, 7); c.fill();
+    } else if (x.hit) fire(c, px, py, S, x.at);
+    else { c.fillStyle = 'rgba(255,255,255,.82)'; c.beginPath(); c.arc(px, py, S * 0.13, 0, 7); c.fill(); c.strokeStyle = 'rgba(255,255,255,.3)'; c.lineWidth = S * 0.05; c.beginPath(); c.arc(px, py, S * 0.28, 0, 7); c.stroke(); }
+    if (age < 1) for (let i = 0; i < 16; i++) {
+      const a = i * 0.393 + x.at, far = S * (x.hit ? 1.5 : 1) * (0.5 + (i * 7 % 5) / 5) * (1 - (1 - age) ** 3);
+      c.fillStyle = x.hit ? ['#ffe08a', '#f0913a', '#d8532f', '#4a3d37'][i % 4] : 'rgba(255,255,255,.9)'; c.globalAlpha = 1 - age;
+      c.beginPath(); c.arc(px + Math.cos(a) * far, py + Math.sin(a) * far * 0.8 - Math.sin(age * Math.PI) * S * 0.7, S * 0.13 * (1.4 - age), 0, 7); c.fill(); c.globalAlpha = 1;
+    }
+  }
+  if (isMain && aim >= 0) {
+    const [px, py] = middle(aim, S), isFree = !shots.some((x) => x.at === aim);
+    c.fillStyle = 'rgba(255,255,255,.13)'; c.fillRect(0, py - S / 2, w, S); c.fillRect(px - S / 2, 0, S, w);
+    c.strokeStyle = isFree ? '#ffe08a' : 'rgba(255,255,255,.4)'; c.lineWidth = S * 0.08; c.beginPath(); c.arc(px, py, S * 0.42, 0, 7); for (const [x, y] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { c.moveTo(px + x * S * 0.24, py + y * S * 0.24); c.lineTo(px + x * S * 0.62, py + y * S * 0.62); } c.stroke();
+  }
+}
+
+const label = (seat) => (x, y) => { const at = y * SIZE + x, shot = view && view.state.shots.find((z) => z.seat !== seat() && z.at === at); return `${'ABCDEFGHIJ'[x]}${y + 1}${!shot || shot.hit === undefined ? '' : `, ${shot.hit ? t('hit') : t('miss')}`}`; };
+const main = $('#sea'), home = $('#home .sea');
+const big = Board(main, { cols: SIZE, rows: SIZE, tap: (x, y, i) => (isHiding() ? turnAt(i) : shoot(i)), label: label(() => foe()) }), little = Board(home, { cols: SIZE, rows: SIZE, label: label(() => 1 - foe()) });
+const stages = [[main, () => (isHiding() ? view.seat : foe())], [home, () => 1 - foe()]].map(([node, seat]) => { const canvas = el('canvas'); node.prepend(canvas); return Stage(canvas, { isLive: !isCalm, draw: (c, w) => view && drawSea(c, w, seat()) }); });
+stages[0].canvas.parentElement.style.position = 'relative';
+
+const cellAt = (e) => { const [x, y] = stages[0].at(e); return x < 0 || x >= 1 || y < 0 || y >= 1 ? -1 : Math.floor(y * SIZE) * SIZE + Math.floor(x * SIZE); };
+const shipAt = (cell) => layout(draft).findIndex((cells) => cells.includes(cell));
+/** Ships that are not hidden yet are still there after leaving the app. */
+const keepDraft = () => { if (!match.isPractice) { Store.set('draft', { round: match.match.round, fleet: draft }); Store.flush(); } };
+const keptDraft = () => { const kept = !match.isPractice && Store.get('draft'); return kept && kept.round === match.match.round ? kept.fleet : null; };
+const swap = (i, ship) => draft.map((old, k) => (k === i ? ship : old));
+function turnAt(cell) {
+  const i = shipAt(cell);
+  if (i < 0) return;
+  const [start, isDown] = draft[i], way = isDown ? 1 : SIZE;
+  const fit = range(SHIPS[i]).map((k) => start - k * way).concat(range(100)).map((at) => [at, isDown ? 0 : 1]).find((ship) => layout(swap(i, ship)));
+  if (fit) { draft = swap(i, fit); keepDraft(); play('slide'); buzz(); }
+  stages[0].redraw();
+}
+function shoot(at) {
+  if (!canShoot() || at < 0 || view.state.shots.some((x) => x.seat === view.seat && x.at === at)) return;
+  shotAt = performance.now(); match.move({ n: view.state.shots.length, at });
+}
+onDrag(main, {
+  down(e) {
+    const cell = cellAt(e);
+    if (view && isHiding()) { const i = shipAt(cell); if (i < 0) return false; held = { i, ship: draft[i], from: cell, isFree: true, hasMoved: false }; } else if (view && canShoot()) aim = cell; else return false;
+    stages[0].redraw();
+  },
+  move(e) {
+    const cell = cellAt(e);
+    if (held) {
+      if (cell < 0 || cell === held.from && !held.hasMoved) return;
+      const [start, isDown] = draft[held.i], dx = cell % SIZE - held.from % SIZE, dy = Math.floor(cell / SIZE) - Math.floor(held.from / SIZE), long = SIZE - SHIPS[held.i];
+      const x = clamp(start % SIZE + dx, 0, isDown ? 9 : long), y = clamp(Math.floor(start / SIZE) + dy, 0, isDown ? long : 9), at = y * SIZE + x;
+      if (at !== held.ship[0]) { held.hasMoved = true; held.ship = [at, isDown]; held.isFree = !!layout(swap(held.i, held.ship)); play('tap'); }
+    } else if (cell !== aim) { aim = cell; if (cell >= 0) buzz(); }
+    stages[0].redraw();
+  },
+  up(e) {
+    if (held) { const { i, ship, from, isFree, hasMoved } = held; held = null; if (!hasMoved) turnAt(from); else if (isFree) { draft = swap(i, ship); keepDraft(); play('place'); } else play('no'); }
+    else { const at = aim; aim = -1; if (e.type === 'pointerup') shoot(at); }
+    stages[0].redraw();
+  }
+});
+
+async function hide() {
+  const kept = { salt: secret() + secret(), fleet: draft };
+  kept.seal = sealOf(view.seat, kept);
+  // Kept first: once the seal is out, only these ships fit it.
+  if (match.isPractice) trial = kept; else { Store.set('fleet', kept); await Store.flush(); }
+  draft = null; match.move({ seal: kept.seal });
+}
+function owe(d) {
+  const key = JSON.stringify(d) + match.match.count;
+  if (sent === key) return;
+  sent = key;
+  setTimeout(async () => { while (isSending) await wait(40); const before = match.match.count; await match.move(d); if (match.match.count === before) sent = ''; }, match.isPractice ? 520 : 60);
+}
+/** Where a ship is likely to be, by counting every way the ones left could lie. */
+function guess(s, seat, random) {
+  const shots = s.shots.filter((x) => x.seat === seat), sunk = new Set(shots.flatMap((x) => x.sunk)), known = new Map(shots.map((x) => [x.at, x.hit])), open = new Set(shots.filter((x) => x.hit && !sunk.has(x.at)).map((x) => x.at));
+  const left = SHIPS.slice(); shots.forEach((x) => { if (x.sunk.length) left.splice(left.indexOf(x.sunk.length), 1); });
+  const heat = Array(100).fill(0);
+  for (const length of left) for (const way of [1, SIZE]) for (let at = 0; at < 100; at++) {
+    if ((way === 1 ? at % SIZE : Math.floor(at / SIZE)) + length > SIZE) continue;
+    const cells = range(length, (k) => at + k * way), hits = cells.filter((x) => open.has(x)).length;
+    if (cells.some((x) => sunk.has(x) || known.get(x) === false) || open.size && !hits) continue;
+    cells.forEach((x) => { if (!known.has(x)) heat[x] += 1 + hits * hits * 40; });
+  }
+  const most = Math.max(...heat), good = range(100).filter((x) => heat[x] >= most * 0.86 && heat[x] > 0);
+  return random.pick(good.length ? good : range(100).filter((x) => !known.has(x)));
+}
+
+const match = Game({
+  seats: 2, isFree: true, botWait: 750, colors: [INKS.clay, INKS.teal],
+  setup: () => ({ seals: [null, null], shots: [], shown: [null, null], won: -1, end: null }),
+  canAct: (s, seat) => (!s.seals.every(Boolean) ? !s.seals[seat] : isRunning(s) && !isAsked(s) && shooter(s) === seat),
+  play(s, d, seat, { players }) {
+    if (!d || typeof d !== 'object') return false;
+    if (typeof d.seal === 'string') { if (s.seals[seat]) return false; s.seals[seat] = d.seal; return; }
+    if (d.fleet) {
+      if (s.won !== seat) return false;
+      const kept = { salt: String(d.salt), fleet: d.fleet };
+      if (isHonest(s, seat, kept)) { s.shown[seat] = d.fleet; s.end = { winner: seat, why: 'All ships sunk' }; } else s.end = { winner: 1 - seat, why: ['{0} did not play fair', players[seat]] };
+      return;
+    }
+    if (!isRunning(s)) return false;
+    if (d.at !== undefined) {
+      if (isAsked(s) || shooter(s) !== seat || d.n !== s.shots.length || !isInt(d.at, 0, 99) || s.shots.some((x) => x.seat === seat && x.at === d.at)) return false;
+      s.shots.push({ seat, at: d.at, sunk: [] });
+      return;
+    }
+    if (!isAsked(s) || lastShot(s).seat === seat || d.n !== s.shots.length - 1 || typeof d.hit !== 'boolean') return false;
+    const shot = lastShot(s);
+    shot.hit = d.hit;
+    shot.sunk = d.hit && Array.isArray(d.sunk) && d.sunk.length <= 5 && d.sunk.every((x) => isInt(x, 0, 99)) ? d.sunk : [];
+    if (s.shots.filter((x) => x.seat === shot.seat && x.hit).length === ALL_HITS) s.won = shot.seat;
+  },
+  result: (s) => s.end,
+  points: (s, seat) => s.shots.filter((x) => x.seat === seat && x.sunk.length).length,
+  bot(s, seat, random) {
+    if (!s.seals[seat]) { robots[seat] = { salt: secret(), fleet: randomFleet() }; return { seal: sealOf(seat, robots[seat]) }; }
+    const owed = duty(s, seat, robots[seat]);
+    return owed || (isRunning(s) && !isAsked(s) && shooter(s) === seat ? { n: s.shots.length, at: guess(s, seat, random) } : null);
+  },
+  sound(v) { const { data } = v.last; return data.at !== undefined ? 'whoosh' : data.hit === undefined ? 'place' : data.hit ? 'boom' : 'splash'; },
+  status(s, v) {
+    view = v;
+    if (v.seat >= 0 && isHiding()) return t('Hide your ships');
+    if (!s.seals.every(Boolean)) return t('Waiting for {0}', nameOf(v.players[s.seals.indexOf(null)]));
+    if (v.seat >= 0 && !ours() && !match.isPractice && s.won < 0) return t('Your ships are not on this phone');
+    if (s.won >= 0) return '';
+    const who = isAsked(s) ? lastShot(s).seat : shooter(s), last = lastShot(s);
+    if (last && last.sunk.length && last.seat === v.seat) return t('You sank a ship!');
+    return who === v.seat ? t('Your turn') : t("{0}'s turn", nameOf(v.players[who]));
+  },
+  hint(s, v) {
+    view = v;
+    if (v.seat >= 0 && isHiding()) return t('Drag a ship to move it. Tap it to turn it.');
+    const last = lastShot(s);
+    if (isAsked(s) && last.seat === v.seat && !match.isPractice && !(bitchat.player(v.players[1 - v.seat]) || {}).here) return t('The answer comes when {0} opens the app', nameOf(v.players[1 - v.seat]));
+    return s.shots.length === 0 && canShoot() ? t('Slide your finger to aim, let go to shoot') : '';
+  },
+  buttons(s, v, add) { view = v; if (v.seat >= 0 && isHiding()) { add(t('Shuffle'), () => { draft = randomFleet(); keepDraft(); play('dice'); stages[0].redraw(); }, 'button.pill.soft'); add(t('Ready'), hide); } },
+  render(v) {
+    view = v;
+    const { state: s, seat } = v;
+    if (isHiding()) { if (!draft) { draft = keptDraft() || randomFleet(); keepDraft(); } } else { draft = null; held = null; }
+    if (!canShoot()) aim = -1;
+    const own = seat >= 0 ? ours() : null, last = lastShot(s);
+    if (v.isStart) effects.length = 0;
+    if (v.isNew && v.last.data.at !== undefined && v.last.seat !== seat) shotAt = performance.now();
+    if (v.isNew && typeof v.last.data.hit === 'boolean') {
+      effects.push({ seat: 1 - last.seat, at: last.at, from: performance.now() });
+      if (last.hit && last.seat !== seat && seat >= 0) { buzz('error'); home.classList.remove('jolt'); void home.offsetWidth; home.classList.add('jolt'); } else if (last.hit) buzz('success');
+    }
+    const isBare = !s.seals.every(Boolean); setShown($('#low2'), !isBare && !v.isOver); $('#leave').replaceChildren(...(!isBare && v.leave ? [v.leave] : [])); setShown($('#actions'), isBare || v.isOver);
+    $('#home small').textContent = seat >= 0 ? t('Your ships') : v.players.length > 1 ? nameOf(v.players[0]) : '';
+    const sunk = shotsAt(foe()).filter((x) => x.sunk.length).map((x) => x.sunk.length);
+    $('#left').replaceChildren(el('small', {}, seat >= 0 ? t('Still to find') : v.players[1] ? nameOf(v.players[1]) : ''), ...SHIPS.map((n) => { const k = sunk.indexOf(n); if (k >= 0) sunk.splice(k, 1); return el('div.boat' + (k >= 0 ? '.down' : ''), { role: 'img', 'aria-label': `${n}${k >= 0 ? ', ' + t('sunk') : ''}` }, range(n, () => el('i'))); }));
+    big.show([]); little.show([]);
+    stages.forEach((stage) => stage.redraw());
+    const owed = seat >= 0 && v.isOn && !v.isOver && duty(s, seat, own);
+    if (owed) owe(owed);
+  }
+});
+</script>

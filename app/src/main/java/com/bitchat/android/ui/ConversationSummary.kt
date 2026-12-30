@@ -10,6 +10,7 @@ import com.bitchat.android.model.DeliveryStatus
 import com.bitchat.android.model.MessageReactionCodec
 import com.bitchat.android.model.ReactionHistory
 import com.bitchat.android.model.mediaFileName
+import com.bitchat.android.model.miniAppInvite
 import com.bitchat.android.services.PrivateMessageArrivalOrder
 
 /**
@@ -26,6 +27,8 @@ internal data class ConversationSummary(
     val latestMessagePreview: String,
     /** Emoji of the latest message when it is a reaction; shown instead of the preview. */
     val latestReaction: String? = null,
+    /** Name of the mini app the latest message invites to; shown instead of the preview. */
+    val latestMiniApp: String? = null,
     val latestMessageIsOutgoing: Boolean = false,
     val latestDeliveryStatus: DeliveryStatus? = null,
     val transport: DirectMessageTransport,
@@ -118,6 +121,7 @@ internal fun buildConversationSummaries(
             latestMessageType = preview.type,
             latestMessagePreview = preview.conversationPreview(),
             latestReaction = MessageReactionCodec.parse(preview)?.emoji,
+            latestMiniApp = preview.miniAppInvite?.name,
             latestMessageIsOutgoing = isOutgoing(preview),
             latestDeliveryStatus = preview.deliveryStatus,
             transport = if (isNostrConversation) {
@@ -161,6 +165,7 @@ internal fun buildGroupConversationSummaries(
         latestMessageType = preview?.type ?: BitchatMessageType.Message,
         latestMessagePreview = preview?.conversationPreview().orEmpty(),
         latestReaction = preview?.let(MessageReactionCodec::parse)?.emoji,
+        latestMiniApp = preview?.miniAppInvite?.name,
         latestMessageIsOutgoing = preview != null && isOutgoing(preview),
         latestDeliveryStatus = preview?.deliveryStatus,
         transport = DirectMessageTransport.MESH,

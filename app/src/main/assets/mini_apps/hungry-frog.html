@@ -1,0 +1,86 @@
+<!doctype html>
+<title>Hungry frog</title>
+<meta name="description" content="Wait for the fly and catch it first. Leave the bees alone.">
+<meta name="bitchat-icon" content="🐸">
+<meta name="bitchat-players" content="2-8">
+<!--kit-->
+<style>
+  #pond { position: relative; width: min(100%, calc((var(--room) - 124px) * (700 / 760))); margin: 0 auto; border-radius: 28px; overflow: hidden; box-shadow: var(--shadow); touch-action: none; }
+  #times { display: flex; flex-direction: column; gap: 4px; min-height: 40px; } .time { display: flex; align-items: center; gap: 10px; min-height: 32px; font-weight: 600; } .time b { margin-inline-start: auto; font-variant-numeric: tabular-nums; } .time.first { color: var(--green); }
+</style>
+<main><div id="pond"><canvas></canvas></div><div id="words"><div id="status" role="status"></div><div id="hint"></div></div><div id="actions"></div><div id="times"></div><div class="grow"></div></main>
+<script>
+// Each phone shows the fly after the same wait and measures its own finger, so a slow link costs nobody anything.
+const ROUNDS = 5, W = 700, H = 760, FROG = [350, 640], LATE = 4000;
+let view, bout = null, tongue = 0, belly = 0, blink = 0;
+const bug = (x, y, c, isBee, t) => {
+  c.save(); c.translate(x, y); c.rotate(Math.sin(t / 90) * 0.15); const f = Math.sin(t / 12) * 0.5 + 0.6;
+  c.fillStyle = 'rgba(255,255,255,.75)'; for (const k of [-1, 1]) { c.save(); c.rotate(k * f); c.beginPath(); c.ellipse(k * 24, -18, 25, 13, k * 0.4, 0, 7); c.fill(); c.restore(); }
+  c.fillStyle = isBee ? '#e8b63c' : '#37414a'; c.beginPath(); c.ellipse(0, 0, 19, 24, 0, 0, 7); c.fill();
+  if (isBee) { c.fillStyle = '#3a2f25'; c.fillRect(-19, -7, 38, 7); c.fillRect(-16, 9, 32, 7); } else { c.fillStyle = '#b3423a'; c.beginPath(); c.arc(-9, -16, 9, 0, 7); c.arc(9, -16, 9, 0, 7); c.fill(); }
+  c.restore();
+};
+function draw(c, w, h, ms) {
+  const now = performance.now(); c.save(); c.scale(w / W, w / W);
+  const g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#5f9c9a'); g.addColorStop(1, '#2f6469'); c.fillStyle = g; c.fillRect(0, 0, W, H);
+  c.strokeStyle = 'rgba(255,255,255,.12)'; c.lineWidth = 4; for (let i = 0; i < 5; i++) { const r = (now / 28 + i * 90) % 450; c.globalAlpha = 1 - r / 450; c.beginPath(); c.ellipse(FROG[0], FROG[1] + 40, r + 90, (r + 90) * 0.42, 0, 0, 7); c.stroke(); } c.globalAlpha = 1;
+  for (const [x, y, r] of [[90, 130, 62], [610, 90, 78], [70, 470, 70], [640, 420, 54]]) { const d = Math.sin(now / 1600 + x) * 6; c.fillStyle = '#5d8a4f'; c.beginPath(); c.moveTo(x, y + d); c.ellipse(x, y + d, r, r * 0.62, 0, 0.5, 6); c.fill(); c.fillStyle = 'rgba(255,255,255,.1)'; c.beginPath(); c.ellipse(x - 8, y + d - 6, r * 0.6, r * 0.3, 0, 0, 7); c.fill(); }
+  c.fillStyle = '#e7a3b3'; for (let i = 0; i < 6; i++) { c.save(); c.translate(612, 78); c.rotate(i * 1.05); c.beginPath(); c.ellipse(0, -17, 9, 19, 0, 0, 7); c.fill(); c.restore(); } c.fillStyle = '#f3d67a'; c.beginPath(); c.arc(612, 78, 9, 0, 7); c.fill();
+  c.fillStyle = '#6fa05c'; c.beginPath(); c.ellipse(FROG[0], FROG[1] + 58, 190, 62, 0, 0, 7); c.fill(); c.fillStyle = 'rgba(255,255,255,.1)'; c.beginPath(); c.ellipse(FROG[0], FROG[1] + 50, 160, 44, 0, 0, 7); c.fill();
+  const b = bout && bout.plan, t = bout ? now - bout.start : 0;
+  let target = null;
+  if (b) {
+    for (const bee of b.bees) if (t > bee.at && t < bee.at + 900 && !bout.end) bug(bee.x + Math.sin(t / 130) * 16, bee.y + Math.cos(t / 170) * 12, c, true, now);
+    if (t > b.at && !bout.end) { target = [b.x + Math.sin(t / 100) * 9, b.y + Math.cos(t / 140) * 9]; bug(...target, c, false, now); if (!bout.isShown) { bout.isShown = true; tone(1500, { long: 0.05, loud: 0.05 }); } }
+    if (t > b.at + LATE && !bout.end) answer(LATE);
+  }
+  const breathe = Math.sin(now / 700) * 4 + belly * 14; belly = Math.max(0, belly - ms / 700); blink = blink > 0 ? blink - ms : Math.random() < 0.004 ? 160 : 0;
+  const [x, y] = FROG;
+  c.fillStyle = '#4f8f3f'; for (const k of [-1, 1]) { c.beginPath(); c.ellipse(x + k * 92, y + 44, 44, 26, k * 0.3, 0, 7); c.fill(); }
+  c.beginPath(); c.ellipse(x, y + 10, 92 + breathe, 66 + breathe * 0.6, 0, 0, 7); c.fill(); c.fillStyle = '#cfe0a0'; c.beginPath(); c.ellipse(x, y + 34, 62 + breathe, 40, 0, 0, 7); c.fill();
+  c.fillStyle = '#5ba24a'; c.beginPath(); c.ellipse(x, y - 44, 86, 50, 0, 0, 7); c.fill();
+  const eye = target || [x + Math.sin(now / 1900) * 200, 300];
+  for (const k of [-1, 1]) { const ex = x + k * 48, ey = y - 88; c.fillStyle = '#5ba24a'; c.beginPath(); c.arc(ex, ey, 32, 0, 7); c.fill(); if (blink > 0) { c.strokeStyle = '#2f5c27'; c.lineWidth = 5; c.beginPath(); c.moveTo(ex - 18, ey); c.lineTo(ex + 18, ey); c.stroke(); continue; } c.fillStyle = '#fffdf2'; c.beginPath(); c.arc(ex, ey, 23, 0, 7); c.fill(); const a = Math.atan2(eye[1] - ey, eye[0] - ex); c.fillStyle = '#20301c'; c.beginPath(); c.arc(ex + Math.cos(a) * 9, ey + Math.sin(a) * 9, 12, 0, 7); c.fill(); }
+  c.strokeStyle = '#2f5c27'; c.lineWidth = 6; c.lineCap = 'round'; c.beginPath(); c.arc(x, y - 62, 44, 0.45, 2.7); c.stroke();
+  if (tongue > 0 && bout && bout.end) { tongue = Math.max(0, tongue - ms / 330); const k = Math.sin(tongue * 3.14), [tx, ty] = bout.end; c.strokeStyle = '#d9697c'; c.lineWidth = 20; c.beginPath(); c.moveTo(x, y - 24); c.lineTo(x + (tx - x) * k, y - 24 + (ty - y + 24) * k); c.stroke(); c.fillStyle = '#e8899a'; c.beginPath(); c.arc(x + (tx - x) * k, y - 24 + (ty - y + 24) * k, 19, 0, 7); c.fill(); if (tongue === 0) belly = 1; }
+  c.restore();
+}
+const stage = Stage($('#pond canvas'), { aspect: W / H, isLive: true, draw });
+function answer(ms) { if (!bout || bout.isSent) return; bout.isSent = true; bout.end = bout.end || [350, 300]; const plan = bout; match.move({ n: plan.n, ms: Math.max(60, Math.round(ms)) }); }
+$('#pond').addEventListener('pointerdown', (e) => {
+  if (!bout || bout.isSent) return;
+  const [x, y] = stage.at(e).map((v, i) => v * (i ? H : W)), t = performance.now() - bout.start, b = bout.plan;
+  if (t < 250) return;
+  bout.end = [x, y]; tongue = 1; play('whoosh');
+  if (t > b.at && Math.hypot(x - b.x, y - b.y) < 95) { play('pop'); buzz('success'); answer(t - b.at); } else if (t > b.at) { bout.end = null; tongue = 0; } else { play('no'); buzz('error'); toast(t('Too soon'), 1200); answer(LATE); }
+});
+const plan = (s) => { const r = Random(`${s.seed}|${s.n}`), at = 1500 + r.int(3800), spot = () => ({ x: 90 + r.int(520), y: 90 + r.int(330) }); return { at, ...spot(), bees: range(r.int(3), () => ({ at: 700 + r.int(Math.max(1, at - 1300)), ...spot() })) }; };
+const match = Game({
+  seats: [2, 8], isFree: true, bots: 2, botWait: 900,
+  setup: ({ n, random }) => ({ seed: random.int(1e9), size: n, n: 0, ready: Array(n).fill(false), times: Array(n).fill(null), past: [], points: Array(n).fill(0) }),
+  canAct: (s, seat) => !s.ready[seat],
+  play(s, d, seat) {
+    if (!d || d.n !== s.n) return false;
+    if (d.ready) { if (s.ready[seat]) return false; s.ready[seat] = true; return; }
+    if (s.ready.includes(false) || s.times[seat] !== null || !isInt(d.ms, 60, LATE)) return false;
+    s.times[seat] = d.ms;
+    if (s.times.includes(null)) return;
+    const top = Math.min(...s.times); if (top < LATE) s.times.forEach((x, i) => { if (x === top) s.points[i]++; });
+    s.past.push(s.times); s.n++; s.times = Array(s.size).fill(null); s.ready = Array(s.size).fill(false);
+  },
+  result(s) { if (s.n < ROUNDS) return null; const top = Math.max(...s.points); return { winner: range(s.size).filter((i) => s.points[i] === top) }; },
+  points: (s, seat) => s.points[seat],
+  bot(s, seat, random) { if (!s.ready[seat]) return { n: s.n, ready: 1 }; if (s.ready.includes(false) || s.times[seat] !== null || s.times[0] === null) return null; return { n: s.n, ms: 330 + random.int(420) }; },
+  sound: (v) => (v.last.data.ready ? 'tap' : ''),
+  status: (s, v) => (s.ready.includes(false) ? (v.isMine ? '' : t('Waiting for the others')) : s.times[Math.max(0, v.seat)] === null ? t('Wait for the fly') : t('Waiting for the others')) || ' ',
+  buttons(s, v, add) { if (v.isMine) add(t('Ready'), () => match.move({ n: s.n, ready: 1 })); },
+  render(v) {
+    view = v; const { state: s, seat } = v, id = `${match.match.round}.${s.n}.${match.isPractice}`;
+    if (!v.isOn || v.isOver || s.ready.includes(false)) bout = null;
+    else if (seat >= 0 && s.times[seat] === null && (!bout || bout.id !== id)) bout = { id, n: s.n, start: performance.now(), plan: plan(s) };
+    const last = s.past[s.past.length - 1];
+    $('#times').style.minHeight = v.isOn ? s.size * 36 + 'px' : '';
+    $('#times').replaceChildren(...(last && s.ready.includes(false) ? range(s.size).sort((a, b) => last[a] - last[b]).map((i, k) => el('div.time' + (k ? '' : '.first') + (v.isNew && v.last.data.ms ? '.rise' : ''), {}, face(v.players[i]), shownName(v.players[i]), el('b', {}, last[i] >= LATE ? '–' : `${number(last[i])} ms`))) : []));
+  }
+});
+</script>

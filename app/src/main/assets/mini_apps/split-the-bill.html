@@ -1,0 +1,94 @@
+<!doctype html>
+<title>Split the bill</title>
+<meta name="description" content="Who paid what, and who owes whom at the end">
+<meta name="bitchat-icon" content="💸">
+<meta name="bitchat-players" content="2-64">
+<!--kit-->
+<style>
+  #sum { display: flex; align-items: center; gap: 14px; min-height: 124px; } #sum svg { flex: none; width: 112px; } #sum div { flex: 1; min-width: 0; } #sum b { display: block; font-size: 23px; line-height: 1.2; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; } #sum span { color: var(--muted); font-size: 14px; }
+  .plus { color: var(--green); } .minus { color: var(--red); } .to { color: var(--muted); } [dir=rtl] .to { transform: scaleX(-1); } .debt { flex-wrap: wrap; gap: 6px 9px; } .debt .pill { min-height: 48px; padding: 0 16px; } .debt .names { flex: 1 1 60%; display: flex; align-items: center; gap: 8px; font-weight: 600; min-width: 0; overflow-wrap: anywhere; }
+  .price { display: flex; align-items: center; gap: 8px; } .price .field { flex: 1; min-width: 0; } .price .pill { min-width: 66px; min-height: 66px; padding: 0 12px; border-radius: 20px; font-size: 22px; } #amount { font-size: 34px; font-weight: 700; text-align: center; } .own { display: flex; align-items: center; gap: 10px; } .own span { flex: 1; min-width: 0; font-weight: 600; } .own .field { width: 120px; text-align: end; }
+</style>
+<main class="tool"><div class="list"></div><div id="actions"></div></main>
+<script>
+// A bill says who paid how much for whom. Balances are in hundredths and always add up to nothing.
+const CAT = () => `<svg viewBox="0 0 200 150" aria-hidden="true"><path d="M56 60L50 28q14 2 28 16zM144 60l6-32q-14 2-28 16z" fill="#e2a37f"/><ellipse cx="100" cy="94" rx="68" ry="50" fill="#e8b08f"/><path d="M84 47q16-4 32 0" stroke="#7a4f3a" stroke-width="6" stroke-linecap="round"/><path d="M62 128v14M82 136v8M118 136v8M138 128v14" stroke="#d3946f" stroke-width="13" stroke-linecap="round"/><path d="M167 90q23 0 18-22" stroke="#d3946f" stroke-width="9" fill="none" stroke-linecap="round"/><path d="M68 84q7-9 14 0M118 84q7-9 14 0" stroke="#4a342a" stroke-width="4" fill="none" stroke-linecap="round"/><path d="M95 95h10l-5 6zM100 101q-6 9-13 3M100 101q6 9 13 3" stroke="#4a342a" stroke-width="3" fill="#c7685a" stroke-linecap="round" stroke-linejoin="round"/><path d="M44 94l-20-4M45 102l-20 4M156 94l20-4M155 102l20 4" stroke="#b98468" stroke-width="2.500" stroke-linecap="round"/><ellipse cx="66" cy="101" rx="9" ry="6" fill="#dd7f70" opacity=".5"/><ellipse cx="134" cy="101" rx="9" ry="6" fill="#dd7f70" opacity=".5"/></svg>`.replace(/\.500/g, '.5');
+const SIGNS = ['', '€', '$', '£', '¥', '₹', '₩', '₺', '₽', 'CHF', 'kr', 'zł', 'R$', '฿', '₿', 'sats'];
+let state = null;
+const price = (n) => (state && state.sign ? `${money(n)}\u00a0${state.sign}` : money(n));
+/** What each one's part of a bill is. What does not divide goes to the first ones, a hundredth each. */
+const partsOf = (b) => (b.own ? b.own : b.among.map((id, i) => [id, Math.floor(b.sum / b.among.length) + (i < b.sum % b.among.length ? 1 : 0)]));
+function balances(s) {
+  const sum = {};
+  for (const b of s.bills) { sum[b.by] = (sum[b.by] || 0) + b.sum; for (const [id, n] of partsOf(b)) sum[id] = (sum[id] || 0) - n; }
+  return sum;
+}
+/** Whoever owes most pays whoever gets most, until all is square. */
+function debts(s) {
+  const list = Object.entries(balances(s)).map(([id, v]) => ({ id, v })), out = [];
+  for (;;) {
+    list.sort((a, b) => a.v - b.v || (a.id < b.id ? -1 : 1));
+    const a = list[0], b = list[list.length - 1];
+    if (!a || !(a.v < 0) || !(b.v > 0)) return out;
+    const n = Math.min(-a.v, b.v);
+    out.push([a.id, b.id, n]); a.v += n; b.v -= n;
+  }
+}
+const isShare = (x, sum) => Array.isArray(x) && x.length > 0 && x.length <= 64 && x.every((p) => Array.isArray(p) && isPerson(p[0]) && isInt(p[1], 1, 1e10)) && new Set(x.map(([id]) => id)).size === x.length && x.reduce((a, [, n]) => a + n, 0) === sum;
+const shared = Shared({
+  init: () => ({ bills: [], sign: '' }),
+  apply(s, d, from) {
+    if (isInt(d.sum, 1, 1e10) && isWritten(d.id, 20) && isPerson(d.by) && !s.bills.some((b) => b.id === d.id)) {
+      const isEqual = Array.isArray(d.among) && d.among.length > 0 && d.among.length <= 64 && d.among.every(isPerson) && new Set(d.among).size === d.among.length;
+      if (isEqual || isShare(d.own, d.sum)) s.bills.push({ id: d.id, from, by: d.by, sum: d.sum, what: String(d.what || '').slice(0, 60), back: !!d.back, among: isEqual ? d.among : null, own: isEqual ? null : d.own });
+    }
+    if (d.gone) s.bills = s.bills.filter((b) => b.id !== d.gone || (b.from !== from && from !== bitchat.host));
+    if (SIGNS.includes(d.sign)) s.sign = d.sign;
+  },
+  heard(s, m) { play(m.data.sum ? 'coin' : 'slide'); },
+  render(s, isNew) {
+    state = s;
+    const list = debts(s), mine = balances(s)[bitchat.me] || 0, spent = s.bills.filter((b) => !b.back).reduce((a, b) => a + b.sum, 0);
+    $('.list').replaceChildren(...(!s.bills.length ? [el('div.empty', {}, el('div', { html: CAT(), style: { width: '200px', margin: '0 auto 8px' } }), ABOUT)] : [
+      el('div.card', { id: 'sum' }, el('div', {}, el('b' + (mine > 0 ? '.plus' : mine < 0 ? '.minus' : ''), {}, mine > 0 ? t('You get {0}', price(mine)) : mine < 0 ? t('You owe {0}', price(-mine)) : t('All square')), el('span', {}, t('Spent so far: {0}', price(spent)))), el('div', { html: CAT(), style: { flex: 'none' } })),
+      ...(list.length ? [caption(t('To settle up')), el('div.card.lines', {}, list.map(([a, b, n]) => el('div.line.debt', {}, el('div.names', { 'aria-label': `${shownName(a)} → ${shownName(b)}` }, face(a), shownName(a), el('span.to', {}, '→'), face(b), shownName(b)), el('b', {}, price(n)),
+        [a, b].includes(bitchat.me) || a[0] === '+' || b[0] === '+' ? sureButton(t('Paid back'), t('Tap again to confirm'), () => sendSoon({ id: newId(), sum: n, by: a, among: [b], back: 1 })) : null)))] : []),
+      caption(t('Paid')), el('div.card.lines', {}, s.bills.slice().reverse().map((b, i) => el('button.line' + (isNew && !i ? '.rise' : ''), { onclick: () => details(b) }, face(b.by), el('div.what', { dir: 'auto' }, b.back ? '🤝' : b.what || '·', el('small', {}, `${shownName(b.by)} → ${partsOf(b).map(([id]) => shownName(id)).join(', ')}`)), el('b', {}, price(b.sum)))))]));
+    $('#actions').replaceChildren(el('button.pill', { onclick: pay }, t('Add a bill')));
+  }
+});
+function details(b) {
+  sheet(b.back ? t('Paid back') : b.what || t('Paid'), (close) => [caption(t('Paid by')), el('div.card.lines', {}, el('div.line', {}, face(b.by), el('div.what', {}, shownName(b.by)), el('b', {}, price(b.sum)))),
+    caption(t('Shared by')), el('div.card.lines', {}, partsOf(b).map(([id, n]) => el('div.line', {}, face(id), el('div.what', {}, shownName(id)), el('b', {}, price(n))))),
+    ...(b.from === bitchat.me || bitchat.me === bitchat.host ? [sureButton(t('Remove'), t('Tap again to confirm'), () => { close(); sendSoon({ gone: b.id }); })] : [])]);
+}
+function pay() {
+  const guests = [...new Set(state.bills.flatMap((b) => [b.by, ...partsOf(b).map(([id]) => id)]))].filter((id) => id[0] === '+');
+  const by = [bitchat.me], among = bitchat.players.map((p) => p.id).concat(guests), own = {};
+  let isEqual = true;
+  sheet(t('Add a bill'), (close) => {
+    const amount = moneyField('0'), what = field(t('What for'), { max: 60 }), way = el('div'), signs = el('div.chips', { hidden: true }), sign = el('button.pill.soft', { 'aria-label': t('Currency'), onclick: () => { signs.hidden = !signs.hidden; play('tap'); } }), parts = el('div.part'), left = el('div.muted.small.center');
+    amount.id = 'amount'; amount.setAttribute('aria-label', t('How much')); amount.oninput = () => count();
+    const people = peopleChips(among, { guests: true, all: guests, onchange: () => look() });
+    const owned = () => among.map((id) => [id, own[id] || 0]).filter(([, n]) => n);
+    const count = () => {
+      const n = cents(amount.value) || 0;
+      left.textContent = isEqual ? (n && among.length ? `${number(among.length)} × ${price(Math.floor(n / among.length))}` : '\u00a0') : t('Still to share: {0}', price(n - owned().reduce((a, [, x]) => a + x, 0)));
+    };
+    // Counts for all bills, also those that are there already.
+    const pick = () => { sign.textContent = state.sign || '¤'; signs.replaceChildren(...SIGNS.map((x) => el('button.chip' + (x === state.sign ? '.on' : ''), { onclick: () => { state.sign = x; signs.hidden = true; pick(); count(); sendSoon({ sign: x }); } }, x || '–'))); };
+    const look = () => {
+      way.replaceChildren(tabs([[true, t('Equal parts')], [false, t('Own amounts')]], isEqual, (x) => { isEqual = x; look(); }));
+      parts.replaceChildren(...(isEqual ? [] : among.map((id) => { const f = moneyField('0', own[id]); f.setAttribute('aria-label', shownName(id)); f.oninput = () => { own[id] = cents(f.value) || 0; count(); }; return el('label.own', {}, face(id), el('span', {}, shownName(id)), f); })));
+      count();
+    };
+    pick(); look(); setTimeout(() => amount.focus(), 60);
+    return [el('div.price', {}, amount, sign), signs, what, caption(t('Paid by')), peopleChips(by, { one: true, guests: true, all: guests }), caption(t('Shared by')), people, way, parts, left, el('button.pill', { onclick: () => {
+      const n = cents(amount.value), share = owned();
+      if (!n) { play('no'); amount.focus(); return; }
+      if (!among.length || (!isEqual && !isShare(share, n))) { play('no'); left.classList.remove('shake'); void left.offsetWidth; left.classList.add('shake'); return; }
+      close(); sendSoon({ id: newId(), sum: n, by: by[0], what: what.value.trim(), ...(isEqual ? { among: among.slice().sort() } : { own: share }) });
+    } }, t('Add'))];
+  });
+}
+</script>

@@ -1178,6 +1178,47 @@
     <string name="photo_capture_failed">写真を撮影できませんでした</string>
     <string name="cd_shutter">写真を撮るか動画を録画</string>
     <string name="cd_stop_recording">録画を停止</string>
+
+    <!-- Mini apps -->
+    <string name="mini_app">ミニアプリ</string>
+    <string name="mini_apps_title">アプリ</string>
+    <string name="mini_apps_explanation">一緒に開くアプリを選んでください。アプリが送る内容はこのチャットの中だけに留まります。</string>
+    <string name="mini_apps_for_two">ふたりで</string>
+    <string name="mini_apps_for_groups">パーティーゲーム</string>
+    <string name="mini_apps_useful">便利ツール</string>
+    <string name="mini_apps_together">みんなで</string>
+    <string name="mini_apps_alone">ひとりで</string>
+    <string name="mini_apps_added">追加済み</string>
+    <string name="mini_app_add">アプリを追加</string>
+    <string name="mini_app_add_hint">すべてを含む1つのHTMLファイル（最大512 KB）</string>
+    <string name="mini_app_not_an_app">512 KB以下のHTMLファイルではありません</string>
+    <string name="mini_app_no_space">これ以上アプリを追加できません。先に1つ削除してください。</string>
+    <string name="mini_app_remove">アプリを削除</string>
+    <string name="mini_app_preview">ミニアプリ: %1$s</string>
+    <string name="mini_app_open">開く</string>
+    <string name="mini_app_news">新着あり</string>
+    <string name="mini_app_alone">まだほかに誰もいません</string>
+    <string name="mini_app_loading">アプリを取得中</string>
+    <string name="mini_app_loading_hint">このチャットの誰かから届くアプリです。インターネットやほかのチャットにはアクセスできません。</string>
+    <string name="mini_app_unavailable">アプリを取得できませんでした</string>
+    <string name="mini_app_unavailable_hint">アプリを持っている人が圏内にいるかオンラインである必要があります。</string>
+    <string name="mini_app_needs_update">新しいBitChatが必要です</string>
+    <string name="mini_app_needs_update_hint">このアプリを開くにはBitChatを更新してください。</string>
+    <string name="mini_app_old_engine">Android System WebViewが古すぎます</string>
+    <string name="mini_app_old_engine_hint">アプリを開くには更新してください。このバージョンではアプリをインターネットから隔離できません。</string>
+    <string name="mini_app_left">このアプリは開けません</string>
+    <string name="mini_app_left_hint">開けるのはチャットの参加者だけです。</string>
+    <string name="mini_app_closed">%1$sを閉じました</string>
+    <string name="mini_app_stopped">アプリが停止しました</string>
+    <string name="mini_app_stopped_hint">送信した内容は保存されています。</string>
+    <string name="cd_open_mini_apps">アプリを開く</string>
+    <string name="cd_app_options">アプリのオプション</string>
+    <plurals name="mini_app_joined">
+        <item quantity="other">%d人が参加</item>
+    </plurals>
+    <plurals name="mini_app_here">
+        <item quantity="other">%d人がここにいます</item>
+    </plurals>
     <string name="friend_invite_title">友だちを招待・追加</string>
     <string name="friend_invite_tab_my_invite">自分の招待</string>
     <string name="friend_invite_tab_add_friend">友だちを追加</string>

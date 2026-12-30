@@ -114,6 +114,9 @@ abstract class MeshGroupEnvironment(
     /** Requires a peer ID from [connectedPeerID]. */
     fun sendVoiceFrame(peerID: String, packet: ByteArray) = mesh.sendVoiceFrame(peerID, packet)
 
+    /** Requires a peer ID from [connectedPeerID]. */
+    fun sendMiniAppFrame(frame: ByteArray, peerID: String) = mesh.sendMiniAppFrame(frame, peerID)
+
     override fun broadcastMessage(payload: ByteArray, recordForGossip: Boolean) =
         mesh.broadcastGroupMessage(payload, recordForGossip)
 

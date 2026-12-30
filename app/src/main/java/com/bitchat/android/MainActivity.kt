@@ -19,6 +19,8 @@ import android.util.Log
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import com.bitchat.android.ui.miniapps.MiniAppScreen
+import com.bitchat.android.ui.miniapps.MiniAppsScreen
 import com.bitchat.android.ui.notices.NoticesScreen
 import com.bitchat.android.ui.notices.NoticesViewModel
 import androidx.compose.foundation.layout.fillMaxSize
@@ -67,6 +69,8 @@ import com.bitchat.android.navigation.PrivateChatRoute
 import com.bitchat.android.services.ContactIdentityResolver
 import com.bitchat.android.ui.rememberBlockedPeople
 import com.bitchat.android.ui.SharedMediaScreen
+import com.bitchat.android.navigation.MiniAppRoute
+import com.bitchat.android.navigation.MiniAppsRoute
 import com.bitchat.android.navigation.SharedMediaRoute
 import com.bitchat.android.navigation.ScreenTransitions
 import com.bitchat.android.navigation.SecurityVerificationRoute
@@ -514,6 +518,10 @@ class MainActivity : OrientationAwareActivity() {
                                 },
                                 onOpenWalkieTalkie = { target ->
                                     navigator.goTo(target.toRoute())
+                                },
+                                onOpenMiniApps = { navigator.goTo(MiniAppsRoute(route.conversationID)) },
+                                onOpenMiniApp = { invite, host ->
+                                    navigator.goTo(MiniAppRoute(route.conversationID, invite, host))
                                 }
                             )
                         }
@@ -541,6 +549,31 @@ class MainActivity : OrientationAwareActivity() {
                         entry<SharedMediaRoute> { route ->
                             SharedMediaScreen(
                                 conversationID = route.conversationID,
+                                viewModel = chatViewModel,
+                                onDismiss = { navigator.remove(route) },
+                                onLeft = { endChatUnlessStillOpen(route, navigator) }
+                            )
+                            ResumeChatEffect(route, navigator)
+                        }
+
+                        entry<MiniAppsRoute> { route ->
+                            MiniAppsScreen(
+                                conversationID = route.conversationID,
+                                viewModel = chatViewModel,
+                                onDismiss = { navigator.remove(route) },
+                                onLeft = { endChatUnlessStillOpen(route, navigator) },
+                                onOpen = { invite ->
+                                    navigator.replaceIfTop(route, MiniAppRoute(route.conversationID, invite))
+                                }
+                            )
+                            ResumeChatEffect(route, navigator)
+                        }
+
+                        entry<MiniAppRoute> { route ->
+                            MiniAppScreen(
+                                conversationID = route.conversationID,
+                                inviteText = route.invite,
+                                host = route.host,
                                 viewModel = chatViewModel,
                                 onDismiss = { navigator.remove(route) },
                                 onLeft = { endChatUnlessStillOpen(route, navigator) }

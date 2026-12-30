@@ -1,0 +1,49 @@
+<!doctype html>
+<title>Nine boards</title>
+<meta name="description" content="Where you play in a small board is the board the other must play in">
+<meta name="bitchat-icon" content="❌">
+<meta name="bitchat-players" content="2">
+<!--kit-->
+<style>
+  #field { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; direction: ltr; }
+  .small { position: relative; display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; padding: 6px; border-radius: 16px; background: var(--card); transition: box-shadow .25s, opacity .3s; }
+  .small.on { box-shadow: 0 0 0 3px var(--of); } .small.off { opacity: .55; }
+  .small button { aspect-ratio: 1; border-radius: 7px; background: var(--sunken); display: grid; place-items: center; }
+  .small button.last { background: var(--line); }
+  svg { width: 70%; fill: none; stroke-width: 4; stroke-linecap: round; }
+  .x { stroke: var(--clay); } .o { stroke: var(--slate); }
+  .drawn path, .drawn circle { stroke-dasharray: 60; animation: ink .3s ease-out both; } .drawn path + path { animation-delay: .15s; } @keyframes ink { from { stroke-dashoffset: 60; } }
+  .seal { position: absolute; inset: 0; display: grid; place-items: center; border-radius: 16px; background: var(--card); } .seal svg { width: 82%; stroke-width: 3.4; } .seal.none { background: transparent; pointer-events: none; }
+</style>
+<main><div class="grow"></div><div id="field"></div><div id="words"><div id="status" role="status"></div><div id="hint"></div></div><div id="actions"></div><div class="grow"></div></main>
+<script>
+const LINES = [[0, 1, 2], [3, 4, 5], [6, 7, 8], [0, 3, 6], [1, 4, 7], [2, 5, 8], [0, 4, 8], [2, 4, 6]];
+const won = (b) => { const l = LINES.find((x) => b[x[0]] !== null && b[x[0]] !== 2 && x.every((i) => b[i] === b[x[0]])); return l ? b[l[0]] : b.includes(null) ? null : 2; };
+const sign = (seat, isNew) => { const s = el('svg.' + (seat ? 'o' : 'x') + (isNew ? '.drawn' : ''), { viewBox: '0 0 24 24' }); s.innerHTML = seat ? '<circle cx="12" cy="12" r="8"/>' : '<path d="M5 5l14 14"/><path d="M19 5L5 19"/>'; return s; };
+const moves = (s) => range(81).filter((i) => (s.next === null || Math.floor(i / 9) === s.next) && s.big[Math.floor(i / 9)] === null && s.b[Math.floor(i / 9)][i % 9] === null);
+const near = (b, seat) => LINES.reduce((sum, l) => { const m = l.filter((i) => b[i] === seat).length, o = l.some((i) => b[i] === 1 - seat || b[i] === 2); return sum + (o ? 0 : [0, 1, 5, 0][m]); }, 0);
+const match = Game({
+  seats: 2, colors: [INKS.clay, INKS.slate], depth: 5,
+  setup: () => ({ turn: 0, next: null, last: -1, big: Array(9).fill(null), b: range(9, () => Array(9).fill(null)) }),
+  moves,
+  play(s, i, seat) {
+    if (!isInt(i, 0, 80) || !moves(s).includes(i)) return false;
+    const at = Math.floor(i / 9);
+    s.b[at][i % 9] = seat; s.big[at] = won(s.b[at]); s.last = i;
+    s.next = s.big[i % 9] === null ? i % 9 : null; s.turn = 1 - seat;
+  },
+  result: (s) => { const w = won(s.big); return w === null ? null : { winner: w === 2 ? -1 : w }; },
+  rate: (s, seat) => 24 * (near(s.big, seat) - near(s.big, 1 - seat)) + s.b.reduce((sum, b, i) => sum + (s.big[i] === seat ? 30 : s.big[i] === 1 - seat ? -30 : near(b, seat) - near(b, 1 - seat)), 0),
+  points: (s, seat) => s.big.filter((x) => x === seat).length,
+  sound: (v) => (v.state.big[Math.floor(v.state.last / 9)] !== null ? 'coin' : 'tap'),
+  render({ state: s, isMine, isNew, isOver, isOn }) {
+    const can = moves(s);
+    $('#field').style.setProperty('--of', [INKS.clay, INKS.slate][s.turn]);
+    $('#field').replaceChildren(...s.b.map((b, i) => {
+      const isLive = isOn && !isOver && s.big[i] === null && (s.next === null || s.next === i);
+      return el('div.small' + (isLive ? '.on' : isOver ? '' : '.off'), {}, b.map((p, k) => el('button' + (s.last === i * 9 + k ? '.last' : ''), { 'aria-label': `${i + 1}.${k + 1} ${p === null ? '' : 'XO'[p]}`, onclick: () => isMine && can.includes(i * 9 + k) && match.move(i * 9 + k) }, p !== null && sign(p, isNew && s.last === i * 9 + k))),
+        s.big[i] !== null && el('div.seal' + (s.big[i] === 2 ? '.none' : '') + (isNew && Math.floor(s.last / 9) === i ? '.rise' : ''), {}, s.big[i] !== 2 && sign(s.big[i])));
+    }));
+  }
+});
+</script>

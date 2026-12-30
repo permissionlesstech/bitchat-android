@@ -447,6 +447,8 @@ private fun conversationPreviewText(conversation: ConversationSummary): String {
     val text = when {
         conversation.latestReaction != null ->
             stringResource(R.string.reaction_preview, conversation.latestReaction)
+        conversation.latestMiniApp != null ->
+            stringResource(R.string.mini_app_preview, conversation.latestMiniApp)
         conversation.latestMessageType == BitchatMessageType.Image ->
             stringResource(R.string.reply_preview_photo)
         conversation.latestMessageType == BitchatMessageType.Audio ->

@@ -452,6 +452,12 @@ internal class TestEnvironment(
         )
     }
 
+    val appFrames = mutableListOf<Pair<Pair<String, String>, ByteArray>>()
+
+    override fun onMiniAppFrame(conversationID: String, fingerprint: String, frame: ByteArray) {
+        appFrames += conversationID to fingerprint to frame
+    }
+
     override fun text(id: GroupText, vararg arguments: Any) =
         (listOf("text", id) + arguments).joinToString("|")
 

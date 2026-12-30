@@ -1,0 +1,33 @@
+<!doctype html>
+<title>Wheel of fate</title>
+<meta name="description" content="Who does the dishes? Let the wheel say.">
+<meta name="bitchat-icon" content="🎡">
+<meta name="bitchat-players" content="1-64">
+<!--kit-->
+<style>#ring { width: min(100%, calc(48 * var(--vh))); margin: 0 auto; position: relative; } #ring::before { content: ''; position: absolute; z-index: 2; top: -9px; left: 50%; margin-left: -15px; border: 15px solid transparent; border-top: 27px solid var(--ink); filter: drop-shadow(0 2px 2px rgba(0,0,0,.3)); } #items { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; } #items .chip { padding-inline-end: 6px; max-width: 100%; overflow-wrap: anywhere; } #items i { width: 14px; height: 14px; border-radius: 50%; background: var(--of); flex: none; } #items svg { width: 18px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; } #items .x { width: 34px; height: 40px; display: grid; place-items: center; color: var(--muted); }</style>
+<main><div id="ring"><div><canvas></canvas></div></div><div id="words"><div id="status" role="status"></div><div id="hint"></div></div><div id="actions"></div><div id="items"></div></main>
+<script>
+const TINT = ['#c8734f', '#4f7390', '#d9b44a', '#6f8f63', '#7d5f92', '#4f918b', '#d98a9a', '#8a6a52']; let angle = 0, spin = null, ticked = 0;
+const tint = (i, n) => TINT[i % 8 === 0 && i === n - 1 && i ? 4 : i % 8];
+const stage = Stage($('#ring canvas'), { draw(c, w) {
+  const s = shared.state; if (!s) return; const r = w / 2 - 7, n = s.items.length || 1, now = performance.now();
+  if (spin) { const t = clamp((now - spin.at) / spin.ms, 0, 1); angle = spin.from + (spin.to - spin.from) * (1 - (1 - t) ** 3.4); const tick = Math.floor(angle / (Math.PI * 2) * n); if (tick !== ticked) { ticked = tick; tone(900, { long: 0.03, kind: 'triangle', loud: 0.1 }); } if (t === 1) { spin = null; confetti(undefined, 70); play('win'); buzz('success'); setTimeout(() => shared.show(), 0); } }
+  c.clearRect(0, 0, w, w); c.save(); c.translate(w / 2, w / 2); c.fillStyle = 'rgba(40,30,20,.13)'; c.beginPath(); c.arc(0, 5, r + 3, 0, 7); c.fill(); c.fillStyle = '#fffaf0'; c.beginPath(); c.arc(0, 0, r + 4, 0, 7); c.fill(); c.rotate(angle);
+  range(n, (i) => { const a = -Math.PI / 2 + i * Math.PI * 2 / n, b = a + Math.PI * 2 / n; c.fillStyle = s.items.length ? tint(i, n) : '#d8d0c2'; c.beginPath(); c.moveTo(0, 0); c.arc(0, 0, r - 4, a, b); c.fill(); if (n > 1) { c.strokeStyle = '#fffaf0'; c.lineWidth = 3; c.stroke(); } if (!s.items.length) return; c.save(); c.rotate((a + b) / 2); c.fillStyle = '#fff'; c.font = `700 ${clamp(w * 1.1 / n, 13, 24)}px system-ui, sans-serif`; c.textAlign = 'right'; c.textBaseline = 'middle'; let text = s.items[i].text; while (c.measureText(text).width > r * 0.62 && text.length > 2) text = [...text.replace(/…$/, '')].slice(0, -1).join('') + '…'; c.fillText(text, r * 0.88, 0); c.restore(); });
+  c.restore(); c.fillStyle = '#fffaf0'; c.beginPath(); c.arc(w / 2, w / 2, r * 0.17, 0, 7); c.fill(); c.fillStyle = '#2b2825'; c.beginPath(); c.arc(w / 2, w / 2, r * 0.07, 0, 7); c.fill(); if (spin) stage.redraw();
+} });
+const shared = Shared({
+  init: () => ({ items: [], spins: 0, won: null, pool: '' }),
+  apply(s, d, from, m) {
+    if (typeof d.add === 'string' && d.add.trim() && d.add.length <= 40 && s.items.length < 24) { s.items.push({ id: `${from}.${m.seq}`, text: d.add.trim(), from }); s.won = null; }
+    if (d.drop !== undefined) { s.items = s.items.filter((x) => x.id !== d.drop); s.won = null; }
+    if (typeof d.spin === 'string' && d.n === s.spins && s.items.length > 1) { s.pool = sha256(`${s.pool}|${d.spin}|${m.from}|${s.items.map((x) => x.text).join('|')}`); const r = Random(s.pool); s.at = r.int(s.items.length); s.rest = 0.12 + r.next() * 0.76; s.won = { text: s.items[s.at].text, by: from }; s.spins++; }
+  },
+  heard(s, m) { if (m.data.spin && s.won) { const n = s.items.length, turn = Math.PI * 2, goal = -(s.at + s.rest) * turn / n; angle %= turn; let to = goal; while (to < angle + turn * 5) to += turn; if (!isCalm) spin = { from: angle, to, at: performance.now(), ms: 4600 }; else angle = to; } else play('tap'); },
+  render(s) {
+    if (!spin && s.won && !shared.was) angle = -(s.at + s.rest) * Math.PI * 2 / s.items.length; shared.was = true; stage.redraw(); $('#status').textContent = spin ? ' ' : s.won ? s.won.text : s.items.length < 2 ? t('Put at least two things on it') : ''; $('#hint').textContent = s.items.length ? '' : t(ABOUT);
+    $('#actions').replaceChildren(...[el('button.pill', { disabled: !!spin || s.items.length < 2, onclick: () => send({ spin: secret(), n: s.spins }) }, t('Spin')), el('button.pill.soft', { disabled: !!spin, onclick: () => ask(t('Put on the wheel'), { max: 40, onDone: (add) => sendSoon({ add }) }) }, t('Add')), ...(!s.items.length ? [el('button.pill.soft', { onclick: () => bitchat.players.slice(0, 12).forEach((p) => sendSoon({ add: p.name })) }, t('Everyone here'))] : [])]);
+    $('#items').replaceChildren(...s.items.map((x, i) => el('div.chip', { style: { '--of': tint(i, s.items.length) } }, el('i'), el('span', { dir: 'auto' }, x.text), el('button.x', { 'aria-label': `${t('Remove')} ${x.text}`, html: `<svg viewBox="0 0 24 24">${ICONS.close}</svg>`, onclick: () => { if (!spin) sendSoon({ drop: x.id }); } }))));
+  }
+});
+</script>

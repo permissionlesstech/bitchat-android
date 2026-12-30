@@ -165,6 +165,12 @@ abstract class GroupEngine<E : MeshGroupEnvironment> protected constructor(
     /** Called once, when the group logic runs, to watch what only this app has. */
     protected open fun onStarted() = Unit
 
+    /** Called when a Noise session with this person is up or they came back into range. */
+    protected open fun onPeerConnected(fingerprint: String) = Unit
+
+    /** Called with what a mini app says in our private chat with this person. */
+    protected open fun onDirectMiniAppFrame(fingerprint: String, frame: ByteArray) = Unit
+
     /** Called when sharing our location starts, which has to go on in the background. */
     protected abstract fun onCrewSharingStarted()
 
@@ -476,6 +482,11 @@ abstract class GroupEngine<E : MeshGroupEnvironment> protected constructor(
             post { coordinator.onMessage(copy, viaNostr = false) }
         }
 
+        override fun onMiniAppFrame(remoteStaticKey: ByteArray, frame: ByteArray) {
+            val fingerprint = ContactIdentityResolver.fingerprintHex(remoteStaticKey)
+            post { onDirectMiniAppFrame(fingerprint, frame) }
+        }
+
         override fun onCrewBeacon(beacon: HeardCrewBeacon) = post {
             crewFinder.onBeacon(beacon)
             onCrewBeaconHeard(beacon)
@@ -494,7 +505,7 @@ abstract class GroupEngine<E : MeshGroupEnvironment> protected constructor(
         )
 
         override fun onPeerReady(peerID: String) = post {
-            environment.fingerprintOf(peerID)?.let(coordinator::onPeerConnected)
+            environment.fingerprintOf(peerID)?.let(::peerConnected)
         }
 
         private fun onMeshState(remoteStaticKey: ByteArray, kind: PendingState, payload: ByteArray) {
@@ -502,6 +513,11 @@ abstract class GroupEngine<E : MeshGroupEnvironment> protected constructor(
             val copy = payload.copyOf()
             post { coordinator.onState(sender, kind, copy) }
         }
+    }
+
+    private fun peerConnected(fingerprint: String) {
+        coordinator.onPeerConnected(fingerprint)
+        onPeerConnected(fingerprint)
     }
 
     /** A returning peer whose session survived does not report [meshHandler]'s onPeerReady. */
@@ -514,7 +530,7 @@ abstract class GroupEngine<E : MeshGroupEnvironment> protected constructor(
                 known = current
                 if (returned.isEmpty() || isSuspended) return@collect
                 returned.forEach { peerID ->
-                    environment.fingerprintOf(peerID)?.let(coordinator::onPeerConnected)
+                    environment.fingerprintOf(peerID)?.let(::peerConnected)
                 }
                 coordinator.flush()
             }

@@ -1,0 +1,419 @@
+<!doctype html>
+<title>Doodle wall</title>
+<meta name="description" content="One wall for everyone. Draw together at the same time.">
+<meta name="bitchat-icon" content="🎨">
+<meta name="bitchat-players" content="1-64">
+<!--kit-->
+<style>
+  main { gap: 8px; }
+  #top { display: flex; align-items: center; gap: 4px; margin-inline-end: -6px; } #people { flex: 1; min-width: 0; min-height: 48px; gap: 6px; overflow-x: auto; scrollbar-width: none; margin-inline-start: -16px; padding: 0 4px 0 16px; } #people::-webkit-scrollbar, .strip::-webkit-scrollbar, #book::-webkit-scrollbar { display: none; }
+  #people .chip { flex: none; min-height: 48px; padding: 0 14px 0 8px; box-shadow: none; transition: opacity .2s; } #people .chip:has(b) { gap: 8px; } #people .chip b { font-variant-numeric: tabular-nums; opacity: .6; } #top .icon { flex: none; color: var(--ink); } #top .icon[disabled] { opacity: .3; }
+  #sheet { width: 25px; height: 25px; border-radius: 8px; box-shadow: 0 0 0 2.5px var(--ink); transform: rotate(-7deg); }
+  #wall { flex: 1; display: grid; place-items: center; min-height: 0; } #wall .paper { width: min(100%, calc((100 * var(--vh) - 266px - var(--less)) / 1.32)); aspect-ratio: 1000/1320; border-radius: 26px; transition: background-color .4s; cursor: crosshair; } .short #wall .paper { width: min(100%, calc((100 * var(--vh) - 242px - var(--less)) / 1.32)); }
+  .paper svg { will-change: transform; } .paper svg g { transition: opacity .3s; } .paper .off { opacity: .07; } #frame { pointer-events: none; } #frame rect { fill: none; stroke: #fff; stroke-width: 9; } #frame rect + rect { stroke: #3f63d6; stroke-width: 4; stroke-dasharray: 14 12; } #frame circle { fill: #3f63d6; stroke: #fff; stroke-width: 7; } #frame path { fill: none; stroke: #fff; stroke-width: 6; stroke-linecap: round; stroke-linejoin: round; } .paper text { user-select: none; -webkit-user-select: none; } .bump { transform-box: fill-box; transform-origin: center; animation: land .45s var(--spring); } @keyframes land { from { transform: scale(1.7); opacity: 0; } }
+  .p0 { background: #fffdf6; } .p1 { background: #1b1a24; } .p2 { background: #d8b98e radial-gradient(rgba(90,60,25,.13) 1px, transparent 1.4px) 0 0/9px 9px; } .p3 { background: #2f5f86 linear-gradient(rgba(255,255,255,.13) 1px, transparent 1px) 0 0/22px 22px; background-image: linear-gradient(rgba(255,255,255,.13) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.13) 1px, transparent 1px); } .p4 { background: linear-gradient(#2c2f5c, #8a5a8c 45%, #ee9a7d 80%, #f8cf9a); } .p5 { background: #dcebdd radial-gradient(rgba(60,110,80,.28) 1.3px, transparent 1.7px) 0 0/20px 20px; }
+  .tag { position: absolute; padding: 4px 9px; border-radius: 99px 99px 99px 4px; background: var(--of); color: #fff; font-size: 12px; font-weight: 700; transform: translate(6px, -125%); max-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; pointer-events: none; transition: left .12s linear, top .12s linear; }
+  #empty { position: absolute; inset: 0; display: grid; place-items: center; align-content: center; gap: 10px; text-align: center; padding: 40px; color: #7b7268; pointer-events: none; } #empty svg { position: static; width: 150px; height: 88px; } .p1 #empty, .p3 #empty, .p4 #empty { color: rgba(255,255,255,.8); }
+  #dock { background: var(--card); border-radius: 28px; box-shadow: var(--shadow); padding: 6px 10px 8px; margin: 0 -6px; } #modes { display: flex; align-items: center; gap: 2px; } #modes .set { flex: 1; max-width: 262px; display: flex; padding: 4px; border-radius: 20px; background: var(--sunken); margin-inline-end: auto; } #modes .icon { flex: none; width: 46px; } #modes .set button { flex: 1; min-width: 0; height: 44px; border-radius: 16px; display: grid; place-items: center; color: var(--muted); transition: background .2s, color .2s; } #modes .set .on { background: var(--card); color: var(--ink); box-shadow: 0 1px 4px rgba(40,30,20,.16); } #modes svg { width: 25px; height: 25px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; } #modes .icon.on { color: var(--ink); background: var(--sunken); } #modes b { font-size: 19px; }
+  #tray { height: 68px; overflow: hidden; margin-top: 4px; display: flex; align-items: center; border-bottom: 1.5px solid var(--line); } .short #tray { height: 58px; } .short #dock { padding-block: 4px; }
+  .brush { flex: 1; min-width: 0; height: 100%; display: flex; justify-content: center; align-items: flex-start; } .brush svg { width: 41px; height: 90px; flex: none; transform: translateY(17px); transition: transform .3s var(--spring); filter: drop-shadow(0 2px 2px rgba(40,30,20,.2)); } .brush.on svg { transform: translateY(1px); }
+  .strip { flex: 1; min-width: 0; display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none; margin-inline-end: -10px; } .strip button { flex: none; width: 48px; height: 52px; border-radius: 17px; font-size: 30px; line-height: 1; transition: transform .2s var(--spring), background .2s; } .strip .on { background: var(--sunken); transform: scale(1.08); } #more { flex: none; width: 52px; height: 52px; margin-inline-end: 6px; border-radius: 18px; background: var(--action); color: var(--on-action); display: grid; place-items: center; } #more svg { width: 28px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+  #word { flex: 1; min-width: 0; height: 50px; border-radius: 17px; background: var(--sunken); padding: 0 16px; font-size: 22px; line-height: 1.3; text-align: start; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-inline-end: 6px; } .font { width: 46px; height: 48px; border-radius: 16px; font-size: 22px; } .font.on { background: var(--sunken); }
+  .rubs #tray { height: 118px; border: 0; } .rubs #mix { display: none; } .short .rubs #tray { height: 108px; }
+  #rub { flex: 1; justify-content: center; padding: 0 10px; display: flex; align-items: center; gap: 14px; color: var(--muted); font-size: 15px; line-height: 1.3; } #rub svg { flex: none; width: 76px; } #rub .act { flex: 1; min-width: 0; height: 84px; border-radius: 22px; background: var(--sunken); color: var(--ink); font-weight: 600; font-size: 14px; line-height: 1.15; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; } #rub .act svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; } #rub .hand { width: 60px; color: var(--ink); fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+  #mix { display: flex; align-items: center; gap: 8px; height: 50px; } .well { flex: none; width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; background: conic-gradient(#e5484d, #f2a33a, #f0d843, #53b365, #3fb3c4, #4a6fdc, #a056d6, #e5529b, #e5484d); } .well::after { content: ''; width: 30px; height: 30px; border-radius: 50%; background: var(--now); box-shadow: 0 0 0 3px var(--card); }
+  .quick { flex: 1; min-width: 0; display: flex; } .quick button { flex: 1; min-width: 0; height: 48px; display: grid; place-items: center; } .quick button::after { content: ''; width: 26px; height: 26px; border-radius: 50%; background: var(--of); box-shadow: inset 0 0 0 1px rgba(128,128,128,.4); transition: transform .2s var(--spring), box-shadow .2s; } .quick .on::after { box-shadow: 0 0 0 2.5px var(--card), 0 0 0 4.5px var(--ink); }
+  #size { position: relative; flex: none; width: 118px; height: 50px; direction: ltr; touch-action: none; --at: 0; outline-offset: -4px; } #size.wide { flex: 1; margin-inline: 4px; } #size::before { content: ''; position: absolute; inset: 15px 0; background: var(--line); clip-path: polygon(0 40%, 100% 0, 100% 100%, 0 60%); border-radius: 10px; }
+  #size i { position: absolute; top: 50%; left: calc(18px + var(--at) * (100% - 36px)); width: 36px; height: 36px; margin: -18px; border-radius: 50%; background: var(--card); box-shadow: 0 0 0 1.5px var(--line), 0 2px 7px rgba(30,20,10,.28); display: grid; place-items: center; font-style: normal; line-height: 1; pointer-events: none; } #size i::before { content: ''; width: var(--dot); height: var(--dot); border-radius: 50%; background: var(--now); box-shadow: 0 0 0 1px rgba(128,128,128,.4); } #size.wide i::before { display: none; } #size.held i { transform: scale(1.15); }
+  #preview { flex: 1; min-width: 0; height: 64px; border-radius: 18px; overflow: hidden; } #preview svg { width: 100%; height: 100%; } .head { display: flex; gap: 10px; align-items: center; } .head .field { width: 116px; height: 64px; border-radius: 18px; text-align: center; font-weight: 650; padding: 0 6px; font-variant-numeric: tabular-nums; }
+  #tone { position: relative; height: calc(26 * var(--vh)); min-height: 120px; border-radius: 22px; touch-action: none; direction: ltr; background: linear-gradient(transparent, #000), linear-gradient(90deg, #fff, transparent), var(--hue); flex: none; } #hue { position: relative; height: 34px; border-radius: 99px; touch-action: none; flex: none; direction: ltr; background: linear-gradient(90deg, #f00, #ff0 16.6%, #0f0 33.3%, #0ff 50%, #00f 66.6%, #f0f 83.3%, #f00); }
+  /* With the keyboard open. */ @media (max-height: 540px) { #tone { height: 124px; } }
+  .short #tone { height: 104px; min-height: 0; } .short #shades button { height: 36px; } .short .head > * { height: 52px !important; min-height: 0; }
+  .knob { position: absolute; width: 32px; height: 32px; margin: -16px; border-radius: 50%; background: var(--of); box-shadow: 0 0 0 4px #fff, 0 2px 8px rgba(0,0,0,.45); pointer-events: none; } #hue .knob { top: 50%; }
+  #shades { display: grid; grid-template-columns: repeat(8, 1fr); gap: 4px 6px; direction: ltr; } #shades button { height: 40px; border-radius: 13px; background: var(--of); box-shadow: inset 0 0 0 1px rgba(128,128,128,.28); } #shades .on { box-shadow: 0 0 0 2.5px var(--page), 0 0 0 5px var(--ink); }
+  #tabs { display: flex; margin: 0 -8px; } #tabs button { flex: 1; min-width: 0; height: 46px; border-radius: 15px; font-size: 21px; filter: grayscale(1); opacity: .55; transition: all .2s; } #tabs .on { background: var(--sunken); filter: none; opacity: 1; } #book { height: calc(88vh - 210px); min-height: 60px; overflow-y: auto; scrollbar-width: none; margin: 0 -8px; position: relative; overscroll-behavior: contain; } #book section { display: grid; grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); content-visibility: auto; padding-bottom: 14px; } #book section button { height: 46px; font-size: 29px; line-height: 1; border-radius: 13px; } #book section button:active { background: var(--sunken); transform: scale(1.2); } #book .tones { grid-column: 1 / -1; display: flex; gap: 2px; } #book .tones button { flex: none; width: 46px; } #book .tones .on { background: var(--sunken); }
+  #papers { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; } #papers button { aspect-ratio: 1.15; border-radius: 20px; box-shadow: inset 0 0 0 1px rgba(128,128,128,.3); } #papers .on { box-shadow: 0 0 0 3px var(--page), 0 0 0 5.5px var(--ink); }
+</style>
+<main><div id="top"><div id="people"></div></div><div id="wall"><div class="paper p0"></div></div><div id="dock"><div id="modes"></div><div id="tray"></div><div id="mix"></div></div></main>
+<script>
+// A stroke goes out live in pieces while it is drawn, and once as a whole that everyone keeps. Nothing is ever taken
+// out of the list, only marked as gone, so an undo of the eraser puts it back exactly where it was.
+const HIGH = 1320, BRUSHES = ['pen', 'nib', 'marker', 'spray', 'neon', 'beads', 'rainbow'], FONTS = ['800 1px system-ui, sans-serif', 'italic 600 1px Georgia, "Noto Serif", serif', '700 1px "Dancing Script", cursive'], PAPERS = 6, MOST = 60;
+const LIMITS = { draw: [4, 110], sticker: [50, 460], word: [40, 320] };
+const SHADES = ['#2b2825', '#6b625a', '#a89f93', '#ded6c8', '#fffdf6', '#5a3a28', '#a9714b', '#eac19b', '#8c1f2b', '#c8553d', '#e5484d', '#f2784b', '#f2a33a', '#f0d843', '#f7edb0', '#c9d64a', '#1f4a36', '#3f8f5a', '#6fc07a', '#b9e3b0', '#1f6f78', '#3fb3c4', '#9adfe3', '#cdeef5', '#1d2f6f', '#3f63d6', '#7fa8f5', '#5b3aa6', '#a056d6', '#d4a8f0', '#d6337c', '#f7a8c4'];
+const BOOK = ['😀 😃 😄 😁 😆 😅 😂 🤣 😭 😉 😗 😙 😚 😘 🥰 😍 🤩 🥳 🫠 🙃 🙂 🥲 🥹 😊 ☺️ 😌 😏 😴 😪 🤤 😋 😛 😝 😜 🤪 🥴 😔 🥺 😬 🫥 😑 😐 😶 😶‍🌫️ 🤐 🫡 🤔 🤫 🫢 🤭 🥱 🤗 🫣 😱 🤨 🧐 😒 🙄 😮‍💨 😤 😠 😡 🤬 😞 😓 😟 😥 😢 ☹️ 🙁 🫤 😕 😰 😨 😧 😦 😮 😯 😲 😳 🤯 😖 😣 😩 😫 😵 😵‍💫 🫨 🥶 🥵 🤢 🤮 🤧 🤒 🤕 😷 🤥 😇 🤠 🤑 🤓 😎 🥸 🤡 😈 👿 👻 🎃 💩 🤖 👽 👾 🌛 🌜 🌚 🌝 🌞 ☠️ 👹 👺 🔥 💯 💫 ⭐ 🌟 ✨ 💥 💨 💦 💤 🕳️ 🎉 🙈 🙉 🙊 😺 😸 😹 😻 😼 😽 🙀 😿 😾 ❤️ 🧡 💛 💚 🩵 💙 💜 🤎 🖤 🩶 🤍 🩷 💘 💝 💖 💗 💓 💞 💕 💌 💟 ♥️ ❣️ ❤️‍🩹 💔 ❤️‍🔥 💋 🫂 👥 👤 🗣️ 👣 🧠 🫀 🫁 🩸 🦠 🦷 🦴 💀 👀 👁️ 👄 🫦 👅 👃 👂 🦻 🦶 🦵 🦿 🦾 💪 👏 👍 👎 🫶 🙌 👐 🤲 🤝 🤜 🤛 ✊ 👊 🫳 🫴 🫱 🫲 🫸 🫷 👋 🤚 🖐️ ✋ 🖖 🤟 🤘 ✌️ 🤞 🫰 🤙 🤌 🤏 👌 🫵 👉 👈 ☝️ 👆 👇 🖕 ✍️ 🤳 🙏 💅', '*🙇 *🙋 *💁 *🙆 *🙅 *🤷 *🤦 *🙍 *🙎 *🧏 *💆 *💇 *🧖 *🛀 *🛌 *🧘 *🧑‍🦯 *🧑‍🦼 *🧑‍🦽 *🧎 *🧍 *🚶 *🏃 *🤸 *🏋️ *⛹️ *🤾 *🚴 *🚵 *🧗 🤼 *🤹 *🏌️ *🏇 🤺 ⛷️ *🏂 🪂 *🏄 *🚣 *🏊 *🤽 *🧜 *🧚 🧞 *🧝 *🧙 *🧛 🧟 🧌 *🦸 *🦹 *🥷 *🧑‍🎄 *👼 *💂 *🫅 *🤵 *👰 *🧑‍🚀 *👷 *👮 *🕵️ *🧑‍✈️ *🧑‍🔬 *🧑‍⚕️ *🧑‍🔧 *🧑‍🏭 *🧑‍🚒 *🧑‍🌾 *🧑‍🏫 *🧑‍🎓 *🧑‍💼 *🧑‍⚖️ *🧑‍💻 *🧑‍🎤 *🧑‍🎨 *🧑‍🍳 *👳 *🧕 *👲 *👶 *🧒 *🧑 *🧓 *🧑‍🦳 *🧑‍🦰 *👱 *🧑‍🦱 *🧑‍🦲 *🧔 *🕴️ *💃 *🕺 👯 🧑‍🤝‍🧑 *👭 *👬 *👫 *💏 👩‍❤️‍💋‍👨 👨‍❤️‍💋‍👨 👩‍❤️‍💋‍👩 *💑 👩‍❤️‍👨 👨‍❤️‍👨 👩‍❤️‍👩 *🫄 *🤱 *🧑‍🍼 👪', '💐 🌹 🥀 🌺 🌷 🪷 🌸 💮 🏵️ 🪻 🌻 🌼 🍂 🍁 🍄 🌾 🌱 🌿 🍃 ☘️ 🍀 🪴 🌵 🌴 🌳 🌲 🪵 🪹 🪺 🪨 ⛰️ 🏔️ ❄️ ☃️ ⛄ 🌫️ 🌡️ 🌋 🏜️ 🏞️ 🏝️ 🏖️ 🌅 🌄 🌈 🫧 🌊 🌬️ 🌀 🌪️ ⚡ ☔ 💧 🌧️ 🌩️ ⛈️ 🌨️ ☁️ 🌦️ 🌥️ ⛅ 🌤️ ☀️ 🌙 ☄️ 🌠 🌌 🌍 🌎 🌏 🪐 🌑 🌒 🌓 🌔 🌕 🌖 🌗 🌘 🐵 🦁 🐯 🐱 🐶 🐺 🐻 🐻‍❄️ 🐨 🐼 🐹 🐭 🐰 🦊 🦝 🐮 🐷 🐽 🐗 🦓 🦄 🐴 🫎 🐲 🦎 🐉 🦖 🦕 🐢 🐊 🐍 🐸 🐇 🐁 🐀 🐈 🐈‍⬛ 🐩 🐕 🦮 🐕‍🦺 🐖 🐎 🫏 🐄 🐂 🐃 🦬 🐏 🐑 🐐 🦌 🦙 🦥 🦘 🐘 🦣 🦏 🦛 🦒 🐆 🐅 🐒 🦍 🦧 🐪 🐫 🐿️ 🦫 🦨 🦡 🦔 🦦 🦇 🪽 🪶 🐦 🐦‍⬛ 🐓 🐔 🐣 🐤 🐥 🦅 🦉 🦜 🕊️ 🦤 🦢 🦆 🪿 🦩 🦚 🦃 🐧 🦭 🦈 🐬 🐋 🐳 🐟 🐠 🐡 🦐 🦞 🦀 🦑 🐙 🪼 🦪 🪸 🦂 🕷️ 🕸️ 🐚 🐌 🐜 🦗 🪲 🦟 🪳 🪰 🐝 🐞 🦋 🐛 🪱 🐾', '🍓 🍒 🍎 🍉 🍑 🍊 🥭 🍍 🍌 🍋 🍈 🍏 🍐 🥝 🫒 🫐 🍇 🥥 🍅 🌶️ 🫚 🥕 🍠 🧅 🌽 🥦 🥒 🥬 🫛 🫑 🥑 🍆 🧄 🥔 🫘 🌰 🥜 🍞 🫓 🥐 🥖 🥯 🧇 🥞 🍳 🥚 🧀 🥓 🥩 🍗 🍖 🍔 🌭 🥪 🥨 🍟 🍕 🫔 🌮 🌯 🥙 🧆 🥘 🍝 🥫 🫕 🥣 🥗 🍲 🍛 🍜 🍣 🍤 🥡 🍚 🍱 🥟 🍢 🍙 🍘 🍥 🍡 🥠 🥮 🍧 🍨 🍦 🥧 🍰 🍮 🎂 🧁 🍭 🍬 🍫 🍩 🍪 🍯 🧂 🧈 🍿 🧊 🫙 🥤 🧋 🧃 🥛 🍼 🍵 ☕ 🫖 🧉 🍺 🍻 🥂 🍾 🍷 🥃 🫗 🍸 🍹 🍶 🥢 🍴 🥄 🔪 🍽️', '🎊 🎈 🎀 🎁 🎇 🎆 🧨 🧧 🪔 🪅 🪩 🎐 🎏 🎎 🎑 🎍 🎋 🎄 🎗️ 🥇 🥈 🥉 🏅 🎖️ 🏆 📢 ⚽ ⚾ 🥎 🏀 🏐 🏈 🏉 🥅 🎾 🏸 🥍 🏏 🏑 🏒 🥌 🛷 🎿 ⛸️ 🛼 🩰 🛹 ⛳ 🎯 🏹 🥏 🪃 🪁 🎣 🤿 🩱 🎽 🥋 🥊 🎱 🏓 🎳 ♟️ 🪀 🧩 🎮 🕹️ 🔫 🎲 🎰 🎴 🀄 🃏 🪄 🎩 📷 📸 🖼️ 🎨 🖌️ 🖍️ 🪡 🧵 🧶 🎹 🎷 🎺 🎸 🪕 🎻 🪘 🥁 🪇 🪈 🪗 🎤 🎧 🎚️ 🎛️ 🎙️ 📻 📺 📼 📹 📽️ 🎥 🎞️ 🎬 🎭 🎫 🎟️', '🛑 🚧 🚨 ⛽ 🛢️ 🧭 🛞 🛟 ⚓ 🚏 🚇 🚥 🚦 🛴 🦽 🦼 🩼 🚲 🛵 🏍️ 🚙 🚗 🛻 🚐 🚚 🚛 🚜 🏎️ 🚒 🚑 🚓 🚕 🛺 🚌 🚈 🚝 🚅 🚄 🚂 🚃 🚋 🚎 🚞 🚊 🚉 🚍 🚔 🚘 🚖 🚆 🚢 🛳️ 🛥️ 🚤 ⛴️ ⛵ 🛶 🚟 🚠 🚡 🚁 🛸 🚀 ✈️ 🛫 🛬 🛩️ 🛝 🎢 🎡 🎠 🎪 🗼 🗽 🗿 🗻 🏛️ 💈 ⛲ ⛩️ 🕍 🕌 🕋 🛕 ⛪ 💒 🏩 🏯 🏰 🏗️ 🏢 🏭 🏬 🏪 🏟️ 🏦 🏫 🏨 🏣 🏤 🏥 🏚️ 🏠 🏡 🏘️ 🛖 ⛺ 🏕️ ⛱️ 🏙️ 🌆 🌇 🌃 🌉 🌁 🛤️ 🛣️ 🗾 🗺️ 🌐 💺 🧳', '📱 ☎️ 📞 📟 📠 🔌 🔋 🪫 🖲️ 💽 💾 💿 📀 🖥️ 💻 ⌨️ 🖨️ 🖱️ 🪙 💸 💵 💴 💶 💷 💳 💰 🧾 🧮 ⚖️ 🛒 🛍️ 🕯️ 💡 🔦 🏮 🧱 🪟 🪞 🚪 🪑 🛏️ 🛋️ 🚿 🛁 🚽 🧻 🪠 🧸 🪆 🧷 🪢 🧹 🧴 🧽 🧼 🪥 🪒 🪮 🧺 🧦 🧤 🧣 👖 👕 👚 👔 👗 👘 🥻 👙 🩳 🩲 🧥 🥼 🦺 ⛑️ 🪖 🎓 👒 🧢 👑 🪭 🎒 👝 👛 👜 💼 ☂️ 🌂 💍 💎 💄 👠 👟 👞 🥿 🩴 👡 👢 🥾 🦯 🕶️ 👓 🥽 ⚗️ 🧫 🧪 💉 💊 🩹 🩺 🩻 🧬 🔭 🔬 📡 🛰️ 🧯 🪓 🪜 🪣 🪝 🧲 🧰 🗜️ 🔩 🪛 🪚 🔧 🔨 ⚒️ 🛠️ ⛏️ ⚙️ 🔗 ⛓️ 📎 🖇️ 📏 📐 🖊️ 🖋️ ✒️ ✏️ 📝 📖 📚 📒 📔 📕 📓 📗 📘 📙 🔖 🗒️ 📄 📃 📋 📑 📂 📁 🗂️ 🗃️ 🗄️ 📊 📈 📉 📇 🪪 📌 📍 ✂️ 🗑️ 📰 🗞️ 🏷️ 📦 📫 📪 📬 📭 📮 ✉️ 📧 📩 📨 📤 📥 🗳️ 🕛 🕧 🕐 🕜 🕑 🕝 🕒 🕞 🕓 🕟 🕔 🕠 🕕 🕡 🕖 🕢 🕗 🕣 🕘 🕤 🕙 🕥 🕚 🕦 ⏱️ ⌚ 🕰️ ⌛ ⏳ ⏲️ ⏰ 📅 📆 🗓️ 🪧 🛎️ 🔔 📯 📣 🔍 🔎 🔮 🧿 🪬 📿 🏺 ⚱️ ⚰️ 🪦 🚬 💣 🪤 📜 ⚔️ 🗡️ 🛡️ 🗝️ 🔑 🔐 🔏 🔒 🔓', '🔴 🟠 🟡 🟢 🔵 🟣 🟤 ⚫ ⚪ 🟥 🟧 🟨 🟩 🟦 🟪 🟫 ⬛ ⬜ ♦️ ♣️ ♠️ ♈ ♉ ♊ ♋ ♌ ♍ ♎ ♏ ♐ ♑ ♒ ♓ ⛎ ♀️ ♂️ ⚧️ 💭 🗯️ 💬 🗨️ ❕ ❗ ❔ ❓ ⁉️ ‼️ ⭕ ❌ 🚫 🚳 🚭 🚯 🚱 🚷 📵 🔞 🔕 🔇 🅰️ 🆎 🅱️ 🅾️ 🆑 🆘 ⛔ 📛 ♨️ 💢 🔻 🔺 🉐 ㊙️ ㊗️ 🈴 🈵 🈹 🈲 🉑 🈶 🈚 🈸 🈺 🈷️ ✴️ 🔶 🔸 🔆 🔅 🆚 🎦 📶 🔁 🔂 🔀 ▶️ ⏩ ⏭️ ⏯️ ◀️ ⏪ ⏮️ 🔼 ⏫ 🔽 ⏬ ⏸️ ⏹️ ⏺️ ⏏️ 📴 🛜 📳 📲 🔈 🔉 🔊 🎼 🎵 🎶 ☢️ ☣️ ⚠️ 🚸 ⚜️ 🔱 〽️ 🔰 ✳️ ❇️ ♻️ 💱 💲 💹 🈯 ❎ ✅ ✔️ ☑️ ⬆️ ↗️ ➡️ ↘️ ⬇️ ↙️ ⬅️ ↖️ ↕️ ↔️ ↩️ ↪️ ⤴️ ⤵️ 🔃 🔄 🔙 🔛 🔝 🔚 🔜 🆕 🆓 🆙 🆗 🆒 🆖 ℹ️ 🅿️ 🈁 🈂️ 🈳 🔣 🔤 🔠 🔡 🔢 #️⃣ *️⃣ 0️⃣ 1️⃣ 2️⃣ 3️⃣ 4️⃣ 5️⃣ 6️⃣ 7️⃣ 8️⃣ 9️⃣ 🔟 💠 🔷 🔹 🏧 Ⓜ️ 🚾 🚻 🚹 🚺 ♿ 🚼 🛗 🚮 🚰 🛂 🛃 🛄 🛅 ⚛️ 🛐 🕉️ ☸️ ☮️ ☯️ ☪️ 🪯 ✝️ ☦️ ✡️ 🔯 🕎 ♾️ 🆔 ⚕️ ✖️ ➕ ➖ ➗ 🟰 ➰ ➿ 〰️ ©️ ®️ ™️ 🔘 🔳 ◼️ ◾ ▪️ 🔲 ◻️ ◽ ▫️ 👁️‍🗨️', '🏁 🚩 🎌 🏴 🏳️ 🏳️‍🌈 🏳️‍⚧️ 🏴‍☠️ AC AD AE AF AG AI AL AM AO AQ AR AS AT AU AW AX AZ BA BB BD BE BF BG BH BI BJ BL BM BN BO BQ BR BS BT BV BW BY BZ CA CC CD CF CG CH CI CK CL CM CN CO CP CR CU CV CW CX CY CZ DE DG DJ DK DM DO DZ EA EC EE EG EH ER ES ET EU FI FJ FK FM FO FR GA GB GD GE GF GG GH GI GL GM GN GP GQ GR GS GT GU GW GY HK HM HN HR HT HU IC ID IE IL IM IN IO IQ IR IS IT JE JM JO JP KE KG KH KI KM KN KP KR KW KY KZ LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME MF MG MH MK ML MM MN MO MP MQ MR MS MT MU MV MW MX MY MZ NA NC NE NF NG NI NL NO NP NR NU NZ OM PA PE PF PG PH PK PL PM PN PR PS PT PW PY QA RE RO RS RU RW SA SB SC SD SE SG SH SI SJ SK SL SM SN SO SR SS ST SV SX SY SZ TA TC TD TF TG TH TJ TK TL TM TN TO TR TT TV TW TZ UA UG UM UN US UY UZ VA VC VE VG VI VN VU WF WS XK YE YT ZA ZM ZW 🏴󠁧󠁢󠁥󠁮󠁧󠁿 🏴󠁧󠁢󠁳󠁣󠁴󠁿 🏴󠁧󠁢󠁷󠁬󠁳󠁿'];
+const ICON = {
+  move: '<path d="M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3"/>', copy: '<rect x="8" y="8" width="12" height="12" rx="3"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>',
+  draw: '<path d="M4 20c3-7 5-9 9-13l4-4 4 4-4 4c-4 4-6 6-13 9z"/><path d="M14 6l4 4"/>', sticker: '<path d="M20.5 12.5A8.5 8.5 0 1 1 11.5 3.5c0 5 4 9 9 9z"/><path d="M8 14c1 2 4 2.5 6 1M8.5 9.5v.1M12.5 11v.1"/>', rub: '<path d="M8 20l-5-5L14 4l7 7-9 9zM8.5 9.5l7 7M8 20h13"/>',
+  mirror: '<path d="M12 3v18" stroke-dasharray="2 4"/><path d="M8.5 7L3 18h5.5zM15.5 7L21 18h-5.5z"/>', more: '<path d="M20 12a8.5 8.5 0 1 1-8.5-8.5"/><path d="M8.5 15c1.5 2 5 2 6.5 0M9 9.5v.1M14 9.5v.1M19 2.5v7M15.5 6h7"/>'
+};
+const drawn = (name) => el('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true', html: ICON[name] });
+
+// What is on the wall
+
+const isColor = (c) => typeof c === 'string' && /^#[0-9a-f]{6}$/.test(c), isKey = (x) => typeof x === 'string' && /^\w{1,16}$/.test(x);
+const isShape = (l) => l && isInt(l.b, 0, BRUSHES.length - 1) && isColor(l.c) && isInt(l.w, 2, 120) && Array.isArray(l.p) && l.p.length >= 2 && l.p.length <= 800 && l.p.length % 2 === 0 && l.p.every((x, i) => isInt(x, -60, (i % 2 ? HIGH : 1000) + 60));
+/** Emoji or a word, as often as it was put down in one go: p is x, y and the angle of each. */
+const isSticker = (q) => q && isWritten(q.e, 48) && isInt(q.z, 10, 900) && Array.isArray(q.p) && q.p.length >= 3 && q.p.length <= MOST * 3 && q.p.length % 3 === 0 && q.p.every((v, i) => (i % 3 === 2 ? isInt(v, -360, 360) : isInt(v, -60, (i % 3 ? HIGH : 1000) + 60))) && (q.f === undefined || isInt(q.f, 0, FONTS.length - 1) && isColor(q.c));
+/** Where something was moved to: how far, how many thousandths of its size, and how far it was turned. */
+const STILL = [0, 0, 1000, 0], isPlace = (t) => Array.isArray(t) && t.length === 4 && t.every((v) => Number.isSafeInteger(v)) && Math.abs(t[0]) < 1500 && Math.abs(t[1]) < 1800 && t[2] >= 100 && t[2] <= 10000 && Math.abs(t[3]) <= 360;
+const spots = (q) => range(q.p.length / 3, (i) => q.p.slice(i * 3, i * 3 + 3));
+const pairs = (p) => range(p.length / 2, (i) => [p[i * 2], p[i * 2 + 1]]);
+/** The same line in steps of one length, bent like the one on screen. Longer steps in a line that nobody could draw. */
+function evenly(p, least) {
+  const all = pairs(p), out = [all[0]], long = all.reduce((sum, b, i) => sum + (i ? Math.hypot(b[0] - all[i - 1][0], b[1] - all[i - 1][1]) : 0), 0), step = Math.max(least, long / 1500); let left = step, last = all[0];
+  const go = (x, y) => { let d = Math.hypot(x - last[0], y - last[1]); while (d >= left) { const k = left / d; last = [last[0] + (x - last[0]) * k, last[1] + (y - last[1]) * k]; out.push(last); d -= left; left = step; } left -= d; last = [x, y]; };
+  for (let i = 1; i < all.length; i++) { const a = i > 1 ? [(all[i - 1][0] + all[i][0]) / 2, (all[i - 1][1] + all[i][1]) / 2] : all[1], from = last, bend = all[i - 1]; if (i === 1) { go((all[0][0] + all[1][0]) / 2, (all[0][1] + all[1][1]) / 2); continue; } for (let k = 1; k <= 4; k++) { const t = k / 4; go((1 - t) ** 2 * from[0] + 2 * t * (1 - t) * bend[0] + t * t * a[0], (1 - t) ** 2 * from[1] + 2 * t * (1 - t) * bend[1] + t * t * a[1]); } }
+  if (all.length > 1) go(...all[all.length - 1]); return out;
+}
+const at1 = (x) => Math.round(x * 10) / 10;
+function brush(l) {
+  const d = linePath(l.p), line = (stroke, width, more) => el('path', { d, stroke, 'stroke-width': width, fill: 'none', 'stroke-linecap': 'round', 'stroke-linejoin': 'round', ...more }), name = BRUSHES[l.b];
+  if (name === 'marker') return [line(l.c, l.w * 1.7, { opacity: 0.5 })];
+  if (name === 'neon') return [line(l.c, l.w * 2.6, { opacity: 0.16 }), line(l.c, l.w * 1.7, { opacity: 0.3 }), line(l.c, l.w), line('#fff', l.w * 0.4, { opacity: 0.92 })];
+  if (name === 'beads') { const gap = `0.1 ${l.w * 1.3}`; return [line(l.c, l.w * 1.15, { 'stroke-dasharray': gap }), line('#fff', l.w * 0.34, { 'stroke-dasharray': gap, opacity: 0.55, transform: `translate(${-l.w * 0.2} ${-l.w * 0.22})` })]; }
+  if (name === 'rainbow') return [line('url(#rainbow)', l.w * 1.2)];
+  if (name === 'nib') {
+    const p = evenly(l.p, 9), nx = l.w * 0.62, ny = -l.w * 0.4; if (p.length < 2) p.push([p[0][0] + 1, p[0][1] + 1]);
+    const out = p.slice(1).map((b, i) => { const a = p[i], isLeft = (b[0] - a[0]) * ny - (b[1] - a[1]) * nx > 0, k = isLeft ? 1 : -1; return `M${at1(a[0] + nx * k)} ${at1(a[1] + ny * k)}L${at1(b[0] + nx * k)} ${at1(b[1] + ny * k)}L${at1(b[0] - nx * k)} ${at1(b[1] - ny * k)}L${at1(a[0] - nx * k)} ${at1(a[1] - ny * k)}z`; });
+    return [el('path', { d: out.join(''), fill: l.c, stroke: l.c, 'stroke-width': Math.max(2, l.w * 0.12), 'stroke-linejoin': 'round' })];
+  }
+  if (name === 'spray') {
+    const r = Random('spray' + l.i), far = l.w * 1.1 + 8, dots = ['', ''];
+    evenly(l.p, Math.max(9, l.w * 0.28)).forEach(([x, y]) => { for (let i = 0; i < 7; i++) { const a = r.next() * 6.283, q = far * r.next() ** 0.75; dots[i % 2] += `M${at1(x + Math.cos(a) * q)} ${at1(y + Math.sin(a) * q)}h.1`; } });
+    return dots.map((spots, i) => el('path', { d: spots, stroke: l.c, 'stroke-width': (i ? 3.4 : 5.6) + l.w * 0.03, 'stroke-linecap': 'round', opacity: i ? 0.7 : 0.9 }));
+  }
+  return [line(l.c, l.w)];
+}
+const strokeNode = (l) => el('g', {}, brush(l), l.m && el('g', { transform: 'translate(1000 0) scale(-1 1)' }, brush(l)));
+// The part that moves has its own node, because an animation would move the place of a tilted one.
+const stickerNode = (q) => { const all = () => spots(q).map(([x, y, a]) => el('g', { transform: `translate(${x} ${y}) rotate(${a})` }, el('text', { style: { font: q.f === undefined ? '1px sans-serif' : FONTS[q.f], 'font-size': q.z + 'px' }, fill: q.c || '#000', 'text-anchor': 'middle', 'dominant-baseline': 'central' }, q.e))); return el('g', {}, all(), q.m && el('g', { transform: 'translate(1000 0) scale(-1 1)' }, all())); };
+const bare = (item) => (item.l ? strokeNode(item.l) : stickerNode(item.q));
+/** The middle that something is turned and resized around, the same on every phone. */
+const middle = (item) => { const p = item.l ? pairs(item.l.p) : spots(item.q), at = (k) => (Math.min(...p.map((x) => x[k])) + Math.max(...p.map((x) => x[k]))) / 2; return [(item.l || item.q).m ? 500 : at(0), at(1)]; };
+const place = (node, item, [x, y, k, a] = item.t) => { const [cx, cy] = middle(item); if (x || y || a || k !== 1000) node.setAttribute('transform', `translate(${cx + x} ${cy + y}) rotate(${a}) scale(${k / 1000}) translate(${-cx} ${-cy})`); else node.removeAttribute('transform'); return node; };
+const nodeOf = (item) => place(el('g', {}, bare(item)), item);
+const pop = (node) => node.querySelectorAll('text').forEach((x) => x.classList.add('bump'));
+
+const shared = Shared({
+  init: () => ({ items: [], paper: 0, done: {} }),
+  apply(s, d, from) {
+    // Walls from before a sticker could be a whole row have one place for each.
+    if (d.q && !d.q.p && isInt(d.q.x, -100, 1100)) { const { x, y, a, ...q } = d.q; d = { ...d, q: { ...q, p: [x, y, a] } }; }
+    const what = isShape(d.l) ? { l: d.l } : isSticker(d.q) ? { q: d.q } : null, i = what && (d.l || d.q).i, own = (k) => s.items.find((x) => x.key === `${from}.${k}`), did = s.done[from] = s.done[from] || [];
+    if (what && isKey(i) && !own(i)) { s.items.push({ ...what, t: isPlace(d.t) ? d.t : STILL, key: `${from}.${i}`, from, isGone: false }); did.push([1, i]); }
+    else if (isKey(d.rub)) { const item = own(d.rub); if (item && !item.isGone) { item.isGone = true; did.push([0, d.rub]); } }
+    else if (isKey(d.move) && isPlace(d.t)) { const item = own(d.move); if (item && !item.isGone) { did.push([2, d.move, item.t]); item.t = d.t; } }
+    else if (d.undo) { const [how, k, t] = did.pop() || []; if (k) { if (how === 2) own(k).t = t; else own(k).isGone = !!how; } }
+    else if (isInt(d.paper, 0, PAPERS - 1)) s.paper = d.paper;
+    else if (d.fresh && from === bitchat.host) { s.items = []; s.done = {}; }
+  },
+  heard(s, m) { if (m.data && (m.data.l || m.data.q)) drop(m.from); if (m.from !== bitchat.me && m.data) { if (m.data.q) play('pop'); if (m.data.fresh) play('whoosh'); } },
+  ready() { const kept = Store.get('tools', null); if (kept) Object.assign(tool, kept); },
+  render
+});
+const layer = (name) => el('svg.' + name, { viewBox: `0 0 1000 ${HIGH}`, 'aria-hidden': 'true' }), paper = $('.paper'), done = layer('done'), beside = layer('beside'), mine = layer('mine'), marks = el('svg', { id: 'frame', viewBox: `0 0 1000 ${HIGH}`, 'aria-hidden': 'true' }), empty = el('div', { id: 'empty' });
+const seen = (s = shared.state) => s.items.filter((x) => !x.isGone);
+paper.append(el('svg', { viewBox: '0 0 1 1', style: { width: 0, height: 0 }, html: `<defs><linearGradient id="rainbow" gradientUnits="userSpaceOnUse" x2="330" y2="210" spreadMethod="repeat">${['#e5484d', '#f2a33a', '#f0d843', '#53b365', '#3fa9c4', '#4a6fdc', '#a056d6', '#e5484d'].map((c, i) => `<stop offset="${i / 7}" stop-color="${c}"/>`).join('')}</linearGradient></defs>` }), done, beside, mine, marks, empty);
+
+// The hand
+
+const tool = { mode: 'draw', brush: 0, color: '#c8553d', quick: ['#2b2825', '#c8553d', '#f2a33a', '#3f8f5a', '#3f63d6', '#d6337c'], sizes: { draw: 18, sticker: 150, word: 110 }, mirror: false, sticker: '❤️', stickers: ['❤️', '😂', '⭐', '🌻', '🐈', '🍄', '👀', '🎉', '🦋', '🌈', '🔥', '🐙', '🍕', '🚀', '👑', '🌙', '🌸', '🎈'], word: '', font: 2, skin: 0 };
+const keep = () => { Store.set('tools', { ...tool }); look(); }, others = new Map(), waiting = new Map(), fingers = new Map(), moved = new Map();
+let hand = null, only = null, film = 0, sentAt = 0, strokes = 0, isPlanned = false, chosen = null;
+const spot = (e) => { const box = paper.getBoundingClientRect(); return [Math.round(clamp((e.clientX - box.left) / box.width, -0.04, 1.04) * 1000), Math.round(clamp((e.clientY - box.top) / box.height, -0.04, 1.04) * HIGH)]; };
+const paint = () => { if (isPlanned) return; isPlanned = true; requestAnimationFrame(() => { isPlanned = false; if (hand && hand.make) { const node = hand.make(); if (hand.node) hand.node.replaceWith(node); else mine.append(node); hand.node = node; } }); };
+const tilt = () => Math.floor(Math.random() * 25) - 12, isMine = (item) => item.from === bitchat.me, placeOf = (item) => moved.get(item.key) || item.t;
+/** Both fingers as one: their middle, how far apart they are and which way they lie. */
+const grip = () => { const [a, b] = [...fingers.values()]; return { x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2, far: Math.max(1, Math.hypot(a[0] - b[0], a[1] - b[1])), turn: Math.atan2(b[1] - a[1], b[0] - a[0]) * 57.2958 }; };
+const straight = (a) => { const x = Math.round(((a + 180) % 360 + 360) % 360 - 180); return Math.abs(x) < 4 ? 0 : x; };
+const leave = () => { if (hand && hand.node) hand.node.remove(); hand = null; };
+
+// What one finger does. Each way to use it says what happens on a move and once it is lifted.
+const HANDS = {
+  draw(p) {
+    const l = { i: newId(), b: tool.brush, c: tool.color, w: tool.sizes.draw, ...(tool.mirror ? { m: 1 } : {}) }, points = [p];
+    return { points, live: { b: l.b, c: l.c, w: l.w, m: l.m }, make: () => strokeNode({ ...l, p: points.flat() }), move(q) { const last = points[points.length - 1]; if (points.length < 1600 && Math.hypot(q[0] - last[0], q[1] - last[1]) >= 5) points.push(q); }, up: () => give({ l: { ...l, p: simplify(points, 3).slice(0, 400).flat() } }) };
+  },
+  sticker(p) {
+    const q = { i: newId(), e: tool.sticker, z: tool.sizes.sticker, ...(tool.mirror ? { m: 1 } : {}) }; let points = [[...p, tilt()]];
+    return { get points() { return points; }, live: { e: q.e, z: q.z, m: q.m }, make: () => stickerNode({ ...q, p: points.flat() }), move(to) {
+      // A finger that goes on leaves a row of them, as close as they are large.
+      for (;;) {
+        const [x, y] = points[points.length - 1], far = Math.hypot(to[0] - x, to[1] - y), step = Math.max(24, q.z * 0.92); if (far < step) return;
+        if (points.length >= MOST) { give({ q: { ...q, p: points.flat() } }); q.i = newId(); points = []; hand.sent = 0; strokes++; points.push([Math.round(x + (to[0] - x) * step / far), Math.round(y + (to[1] - y) * step / far), tilt()]); continue; }
+        points.push([Math.round(x + (to[0] - x) * step / far), Math.round(y + (to[1] - y) * step / far), tilt()]); buzz('tap');
+      }
+    }, up: () => { play('pop'); give({ q: { ...q, p: points.flat() } }); } };
+  },
+  word(p) {
+    const q = { i: newId(), e: tool.word, z: tool.sizes.word, f: tool.font, c: tool.color }, a = tilt(); let at = p;
+    const probe = stickerNode({ ...q, p: [...p, 0] }); mine.append(probe); const wide = probe.querySelector('text').getComputedTextLength(); probe.remove(); if (wide > 960) q.z = Math.max(10, Math.floor(q.z * 960 / wide));
+    return { make: () => stickerNode({ ...q, p: [...at, a] }), move(to) { at = to; }, up: () => { play('pop'); give({ q: { ...q, p: [...at, a] } }); } };
+  },
+  rub(p) { rub(p); let last = p; return { move(q) { if (Math.hypot(q[0] - last[0], q[1] - last[1]) > 8) { rub(q, last); last = q; } }, up() {} }; },
+  move(p) {
+    const old = chosen && theChosen(), isTurning = old && onHandle(p), item = isTurning ? old : seen().reverse().find((x) => isMine(x) && isNear(x, p)) || null;
+    if (!item) return { isIdle: true, move() {}, up() { if (seen().some((x) => isNear(x, p))) play('no'); choose(null); } };
+    if (item.key !== chosen) { choose(item); play('tap'); buzz('tap'); }
+    const from = placeOf(item), c = middle(item), [cx, cy] = [c[0] + from[0], c[1] + from[1]], far = Math.max(1, Math.hypot(p[0] - cx, p[1] - cy)), turn = Math.atan2(p[1] - cy, p[0] - cx) * 57.2958;
+    return { move(q) { if (isTurning) shift(item, [from[0], from[1], from[2] * Math.hypot(q[0] - cx, q[1] - cy) / far, from[3] + Math.atan2(q[1] - cy, q[0] - cx) * 57.2958 - turn]); else shift(item, [from[0] + q[0] - p[0], from[1] + q[1] - p[1], from[2], from[3]]); }, up: settle };
+  }
+};
+/** Two fingers change the size of what the next stroke or sticker will be, or turn and resize what was picked up. */
+function pinch() {
+  const from = grip(), { mode } = tool, item = mode === 'move' && theChosen();
+  if (item) { const t = placeOf(item), c = middle(item); return { isPinch: true, move() { const g = grip(), k = g.far / from.far, a = (g.turn - from.turn) / 57.2958, dx = c[0] + t[0] - from.x, dy = c[1] + t[1] - from.y; shift(item, [g.x + (dx * Math.cos(a) - dy * Math.sin(a)) * k - c[0], g.y + (dx * Math.sin(a) + dy * Math.cos(a)) * k - c[1], t[2] * k, t[3] + g.turn - from.turn]); }, up: settle }; }
+  if (!LIMITS[mode]) return { isPinch: true, move() {}, up() {} };
+  const size = tool.sizes[mode], [low, high] = LIMITS[mode]; let at = from;
+  return { isPinch: true, make: () => sample(mode, at.x, at.y), move() { at = grip(); tool.sizes[mode] = Math.round(clamp(size * at.far / from.far, low, high)); knob(); }, up() { buzz('tap'); keep(); } };
+}
+paper.addEventListener('pointerdown', (e) => {
+  if (!shared.isReady || film || fingers.size > 1) return;
+  const p = spot(e), { mode } = tool;
+  if (!hand && mode === 'word' && !tool.word) { writeWord(); return; }
+  if (hand && hand.isPinch) return;
+  // A second finger only counts as long as the first one has not really begun.
+  if (hand && hand.points && (hand.points.length > 6 || mode === 'sticker' && hand.points.length > 2)) return;
+  if (hand && mode === 'rub') return;
+  paper.setPointerCapture(e.pointerId); fingers.set(e.pointerId, p); empty.hidden = true;
+  if (hand) { if (hand.live) bitchat.sendLive({ n: strokes, off: 1 }); leave(); hand = pinch(); }
+  else { strokes++; hand = HANDS[mode](p); hand.sent = 0; }
+  paint();
+});
+paper.addEventListener('pointermove', (e) => {
+  if (!hand || !fingers.has(e.pointerId)) return;
+  const all = e.getCoalescedEvents ? e.getCoalescedEvents() : [];
+  for (const ev of all.length ? all : [e]) { fingers.set(e.pointerId, spot(ev)); if (!hand.isPinch) hand.move(spot(ev)); }
+  if (hand.isPinch && fingers.size > 1) hand.move();
+  if (hand.live) tell(); paint();
+});
+function lift(e, isKept) {
+  if (!fingers.delete(e.pointerId) || !hand) return;
+  const h = hand;
+  if (h.isPinch) { if (h.up) { const { up } = h; h.up = null; up(); if (h.node) h.node.remove(); h.make = h.node = null; h.move = () => {}; } if (!fingers.size) { leave(); render(shared.state); } return; }
+  if (isKept) h.up(); else if (tool.mode === 'move') { moved.clear(); }
+  leave(); if (!isKept) render(shared.state);
+}
+paper.addEventListener('pointerup', (e) => lift(e, true)); paper.addEventListener('pointercancel', (e) => lift(e, false));
+/** Puts something on the wall. It is seen at once, and the message takes its place when it is out. */
+function give(what) {
+  const node = nodeOf({ ...what, t: what.t || STILL }), key = `${bitchat.me}.${(what.l || what.q).i}`;
+  mine.append(node); waiting.set(key, node); if (what.q) pop(node);
+  sendSoon(what).then(() => setTimeout(() => { if (waiting.delete(key)) node.remove(); }, 3000));
+}
+/** The others see a stroke or a row of stickers grow. */
+function tell() {
+  const now = Date.now(); if (now - sentAt < 90 || !hand.points.length) return; sentAt = now; const most = hand.live.e ? 40 : 80, { points, sent } = hand;
+  bitchat.sendLive({ n: strokes, ...hand.live, p: points.slice(hand.live.e ? sent : Math.max(0, sent - 1), sent + most).flat() }); hand.sent = Math.min(points.length, sent + most);
+}
+
+// Picking up
+
+const theChosen = () => shared.state.items.find((x) => x.key === chosen && !x.isGone) || null;
+/** The place on the wall as if the thing had never been moved. */
+const inward = (item, [x, y]) => { const [tx, ty, k, a] = placeOf(item), [cx, cy] = middle(item), r = -a / 57.2958, dx = (x - cx - tx) / k * 1000, dy = (y - cy - ty) / k * 1000; return [cx + dx * Math.cos(r) - dy * Math.sin(r), cy + dx * Math.sin(r) + dy * Math.cos(r)]; };
+const outward = (item, [x, y]) => { const [tx, ty, k, a] = placeOf(item), [cx, cy] = middle(item), r = a / 57.2958, dx = (x - cx) * k / 1000, dy = (y - cy) * k / 1000; return [cx + tx + dx * Math.cos(r) - dy * Math.sin(r), cy + ty + dx * Math.sin(r) + dy * Math.cos(r)]; };
+const bounds = (item) => { const node = nodes.get(item.key); if (!node) return null; const b = node.firstChild.getBBox(), room = (item.l ? item.l.w * (BRUSHES[item.l.b] === 'neon' ? 1.3 : 0.7) : 0) + 14 * 1000 / placeOf(item)[2]; return [b.x - room, b.y - room, b.x + b.width + room, b.y + b.height + room]; };
+let handle = null;
+const onHandle = (p) => handle && Math.hypot(p[0] - handle[0], p[1] - handle[1]) < 80;
+function outline() {
+  const item = tool.mode === 'move' && !film && chosen && theChosen(), b = item && bounds(item); handle = null;
+  if (!b) { marks.replaceChildren(); return; }
+  const c = [[b[0], b[1]], [b[2], b[1]], [b[2], b[3]], [b[0], b[3]]].map((p) => outward(item, p)), wide = Math.hypot(c[1][0] - c[0][0], c[1][1] - c[0][1]), high = Math.hypot(c[3][0] - c[0][0], c[3][1] - c[0][1]), a = placeOf(item)[3];
+  // The handle is at the corner that is on the paper.
+  handle = [2, 1, 3, 0].map((i) => c[i]).find(([x, y]) => x > 20 && x < 980 && y > 20 && y < HIGH - 20) || [clamp(c[2][0], 40, 960), clamp(c[2][1], 40, HIGH - 40)];
+  const box = () => el('rect', { width: wide, height: high, rx: 26, transform: `translate(${c[0][0]} ${c[0][1]}) rotate(${a})` });
+  marks.replaceChildren(box(), box(), el('g', { transform: `translate(${handle[0]} ${handle[1]})` }, el('circle', { r: 38 }), el('path', { d: 'M-14 14L14 -14M0 -14h14v14M0 14h-14v-14' })));
+}
+function choose(item) { chosen = item ? item.key : null; outline(); look(); }
+function shift(item, [x, y, k, a]) { const [cx, cy] = middle(item), t = [Math.round(clamp(cx + x, -20, 1020) - cx), Math.round(clamp(cy + y, -20, HIGH + 20) - cy), Math.round(clamp(k, 150, 8000)), straight(a)]; moved.set(item.key, t); const node = nodes.get(item.key); if (node) place(node, item, t); outline(); }
+function settle() { const item = theChosen(), t = item && moved.get(item.key); if (!t) return; if (t.join() === item.t.join()) { moved.delete(item.key); return; } play('place'); sendSoon({ move: item.key.slice(item.key.indexOf('.') + 1), t }).then(() => { if (moved.get(item.key) === t) { moved.delete(item.key); if (!hand) render(shared.state); } }); }
+const isNear = (item, at) => {
+  const [x, y] = inward(item, at), sides = [x, ...((item.l || item.q).m ? [1000 - x] : [])], more = 1000 / placeOf(item)[2];
+  if (item.q) { const { q } = item, wide = q.f === undefined ? q.z * 0.5 : Math.max(q.z * 0.5, q.z * 0.28 * q.e.length); return sides.some((px) => spots(q).some(([sx, sy, turn]) => { const a = -turn / 57.2958, dx = px - sx, dy = y - sy; return Math.abs(dx * Math.cos(a) - dy * Math.sin(a)) < wide + 8 * more && Math.abs(dx * Math.sin(a) + dy * Math.cos(a)) < q.z * 0.5 + 8 * more; })); }
+  const p = pairs(item.l.p), far = item.l.w * 0.6 + 26 * more; return sides.some((px) => p.some((b, i) => { const a = p[Math.max(0, i - 1)], dx = b[0] - a[0], dy = b[1] - a[1], k = clamp(((px - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy || 1), 0, 1); return Math.hypot(px - a[0] - dx * k, y - a[1] - dy * k) < far; }));
+};
+const rubbed = new Set();
+/** Also between two places of a quick finger. */
+function rub(p, last = p) {
+  const steps = Math.max(1, Math.ceil(Math.hypot(p[0] - last[0], p[1] - last[1]) / 24)), way = range(steps, (i) => [last[0] + (p[0] - last[0]) * (i + 1) / steps, last[1] + (p[1] - last[1]) * (i + 1) / steps]);
+  for (const item of seen().reverse()) if (isMine(item) && !rubbed.has(item.key) && way.some((at) => isNear(item, at))) takeAway(item);
+}
+function takeAway(item) { const { key } = item; rubbed.add(key); const node = nodes.get(key); if (node) node.classList.add('off'); play('slide'); buzz('tap'); sendSoon({ rub: key.slice(key.indexOf('.') + 1) }).then(() => { rubbed.delete(key); render(shared.state); }); }
+
+// Someone else's stroke while it grows.
+function drop(id) { const o = others.get(id); if (!o) return; others.delete(id); clearTimeout(o.timer); o.node.remove(); o.tag.remove(); }
+bitchat.on('live', ({ from, data }) => {
+  if (!data || !isInt(data.n, 0, 1e6) || from === bitchat.me) return;
+  let o = others.get(from);
+  if (data.off) { if (o && o.n === data.n) { drop(from); render(shared.state); } return; }
+  const isRow = typeof data.e === 'string'; if (isRow ? !Array.isArray(data.p) || !isSticker(data.p.length ? data : { ...data, p: [0, 0, 0] }) : !isShape(data)) return;
+  if (o && (o.n !== data.n || o.isRow !== isRow)) { drop(from); o = null; }
+  if (!o) {
+    o = { n: data.n, isRow, l: isRow ? { e: data.e, z: data.z, m: data.m, p: [] } : { i: 'live', b: data.b, c: data.c, w: data.w, m: data.m, p: [] }, node: el('g'), tag: el('div.tag', { style: { '--of': colorOf(from) } }, nameOf(from)) };
+    others.set(from, o); beside.append(o.node); paper.append(o.tag);
+  }
+  if (o.l.p.length < 3000) o.l.p.push(...data.p);
+  if (!o.l.p.length) return;
+  const node = isRow ? stickerNode(o.l) : strokeNode(o.l), [x, y] = o.l.p.slice(isRow ? -3 : -2);
+  o.node.replaceWith(node); o.node = node; o.tag.style.left = `${x / 10}%`; o.tag.style.top = `${y / HIGH * 100}%`;
+  empty.hidden = true;
+  clearTimeout(o.timer); o.timer = setTimeout(() => drop(from), 6000);
+});
+
+/** Paints the whole wall again from the first stroke on. */
+function watch() {
+  const list = seen(), each = clamp(11000 / list.length, 45, 900), run = ++film;
+  only = null; choose(null); render(shared.state); list.forEach((x) => { nodes.get(x.key).style.visibility = 'hidden'; });
+  let i = 0;
+  (function next() {
+    if (film !== run) return;
+    const item = list[i++]; if (!item) { film = 0; render(shared.state); return; }
+    const node = nodes.get(item.key), start = performance.now(), long = Math.min(each, 160 + (item.l || item.q).p.length * 9);
+    if (i % 2) tone(300 + (i * 97) % 500, { long: 0.08, kind: 'triangle', loud: 0.05 });
+    if (isCalm || item.q && item.q.p.length < 4) { node.style.visibility = ''; if (item.q) pop(node); setTimeout(next, each); return; }
+    const all = item.l ? pairs(item.l.p) : spots(item.q); let part = null;
+    (function grow() {
+      if (film !== run) { if (part) part.remove(); return; }
+      const k = clamp((performance.now() - start) / long, 0, 1), p = all.slice(0, Math.max(1, Math.ceil(all.length * k))).flat(), fresh = place(el('g', {}, bare(item.l ? { l: { ...item.l, p } } : { q: { ...item.q, p } })), item);
+      if (part) part.replaceWith(fresh); else node.after(fresh); part = fresh;
+      if (k < 1) requestAnimationFrame(grow); else { part.remove(); node.style.visibility = ''; setTimeout(next, Math.max(0, each - long)); }
+    })();
+  })();
+}
+
+const nodes = new Map();
+function render(s, isNew) {
+  const list = seen(s), by = new Map();
+  for (const { from } of list) by.set(from, (by.get(from) || 0) + 1);
+  if (only && !by.has(only)) only = null;
+  if (film && isNew) film = 0;
+  const keys = new Set(list.map((x) => x.key));
+  for (const [key, node] of nodes) if (!keys.has(key)) { node.remove(); nodes.delete(key); }
+  // Only what is new is added, so a full wall stays quick.
+  let last = null;
+  for (const x of list) {
+    let node = nodes.get(x.key);
+    if (!node) { node = nodeOf(x); nodes.set(x.key, node); if (isNew && x.q && !waiting.has(x.key)) pop(node); }
+    if (node.dataset.t !== String(placeOf(x))) { place(node, x, placeOf(x)); node.dataset.t = String(placeOf(x)); }
+    if (last ? last.nextSibling !== node : done.firstChild !== node) { if (last) last.after(node); else done.prepend(node); }
+    last = node; node.classList.toggle('off', !!only && x.from !== only); if (!film) node.style.visibility = '';
+    if (waiting.has(x.key)) { waiting.get(x.key).remove(); waiting.delete(x.key); }
+  }
+  paper.className = `paper p${s.paper}`; empty.hidden = list.length > 0 || others.size > 0 || !!hand;
+  if (!empty.firstChild) empty.append(el('svg', { viewBox: '0 0 120 70' }, strokeNode({ i: 'e', b: 6, c: '#000000', w: 7, p: [8, 50, 20, 14, 36, 24, 42, 44, 58, 50, 68, 30, 82, 16, 92, 32, 98, 48, 112, 36] })), el('div', {}, t('Draw something. Everyone here sees it as you draw.')));
+  if (chosen && !theChosen() && !waiting.has(chosen)) chosen = null;
+  const people = bitchat.players.filter((p) => p.here || by.has(p.id)).map((p) => p.id);
+  for (const id of by.keys()) if (!people.includes(id)) people.push(id);
+  once($('#top'), [people.map((id) => [id, shownName(id), by.get(id), !!(bitchat.player(id) || {}).here]), only, film, s.paper, list.length > 1], () => [el('div', { id: 'people' }, people.map((id) => el('button.chip' + (only === id ? '.on' : ''), { 'aria-label': shownName(id), 'aria-pressed': String(only === id), onclick: () => { if (!by.has(id)) return; only = only === id ? null : id; play('tap'); render(shared.state); } }, face(id), people.length < 3 && shownName(id), by.has(id) && el('b', {}, number(by.get(id)))))),
+    el('button.icon', { 'aria-label': t('Paper'), onclick: choosePaper }, el('i', { id: 'sheet', class: `p${s.paper}` })),
+    el('button.icon', { 'aria-label': film ? t('Stop') : t('Watch it grow'), disabled: !film && list.length < 2, onclick: () => { if (film) { film = 0; render(shared.state); } else watch(); } }, icon(film ? 'stop' : 'play'))]);
+  outline();
+  look();
+}
+
+// The box of tools
+
+const TOOL = [
+  '<path d="M9 30L19 4l10 26z" fill="#ecd2a8"/><path d="M15.3 13.6L19 4l3.7 9.6q-3.7 2.4-7.4 0z" fill="var(--now)"/><path d="M9 30q5-4 10 0t10 0v54H9z" fill="var(--now)"/><path d="M9 30q3-2.4 6-1.5V84H9z" fill="#fff" opacity=".28"/>',
+  '<path d="M19 3l8 22-3 9H14l-3-9z" fill="#d9b45a"/><path d="M19 3v18" stroke="#7a5d1f" stroke-width="1.5"/><circle cx="19" cy="22" r="2.2" fill="#7a5d1f"/><path d="M19 3l3.5 9.5h-7z" fill="var(--now)"/><path d="M12 34h14l3 50H9z" fill="#2f2c33"/><path d="M12 34h4l-2 50H9z" fill="#fff" opacity=".16"/><path d="M11.5 42h15" stroke="#d9b45a" stroke-width="3"/>',
+  '<path d="M13 20V8l12-4v16z" fill="var(--now)"/><path d="M10 20h18v10H10z" fill="#4a464d"/><rect x="7" y="29" width="24" height="60" rx="4" fill="#f7f4ee"/><rect x="7" y="38" width="24" height="13" fill="var(--now)"/><path d="M7 33q0-4 4-4h2v60H7z" fill="#fff" opacity=".5"/>',
+  '<rect x="14" y="5" width="10" height="9" rx="3" fill="#f7f4ee"/><circle cx="16.5" cy="9" r="1.5" fill="var(--now)"/><path d="M10 14h18v6H10z" fill="#b9b4ad"/><path d="M6 27q0-7 7-7h12q7 0 7 7v60H6z" fill="var(--now)"/><path d="M6 27q0-7 7-7v67H6z" fill="#fff" opacity=".3"/><circle cx="19" cy="42" r="7" fill="#fff" opacity=".85"/><circle cx="19" cy="42" r="3" fill="var(--now)"/>',
+  '<path d="M19 12v80" stroke="var(--now)" stroke-width="24" opacity=".2" stroke-linecap="round"/><path d="M19 12v80" stroke="var(--now)" stroke-width="15" stroke-linecap="round"/><path d="M19 13v80" stroke="#fff" stroke-width="6" stroke-linecap="round" opacity=".92"/><path d="M10 36h18v9H10z" fill="#4a464d"/>',
+  '<path d="M19 4v80" stroke="#b9a98f" stroke-width="2"/><g fill="var(--now)"><circle cx="19" cy="13" r="8.5"/><circle cx="19" cy="32" r="10"/><circle cx="19" cy="53" r="10"/><circle cx="19" cy="74" r="10"/></g><g fill="#fff" opacity=".6"><circle cx="16" cy="10" r="2.5"/><circle cx="15.5" cy="28.5" r="3"/><circle cx="15.5" cy="49.5" r="3"/></g>',
+  '<path d="M13 20l3-13q3-4 6 0l3 13z" fill="#e5484d"/><rect x="8" y="19" width="22" height="70" rx="3" fill="#e5484d"/><path d="M8 28h22v9H8z" fill="#f2a33a"/><path d="M8 37h22v9H8z" fill="#f0d843"/><path d="M8 46h22v9H8z" fill="#53b365"/><path d="M8 55h22v9H8z" fill="#4a6fdc"/><path d="M8 64h22v20H8z" fill="#a056d6"/><path d="M8 22q0-3 3-3h3v70H8z" fill="#fff" opacity=".3"/>'];
+const was = new WeakMap();
+/** Builds a part anew only if it would look different, so that a tap is not lost when something arrives meanwhile. */
+function once(node, what, fill) { const now = JSON.stringify(what); if (was.get(node) === now) return; was.set(node, now); node.replaceChildren(...fill()); }
+function look() {
+  const { mode } = tool, dock = $('#dock'), isPen = mode === 'draw', item = mode === 'move' && chosen && theChosen(), canUndo = !!(shared.state && (shared.state.done[bitchat.me] || []).length);
+  dock.style.setProperty('--now', tool.color); dock.className = mode === 'rub' || mode === 'move' ? 'rubs' : '';
+  const way = (name, label, sign) => el('button' + (mode === name ? '.on' : ''), { 'aria-label': label, 'aria-pressed': String(mode === name), onclick: () => { tool.mode = name; chosen = null; play('tap'); keep(); outline(); if (name === 'word' && !tool.word) writeWord(); } }, sign), canMirror = isPen || mode === 'sticker';
+  once($('#modes'), [mode, tool.mirror, canUndo], () => [el('div.set', {}, way('draw', t('Draw'), drawn('draw')), way('sticker', t('Stickers'), drawn('sticker')), way('word', t('Words'), el('b', {}, 'Aa')), way('move', t('Move'), drawn('move')), way('rub', t('Eraser'), drawn('rub'))),
+    el('button.icon' + (canMirror ? tool.mirror ? '.on' : '' : '.away'), { 'aria-label': t('Mirror'), 'aria-pressed': String(tool.mirror), onclick: () => { tool.mirror = !tool.mirror; play('tap'); keep(); } }, drawn('mirror')),
+    el('button.icon', { 'aria-label': t('Undo'), disabled: !canUndo, onclick: () => { play('slide'); sendSoon({ undo: 1 }); } }, icon('undo'))]);
+  const strip = $('.strip'), left = strip ? strip.scrollLeft : 0;
+  once($('#tray'), [mode, isPen && tool.brush, mode === 'sticker' && [tool.sticker, tool.stickers], mode === 'word' && [tool.word, tool.font], !!item], () => (isPen ? BRUSHES.map((_, i) => el('button.brush' + (i === tool.brush ? '.on' : ''), { 'aria-label': `${t('Brush')} ${number(i + 1)}`, 'aria-pressed': String(i === tool.brush), onclick: () => { tool.brush = i; play('tap'); buzz('tap'); keep(); } }, el('svg', { viewBox: '0 0 38 84', html: TOOL[i] })))
+    : mode === 'sticker' ? [el('button', { id: 'more', 'aria-label': t('Stickers'), onclick: chooseSticker }, drawn('more')), el('div.strip', {}, tool.stickers.map((e) => el('button' + (e === tool.sticker ? '.on' : ''), { 'aria-label': `${t('Stamp')} ${e}`, 'aria-pressed': String(e === tool.sticker), onclick: () => { tool.sticker = e; play('tap'); keep(); } }, e)))]
+    : mode === 'word' ? [el('button', { id: 'word', dir: 'auto', onclick: writeWord, style: { font: FONTS[tool.font], 'font-size': '22px', color: tool.word ? '' : 'var(--muted)' } }, tool.word || t('Write something')), ...FONTS.map((f, i) => el('button.font' + (i === tool.font ? '.on' : ''), { 'aria-label': `Aa ${number(i + 1)}`, 'aria-pressed': String(i === tool.font), style: { font: f, 'font-size': '22px' }, onclick: () => { tool.font = i; play('tap'); keep(); } }, 'Aa'))]
+    : item ? [el('div', { id: 'rub' }, el('button.act', { onclick: copyIt }, drawn('copy'), t('Duplicate')), el('button.act', { onclick: () => { const x = theChosen(); if (x) { choose(null); takeAway(x); } } }, icon('trash'), t('Remove')))]
+    : mode === 'move' ? [el('div', { id: 'rub' }, el('svg.hand', { viewBox: '0 0 24 24', html: ICON.move }), t('Tap something of yours to move, turn or resize it'))]
+    : [el('div', { id: 'rub' }, el('div', { html: '<svg viewBox="0 0 70 44"><g transform="rotate(-14 35 22)"><rect x="5" y="9" width="60" height="26" rx="8" fill="#e59aa8"/><path d="M27 9h30q8 0 8 8v10q0 8-8 8H27z" fill="#4f7390"/><path d="M9 14q2-3 6-3h44" stroke="#fff" stroke-width="3" opacity=".45" fill="none" stroke-linecap="round"/></g></svg>' }), t('Rub over something of yours and it is gone'))]));
+  if ($('.strip')) $('.strip').scrollLeft = left;
+  once($('#mix'), [mode === 'word' ? 'draw' : mode, mode !== 'rub' && mode !== 'move' && mode], () => (LIMITS[mode] ? [...(mode === 'sticker' ? [] : [el('button.well', { 'aria-label': t('Color'), onclick: chooseColor }), el('div.quick')]), sizer(mode)] : []));
+  if ($('.quick')) once($('.quick'), [tool.color, tool.quick], () => tool.quick.slice(0, innerWidth < 420 ? 5 : 6).map((c, i) => el('button' + (c === tool.color ? '.on' : ''), { style: { '--of': c }, 'aria-label': `${t('Color')} ${number(i + 1)}`, 'aria-pressed': String(c === tool.color), onclick: () => { tool.color = c; play('tap'); keep(); } })));
+  knob();
+}
+function copyIt() {
+  const x = theChosen(); if (!x) return; const i = newId(), [tx, ty, k, a] = placeOf(x), [cx, cy] = middle(x), t = [tx + (cx + tx > 850 ? -70 : 70), ty + (cy + ty > HIGH - 150 ? -70 : 70), k, a];
+  play('pop'); give({ ...(x.l ? { l: { ...x.l, i } } : { q: { ...x.q, i } }), t }); chosen = `${bitchat.me}.${i}`;
+}
+
+// The size: how large something will be shows on the button of the slider, and on the paper while it changes
+
+const sample = (mode, x = 500, y = HIGH / 2) => { const z = tool.sizes[mode]; [x, y] = [Math.round(x), Math.round(y)]; return mode === 'draw' ? strokeNode({ i: 'size', b: tool.brush, c: tool.color, w: z, p: [x - 160, y + 50, x - 80, y - 70, x, y, x + 80, y + 70, x + 160, y - 50] }) : stickerNode({ e: mode === 'word' ? tool.word || 'Aa' : tool.sticker, z, p: [x, y, 0], ...(mode === 'word' ? { f: tool.font, c: tool.color } : {}) }); };
+function knob() {
+  const node = $('#size'), { mode } = tool; if (!node || !LIMITS[mode]) return;
+  const [low, high] = LIMITS[mode], at = Math.sqrt(clamp((tool.sizes[mode] - low) / (high - low), 0, 1)), dot = node.firstChild; node.style.setProperty('--at', at); node.setAttribute('aria-valuenow', Math.round(at * 100));
+  dot.style.setProperty('--dot', 4 + at * 22 + 'px'); dot.textContent = mode === 'sticker' ? tool.sticker : ''; dot.style['font-size'] = 12 + at * 16 + 'px';
+}
+function sizer(mode) {
+  const [low, high] = LIMITS[mode], node = el('div' + (mode === 'sticker' ? '.wide' : ''), { id: 'size', role: 'slider', tabindex: 0, 'aria-label': t('Width'), 'aria-valuemin': 0, 'aria-valuemax': 100 }, el('i')); let shown = null;
+  const set = (at) => { tool.sizes[mode] = Math.round(low + (high - low) * clamp(at, 0, 1) ** 2); knob(); if (shown) shown.remove(); shown = sample(mode); mine.append(shown); empty.hidden = true; }, end = () => { node.classList.remove('held'); const old = shown; shown = null; setTimeout(() => { if (old) old.remove(); if (!hand) render(shared.state); }, 350); keep(); };
+  const to = (e) => { const box = node.getBoundingClientRect(); set((e.clientX - box.left - 18) / (box.width - 36)); };
+  onDrag(node, { down(e) { node.classList.add('held'); to(e); }, move: to, up: end });
+  node.onkeydown = (e) => { const way = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1 }[e.key]; if (way) { e.preventDefault(); set(Math.sqrt((tool.sizes[mode] - low) / (high - low)) + way * 0.05); end(); } };
+  return node;
+}
+const writeWord = () => ask(t('Write something'), { max: 24, value: tool.word, onDone: (w) => { tool.word = w; tool.mode = 'word'; keep(); } });
+
+// The colors
+
+const toHex = ([h, s, v]) => { const f = (n) => { const k = (n + h / 60) % 6; return Math.round(255 * (v - v * s * Math.max(0, Math.min(k, 4 - k, 1)))).toString(16).padStart(2, '0'); }; return '#' + f(5) + f(3) + f(1); };
+const toTone = (hex) => { const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255), v = Math.max(r, g, b), d = v - Math.min(r, g, b); return [d ? 60 * ((v === r ? (g - b) / d + 6 : v === g ? (b - r) / d + 2 : (r - g) / d + 4) % 6) : 0, v ? d / v : 0, v]; };
+function chooseColor() {
+  let tones = toTone(tool.color);
+  const view = el('div', { id: 'preview', class: `p${shared.state.paper}` }), hex = el('input.field', { maxLength: 7, dir: 'ltr', autocapitalize: 'off', autocomplete: 'off', spellcheck: false, 'aria-label': t('Color'), enterkeyhint: 'done' }), square = el('div', { id: 'tone' }, el('i.knob')), hue = el('div', { id: 'hue' }, el('i.knob')), set = el('div', { id: 'shades' });
+  const show = (isTyped) => {
+    $('#dock').style.setProperty('--now', tool.color); const h = toHex([tones[0], 1, 1]); square.style.setProperty('--hue', h);
+    const [a, b] = [square.firstChild, hue.firstChild]; a.style.left = tones[1] * 100 + '%'; a.style.top = (1 - tones[2]) * 100 + '%'; a.style.setProperty('--of', tool.color); b.style.left = `calc(17px + ${tones[0] / 360} * (100% - 34px))`; b.style.setProperty('--of', h);
+    if (!isTyped) hex.value = tool.color.toUpperCase();
+    view.replaceChildren(el('svg', { viewBox: '0 0 300 90' }, tool.mode === 'word' ? stickerNode({ e: tool.word || 'Aa', f: tool.font, c: tool.color, p: [150, 46, 0], z: 46 }) : strokeNode({ i: 'view', b: tool.brush, c: tool.color, w: clamp(tool.sizes.draw * 0.6, 6, 24), p: [28, 58, 70, 18, 110, 40, 150, 66, 190, 44, 225, 22, 272, 40] })));
+    set.replaceChildren(...SHADES.map((c, i) => el('button' + (c === tool.color ? '.on' : ''), { style: { '--of': c }, 'aria-label': `${t('Color')} ${number(i + 1)}`, onclick: () => { tones = toTone(c); tool.color = c; play('tap'); show(); } })));
+  };
+  const mix = (next) => { tones = next; tool.color = toHex(tones); show(); }, part = (node, e, room = 0) => { const box = node.getBoundingClientRect(); return [clamp((e.clientX - box.left - room) / (box.width - room * 2), 0, 1), clamp((e.clientY - box.top) / box.height, 0, 1)]; };
+  const inSquare = (e) => { const [x, y] = part(square, e); mix([tones[0], x, 1 - y]); }, inHue = (e) => mix([part(hue, e, 17)[0] * 359.9, tones[1], tones[2]]);
+  onDrag(square, { down: inSquare, move: inSquare, up: () => buzz('tap') }); onDrag(hue, { down: inHue, move: inHue, up: () => buzz('tap') });
+  hex.oninput = () => { const c = '#' + hex.value.replace(/[^0-9a-f]/gi, '').toLowerCase(); if (isColor(c)) { tones = toTone(c); tool.color = c; show(true); } }; hex.onchange = () => show(); hex.onkeydown = (e) => { if (e.key === 'Enter') hex.blur(); };
+  sheet('', (close) => [el('div.head', {}, view, hex), square, hue, set, el('button.pill', { onclick: close }, t('Done'))], () => { if (!tool.quick.includes(tool.color)) tool.quick = [tool.color, ...tool.quick].slice(0, 6); keep(); });
+  show();
+}
+
+// The stickers
+
+const TONES = ['', '\u{1f3fb}', '\u{1f3fc}', '\u{1f3fd}', '\u{1f3fe}', '\u{1f3ff}'], letters = (text) => (Intl.Segmenter ? [...new Intl.Segmenter().segment(text)].map((x) => x.segment) : [...text]);
+const inTone = (e, k) => { const [first, ...rest] = [...e]; return k ? first + TONES[k] + rest.join('').replace(/^\ufe0f/, '') : e; };
+/** Leaves out what this phone would show as an empty box or in pieces. */
+let known = null;
+const isKnown = (e) => { if (!known) { const c = el('canvas').getContext('2d'); c.font = '20px sans-serif'; const wide = c.measureText('😀').width; known = (x) => { const w = c.measureText(x).width; return w < wide * 1.3 && w > wide * 0.7; }; } return known(e); };
+const flag = (code) => (/^[A-Z]{2}$/.test(code) ? [...code].map((x) => String.fromCodePoint(x.charCodeAt(0) + 127397)).join('') : code);
+function chooseSticker() {
+  sheet('', (close) => {
+    const pick = (e) => { tool.sticker = e; tool.stickers = [e, ...tool.stickers.filter((x) => x !== e)].slice(0, 24); tool.mode = 'sticker'; play('pop'); close(); keep(); if ($('.strip')) $('.strip').scrollLeft = 0; };
+    const any = field(t('Any emoji from your keyboard'), { max: 60 }), book = el('div', { id: 'book' }), row = el('div', { id: 'tabs' });
+    any.oninput = () => { const found = letters(any.value).filter((x) => /\p{Extended_Pictographic}|\p{Regional_Indicator}|\u20e3/u.test(x) && x.length <= 48).pop(); if (found) { any.blur(); pick(found); } };
+    const parts = BOOK.map((list, n) => {
+      const part = el('section'), all = list.split(' '), fill = () => part.replaceChildren(...(n === 1 ? [el('div.tones', {}, TONES.map((_, k) => el('button' + (k === tool.skin ? '.on' : ''), { 'aria-pressed': String(k === tool.skin), onclick: () => { tool.skin = k; Store.set('tools', { ...tool }); play('tap'); fill(); } }, inTone('👋', k))))] : []), ...all.map((x) => (x[0] === '*' ? inTone(x.slice(1), tool.skin) : flag(x))).filter(isKnown).map((e) => el('button', { onclick: () => pick(e) }, e)));
+      fill(); part.style['contain-intrinsic-size'] = `auto ${Math.ceil(all.length / 8) * 46 + 14}px`; return part;
+    });
+    const tabsOf = ['😀', '👋', '🐻', '🍓', '⚽', '🚀', '💡', '💜', '🏁'].map((e, i) => el('button', { 'aria-label': e, onclick: () => { play('tap'); book.scrollTop = parts[i].offsetTop; } }, e)), mark = () => { let at = 0; parts.forEach((p, i) => { if (p.offsetTop <= book.scrollTop + 60) at = i; }); tabsOf.forEach((b, i) => b.classList.toggle('on', i === at)); };
+    row.append(...tabsOf); book.append(...parts); book.onscroll = mark; requestAnimationFrame(mark);
+    return [any, row, book];
+  });
+}
+function choosePaper() {
+  sheet(t('Paper'), (close) => [el('div', { id: 'papers' }, range(PAPERS, (i) => el(`button.p${i}` + (i === shared.state.paper ? '.on' : ''), { 'aria-label': `${t('Paper')} ${number(i + 1)}`, 'aria-pressed': String(i === shared.state.paper), onclick: () => { close(); play('slide'); if (i !== shared.state.paper) sendSoon({ paper: i }); } }))),
+    bitchat.host === bitchat.me && sureButton(t('New wall'), t('Tap again to confirm'), () => { close(); sendSoon({ fresh: 1 }); }, 'button.pill.soft', shared.state.items.length > 0)]);
+}
+</script>
