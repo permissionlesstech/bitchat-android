@@ -127,6 +127,33 @@ class BluetoothGattPeerReturnTest {
     }
 
     @Test
+    fun `single-slot hardware can advertise without multiple advertisement support`() {
+        stack.supportsMultipleAdvertisements = false
+        assertTrue(server.start())
+        scheduler.advanceTimeBy(500)
+        val callback = stack.advertisements.single()
+
+        profile.value = powerProfile(isBackground = false)
+        scheduler.advanceTimeBy(1_000)
+        assertNotSame(callback, stack.advertisements.single())
+
+        server.stop()
+        scheduler.runCurrent()
+        assertTrue(stack.advertisements.isEmpty())
+    }
+
+    @Test
+    fun `single-slot advertising that the stack does not support is not retried`() {
+        stack.supportsMultipleAdvertisements = false
+        assertTrue(server.start())
+        scheduler.advanceTimeBy(500)
+
+        stack.advertisements.single().onStartFailure(AdvertiseCallback.ADVERTISE_FAILED_FEATURE_UNSUPPORTED)
+        scheduler.advanceTimeBy(60_000)
+        assertTrue(stack.advertisements.isEmpty())
+    }
+
+    @Test
     fun `advertising the stack refused is tried again, unless it never can work`() {
         server.start()
         scheduler.advanceTimeBy(500)

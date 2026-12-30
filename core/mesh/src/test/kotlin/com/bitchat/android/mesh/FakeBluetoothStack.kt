@@ -49,6 +49,7 @@ internal class FakeBluetoothStack(var isOn: Boolean = true) {
     val connections = mutableListOf<Connection>()
     /** Whether scanner and advertiser are there, which may lag behind [isOn]. */
     var isLeReady = true
+    var supportsMultipleAdvertisements = true
     var serversOpened = 0
         private set
 
@@ -108,7 +109,7 @@ internal class FakeBluetoothStack(var isOn: Boolean = true) {
     }
     val adapter: BluetoothAdapter = mock {
         on { isEnabled } doAnswer { isOn }
-        on { isMultipleAdvertisementSupported } doReturn true
+        on { isMultipleAdvertisementSupported } doAnswer { supportsMultipleAdvertisements }
         on { bluetoothLeAdvertiser } doAnswer { advertiser.takeIf { isOn && isLeReady } }
         on { bluetoothLeScanner } doAnswer { scanner.takeIf { isOn && isLeReady } }
     }
