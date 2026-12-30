@@ -1211,4 +1211,14 @@
     <string name="channel_share_precision_title">แชร์ช่องตำแหน่งที่แม่นยำ?</string>
     <string name="channel_share_precision_message">ช่องนี้ครอบคลุมพื้นที่เล็ก คำเชิญทาง SMSเปิดเผยต่อผู้ให้บริการและทั้งสองเครื่อง — มันเผยความสนใจในสถานที่นั้น ไม่ใช่แค่การใช้ bitchat</string>
     <string name="channel_share_precision_confirm">แชร์อยู่ดี</string>
+    <!-- Custom Nostr relays -->
+    <string name="about_nostr_relays_title">รีเลย์ Nostr</string>
+    <string name="about_nostr_relays_desc">รีเลย์เริ่มต้นมากับแอป เพิ่มรีเลย์ของคุณเองหากรีเลย์เหล่านั้นถูกบล็อกหรือเข้าถึงไม่ได้</string>
+    <string name="about_nostr_relays_built_in">ในตัว</string>
+    <string name="about_nostr_relays_placeholder">wss://relay.example.com</string>
+    <string name="about_nostr_relays_add_cd">เพิ่มรีเลย์</string>
+    <string name="about_nostr_relays_remove_cd">ลบรีเลย์</string>
+    <string name="about_nostr_relays_error_malformed">นั่นดูไม่เหมือน URL ของรีเลย์</string>
+    <string name="about_nostr_relays_error_duplicate">รีเลย์นั้นอยู่ในรายการแล้ว</string>
+    <string name="about_nostr_relays_error_limit">รีเลย์ที่กำหนดเองได้ไม่เกิน %1$d รายการ</string>
 </resources>

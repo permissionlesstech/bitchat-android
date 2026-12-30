@@ -1444,6 +1444,10 @@ class NostrRelayManager internal constructor(
     fun isDirectMessageRelayConnected(relays: List<Relay>): Boolean =
         relays.any { it.isConnected && (it.url in DEFAULT_RELAYS || it.url in customRelayUrls) }
 
+    /** Whether a built-in relay that Crew reports confirm against is connected. */
+    fun isDefaultRelayConnected(relays: List<Relay> = this.relays.value): Boolean =
+        relays.any { it.isConnected && it.url in DEFAULT_RELAYS }
+
     /**
      * Publishes [event] to the connected default and custom DM relays (plus any validated
      * [extraRelayUrls]) and reports whether at least one connected relay accepted it via NIP-01
@@ -1485,7 +1489,7 @@ class NostrRelayManager internal constructor(
         // An inbox relay requested just now is still connecting, and a DM relay's OK ends the
         // caller's retries, so non-ephemeral events wait in the queue for that inbox to connect.
         if (queueConnectingInboxes) {
-            val connectingInboxes = validatedExtra.filter { it !in connectedUrls && it !in configuredRelays }
+            val connectingInboxes = validatedExtra.filter { it !in connectedUrls }
             if (connectingInboxes.isNotEmpty()) {
                 sendEvent(
                     event = event,

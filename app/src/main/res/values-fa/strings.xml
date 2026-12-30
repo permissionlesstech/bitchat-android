@@ -1223,4 +1223,14 @@
     <string name="channel_share_precision_title">کانال موقعیت دقیق به اشتراک گذاشته شود؟</string>
     <string name="channel_share_precision_message">این کانال ناحیه کوچکی را پوشش می‌دهد. دعوت‌نامهٔ SMS برای اپراتور و هر دو دستگاه دیده می‌شود — علاقه به آن مکان را فاش می‌کند، نه فقط اینکه کسی از bitchat استفاده می‌کند.</string>
     <string name="channel_share_precision_confirm">باز هم اشتراک‌گذاری</string>
+    <!-- Custom Nostr relays -->
+    <string name="about_nostr_relays_title">رله‌های Nostr</string>
+    <string name="about_nostr_relays_desc">رله‌های پیش‌فرض همراه برنامه هستند. اگر آن‌ها مسدود یا در دسترس نیستند، رله خودتان را اضافه کنید.</string>
+    <string name="about_nostr_relays_built_in">داخلی</string>
+    <string name="about_nostr_relays_placeholder">wss://relay.example.com</string>
+    <string name="about_nostr_relays_add_cd">افزودن رله</string>
+    <string name="about_nostr_relays_remove_cd">حذف رله</string>
+    <string name="about_nostr_relays_error_malformed">این شبیه نشانی رله نیست</string>
+    <string name="about_nostr_relays_error_duplicate">این رله از قبل در فهرست است</string>
+    <string name="about_nostr_relays_error_limit">حداکثر %1$d رله سفارشی</string>
 </resources>

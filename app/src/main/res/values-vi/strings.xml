@@ -1211,4 +1211,14 @@
     <string name="channel_share_precision_title">Chia sẻ kênh vị trí chính xác?</string>
     <string name="channel_share_precision_message">Kênh này phủ một khu vực nhỏ. Lời mời gửi qua SMS hiện với nhà mạng và cả hai máy — nó tiết lộ sự quan tâm đến nơi đó, không chỉ việc ai đó dùng bitchat.</string>
     <string name="channel_share_precision_confirm">Vẫn chia sẻ</string>
+    <!-- Custom Nostr relays -->
+    <string name="about_nostr_relays_title">Máy chủ chuyển tiếp Nostr</string>
+    <string name="about_nostr_relays_desc">Các máy chủ mặc định đi kèm ứng dụng. Hãy thêm máy chủ của bạn nếu những máy chủ đó bị chặn hoặc không tới được.</string>
+    <string name="about_nostr_relays_built_in">có sẵn</string>
+    <string name="about_nostr_relays_placeholder">wss://relay.example.com</string>
+    <string name="about_nostr_relays_add_cd">Thêm máy chủ chuyển tiếp</string>
+    <string name="about_nostr_relays_remove_cd">Xóa máy chủ chuyển tiếp</string>
+    <string name="about_nostr_relays_error_malformed">Đó không giống URL máy chủ chuyển tiếp</string>
+    <string name="about_nostr_relays_error_duplicate">Máy chủ đó đã có trong danh sách</string>
+    <string name="about_nostr_relays_error_limit">Tối đa %1$d máy chủ tùy chỉnh</string>
 </resources>

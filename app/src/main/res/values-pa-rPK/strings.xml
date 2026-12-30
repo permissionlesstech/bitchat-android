@@ -1223,4 +1223,14 @@
     <string name="channel_share_precision_title">درست لوکیشن والا چینل شیئر کرنا اے؟</string>
     <string name="channel_share_precision_message">ایہ چینل اک نکے علاقے نوں کور کردا اے۔ SMS راہیں گھلیا سدا نیٹ ورک کمپنی تے دوہاں فوناں نوں نظر آؤندا اے — ایہدے نال صرف bitchat ورتن دا نئیں بلکہ اوس تھاں وچ دلچسپی دا وی پتہ لگدا اے۔</string>
     <string name="channel_share_precision_confirm">فیر وی شیئر کرو</string>
+    <!-- Custom Nostr relays -->
+    <string name="about_nostr_relays_title">Nostr ریلے</string>
+    <string name="about_nostr_relays_desc">طے شدہ ریلے ایپ دے نال آندے نیں۔ جے اوہ بلاک یا ناقابل رسائی ہون تاں اپنے ریلے شامل کرو۔</string>
+    <string name="about_nostr_relays_built_in">بلٹ ان</string>
+    <string name="about_nostr_relays_placeholder">wss://relay.example.com</string>
+    <string name="about_nostr_relays_add_cd">ریلے شامل کرو</string>
+    <string name="about_nostr_relays_remove_cd">ریلے ہٹاؤ</string>
+    <string name="about_nostr_relays_error_malformed">ایہ ریلے URL وانگ نہیں لگدا</string>
+    <string name="about_nostr_relays_error_duplicate">اوہ ریلے پہلے ای لسٹ وچ اے</string>
+    <string name="about_nostr_relays_error_limit">ودھ توں ودھ %1$d کسٹم ریلے</string>
 </resources>

@@ -1399,7 +1399,9 @@ private fun CustomNostrRelaysSection(modifier: Modifier = Modifier) {
                 text = err,
                 style = MaterialTheme.typography.bodySmall,
                 color = palette.accentRed,
-                modifier = Modifier.padding(horizontal = PaperSpacing.Card, vertical = 8.dp)
+                modifier = Modifier
+                    .padding(horizontal = PaperSpacing.Card, vertical = 8.dp)
+                    .semantics { liveRegion = LiveRegionMode.Polite }
             )
         }
     }

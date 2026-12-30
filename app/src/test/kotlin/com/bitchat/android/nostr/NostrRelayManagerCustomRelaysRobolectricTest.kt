@@ -250,6 +250,45 @@ class NostrRelayManagerCustomRelaysRobolectricTest {
         assertEquals(false, confirmed)
     }
 
+    @Test
+    fun `default relay recovery is visible separately from a still-connected custom relay`() {
+        val customUrl = "wss://crew-custom-watch.example.org"
+        NostrRelaySettings.add(customUrl, NostrRelayManager.builtInRelayUrls)
+        manager.syncCustomRelays()
+        manager.connect()
+        dispatcher.scheduler.runCurrent()
+
+        factory.sockets.single { it.url == customUrl }.open()
+        assertTrue(manager.isDirectMessageRelayConnected)
+        assertFalse(manager.isDefaultRelayConnected())
+
+        factory.sockets.first { it.url in NostrRelayManager.builtInRelayUrls }.open()
+        assertTrue(manager.isDefaultRelayConnected())
+    }
+
+    @Test
+    fun `connecting recipient inbox is queued even when that URL is also a custom relay`() {
+        val customUrl = "wss://inbox-custom.example.org"
+        NostrRelaySettings.add(customUrl, NostrRelayManager.builtInRelayUrls)
+        manager.syncCustomRelays()
+        manager.connect()
+        dispatcher.scheduler.runCurrent()
+
+        factory.sockets.first { it.url in NostrRelayManager.builtInRelayUrls }.open()
+        val customSocket = factory.sockets.single { it.url == customUrl }
+
+        val event = sampleEvent("custom-inbox-queue-1")
+        manager.sendEventConfirmed(
+            event,
+            extraRelayUrls = listOf(customUrl)
+        ) { }
+        dispatcher.scheduler.runCurrent()
+
+        customSocket.open()
+        dispatcher.scheduler.runCurrent()
+        assertTrue(customSocket.sentMessages.any { it.contains(event.id) })
+    }
+
     private fun sampleEvent(id: String): NostrEvent = NostrEvent(
         id = id,
         pubkey = "a".repeat(64),

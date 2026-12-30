@@ -1211,4 +1211,14 @@
     <string name="channel_share_precision_title">分享精確的位置頻道？</string>
     <string name="channel_share_precision_message">此頻道覆蓋範圍很小。透過簡訊傳送的邀請對電信商與雙方裝置可見——它會揭露對該地點的興趣，而不只是有人在使用 bitchat。</string>
     <string name="channel_share_precision_confirm">仍然分享</string>
+    <!-- Custom Nostr relays -->
+    <string name="about_nostr_relays_title">Nostr 中繼</string>
+    <string name="about_nostr_relays_desc">預設中繼隨應用程式提供。如果這些中繼被封鎖或無法連線，請加入你自己的中繼。</string>
+    <string name="about_nostr_relays_built_in">內建</string>
+    <string name="about_nostr_relays_placeholder">wss://relay.example.com</string>
+    <string name="about_nostr_relays_add_cd">新增中繼</string>
+    <string name="about_nostr_relays_remove_cd">移除中繼</string>
+    <string name="about_nostr_relays_error_malformed">這看起來不像中繼 URL</string>
+    <string name="about_nostr_relays_error_duplicate">該中繼已在清單中</string>
+    <string name="about_nostr_relays_error_limit">最多 %1$d 個自訂中繼</string>
 </resources>

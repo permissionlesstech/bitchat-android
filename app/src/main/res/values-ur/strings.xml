@@ -1223,4 +1223,14 @@
     <string name="channel_share_precision_title">درست لوکیشن چینل شیئر کریں؟</string>
     <string name="channel_share_precision_message">یہ چینل چھوٹے علاقے کا احاطہ کرتا ہے۔ SMS پر بھیجی گئی دعوت کیریئر اور دونوں ہینڈسیٹس کو نظر آتی ہے — اس سے صرف bitchat کا استعمال نہیں بلکہ اس جگہ میں دلچسپی بھی ظاہر ہوتی ہے۔</string>
     <string name="channel_share_precision_confirm">پھر بھی شیئر کریں</string>
+    <!-- Custom Nostr relays -->
+    <string name="about_nostr_relays_title">Nostr ریلے</string>
+    <string name="about_nostr_relays_desc">طے شدہ ریلے ایپ کے ساتھ آتے ہیں۔ اگر وہ مسدود یا ناقابل رسائی ہوں تو اپنے ریلے شامل کریں۔</string>
+    <string name="about_nostr_relays_built_in">بلٹ ان</string>
+    <string name="about_nostr_relays_placeholder">wss://relay.example.com</string>
+    <string name="about_nostr_relays_add_cd">ریلے شامل کریں</string>
+    <string name="about_nostr_relays_remove_cd">ریلے ہٹائیں</string>
+    <string name="about_nostr_relays_error_malformed">یہ ریلے URL جیسا نہیں لگتا</string>
+    <string name="about_nostr_relays_error_duplicate">وہ ریلے پہلے سے فہرست میں ہے</string>
+    <string name="about_nostr_relays_error_limit">زیادہ سے زیادہ %1$d حسب ضرورت ریلے</string>
 </resources>

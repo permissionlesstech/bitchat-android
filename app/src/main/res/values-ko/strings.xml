@@ -1211,4 +1211,14 @@
     <string name="channel_share_precision_title">정밀한 위치 채널을 공유할까요?</string>
     <string name="channel_share_precision_message">이 채널은 좁은 영역을 다룹니다. SMS로 보낸 초대는 통신사와 양쪽 기기에 보입니다 — bitchat을 쓴다는 사실뿐 아니라 그 장소에 대한 관심도 드러납니다.</string>
     <string name="channel_share_precision_confirm">그래도 공유</string>
+    <!-- Custom Nostr relays -->
+    <string name="about_nostr_relays_title">Nostr 릴레이</string>
+    <string name="about_nostr_relays_desc">기본 릴레이는 앱에 포함되어 있습니다. 차단되었거나 연결할 수 없으면 직접 추가하세요.</string>
+    <string name="about_nostr_relays_built_in">기본 제공</string>
+    <string name="about_nostr_relays_placeholder">wss://relay.example.com</string>
+    <string name="about_nostr_relays_add_cd">릴레이 추가</string>
+    <string name="about_nostr_relays_remove_cd">릴레이 삭제</string>
+    <string name="about_nostr_relays_error_malformed">릴레이 URL처럼 보이지 않습니다</string>
+    <string name="about_nostr_relays_error_duplicate">그 릴레이는 이미 목록에 있습니다</string>
+    <string name="about_nostr_relays_error_limit">맞춤 릴레이는 최대 %1$d개입니다</string>
 </resources>

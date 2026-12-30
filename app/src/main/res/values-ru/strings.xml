@@ -1247,4 +1247,14 @@
     <string name="channel_share_precision_title">Поделиться точным каналом локации?</string>
     <string name="channel_share_precision_message">Этот канал покрывает небольшую область. Приглашение по SMS видно оператору и обоим устройствам — оно раскрывает интерес к этому месту, а не только то, что кто-то пользуется bitchat.</string>
     <string name="channel_share_precision_confirm">Всё равно поделиться</string>
+    <!-- Custom Nostr relays -->
+    <string name="about_nostr_relays_title">Ретрансляторы Nostr</string>
+    <string name="about_nostr_relays_desc">Стандартные ретрансляторы уже есть в приложении. Добавьте свои, если те заблокированы или недоступны.</string>
+    <string name="about_nostr_relays_built_in">встроенный</string>
+    <string name="about_nostr_relays_placeholder">wss://relay.example.com</string>
+    <string name="about_nostr_relays_add_cd">Добавить ретранслятор</string>
+    <string name="about_nostr_relays_remove_cd">Удалить ретранслятор</string>
+    <string name="about_nostr_relays_error_malformed">Это не похоже на адрес ретранслятора</string>
+    <string name="about_nostr_relays_error_duplicate">Этот ретранслятор уже есть в списке</string>
+    <string name="about_nostr_relays_error_limit">Не больше %1$d своих ретрансляторов</string>
 </resources>

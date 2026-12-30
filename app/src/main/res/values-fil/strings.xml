@@ -1223,4 +1223,14 @@
     <string name="channel_share_precision_title">I-share ang isang precise na location channel?</string>
     <string name="channel_share_precision_message">Maliit na lugar ang saklaw ng channel na ito. Ang invite sa SMS ay makikita ng carrier at ng parehong device — inilalantad nito ang interes sa lugar na iyon, hindi lang na may gumagamit ng bitchat.</string>
     <string name="channel_share_precision_confirm">I-share pa rin</string>
+    <!-- Custom Nostr relays -->
+    <string name="about_nostr_relays_title">Mga Nostr relay</string>
+    <string name="about_nostr_relays_desc">Kasama ng app ang mga default na relay. Magdagdag ng sarili mo kung naka-block o hindi maabot ang mga iyon.</string>
+    <string name="about_nostr_relays_built_in">nakapaloob</string>
+    <string name="about_nostr_relays_placeholder">wss://relay.example.com</string>
+    <string name="about_nostr_relays_add_cd">Magdagdag ng relay</string>
+    <string name="about_nostr_relays_remove_cd">Alisin ang relay</string>
+    <string name="about_nostr_relays_error_malformed">Hindi iyon mukhang relay URL</string>
+    <string name="about_nostr_relays_error_duplicate">Nasa listahan na ang relay na iyon</string>
+    <string name="about_nostr_relays_error_limit">Hanggang %1$d custom na relay</string>
 </resources>

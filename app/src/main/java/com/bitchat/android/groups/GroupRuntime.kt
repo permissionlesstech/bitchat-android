@@ -237,16 +237,22 @@ class GroupRuntime private constructor(context: Context) :
     private fun watchRelays() {
         scope.launch {
             relays.relays
-                .map(relays::isDirectMessageRelayConnected)
+                .map { snapshot ->
+                    relays.isDirectMessageRelayConnected(snapshot) to relays.isDefaultRelayConnected(snapshot)
+                }
                 .distinctUntilChanged()
-                .collect { isConnected ->
+                .collect { (dmConnected, defaultConnected) ->
                     if (isSuspended) return@collect
-                    if (isConnected) {
+                    if (dmConnected) {
                         coordinator.flush()
                         crewFindHelper.flush()
-                        ownReports.flush()
                     } else {
                         coordinator.onRelaysDisconnected()
+                    }
+                    // Crew reports confirm only on the built-in relays. A custom
+                    // relay staying up must not hide a later default-relay recovery.
+                    if (defaultConnected) {
+                        ownReports.flush()
                     }
                 }
         }

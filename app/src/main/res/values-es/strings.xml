@@ -1235,4 +1235,14 @@
     <string name="channel_share_precision_title">¿Compartir un canal de ubicación precisa?</string>
     <string name="channel_share_precision_message">Este canal cubre un área pequeña. Una invitación enviada por SMS es visible para el operador y ambos teléfonos — revela interés en ese lugar, no solo que alguien usa bitchat.</string>
     <string name="channel_share_precision_confirm">Compartir de todos modos</string>
+    <!-- Custom Nostr relays -->
+    <string name="about_nostr_relays_title">Relés de Nostr</string>
+    <string name="about_nostr_relays_desc">Los relés predeterminados vienen con la aplicación. Añade los tuyos si esos están bloqueados o no responden.</string>
+    <string name="about_nostr_relays_built_in">integrado</string>
+    <string name="about_nostr_relays_placeholder">wss://relay.example.com</string>
+    <string name="about_nostr_relays_add_cd">Añadir relé</string>
+    <string name="about_nostr_relays_remove_cd">Quitar relé</string>
+    <string name="about_nostr_relays_error_malformed">Eso no parece una URL de relé</string>
+    <string name="about_nostr_relays_error_duplicate">Ese relé ya está en la lista</string>
+    <string name="about_nostr_relays_error_limit">Como máximo %1$d relés propios</string>
 </resources>

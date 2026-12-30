@@ -1223,4 +1223,14 @@
     <string name="channel_share_precision_title">Hizara fantsona toerana voafaritra tsara?</string>
     <string name="channel_share_precision_message">Mandrakotra faritra kely ity fantsona ity. Ny fanasana alefa amin\'ny SMS dia hitan\'ny mpandraharaha sy ny finday roa — mampiseho fahalianana amin\'io toerana io izany, fa tsy hoe misy mampiasa bitchat fotsiny.</string>
     <string name="channel_share_precision_confirm">Zarao ihany</string>
+    <!-- Custom Nostr relays -->
+    <string name="about_nostr_relays_title">Relay Nostr</string>
+    <string name="about_nostr_relays_desc">Ao anatin\'ny rindranasa ny relay mahazatra. Ampio ny anao raha voasakana na tsy tratra ireo.</string>
+    <string name="about_nostr_relays_built_in">naorina ao</string>
+    <string name="about_nostr_relays_placeholder">wss://relay.example.com</string>
+    <string name="about_nostr_relays_add_cd">Hanampy relay</string>
+    <string name="about_nostr_relays_remove_cd">Hanala relay</string>
+    <string name="about_nostr_relays_error_malformed">Tsy toy ny URL relay izany</string>
+    <string name="about_nostr_relays_error_duplicate">Efa ao amin\'ny lisitra io relay io</string>
+    <string name="about_nostr_relays_error_limit">Relay manokana %1$d farafahabetsany</string>
 </resources>

@@ -1247,4 +1247,14 @@
     <string name="channel_share_precision_title">Udostępnić precyzyjny kanał lokalizacji?</string>
     <string name="channel_share_precision_message">Ten kanał obejmuje mały obszar. Zaproszenie wysłane SMS-em jest widoczne dla operatora i obu telefonów — ujawnia zainteresowanie tym miejscem, nie tylko to, że ktoś używa bitchat.</string>
     <string name="channel_share_precision_confirm">Udostępnij mimo to</string>
+    <!-- Custom Nostr relays -->
+    <string name="about_nostr_relays_title">Przekaźniki Nostr</string>
+    <string name="about_nostr_relays_desc">Domyślne przekaźniki są w aplikacji. Dodaj własne, jeśli tamte są zablokowane albo niedostępne.</string>
+    <string name="about_nostr_relays_built_in">wbudowany</string>
+    <string name="about_nostr_relays_placeholder">wss://relay.example.com</string>
+    <string name="about_nostr_relays_add_cd">Dodaj przekaźnik</string>
+    <string name="about_nostr_relays_remove_cd">Usuń przekaźnik</string>
+    <string name="about_nostr_relays_error_malformed">To nie wygląda na adres przekaźnika</string>
+    <string name="about_nostr_relays_error_duplicate">Ten przekaźnik jest już na liście</string>
+    <string name="about_nostr_relays_error_limit">Najwyżej %1$d własnych przekaźników</string>
 </resources>
