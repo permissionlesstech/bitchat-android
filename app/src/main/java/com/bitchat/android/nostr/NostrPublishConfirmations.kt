@@ -7,7 +7,9 @@ package com.bitchat.android.nostr
  * relay it went to has refused it, gone away or stayed silent for too long.
  */
 internal class NostrPublishConfirmations {
-    private class Pending(val relays: MutableSet<String>, val onResult: (Boolean) -> Unit)
+    private class Pending(val relays: MutableSet<String>, val onResult: (Boolean) -> Unit) {
+        val onceAccepted = mutableListOf<() -> Unit>()
+    }
 
     private val pending = mutableMapOf<String, Pending>()
 
@@ -15,17 +17,26 @@ internal class NostrPublishConfirmations {
         synchronized(pending) { pending[eventID] = Pending(relayUrls.toMutableSet(), onResult) }
     }
 
-    /** Returns true if this made the event fail, so that its sender will try again. */
-    fun onAnswer(eventID: String, relayUrl: String, accepted: Boolean): Boolean {
+    fun onAnswer(eventID: String, relayUrl: String, accepted: Boolean) {
         val finished = synchronized(pending) {
-            val entry = pending[eventID] ?: return false
-            if (!entry.relays.remove(relayUrl)) return false
-            if (!accepted && entry.relays.isNotEmpty()) return false
+            val entry = pending[eventID] ?: return
+            if (!entry.relays.remove(relayUrl)) return
+            if (!accepted && entry.relays.isNotEmpty()) return
             pending.remove(eventID)
             entry
         }
         finished.onResult(accepted)
-        return !accepted
+        if (accepted) finished.onceAccepted.forEach { it() }
+    }
+
+    /**
+     * [relayUrl] refused the event for now. [sendAgain] runs once another relay has accepted it, or
+     * at once if nobody waits for an answer any more. It never runs if every relay fails, because
+     * then the caller tries again.
+     */
+    fun onRefusedForNow(eventID: String, relayUrl: String, sendAgain: () -> Unit) {
+        val isWaiting = synchronized(pending) { pending[eventID]?.onceAccepted?.add(sendAgain) == true }
+        if (isWaiting) onAnswer(eventID, relayUrl, accepted = false) else sendAgain()
     }
 
     fun onRelayGone(relayUrl: String) {

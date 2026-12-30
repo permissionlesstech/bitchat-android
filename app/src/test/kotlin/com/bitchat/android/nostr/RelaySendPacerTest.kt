@@ -106,9 +106,6 @@ class RelaySendPacerTest {
         val pacer = pacer()
         pacer.onRateLimited(relay)
         wait(RelaySendPacer.RECOVERY_MS + RelaySendPacer.FIRST_PAUSE_MS)
-        send(pacer, "wakes the lane")
-        wait(60_000)
-        sent.clear()
         repeat(RelaySendPacer.BURST) { send(pacer, "$it") }
         runCurrent()
         assertEquals(RelaySendPacer.BURST, sent.size)
@@ -126,6 +123,51 @@ class RelaySendPacerTest {
         pacer.onDisconnected(relay)
         runCurrent()
         assertEquals(listOf(false, false), results)
+    }
+
+    @Test
+    fun `the first message after a pause that is long over goes out at once`() = runTest {
+        val pacer = pacer()
+        pacer.onRateLimited(relay)
+        wait(RelaySendPacer.FIRST_PAUSE_MS + 60_000)
+        val startMs = currentTime
+        send(pacer, "first")
+        runCurrent()
+        assertEquals(listOf("first" to startMs), sent)
+    }
+
+    @Test
+    fun `a turn that is given back goes to the next one`() = runTest {
+        val pacer = pacer()
+        repeat(RelaySendPacer.BURST) { send(pacer, "$it") }
+        send(pacer, "next")
+        runCurrent()
+        assertEquals(RelaySendPacer.BURST, sent.size)
+        pacer.giveBack(relay, RelayPriority.MESSAGE)
+        runCurrent()
+        assertEquals("next" to 0L, sent.last())
+    }
+
+    @Test
+    fun `relays that are back at full pace are not remembered`() = runTest {
+        val pacer = pacer()
+        repeat(100) {
+            send(pacer, "$it", to = "wss://$it.example")
+            wait(RelaySendPacer.INTERVAL_MS)
+        }
+        assertTrue("${pacer.rememberedRelays}", pacer.rememberedRelays <= 2)
+    }
+
+    @Test
+    fun `a relay that objected is remembered until it is forgotten`() = runTest {
+        val pacer = pacer()
+        pacer.onRateLimited(relay)
+        wait(60_000)
+        send(pacer, "elsewhere", to = "wss://b.example")
+        runCurrent()
+        assertEquals(2, pacer.rememberedRelays)
+        pacer.forgetAllBut(listOf("wss://b.example"))
+        assertEquals(1, pacer.rememberedRelays)
     }
 
     @Test

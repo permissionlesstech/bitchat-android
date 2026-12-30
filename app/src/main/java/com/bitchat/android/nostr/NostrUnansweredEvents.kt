@@ -36,6 +36,15 @@ internal class NostrUnansweredEvents(private val capacityPerRelay: Int = 200) {
         synchronized(byRelay) { byRelay.values.forEach { events -> events.values.removeAll { it.owner == owner } } }
     }
 
+    /** Whoever sent it was told that it failed, and tries again. */
+    fun removeEvent(eventID: String) {
+        synchronized(byRelay) { byRelay.values.forEach { it.remove(eventID) } }
+    }
+
+    fun removeLiveLocationEvents() {
+        synchronized(byRelay) { byRelay.values.forEach { events -> events.values.removeAll { it.liveLocationToken != null } } }
+    }
+
     fun clear() {
         synchronized(byRelay) { byRelay.clear() }
     }

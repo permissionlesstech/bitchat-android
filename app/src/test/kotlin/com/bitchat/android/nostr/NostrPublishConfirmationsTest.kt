@@ -40,6 +40,32 @@ class NostrPublishConfirmationsTest {
     }
 
     @Test
+    fun `a refused event is sent again only once another relay has accepted it`() {
+        val again = mutableListOf<String>()
+        expect()
+        confirmations.onRefusedForNow("event", "a") { again += "a" }
+        assertEquals(emptyList<String>(), again)
+        confirmations.onAnswer("event", "b", accepted = true)
+        assertEquals(listOf("a"), again)
+        confirmations.onRefusedForNow("event", "c") { again += "c" }
+        assertEquals(listOf("a", "c"), again)
+        assertEquals(listOf(true), results)
+    }
+
+    @Test
+    fun `a refused event is left to the caller when every relay fails`() {
+        val again = mutableListOf<String>()
+        expect()
+        confirmations.onRefusedForNow("event", "a") { again += "a" }
+        confirmations.onRefusedForNow("event", "b") { again += "b" }
+        expect()
+        confirmations.onRefusedForNow("event", "a") { again += "a" }
+        confirmations.onTimeout("event")
+        assertEquals(listOf(false, false), results)
+        assertEquals(emptyList<String>(), again)
+    }
+
+    @Test
     fun `disconnecting fails everything that is open`() {
         expect()
         confirmations.failAll()

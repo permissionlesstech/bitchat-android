@@ -30,7 +30,7 @@ internal class RelaySendPacer(
     private val scope: CoroutineScope,
     private val nowMs: () -> Long
 ) {
-    private class Waiter(val priority: RelayPriority, val order: Long, val isStillWanted: () -> Boolean) {
+    private class Waiter(val priority: RelayPriority, val order: Long) {
         val turn = CompletableDeferred<Boolean>()
     }
 
@@ -45,6 +45,8 @@ internal class RelaySendPacer(
         }
 
         fun take() { left -= 1 }
+        fun giveBack() { left += 1 }
+        fun isFull(slowdown: Int) = left >= sizeAt(slowdown)
 
         fun empty(nowMs: Long) {
             left = 0.0
@@ -77,19 +79,14 @@ internal class RelaySendPacer(
 
     /**
      * Returns true when it is our turn to publish one event to [relayUrl], and false if that took
-     * longer than [maxWaitMs], the relay is gone or the event was no longer wanted, which leaves the
-     * turn to the next one.
+     * longer than [maxWaitMs] or the relay is gone. Whoever does not use their turn gives it back
+     * with [giveBack].
      */
-    suspend fun awaitTurn(
-        relayUrl: String,
-        priority: RelayPriority,
-        maxWaitMs: Long? = null,
-        isStillWanted: () -> Boolean = { true }
-    ): Boolean {
+    suspend fun awaitTurn(relayUrl: String, priority: RelayPriority, maxWaitMs: Long? = null): Boolean {
         val waiter: Waiter
         synchronized(lanes) {
-            val lane = lanes.getOrPut(relayUrl) { Lane() }
-            waiter = Waiter(priority, nextOrder++, isStillWanted)
+            val lane = lane(relayUrl)
+            waiter = Waiter(priority, nextOrder++)
             lane.waiters += waiter
             serve(lane)
         }
@@ -103,9 +100,17 @@ internal class RelaySendPacer(
         }
     }
 
+    /** Leaves a turn to the next one, when the event had become pointless meanwhile. */
+    fun giveBack(relayUrl: String, priority: RelayPriority) = synchronized(lanes) {
+        val lane = lanes[relayUrl] ?: return
+        lane.all.giveBack()
+        if (priority == RelayPriority.BACKGROUND) lane.background.giveBack()
+        serve(lane)
+    }
+
     /** The relay has refused an event for being too fast. */
     fun onRateLimited(relayUrl: String) = synchronized(lanes) {
-        val lane = lanes.getOrPut(relayUrl) { Lane() }
+        val lane = lane(relayUrl)
         val now = nowMs()
         // Everything that was on its way gets the same answer, which counts once.
         if (lane.pausedUntilMs?.let { now < it } == true) return
@@ -121,6 +126,25 @@ internal class RelaySendPacer(
 
     fun onAllDisconnected() = synchronized(lanes) { lanes.values.forEach(::dismiss) }
 
+    /** Nothing may remind of these relays, such as those near a place. */
+    fun forget(relayUrls: Collection<String>) = synchronized(lanes) {
+        relayUrls.forEach { lanes.remove(it)?.let(::dismiss) }
+    }
+
+    fun forgetAllBut(relayUrls: Collection<String>) = synchronized(lanes) { forget(lanes.keys - relayUrls.toSet()) }
+
+    internal val rememberedRelays: Int get() = synchronized(lanes) { lanes.size }
+
+    private fun lane(relayUrl: String): Lane {
+        lanes[relayUrl]?.let { return it }
+        // Relays come and go. One that is back at its full pace is as good as new.
+        lanes.values.removeAll { lane ->
+            lane.waiters.isEmpty() && refresh(lane) == 0L && lane.slowdown == 0 &&
+                lane.all.isFull(0) && lane.background.isFull(0)
+        }
+        return Lane().also { lanes[relayUrl] = it }
+    }
+
     private fun dismiss(lane: Lane) {
         lane.timer?.cancel()
         lane.timer = null
@@ -135,20 +159,27 @@ internal class RelaySendPacer(
         }
     }
 
-    private fun serve(lane: Lane) {
-        lane.timer?.cancel()
-        lane.timer = null
+    /** Brings [lane] up to date and returns for how long it is still paused. */
+    private fun refresh(lane: Lane): Long {
         val now = nowMs()
         lane.pausedUntilMs?.let { until ->
-            if (now < until) return serveIn(lane, until - now)
-            // Whatever was saved up before is not worth another refusal.
+            if (now < until) return until - now
+            // Whatever was saved up before the pause is not worth another refusal.
             lane.pausedUntilMs = null
-            lane.all.empty(now)
-            lane.background.empty(now)
+            lane.all.empty(until)
+            lane.background.empty(until)
         }
         recover(lane, now)
         lane.all.refill(now, lane.slowdown)
         lane.background.refill(now, lane.slowdown)
+        return 0
+    }
+
+    private fun serve(lane: Lane) {
+        lane.timer?.cancel()
+        lane.timer = null
+        val pausedMs = refresh(lane)
+        if (pausedMs > 0) return serveIn(lane, pausedMs)
         while (true) {
             // Whoever is next needs the least room, so when they have to wait, so do all behind them.
             val next = lane.waiters.peek() ?: return
@@ -162,8 +193,7 @@ internal class RelaySendPacer(
             }
             if (waitMs > 0) return serveIn(lane, waitMs)
             lane.waiters.poll()
-            val isWanted = next.isStillWanted()
-            if (!next.turn.complete(isWanted) || !isWanted) continue
+            if (!next.turn.complete(true)) continue
             lane.all.take()
             if (next.priority == RelayPriority.BACKGROUND) lane.background.take()
         }
