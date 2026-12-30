@@ -19,6 +19,8 @@ internal fun resolveConversationSessionState(
         ?: peerSessionStates[conversationID]
 }
 
+internal fun isEstablishedSession(sessionState: String?): Boolean = sessionState == "established"
+
 internal fun isFailedSession(sessionState: String?): Boolean = sessionState?.startsWith("failed") == true
 
 /**
@@ -29,7 +31,7 @@ internal fun isFailedSession(sessionState: String?): Boolean = sessionState?.sta
 internal fun conversationSecurityLabel(isVerified: Boolean, sessionState: String?): Int = when {
     isFailedSession(sessionState) -> R.string.fingerprint_status_failed
     isVerified -> R.string.fingerprint_status_verified
-    sessionState == "established" -> R.string.fingerprint_status_encrypted
+    isEstablishedSession(sessionState) -> R.string.fingerprint_status_encrypted
     sessionState == "handshaking" -> R.string.fingerprint_status_handshaking
     else -> R.string.fingerprint_status_uninitialized
 }

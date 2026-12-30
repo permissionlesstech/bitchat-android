@@ -625,12 +625,19 @@ class MessageHandler(private val myPeerID: String, private val appContext: andro
         val peerID = routed.peerID ?: return false
         if (peerID == myPeerID) return true
         val recipient = packet.recipientID
-        if (recipient != null && !recipient.contentEquals(delegate?.getBroadcastRecipient())) return false
+        val isBroadcast = recipient == null || recipient.contentEquals(delegate?.getBroadcastRecipient())
+        // Media goes to everyone; a viewer's report goes to the streamer and nobody else.
+        val isFeedback = com.bitchat.android.features.video.VideoBurstPacket.isFeedback(packet.payload)
+        if (isBroadcast == isFeedback) return false
         if (packet.timestamp > Long.MAX_VALUE.toULong()) return false
         val ageMs = System.currentTimeMillis() - packet.timestamp.toLong()
         if (ageMs !in -30_000L..30_000L) return false
         val peerInfo = delegate?.getPeerInfo(peerID)
         if (peerInfo == null || !peerInfo.isVerifiedNickname) return false
+        if (isFeedback && recipient?.toHexString() != myPeerID) {
+            // Someone else's report passing through: relay it if it is well formed, never read it.
+            return com.bitchat.android.features.video.VideoBurstPacket.decode(packet.payload) != null
+        }
         val sink = LiveVideoIngress.sink
             // No local player: relay only structurally valid packets.
             ?: return com.bitchat.android.features.video.VideoBurstPacket.decode(packet.payload) != null
@@ -853,10 +860,30 @@ class MessageHandler(private val myPeerID: String, private val appContext: andro
             val peerInfo = delegate?.getPeerInfo(fromPeerID)
             val noiseKey = peerInfo?.noisePublicKey
             if (noiseKey != null) {
-                val changed = com.bitchat.android.favorites.FavoritesPersistenceService.shared.updatePeerFavoritedUs(noiseKey, control.isFavorite)
-                if (control.npub != null) {
-                    com.bitchat.android.favorites.FavoritesPersistenceService.shared.updateNostrPublicKey(noiseKey, control.npub)
-                    com.bitchat.android.favorites.FavoritesPersistenceService.shared.updateNostrPublicKeyForPeerID(fromPeerID, control.npub)
+                val favorites = com.bitchat.android.favorites.FavoritesPersistenceService.shared
+                val validNpub = control.npub?.takeIf { candidateNpub ->
+                    val isSigned = FavoriteControlMessage.hasSignedIdentityBundle(content)
+                    if (isSigned && !FavoriteControlMessage.verifyAcceptanceBundle(content, noiseKey)) {
+                        return@takeIf false
+                    }
+                    val candidateHex = com.bitchat.android.services.ContactIdentityResolver.nostrPubkeyHex(candidateNpub)
+                        ?: return@takeIf false
+                    val existingOwner = favorites.findNoiseKey(candidateNpub)
+                    if (existingOwner != null && !existingOwner.contentEquals(noiseKey)) {
+                        return@takeIf false
+                    }
+                    // The session and the signature together prove the pair. What is stored may come
+                    // from somebody who claimed this Noise key over Nostr before we met its owner.
+                    if (isSigned) return@takeIf true
+                    val storedForPeer = favorites.findNostrPubkey(noiseKey)
+                        ?.let { com.bitchat.android.services.ContactIdentityResolver.nostrPubkeyHex(it) }
+                    storedForPeer == null || storedForPeer == candidateHex
+                }
+                // The session proves who favorited us, so that counts even if their npub does not.
+                val changed = favorites.updatePeerFavoritedUs(noiseKey, control.isFavorite)
+                if (validNpub != null) {
+                    favorites.updateNostrPublicKey(noiseKey, validNpub)
+                    favorites.updateNostrPublicKeyForPeerID(fromPeerID, validNpub)
                 }
                 // A repeated control (e.g. re-sent on reconnect) changes nothing worth announcing.
                 if (!changed) return

@@ -103,32 +103,40 @@ class PrivateChatManagerTest {
     }
 
     @Test
-    fun `headless Nostr processing stores messages without retaining UI unread work`() {
-        val headlessManager = PrivateChatManager(
-            state = state,
-            messageManager = MessageManager(state),
-            dataManager = DataManager(RuntimeEnvironment.getApplication()),
-            noiseSessionDelegate = mock(),
-            trackUnreadMessages = false,
-            strings = EnglishStrings
+    fun `a Nostr message is unread as soon as it is stored`() {
+        val app = RuntimeEnvironment.getApplication()
+        val dbName = "headless-nostr-${UUID.randomUUID()}.db"
+        val repo = com.bitchat.android.services.ConversationRepository(
+            context = app,
+            databaseName = dbName,
+            storageCipher = InMemoryConversationStorageCipher()
         )
-        val message = BitchatMessage(
-            id = "background-nostr-message",
-            sender = "alice",
-            content = "background",
-            timestamp = Date(1),
-            isPrivate = true,
-            senderPeerID = "nostr_background"
-        )
-
-        headlessManager.handleIncomingPrivateMessage(
-            message = message,
-            suppressUnread = false,
-            origin = PrivateMessageOrigin.NOSTR
-        )
-
-        assertEquals(listOf(message), AppStateStore.privateMessages.value["nostr_background"])
-        assertTrue(state.getUnreadPrivateMessagesValue().isEmpty())
+        AppStateStore.setConversationRepositoryForTest(repo)
+        try {
+            val message = BitchatMessage(
+                id = "background-nostr-durable",
+                sender = "alice",
+                content = "hello over nostr",
+                timestamp = Date(1),
+                isPrivate = true,
+                senderPeerID = "nostr_background_durable"
+            )
+            val admitted = kotlinx.coroutines.runBlocking {
+                manager.handleIncomingPrivateMessageDurably(
+                    message = message,
+                    suppressUnread = false,
+                    origin = PrivateMessageOrigin.NOSTR
+                )
+            }
+            assertTrue(admitted)
+            assertEquals(
+                mapOf("nostr_background_durable" to setOf("background-nostr-durable")),
+                AppStateStore.unreadPrivateMessageIDs.value
+            )
+        } finally {
+            AppStateStore.setConversationRepositoryForTest(null)
+            app.deleteDatabase(dbName)
+        }
     }
 
     @Test
@@ -167,29 +175,6 @@ class PrivateChatManagerTest {
         )
 
         verify(meshService).sendReadReceipt(message.id, meshPeerID, "bob")
-    }
-
-    @Test
-    fun `opening canonical unread conversation clears all source aliases`() {
-        val canonicalID = "contact_alice"
-        val nostrAlias = "nostr_0123456789abcdef"
-        val meshAlias = "0123456789abcdef"
-        val unrelatedConversation = "other-contact"
-        val meshService = mock<MeshService>()
-        state.setUnreadPrivateMessages(
-            setOf(canonicalID, nostrAlias, meshAlias, unrelatedConversation)
-        )
-
-        manager.startPrivateChat(
-            peerID = canonicalID,
-            meshService = meshService,
-            unreadAliases = setOf(canonicalID, nostrAlias, meshAlias)
-        )
-
-        assertEquals(
-            setOf(unrelatedConversation),
-            state.getUnreadPrivateMessagesValue()
-        )
     }
 
     @Test
