@@ -19,6 +19,7 @@ import kotlinx.coroutines.flow.map
 import com.google.gson.JsonParser
 import kotlinx.coroutines.*
 import okhttp3.*
+import java.io.IOException
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
@@ -255,23 +256,13 @@ class NostrRelayManager internal constructor(
             )
             val callback = object : ConnectivityManager.NetworkCallback() {
                 override fun onAvailable(network: Network) {
-                    val wasOffline = !networkAvailable.getAndSet(true)
-                    if (desiredConnected.get() && wasOffline) {
-                        Log.i(TAG, "Network restored; reconnecting disconnected Nostr relays")
-                        reconnectDisconnectedRelays(resetBackoff = true)
-                    }
+                    onNetworkAvailable()
                 }
 
                 override fun onLost(network: Network) {
                     val caps = try { cm.getNetworkCapabilities(cm.activeNetwork) } catch (_: Exception) { null }
                     val stillOnline = caps?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true
-                    if (!stillOnline) {
-                        networkAvailable.set(false)
-                        // Pause reconnect timers while completely offline to avoid burning Tor/CPU.
-                        backgroundThrottledRelays.clear()
-                        reconnectJobs.values.forEach(Job::cancel)
-                        reconnectJobs.clear()
-                    }
+                    if (!stillOnline) onNetworkLost()
                 }
             }
             cm.registerDefaultNetworkCallback(callback)
@@ -279,6 +270,32 @@ class NostrRelayManager internal constructor(
         } catch (e: Exception) {
             networkCallbackRegistered.set(false)
             networkAvailable.set(true)
+        }
+    }
+
+    internal fun onNetworkAvailable() {
+        val wasOffline = !networkAvailable.getAndSet(true)
+        if (desiredConnected.get() && wasOffline) {
+            Log.i(TAG, "Network restored; reconnecting disconnected Nostr relays")
+            reconnectDisconnectedRelays(resetBackoff = true)
+        }
+    }
+
+    /**
+     * Pauses reconnecting while there is no network at all. Sockets do not outlive the network, but
+     * without this only a missed ping would tell, up to 90 seconds later. Until then messages would go
+     * nowhere, and the relays would not reconnect when the network returns.
+     */
+    internal fun onNetworkLost() {
+        networkAvailable.set(false)
+        // Pause reconnect timers while completely offline to avoid burning Tor/CPU.
+        backgroundThrottledRelays.clear()
+        reconnectJobs.values.forEach(Job::cancel)
+        reconnectJobs.clear()
+        connections.toMap().forEach { (relayUrl, webSocket) ->
+            socketRoutes.remove(webSocket)
+            webSocket.cancel()
+            handleDisconnection(relayUrl, webSocket, IOException("No network"))
         }
     }
 
