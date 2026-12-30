@@ -90,8 +90,8 @@ class NostrTransportFavoriteTest {
                     relayTargetsProvider = { emptyList() }
                 )
             },
-            accountEventSender = { event, _ -> sent += event },
-            accountInboxEventSender = { _, _ -> },
+            accountEventSender = { event, _, _ -> sent += event },
+            accountInboxEventSender = { _, _, _ -> },
             dispatcher = Dispatchers.Unconfined
         )
         // Our Nostr identity is stored with the AndroidKeyStore, which JVM tests lack.

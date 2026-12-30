@@ -93,6 +93,11 @@ class NostrRelayManager internal constructor(
         private const val BACKGROUND_DEAD_RELAY_BACKOFF_MS = 15 * 60_000L
         private const val BACKGROUND_DEAD_RELAY_MIN_ATTEMPTS = 4
         private const val PUBLISH_CONFIRMATION_TIMEOUT_MS = 10_000L
+        /** A caller that waits for a confirmation gets to try again after this long in line. */
+        private const val MAX_CONFIRMED_WAIT_MS = 60_000L
+        /** What is only true right now is not sent much later. */
+        private const val MAX_EPHEMERAL_WAIT_MS = 10_000L
+        private const val MAX_RATE_LIMITED_ATTEMPTS = 4
         private const val MAX_DIRECT_MESSAGE_EXTRA_RELAYS = 32
         /** Inbox relays still owed queued events may stay beyond the cap, up to this many. */
         private const val MAX_DIRECT_MESSAGE_EXTRA_RELAYS_WITH_PENDING = 2 * MAX_DIRECT_MESSAGE_EXTRA_RELAYS
@@ -216,6 +221,8 @@ class NostrRelayManager internal constructor(
     // Bounded per-relay delivery queue for reconnect reliability.
     private val messageQueue = NostrPendingEventQueue(MAX_QUEUED_EVENTS, monotonicClockMs)
     private val publishConfirmations = NostrPublishConfirmations()
+    private val pacer = RelaySendPacer(scope, monotonicClockMs)
+    private val unansweredEvents = NostrUnansweredEvents()
     
     // Subscription validation timer
     private var subscriptionValidationJob: Job? = null
@@ -684,7 +691,8 @@ class NostrRelayManager internal constructor(
         deliveryGuard: (() -> Boolean)? = null,
         ephemeral: Boolean = false,
         queueWhenOffline: Boolean = true,
-        ttlMs: Long? = null
+        ttlMs: Long? = null,
+        priority: RelayPriority = RelayPriority.MESSAGE
     ): Boolean {
         if (!isNetworkActionAllowed(liveLocationToken)) return false
         if (deliveryGuard?.invoke() == false) return false
@@ -720,7 +728,8 @@ class NostrRelayManager internal constructor(
                 owner = owner,
                 deliveryGuard = deliveryGuard,
                 queueWhenOffline = queueWhenOffline,
-                ttlMs = ttlMs
+                ttlMs = ttlMs,
+                priority = priority
             )
         }
         return sendEvent(
@@ -730,7 +739,8 @@ class NostrRelayManager internal constructor(
             owner = owner,
             deliveryGuard = deliveryGuard,
             queueWhenOffline = queueWhenOffline,
-            ttlMs = ttlMs
+            ttlMs = ttlMs,
+            priority = priority
         )
     }
 
@@ -1175,6 +1185,8 @@ class NostrRelayManager internal constructor(
             webSocket.close(1000, "Manual disconnect")
         }
         publishConfirmations.failAll()
+        pacer.onAllDisconnected()
+        unansweredEvents.clear()
 
         // Preserve logical subscriptions for controlled resets, but forget per-socket state.
         subscriptions.clear()
@@ -1199,7 +1211,8 @@ class NostrRelayManager internal constructor(
         owner: String? = null,
         deliveryGuard: (() -> Boolean)? = null,
         queueWhenOffline: Boolean = true,
-        ttlMs: Long? = null
+        ttlMs: Long? = null,
+        priority: RelayPriority = RelayPriority.MESSAGE
     ): Boolean {
         val targetRelays = (relayUrls ?: synchronized(relaysList) { relaysList.map { it.url } })
             .filter { it.isNotBlank() }
@@ -1222,9 +1235,12 @@ class NostrRelayManager internal constructor(
                         return@launch
                     }
                     connectedTargets.forEach { (relayUrl, webSocket) ->
-                        if (deliveryGuard?.invoke() == false) return@launch
-                        if (connections[relayUrl] === webSocket) {
-                            if (sendToRelay(event, webSocket, relayUrl, liveLocationToken, deliveryGuard)) {
+                        launch {
+                            if (sendInTurn(
+                                    event, webSocket, relayUrl, priority, liveLocationToken, deliveryGuard,
+                                    maxWaitMs = MAX_EPHEMERAL_WAIT_MS
+                                )
+                            ) {
                                 onEphemeralRelayDelivered(relayUrl)
                             }
                         }
@@ -1244,7 +1260,8 @@ class NostrRelayManager internal constructor(
                 liveLocationToken = liveLocationToken,
                 owner = owner,
                 deliveryGuard = deliveryGuard,
-                expiresAtMonoMs = expiresAtMonoMs
+                expiresAtMonoMs = expiresAtMonoMs,
+                priority = priority
             ) ?: return@runNetworkAction
             enqueued = true
             scope.launch {
@@ -1252,21 +1269,13 @@ class NostrRelayManager internal constructor(
                     messageQueue.remove(queueId)
                     return@launch
                 }
+                val delivery = NostrPendingEventQueue.Delivery(
+                    queueId, event, liveLocationToken, owner, deliveryGuard, priority
+                )
                 targetRelays.forEach { relayUrl ->
-                    if (deliveryGuard?.invoke() == false) {
-                        messageQueue.remove(queueId)
-                        return@launch
-                    }
-                    val webSocket = connections[relayUrl]
-                    if (webSocket != null) {
-                        if (sendToRelay(event, webSocket, relayUrl, liveLocationToken, deliveryGuard)) {
-                            messageQueue.markDelivered(queueId, relayUrl)
-                            onEphemeralRelayDelivered(relayUrl)
-                        } else if (deliveryGuard?.invoke() == false) {
-                            messageQueue.remove(queueId)
-                            return@launch
-                        }
-                    }
+                    val webSocket = connections[relayUrl] ?: return@forEach
+                    // Each on its own, so that a slow relay does not hold up the others.
+                    launch { deliverQueued(delivery, webSocket, relayUrl) }
                 }
             }
         }
@@ -1276,6 +1285,7 @@ class NostrRelayManager internal constructor(
     /** Cancels all queued unsent relay publications associated with [owner]. */
     fun cancelPendingEvents(owner: String) {
         messageQueue.removeByOwner(owner)
+        unansweredEvents.removeByOwner(owner)
     }
     
     /**
@@ -1342,7 +1352,8 @@ class NostrRelayManager internal constructor(
         queueWhenOffline: Boolean = true,
         deliveryGuard: (() -> Boolean)? = null,
         owner: String? = null,
-        ttlMs: Long? = null
+        ttlMs: Long? = null,
+        priority: RelayPriority = RelayPriority.MESSAGE
     ) {
         val validatedExtra = if (extraRelayUrls.isNotEmpty()) {
             ensureDirectMessageRelays(extraRelayUrls)
@@ -1356,7 +1367,8 @@ class NostrRelayManager internal constructor(
             owner = owner,
             deliveryGuard = deliveryGuard,
             queueWhenOffline = queueWhenOffline,
-            ttlMs = ttlMs
+            ttlMs = ttlMs,
+            priority = priority
         )
     }
 
@@ -1370,7 +1382,8 @@ class NostrRelayManager internal constructor(
         queueWhenOffline: Boolean = true,
         deliveryGuard: (() -> Boolean)? = null,
         owner: String? = null,
-        ttlMs: Long? = null
+        ttlMs: Long? = null,
+        priority: RelayPriority = RelayPriority.MESSAGE
     ) {
         val targets = ensureDirectMessageRelays(inboxRelayUrls)
         if (targets.isEmpty()) return
@@ -1380,7 +1393,8 @@ class NostrRelayManager internal constructor(
             owner = owner,
             deliveryGuard = deliveryGuard,
             queueWhenOffline = queueWhenOffline,
-            ttlMs = ttlMs
+            ttlMs = ttlMs,
+            priority = priority
         )
     }
 
@@ -1407,6 +1421,7 @@ class NostrRelayManager internal constructor(
         deliveryGuard: (() -> Boolean)? = null,
         owner: String? = null,
         ttlMs: Long? = null,
+        priority: RelayPriority = RelayPriority.MESSAGE,
         onResult: (Boolean) -> Unit
     ) {
         if (deliveryGuard?.invoke() == false) {
@@ -1437,17 +1452,25 @@ class NostrRelayManager internal constructor(
                     relayUrls = connectingInboxes,
                     owner = owner,
                     deliveryGuard = deliveryGuard,
-                    ttlMs = ttlMs
+                    ttlMs = ttlMs,
+                    priority = priority
                 )
             }
         }
         publishConfirmations.expect(event.id, connectedUrls, onResult)
         scope.launch {
-            sockets.forEach { (relayUrl, webSocket) ->
-                if (deliveryGuard?.invoke() == false || !sendToRelay(event, webSocket, relayUrl, deliveryGuard = deliveryGuard)) {
-                    publishConfirmations.onAnswer(event.id, relayUrl, accepted = false)
+            sockets.map { (relayUrl, webSocket) ->
+                launch {
+                    val isSent = sendInTurn(
+                        event, webSocket, relayUrl, priority,
+                        deliveryGuard = deliveryGuard,
+                        owner = owner,
+                        maxWaitMs = if (queueConnectingInboxes) MAX_CONFIRMED_WAIT_MS else MAX_EPHEMERAL_WAIT_MS,
+                        isWorthRepeating = queueConnectingInboxes
+                    )
+                    if (!isSent) publishConfirmations.onAnswer(event.id, relayUrl, accepted = false)
                 }
-            }
+            }.joinAll()
             delay(PUBLISH_CONFIRMATION_TIMEOUT_MS)
             consumePendingGiftWrap(event.id)
             publishConfirmations.onTimeout(event.id)
@@ -2033,6 +2056,74 @@ class NostrRelayManager internal constructor(
         }
     }
     
+    /** Waits for our turn at this relay and sends [event] there, unless that has become pointless. */
+    private suspend fun sendInTurn(
+        event: NostrEvent,
+        webSocket: WebSocket,
+        relayUrl: String,
+        priority: RelayPriority,
+        liveLocationToken: Long? = null,
+        deliveryGuard: (() -> Boolean)? = null,
+        owner: String? = null,
+        maxWaitMs: Long? = null,
+        /** Whether to send it again if the relay refuses it for being too fast. */
+        isWorthRepeating: Boolean = false,
+        attempt: Int = 1,
+        isStillWanted: () -> Boolean = { true }
+    ): Boolean {
+        if (deliveryGuard?.invoke() == false) return false
+        val isOurTurn = pacer.awaitTurn(relayUrl, priority, maxWaitMs) {
+            connections[relayUrl] === webSocket && isStillWanted()
+        }
+        if (!isOurTurn) return false
+        if (isWorthRepeating) {
+            // Before it is sent, as the answer can be faster than we are.
+            unansweredEvents.add(
+                relayUrl,
+                NostrUnansweredEvents.Sent(event, priority, liveLocationToken, owner, deliveryGuard, attempt)
+            )
+        }
+        if (sendToRelay(event, webSocket, relayUrl, liveLocationToken, deliveryGuard)) return true
+        if (isWorthRepeating) unansweredEvents.take(relayUrl, event.id)
+        return false
+    }
+
+    /** Sends what waits in [messageQueue]. It stays there if the relay goes away first. */
+    private suspend fun deliverQueued(
+        delivery: NostrPendingEventQueue.Delivery,
+        webSocket: WebSocket,
+        relayUrl: String
+    ) {
+        val isSent = sendInTurn(
+            delivery.event, webSocket, relayUrl, delivery.priority, delivery.liveLocationToken,
+            delivery.deliveryGuard, delivery.owner,
+            isWorthRepeating = true,
+            // It may have expired, been cancelled or gone out another way in the meantime.
+            isStillWanted = { messageQueue.isPending(delivery.queueId, relayUrl) }
+        )
+        if (isSent) {
+            messageQueue.markDelivered(delivery.queueId, relayUrl)
+            onEphemeralRelayDelivered(relayUrl)
+        } else if (!isNetworkActionAllowed(delivery.liveLocationToken) || delivery.deliveryGuard?.invoke() == false) {
+            messageQueue.remove(delivery.queueId)
+        }
+    }
+
+    /** Slows down for this relay, and sends the event it refused again unless the caller does. */
+    private fun onRateLimited(relayUrl: String, eventID: String, isRepeatedByCaller: Boolean) {
+        pacer.onRateLimited(relayUrl)
+        val sent = unansweredEvents.take(relayUrl, eventID) ?: return
+        if (isRepeatedByCaller || sent.attempt >= MAX_RATE_LIMITED_ATTEMPTS) return
+        val webSocket = connections[relayUrl] ?: return
+        scope.launch {
+            sendInTurn(
+                sent.event, webSocket, relayUrl, sent.priority, sent.liveLocationToken, sent.deliveryGuard, sent.owner,
+                isWorthRepeating = true,
+                attempt = sent.attempt + 1
+            )
+        }
+    }
+
     private fun sendToRelay(
         event: NostrEvent,
         webSocket: WebSocket,
@@ -2137,7 +2228,12 @@ class NostrRelayManager internal constructor(
                 }
 
                 is NostrResponse.Ok -> {
-                    publishConfirmations.onAnswer(response.eventId, relayUrl, response.accepted)
+                    val hasFailed = publishConfirmations.onAnswer(response.eventId, relayUrl, response.accepted)
+                    if (!response.accepted && RelaySendPacer.isRateLimit(response.message)) {
+                        onRateLimited(relayUrl, response.eventId, isRepeatedByCaller = hasFailed)
+                    } else {
+                        unansweredEvents.take(relayUrl, response.eventId)
+                    }
                     val wasGiftWrap = consumePendingGiftWrap(response.eventId)
                     if (!response.accepted) {
                         val level = if (wasGiftWrap) Log.WARN else Log.ERROR
@@ -2146,7 +2242,7 @@ class NostrRelayManager internal constructor(
                 }
 
                 is NostrResponse.Notice -> {
-                    // No action needed
+                    if (RelaySendPacer.isRateLimit(response.message)) pacer.onRateLimited(relayUrl)
                 }
 
                 is NostrResponse.Closed -> {
@@ -2182,6 +2278,8 @@ class NostrRelayManager internal constructor(
         // newer socket or schedule a reconnect after a controlled disconnect/privacy revocation.
         if (!connections.remove(relayUrl, webSocket)) return
         publishConfirmations.onRelayGone(relayUrl)
+        pacer.onDisconnected(relayUrl)
+        unansweredEvents.removeRelay(relayUrl)
         subscriptions.remove(relayUrl)
         handleCurrentDisconnection(relayUrl, error, liveLocationToken)
     }
@@ -2482,30 +2580,16 @@ class NostrRelayManager internal constructor(
             restoreSubscriptionsForRelay(relayUrl, webSocket)
             
             // Process only events still pending for this relay, outside the queue lock.
-            val queuedForRelay = messageQueue.pendingForRelay(relayUrl)
-            queuedForRelay.forEach { delivery ->
-                if (!isNetworkActionAllowed(delivery.liveLocationToken) ||
-                    delivery.deliveryGuard?.invoke() == false
-                ) {
-                    messageQueue.remove(delivery.queueId)
-                    return@forEach
-                }
-                if (sendToRelay(
-                        delivery.event,
-                        webSocket,
-                        relayUrl,
-                        delivery.liveLocationToken,
-                        delivery.deliveryGuard
-                    )
-                ) {
-                    messageQueue.markDelivered(delivery.queueId, relayUrl)
-                    onEphemeralRelayDelivered(relayUrl)
-                } else if (delivery.deliveryGuard?.invoke() == false) {
-                    messageQueue.remove(delivery.queueId)
+            val queuedForRelay = messageQueue.pendingForRelay(relayUrl).sortedBy { it.priority }
+            if (queuedForRelay.isEmpty()) return
+            scope.launch {
+                queuedForRelay.forEach { delivery ->
+                    if (connections[relayUrl] !== webSocket) return@launch
+                    deliverQueued(delivery, webSocket, relayUrl)
                 }
             }
         }
-        
+
         override fun onMessage(webSocket: WebSocket, text: String) {
             if (retireIfRouteChanged(relayUrl, webSocket, liveLocationToken)) return
             if (connections[relayUrl] !== webSocket) return

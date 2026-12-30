@@ -143,9 +143,9 @@ class NostrNip17InteropSimulationTest {
             peerInteropStore = NostrPeerInteropStore.shared,
             accountIdentityProvider = { androidAccount },
             dmRelayResolverProvider = { resolver },
-            accountEventSender = { event, extraRelays -> accountOutbound += event to extraRelays },
-            accountInboxEventSender = { event, inboxRelays -> inboxOutbound += event to inboxRelays },
-            geohashEventSender = { event -> geohashOutbound += event },
+            accountEventSender = { event, extraRelays, _ -> accountOutbound += event to extraRelays },
+            accountInboxEventSender = { event, inboxRelays, _ -> inboxOutbound += event to inboxRelays },
+            geohashEventSender = { event, _ -> geohashOutbound += event },
             dispatcher = Dispatchers.Unconfined
         )
 
@@ -310,7 +310,7 @@ class NostrNip17InteropSimulationTest {
                     relayTargetsProvider = { emptyList() }
                 )
             },
-            accountEventSender = { event, extra -> accountOutbound += event to extra },
+            accountEventSender = { event, extra, _ -> accountOutbound += event to extra },
             dispatcher = Dispatchers.Unconfined
         )
 
@@ -428,7 +428,7 @@ class NostrNip17InteropSimulationTest {
             senderPeerID = "1122334455667788",
             peerInteropStore = NostrPeerInteropStore.shared,
             geohashIdentityProvider = { geoIdentity },
-            geohashEventSender = { geohashOutbound += it },
+            geohashEventSender = { event, _ -> geohashOutbound += event },
             dispatcher = Dispatchers.Unconfined
         )
 
@@ -593,8 +593,8 @@ class NostrNip17InteropSimulationTest {
             senderPeerID = "1122334455667788",
             peerInteropStore = NostrPeerInteropStore.shared,
             accountIdentityProvider = { androidAccount },
-            accountEventSender = { event, extra -> accountOutbound += event to extra },
-            accountInboxEventSender = { _, _ -> },
+            accountEventSender = { event, extra, _ -> accountOutbound += event to extra },
+            accountInboxEventSender = { _, _, _ -> },
             dispatcher = Dispatchers.Unconfined
         )
         val state = ChatState(scope).apply { setNickname("AndroidUser") }
@@ -670,8 +670,8 @@ class NostrNip17InteropSimulationTest {
             senderPeerID = "1122334455667788",
             peerInteropStore = NostrPeerInteropStore.shared,
             accountIdentityProvider = { androidAccount },
-            accountEventSender = { event, extra -> accountOutbound += event to extra },
-            accountInboxEventSender = { _, _ -> },
+            accountEventSender = { event, extra, _ -> accountOutbound += event to extra },
+            accountInboxEventSender = { _, _, _ -> },
             dispatcher = Dispatchers.Unconfined
         )
         val state = ChatState(scope).apply { setNickname("AndroidUser") }
@@ -736,8 +736,8 @@ class NostrNip17InteropSimulationTest {
             senderPeerID = "1122334455667788",
             peerInteropStore = NostrPeerInteropStore.shared,
             accountIdentityProvider = { androidAccount },
-            accountEventSender = { event, _ -> accountOutbound += event },
-            accountInboxEventSender = { _, _ -> },
+            accountEventSender = { event, _, _ -> accountOutbound += event },
+            accountInboxEventSender = { _, _, _ -> },
             nowSeconds = { fixedNow },
             dispatcher = Dispatchers.Unconfined
         )
@@ -828,8 +828,8 @@ class NostrNip17InteropSimulationTest {
                 peerInteropStore = NostrPeerInteropStore.shared,
                 accountIdentityProvider = { androidAccount },
                 dmRelayResolverProvider = { resolver },
-                accountEventSender = { event, extra -> accountOutbound += event to extra },
-                accountInboxEventSender = { event, relays -> inboxOutbound += event to relays },
+                accountEventSender = { event, extra, _ -> accountOutbound += event to extra },
+                accountInboxEventSender = { event, relays, _ -> inboxOutbound += event to relays },
                 dispatcher = Dispatchers.Unconfined
             )
             NostrPeerInteropStore.shared.recordMode(NostrPeerWireMode.BITCHAT_NIP44_V2, nip44Peer.publicKeyHex)
@@ -915,8 +915,8 @@ class NostrNip17InteropSimulationTest {
                 peerInteropStore = NostrPeerInteropStore.shared,
                 accountIdentityProvider = { androidAccount },
                 dmRelayResolverProvider = { resolver },
-                accountEventSender = { event, extra -> accountOutbound += event to extra },
-                accountInboxEventSender = { event, relays -> inboxOutbound += event to relays },
+                accountEventSender = { event, extra, _ -> accountOutbound += event to extra },
+                accountInboxEventSender = { event, relays, _ -> inboxOutbound += event to relays },
                 dispatcher = Dispatchers.Unconfined
             )
             NostrPeerInteropStore.shared.recordMode(NostrPeerWireMode.BITCHAT_NIP44_V2, stranger.publicKeyHex)
@@ -968,8 +968,8 @@ class NostrNip17InteropSimulationTest {
             senderPeerID = "1122334455667788",
             peerInteropStore = NostrPeerInteropStore.shared,
             accountIdentityProvider = { androidAccount },
-            accountEventSender = { event, _ -> accountOutbound += event },
-            accountInboxEventSender = { _, _ -> },
+            accountEventSender = { event, _, _ -> accountOutbound += event },
+            accountInboxEventSender = { _, _, _ -> },
             dispatcher = Dispatchers.Unconfined
         )
         transport.sendAccountDirectMessage(overLimit, externalPeer.publicKeyHex, "msg-big")
@@ -1015,8 +1015,8 @@ class NostrNip17InteropSimulationTest {
                         relayTargetsProvider = { emptyList() }
                     )
                 },
-                accountEventSender = { event, _ -> accountOutbound += event },
-                accountInboxEventSender = { _, _ -> },
+                accountEventSender = { event, _, _ -> accountOutbound += event },
+                accountInboxEventSender = { _, _, _ -> },
                 dispatcher = Dispatchers.Unconfined
             )
 

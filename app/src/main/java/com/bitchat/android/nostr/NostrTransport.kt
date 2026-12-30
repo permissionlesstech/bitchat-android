@@ -45,28 +45,31 @@ class NostrTransport internal constructor(
     private val dmRelayResolverProvider: () -> DmRelayListResolver = {
         DmRelayListResolver.getInstance(context)
     },
-    private val accountEventSender: (NostrEvent, List<String>) -> Unit = { event, extraRelays ->
+    private val accountEventSender: (NostrEvent, List<String>, RelayPriority) -> Unit = { event, extraRelays, priority ->
         NostrRelayManager.registerPendingGiftWrap(event.id)
         NostrRelayManager.getInstance(context).sendEventToDirectMessageRelays(
             event,
             extraRelays,
-            ttlMs = com.bitchat.android.util.AppConstants.Router.OUTBOX_MESSAGE_TTL_MS
+            ttlMs = com.bitchat.android.util.AppConstants.Router.OUTBOX_MESSAGE_TTL_MS,
+            priority = priority
         )
     },
     /** Sends an already-dispatched event to recipient inbox relays only (no default relays). */
-    private val accountInboxEventSender: (NostrEvent, List<String>) -> Unit = { event, inboxRelays ->
+    private val accountInboxEventSender: (NostrEvent, List<String>, RelayPriority) -> Unit = { event, inboxRelays, priority ->
         NostrRelayManager.getInstance(context).sendEventToInboxRelays(
             event,
             inboxRelays,
-            ttlMs = com.bitchat.android.util.AppConstants.Router.OUTBOX_MESSAGE_TTL_MS
+            ttlMs = com.bitchat.android.util.AppConstants.Router.OUTBOX_MESSAGE_TTL_MS,
+            priority = priority
         )
     },
-    private val geohashEventSender: (NostrEvent) -> Unit = { event ->
+    private val geohashEventSender: (NostrEvent, RelayPriority) -> Unit = { event, priority ->
         NostrRelayManager.registerPendingGiftWrap(event.id)
         NostrRelayManager.getInstance(context).sendEvent(
             event,
             relayUrls = NostrRelayManager.geohashDmRelays(),
-            ttlMs = com.bitchat.android.util.AppConstants.Router.OUTBOX_MESSAGE_TTL_MS
+            ttlMs = com.bitchat.android.util.AppConstants.Router.OUTBOX_MESSAGE_TTL_MS,
+            priority = priority
         )
     },
     private val nowSeconds: () -> Int = { (System.currentTimeMillis() / 1000).toInt() },
@@ -540,7 +543,7 @@ class NostrTransport internal constructor(
                     senderIdentity = fromIdentity,
                     format = NostrProtocol.EnvelopeFormat.LEGACY_V2
                 )
-                giftWraps.forEach(geohashEventSender)
+                giftWraps.forEach { geohashEventSender(it, RelayPriority.RECEIPT) }
             } catch (e: Exception) {
                 Log.e(TAG, "Failed to send geohash delivery ack: ${e.message}")
             }
@@ -565,7 +568,7 @@ class NostrTransport internal constructor(
                     senderIdentity = fromIdentity,
                     format = NostrProtocol.EnvelopeFormat.LEGACY_V2
                 )
-                giftWraps.forEach(geohashEventSender)
+                giftWraps.forEach { geohashEventSender(it, RelayPriority.RECEIPT) }
             } catch (e: Exception) {
                 Log.e(TAG, "Failed to send geohash read receipt: ${e.message}")
             }
@@ -618,7 +621,7 @@ class NostrTransport internal constructor(
                     senderIdentity = fromIdentity,
                     format = NostrProtocol.EnvelopeFormat.LEGACY_V2
                 )
-                giftWraps.forEach(geohashEventSender)
+                giftWraps.forEach { geohashEventSender(it, RelayPriority.MESSAGE) }
             } catch (e: Exception) {
                 Log.e(TAG, "Failed to send geohash private message: ${e.message}")
             }
@@ -681,7 +684,7 @@ class NostrTransport internal constructor(
         peerInteropStore.recordOwnOutgoingRumor(outgoing.rumorId)
         dispatchAccountEvents(listOf(outgoing.toRecipient), recipientHex, lookupRelays = true)
         // Our own inbox is the default relay set our kind-10050 list advertises.
-        accountEventSender(outgoing.selfCopy, emptyList())
+        accountEventSender(outgoing.selfCopy, emptyList(), RelayPriority.MESSAGE)
     }
 
     private fun dispatchAccountReceiptEvents(
@@ -690,20 +693,26 @@ class NostrTransport internal constructor(
         format: NostrProtocol.EnvelopeFormat
     ) {
         if (mayReceiptsUseInboxRelays(context, recipientHex)) {
-            dispatchAccountEvents(events, recipientHex, lookupRelays = format == NostrProtocol.EnvelopeFormat.NIP44_V2)
+            dispatchAccountEvents(
+                events,
+                recipientHex,
+                lookupRelays = format == NostrProtocol.EnvelopeFormat.NIP44_V2,
+                priority = RelayPriority.RECEIPT
+            )
         } else {
-            events.forEach { accountEventSender(it, emptyList()) }
+            events.forEach { accountEventSender(it, emptyList(), RelayPriority.RECEIPT) }
         }
     }
 
     private fun dispatchAccountEvents(
         events: List<NostrEvent>,
         recipientHex: String,
-        lookupRelays: Boolean
+        lookupRelays: Boolean,
+        priority: RelayPriority = RelayPriority.MESSAGE
     ) {
         val cachedRelays = peerInteropStore.dmRelays(recipientHex)
         events.forEach { event ->
-            accountEventSender(event, cachedRelays)
+            accountEventSender(event, cachedRelays, priority)
         }
         if (!lookupRelays) return
 
@@ -713,7 +722,7 @@ class NostrTransport internal constructor(
         // otherwise never arrive. The default relays already carry the events as a fallback.
         runCatching {
             dmRelayResolverProvider().deliverToMissedInboxRelays(recipientHex, cachedRelays) { missedRelays ->
-                events.forEach { event -> accountInboxEventSender(event, missedRelays) }
+                events.forEach { event -> accountInboxEventSender(event, missedRelays, priority) }
             }
         }
     }

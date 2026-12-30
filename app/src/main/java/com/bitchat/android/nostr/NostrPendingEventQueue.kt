@@ -19,7 +19,8 @@ internal class NostrPendingEventQueue(
         val event: NostrEvent,
         val liveLocationToken: Long?,
         val owner: String? = null,
-        val deliveryGuard: (() -> Boolean)? = null
+        val deliveryGuard: (() -> Boolean)? = null,
+        val priority: RelayPriority = RelayPriority.MESSAGE
     )
 
     private data class Entry(
@@ -29,7 +30,8 @@ internal class NostrPendingEventQueue(
         val liveLocationToken: Long?,
         val owner: String? = null,
         val deliveryGuard: (() -> Boolean)? = null,
-        val expiresAtMonoMs: Long? = null
+        val expiresAtMonoMs: Long? = null,
+        val priority: RelayPriority = RelayPriority.MESSAGE
     )
 
     private val lock = Any()
@@ -42,7 +44,8 @@ internal class NostrPendingEventQueue(
         liveLocationToken: Long?,
         owner: String? = null,
         deliveryGuard: (() -> Boolean)? = null,
-        expiresAtMonoMs: Long? = null
+        expiresAtMonoMs: Long? = null,
+        priority: RelayPriority = RelayPriority.MESSAGE
     ): Long? {
         val pendingRelays = relayUrls.filterTo(linkedSetOf()) { it.isNotBlank() }
         if (pendingRelays.isEmpty()) return null
@@ -61,7 +64,8 @@ internal class NostrPendingEventQueue(
                     liveLocationToken = liveLocationToken,
                     owner = owner,
                     deliveryGuard = deliveryGuard,
-                    expiresAtMonoMs = expiresAtMonoMs
+                    expiresAtMonoMs = expiresAtMonoMs,
+                    priority = priority
                 )
             )
             queueId
@@ -79,7 +83,8 @@ internal class NostrPendingEventQueue(
                     event = it.event,
                     liveLocationToken = it.liveLocationToken,
                     owner = it.owner,
-                    deliveryGuard = it.deliveryGuard
+                    deliveryGuard = it.deliveryGuard,
+                    priority = it.priority
                 )
             }
             .toList()
@@ -88,6 +93,11 @@ internal class NostrPendingEventQueue(
     fun hasPendingFor(relayUrl: String): Boolean = synchronized(lock) {
         pruneExpiredLocked(monotonicClockMs())
         entries.any { relayUrl in it.pendingRelayUrls }
+    }
+
+    fun isPending(queueId: Long, relayUrl: String): Boolean = synchronized(lock) {
+        pruneExpiredLocked(monotonicClockMs())
+        entries.any { it.queueId == queueId && relayUrl in it.pendingRelayUrls }
     }
 
     fun markDelivered(queueId: Long, relayUrl: String) {
