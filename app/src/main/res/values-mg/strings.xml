@@ -25,8 +25,8 @@
     <string name="group_add_members_optional">Hanampy mpikambana (tsy voatery)</string>
     <string name="group_add_members">Hanampy mpikambana</string>
     <string name="group_add_selected">Hanampy</string>
-    <string name="group_no_candidates_create">Mbola tsy misy olona akaiky na ankafizina azo ampiana. Azonao foronina izao ny vondrona, dia ampiana olona any aoriana.</string>
-    <string name="group_no_candidates">Tsy misy olona akaiky na ankafizina hafa azo ampiana aloha.</string>
+    <string name="group_no_candidates_create">Mbola tsy misy olona ao amin\'ny mesh na ankafizina azo ampiana. Azonao foronina izao ny vondrona, dia ampiana olona any aoriana.</string>
+    <string name="group_no_candidates">Tsy misy olona ao amin\'ny mesh na ankafizina hafa azo ampiana aloha.</string>
     <string name="group_info">Momba ny vondrona</string>
     <string name="group_members">Mpikambana</string>
     <string name="group_members_summary">Mpikambana %1$d amin\'ny %2$d · Voakaody</string>
@@ -77,7 +77,7 @@
     <string name="group_already_member">efa mpikambana i %1$s</string>
     <string name="group_not_supported">mampiasa kinovan\'ny app tsy misy vondrona manokana i %1$s</string>
     <string name="group_support_unknown">mbola tsy nanamarina i %1$s fa mahazaka vondrona manokana, andramo indray afaka kelikely</string>
-    <string name="group_not_reachable">tsy eo akaiky i %1$s sady tsy azo ifandraisana amin\'ny Nostr</string>
+    <string name="group_not_reachable">tsy ao amin\'ny mesh i %1$s sady tsy azo ifandraisana amin\'ny Nostr</string>
     <string name="group_cannot_remove_creator">tsy azo esorina ny mpamorona ny vondrona</string>
     <string name="group_cannot_demote_creator">mpitantana foana ny mpamorona ny vondrona</string>
     <string name="group_unavailable">tsy misy io vondrona manokana io</string>
@@ -97,9 +97,6 @@
     </plurals>
     <string name="crew_alert_sos">Nandefa SOS i %1$s</string>
     <string name="crew_alert_need_help">Mila vonjy i %1$s</string>
-    <string name="crew_alert_show_position">Asehoy ny toerana misy ahy hijerena ny lalana</string>
-    <string name="crew_show_position">Asehoy ny toerana misy ahy</string>
-    <string name="crew_show_position_note">Amin\'ity finday ity ihany. Tsy zaraina.</string>
     <string name="crew_offer_share_title">Hizara ny toerana misy anao?</string>
     <string name="crew_offer_share_text">Mba hahitan\'i #%1$s anao. Azonao ajanona amin\'ny fotoana rehetra.</string>
     <string name="crew_offer_share_confirm">Hizara</string>
@@ -108,6 +105,7 @@
     <string name="crew_compass">Boussole</string>
     <string name="cd_crew_compass">Boussole, mampihodina ny radar arakaraka ny findainao</string>
     <string name="crew_radar_one_pin">I %1$s ihany no mizara.</string>
+    <string name="crew_radar_one_seen">Asehoy ny toerana misy anao hahitana ny nisy an\'i %1$s.</string>
     <string name="crew_radar_center_local">Ianao no afovoany · tsy zaraina</string>
     <string name="crew_radar_center_member">Elanelana avy amin\'i %1$s</string>
     <string name="crew_radar_center_middle">Ny ekipa no afovoany</string>
@@ -183,7 +181,12 @@
     <string name="crew_distance_meters">%1$d m</string>
     <string name="crew_distance_kilometers">%1$s km</string>
     <string name="cd_crew_battery">Batery %1$d isan-jato</string>
-    <string name="crew_privacy_footer">Voakaody · ao amin\'ny memoara ihany</string>
+    <string name="crew_findable_title">Avelao hahita ahy ny ekipako</string>
+    <string name="crew_findable_note">Ny finday akaiky no mampita ny misy anao, na tsy misy tambajotra na GPS aza.</string>
+    <string name="crew_help_find_title">Manampia hahitana ny hafa</string>
+    <string name="crew_help_find_note">Zaraina voakaody amin\'ny ekipan\'ny olona akaiky anao ihany ny toerana misy anao.</string>
+    <string name="crew_last_seen">Hita farany</string>
+    <string name="crew_privacy_footer">Voakaody · tehirizina 24 ora ny hita farany</string>
     <string name="crew_direction_n">N</string>
     <string name="crew_direction_ne">NE</string>
     <string name="crew_direction_e">E</string>
@@ -205,7 +208,6 @@
     <string name="cd_messages_unread">Hafatra, misy tsy voavaky</string>
     <string name="profile_title">Mombamomba</string>
     <string name="person_mute">Hampangina</string>
-    <string name="person_muted">Nampanginina</string>
     <string name="person_message">Hafatra</string>
     <string name="person_groups_in_common">Vondrona iombonana</string>
     <string name="shared_media_title">Nozaraina</string>
@@ -240,7 +242,7 @@
     <string name="command_pass">Hametraka ny teny miafin\'ny fantsona</string>
     <string name="command_pass_next">Soraty ny teny miafina vaovao, dia alefaso</string>
     <string name="erase_everything">Hamafa ny zava-drehetra</string>
-    <string name="chat_empty_mesh">Mbola tsy misy olona akaiky</string>
+    <string name="chat_empty_mesh">Mbola tsy misy olona ao amin\'ny mesh</string>
     <string name="chat_empty_mesh_next">Angataho ny olona akaiky hanokatra bitchat, na miresaha amin’ny aterineto ao amin’ny fantsona iray.</string>
     <string name="chat_empty_mesh_channels">Hanokatra ny fantsona</string>
     <string name="chat_empty">Mbola tsy misy hafatra</string>
@@ -266,7 +268,7 @@
     <string name="first_hop_name_action">Izaho izany</string>
     <string name="first_hop_live_title">Andramo tena izy izao</string>
     <string name="first_hop_live_body">Mampiasa Bluetooth ny bitchat hahitana ny finday manodidina anao.</string>
-    <string name="first_hop_live_action">Alefaso ny resaka akaiky</string>
+    <string name="first_hop_live_action">Alefaso ny resaka mesh</string>
 
     <!-- Notifications -->
     <string name="notification_messages_from_people">Hafatra %1$d avy amin\'ny olona %2$d</string>
@@ -327,7 +329,7 @@
     <string name="cd_delivery_partial">Mandefa ny hafatra, tonga ny ampahany %1$d amin\'ny %2$d</string>
     <string name="a11y_incoming_message">Hafatra vaovao avy amin\'i %1$s: %2$s</string>
     <string name="a11y_incoming_voice_message">Hafatra feo</string>
-    <string name="offline_not_in_mesh">Tsy akaiky</string>
+    <string name="offline_not_in_mesh">Tsy ao amin\'ny mesh</string>
     <string name="offline_reachable_via_nostr">Amin’ny aterineto</string>
     <string name="delete">Hamafa</string>
     <string name="clear">Hamafa</string>
@@ -387,8 +389,6 @@
     <string name="you">Ianao</string>
     <string name="cd_teleported">Tamin\'ny teleport</string>
     <string name="cd_open_location_channels">Sokafy ny fikirana momba ny toerana sy fantsona</string>
-    <string name="cd_connected_peers">Fitaovana mifandray</string>
-    <string name="cd_geohash_participants">Mpandray anjara amin\'ny geohash</string>
     <string name="cd_handshake_failed">Tsy nahomby ny fifandraisana voakaody</string>
 
     <!-- One-shot private-media downgrade consent -->
@@ -554,9 +554,9 @@
     <string name="hotspot_disconnect_confirm">Tapahina dia alefa</string>
 
     <!-- Generic content descriptions -->
-    <string name="cd_direct_wifi_aware">Akaiky amin’ny Wi-Fi</string>
-    <string name="cd_direct_bluetooth">Akaiky amin’ny Bluetooth</string>
-    <string name="cd_routed_mesh">Akaiky amin’ny alalan’ny finday hafa</string>
+    <string name="cd_direct_wifi_aware">Mesh amin’ny Wi-Fi</string>
+    <string name="cd_direct_bluetooth">Mesh amin’ny Bluetooth</string>
+    <string name="cd_routed_mesh">Mesh amin’ny alalan’ny finday hafa</string>
     <string name="cd_open_map">Hanokatra sarintany</string>
     <string name="cd_remove_bookmark">Hanala bookmark</string>
     <string name="notification_action_quit_bitchat">Hiala amin\'ny bitchat</string>
@@ -617,7 +617,7 @@
     <string name="location_channels_desc">Miresaha araka ny toerana ankapobeny. Tsy zaraina mihitsy ny GPS marina.</string>
 
     <!-- Location channels sheet: sections and Tor routing -->
-    <string name="section_nearby">Eo akaiky</string>
+    <string name="section_nearby">Mesh</string>
 
     <!-- People sheet -->
     <string name="people_count_title">Olona (%1$d)</string>
@@ -647,7 +647,6 @@
     <string name="place_feed_search">Hitady lahatsoratra</string>
     <string name="place_feed_search_placeholder">Hitady lahatsoratra na @anarana</string>
     <string name="place_feed_scope_live">eo akaiky</string>
-    <string name="place_feed_scope_remote">teleport</string>
     <string name="place_feed_sort_latest">Farany</string>
     <string name="place_feed_sort_top">Malaza</string>
     <string name="place_feed_filter_all">Rehetra</string>
@@ -939,9 +938,9 @@
     <!-- Walkie-talkie -->
     <string name="walkie_title">Walkie-talkie</string>
     <string name="cd_open_walkie">Sokafy ny walkie-talkie</string>
-    <string name="walkie_nearby_count">%1$d eo akaiky</string>
+    <string name="walkie_nearby_count">%1$d ao amin\'ny mesh</string>
     <string name="walkie_online_count">%1$d an-tserasera</string>
-    <string name="walkie_nearby_and_online_count">%1$d eo akaiky · %2$d an-tserasera</string>
+    <string name="walkie_nearby_and_online_count">%1$d ao amin\'ny mesh · %2$d an-tserasera</string>
     <string name="walkie_hold_to_talk">tazomy raha hiteny</string>
     <string name="walkie_on_air">eo am-pandefasana</string>
     <string name="walkie_recording">mandraikitra</string>
@@ -961,10 +960,10 @@
     <string name="walkie_a11y_previous_channel">Fantsona teo aloha</string>
     <string name="walkie_alone_title">Mbola tsy misy olona azo ifandraisana</string>
     <string name="walkie_alone_hint">Angataho ny olona akaiky hanokatra bitchat. Afaka miteny ianao raha vao miseho izy.</string>
-    <string name="nearby_card_title">Alefaso ny resaka akaiky</string>
+    <string name="nearby_card_title">Alefaso ny resaka mesh</string>
     <string name="nearby_card_body">Mandefasa hafatra amin’ny olona manodidina anao amin’ny Bluetooth. Tsy mila internet.</string>
     <string name="nearby_card_location_note">Mila fahazoana toerana koa ny Android mba hahitana fitaovana Bluetooth. Tsy manara-dia anao mihitsy ny bitchat.</string>
-    <string name="nearby_off">Maty ny resaka akaiky</string>
+    <string name="nearby_off">Maty ny resaka mesh</string>
     <string name="nearby_bluetooth_off">Maty ny Bluetooth</string>
     <string name="nearby_location_off">Maty ny toerana</string>
     <string name="turn_on">Alefaso</string>
@@ -989,9 +988,9 @@
     <string name="about_mesh_bridge_no_cell">Mbola tsy misy efitra fihaonana — mila alalana momba ny toerana na fitaovana tetezana eo akaiky</string>
     <string name="bridge_people_section_title">Any ampitan\'ny tetezana</string>
     <string name="cd_bridge_scope_bridged">Misy tetezana: tonga any amin\'ny olona ampitan\'ny tetezana mesh koa ny hafatra</string>
-    <string name="cd_bridge_scope_nearby_only">Eo akaiky ihany: mijanona ao anatin\'ny elanelana tratran\'ny radio ny hafatra</string>
-    <string name="bridge_scope_bridged_hint">Eo akaiky + internet</string>
-    <string name="bridge_scope_nearby_only">Eo akaiky ihany</string>
+    <string name="cd_bridge_scope_nearby_only">Mesh ihany: mijanona ao anatin\'ny elanelana tratran\'ny radio ny hafatra</string>
+    <string name="bridge_scope_bridged_hint">Mesh + internet</string>
+    <string name="bridge_scope_nearby_only">Mesh ihany</string>
     <string name="cd_bridged_message">Tonga namakivaky tetezana mesh</string>
     <string name="cd_bridged_peers">Olona %1$d any ampitan\'ny tetezana</string>
 
@@ -1054,7 +1053,7 @@
     <string name="attach_camera">Fakantsary</string>
     <string name="cd_attach">Ampifandraiso</string>
     <string name="attachment_to">Ho an’i %1$s</string>
-    <string name="attachment_to_nearby">Ho an’ny rehetra eo akaiky</string>
+    <string name="attachment_to_nearby">Ho an’ny rehetra ao amin\'ny mesh</string>
     <string name="media_waiting_for">Mampifandray amin’i %1$s…</string>
     <string name="media_not_sent">Tsy lasa ilay izy. Andramo indray.</string>
     <string name="voice_seconds_left">%1$d s sisa</string>
@@ -1107,6 +1106,8 @@
     <string name="cmd_unknown">baiko tsy fantatra: %1$s. soraty / hijerena ny baiko rehetra</string>
     <string name="channel_join_protected">tsy afaka miditra amin\'ny %1$s: mbola tsy mandeha ny fantsona misy tenimiafina</string>
     <string name="channel_send_protected">tsy lasa: mbola tsy afaka manoratra amin\'ny fantsona misy tenimiafina</string>
+    <string name="composer_channel_protected">Mbola tsy afaka manoratra amin\'ny fantsona misy tenimiafina</string>
+    <string name="composer_reach_waiting">Halefa rehefa azo tratrarina izy</string>
     <string name="geohash_not_sent_location">tsy lasa: tsy azo ampiasaina intsony ny toerana misy anao. alefaso ny toerana na manaova teleport mankany mba hanoratana any</string>
     <string name="chat_blocked_person">nosakananao i %1$s. esory ny sakana raha hanoratra</string>
     <string name="cmd_blocked">voasakana i %1$s</string>
@@ -1114,7 +1115,7 @@
     <string name="cmd_not_blocked">tsy voasakana i %1$s</string>
     <string name="cmd_blocked_count">isan\'ny olona voasakana: %1$d</string>
     <string name="favorite_removed_notice">Tsy ankafizin\'i %1$s intsony ianao. Miato ny hafatra amin\'ny Nostr mandra-pifanaovanareo ho ankafizina indray.</string>
-    <string name="media_error_unreachable">Tsy lasa. Tsy eo akaiky io olona io ary tsy tratra amin\'ny internet.</string>
+    <string name="media_error_unreachable">Tsy lasa. Tsy ao amin\'ny mesh io olona io ary tsy tratra amin\'ny internet.</string>
     <string name="media_error_busy">Tsy lasa. Mbola eny an-dalana ny rakitra hafa. Andramo indray rehefa afaka kelikely.</string>
     <string name="media_error_too_large_nearby">Tsy lasa. Lehibe loatra ity rakitra ity ka tsy azo alefa raha tsy misy internet.</string>
     <string name="media_error_not_encrypted">Tsy lasa. Tsy afaka mandray rakitra voakaody ny app-ny izao.</string>
@@ -1129,17 +1130,17 @@
     <string name="cd_mention_person">Tonony i %1$s</string>
     <!-- Notices on the mesh board -->
     <string name="notices_title">Filazana</string>
-    <string name="notices_channels_subtitle">Mametraha filazana ho an\'ny olona eo akaiky</string>
+    <string name="notices_channels_subtitle">Mametraha filazana ho an\'ny olona ao amin\'ny mesh</string>
     <string name="notices_composer_placeholder">Manorata filazana</string>
     <string name="notices_empty_title">Mbola tsy misy filazana</string>
-    <string name="notices_empty_body">Mijanona ho an\'ny rehetra eo akaiky ny filazana, na dia efa lasa aza ianao.</string>
+    <string name="notices_empty_body">Mijanona ho an\'ny rehetra ao amin\'ny mesh ny filazana, na dia efa lasa aza ianao.</string>
     <string name="notices_replaces_oldest">Hisolo ny filazanao tranainy indrindra ity.</string>
     <string name="notices_hide">Afeno amin\'ity finday ity</string>
     <string name="notices_delete_title">Hamafa ny filazana?</string>
-    <string name="notices_delete_text">Hofafana amin\'ny finday eo akaiky koa izany. Hanaraka ny hafa rehefa tafiverina akaiky.</string>
+    <string name="notices_delete_text">Hofafana amin\'ny finday ao amin\'ny mesh koa izany. Hanaraka ny hafa rehefa tafiverina akaiky.</string>
     <plurals name="notices_from_others">
-        <item quantity="one">%d avy amin\'ny olona eo akaiky</item>
-        <item quantity="other">%d avy amin\'ny olona eo akaiky</item>
+        <item quantity="one">%d avy amin\'ny olona ao amin\'ny mesh</item>
+        <item quantity="other">%d avy amin\'ny olona ao amin\'ny mesh</item>
     </plurals>
 
     <!-- Camera, live video and video messages -->
@@ -1163,7 +1164,7 @@
     <string name="video_preparing">Manomana ny horonan-tsary…</string>
     <string name="video_finishing">Mamarana…</string>
     <string name="video_mode_clip">VIDEO</string>
-    <string name="video_live_nobody_nearby">Tsy misy olona akaiky afaka mijery mivantana. Horonan-tsary fohy no horaketina.</string>
+    <string name="video_live_nobody_nearby">Tsy misy olona ao amin\'ny mesh afaka mijery mivantana. Horonan-tsary fohy no horaketina.</string>
     <string name="video_live_not_in_chat">Mbola tsy azo atao ny mivantana amin’ity resaka ity. Horonan-tsary fohy no horaketina.</string>
     <string name="video_live_busy">Efa mandefa mivantana ao amin\'ny mesh i %1$s</string>
     <string name="video_quality_low">Ambany</string>
@@ -1192,4 +1193,34 @@
     <string name="photo_capture_failed">Tsy afaka naka ny sary</string>
     <string name="cd_shutter">Maka sary na mandrakitra horonan-tsary</string>
     <string name="cd_stop_recording">Atsaharo ny fandraiketana</string>
+    <string name="friend_invite_title">Manasa sy manampy namana</string>
+    <string name="friend_invite_tab_my_invite">Fanasako</string>
+    <string name="friend_invite_tab_add_friend">Hanampy namana</string>
+    <string name="friend_invite_qr_title">Ataovy scan raha hanampy ahy</string>
+    <string name="friend_invite_subtitle">Zarao amin\'ny namana ity rohy na QR ity. Ny fipihana azy dia mampifandray anareo amin\'ny fanafenana hatramin\'ny farany — an-tserasera amin\'ny Nostr ary tsy mila aterineto amin\'ny Bluetooth mesh.</string>
+    <string name="friend_invite_share">Zarao ny rohy fanasana</string>
+    <string name="friend_invite_copy">Adikao ny rohy fanasana</string>
+    <string name="friend_invite_paste_label">Na apetaho eto ny rohy fanasana</string>
+    <string name="friend_invite_add">Ampio</string>
+    <string name="friend_invite_share_payload">Ampio aho (@%1$s) ao amin\'ny bitchat hiresaka manokana — na tsy misy aterineto aza:\n%2$s\n\nAlaina ny bitchat: %3$s / %4$s</string>
+    <string name="friend_invite_error_invalid">Tsy rohy fanasana bitchat manan-kery io.</string>
+    <string name="friend_invite_error_identity_unavailable">Mbola tsy vonona ny fanalahidin\'ny mombamomba anao. Andramo indray afaka kelikely.</string>
+    <string name="friend_invite_error_self">Rohy fanasanao manokana io — zarao amin\'ny namana kosa.</string>
+    <string name="friend_invite_error_blocked">Nosakananao io olona io. Esory aloha ny sakana ao amin\'ny Fikirana.</string>
+    <string name="friend_invite_confirm">Manasa anao hiresaka i %1$s. Ho samy ankafizinareo ny tsirairay.</string>
+    <string name="group_invite_link">Hanasa amin\'ny rohy</string>
+    <string name="group_invite_explanation">Zarao amin\'izay tokony hiditra ity. Rehefa manaiky izy, ampio ao amin\'ny “%1$s”.</string>
+    <string name="group_invite_qr_title">Ataovy scan raha hiditra</string>
+    <string name="group_invite_share_payload">Midira ao amin\'ny “%1$s” ao amin\'ny bitchat:\n%2$s\n\nAlaina ny bitchat: %3$s / %4$s</string>
+    <string name="group_invite_replies">Nanampy anao</string>
+    <string name="group_invite_confirm">Manasa anao ho ao amin\'ity vondrona ity i %1$s. Ekeo mba hahafahany manampy anao.</string>
+    <string name="group_invite_accept">Ekena</string>
+    <string name="group_invite_accepted">Nekenao ny fanasana ho ao amin\'ny %1$s. Afaka manampy anao izao i %2$s.</string>
+    <string name="group_invite_error_member">Efa ao amin\'ity vondrona ity ianao.</string>
+    <string name="friend_invite_error_conflict">Tsy mifanaraka amin\'ilay olona efa fantatrao ity rohy ity. Mangataha rohy vaovao aminy.</string>
+    <string name="channel_share_action">Zarao ny fantsona</string>
+    <string name="channel_share_payload">Midira ao amin\'ny fantsona #%1$s ao amin\'ny bitchat: bitchat://geohash/%1$s — vaovao amin\'ny bitchat? Alao ao amin\'ny %2$s / %3$s dia soraty ny #%1$s ao amin\'ny fantsona toerana.</string>
+    <string name="channel_share_precision_title">Hizara fantsona toerana voafaritra tsara?</string>
+    <string name="channel_share_precision_message">Mandrakotra faritra kely ity fantsona ity. Ny fanasana alefa amin\'ny SMS dia hitan\'ny mpandraharaha sy ny finday roa — mampiseho fahalianana amin\'io toerana io izany, fa tsy hoe misy mampiasa bitchat fotsiny.</string>
+    <string name="channel_share_precision_confirm">Zarao ihany</string>
 </resources>

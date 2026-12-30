@@ -26,8 +26,8 @@
     <string name="group_add_members_optional">Agregar miembros (opcional)</string>
     <string name="group_add_members">Agregar miembros</string>
     <string name="group_add_selected">Agregar</string>
-    <string name="group_no_candidates_create">Aún no hay pares cercanos ni favoritos que agregar. Puedes crear el grupo ahora y agregar personas más tarde.</string>
-    <string name="group_no_candidates">No hay más pares cercanos ni favoritos que agregar por ahora.</string>
+    <string name="group_no_candidates_create">Aún no hay pares en la red mesh ni favoritos que agregar. Puedes crear el grupo ahora y agregar personas más tarde.</string>
+    <string name="group_no_candidates">No hay más pares en la red mesh ni favoritos que agregar por ahora.</string>
     <string name="group_info">Info del grupo</string>
     <string name="group_members">Miembros</string>
     <string name="group_members_summary">Miembros: %1$d de %2$d · Cifrado</string>
@@ -78,7 +78,7 @@
     <string name="group_already_member">%1$s ya es miembro</string>
     <string name="group_not_supported">%1$s usa una versión de la app sin grupos privados</string>
     <string name="group_support_unknown">aún no se sabe si la app de %1$s admite grupos privados, inténtalo de nuevo en un momento</string>
-    <string name="group_not_reachable">%1$s no está cerca ni disponible por Nostr</string>
+    <string name="group_not_reachable">%1$s no está en la red mesh ni disponible por Nostr</string>
     <string name="group_cannot_remove_creator">no se puede quitar al creador de un grupo</string>
     <string name="group_cannot_demote_creator">el creador de un grupo siempre es admin</string>
     <string name="group_unavailable">este grupo privado no está disponible</string>
@@ -99,9 +99,6 @@
     </plurals>
     <string name="crew_alert_sos">%1$s envió un SOS</string>
     <string name="crew_alert_need_help">%1$s necesita ayuda</string>
-    <string name="crew_alert_show_position">Mostrar mi posición para ver la dirección</string>
-    <string name="crew_show_position">Mostrar mi posición</string>
-    <string name="crew_show_position_note">Solo en este teléfono. No se comparte.</string>
     <string name="crew_offer_share_title">¿Compartir tu ubicación?</string>
     <string name="crew_offer_share_text">Para que #%1$s pueda encontrarte. Puedes dejar de hacerlo en cualquier momento.</string>
     <string name="crew_offer_share_confirm">Compartir</string>
@@ -110,6 +107,7 @@
     <string name="crew_compass">Brújula</string>
     <string name="cd_crew_compass">Brújula, gira el radar con tu teléfono</string>
     <string name="crew_radar_one_pin">Solo %1$s comparte su ubicación.</string>
+    <string name="crew_radar_one_seen">Muestra tu posición para ver dónde estaba %1$s.</string>
     <string name="crew_radar_center_local">Centrado en ti · sin compartir</string>
     <string name="crew_radar_center_member">Distancias desde %1$s</string>
     <string name="crew_radar_center_middle">Centrado en el grupo</string>
@@ -191,7 +189,12 @@
     <string name="crew_distance_meters">%1$d m</string>
     <string name="crew_distance_kilometers">%1$s km</string>
     <string name="cd_crew_battery">Batería al %1$d por ciento</string>
-    <string name="crew_privacy_footer">Cifrado · solo en memoria</string>
+    <string name="crew_findable_title">Permitir que mi grupo me encuentre</string>
+    <string name="crew_findable_note">Los teléfonos cercanos transmiten dónde estás, incluso sin señal ni GPS.</string>
+    <string name="crew_help_find_title">Ayudar a encontrar a otros</string>
+    <string name="crew_help_find_note">Comparte tu ubicación cifrada solo con el grupo de alguien cercano.</string>
+    <string name="crew_last_seen">Visto por última vez</string>
+    <string name="crew_privacy_footer">Cifrado · última vez visto: 24 h</string>
     <string name="crew_direction_n">N</string>
     <string name="crew_direction_ne">NE</string>
     <string name="crew_direction_e">E</string>
@@ -213,7 +216,6 @@
     <string name="cd_messages_unread">Mensajes, sin leer</string>
     <string name="profile_title">Perfil</string>
     <string name="person_mute">Silenciar</string>
-    <string name="person_muted">Silenciado</string>
     <string name="person_message">Mensaje</string>
     <string name="person_groups_in_common">Grupos en común</string>
     <string name="shared_media_title">Compartido</string>
@@ -248,7 +250,7 @@
     <string name="command_pass">Definir la contraseña del canal</string>
     <string name="command_pass_next">Escribe una contraseña nueva y envía</string>
     <string name="erase_everything">Borrar todo</string>
-    <string name="chat_empty_mesh">Aún no hay nadie cerca</string>
+    <string name="chat_empty_mesh">Aún no hay nadie en la red mesh</string>
     <string name="chat_empty_mesh_next">Pide a alguien cercano que abra bitchat o chatea por internet en un canal.</string>
     <string name="chat_empty_mesh_channels">Abrir canales</string>
     <string name="chat_empty">Aún no hay mensajes</string>
@@ -274,7 +276,7 @@
     <string name="first_hop_name_action">Ese es mi nombre</string>
     <string name="first_hop_live_title">Ahora, de verdad</string>
     <string name="first_hop_live_body">bitchat usa Bluetooth para encontrar los teléfonos a tu alrededor.</string>
-    <string name="first_hop_live_action">Activar el chat cercano</string>
+    <string name="first_hop_live_action">Activar el chat mesh</string>
 
     <!-- Notifications -->
     <string name="notification_messages_from_people">Mensajes: %1$d · Personas: %2$d</string>
@@ -336,7 +338,7 @@
     <string name="cd_delivery_partial">Enviando mensaje, partes entregadas: %1$d de %2$d</string>
     <string name="a11y_incoming_message">Mensaje nuevo de %1$s: %2$s</string>
     <string name="a11y_incoming_voice_message">Mensaje de voz</string>
-    <string name="offline_not_in_mesh">No está cerca</string>
+    <string name="offline_not_in_mesh">No está en la red mesh</string>
     <string name="offline_reachable_via_nostr">Por internet</string>
     <string name="delete">Eliminar</string>
     <string name="clear">Borrar</string>
@@ -396,8 +398,6 @@
     <string name="you">Tú</string>
     <string name="cd_teleported">Teletransportado</string>
     <string name="cd_open_location_channels">Abrir ajustes de ubicación y canales</string>
-    <string name="cd_connected_peers">Pares conectados</string>
-    <string name="cd_geohash_participants">Participantes geohash</string>
     <string name="cd_handshake_failed">Negociación fallida</string>
 
     <!-- One-shot private-media downgrade consent -->
@@ -563,9 +563,9 @@
     <string name="hotspot_disconnect_confirm">Desconectar e iniciar</string>
 
     <!-- Generic content descriptions -->
-    <string name="cd_direct_wifi_aware">Cerca por Wi-Fi</string>
-    <string name="cd_direct_bluetooth">Cerca por Bluetooth</string>
-    <string name="cd_routed_mesh">Cerca a través de otros teléfonos</string>
+    <string name="cd_direct_wifi_aware">Mesh por Wi-Fi</string>
+    <string name="cd_direct_bluetooth">Mesh por Bluetooth</string>
+    <string name="cd_routed_mesh">Mesh a través de otros teléfonos</string>
     <string name="cd_open_map">Abrir mapa</string>
     <string name="cd_remove_bookmark">Quitar marcador</string>
     <string name="notification_action_quit_bitchat">Cerrar bitchat</string>
@@ -626,7 +626,7 @@
     <string name="location_channels_desc">Chatea por zona aproximada. Nunca se comparte tu GPS exacto.</string>
 
     <!-- Location channels sheet: sections and Tor routing -->
-    <string name="section_nearby">Cerca</string>
+    <string name="section_nearby">Mesh</string>
 
     <!-- People sheet -->
     <string name="people_count_title">Personas (%1$d)</string>
@@ -656,7 +656,6 @@
     <string name="place_feed_search">Buscar publicaciones</string>
     <string name="place_feed_search_placeholder">Buscar publicaciones o @nombres</string>
     <string name="place_feed_scope_live">cerca</string>
-    <string name="place_feed_scope_remote">por teletransporte</string>
     <string name="place_feed_sort_latest">Recientes</string>
     <string name="place_feed_sort_top">Populares</string>
     <string name="place_feed_filter_all">Todas</string>
@@ -950,9 +949,9 @@
     <!-- Walkie-talkie -->
     <string name="walkie_title">Walkie-talkie</string>
     <string name="cd_open_walkie">Abrir walkie-talkie</string>
-    <string name="walkie_nearby_count">%1$d cerca</string>
+    <string name="walkie_nearby_count">%1$d en la red mesh</string>
     <string name="walkie_online_count">%1$d en línea</string>
-    <string name="walkie_nearby_and_online_count">%1$d cerca · %2$d en línea</string>
+    <string name="walkie_nearby_and_online_count">%1$d en la red mesh · %2$d en línea</string>
     <string name="walkie_hold_to_talk">mantén para hablar</string>
     <string name="walkie_on_air">en el aire</string>
     <string name="walkie_recording">grabando</string>
@@ -972,10 +971,10 @@
     <string name="walkie_a11y_previous_channel">Canal anterior</string>
     <string name="walkie_alone_title">Aún no hay nadie al alcance</string>
     <string name="walkie_alone_hint">Pide a alguien cercano que abra bitchat. Podrás hablar en cuanto aparezca.</string>
-    <string name="nearby_card_title">Activar el chat cercano</string>
+    <string name="nearby_card_title">Activar el chat mesh</string>
     <string name="nearby_card_body">Escribe a la gente a tu alrededor por Bluetooth. Sin internet.</string>
     <string name="nearby_card_location_note">Android también necesita acceso a la ubicación para encontrar dispositivos Bluetooth. bitchat nunca te rastrea.</string>
-    <string name="nearby_off">El chat cercano está desactivado</string>
+    <string name="nearby_off">El chat mesh está desactivado</string>
     <string name="nearby_bluetooth_off">El Bluetooth está desactivado</string>
     <string name="nearby_location_off">La ubicación está desactivada</string>
     <string name="turn_on">Activar</string>
@@ -1000,9 +999,9 @@
     <string name="about_mesh_bridge_no_cell">Aún no hay celda de encuentro — se necesita acceso a la ubicación o un par puente cercano</string>
     <string name="bridge_people_section_title">Al otro lado del puente</string>
     <string name="cd_bridge_scope_bridged">Con puente: los mensajes también llegan a las personas al otro lado del puente mesh</string>
-    <string name="cd_bridge_scope_nearby_only">Solo cerca: los mensajes se quedan dentro del alcance de radio local</string>
-    <string name="bridge_scope_bridged_hint">Cerca + internet</string>
-    <string name="bridge_scope_nearby_only">Solo cerca</string>
+    <string name="cd_bridge_scope_nearby_only">Solo mesh: los mensajes se quedan dentro del alcance de radio local</string>
+    <string name="bridge_scope_bridged_hint">Mesh + internet</string>
+    <string name="bridge_scope_nearby_only">Solo mesh</string>
     <string name="cd_bridged_message">Llegó por un puente mesh</string>
     <string name="cd_bridged_peers">Personas al otro lado del puente: %1$d</string>
 
@@ -1065,7 +1064,7 @@
     <string name="attach_camera">Cámara</string>
     <string name="cd_attach">Adjuntar</string>
     <string name="attachment_to">Para %1$s</string>
-    <string name="attachment_to_nearby">Para todos los que están cerca</string>
+    <string name="attachment_to_nearby">Para todos en la red mesh</string>
     <string name="media_waiting_for">Conectando con %1$s…</string>
     <string name="media_not_sent">No se pudo enviar. Inténtalo de nuevo.</string>
     <string name="voice_seconds_left">quedan %1$d s</string>
@@ -1118,6 +1117,8 @@
     <string name="cmd_unknown">comando desconocido: %1$s. escribe / para ver todos los comandos</string>
     <string name="channel_join_protected">no se pudo entrar en %1$s: los canales con contraseña aún no funcionan</string>
     <string name="channel_send_protected">no se envió: aún no se puede escribir en canales con contraseña</string>
+    <string name="composer_channel_protected">Aún no se puede escribir en canales con contraseña</string>
+    <string name="composer_reach_waiting">Se envía cuando esté a tu alcance</string>
     <string name="geohash_not_sent_location">no se envió: tu ubicación ya no está disponible. activa la ubicación o teletranspórtate a ese lugar para escribir allí</string>
     <string name="chat_blocked_person">bloqueaste a %1$s. desbloquea a esta persona para escribirle</string>
     <string name="cmd_blocked">bloqueaste a %1$s</string>
@@ -1125,7 +1126,7 @@
     <string name="cmd_not_blocked">%1$s no está en tu lista de bloqueo</string>
     <string name="cmd_blocked_count">personas bloqueadas: %1$d</string>
     <string name="favorite_removed_notice">%1$s ya no te tiene en favoritos. Los mensajes por Nostr quedan en pausa hasta que ambos vuelvan a agregarse a favoritos.</string>
-    <string name="media_error_unreachable">No se envió. Esta persona no está cerca ni se puede contactar por internet.</string>
+    <string name="media_error_unreachable">No se envió. Esta persona no está en la red mesh ni se puede contactar por internet.</string>
     <string name="media_error_busy">No se envió. Otro archivo aún está en camino. Inténtalo de nuevo en un momento.</string>
     <string name="media_error_too_large_nearby">No se envió. Este archivo es demasiado grande para enviarlo sin internet.</string>
     <string name="media_error_not_encrypted">No se envió. Su app no puede recibir archivos cifrados en este momento.</string>
@@ -1140,18 +1141,18 @@
     <string name="cd_mention_person">Mencionar a %1$s</string>
     <!-- Notices on the mesh board -->
     <string name="notices_title">Avisos</string>
-    <string name="notices_channels_subtitle">Deja un aviso para la gente cercana</string>
+    <string name="notices_channels_subtitle">Deja un aviso para la gente de la red mesh</string>
     <string name="notices_composer_placeholder">Escribe un aviso</string>
     <string name="notices_empty_title">Aún no hay avisos</string>
-    <string name="notices_empty_body">Un aviso sigue visible para todos los que están cerca, aunque te vayas.</string>
+    <string name="notices_empty_body">Un aviso sigue visible para todos los que están en la red mesh, aunque te vayas.</string>
     <string name="notices_replaces_oldest">Reemplazará tu aviso más antiguo.</string>
     <string name="notices_hide">Ocultar en este teléfono</string>
     <string name="notices_delete_title">¿Eliminar el aviso?</string>
-    <string name="notices_delete_text">También se quita de los teléfonos cercanos. Los demás lo harán cuando vuelvan a estar al alcance.</string>
+    <string name="notices_delete_text">También se quita de los teléfonos de la red mesh. Los demás lo harán cuando vuelvan a estar al alcance.</string>
     <plurals name="notices_from_others">
-        <item quantity="one">%d de gente cercana</item>
-        <item quantity="many">%d de gente cercana</item>
-        <item quantity="other">%d de gente cercana</item>
+        <item quantity="one">%d de gente de la red mesh</item>
+        <item quantity="many">%d de gente de la red mesh</item>
+        <item quantity="other">%d de gente de la red mesh</item>
     </plurals>
 
     <!-- Camera, live video and video messages -->
@@ -1175,7 +1176,7 @@
     <string name="video_preparing">Preparando el vídeo…</string>
     <string name="video_finishing">Finalizando…</string>
     <string name="video_mode_clip">VIDEO</string>
-    <string name="video_live_nobody_nearby">No hay nadie cerca que pueda verte en vivo. Se grabará un clip.</string>
+    <string name="video_live_nobody_nearby">No hay nadie en la red mesh que pueda verte en vivo. Se grabará un clip.</string>
     <string name="video_live_not_in_chat">Aún no se puede transmitir en vivo en este chat. Se grabará un clip.</string>
     <string name="video_live_busy">%1$s ya está en vivo en la red mesh</string>
     <string name="video_quality_low">Baja</string>
@@ -1204,4 +1205,34 @@
     <string name="photo_capture_failed">No se pudo tomar la foto</string>
     <string name="cd_shutter">Tomar una foto o grabar vídeo</string>
     <string name="cd_stop_recording">Detener grabación</string>
+    <string name="friend_invite_title">Invitar y añadir amigos</string>
+    <string name="friend_invite_tab_my_invite">Mi invitación</string>
+    <string name="friend_invite_tab_add_friend">Añadir amigo</string>
+    <string name="friend_invite_qr_title">Escanea para añadirme</string>
+    <string name="friend_invite_subtitle">Comparte este enlace o QR con un amigo. Al tocarlo os conectaréis con cifrado de extremo a extremo — en línea por Nostr y sin conexión por malla Bluetooth.</string>
+    <string name="friend_invite_share">Compartir enlace de invitación</string>
+    <string name="friend_invite_copy">Copiar enlace de invitación</string>
+    <string name="friend_invite_paste_label">O pega un enlace de invitación</string>
+    <string name="friend_invite_add">Añadir</string>
+    <string name="friend_invite_share_payload">Añádeme (@%1$s) en bitchat para chatear en privado — incluso sin conexión:\n%2$s\n\nDescarga bitchat: %3$s / %4$s</string>
+    <string name="friend_invite_error_invalid">Eso no parece un enlace de invitación válido de bitchat.</string>
+    <string name="friend_invite_error_identity_unavailable">Tus claves de identidad aún no están listas. Inténtalo de nuevo en un momento.</string>
+    <string name="friend_invite_error_self">Ese es tu propio enlace de invitación — compártelo con un amigo.</string>
+    <string name="friend_invite_error_blocked">Has bloqueado a esta persona. Desbloquéala primero en Ajustes.</string>
+    <string name="friend_invite_confirm">%1$s te invita a chatear. Cada uno pasará a ser favorito del otro.</string>
+    <string name="group_invite_link">Invitar con un enlace</string>
+    <string name="group_invite_explanation">Comparte esto con quien deba unirse. Cuando acepte, añádelo en “%1$s”.</string>
+    <string name="group_invite_qr_title">Escanea para unirte</string>
+    <string name="group_invite_share_payload">Únete a “%1$s” en bitchat:\n%2$s\n\nDescarga bitchat: %3$s / %4$s</string>
+    <string name="group_invite_replies">Te añadieron</string>
+    <string name="group_invite_confirm">%1$s te invita a este grupo. Si aceptas, podrá añadirte.</string>
+    <string name="group_invite_accept">Aceptar</string>
+    <string name="group_invite_accepted">Aceptaste la invitación a %1$s. %2$s ya puede añadirte.</string>
+    <string name="group_invite_error_member">Ya estás en este grupo.</string>
+    <string name="friend_invite_error_conflict">Este enlace no coincide con la persona que ya conoces. Pídele uno nuevo.</string>
+    <string name="channel_share_action">Compartir canal</string>
+    <string name="channel_share_payload">Únete al canal #%1$s en bitchat: bitchat://geohash/%1$s — ¿nuevo en bitchat? Consíguelo en %2$s / %3$s y luego escribe #%1$s en canales de ubicación.</string>
+    <string name="channel_share_precision_title">¿Compartir un canal de ubicación precisa?</string>
+    <string name="channel_share_precision_message">Este canal cubre un área pequeña. Una invitación enviada por SMS es visible para el operador y ambos teléfonos — revela interés en ese lugar, no solo que alguien usa bitchat.</string>
+    <string name="channel_share_precision_confirm">Compartir de todos modos</string>
 </resources>

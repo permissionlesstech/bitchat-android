@@ -518,7 +518,7 @@ class LiveVideoManager private constructor(private val context: Context) : LiveV
             isPrivate = message.isPrivate
         )
         if (message.isPrivate) {
-            AppStateStore.upsertPrivateMessage(peerID, replacement, isVisible(true, peerID))
+            AppStateStore.upsertPrivateMessage(peerID, replacement, shouldMarkPrivateRead(peerID))
         } else {
             val isShown = AppStateStore.absorbPublicRecording(done.messageID, replacement.copy(id = message.id))
             if (!isShown) File(message.content).delete()
@@ -557,7 +557,7 @@ class LiveVideoManager private constructor(private val context: Context) : LiveV
         streamsByMessageId[stream.message.id] = stream
         publishInfo(force = true)
         if (key.isPrivate) {
-            AppStateStore.addPrivateMessage(key.peerID, message, isVisible(true, key.peerID))
+            AppStateStore.addPrivateMessage(key.peerID, message, shouldMarkPrivateRead(key.peerID))
         } else {
             AppStateStore.addPublicMessage(message, isLive = true)
         }
@@ -589,7 +589,7 @@ class LiveVideoManager private constructor(private val context: Context) : LiveV
         streamsByMessageId[stream.message.id] = stream
         publishInfo(force = true)
         if (key.isPrivate) {
-            AppStateStore.upsertPrivateMessage(key.peerID, message, isVisible(true, key.peerID))
+            AppStateStore.upsertPrivateMessage(key.peerID, message, shouldMarkPrivateRead(key.peerID))
         } else {
             AppStateStore.upsertPublicMessage(message, isLive = true)
         }
@@ -851,7 +851,11 @@ class LiveVideoManager private constructor(private val context: Context) : LiveV
             }
             val finalized = stream.message.copy(content = stream.file.absolutePath)
             if (stream.key.isPrivate) {
-                AppStateStore.upsertPrivateMessage(stream.key.peerID, finalized, isVisible(true, stream.key.peerID))
+                AppStateStore.upsertPrivateMessage(
+                    stream.key.peerID,
+                    finalized,
+                    shouldMarkPrivateRead(stream.key.peerID)
+                )
             } else {
                 val isShown = AppStateStore.upsertPublicMessage(finalized)
                 if (!isShown) stream.file.delete()
@@ -1011,7 +1015,13 @@ class LiveVideoManager private constructor(private val context: Context) : LiveV
     }
 
     private fun isVisible(isPrivate: Boolean, peerID: String): Boolean =
-        visiblePrivate == isPrivate && (!isPrivate || visiblePeerID == peerID)
+        appForeground &&
+            visiblePrivate == isPrivate &&
+            (!isPrivate || visiblePeerID == peerID)
+
+    /** Video may keep playing on Info/Shared Media, while read state follows visible chat thread. */
+    private fun shouldMarkPrivateRead(peerID: String): Boolean =
+        AppStateStore.isViewingPrivateConversation(peerID)
 
     private fun liveDirectory(): File = File(context.cacheDir, "files/incoming").apply { mkdirs() }
 }

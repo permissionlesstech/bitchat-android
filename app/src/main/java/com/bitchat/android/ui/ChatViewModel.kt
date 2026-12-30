@@ -27,6 +27,9 @@ import com.bitchat.android.groups.GroupIds
 import com.bitchat.android.groups.GroupRuntime
 import com.bitchat.android.groups.WalkiePttPayload
 import com.bitchat.android.identity.SecureIdentityStateManager
+import com.bitchat.android.invite.FriendInvite
+import com.bitchat.android.invite.FriendInviteAcceptResult
+import com.bitchat.android.invite.GroupInvite
 import com.bitchat.android.mesh.BluetoothMeshService
 import com.bitchat.android.mesh.MeshService
 import com.bitchat.android.mesh.PeerInfo
@@ -59,6 +62,7 @@ import com.bitchat.android.ui.walkie.WalkieRecordedClip
 import dagger.Lazy
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -228,6 +232,7 @@ class ChatViewModel @Inject constructor(
                 sessionScope = sessionScope
             )
             val privateChatSession = PrivateChatSession(
+                application = application,
                 state = state,
                 privateChatManager = privateChatManager,
                 notificationManager = notificationManager,
@@ -286,7 +291,6 @@ class ChatViewModel @Inject constructor(
                 contactFavorites = contactFavorites,
                 conversationDirectory = conversationDirectory,
                 identityManager = identityManager,
-                seenMessageStore = seenMessageStore,
                 debugSettingsManager = debugSettingsManager,
                 powerManager = powerManager,
                 meshAccess = meshAccess,
@@ -364,7 +368,6 @@ class ChatViewModel @Inject constructor(
     val isConnected: StateFlow<Boolean> = state.isConnected
     val privateChats: StateFlow<Map<String, List<BitchatMessage>>> = state.privateChats
     val selectedPrivateChatPeer: StateFlow<String?> = state.selectedPrivateChatPeer
-    val unreadPrivateMessages: StateFlow<Set<String>> = state.unreadPrivateMessages
     internal val conversationStoreState = AppStateStore.conversationStoreState
     internal val conversations: StateFlow<List<ConversationSummary>> = conversationDirectory.conversations
     val groups: StateFlow<List<BitchatGroup>> = groupChatSession.groups
@@ -376,7 +379,6 @@ class ChatViewModel @Inject constructor(
     val showPasswordPrompt: StateFlow<Boolean> = state.showPasswordPrompt
     val passwordPromptChannel: StateFlow<String?> = state.passwordPromptChannel
     val hasUnreadChannels = state.hasUnreadChannels
-    val hasUnreadPrivateMessages = state.hasUnreadPrivateMessages
     val favoritePeers: StateFlow<Set<String>> = state.favoritePeers
     val peerFavoritedUs: StateFlow<Set<String>> = state.peerFavoritedUs
     val peerSessionStates: StateFlow<Map<String, String>> = state.peerSessionStates
@@ -685,6 +687,9 @@ class ChatViewModel @Inject constructor(
 
     fun endPrivateChatIfShowing(peerID: String) = privateChatSession.end(expectedConversationID = peerID)
 
+    fun setVisiblePrivateChat(peerID: String?, owner: Any) =
+        privateChatSession.setVisibleConversation(peerID, owner)
+
     internal val deletionNotice: StateFlow<ConversationDeletionNotice?> =
         conversationDirectory.deletionNotice
 
@@ -801,6 +806,25 @@ class ChatViewModel @Inject constructor(
     fun isFavorite(peerID: String): Boolean = chatMeshDelegate.isFavorite(peerID)
     internal fun canFavorite(peerID: String): Boolean = privateChatManager.canFavorite(peerID)
     internal fun canBlock(peerID: String): Boolean = privateChatManager.canBlock(peerID)
+    suspend fun buildMyFriendInvite(): FriendInvite? = contactFavorites.buildMyFriendInvite()
+    suspend fun buildGroupInvite(group: BitchatGroup): GroupInvite? = contactFavorites.buildGroupInvite(group)
+    /** Goes through with it also if the page that asked is closed meanwhile. */
+    suspend fun acceptInvite(rawText: String): FriendInviteAcceptResult = withContext(NonCancellable) {
+        val result = contactFavorites.acceptInvite(rawText)
+        val invite = (result as? FriendInviteAcceptResult.Accepted)?.invite as? GroupInvite
+            ?: return@withContext result
+        // The chat with the inviter opens next. Without this it would look as if we had joined.
+        messageManager.addPrivateMessageNoUnread(
+            result.conversationID,
+            BitchatMessage.appNotice(
+                content = getApplication<Application>().appStrings()
+                    .get(R.string.group_invite_accepted, invite.groupName, invite.nickname),
+                isPrivate = true,
+                senderPeerID = result.conversationID
+            )
+        )
+        result
+    }
 
     // MARK: - Notifications & Sheet Visibility
     fun setCurrentPrivateChatPeer(peerID: String?) = notificationManager.setCurrentPrivateChatPeer(peerID)

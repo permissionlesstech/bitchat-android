@@ -8,15 +8,15 @@ more than one screen there, not here.
 ## Pages and sheets
 
 - **Pages** (`BitchatScreenContainer`): Messages, private chats, the overview of a person or group, what
-  was shared in a chat, profile, settings, Channels, Place Feed, Notices, verification and debug.
+  was shared in a chat, profile, settings, Channels, Place Feed, Notices, verification, friend invites and debug.
 - **Sheets**: user actions, the security check, walkie-talkie, new group, adding members, Crew Radar.
 
 ## Permissions, startup and recovery
 
 - A fresh install opens on the First Hop welcome, once: a held "hi" hops across phones while the
-  bitchat mark nods along, then a name, then **Turn on nearby chat**, which lands in chat with
-  Android's dialog over the nearby card. Skipping lands there too, without the dialog. Updates never show it.
-- There are no permission steps: each permission is asked for where it is used. Nearby chat is a
+  bitchat mark nods along, then a name, then **Turn on mesh chat**, which lands in chat with
+  Android's dialog over the mesh card. Skipping lands there too, without the dialog. Updates never show it.
+- There are no permission steps: each permission is asked for where it is used. Mesh chat is a
   `card` in the empty timeline with a hero glyph, then a slim row under the header. The other
   prompts are cards above the composer, with **Not now** as a text button before the ink pill.
 - A row for something that is off (people list, walkie-talkie, groups, the Permissions group in
@@ -41,40 +41,81 @@ more than one screen there, not here.
   with animations off. TalkBack asks for a confirmation instead of a hold.
 - When the radar is centered on someone else, "Distances from linus" says so once, under the dial, and
   its middle is a cross.
+- While someone else is on it, live or last seen, the radar centers on us by itself, without a switch. Only when the location
+  may not be used is there a line under the dial that says so, with the button to allow it.
 - The three rings stand at round distances, such as 200, 400 and 600 m (`radarScaleMeters`).
 - Whoever the beam passes answers with two rings. Someone urgent has red halos. Our own dot is hollow
   while our position stays on the phone.
 - Names and ring distances sit on a small `card` patch, so the rings and the beam never run through
   them. A name goes below its mark, or above, right or left of it; urgent people choose first.
+- Someone who was only **seen earlier** is a hollow mark in their own colour, which the beam does not
+  answer. Their row says "Last seen" with the age, and puts "~" before the distance. A live position
+  always replaces it.
+- "Let my crew find me" has a card of its own below the crew. "Help others be found" opens under it, since
+  it uploads our location and is asked for only when it makes sense. The same switch is in Settings, for
+  people without a crew.
 - The Compass toggle is solid `action` when on. The dial then turns with the phone, the short way round.
 - An SOS or a call for help shows in the group chat too: the radar icon turns red with a dot, and a
   red bar under the header names who asked and opens the radar. In Messages its group comes first, in
   red with a siren and what was asked, and the header's Messages button carries a red `!`. All of
   this lasts until it ends, also in a muted group. Our own call shows none of it.
 
+### On the watch
+
+- The radar is the whole round display, black behind it, with the compass letters at its edge. Its one
+  line of text stands inside the outer ring and says how we stand on it: Live with the time left, Not
+  shared, Finding you…, or what is in the way. Before we show ourselves it is the button Show me.
+- Names, ring distances and that line keep clear of one another and of the round edge.
+- A call for help is a red pill over the top of the radar, with an arrow and the distance once we are on
+  it. The arrow turns with the watch. The same pill stands under the title of the group's chat.
+- Below the radar come the check-ins two by two, SOS, sharing with its duration, Show me, Let crew find
+  me, Compass and the crew from nearest to farthest. With nobody on the radar it offers Share location instead.
+- **The wrist feels it:** a tick when the watch turns to point at someone, once until it has clearly
+  turned away; a tick for each third of the SOS hold and a knock when it goes out; a click for a
+  check-in that was sent and a buzz for one that was not; and an alarm for a new call for help.
+- The display stays on for up to 3 minutes while the radar is in front.
+- In People, groups come first after ourselves, with unread or new ones on top. A group's disc turns
+  red with a siren while someone in it asks for help.
+
 ## Header and profiles
 
-- The main header has three targets: your avatar (your profile), the current channel with an arrow
-  and its people count (Channels) and Messages, a paper disc like every header button, with an
-  orange dot while something is unread, or the red `!` of a call for help. Muted conversations never
-  raise the dot. The avatar opens the profile at once. Two more quick taps on the same spot ask to
-  erase everything (`QuickTaps`), whatever page has opened there.
-- **Your profile** holds your nickname, your QR code, the scanner and Settings. A tap on the code
+- The main header has your avatar (your profile), the current channel with an arrow (Channels) and
+  at the end an island (`PaperIsland`): the people of the channel, and Messages with an orange dot
+  while something is unread, or the red `!` of a call for help. Muted conversations never raise the
+  dot. A location channel has the name of its place below, as in Place Feed (`PlaceSubtitle`). The
+  people are green while anyone is there, and those across the bridge follow in purple after a `+`.
+  They open the page of Messages where it lists the people around. A `#channel` has Messages at the
+  end too, and its `#` is the mark in front of its name. The avatar opens the profile at once. Two
+  more quick taps on the same spot ask to erase everything (`QuickTaps`), whatever page has opened
+  there.
+- **Your profile** holds your nickname, your QR code, Invite and add friends, the scanner and Settings. A tap on the code
   fills the screen with it on white, at full brightness, in every theme. "Erase everything" is
   the last row of Settings, in red.
+- **Invite and add friends** is also in the top-bar island of Messages. "My invite" shows a signed
+  multi-key QR code and link, with **Copy invite link** before **Share invite link**. "Add friend"
+  scans an invite QR or takes a pasted link. As soon as there is a valid invite, scanned, pasted or
+  opened from another app, one page asks (`InviteConfirmation`): the avatar and name of the person or
+  group, who invites, what accepting does, Cancel and Add or Accept. Nothing is accepted before that,
+  and an opened link never starts the camera. Accepting tells the other person and opens the chat with
+  them, where a line says that they can add you now if it was for a group. The verification scanner hands off here too.
 - **The scanner always answers.** A code that is not ours, has expired, is your own or belongs to
   someone who is not around says so in a card (`QrScanCard`), as do the check of a good one, its
   result, and 20 seconds without an answer. A camera or hotspot permission that Android no longer
   asks for leads to the system settings.
 - In a private chat the avatar and name are one target, which reaches to the actions on the right.
   It opens the overview, a page of its own: a large avatar, the name and one line of state
-  (`OverviewHero`), then round buttons for what to do now (`OverviewActions`): Message (a person
-  only), Walkie-talkie and Mute, which is filled with `action` while on. The chat stays open behind
-  it. Actions that cannot work are left out and the rest stay centred: Walkie-talkie needs someone
-  on the mesh, Favorite needs more than a Nostr key.
-- **A person** goes on with Verify and Favorite, Shared, the groups in common and Block. **A group**
-  goes on with Crew radar, Shared, its members and Leave. Members lead to their profile, whose
-  Message opens a chat; admins also get the ⋮ menu to manage them. Going back retraces the pages.
+  (`OverviewHero`). The chat stays open behind it. Everything to do there is a row in a card, and
+  rows that cannot work are left out: Walkie-talkie needs a person on the mesh, Favorite needs more
+  than a Nostr key.
+- A group's chat has the walkie-talkie and the crew radar at the end of its header, joined on an
+  island (`GroupHeaderIsland`). Both are there whoever is in range, since both also work over the
+  internet.
+- **A person** goes on with Message and Walkie-talkie, Verify and Favorite, Shared, the groups in
+  common, and Mute above Block. **A group** goes on with Crew radar and Walkie-talkie, Shared, its
+  members, and Mute above Leave. Members lead to their profile, whose Message opens a chat; admins also get the ⋮ menu to manage them. Going back retraces the pages.
+- **Below the members**, admins have Add members and Invite with a link while there is room. The link's
+  sheet (`GroupInviteSheet`) has the code, Copy and Share. The link does not let anyone in: whoever accepts shows up
+  in Add members under "Added you", above the people we know, and an admin adds them.
 - **Shared** is one line of the latest photos, videos and files (`SharedMediaStrip`). When there are
   more, its label leads to all of them: photos and videos as a grid, files as a list. A video tile
   carries its length. Sections with nothing in them
@@ -119,26 +160,41 @@ more than one screen there, not here.
   first, so the time never wraps. A tap where there is no walkie-talkie shows "Hold to record".
 - **Nothing fails silently.** What went wrong with a picked photo, video or file or the microphone shows in a
   card above the field, and what is wrong with the camera in place of its picture, with "Open settings" where only the system settings help. A first private photo
-  says "Connecting to …" while it waits, and returns above the field if that fails. "Tap to retry" is under what failed in every chat. What nobody nearby can take is not a
+  says "Connecting to …" while it waits, and returns above the field if that fails. "Tap to retry" is under what failed in every chat. What nobody on the mesh can take is not a
   failure in a public chat: like text, the mesh keeps it for those who come near, and its card stops loading.
 - **Replying from a notification** that fails turns the notification into "Reply to alice not
   sent" with the text. It opens the chat, where the message can be sent again, or waits in the
   message field below what was typed there. The conversation stays unread.
 - **Seen.** Sending anything, not only text, brings the chat to its end. The arrow that leads back
   there counts what others wrote since the newest message that was on screen (`countUnseenBelow`).
-- **Bridge.** While the mesh bridge is on, the button at the start of the composer shows how far a
-  message goes and opens a menu that names both choices in a few words.
+- **Who gets it.** The disc at the start of every message field (`ComposerReachButton`) shows who will
+  read the message and how far it goes; a tap says it in words. Solid purple is public on the
+  internet: the mesh for the bridge, a globe for a location channel, Place Feed's glyph for a post, an
+  arrow for a reply. Grey stays nearby or within the group: a radio tower, `#` for a #channel, a
+  megaphone for a notice, people for a private group. A private chat has a padlock, purple while it goes
+  over the internet, and a clock while the person cannot be reached. It is purple for a mutual favorite
+  nearby too, until the secure session with them stands, because Nostr carries the message until then.
+  Red is a failed secure connection (the shackle is open) and an urgent notice. While the bridge is on,
+  the menu of the mesh chat offers the choice between bridge and mesh only.
+- **When that changes**, the disc stays and blends its colour. The old glyph shrinks away and the new one
+  springs in after it; a padlock stays and only changes its colour, or opens. The way back from the
+  internet to the mesh has to last a second first (`rememberSteadyReach`), so that someone at the edge of
+  range does not make it flicker.
+- **Channels with a password** cannot be written in yet. A card above the field says so from the start;
+  the field stays, because commands still work.
 - **Press.** Round buttons dip under the finger instead of showing a ripple. A ripple is always
   clipped to the shape it is in, never a bare rectangle.
 
 ## Channels
 
-- "Nearby" with its transport comes first, then one card with a row for each place around you, wider
+- "Mesh" with its transport comes first, then one card with a row for each place around you, wider
   with every row. A row shows the level and the name of the place, or the geohash while the name is
-  unknown. A people count is shown only when there is one.
+  unknown, with share and bookmark buttons at the end. Sharing a neighborhood or smaller geohash
+  (length 6 or more) warns first that an SMS invite discloses interest in that place; a `bitchat://geohash/…`
+  link opens that location channel directly. A people count is shown only when there is one.
 - **Teleport** opens the map. Its geohash is a text field, so a place can also be typed.
   Any other move of the map replaces the typed text, so the button always names the place shown.
-- Place Feed is a row of this page, not a header button. Notices is one too, in the card of "Nearby",
+- Place Feed is a row of this page, not a header button. Notices is one too, in the card of "Mesh",
   because it is about the same people.
 - **No endless spinner.** A search for the location says after 15 seconds that it found nothing yet
   and offers "Try again" (`LocationSearchRow`). Without internet, Place Feed says "You're offline"
@@ -163,13 +219,13 @@ more than one screen there, not here.
   panic wipe clears them. What went wrong shows in a card above the field, in the feed and in a
   thread.
 - The message field is the chat's: centred text, the same focus outline, a shadow nothing clips.
-- Filters scroll clear of the sort button; "teleported" is never the part of the title that gets cut.
+- Filters scroll clear of the sort button.
 
 ## Notices
 
 - The page uses Place Feed's cards, menu, chips and field (`PostField`, `ChoiceChip`, `PostMenuButton`).
   What differs is that a notice has no thread, and that "Urgent" is a chip beside the lifetime.
-- New notices are announced by one line under the header of the nearby chat, in semibold, with a red
+- New notices are announced by one line under the header of the mesh chat, in semibold, with a red
   "Urgent" where it applies and a count from two on. It is there only until the page was opened.
 - Hiding is a plain menu row. Blocking and deleting are red and ask first.
 
@@ -190,7 +246,7 @@ more than one screen there, not here.
   struck-through ghost. With nobody around it is a sweeping radar and the one thing to do next.
 - **Key**: its whole panel is the target. The halo is the level and the ring the time left. Sliding out
   arms cancel. Sending releases a ripple, a failure shakes, and the outcome shows for a moment as a word.
-- Nearby and private groups share the `action` colour, people keep their own. Anything but Nearby
+- Mesh and private groups share the `action` colour, people keep their own. Anything but Mesh
   carries a padlock.
 
 ## Chat transcript
@@ -232,7 +288,7 @@ more than one screen there, not here.
 - A message of up to six emoji is large and has no bubble.
 - Names appear only where more than two people can write, never in a private chat.
 - An empty chat says one thing: "No messages yet", or the person's avatar and name with "Say hi".
-  Where the reader has to do something first, it says what: "No one nearby yet" goes on with how to
+  Where the reader has to do something first, it says what: "No one on the mesh yet" goes on with how to
   change that and a button to the channels, and the walkie-talkie does the same in one line. It is
   set like every `PaperEmptyState`. Reactions whose message is gone do not count as messages.
 - Typing `/` lists one plain line per command. A chosen command shows its next step. Commands that
@@ -243,10 +299,10 @@ more than one screen there, not here.
 - Links, names and channels inside a text are links for TalkBack too (`AnnotatedClickableText`
   marks them). Tapping a sender's name says "Mention …" there.
 - Ecash is a perforated ticket. Internet media is a dashed placeholder that never loads on its own.
-- Chrome floats: the header is solid `paper` with a short fade under it, and the composer is its
+- Chrome floats: messages fade out behind the header (`headerFade`), and the composer is its
   own `composerSurface` pill with the transcript fading out above it. Neither bar draws a rule.
 - Lists run behind the navigation bar and end with room for it. Only the top bar covers content,
-  with the same short fade.
+  with the same fade.
 - Work in progress (a handshake, Tor connecting) is a thin turning arc around its icon, never a
   glow.
 
@@ -292,7 +348,7 @@ more than one screen there, not here.
 ## Messages
 
 - People and groups share one card: a group with a call for help, then pinned, then newest first. Favorites we have not
-  written with follow in the same card; channels, people nearby and bridged people get a card each.
+  written with follow in the same card; channels, people on the mesh and bridged people get a card each.
 - Every row starts with a 44dp avatar slot, so names line up across the whole screen. People are
   round. Groups are a rounded square that shows their first four members, us last and in orange.
 - Someone out of range has a grey avatar and a muted name. Green marks a mesh link, purple Nostr.
@@ -314,3 +370,5 @@ more than one screen there, not here.
 - The watch's photo viewer eases in. Whether it eases out depends on the system.
 - The QR scanner's picture should come out from under a black cover once the camera delivers.
 - Dragging the map was only tried on an emulator.
+- The watch's crew radar: how far the compass can be trusted, how soon a position is found outdoors and on
+  the wrist, and what sharing for hours costs its battery.
