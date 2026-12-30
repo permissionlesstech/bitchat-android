@@ -337,6 +337,47 @@ class NostrRelayManagerCustomRelaysRobolectricTest {
         assertTrue(NostrRelayManager.defaultRelays().all { it in advertised })
     }
 
+    @Test
+    fun `removing a custom relay releases it after a temporary lease ends`() {
+        val leasedUrl = "wss://leased-custom.example.org"
+        val leaseManager = NostrRelayManager(
+            webSocketFactory = { factory },
+            scope = scope,
+            monotonicClockMs = { 1_000L },
+            awaitTorRoute = { true },
+            closestRelaysForGeohash = { _, _ -> listOf(leasedUrl) }
+        )
+        leaseManager.connect()
+        dispatcher.scheduler.runCurrent()
+        leaseManager.acquireGeohashRelayLease(
+            leaseKey = "mesh-bridge-rendezvous",
+            geohashes = listOf("u4pruy"),
+            nRelays = 1,
+            includeDefaults = false,
+            liveLocationToken = null
+        )
+        dispatcher.scheduler.runCurrent()
+        val leasedSocket = factory.sockets.single { it.url == leasedUrl }
+        leasedSocket.open()
+
+        assertTrue(
+            NostrRelaySettings.add(leasedUrl, NostrRelayManager.builtInRelayUrls)
+                is NostrRelaySettings.AddResult.Success
+        )
+        leaseManager.syncCustomRelays()
+        dispatcher.scheduler.runCurrent()
+
+        NostrRelaySettings.remove(leasedUrl)
+        leaseManager.syncCustomRelays()
+        dispatcher.scheduler.runCurrent()
+        assertFalse(leasedSocket.closed)
+
+        leaseManager.releaseRelayLease("mesh-bridge-rendezvous")
+        dispatcher.scheduler.runCurrent()
+        assertTrue(leasedSocket.closed)
+        assertFalse(leaseManager.getRelayStatuses().any { it.url == leasedUrl })
+    }
+
     private fun sampleEvent(id: String): NostrEvent = NostrEvent(
         id = id,
         pubkey = "a".repeat(64),

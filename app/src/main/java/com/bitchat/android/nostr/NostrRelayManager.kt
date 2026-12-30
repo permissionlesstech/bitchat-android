@@ -1157,8 +1157,14 @@ class NostrRelayManager internal constructor(
                 synchronized(ephemeralUplinkRelays) { url in ephemeralUplinkRelays } ||
                 activeSubscriptions.values.any { info -> info.targetRelayUrls?.contains(url) == true }
             // Adding a custom URL put it in nonLiveRelayUrls, which skips live-location tokens.
-            // Dropping the custom must restore that gating even when a geohash or lease keeps the socket.
-            if (!isHeldForNonLiveUse(url)) {
+            // A remaining lease or subscription is temporary, so dropping the custom must
+            // restore that gating even when the socket stays up for the lease.
+            val persistentNonLive = url in DEFAULT_RELAYS ||
+                geohashToRelays.any { (geohash, urls) ->
+                    url in urls && !liveGeohashTokens.containsKey(geohash)
+                } ||
+                synchronized(directMessageExtraRelayUrls) { url in directMessageExtraRelayUrls }
+            if (!persistentNonLive) {
                 nonLiveRelayUrls.remove(url)
                 val liveToken = liveLocationTokenHolding(url)
                 if (liveToken != null) {
