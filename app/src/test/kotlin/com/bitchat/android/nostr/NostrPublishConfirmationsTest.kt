@@ -7,7 +7,11 @@ class NostrPublishConfirmationsTest {
     private val confirmations = NostrPublishConfirmations()
     private val results = mutableListOf<Boolean>()
 
-    private fun expect() = confirmations.expect("event", setOf("a", "b")) { results += it }
+    private lateinit var attempt: NostrPublishConfirmations.Pending
+
+    private fun expect() {
+        attempt = confirmations.expect("event", setOf("a", "b")) { results += it }
+    }
 
     @Test
     fun `one acceptance is enough and is reported once`() {
@@ -16,7 +20,7 @@ class NostrPublishConfirmationsTest {
         assertEquals(emptyList<Boolean>(), results)
         confirmations.onAnswer("event", "b", accepted = true)
         confirmations.onAnswer("event", "a", accepted = true)
-        confirmations.onTimeout("event")
+        confirmations.onTimeout("event", attempt)
         assertEquals(listOf(true), results)
     }
 
@@ -35,7 +39,7 @@ class NostrPublishConfirmationsTest {
         confirmations.onAnswer("event", "c", accepted = true)
         confirmations.onAnswer("other", "a", accepted = true)
         assertEquals(emptyList<Boolean>(), results)
-        confirmations.onTimeout("event")
+        confirmations.onTimeout("event", attempt)
         assertEquals(listOf(false), results)
     }
 
@@ -60,9 +64,21 @@ class NostrPublishConfirmationsTest {
         confirmations.onRefusedForNow("event", "b") { again += "b" }
         expect()
         confirmations.onRefusedForNow("event", "a") { again += "a" }
-        confirmations.onTimeout("event")
+        confirmations.onTimeout("event", attempt)
         assertEquals(listOf(false, false), results)
         assertEquals(emptyList<String>(), again)
+    }
+
+    @Test
+    fun `the timeout of an earlier attempt does not fail the next one`() {
+        expect()
+        val earlier = attempt
+        confirmations.failAll()
+        expect()
+        confirmations.onTimeout("event", earlier)
+        assertEquals(listOf(false), results)
+        confirmations.onAnswer("event", "a", accepted = true)
+        assertEquals(listOf(false, true), results)
     }
 
     @Test
