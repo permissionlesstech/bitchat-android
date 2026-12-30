@@ -2,6 +2,7 @@ package com.bitchat.android.ui.session
 
 import android.app.Application
 import com.bitchat.android.R
+import com.bitchat.android.chess.ChessSessionManager
 import com.bitchat.android.favorites.FavoritesPersistenceService
 import com.bitchat.android.geohash.ChannelID
 import com.bitchat.android.identity.SecureIdentityStateManager
@@ -67,6 +68,16 @@ class ChatSessionStartup @Inject constructor(
     fun start() {
         if (!started.compareAndSet(false, true)) return
         val scope = sessionScope.scope
+
+        ChessSessionManager.shared.attachContext(application)
+        ChessSessionManager.shared.peerKeyResolver = ContactDirectory::canonicalConversationId
+        sessionScope.addOnCleared {
+            ChessSessionManager.shared.onSendWireMessage = { payload, peerKey ->
+                val mesh = MeshServiceHolder.unifiedMeshService ?: meshAccess.unified
+                val destination = ContactDirectory.canonicalConversationId(peerKey)
+                mesh.sendPrivateMessage(payload, destination, "", null)
+            }
+        }
 
         loadPersistedState()
         announcePanicOutcomeIfPresent()

@@ -349,6 +349,12 @@ class ChatViewModel @Inject constructor(
 
     init {
         chatSessionStartup.start()
+        com.bitchat.android.chess.ChessSessionManager.shared.attachContext(application)
+        com.bitchat.android.chess.ChessSessionManager.shared.peerKeyResolver =
+            com.bitchat.android.services.ContactDirectory::canonicalConversationId
+        com.bitchat.android.chess.ChessSessionManager.shared.onSendWireMessage = { payload, targetPeerKey ->
+            sendPrivateMessageToPeer(targetPeerKey, payload)
+        }
     }
 
     // MARK: - Transport access

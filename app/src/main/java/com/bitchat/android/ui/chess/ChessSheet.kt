@@ -101,6 +101,7 @@ fun ChessSheetContent(
     val context = LocalContext.current
     LaunchedEffect(context) {
         manager.attachContext(context)
+        manager.peerKeyResolver = com.bitchat.android.services.ContactDirectory::canonicalConversationId
     }
     val matches by manager.matches.collectAsState()
     val ratingProfile by manager.ratingProfile.collectAsState()
@@ -210,7 +211,7 @@ private fun ChessLobbyScreen(
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             // Pending incoming invites
-            allMatches.filter { it.peerKey == peerKey && it.status == ChessMatchStatus.INCOMING_INVITE }.forEach { invite ->
+            manager.matchesForPeer(peerKey).filter { it.status == ChessMatchStatus.INCOMING_INVITE }.forEach { invite ->
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
