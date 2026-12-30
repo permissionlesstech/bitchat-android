@@ -54,6 +54,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.referentialEqualityPolicy
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
@@ -125,8 +126,8 @@ private const val RIVER_DRAIN_MS = 30_000L
 private const val RIVER_VISIBLE_MS = 12_000L
 
 /** A discarded take shows as a grey ghost this long, then fades away over [GHOST_FADE_MS]. */
-private const val GHOST_HOLD_MS = 900L
-private const val GHOST_FADE_MS = 700
+internal const val GHOST_HOLD_MS = 900L
+internal const val GHOST_FADE_MS = 700
 
 /** Level smoothing for the tape: quick to rise with a syllable, slower to fall after it. */
 private const val ATTACK_MS = 30f
@@ -135,6 +136,60 @@ private const val RELEASE_MS = 140f
 /** Each of your takes is its own voice on the tape, so a discarded one can fade on its own. */
 private const val TAKE_VOICE_PREFIX = "self:"
 
+/**
+ * Tracks the active self-take ID for the walkie waveform strip in Compose snapshot state.
+ *
+ * Discarding a take records its [WalkieTransmitState.OnAir] instance by reference identity so it is
+ * hidden immediately from both composition and the per-frame recording loop, even while
+ * [WalkieTransmitter] stays `OnAir` or `Sending` during slow recorder shutdown or stale lifecycle
+ * frames replay the discarded state.
+ */
+internal class WalkieTakeTracker {
+    private var lastOnAir by mutableStateOf<WalkieTransmitState.OnAir?>(null, referentialEqualityPolicy())
+    private var lastTakeId: String? = null
+    private var discardedOnAir by mutableStateOf<WalkieTransmitState.OnAir?>(null, referentialEqualityPolicy())
+
+    fun observe(state: WalkieTransmitState) {
+        val onAir = state as? WalkieTransmitState.OnAir ?: return
+        if (onAir !== discardedOnAir) {
+            if (discardedOnAir != null) discardedOnAir = null
+            if (lastOnAir !== onAir) {
+                lastOnAir = onAir
+                lastTakeId = TAKE_VOICE_PREFIX + onAir.startedAtMs
+            }
+        }
+    }
+
+    fun recordingTake(state: WalkieTransmitState): String? = when (state) {
+        is WalkieTransmitState.OnAir -> when {
+            state === discardedOnAir -> null
+            state === lastOnAir -> lastTakeId
+            else -> TAKE_VOICE_PREFIX + state.startedAtMs
+        }
+        is WalkieTransmitState.Sending -> if (lastOnAir != null) lastTakeId else null
+        WalkieTransmitState.Idle, WalkieTransmitState.Starting -> null
+    }
+
+    fun discard(liveState: WalkieTransmitState, includeSending: Boolean): String? {
+        val active = when (liveState) {
+            is WalkieTransmitState.OnAir -> liveState.takeUnless { it === discardedOnAir }
+            is WalkieTransmitState.Sending -> if (includeSending) lastOnAir else null
+            WalkieTransmitState.Idle, WalkieTransmitState.Starting -> null
+        } ?: return null
+        val id = if (active === lastOnAir) lastTakeId else TAKE_VOICE_PREFIX + active.startedAtMs
+        discardedOnAir = active
+        lastOnAir = null
+        lastTakeId = null
+        return id
+    }
+
+    fun consumeFinished(): String? {
+        val finished = if (lastOnAir != null) lastTakeId else null
+        lastOnAir = null
+        lastTakeId = null
+        return finished
+    }
+}
 
 /**
  * The phone's walkie-talkie, styled as a piece of radio hardware.
@@ -297,9 +352,8 @@ fun WalkieTalkieContent(
     val riverStyles = remember { HashMap<String, RiverVoiceStyle>() }
 
     // The take on air now, or the last one until its outcome arrives.
-    val take = remember { arrayOfNulls<String>(1) }
-    (transmitState as? WalkieTransmitState.OnAir)?.let { take[0] = TAKE_VOICE_PREFIX + it.startedAtMs }
-    val currentTake = take[0]
+    val takeTracker = remember(transmitter) { WalkieTakeTracker() }
+    val currentTake = takeTracker.recordingTake(transmitState)
 
     // Thrown-away takes: grey ghosts fading out (1 to 0), then wiped from the tape.
     val ghosts = remember { mutableStateMapOf<String, Float>() }
@@ -317,11 +371,8 @@ fun WalkieTalkieContent(
     // Never leave the microphone open behind a closed sheet, a retuned channel, a paused/backgrounded
     // app, or a locked screen: cancel silently and discard any interrupted take from the waveform.
     fun cancelActiveTake() {
+        takeTracker.discard(transmitter.state.value, includeSending = true)?.let(::discardTake)
         transmitter.cancel()
-        take[0]?.let {
-            take[0] = null
-            discardTake(it)
-        }
     }
     DisposableEffect(transmitter) {
         onDispose { cancelActiveTake() }
@@ -353,10 +404,8 @@ fun WalkieTalkieContent(
     val sentPulse = remember { Animatable(1f) }
     val shake = remember { Animatable(0f) }
     LaunchedEffect(transmitter) {
-        take[0] = null
         transmitter.outcomes.collectLatest { result ->
-            val finished = take[0]
-            take[0] = null
+            val finished = takeTracker.consumeFinished()
             outcome = result.takeUnless { it == WalkieOutcome.TOO_SHORT }
             when (result) {
                 WalkieOutcome.SENT, WalkieOutcome.SENT_AT_LIMIT -> {
@@ -450,6 +499,7 @@ fun WalkieTalkieContent(
     val youLabel = stringResource(R.string.walkie_you)
     val talkerVoice = talker?.let { "peer:" + it.peerID.lowercase(Locale.ROOT) }
     SideEffect {
+        takeTracker.observe(transmitter.state.value)
         if (isTransmitting && currentTake != null) {
             // Your take turns red while letting go would throw it away.
             riverStyles[currentTake] = RiverVoiceStyle(if (cancelArmed) colorScheme.error else palette.accentOrange, youLabel)
@@ -472,13 +522,8 @@ fun WalkieTalkieContent(
 
     var frameMs by remember { mutableLongStateOf(0L) }
     val latestTalkerVoice by rememberUpdatedState(talkerVoice)
-    val latestTake by rememberUpdatedState(currentTake)
-    val latestSpeaking by rememberUpdatedState(
-        transmitState is WalkieTransmitState.OnAir || transmitState is WalkieTransmitState.Sending
-    )
-    val latestTransmitter by rememberUpdatedState(transmitter)
     val riverActive = isTransmitting || talker != null
-    LaunchedEffect(river, riverActive) {
+    LaunchedEffect(river, transmitter, riverActive) {
         var self = 0f
         var peer = 0f
         var last = 0L
@@ -487,9 +532,11 @@ fun WalkieTalkieContent(
         while (isActive) {
             val now = withFrameMillis { it }
             val dt = if (last == 0L) 16f else (now - last).coerceIn(1L, 100L).toFloat()
-            val selfVoice = if (latestSpeaking) latestTake else null
+            val liveState = transmitter.state.value
+            takeTracker.observe(liveState)
+            val selfVoice = takeTracker.recordingTake(liveState)
             val voice = latestTalkerVoice
-            self = smoothLevel(self, if (selfVoice != null) latestTransmitter.micLevel.value else 0f, dt)
+            self = smoothLevel(self, if (selfVoice != null) transmitter.micLevel.value else 0f, dt)
             peer = smoothLevel(peer, if (voice != null) liveVoice.playbackLevel.value else 0f, dt)
             // A voice that was already on at the last frame covers every column since then.
             if (selfVoice != null) {
@@ -749,7 +796,7 @@ fun WalkieTalkieContent(
             },
             onRelease = { cancel ->
                 // Grey the take out the moment it is let go, before the recorder has even stopped.
-                if (cancel && transmitState is WalkieTransmitState.OnAir) take[0]?.let(::discardTake)
+                if (cancel) takeTracker.discard(transmitter.state.value, includeSending = false)?.let(::discardTake)
                 transmitter.release(cancel)
             },
             modifier = Modifier.padding(horizontal = 12.dp)
