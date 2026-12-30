@@ -486,7 +486,7 @@ class LiveVideoCapture(
         var nextSyntheticNs = System.nanoTime() + frameNs
         // A steady test tone is exactly what the gate takes for a room's hum, so the lab
         // gates only the tone that pauses.
-        val gate = if (liveEncoder != null && (!synthetic || syntheticTonePauses)) LiveAudioGate() else null
+        val gate = if (liveEncoder != null && (microphone != null || syntheticTonePauses)) LiveAudioGate() else null
         /** Whether each 20 ms frame given to the Opus encoder is worth sending, oldest first. */
         val worthSending = ArrayDeque<Boolean>()
         val unitPackets = ArrayList<ByteArray>(LiveAudioFrames.MAX_PACKETS_PER_UNIT)
@@ -531,7 +531,7 @@ class LiveVideoCapture(
         }
         try {
             while (running.get()) {
-                val read = if (synthetic) {
+                val read = if (microphone == null) {
                     val wait = nextSyntheticNs - System.nanoTime()
                     if (wait > 0) Thread.sleep(wait / 1_000_000L, (wait % 1_000_000L).toInt())
                     nextSyntheticNs += frameNs
