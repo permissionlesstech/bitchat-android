@@ -19,9 +19,12 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.kotlin.any
 import org.mockito.kotlin.doAnswer
+import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.whenever
 import org.robolectric.RobolectricTestRunner
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
@@ -36,7 +39,13 @@ class ArtiTorManagerDormantRobolectricTest {
 
     @After
     fun tearDown() {
+        OkHttpProvider.configureSocksAuth(0, null)
         TorPreferenceManager.set(application, TorMode.ON)
+    }
+
+    private fun newProxyMock(): ArtiProxy = mock {
+        on { boundSocksPort } doReturn 45120
+        on { activeAuthSecret } doReturn "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
     }
 
     @Test
@@ -44,7 +53,7 @@ class ArtiTorManagerDormantRobolectricTest {
         val isBackground = MutableStateFlow(false)
         val dormantCalls = mutableListOf<Boolean>()
         var capturedListener: ArtiLogListener? = null
-        val proxy = mock<ArtiProxy>()
+        val proxy = newProxyMock()
         doAnswer { inv ->
             dormantCalls += inv.getArgument<Boolean>(0)
             Unit
@@ -63,14 +72,12 @@ class ArtiTorManagerDormantRobolectricTest {
         advanceTimeBy(10_000L)
         runCurrent()
 
-        // Complete bootstrap
         capturedListener?.onLogLine("Sufficiently bootstrapped; system SOCKS now functional")
         capturedListener?.onLogLine("We have found that guard [scrubbed] is usable.")
         runCurrent()
         assertTrue(manager.isProxyEnabled())
         assertEquals(emptyList<Boolean>(), dormantCalls)
 
-        // Move app to background: should wait debounce delay before entering soft-dormant
         isBackground.value = true
         runCurrent()
         advanceTimeBy(14_999L)
@@ -80,10 +87,8 @@ class ArtiTorManagerDormantRobolectricTest {
         advanceTimeBy(1L)
         runCurrent()
         assertEquals(listOf(true), dormantCalls)
-        // SOCKS proxy remains advertised and enabled so any new stream wakes Arti cleanly.
         assertTrue(manager.isProxyEnabled())
 
-        // Return to foreground: wakes immediately
         isBackground.value = false
         runCurrent()
         assertEquals(listOf(true, false), dormantCalls)
@@ -94,7 +99,7 @@ class ArtiTorManagerDormantRobolectricTest {
         val isBackground = MutableStateFlow(false)
         val dormantCalls = mutableListOf<Boolean>()
         var capturedListener: ArtiLogListener? = null
-        val proxy = mock<ArtiProxy>()
+        val proxy = newProxyMock()
         doAnswer { inv ->
             dormantCalls += inv.getArgument<Boolean>(0)
             Unit
@@ -130,7 +135,7 @@ class ArtiTorManagerDormantRobolectricTest {
         val isBackground = MutableStateFlow(true)
         val dormantCalls = mutableListOf<Boolean>()
         var capturedListener: ArtiLogListener? = null
-        val proxy = mock<ArtiProxy>()
+        val proxy = newProxyMock()
         doAnswer { inv ->
             dormantCalls += inv.getArgument<Boolean>(0)
             Unit
@@ -149,13 +154,12 @@ class ArtiTorManagerDormantRobolectricTest {
         advanceTimeBy(10_000L)
         runCurrent()
 
-        // Not bootstrapped yet -> must stay Normal while bootstrapping
         advanceTimeBy(20_000L)
         runCurrent()
         assertEquals(emptyList<Boolean>(), dormantCalls)
 
-        // Bootstrap completes while still backgrounded -> enters soft-dormant after delay
         capturedListener?.onLogLine("We have found that guard [scrubbed] is usable.")
+        runCurrent()
         advanceTimeBy(15_000L)
         runCurrent()
         assertEquals(listOf(true), dormantCalls)
@@ -166,7 +170,7 @@ class ArtiTorManagerDormantRobolectricTest {
         val isBackground = MutableStateFlow(false)
         val dormantCalls = mutableListOf<Boolean>()
         var capturedListener: ArtiLogListener? = null
-        val proxy = mock<ArtiProxy>()
+        val proxy = newProxyMock()
         doAnswer { inv ->
             dormantCalls += inv.getArgument<Boolean>(0)
             Unit
@@ -187,14 +191,12 @@ class ArtiTorManagerDormantRobolectricTest {
         capturedListener?.onLogLine("We have found that guard [scrubbed] is usable.")
         runCurrent()
 
-        // Background until exact timer boundary, then foreground immediately
         isBackground.value = true
         runCurrent()
         advanceTimeBy(15_000L)
         isBackground.value = false
         runCurrent()
 
-        // Final dormant state must be Normal (either never entered Soft, or ended with false)
         assertTrue(dormantCalls.isEmpty() || !dormantCalls.last())
     }
 
@@ -202,7 +204,7 @@ class ArtiTorManagerDormantRobolectricTest {
     fun `applying TorMode OFF while post-bootstrap waiter finishes never republishes SOCKS address`() = runTest {
         val isBackground = MutableStateFlow(false)
         var capturedListener: ArtiLogListener? = null
-        val proxy = mock<ArtiProxy>()
+        val proxy = newProxyMock()
 
         val manager = ArtiTorManager(
             appScope = backgroundScope,
@@ -217,7 +219,6 @@ class ArtiTorManagerDormantRobolectricTest {
         advanceTimeBy(10_000L)
         runCurrent()
 
-        // Complete bootstrap (wakes post-bootstrap reset coroutine), then immediately turn Tor OFF
         capturedListener?.onLogLine("We have found that guard [scrubbed] is usable.")
         manager.applyMode(application, TorMode.OFF)
         advanceTimeBy(10_000L)
@@ -227,5 +228,52 @@ class ArtiTorManagerDormantRobolectricTest {
         assertEquals(ArtiTorManager.TorState.OFF, manager.statusFlow.value.state)
         assertNull("OFF must keep socksAddr null even when bootstrap waiter runs concurrently", manager.currentSocksAddress())
         assertFalse(manager.isProxyEnabled())
+    }
+
+    @Test
+    fun `guard usable log on native callback thread does not deadlock with setDormant under dormantLock`() = runTest {
+        val isBackground = MutableStateFlow(true)
+        var capturedListener: ArtiLogListener? = null
+        val callbackFinished = CountDownLatch(1)
+        val proxy = newProxyMock()
+        whenever(proxy.setDormant(any())).doAnswer { inv ->
+            val dormant = inv.getArgument<Boolean>(0)
+            if (!dormant) {
+                val nativeThread = Thread {
+                    capturedListener?.onLogLine("We have found that guard [scrubbed] is usable.")
+                    callbackFinished.countDown()
+                }
+                nativeThread.start()
+                assertTrue(
+                    "JNI log callback blocked on dormantLock while setDormant holds it",
+                    callbackFinished.await(1, TimeUnit.SECONDS)
+                )
+                nativeThread.join(1_000L)
+            }
+            Unit
+        }
+
+        val manager = ArtiTorManager(
+            appScope = backgroundScope,
+            proxyFactory = { _, _, listener ->
+                capturedListener = listener
+                proxy
+            },
+            backgroundStateProvider = { isBackground },
+            backgroundDormantDelayMs = 15_000L
+        )
+        manager.init(application)
+        advanceTimeBy(10_000L)
+        runCurrent()
+        capturedListener?.onLogLine("We have found that guard [scrubbed] is usable.")
+        runCurrent()
+        advanceTimeBy(15_000L)
+        runCurrent()
+
+        capturedListener?.onLogLine("Another process has the lock on our state files")
+
+        isBackground.value = false
+        runCurrent()
+        assertEquals(0L, callbackFinished.count)
     }
 }

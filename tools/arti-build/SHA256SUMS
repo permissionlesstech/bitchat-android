@@ -1,4 +1,4 @@
-a49f391e409bf682d75f1c255586621fe644a01fd2ebbf2aae913f3f20afc162  core/tor/src/main/jniLibs/arm64-v8a/libarti_android.so
-0c440e308a890d9332dbf65011fa0e1e2c5255fb3e1729ee67d0ca4654f8fe36  core/tor/src/main/jniLibs/armeabi-v7a/libarti_android.so
-55417f0f0bb73bc93cefbe0a4e0ca6b2f4a8aa988497b911c002975a609f563f  core/tor/src/main/jniLibs/x86/libarti_android.so
-e8765802bb9851558e1334144523c28d4a2874cc0fbf0b0b7d70b8bb3d66c1a2  core/tor/src/main/jniLibs/x86_64/libarti_android.so
+20421a59456470684e6e0cbe8f09a188784b7199feb194baf8484b5905a31e64  core/tor/src/main/jniLibs/arm64-v8a/libarti_android.so
+0d3fc11d66739d4428fa2a8a5b0f1c3732cedd046f8f7f26263f69c8774512ee  core/tor/src/main/jniLibs/armeabi-v7a/libarti_android.so
+2822758b04cfbe48bbb73a3d1c553ffbd7e50830b2f0ac4e8fa506bad41cd3ec  core/tor/src/main/jniLibs/x86/libarti_android.so
+819b7b531d3a76f1b2dbedfe6e87a2e0f49aa6f76f28de17be9a9dbfe3731a7c  core/tor/src/main/jniLibs/x86_64/libarti_android.so

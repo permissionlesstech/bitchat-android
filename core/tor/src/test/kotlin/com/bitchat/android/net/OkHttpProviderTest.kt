@@ -108,4 +108,107 @@ class OkHttpProviderTest {
             OkHttpProvider.reset()
         }
     }
+
+    @Test
+    fun `routedHttpClient authenticates via RFC 1929 on bound loopback port and withholds secret elsewhere`() {
+        val instance = ArtiTorManager::class.java.getDeclaredField("INSTANCE").apply { isAccessible = true }
+        val socksField = ArtiTorManager::class.java.getDeclaredField("socksAddr").apply { isAccessible = true }
+        val previous = instance.get(null)
+        val secret = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+
+        ServerSocket(0, 1, InetAddress.getLoopbackAddress()).use { server ->
+            server.soTimeout = 5_000
+            val port = server.localPort
+            try {
+                val tor = ArtiTorManager()
+                socksField.set(tor, java.net.InetSocketAddress("127.0.0.1", port))
+                instance.set(null, tor)
+                OkHttpProvider.configureSocksAuth(port, secret)
+
+                var observedGreetingVer = -1
+                var offeredRfc1929 = false
+                var observedAuthVer = -1
+                var observedUser = ""
+                var observedPass = ""
+                var proxyFailure: Throwable? = null
+                val proxyThread = Thread {
+                    try {
+                        server.accept().use { sock ->
+                            sock.soTimeout = 5_000
+                            val input = java.io.DataInputStream(sock.getInputStream())
+                            val out = sock.getOutputStream()
+                            observedGreetingVer = input.readUnsignedByte()
+                            val methods = ByteArray(input.readUnsignedByte()).also(input::readFully)
+                            offeredRfc1929 = methods.contains(2.toByte())
+                            out.write(byteArrayOf(5, 2))
+                            observedAuthVer = input.readUnsignedByte()
+                            observedUser = String(ByteArray(input.readUnsignedByte()).also(input::readFully))
+                            observedPass = String(ByteArray(input.readUnsignedByte()).also(input::readFully))
+                            out.write(byteArrayOf(1, 0))
+                            input.skipBytes(4)
+                            val hostLen = input.readUnsignedByte()
+                            input.skipBytes(hostLen + 2)
+                            out.write(byteArrayOf(5, 0, 0, 1, 0, 0, 0, 0, 0, 0))
+                            out.write("HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nok".toByteArray())
+                            out.flush()
+                        }
+                    } catch (t: Throwable) {
+                        proxyFailure = t
+                    }
+                }.apply { isDaemon = true; start() }
+
+                val response = OkHttpProvider.httpClient()
+                    .newCall(Request.Builder().url("http://relay.example/ping").build())
+                    .execute()
+                assertEquals(200, response.code)
+                response.close()
+                proxyThread.join(5_000L)
+                assertFalse(proxyThread.isAlive)
+                proxyFailure?.let { throw it }
+
+                assertEquals(5, observedGreetingVer)
+                assertTrue(offeredRfc1929)
+                assertEquals(1, observedAuthVer)
+                assertEquals("bitchat", observedUser)
+                assertEquals(secret, observedPass)
+                assertEquals(
+                    null,
+                    java.net.Authenticator.requestPasswordAuthentication(
+                        "127.0.0.1",
+                        InetAddress.getLoopbackAddress(),
+                        port + 1,
+                        "SOCKS5",
+                        "SOCKS authentication",
+                        null
+                    )
+                )
+                assertEquals(
+                    null,
+                    java.net.Authenticator.requestPasswordAuthentication(
+                        "192.0.2.1",
+                        InetAddress.getByAddress(byteArrayOf(192.toByte(), 0, 2, 1)),
+                        port,
+                        "SOCKS5",
+                        "SOCKS authentication",
+                        null
+                    )
+                )
+                assertEquals(
+                    null,
+                    java.net.Authenticator.requestPasswordAuthentication(
+                        "127.0.0.1",
+                        InetAddress.getLoopbackAddress(),
+                        port,
+                        "http",
+                        "realm",
+                        "Basic"
+                    )
+                )
+            } finally {
+                OkHttpProvider.configureSocksAuth(0, null)
+                instance.set(null, previous)
+                OkHttpProvider.reset()
+            }
+        }
+    }
 }

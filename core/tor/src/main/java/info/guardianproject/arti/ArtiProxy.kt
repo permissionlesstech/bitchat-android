@@ -4,6 +4,7 @@ import android.app.Application
 import android.util.Log
 import org.torproject.arti.ArtiNative
 import java.io.File
+import java.security.SecureRandom
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
@@ -15,8 +16,7 @@ import java.util.concurrent.atomic.AtomicBoolean
  * Usage:
  * ```
  * val proxy = ArtiProxy.Builder(application)
- *     .setSocksPort(9050)
- *     .setDnsPort(9051)
+ *     .setSocksPort(0)
  *     .setLogListener { logLine -> Log.i("Arti", logLine ?: "") }
  *     .build()
  *
@@ -34,11 +34,27 @@ class ArtiProxy private constructor(
     companion object {
         private const val TAG = "ArtiProxy"
         private const val MAX_CAPTURED_INIT_LOGS = 256
+        private const val AUTH_SECRET_BYTES = 32
+        private val secureRandom = SecureRandom()
         private val initLock = Any()
+
+        private fun generateAuthSecret(): String {
+            val bytes = ByteArray(AUTH_SECRET_BYTES)
+            secureRandom.nextBytes(bytes)
+            return bytes.toHexString()
+        }
     }
 
     @Volatile
     private var isRunning = false
+
+    @Volatile
+    var boundSocksPort: Int = 0
+        private set
+
+    @Volatile
+    internal var activeAuthSecret: String? = null
+        private set
 
     /**
      * Start the Arti Tor proxy.
@@ -46,7 +62,7 @@ class ArtiProxy private constructor(
      * This method:
      * 1. Registers log callback
      * 2. Initializes Arti runtime with data directory
-     * 3. Starts SOCKS proxy on configured port
+     * 3. Starts authenticated SOCKS5 proxy on configured port (or ephemeral port when 0)
      *
      * @throws ArtiException if initialization or startup fails
      */
@@ -58,34 +74,45 @@ class ArtiProxy private constructor(
 
         try {
             val dataDir = getDataDirectory()
-            Log.i(TAG, "Initializing Arti with data directory: $dataDir")
+            Log.i(TAG, "Initializing Arti")
 
             val initResult = initializeAllowingGuardRecovery(dataDir)
             if (initResult != 0) {
                 throw ArtiException("Failed to initialize Arti: error code $initResult")
             }
 
-            Log.i(TAG, "Starting SOCKS proxy on port $socksPort (DNS port: $dnsPort)")
-            val startResult = ArtiNative.startSocksProxy(socksPort)
-            when (startResult) {
-                0 -> {
-                    isRunning = true
-                    Log.i(TAG, "Arti started successfully")
-                }
-                else -> {
-                    // Put the already-initialized resident TorClient into DormantMode::Soft so a
-                    // failed startup / exhausted bind retry never leaves background Tor tasks awake.
-                    runCatching { ArtiNative.stop() }
-                    when (startResult) {
-                        -1 -> throw ArtiException("Arti client not initialized")
-                        -2 -> throw ArtiException("Tokio runtime not initialized")
-                        -3 -> throw ArtiException("Failed to bind SOCKS proxy to port $socksPort (port already in use)")
-                        else -> throw ArtiException("Failed to start SOCKS proxy: error code $startResult")
-                    }
+            if (socksPort > 0) {
+                val dnsSuffix = if (dnsPort > 0) " (DNS port: $dnsPort)" else ""
+                Log.i(TAG, "Starting SOCKS proxy on port $socksPort$dnsSuffix")
+            } else {
+                Log.i(TAG, "Starting SOCKS proxy on ephemeral loopback port")
+            }
+            val secret = generateAuthSecret()
+            val startResult = ArtiNative.startSocksProxy(socksPort, secret)
+            if (startResult in 1..65535) {
+                boundSocksPort = startResult
+                activeAuthSecret = secret
+                isRunning = true
+                Log.i(TAG, "Arti started successfully on port $startResult")
+            } else {
+                boundSocksPort = 0
+                activeAuthSecret = null
+                // Put the already-initialized resident TorClient into DormantMode::Soft so a
+                // failed startup never leaves background Tor tasks awake.
+                runCatching { ArtiNative.stop() }
+                when (startResult) {
+                    -1 -> throw ArtiException("Arti client not initialized")
+                    -2 -> throw ArtiException("Tokio runtime not initialized")
+                    -3 -> throw ArtiException("Failed to bind SOCKS proxy to port $socksPort (port already in use)")
+                    -4 -> throw ArtiException("Invalid SOCKS proxy port or authentication secret")
+                    else -> throw ArtiException("Failed to start SOCKS proxy: error code $startResult")
                 }
             }
-
         } catch (e: Exception) {
+            if (!isRunning) {
+                boundSocksPort = 0
+                activeAuthSecret = null
+            }
             Log.e(TAG, "Failed to start Arti", e)
             if (e is ArtiException) {
                 throw e
@@ -127,6 +154,8 @@ class ArtiProxy private constructor(
      * This method gracefully shuts down the Tor client and SOCKS proxy.
      */
     fun stop() {
+        boundSocksPort = 0
+        activeAuthSecret = null
         if (!isRunning) {
             Log.w(TAG, "Arti not running")
             return
@@ -138,12 +167,11 @@ class ArtiProxy private constructor(
             if (stopResult != 0) {
                 Log.w(TAG, "Stop returned error code: $stopResult")
             }
-
-            isRunning = false
             Log.i(TAG, "Arti stopped successfully")
-
         } catch (e: Exception) {
             Log.e(TAG, "Error stopping Arti", e)
+        } finally {
+            isRunning = false
         }
     }
 
@@ -225,13 +253,13 @@ class ArtiProxy private constructor(
      * Provides fluent API for configuring proxy settings before creation.
      */
     class Builder(private val application: Application) {
-        private var socksPort: Int = 9050
-        private var dnsPort: Int = 9051
+        private var socksPort: Int = 0
+        private var dnsPort: Int = 0
         private var logListener: ArtiLogListener? = null
 
         /**
          * Set SOCKS proxy port.
-         * @param port Port number (default: 9050)
+         * @param port Port number (default: 0 for kernel-assigned ephemeral loopback port)
          * @return this Builder for chaining
          */
         fun setSocksPort(port: Int) = apply {
@@ -240,7 +268,7 @@ class ArtiProxy private constructor(
 
         /**
          * Set DNS port.
-         * @param port Port number (default: 9051)
+         * @param port Port number (default: 0)
          * @return this Builder for chaining
          */
         fun setDnsPort(port: Int) = apply {

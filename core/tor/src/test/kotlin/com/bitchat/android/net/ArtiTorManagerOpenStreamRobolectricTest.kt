@@ -53,6 +53,39 @@ class ArtiTorManagerOpenStreamRobolectricTest {
         stream.join()
     }
 
+    @Test
+    fun `openStream authenticates via RFC 1929 when proxy demands username password`() = withProxy { proxy, address ->
+        val secret = "fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210"
+        OkHttpProvider.configureSocksAuth(address.port, secret)
+        try {
+            val stream = launch { tor.openStream(address, "relay.example", 443) }
+            val (pass, host) = withContext(Dispatchers.IO) {
+                proxy.accept().use { client ->
+                    client.soTimeout = TIMEOUT_MS
+                    val input = DataInputStream(client.getInputStream())
+                    assertEquals(5, input.readUnsignedByte())
+                    input.skipBytes(input.readUnsignedByte())
+                    client.getOutputStream().write(byteArrayOf(5, 2))
+                    assertEquals(1, input.readUnsignedByte())
+                    input.skipBytes(input.readUnsignedByte())
+                    val pw = String(ByteArray(input.readUnsignedByte()).also(input::readFully))
+                    client.getOutputStream().write(byteArrayOf(1, 0))
+                    input.skipBytes(3)
+                    assertEquals(3, input.readByte().toInt())
+                    val target = String(ByteArray(input.readUnsignedByte()).also(input::readFully))
+                    input.readUnsignedShort()
+                    client.getOutputStream().write(byteArrayOf(5, 0, 0, 1, 0, 0, 0, 0, 0, 0))
+                    pw to target
+                }
+            }
+            assertEquals(secret, pass)
+            assertEquals("relay.example", host)
+            stream.join()
+        } finally {
+            OkHttpProvider.configureSocksAuth(0, null)
+        }
+    }
+
     private fun withProxy(test: suspend CoroutineScope.(ServerSocket, InetSocketAddress) -> Unit) =
         runBlocking {
             ServerSocket(0, 1, InetAddress.getLoopbackAddress()).use { proxy ->

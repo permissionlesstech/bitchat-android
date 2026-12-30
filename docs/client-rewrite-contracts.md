@@ -118,6 +118,11 @@ both cases with synthetic frames.
 Tor routing defaults fail-closed before initialization completes, remains
 fail-closed if initialization fails, and stays fail-closed during application
 shutdown so in-flight HTTP or WebSocket callers cannot silently fall back to
-direct connections. Route waiters must check `awaitSelectedRoute` and abort the
-request when it returns `false`. `ArtiTorManagerFailClosedRobolectricTest` and
-`OkHttpProviderTest` cover these invariants.
+direct connections. While Tor is enabled, `currentSocksAddress` stays on the
+unbindable loopback port `0` until Arti binds an ephemeral loopback listener
+and configures its per-launch SOCKS5 credentials. Stopping or restarting Arti
+clears and rotates both the bound port and the loopback credentials while
+evicting cached client pools. Route waiters must check `awaitSelectedRoute` and
+abort the request when it returns `false`.
+`ArtiTorManagerFailClosedRobolectricTest` and `OkHttpProviderTest` cover these
+invariants.

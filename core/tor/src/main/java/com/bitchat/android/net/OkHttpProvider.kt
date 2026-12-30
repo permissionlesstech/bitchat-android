@@ -1,7 +1,9 @@
 package com.bitchat.android.net
 
 import okhttp3.OkHttpClient
+import java.net.Authenticator
 import java.net.InetSocketAddress
+import java.net.PasswordAuthentication
 import java.net.Proxy
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
@@ -20,15 +22,72 @@ object OkHttpProvider {
         val route: Route
     )
 
+    private data class SocksCredentials(
+        val port: Int,
+        val secret: String
+    )
+
+    private const val SOCKS_AUTH_USER = "bitchat"
+
     private val httpClientRef = AtomicReference<RoutedClient?>(null)
     private val wsClientRef = AtomicReference<OkHttpClient?>(null)
     private val clientLock = Any()
 
-    fun reset() {
-        synchronized(clientLock) {
-            httpClientRef.set(null)
-            wsClientRef.set(null)
+    @Volatile
+    private var activeSocksCredentials: SocksCredentials? = null
+    private var authenticatorInstalled = false
+
+    private val loopbackSocksAuthenticator = object : Authenticator() {
+        override fun getPasswordAuthentication(): PasswordAuthentication? {
+            val creds = activeSocksCredentials ?: return null
+            if (creds.port !in 1..65535 || requestingPort != creds.port) return null
+            if (requestingURL != null || requestingScheme != null) return null
+            val protocol = requestingProtocol ?: return null
+            if (!protocol.startsWith("SOCKS", ignoreCase = true)) return null
+            val site = requestingSite
+            val isLoopback = if (site != null) {
+                site.isLoopbackAddress
+            } else {
+                requestingHost == "127.0.0.1" ||
+                    requestingHost == "::1" ||
+                    requestingHost.equals("localhost", ignoreCase = true)
+            }
+            if (!isLoopback) return null
+            return PasswordAuthentication(SOCKS_AUTH_USER, creds.secret.toCharArray())
         }
+    }
+
+    internal fun configureSocksAuth(port: Int, secret: String?) {
+        val updated = if (port in 1..65535 && !secret.isNullOrEmpty()) {
+            SocksCredentials(port, secret)
+        } else {
+            null
+        }
+        var evictedHttp: OkHttpClient? = null
+        var evictedWs: OkHttpClient? = null
+        synchronized(clientLock) {
+            if (updated != null && !authenticatorInstalled) {
+                Authenticator.setDefault(loopbackSocksAuthenticator)
+                authenticatorInstalled = true
+            }
+            if (activeSocksCredentials == updated) return
+            activeSocksCredentials = updated
+            evictedHttp = httpClientRef.getAndSet(null)?.client
+            evictedWs = wsClientRef.getAndSet(null)
+        }
+        evictedHttp?.connectionPool?.evictAll()
+        evictedWs?.connectionPool?.evictAll()
+    }
+
+    fun reset() {
+        var evictedHttp: OkHttpClient? = null
+        var evictedWs: OkHttpClient? = null
+        synchronized(clientLock) {
+            evictedHttp = httpClientRef.getAndSet(null)?.client
+            evictedWs = wsClientRef.getAndSet(null)
+        }
+        evictedHttp?.connectionPool?.evictAll()
+        evictedWs?.connectionPool?.evictAll()
     }
 
     fun httpClient(): OkHttpClient = routedHttpClient().client
@@ -85,8 +144,8 @@ object OkHttpProvider {
         val builder = OkHttpClient.Builder()
         val torProvider = ArtiTorManager.getInstance()
         val socks: InetSocketAddress? = torProvider.currentSocksAddress()
-        // If a SOCKS address is defined, always use it. TorProvider sets this as soon as Tor mode is ON,
-        // even before bootstrap, to prevent any direct connections from occurring.
+        // If a SOCKS address is defined, always use it. TorProvider returns a fail-closed loopback
+        // address (port 0) until Arti binds and authenticates its listener, preventing direct leaks.
         if (socks != null) {
             val proxy = Proxy(Proxy.Type.SOCKS, socks)
             builder.proxy(proxy)
