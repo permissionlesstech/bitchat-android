@@ -507,8 +507,7 @@ class ChessSessionManagerTest {
         val rematch = ChessWireMessage(t = ChessWireKind.REMATCH, g = "oldgame1", tc = 600, inc = 0).encode()
         val rematchId = ChessSessionManager().rematchGameId(
             ChessWireMessage.decode(rematch)!!,
-            "m-rematch",
-            "peer-a"
+            "m-rematch"
         )
         val restored = ChessSessionManager()
         restored.restoreHistoricalPackets(
@@ -547,6 +546,57 @@ class ChessSessionManagerTest {
         assertEquals(0, session.state.moveHistory.size)
         assertTrue(session.whiteRemainingMs <= 6_000)
         assertTrue(session.whiteRemainingMs >= 2_000)
+    }
+
+    @Test
+    fun decliningAnEarlierDrawOfferLeavesALaterReofferOpen() {
+        val manager = ChessSessionManager()
+        val challenge = manager.sendChallenge("peer-a", "alice", ChessTimeControl(600, 0), ChessColorPreference.WHITE)
+        manager.handleIncomingMessage(
+            ChessWireMessage(t = ChessWireKind.ACCEPT, g = challenge.id).encode(),
+            "peer-a",
+            "alice"
+        )
+        manager.offerDraw(challenge.id)
+        assertTrue(manager.makeLocalMove(ChessMove.fromUci("e2e4")!!, challenge.id))
+        manager.offerDraw(challenge.id)
+        manager.handleIncomingMessage(
+            ChessWireMessage(t = ChessWireKind.DRAW_DECLINE, g = challenge.id, ply = 0).encode(),
+            "peer-a",
+            "alice"
+        )
+        manager.handleIncomingMessage(
+            ChessWireMessage(t = ChessWireKind.DRAW_ACCEPT, g = challenge.id, ply = 1).encode(),
+            "peer-a",
+            "alice"
+        )
+        val session = manager.matches.value[challenge.id]
+        assertNotNull(session)
+        assertEquals(ChessMatchStatus.FINISHED, session!!.status)
+        assertTrue(session.state.outcome is ChessGameOutcome.Draw)
+    }
+
+    @Test
+    fun rematchIdWithoutNgIgnoresAChangedConversationKey() {
+        val rematch = ChessWireMessage(t = ChessWireKind.REMATCH, g = "oldgame1", tc = 600, inc = 0).encode()
+        val wire = ChessWireMessage.decode(rematch)!!
+        val first = ChessSessionManager().rematchGameId(wire, "m-rematch")
+        val second = ChessSessionManager().rematchGameId(wire, "m-rematch")
+        assertEquals(first, second)
+        val invite = ChessWireMessage(t = ChessWireKind.INVITE, g = "oldgame1", tc = 600, inc = 0, col = "w").encode()
+        val restored = ChessSessionManager()
+        restored.restoreHistoricalPackets(
+            listOf(
+                ChessHistoricalPacket(invite, "m-invite", "contact_alice", "alice", false, 1, 1, 1),
+                ChessHistoricalPacket(ChessWireMessage(t = ChessWireKind.ACCEPT, g = "oldgame1").encode(), "m-accept", "contact_alice", "alice", true, 2, 2, 2),
+                ChessHistoricalPacket(ChessWireMessage(t = ChessWireKind.RESIGN, g = "oldgame1").encode(), "m-resign", "contact_alice", "alice", true, 3, 3, 3),
+                ChessHistoricalPacket(rematch, "m-rematch", "contact_alice", "alice", false, 4, 4, 4),
+                ChessHistoricalPacket(ChessWireMessage(t = ChessWireKind.ACCEPT, g = first).encode(), "m-reaccept", "contact_alice", "alice", true, 5, 5, 5)
+            )
+        )
+        val session = restored.matches.value[first]
+        assertNotNull(session)
+        assertEquals(ChessMatchStatus.ACTIVE, session!!.status)
     }
 
     @Test

@@ -40,6 +40,7 @@ data class ChessMatchSession(
     val lastClockTickMs: Long?,
     val incomingDrawOfferPly: Int? = null,
     val outgoingDrawOfferPly: Int? = null,
+    val outstandingOutgoingDrawOfferPlys: Set<Int> = emptySet(),
     val ratingApplied: Boolean = false,
     val localRatingUpdate: FideRatingUpdate? = null,
     val updatedAtMs: Long = System.currentTimeMillis()
@@ -305,9 +306,12 @@ class ChessSessionManager(context: Context? = null) {
         val ply = session.state.moveHistory.size
         // A later offer must not hide an earlier unanswered one. The opponent
         // can still accept the ply they can see while the new offer is in flight.
-        val outstanding = session.outgoingDrawOfferPly
+        val outstanding = session.outstandingOutgoingDrawOfferPlys.ifEmpty {
+            setOfNotNull(session.outgoingDrawOfferPly)
+        } + ply
         session = session.copy(
-            outgoingDrawOfferPly = if (outstanding == null) ply else minOf(outstanding, ply),
+            outstandingOutgoingDrawOfferPlys = outstanding,
+            outgoingDrawOfferPly = outstanding.minOrNull(),
             updatedAtMs = System.currentTimeMillis()
         )
         if (session.isComputerGame) {
@@ -517,7 +521,12 @@ class ChessSessionManager(context: Context? = null) {
                 val offeredPly = cur.outgoingDrawOfferPly ?: return true
                 if (!matchesPeer(cur.peerKey, peerKey) || cur.status != ChessMatchStatus.ACTIVE) return true
                 if (wire.ply != null && wire.ply < offeredPly) return true
-                val next = finalizeSession(cur.copy(state = cur.state.agreedDraw(), incomingDrawOfferPly = null, outgoingDrawOfferPly = null))
+                val next = finalizeSession(cur.copy(
+                    state = cur.state.agreedDraw(),
+                    incomingDrawOfferPly = null,
+                    outgoingDrawOfferPly = null,
+                    outstandingOutgoingDrawOfferPlys = emptySet()
+                ))
                 _matches.update { it + (wire.g to next) }
             }
             ChessWireKind.DRAW_DECLINE -> {
@@ -525,7 +534,18 @@ class ChessSessionManager(context: Context? = null) {
                 val offeredPly = cur.outgoingDrawOfferPly ?: return true
                 if (!matchesPeer(cur.peerKey, peerKey) || cur.status != ChessMatchStatus.ACTIVE) return true
                 if (wire.ply != null && wire.ply < offeredPly) return true
-                _matches.update { it + (wire.g to cur.copy(outgoingDrawOfferPly = null, updatedAtMs = now)) }
+                val outstanding = cur.outstandingOutgoingDrawOfferPlys.ifEmpty {
+                    setOfNotNull(cur.outgoingDrawOfferPly)
+                }
+                // Declining the earlier offer must leave a later unanswered one in place.
+                val remaining = if (wire.ply == null) emptySet() else outstanding - wire.ply
+                _matches.update {
+                    it + (wire.g to cur.copy(
+                        outstandingOutgoingDrawOfferPlys = remaining,
+                        outgoingDrawOfferPly = remaining.minOrNull(),
+                        updatedAtMs = now
+                    ))
+                }
             }
             ChessWireKind.RESIGN -> {
                 val cur = _matches.value[wire.g] ?: return true
@@ -562,7 +582,7 @@ class ChessSessionManager(context: Context? = null) {
                 if (!matchesPeer(prev.peerKey, peerKey)) return true
                 if (pendingInviteCountFrom(peerKey) >= MAX_PENDING_INVITES_PER_PEER) return true
                 pruneMatchesIfNeeded()
-                val newId = rematchGameId(wire, messageID, peerKey)
+                val newId = rematchGameId(wire, messageID)
                 if (_matches.value.containsKey(newId)) return true
                 val tc = ChessTimeControl(wire.tc ?: 600, wire.inc ?: 0)
                 val localColor = (prev?.localColor ?: ChessColor.WHITE).opposite
@@ -747,7 +767,7 @@ class ChessSessionManager(context: Context? = null) {
         when (wire.t) {
             ChessWireKind.INVITE -> restoreLocalInvite(wire, packet.peerKey, packet.senderName)
             ChessWireKind.REMATCH -> {
-                val newId = rematchGameId(wire, packet.messageID, packet.peerKey)
+                val newId = rematchGameId(wire, packet.messageID)
                 restoreLocalInvite(wire.copy(t = ChessWireKind.INVITE, g = newId), packet.peerKey, packet.senderName)
             }
             ChessWireKind.ACCEPT -> acceptInvite(wire.g)
@@ -801,15 +821,17 @@ class ChessSessionManager(context: Context? = null) {
     }
 
     private fun restoredGameId(wire: ChessWireMessage, packet: ChessHistoricalPacket): String =
-        if (wire.t == ChessWireKind.REMATCH) rematchGameId(wire, packet.messageID, packet.peerKey) else wire.g
+        if (wire.t == ChessWireKind.REMATCH) rematchGameId(wire, packet.messageID) else wire.g
 
     /**
      * A rematch without `ng` still needs one id that live receive and later
      * replay both recover. The retained message id is the same on both paths.
      */
-    internal fun rematchGameId(wire: ChessWireMessage, messageID: String?, peerKey: String): String {
+    internal fun rematchGameId(wire: ChessWireMessage, messageID: String?): String {
         wire.ng?.takeIf { it.isNotBlank() }?.let { return it }
-        val seed = listOf(messageID.orEmpty(), peerKey, wire.g, wire.encode()).joinToString("|")
+        // Conversation keys change when a nostr_* alias becomes contact_*. The
+        // retained message id and the wire payload stay the same on replay.
+        val seed = listOf(messageID.orEmpty(), wire.g, wire.encode()).joinToString("|")
         val digest = java.security.MessageDigest.getInstance("SHA-256").digest(seed.toByteArray())
         return digest.take(4).joinToString("") { byte -> "%02x".format(byte) }
     }
@@ -901,6 +923,7 @@ class ChessSessionManager(context: Context? = null) {
             blackRemainingMs = bMs,
             lastClockTickMs = now,
             outgoingDrawOfferPly = null,
+            outstandingOutgoingDrawOfferPlys = emptySet(),
             updatedAtMs = wallNow()
         )
         if (nextState.outcome.isFinished) next = finalizeSession(next)

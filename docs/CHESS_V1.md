@@ -29,7 +29,7 @@ game id and is required.
 | `u` | move | UCI move |
 | `ms` | move | Sender remaining milliseconds after the move |
 | `loser` | timeout | `w` or `b` |
-| `ng` | rematch | New game id when the sender minted one. A rematch without `ng` derives a stable id from the retained message id |
+| `ng` | rematch | New game id when the sender minted one. A rematch without `ng` derives a stable id from the retained message id and the wire payload |
 
 Random colour hashes `g` with FNV-1a 32-bit. Even hash is White.
 
@@ -68,7 +68,8 @@ new result. Other terminal packets are ignored once a game is finished.
 
 Chess packets use the same durable private-message path as chat. A packet that
 cannot be admitted, or that later expires in the outbox, stays visible as a
-failed Chess row and can be retried with the same message id. After process
+failed Chess row and can be retried with the same message id. That retry
+writes the row again before it routes the packet. After process
 death, retained private history is replayed to rebuild pending challenges and
 in-progress games without sending those packets again. Inbound packets from a
 blocked sender are skipped during that replay. Clock recovery uses the last
