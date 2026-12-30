@@ -668,6 +668,7 @@ class NearbyHistoryTest {
         openDatabase().closing { database ->
             database.upsertMessage(PEER, setOf(PEER), "alice", private, true)
             database.writableDatabase.run {
+                dropStrangerColumns()
                 listOf("nearby_messages", "nearby_forgotten", "nearby_upgrade", "nearby_key").forEach { execSQL("DROP TABLE $it") }
                 version = 5
             }

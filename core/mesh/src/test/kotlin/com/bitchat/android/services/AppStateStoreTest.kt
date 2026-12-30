@@ -3,6 +3,7 @@ package com.bitchat.android.services
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.DeliveryStatus
 import com.bitchat.android.model.MessageAuthor
+import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -451,6 +452,39 @@ class AppStateStoreTest {
         assertEquals(ConversationDatabase.MAX_MESSAGES_PER_CONVERSATION, retained.size)
         assertEquals("incoming-1", retained.first().id)
         assertEquals("latest-outgoing", retained.last().id)
+    }
+
+    @Test
+    fun `a flood in one chat keeps half of it for what was read`() {
+        val limit = ConversationDatabase.MAX_MESSAGES_PER_CONVERSATION
+        @Suppress("UNCHECKED_CAST")
+        val unreadFlow = AppStateStore::class.java.getDeclaredField("_unreadPrivateMessageIDs")
+            .apply { isAccessible = true }
+            .get(AppStateStore) as MutableStateFlow<Map<String, Set<String>>>
+        val unread = mutableSetOf<String>()
+        fun receive(id: String, isRead: Boolean) {
+            if (!isRead) {
+                unread += id
+                unreadFlow.value = mapOf("peer-a" to unread.toSet())
+            }
+            AppStateStore.addPrivateMessage(
+                "peer-a",
+                BitchatMessage(
+                    id = id, sender = "alice", content = "message", timestamp = Date(1L),
+                    isPrivate = true
+                ),
+                forceRead = isRead
+            )
+        }
+        repeat(limit) { receive("read-$it", isRead = true) }
+        repeat(limit + 5) { receive("unread-$it", isRead = false) }
+
+        val retained = AppStateStore.privateMessages.value.getValue("peer-a").map { it.id }
+        assertEquals(
+            (limit / 2 until limit).map { "read-$it" } +
+                (limit / 2 + 5 until limit + 5).map { "unread-$it" },
+            retained
+        )
     }
 
     @Test
