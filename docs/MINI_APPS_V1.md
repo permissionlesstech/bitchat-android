@@ -343,7 +343,7 @@ any mini app. Some to learn from:
 | `sea-battle` | Two | Hide something without a referee, answer for the player |
 | `ping-pong` | Two | Play at once although messages take time |
 | `liars-dice` | Two to six | Roll dice nobody can load or see too early |
-| `doodle-wall` | Any number | Mix live drawing with strokes that stay, check colors and emoji that others send, undo and rub out without losing the order |
+| `doodle-wall` | Any number | Mix live drawing with strokes that stay, check colors and emoji that others send, undo and rub out without losing the order, move and resize without sending it all again |
 | `vote` | A group | Keep a list that everyone adds to and can change their mind about |
 | `secret-draw` | Three or more | Send something that only one person can read |
 | `our-pet` | Any number | Let time pass the same way for everyone |

@@ -195,6 +195,10 @@ more than one screen there, not here.
   made on the spot ([the kit](MINI_APPS_KIT.md)). In the dark their emoji stand on a lighter tile, because some are black.
 - The header of an app ends with one sound switch for all apps. Options such as giving up, starting over or the
   currency are part of the page, where they belong. The main button is at the bottom of the screen.
+- A size is part of the tool. It stays for whatever comes next, its slider shows it at work, and two fingers on the
+  canvas change the same value. Changing what is already there is a tool of its own, with a frame and a handle.
+- Nothing that arrives may take a control away from under a finger. The kit waits with `render` until a tap is over;
+  sliders and what is being dragged are kept as they are.
 - Nothing jumps. Every part has one place for good, buttons are disabled rather than removed, and what comes and goes
   keeps its room. The rules for a page are in the [design guidelines](MINI_APPS_KIT.md#design-guidelines).
 - An invite is a raised ticket in the chat with the app's own emoji, its name and one line: how many have

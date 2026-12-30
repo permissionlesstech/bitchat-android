@@ -466,12 +466,34 @@ const onLanguage = () => {
   document.querySelectorAll('[data-t]').forEach((node) => { node.textContent = t(node.dataset.t); });
 };
 
+// While a finger is on a button the page is not built anew, or the button would be gone before the tap counts. Right after
+// a quick stroke the browser can also take a tap for the end of a scroll and leave out the click, which is then made here.
+const press = { isOn: false, timer: 0, show: null, isNew: false, on: null, made: null, end() {
+  clearTimeout(press.timer); press.isOn = false; press.on = null;
+  const { show, isNew } = press; press.show = null; press.isNew = false;
+  if (show) show(isNew);
+} };
+addEventListener('pointerdown', (e) => {
+  const button = e.isPrimary && e.target.closest && e.target.closest('button'); if (!button) return;
+  clearTimeout(press.timer); press.isOn = true; press.on = { button, x: e.clientX, y: e.clientY, at: Date.now(), isTouch: e.pointerType === 'touch' }; press.made = null; press.timer = setTimeout(press.end, 700);
+}, true);
+addEventListener('pointerup', (e) => {
+  const { on } = press; if (!press.isOn || !on || !e.isPrimary) return;
+  const isTap = on.isTouch && Date.now() - on.at < 600 && Math.hypot(e.clientX - on.x, e.clientY - on.y) < 12;
+  clearTimeout(press.timer); press.timer = setTimeout(() => { if (isTap && on.button.isConnected && !on.button.disabled) { on.button.click(); press.made = { button: on.button, at: Date.now() }; } press.end(); }, 60);
+}, true);
+addEventListener('click', (e) => {
+  if (e.isTrusted && press.made && Date.now() - press.made.at < 400 && press.made.button.contains(e.target)) { e.stopPropagation(); e.preventDefault(); press.made = null; return; }
+  if (press.isOn) { press.on = null; clearTimeout(press.timer); press.timer = setTimeout(press.end, 0); }
+}, true);
+addEventListener('pointercancel', () => press.end(), true);
+
 /**
  * An app whose state follows from its messages alone. `apply(state, data, from, message)` must skip what
  * breaks the rules; `render(state, isNew)` shows the rest. Both run again from the start if a message turns up late.
  */
 function Shared({ init, apply, render, heard, ready }) {
-  const shared = { state: null, isReady: false, show: (isNew = false) => { if (shared.isReady) { render(shared.state, isNew); fit(); } } };
+  const shared = { state: null, isReady: false, show: (isNew = false) => { if (!shared.isReady) return; if (press.isOn) { press.show = shared.show; press.isNew = press.isNew || isNew; return; } render(shared.state, isNew); fit(); } };
   const take = (m) => { if (m.data && typeof m.data === 'object') { try { apply(shared.state, m.data, m.from, m); } catch (e) { console.error(e); } } };
   const replay = () => { shared.state = init(); bitchat.messages().forEach(take); };
   bitchat.on('message', (m) => {
@@ -733,7 +755,7 @@ function Game(game) {
       if (match !== practice) return;
       const seat = seats[Math.floor(Math.random() * seats.length)];
       const d = suggest(match.state, seat);
-      if (d !== null && d !== undefined) { const before = match.count; apply(match, { k: 'm', d, s: secret(), r: match.round, n: match.count }, match.players[seat]); if (match.count !== before) { show(); return; } }
+      if (d !== null && d !== undefined) { const before = match.count; apply(match, { k: 'm', d, s: secret(), r: match.round, n: match.count }, match.players[seat]); if (match.count !== before) { shared.show(); return; } }
       if (game.isFree) letBotPlay(match);
     }, game.botWait || 620);
   }
