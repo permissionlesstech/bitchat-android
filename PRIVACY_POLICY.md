@@ -38,8 +38,8 @@ bitchat is designed with privacy as its foundation. We believe private communica
    - Stored encrypted on your device
    - You can delete this at any time
 
-4. **Nearby Chat History**
-   - Messages, photos, voice notes, videos and files of the public Nearby chat, sent and received
+4. **Mesh Chat History**
+   - Messages, photos, voice notes, videos and files of the public mesh chat, sent and received
    - Kept on your device so they are still there when you reopen the app within 6 hours after they were sent
    - Deleted after that. What the open app still shows, and its files, stay until the app ends; if the app is not running, deletion waits until it runs again
    - Message contents are stored encrypted; message IDs, times and sizes are not. Media files are stored in the app's private storage
@@ -130,10 +130,14 @@ bitchat asks for location only when you use a feature that needs it, and never f
 
 ### 3. Crew Radar in Private Groups
 - **Why we need it:** To show how far away, and in which direction, members of your group are.
-- **How we use it:** There are two separate switches, both off by default:
-  - **Show my position** reads your location only while the radar is open. It stays on your device and is never sent.
+- **How we use it:** Showing you on the radar needs only your permission to use your location. The other three are separate switches, all off by default:
+  - **Showing you on the radar** reads your location only while the radar is open and someone else in the group shares theirs or was last seen somewhere, and only if you allowed the app to use your location. It stays on your device and is never sent.
   - **Share live location** sends your precise position to the members of that group for the time you choose. It keeps running with the app closed, a notification shows it, and you can stop it there at any time.
-- **Privacy protection:** Shared positions are end-to-end encrypted, kept in memory only, and disappear within two minutes after you stop sharing.
+  - **Let my crew find me** sends an encrypted beacon over Bluetooth about every minute, and when a phone nearby connects, until you turn it off, also with the app closed unless you turned off running in the background. It holds your position if your device knows it. Phones nearby whose owners help can pass it on to your group, together with where they heard it, without being able to read it or tell who you are.
+  - **Help others be found** sends your precise position when your phone hears the beacon of someone in another group. It is encrypted for that group, goes through public Nostr relays, and does not say who you are. A member of that group can see where a phone was, not whose it was. The relays see your IP address unless you use Tor.
+- **If live sharing breaks off:** While you share your live location, your device sends the same beacons, and if it has internet it also leaves them, encrypted for your group, with public Nostr relays about every 5 minutes. If the share breaks off, for example because the battery dies, your group can see your last position for up to 24 hours. When you stop sharing or the time you chose is up, your group's devices are asked to delete it.
+- **On a watch:** Showing you on the radar has its own switch, off by default. That, sharing and being found use the watch's own location, and it is sent over Bluetooth only. Phones that help may pass its beacons on.
+- **Privacy protection:** Shared positions are end-to-end encrypted and disappear within two minutes after you stop sharing. Where members were last seen, which includes the last position of a share that broke off, is kept on your device in an encrypted file for at most 24 hours. When you turn off **Let my crew find me** or stop sharing, your group's devices are asked to delete it, which reaches those that are nearby or online.
 
 **We do not collect, store, or share your location history.** Location data is processed locally on your device to enable these specific features.
 
@@ -144,7 +148,7 @@ bitchat does not knowingly collect information from children. The app has no age
 ## Data Retention
 
 - **Messages**: Deleted from memory when app closes (unless room retention is enabled)
-- **Nearby Chat**: Kept on your device for 6 hours, or longer while the app keeps running (see above)
+- **Mesh Chat**: Kept on your device for 6 hours, or longer while the app keeps running (see above)
 - **Identity Key**: Persists until you delete the app
 - **Favorites**: Persist until you remove them or delete the app
 - **Everything Else**: Exists only during active sessions
