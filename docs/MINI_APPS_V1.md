@@ -166,6 +166,9 @@ binds the frame to its author and to this one message.
   goes into the outbox.
 - It goes to everyone in range once, and over Nostr only to members who are not. LIVE and the
   heartbeat go over the mesh only.
+- A client SHOULD pass over a frame whose message ID it has had, and LIVE and GONE that are more than 10 minutes old.
+  Anyone nearby can record a packet and send it again.
+- A frame may need several fragments. Once they are put together, a client SHOULD drop them from its gossip store too.
 - Older clients see a silent message without text and show nothing.
 
 GET and CHUNK are meant for one person. In a group everyone in range hears them, so GET names its holder.
@@ -272,7 +275,7 @@ await bitchat.send({ move: 'e2e4' });
 | `messages()` | Everything said so far, in the order that all copies agree on |
 | `save(data)` | Keeps one JSON value of up to 16 KiB on this device, for this session. Nobody else gets it |
 | `saved` | What was last saved, or null |
-| `haptic(kind)` | `'tap'`, `'success'` or `'error'` |
+| `haptic(kind)` | `'tap'`, `'success'` or `'error'`. `navigator.vibrate` does nothing |
 | `holdBack(isHeld)` | Asks for the next Back of the phone, for example while a sheet is open. It fires `back` once and is given up by that, so ask again for another one |
 | `on(type, listener)` | Returns a function that removes the listener. `off(type, listener)` does too |
 | `version` | `1` |
@@ -339,6 +342,7 @@ the same order, so everyone has the same game, also after closing the app or joi
 - **Secrets.** Everything sent is seen by everyone. To hide something and show it later, send its
   hash with a random salt, and `save` the secret first. Sea battle does this, and checks every answer at the end.
 - **Dice.** Nobody should roll alone. Let each player send the hash of a random number, then the numbers, and add them up.
+- **Names of messages.** Call a thing after `from` and `seq` of its message. A number in the order of arrival changes when one is `late`.
 - **Bluetooth is slow.** Send what someone does, not the state after it, and one message for a whole stroke.
 
 The apps that come with BitChat are in `app/src/main/assets/mini_apps/`. They share a kit for turns, fair dice,
@@ -351,7 +355,7 @@ any mini app. Some to learn from:
 | `chess` | Two, others watch | Keep long rules in every copy |
 | `sea-battle` | Two | Hide something without a referee, answer for the player |
 | `ping-pong` | Two | Play at once although messages take time |
-| `liars-dice` | Two to six | Roll dice nobody can load or see too early |
+| `liars-dice` | Two to six | Roll dice that nobody sees too early |
 | `doodle-wall` | Any number | Mix live drawing with strokes that stay, check colors and emoji that others send, undo and rub out without losing the order, move and resize without sending it all again |
 | `vote` | A group | Keep a list that everyone adds to and can change their mind about |
 | `secret-draw` | Three or more | Send something that only one person can read |

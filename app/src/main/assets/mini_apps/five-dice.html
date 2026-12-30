@@ -62,7 +62,7 @@ const match = Game({
       ...order.map((i) => el('button.slot' + (card[i] !== null ? '.full' : can ? '.can' : '') + (v.isNew && s.put && s.put[0] === at && s.put[1] === i ? '.new' : ''), { onclick: () => can && card[i] === null && match.move({ put: i }), 'aria-label': SIGNS[i] ? SIGNS[i].join(' ') : '?' },
         SIGNS[i] ? el('div.set' + (i < 6 ? '.one' : ''), {}, SIGNS[i].map((n) => die(n))) : el('em', {}, '?'), el('b', {}, card[i] !== null ? String(card[i]) : can ? String(RULES[i](s.dice)) : ''))),
       el('div.slot', {}, el('span.muted.small', {}, '1–6 ≥ 63'), el('b', {}, '+' + (bonus(card) || 35))));
-    document.querySelectorAll('.person').forEach((node) => { node.onclick = () => { const name = $('span', node).textContent; look = v.players.findIndex((id) => shownName(id) === name); match.show(); }; });
+    document.querySelectorAll('.person').forEach((node) => { node.onclick = () => { look = v.players.indexOf(node.dataset.id); match.show(); }; });
   }
 });
 </script>

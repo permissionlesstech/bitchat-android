@@ -17,9 +17,9 @@ const stage = Stage($('#ring canvas'), { draw(c, w) {
   c.restore(); c.fillStyle = '#fffaf0'; c.beginPath(); c.arc(w / 2, w / 2, r * 0.17, 0, 7); c.fill(); c.fillStyle = '#2b2825'; c.beginPath(); c.arc(w / 2, w / 2, r * 0.07, 0, 7); c.fill(); if (spin) stage.redraw();
 } });
 const shared = Shared({
-  init: () => ({ items: [], next: 0, spins: 0, won: null, pool: '' }),
+  init: () => ({ items: [], spins: 0, won: null, pool: '' }),
   apply(s, d, from, m) {
-    if (typeof d.add === 'string' && d.add.trim() && d.add.length <= 40 && s.items.length < 24) { s.items.push({ id: s.next++, text: d.add.trim(), from }); s.won = null; }
+    if (typeof d.add === 'string' && d.add.trim() && d.add.length <= 40 && s.items.length < 24) { s.items.push({ id: `${from}.${m.seq}`, text: d.add.trim(), from }); s.won = null; }
     if (d.drop !== undefined) { s.items = s.items.filter((x) => x.id !== d.drop); s.won = null; }
     if (typeof d.spin === 'string' && d.n === s.spins && s.items.length > 1) { s.pool = sha256(`${s.pool}|${d.spin}|${m.from}|${s.items.map((x) => x.text).join('|')}`); const r = Random(s.pool); s.at = r.int(s.items.length); s.rest = 0.12 + r.next() * 0.76; s.won = { text: s.items[s.at].text, by: from }; s.spins++; }
   },

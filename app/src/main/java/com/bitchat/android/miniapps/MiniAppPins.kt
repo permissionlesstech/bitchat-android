@@ -58,8 +58,29 @@ internal class MiniAppPins(private val files: MiniAppFiles, private val nowMs: (
         save()
     }
 
+    /** Of chats that were deleted and can still come back. In the file they are gone already. */
+    private val deleted = mutableMapOf<String, PinnedMiniApp>()
+
+    @Synchronized
+    fun setDeleted(conversationID: String, isDeleted: Boolean) {
+        if (isDeleted) {
+            load()
+            _pins.value[conversationID]?.let { deleted[conversationID] = it }
+            unpin(conversationID)
+        } else {
+            deleted.remove(conversationID)?.let { pin(conversationID, it) }
+        }
+    }
+
+    @Synchronized
+    fun forget(conversationID: String) {
+        deleted.remove(conversationID)
+        unpin(conversationID)
+    }
+
     @Synchronized
     fun wipe() {
+        deleted.clear()
         files.names().forEach(files::delete)
         removedUnread.clear()
         isLoaded = true

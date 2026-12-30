@@ -46,7 +46,7 @@ function draw(c, w, h, ms) {
   c.restore();
 }
 const stage = Stage($('#pond canvas'), { aspect: W / H, isLive: true, draw });
-function answer(ms) { if (!bout || bout.isSent) return; bout.isSent = true; bout.end = bout.end || [350, 300]; const plan = bout; match.move({ n: plan.n, ms: Math.round(ms) }); }
+function answer(ms) { if (!bout || bout.isSent) return; bout.isSent = true; bout.end = bout.end || [350, 300]; const plan = bout; match.move({ n: plan.n, ms: Math.max(60, Math.round(ms)) }); }
 $('#pond').addEventListener('pointerdown', (e) => {
   if (!bout || bout.isSent) return;
   const [x, y] = stage.at(e).map((v, i) => v * (i ? H : W)), t = performance.now() - bout.start, b = bout.plan;

@@ -9,6 +9,8 @@
       Object.defineProperty(window, name, { value: undefined, writable: false, configurable: false });
     } catch (e) { /* Not in this WebView. */ }
   }
+  // `bitchat.haptic` keeps to a limit and to the settings of the phone.
+  try { Object.defineProperty(Navigator.prototype, 'vibrate', { value: () => false, writable: false, configurable: false }); } catch (e) { /* Not in this WebView. */ }
   if (window !== window.top) return;
 
   const port = window.bitchatPort;

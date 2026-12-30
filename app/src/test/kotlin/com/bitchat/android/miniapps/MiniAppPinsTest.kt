@@ -19,6 +19,22 @@ class MiniAppPinsTest {
         pins.value[conversationID]?.let { MiniAppInvite.parse(it.invite)?.name }
 
     @Test
+    fun `the app of a deleted chat only comes back when the chat does`() {
+        val pins = pins().apply {
+            pin("a", invite("Chess"), host = null)
+            setDeleted("a", true)
+        }
+        assertNull(pins.pins.value["a"])
+        assertNull("killed before Undo went away", pins().also { it.load() }.pins.value["a"])
+        pins.setDeleted("a", false)
+        assertEquals("Chess", pins.name("a"))
+        pins.setDeleted("a", true)
+        pins.forget("a")
+        pins.setDeleted("a", false)
+        assertNull(pins.pins.value["a"])
+    }
+
+    @Test
     fun `the app opened last is pinned, one for each chat`() {
         val pins = pins()
         pins.pin("a", invite("Chess"), host = null)

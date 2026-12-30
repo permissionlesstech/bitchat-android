@@ -17,7 +17,7 @@ const shared = Shared({
     if (isWritten(d.what, 60) && isWritten(d.id, 20) && Array.isArray(d.who) && d.who.length && d.who.length <= 32 && d.who.every(isPerson) && !s.chores.some((c) => c.id === d.id)) { s.chores.push({ id: d.id, from, what: d.what, queue: [...new Set(d.who)], log: [] }); return; }
     const c = s.chores.find((x) => x.id === d.chore);
     if (!c) return;
-    if (d.did && c.queue.includes(d.did) && Number.isFinite(d.at)) { c.queue = c.queue.filter((id) => id !== d.did).concat(d.did); c.log = c.log.concat([[d.did, d.at]]).slice(-30); }
+    if (d.did && c.queue.includes(d.did) && isInt(d.at, 0, 4e12)) { c.queue = c.queue.filter((id) => id !== d.did).concat(d.did); c.log = c.log.concat([[d.did, d.at]]).slice(-30); }
     if (d.skip && c.queue[0] === d.skip && c.queue.length > 1) c.queue = [c.queue[1], c.queue[0], ...c.queue.slice(2)];
     if (d.gone && (from === c.from || from === bitchat.host)) s.chores = s.chores.filter((x) => x !== c);
   },

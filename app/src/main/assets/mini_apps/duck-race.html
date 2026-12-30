@@ -45,7 +45,7 @@ function paddle(foot) {
   race.foot = foot; race.steps++; hiss({ long: 0.05, hz: 1300, loud: 0.12 });
   const row = stage.h / lanes(); splash.push(...range(4, () => ({ x: 20 + (stage.w - 92) * race.steps / GOAL, y: row * (view.seat + 0.5) + 12, dx: -1 - Math.random() * 2, dy: -Math.random() * 3, l: 1 })));
   needsNearby(); live({ at: race.steps }, 150);
-  if (race.steps >= GOAL) { race.isSent = true; play('splash'); match.move({ ms: Math.round(t) }); }
+  if (race.steps >= GOAL) { race.isSent = true; play('splash'); match.move({ ms: clamp(Math.round(t), 2000, SLOW) }); }
   feet();
 }
 const FOOT = '<svg viewBox="0 0 60 60"><path d="M28 6c4 0 5 14 6 22 8 2 18 10 21 18-7 0-10 3-14 7-4-3-8-3-12 0-4-3-8-3-12 0-4-4-7-7-13-7 4-8 13-15 19-18 0-8 1-22 5-22z"/></svg>';

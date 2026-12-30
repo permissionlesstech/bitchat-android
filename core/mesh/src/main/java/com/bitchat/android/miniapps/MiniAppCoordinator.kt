@@ -575,9 +575,9 @@ class MiniAppCoordinator(
             size = 0
         }
         entries.forEach { entry ->
-            if (size + entry.payload.size > MiniAppFrame.MAX_BATCH_BYTES) flush()
+            if (size + entry.batchBytes > MiniAppFrame.MAX_BATCH_BYTES) flush()
             batch += entry
-            size += entry.payload.size + 10
+            size += entry.batchBytes
             lastSentMs[Triple(key(session), entry.sequence, onlyTo)] = environment.nowMs
         }
         flush()

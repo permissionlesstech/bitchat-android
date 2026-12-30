@@ -4,6 +4,7 @@ import com.bitchat.android.groups.GroupEnvironment
 import com.bitchat.android.miniapps.MiniAppFrame.Body
 import com.bitchat.android.util.hexEncodedString
 import java.util.TreeMap
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * What mini apps have to say to people who can only be reached over the relays. While there is room
@@ -21,9 +22,16 @@ class MiniAppRelayOutbox(private val relays: Relays) {
         fun waitMs(events: Int): Long?
         /**
          * Publishes [frame]. Someone waits for an [isAnswer]. Returns false if this person cannot be
-         * reached any more. Otherwise [onResult] says whether a relay took it.
+         * reached any more. Otherwise [onResult] says whether a relay took it. It must not go out any
+         * more once [isWanted], which any thread may ask, is false.
          */
-        fun publish(to: Recipient, frame: ByteArray, isAnswer: Boolean, onResult: (Boolean) -> Unit): Boolean
+        fun publish(
+            to: Recipient,
+            frame: ByteArray,
+            isAnswer: Boolean,
+            isWanted: () -> Boolean,
+            onResult: (Boolean) -> Unit
+        ): Boolean
         fun schedule(delayMs: Long, action: () -> Unit): GroupEnvironment.Cancellable
     }
 
@@ -56,9 +64,9 @@ class MiniAppRelayOutbox(private val relays: Relays) {
                 var size = 0
                 while (entries.isNotEmpty()) {
                     val entry = entries.firstEntry().value
-                    if (batch.isNotEmpty() && size + entry.payload.size > MiniAppFrame.MAX_BATCH_BYTES) break
+                    if (batch.isNotEmpty() && size + entry.batchBytes > MiniAppFrame.MAX_BATCH_BYTES) break
                     batch += entry
-                    size += entry.payload.size
+                    size += entry.batchBytes
                     entries.remove(entry.sequence)
                     entryBytes -= entry.payload.size
                 }
@@ -79,7 +87,10 @@ class MiniAppRelayOutbox(private val relays: Relays) {
     /** Published, and no answer yet. */
     private var inFlight = 0
     /** Answers to what was published before a [clear] do not count. */
+    @Volatile
     private var generation = 0
+    /** How often what was said in a conversation has been forgotten. */
+    private val forgotten = ConcurrentHashMap<String, Int>()
     private var timer: GroupEnvironment.Cancellable? = null
 
     fun add(to: Recipient, frame: MiniAppFrame) {
@@ -87,7 +98,7 @@ class MiniAppRelayOutbox(private val relays: Relays) {
         if (body is Body.Live) return
         if (body is Body.Get || body is Body.Chunk) {
             // Nothing to put together, and the other side counts the seconds.
-            relays.publish(to, frame.encode(), isAnswer = true) {}
+            relays.publish(to, frame.encode(), isAnswer = true, isWanted = isStillWanted(to)) {}
             return
         }
         val key = Key(to, frame.sessionID.hexEncodedString())
@@ -118,7 +129,9 @@ class MiniAppRelayOutbox(private val relays: Relays) {
     /** A relay is connected again. */
     fun onRelaysConnected() = pump()
 
+    /** Also ends what is on its way to a relay. */
     fun forget(conversationID: String) {
+        forgotten.merge(conversationID, 1, Int::plus)
         pending.keys.removeAll { it.to.conversationID == conversationID }
         syncedAtMs.keys.removeAll { it.to.conversationID == conversationID }
         failures.keys.removeAll { it.to.conversationID == conversationID }
@@ -154,17 +167,24 @@ class MiniAppRelayOutbox(private val relays: Relays) {
 
     private fun publish(key: Key, frame: MiniAppFrame) {
         val published = generation
+        val isWanted = isStillWanted(key.to)
         inFlight++
-        val isOnItsWay = relays.publish(key.to, frame.encode(), isAnswer = false) { isTaken ->
+        val isOnItsWay = relays.publish(key.to, frame.encode(), isAnswer = false, isWanted) { isTaken ->
             if (published != generation) return@publish
             inFlight--
-            if (isTaken) failures.remove(key) else onFailed(key, frame)
+            if (isTaken) failures.remove(key) else if (isWanted()) onFailed(key, frame)
             pump()
         }
         if (!isOnItsWay) {
             inFlight--
             pending.remove(key)
         }
+    }
+
+    private fun isStillWanted(to: Recipient): () -> Boolean {
+        val published = generation
+        val times = forgotten[to.conversationID]
+        return { published == generation && times == forgotten[to.conversationID] }
     }
 
     private fun onFailed(key: Key, frame: MiniAppFrame) {

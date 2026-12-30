@@ -17,6 +17,7 @@ class MiniAppRelayOutboxTest {
     private inner class FakeRelays(private val burst: Int = 10) : MiniAppRelayOutbox.Relays {
         override var nowMs = 1_000_000L
         val published = mutableListOf<Pair<Recipient, Body>>()
+        val wanted = mutableListOf<() -> Boolean>()
         var isConnected = true
         var isTaken = true
         var isReachable = true
@@ -31,8 +32,15 @@ class MiniAppRelayOutboxTest {
             return ((minOf(events, burst) - left).coerceAtLeast(0.0) * 3_000).toLong()
         }
 
-        override fun publish(to: Recipient, frame: ByteArray, isAnswer: Boolean, onResult: (Boolean) -> Unit): Boolean {
+        override fun publish(
+            to: Recipient,
+            frame: ByteArray,
+            isAnswer: Boolean,
+            isWanted: () -> Boolean,
+            onResult: (Boolean) -> Unit
+        ): Boolean {
             if (!isReachable) return false
+            wanted += isWanted
             published += to to requireNotNull(MiniAppFrame.decode(frame)).body
             val answer = isTaken
             schedule(200) {
@@ -67,6 +75,32 @@ class MiniAppRelayOutboxTest {
         MiniAppFrame(session, Body.Data(sequences.map { MiniAppEntry(it, it, ByteArray(bytes) { 'x'.code.toByte() }) }))
 
     private fun sync(next: Int) = MiniAppFrame(session, Body.Sync(mapOf("0011223344556677" to next)))
+
+    @Test
+    fun `what is on its way ends with its chat and does not come back`() {
+        val relays = FakeRelays().apply { isTaken = false }
+        val outbox = MiniAppRelayOutbox(relays)
+        outbox.add(bob, data(1))
+        outbox.add(carol, data(1))
+        outbox.forget(bob.conversationID)
+        assertEquals(listOf(false, true), relays.wanted.map { it() })
+        relays.isTaken = true
+        relays.pass(60_000)
+        assertEquals(listOf(1), relays.entries(bob))
+        assertEquals(listOf(1, 1), relays.entries(carol))
+        outbox.add(bob, data(2))
+        assertTrue(relays.wanted.last()())
+    }
+
+    @Test
+    fun `many tiny messages still make frames that can be read`() {
+        val relays = FakeRelays().apply { isConnected = false }
+        val outbox = MiniAppRelayOutbox(relays)
+        outbox.add(bob, data(*IntArray(2_000) { it + 1 }, bytes = 1))
+        relays.isConnected = true
+        relays.pass(120_000)
+        assertEquals(List(2_000) { it + 1 }, relays.entries(bob))
+    }
 
     @Test
     fun `a move goes out at once`() {

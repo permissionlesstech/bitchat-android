@@ -116,7 +116,9 @@ class MiniApps internal constructor(
     /** Starts a new round of an app in a conversation and returns the invite to send there. */
     suspend fun share(conversationID: String, hashHex: String): MiniAppInvite? {
         val content = content(hashHex) ?: return null
-        val app = MiniAppPackage.ofHtml(content) ?: return null
+        // An app that came from someone else may have no title of its own.
+        val name = library.find(hashHex)?.manifest?.name ?: MiniAppLibrary.FALLBACK_NAME
+        val app = MiniAppPackage.ofHtml(content, name) ?: return null
         val invite = app.invite(ByteArray(MiniAppInvite.SESSION_ID_BYTES).also(SecureRandom()::nextBytes))
         post { coordinator.share(conversationID, invite) }
         return invite
@@ -232,13 +234,16 @@ class MiniApps internal constructor(
     }
 
     /** The chat was deleted, or that was undone. [forgetConversation] ends it. */
-    fun setDeleted(conversationID: String, isDeleted: Boolean) =
-        post { coordinator.setDeleted(conversationID, isDeleted) }
+    fun setDeleted(conversationID: String, isDeleted: Boolean) = post {
+        coordinator.setDeleted(conversationID, isDeleted)
+        pins.setDeleted(conversationID, isDeleted)
+        if (isDeleted) relayOutbox.forget(conversationID)
+    }
 
     fun forgetConversation(conversationID: String) = post {
         coordinator.forgetConversation(conversationID)
         relayOutbox.forget(conversationID)
-        pins.unpin(conversationID)
+        pins.forget(conversationID)
     }
 
     // Events, on the thread that owns the sessions
@@ -254,6 +259,7 @@ class MiniApps internal constructor(
     }
 
     internal fun wipe() {
+        fetching?.cancel()
         bridge = null
         bridgeOwner = null
         coordinator.wipe()
@@ -335,20 +341,23 @@ class MiniApps internal constructor(
             to: MiniAppRelayOutbox.Recipient,
             frame: ByteArray,
             isAnswer: Boolean,
+            isWanted: () -> Boolean,
             onResult: (Boolean) -> Unit
         ): Boolean {
             // A while may have passed, so who may get it is looked up again.
             if (environment.isBlocked(to.fingerprint)) return false
+            // It can wait for hours at the relays of someone who gets blocked meanwhile.
+            val isStillWanted = { isWanted() && !environment.isBlocked(to.fingerprint) }
             val priority = if (isAnswer) RelayPriority.RECEIPT else RelayPriority.BACKGROUND
             if (!GroupIds.isGroup(to.conversationID)) {
                 val pubkeyHex = environment.mutualFavoriteNostrPubkeyHex(to.fingerprint) ?: return false
-                environment.sendMiniAppFrameViaNostr(frame, pubkeyHex, priority, onResult)
+                environment.sendMiniAppFrameViaNostr(frame, pubkeyHex, priority, isStillWanted, onResult)
                 return true
             }
             val member = groupOf(to.conversationID)?.members?.firstOrNull { it.fingerprint == to.fingerprint }
             val pubkeyHex = member?.let(environment::nostrPubkeyHex) ?: return false
             val payload = sealForGroup(to.conversationID, frame) ?: return false
-            environment.sendGroupMiniAppFrameViaNostr(payload, pubkeyHex, to.conversationID, priority, onResult)
+            environment.sendGroupMiniAppFrameViaNostr(payload, pubkeyHex, to.conversationID, priority, isStillWanted, onResult)
             return true
         }
 

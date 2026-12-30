@@ -162,13 +162,14 @@ class AndroidGroupEnvironment internal constructor(
         frame: ByteArray,
         pubkeyHex: String,
         priority: RelayPriority,
+        isWanted: () -> Boolean,
         onResult: (Boolean) -> Unit
     ) = publish(
         content = NostrEmbeddedBitChat.encodeMiniAppFrameForNostr(frame, pubkeyHex, myPeerID),
         pubkeyHex = pubkeyHex,
         ephemeral = false,
         owner = null,
-        deliveryGuard = null,
+        deliveryGuard = isWanted,
         priority = priority,
         onResult = onResult
     )
@@ -179,13 +180,14 @@ class AndroidGroupEnvironment internal constructor(
         pubkeyHex: String,
         conversationID: String,
         priority: RelayPriority,
+        isWanted: () -> Boolean,
         onResult: (Boolean) -> Unit
     ) = publish(
         content = NostrEmbeddedBitChat.encodeGroupMessageForNostr(payload, pubkeyHex, myPeerID),
         pubkeyHex = pubkeyHex,
         ephemeral = false,
         owner = groupOwner(conversationID),
-        deliveryGuard = { host.isGroupActive(conversationID) },
+        deliveryGuard = { host.isGroupActive(conversationID) && isWanted() },
         priority = priority,
         onResult = onResult
     )
@@ -290,7 +292,8 @@ class AndroidGroupEnvironment internal constructor(
                                     inboxRelayUrls = missedRelays,
                                     deliveryGuard = deliveryGuard,
                                     owner = owner,
-                                    ttlMs = ttlMs
+                                    ttlMs = ttlMs,
+                                    priority = priority
                                 )
                             }
                         }

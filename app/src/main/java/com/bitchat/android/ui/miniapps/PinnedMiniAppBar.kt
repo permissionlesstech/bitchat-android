@@ -22,6 +22,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalAccessibilityManager
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -146,6 +147,11 @@ private fun PinnedContent(
         else -> stringResource(R.string.mini_app)
     }
     val description = "${stringResource(R.string.mini_app_preview, name)}, $status"
+    val isLargeText = LocalDensity.current.fontScale > 1.3f
+    // The whole card opens the app, so this one is for the eye.
+    val button: @Composable () -> Unit = {
+        PaperButton(text = action, onClick = onOpen, compact = true, modifier = Modifier.clearAndSetSemantics {})
+    }
     Row(BarRow, verticalAlignment = Alignment.CenterVertically) {
         MiniAppIcon(icon, size = 36.dp)
         Spacer(Modifier.width(10.dp))
@@ -154,7 +160,7 @@ private fun PinnedContent(
             PaperSwap(status to state.hasNews) { (text, isNews) ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     if (isNews) {
-                        Box(Modifier.size(7.dp).background(palette.accentGreen, CircleShape))
+                        Box(Modifier.size(7.dp).background(palette.accentOrange, CircleShape))
                         Spacer(Modifier.width(6.dp))
                     }
                     Text(
@@ -167,10 +173,13 @@ private fun PinnedContent(
                     )
                 }
             }
+            // Side by side, large text would be squeezed to a few letters.
+            if (isLargeText) Box(Modifier.padding(vertical = 6.dp)) { button() }
         }
-        Spacer(Modifier.width(8.dp))
-        // The whole card opens the app, so this one is for the eye.
-        PaperButton(text = action, onClick = onOpen, compact = true, modifier = Modifier.clearAndSetSemantics {})
+        if (!isLargeText) {
+            Spacer(Modifier.width(8.dp))
+            button()
+        }
         CloseCross(onClose)
     }
 }

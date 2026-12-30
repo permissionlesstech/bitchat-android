@@ -16,7 +16,7 @@ const until = (at) => { const ms = at - Date.now(), [n, unit] = ms > 45 * DAY ? 
 const date = (at) => new Date(at).toLocaleDateString(lang(), { day: 'numeric', month: 'long', year: 'numeric' });
 const shared = Shared({
   init: () => ({ caps: [] }),
-  apply(s, d, from) { if (typeof d.text === 'string' && d.text.trim() && d.text.length <= 1000 && typeof d.at === 'number' && typeof d.open === 'number' && d.open > d.at && d.open < d.at + 3700 * DAY && s.caps.length < 200) s.caps.push({ from, text: d.text, at: d.at, open: d.open, id: s.caps.length }); },
+  apply(s, d, from, m) { if (typeof d.text === 'string' && d.text.trim() && d.text.length <= 1000 && isInt(d.at, 0, 4e12) && isInt(d.open, 0, 5e12) && d.open > d.at && d.open < d.at + 3700 * DAY && s.caps.length < 200) s.caps.push({ from, text: d.text, at: d.at, open: d.open, id: `${from}.${m.seq}` }); },
   heard(s, m) { play('place'); if (m.from !== bitchat.me) toast(t('{0} buried something', nameOf(m.from))); },
   render(s, isNew) {
     const now = Date.now(), closed = s.caps.filter((c) => c.open > now).sort((a, b) => a.open - b.open), open = s.caps.filter((c) => c.open <= now).sort((a, b) => b.open - a.open), read = Store.get('read', []);
@@ -27,7 +27,7 @@ const shared = Shared({
     $('#status').textContent = closed.length ? '' : s.caps.length ? '' : t('Nothing buried yet'); $('#hint').textContent = s.caps.length ? '' : t(ABOUT);
     $('#actions').replaceChildren(el('button.pill', { onclick: bury }, t('Bury a message')));
     $('#list').replaceChildren(...open.map((c) => { const isRead = read.includes(c.id); return el('button.item', { onclick: () => { Store.set('read', [...new Set([...read, c.id])]); play('coin'); if (!isRead) confetti(undefined, 60); sheet(null, (close) => [el('div.row', {}, face(c.from), el('b', {}, shownName(c.from)), el('span.muted.small', {}, date(c.at))), el('div.letter', { dir: 'auto' }, c.text), el('button.pill', { onclick: () => { close(); shared.show(); } }, t('Close'))]); } }, el('span.sign', {}, isRead ? '📖' : '🎁'), el('div', {}, el('b', {}, shownName(c.from)), el('small', {}, date(c.at))), !isRead && el('span.pill', { style: { display: 'grid', 'place-items': 'center' } }, t('Open'))); }),
-      ...closed.map((c, i) => el('div.item' + (isNew && c.id === s.caps.length - 1 ? '.rise' : ''), {}, face(c.from), el('div', {}, el('b', {}, until(c.open)), el('small', {}, date(c.open))), el('span.sign', {}, '🔒'))));
+      ...closed.map((c, i) => el('div.item' + (isNew && c === s.caps[s.caps.length - 1] ? '.rise' : ''), {}, face(c.from), el('div', {}, el('b', {}, until(c.open)), el('small', {}, date(c.open))), el('span.sign', {}, '🔒'))));
   }
 });
 function bury() {

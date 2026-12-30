@@ -15,7 +15,10 @@ class MiniAppEntry(
     val clock: Int,
     /** UTF-8 JSON, passed on as it is. */
     val payload: ByteArray
-)
+) {
+    /** What it adds to a frame, with its numbers and length. */
+    val batchBytes: Int get() = payload.size + 10
+}
 
 /**
  * What the copies of an app in one session say to each other. Specified in `docs/MINI_APPS_V1.md`.

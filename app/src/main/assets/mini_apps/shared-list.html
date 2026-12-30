@@ -16,14 +16,15 @@
 const TICK = '<svg viewBox="0 0 24 24"><path d="M5 13l4.500 4.500L19 7"/></svg>'.replace(/500/g, '5');
 const nodes = new Map(), blank = el('div'), swept = el('div.swept');
 const shared = Shared({
-  init: () => ({ list: [], next: 0 }),
-  apply(s, d, from) {
-    if (typeof d.add === 'string' && d.add.trim() && d.add.length <= 120 && s.list.length < 300) s.list.push({ id: s.next++, text: d.add.trim(), from, by: null });
+  init: () => ({ list: [] }),
+  // Named after its message, so that one which comes late does not make a tick land on another.
+  apply(s, d, from, m) {
+    if (typeof d.add === 'string' && d.add.trim() && d.add.length <= 120 && s.list.length < 300) s.list.push({ id: `${from}.${m.seq}`, text: d.add.trim(), from, by: null });
     const item = s.list.find((x) => x.id === d.id); if (item && d.done !== undefined) item.by = d.done ? from : null; if (d.sweep) s.list = s.list.filter((x) => !x.by);
   },
   heard(s, m) { play(m.data.add ? 'slide' : m.data.sweep ? 'whoosh' : m.data.done ? 'coin' : 'tap'); },
   render(s, isNew) {
-    const list = s.list.slice().sort((a, b) => !!a.by - !!b.by || a.id - b.id), paper = $('#paper'), was = new Map([...nodes].map(([id, n]) => [id, n.offsetTop]));
+    const list = s.list.slice().sort((a, b) => !!a.by - !!b.by), paper = $('#paper'), was = new Map([...nodes].map(([id, n]) => [id, n.offsetTop]));
     for (const [id, n] of nodes) if (!list.some((x) => x.id === id)) { n.remove(); nodes.delete(id); }
     list.forEach((x) => {
       let n = nodes.get(x.id); if (!n) { n = el('button.line' + (isNew ? '.rise' : ''), { role: 'checkbox' }, el('div.tick', { html: TICK }), el('span', { dir: 'auto' }, el('i', {}, x.text)), el('div')); nodes.set(x.id, n); }

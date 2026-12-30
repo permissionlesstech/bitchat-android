@@ -1,5 +1,7 @@
 package com.bitchat.android.groups
 
+import com.bitchat.android.miniapps.MiniAppEntry
+import com.bitchat.android.miniapps.MiniAppFrame
 import com.bitchat.android.util.hexEncodedString
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -47,10 +49,36 @@ class MiniAppGroupMessageTest {
         network.unlink(alice, bob)
         assertEquals(false, alice.coordinator.sendAppFrame(id, frame, onlyTo = null, live = true, sendFar = far::add))
         assertEquals(emptyList<String>(), far)
-        val hasRoute = alice.environment.favoriteNostrPubkeyHex(bob.person.fingerprint) != null ||
-            alice.group.member(bob.person.fingerprint)?.nostrPubkeyHex != null
-        assertEquals(hasRoute, alice.coordinator.sendAppFrame(id, frame, onlyTo = null, live = false, sendFar = far::add))
-        assertEquals(if (hasRoute) listOf(bob.person.fingerprint) else emptyList(), far)
+        alice.environment.favorites += bob.person.fingerprint
+        assertTrue(alice.coordinator.sendAppFrame(id, frame, onlyTo = null, live = false, sendFar = far::add))
+        assertEquals(listOf(bob.person.fingerprint), far)
+    }
+
+    @Test
+    fun `a recorded frame does not count again`() {
+        val id = group()
+        val gone = MiniAppFrame(ByteArray(16), MiniAppFrame.Body.Gone).encode()
+        alice.coordinator.sendAppFrame(id, gone, onlyTo = null, live = false, sendFar = far::add)
+        network.run()
+        assertEquals(1, bob.environment.appFrames.size)
+        val recorded = alice.environment.broadcasts.last()
+        bob.coordinator.onMessage(recorded, viaNostr = false)
+        assertEquals("sent again", 1, bob.environment.appFrames.size)
+        bob.restart()
+        network.advance(11 * 60_000)
+        bob.coordinator.onMessage(recorded, viaNostr = false)
+        assertEquals("sent again much later", 1, bob.environment.appFrames.size)
+    }
+
+    @Test
+    fun `what was said hours ago still arrives`() {
+        val id = group()
+        network.lossyLinks += bob
+        val said = MiniAppFrame(ByteArray(16), MiniAppFrame.Body.Data(listOf(MiniAppEntry(1, 1, "1".toByteArray())))).encode()
+        alice.coordinator.sendAppFrame(id, said, onlyTo = null, live = false, sendFar = far::add)
+        network.advance(3 * 60 * 60_000)
+        bob.coordinator.onMessage(alice.environment.broadcasts.last(), viaNostr = true)
+        assertArrayEquals(said, bob.environment.appFrames.single().second)
     }
 
     @Test

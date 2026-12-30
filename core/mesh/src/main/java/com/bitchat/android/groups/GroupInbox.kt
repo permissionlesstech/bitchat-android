@@ -1,6 +1,7 @@
 package com.bitchat.android.groups
 
 import com.bitchat.android.features.voice.LiveVoiceManager
+import com.bitchat.android.miniapps.MiniAppFrame
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.BitchatMessageType
 import com.bitchat.android.model.PeerNickname
@@ -40,6 +41,8 @@ class GroupInbox(
     /** When to ask the admins of each group again, and how many times we have asked. */
     private val keyRetries = mutableMapOf<String, KeyRetry>()
     /** Deduplicates textless check-ins that are not appended to the conversation history. */
+    /** Conversation and message ID. */
+    private val seenAppFrames = LinkedHashSet<Pair<String, String>>()
     private val seenTextlessCheckIns = mutableMapOf<String, ArrayDeque<String>>()
     private var retryTimer: GroupEnvironment.Cancellable? = null
     private var retryTimerAtMs = Long.MAX_VALUE
@@ -112,6 +115,7 @@ class GroupInbox(
     }
 
     fun clear() {
+        seenAppFrames.clear()
         awaitingInvite.clear()
         awaitingKey.clear()
         lastKeySyncMs.clear()
@@ -120,6 +124,18 @@ class GroupInbox(
         retryTimer?.cancel()
         retryTimer = null
         retryTimerAtMs = Long.MAX_VALUE
+    }
+
+    /**
+     * Anyone nearby can record a packet and send it again later. What a mini app has said is numbered,
+     * but that someone is gone, and what counts only for a moment, would seem to be true once more.
+     */
+    private fun isRepeated(plaintext: GroupMessagePlaintext, conversationID: String, frame: ByteArray): Boolean {
+        if (!seenAppFrames.add(conversationID to plaintext.messageID)) return true
+        if (seenAppFrames.size > MAX_SEEN_APP_FRAMES) seenAppFrames.remove(seenAppFrames.first())
+        if (environment.nowMs - plaintext.timestampMs <= MAX_MOMENT_AGE_MS) return false
+        val body = MiniAppFrame.decode(frame)?.body
+        return body is MiniAppFrame.Body.Gone || body is MiniAppFrame.Body.Live
     }
 
     private fun deliver(plaintext: GroupMessagePlaintext, record: GroupRecord, viaNostr: Boolean) {
@@ -133,6 +149,7 @@ class GroupInbox(
         val nowMs = environment.nowMs
         if (plaintext.timestampMs !in 0..nowMs + MAX_CLOCK_SKEW_MS) return
         plaintext.appFrame?.let {
+            if (isRepeated(plaintext, group.peerID, it)) return
             return environment.onMiniAppFrame(group.peerID, member.fingerprint, it)
         }
 
@@ -358,6 +375,8 @@ class GroupInbox(
         /** Doubles after each try, so a message waiting [WAIT_MS] asks again after 10 and 30 s. */
         private const val FIRST_KEY_RETRY_MS = 10_000L
         private const val MAX_CLOCK_SKEW_MS = 120_000L
+        private const val MAX_SEEN_APP_FRAMES = 2_000
+        private const val MAX_MOMENT_AGE_MS = 10 * 60 * 1_000L
         private const val NOTIFICATION_WINDOW_MS = 24 * 60 * 60 * 1000L
         internal const val WALKIE_LIVE_MAX_AGE_MS = 45_000L
         internal const val WALKIE_MAX_AUTOPLAY_DURATION_MS = 65_000L

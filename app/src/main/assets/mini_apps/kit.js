@@ -624,20 +624,48 @@ function Game(game) {
   let botTimer = 0;
   let busy = null;
 
-  const fresh = () => ({ players: [], waiting: [], isOn: false, round: 0, count: 0, state: null, result: null, last: null, score: {}, pool: '', chain: {} });
+  const fresh = () => ({ players: [], waiting: [], isOn: false, round: 0, count: 0, state: null, result: null, last: null, score: {}, pool: '', chain: {}, salt: {}, next: {} });
   function begin(match, players) {
     Object.assign(match, { players, waiting: [], isOn: true, count: 0, result: null, last: null, round: match.round + 1 });
     match.state = game.setup({ n: players.length, players, random: Random(match.pool + match.round), round: match.round });
   }
   const turnOf = (match) => (match.isOn && !match.result && !game.isFree ? match.state.turn : -1);
 
+  // Dice nobody can load. The secrets of a person are a chain in which each is the hash of the next, so their
+  // first message fixes all of them. A roll mixes theirs with one that somebody else has shown since then.
+  const CHAIN = 2000;
+  let links = null;
+  const link = (i) => {
+    if (!links) { links = [short(Store.get('seed'))]; while (links.length <= CHAIN) links.push(short(links[links.length - 1])); }
+    return links[CHAIN - i];
+  };
+  /** Checks the secret that comes with a message. Whoever breaks their chain once is out for good. */
+  function unveil(match, data, from, seat) {
+    const before = match.chain[from];
+    if (before === false || typeof data.s !== 'string') return false;
+    if (before !== undefined) {
+      if (short(data.s) !== before) { match.chain[from] = false; return false; }
+      // The first one counts, or somebody could skip those that they do not like.
+      if (match.next[from] === undefined) match.next[from] = data.s;
+    }
+    match.chain[from] = data.s;
+    if (seat >= 0 || data.k === 'sit') Object.keys(match.chain).forEach((id) => { if (id !== from && !match.salt[id]) match.salt[id] = data.s; });
+    return true;
+  }
+  /** Fixes our secrets, or shows one to somebody whose dice still wait for that. */
+  let isGreeting = false;
+  function greet(match) {
+    if (!game.hasDice || match === practice || isGreeting || !match.players.includes(bitchat.me)) return;
+    const mine = match.chain[bitchat.me];
+    if (mine === false || mine !== undefined && !match.players.some((id) => id !== bitchat.me && match.chain[id] && !match.salt[id])) return;
+    isGreeting = true;
+    act({ k: 'hi' }).catch(() => {}).then(() => { isGreeting = false; });
+  }
+  const isWaitingForDice = (match, id) => !!game.hasDice && match !== practice && !match.salt[id];
+
   function apply(match, data, from) {
     const seat = match.players.indexOf(from);
-    if (game.hasDice && data.s !== undefined) {
-      const isHonest = match.chain[from] === undefined || short(String(data.s)) === match.chain[from];
-      match.chain[from] = data.c;
-      if (!isHonest) return;
-    }
+    if (game.hasDice && match !== practice && !unveil(match, data, from, seat)) return;
     if (data.k === 'sit') {
       if (seat >= 0 || match.waiting.includes(from)) return;
       if (match.isOn) { if (!isDuel) match.waiting.push(from); return; }
@@ -652,9 +680,12 @@ function Game(game) {
     } else if (data.k === 'm') {
       if (seat < 0 || !match.isOn || match.result) return;
       if (!game.isFree && (data.n !== match.count || match.state.turn !== seat)) return;
-      const random = Random(`${match.pool}|${data.s}|${match.count}`);
-      if (game.play(match.state, data.d, seat, { random, players: match.players, secret: data.s }) === false) return;
-      match.pool = sha256(match.pool + from + (data.s || JSON.stringify(data.d)));
+      const isFair = game.hasDice && match !== practice, drawn = isFair ? match.next[from] : data.s;
+      if (isFair && !match.salt[from]) return;
+      const random = Random(`${match.pool}|${isFair ? match.salt[from] : ''}|${drawn}|${match.count}`);
+      if (game.play(match.state, data.d, seat, { random, players: match.players, secret: drawn }) === false) return;
+      match.pool = sha256(match.pool + from + (drawn || JSON.stringify(data.d)));
+      delete match.next[from];
       match.count++;
       match.last = { data: data.d, seat, from };
       finish(match, game.result(match.state));
@@ -698,12 +729,9 @@ function Game(game) {
     if (data.k === 'm' && !game.isFree) message.n = match.count;
     if (data.k === 'sit' || data.k === 'go') message.x = secret();
     if (game.hasDice) {
-      // Each message shows the secret whose hash was in the one before, so a roll is fixed before anyone knows it.
-      const seed = Store.get('seed') || secret();
-      if (!Store.get('seed')) { Store.set('seed', seed); await Store.flush(); }
-      const at = bitchat.messages().filter((m) => m.from === bitchat.me && m.data && m.data.c).length;
-      message.s = short(`${seed}|${at}`);
-      message.c = short(short(`${seed}|${at + 1}`));
+      if (!Store.get('seed')) { Store.set('seed', secret() + secret()); await Store.flush(); }
+      message.s = link(bitchat.messages().filter((m) => m.from === bitchat.me && m.data && m.data.s).length);
+      if (!message.s) return;
     }
     await send(message);
     show();
@@ -781,7 +809,7 @@ function Game(game) {
     if (busy && (isNew || isStart)) { clearTimeout(busy.timer); busy = null; }
     const isLanded = !!busy && !busy.timer;
     if (isLanded) busy = null;
-    const isMine = !busy && match.isOn && !match.result && seat >= 0 && (game.isFree ? !game.canAct || game.canAct(match.state, seat) : turn === seat);
+    const isMine = !busy && match.isOn && !match.result && seat >= 0 && !isWaitingForDice(match, bitchat.me) && (game.isFree ? !game.canAct || game.canAct(match.state, seat) : turn === seat);
     shown = { match, round: match.round, count: match.count, isOver: !!match.result, isMine };
     const state = match.state || game.setup({ n: Math.max(2, min), players: [], random: Random('preview'), round: 1 });
     const view = { state, seat, isMine, isOver: !!match.result, isOn: match.isOn, isNew, isStart, last: match.last, players: match.players, result: match.result, move, random: Random(secret()), isLanded };
@@ -799,7 +827,7 @@ function Game(game) {
       const isOn = !busy && match.isOn && !match.result && (game.isFree ? !!game.canAct && game.canAct(state, at) : turn === at);
       const points = match.isOn && game.points ? game.points(state, at) : match.score[id] || 0;
       const isOut = match.isOn && game.isOut && game.isOut(state, at);
-      return el('div.person' + (isOn ? '.on' : '') + (isOut ? '.out' : ''), {}, face(id, game.colors && match.isOn ? game.colors[at] : undefined), el('span', {}, /^bot/.test(id) ? '' : shownName(id)), el('b', {}, String(points)));
+      return el('div.person' + (isOn ? '.on' : '') + (isOut ? '.out' : ''), { 'data-id': id }, face(id, game.colors && match.isOn ? game.colors[at] : undefined), el('span', {}, /^bot/.test(id) ? '' : shownName(id)), el('b', {}, String(points)));
     }), ...(isDuel && match.players.length < 2 ? [el('div.person', {}, el('span.muted', {}, t('Waiting for someone to play')))] : []));
 
     let status;
@@ -809,6 +837,8 @@ function Game(game) {
       const end = match.result.text || (!winners.length ? t('A draw') : winners.includes(seat) ? t('You won') : t('{0} won', winners.map((w) => nameOf(match.players[w])).join(', ')));
       const why = match.result.why && [match.result.why].flat();
       status = why ? `${end} · ${t(why[0], why[1] && nameOf(why[1]))}` : end;
+    } else if (seat >= 0 && isWaitingForDice(match, bitchat.me) && match.chain[bitchat.me] !== false) {
+      status = t('Waiting for {0}', nameOf(match.players.find((id) => id !== bitchat.me)));
     } else status = (game.status && game.status(state, view)) || (isMine ? t('Your turn') : turn >= 0 ? t("{0}'s turn", nameOf(match.players[turn])) : '');
     $('#status').textContent = busy ? '' : status;
     const hint = $('#hint');
@@ -852,6 +882,7 @@ function Game(game) {
       }
     }
     if (!busy) letBotPlay(match);
+    greet(match);
     fit();
   }
   return { show, move, act, practise, suggest, get match() { return practice || shared.state; }, get isPractice() { return !!practice; } };
@@ -900,8 +931,8 @@ function peopleChips(chosen, { one = false, guests = false, all = [], onchange =
   show();
   return node;
 }
-/** Whether [x] can be the id of a person or the name of a guest. */
-const isPerson = (x) => typeof x === 'string' && x.length > 1 && x.length < 40;
+/** Whether [x] can be the id of a person or the name of a guest. Never a name that every object already has. */
+const isPerson = (x) => typeof x === 'string' && x.length > 1 && x.length < 40 && !(x in {});
 
 // Days are text such as 2026-08-24, so they are the same day wherever somebody reads them
 const isDay = (x) => typeof x === 'string' && /^\d{4}-\d\d-\d\d$/.test(x) && !isNaN(new Date(x + 'T12:00'));
@@ -937,11 +968,16 @@ function calendar(chosen, { one = false, most = 12, onchange = () => {} } = {}) 
 
 // Money is in hundredths, as whole numbers
 const money = (n) => (n / 100).toLocaleString(bitchat.language || 'en', { minimumFractionDigits: n % 100 ? 2 : 0, maximumFractionDigits: 2 });
-/** Reads what somebody typed, in their own digits and with a comma or a point. Null if it is no amount. */
+/**
+ * Reads what somebody typed, in their own digits. One or two digits after the last comma or point are
+ * hundredths, and three are thousands. Null if it is no amount.
+ */
 function cents(text) {
   const plain = text.replace(/[٠-٩]/g, (c) => c.charCodeAt(0) - 1632).replace(/[۰-۹]/g, (c) => c.charCodeAt(0) - 1776).replace(/[०-९]/g, (c) => c.charCodeAt(0) - 2406).replace(/[০-৯]/g, (c) => c.charCodeAt(0) - 2534)
-    .replace(/[^\d.,٫]/g, '').replace(/[,٫](?=\d{1,2}$)/, '.').replace(/,/g, '');
-  const n = Math.round(parseFloat(plain) * 100);
+    .replace(/[^\d.,٫٬\-−]/g, '').replace(/[.,٫٬]$/, '');
+  const [, whole, small] = /^(.*?)(?:[.,٫](\d{1,2}))?$/.exec(plain);
+  if (!/^(\d*|[1-9]\d{0,2}([.,٫٬]\d{2,3})*[.,٫٬]\d{3})$/.test(whole) || !(whole || small)) return null;
+  const n = Number(whole.replace(/\D/g, '') || 0) * 100 + Number((small || '').padEnd(2, '0'));
   return isInt(n, 1, 1e10) ? n : null;
 }
 const moneyField = (hint, value) => field(hint, { max: 14, inputMode: 'decimal', value: value ? String(value / 100) : '', dir: 'ltr' });

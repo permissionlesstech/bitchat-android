@@ -67,9 +67,14 @@ group people take a seat with "Play".
 their copy. Check types and ranges with `isInt`. Take chance only from `random` and never look at the
 clock, the screen or `Math.random()`.
 
-**Dice.** With `hasDice` every message shows a secret whose hash was in that person's message before. The roll
-follows from it and from everything played so far, so it is fixed before anyone knows it. Someone whose
-secret does not fit their hash is passed over for that message.
+**Dice.** With `hasDice` every message shows a secret, and each is the hash of the next one. The first message of
+a person therefore fixes all of theirs. A roll follows from their next secret, from one that somebody else has shown
+after that first message, and from everything played so far. So nobody can choose a roll, and nobody can roll before
+someone else has opened the app. Only the first secret since the last move counts, so none can be skipped.
+Whoever shows one that does not fit is out for good. A changed copy can still see its own next rolls early.
+
+**Hidden things.** What is sent is on every phone, whatever the page shows. In guessing games such as Draw and guess
+or Two truths, a changed copy could show the answer. Where that matters, send a hash first, as Rock paper scissors does.
 
 ## Something social
 

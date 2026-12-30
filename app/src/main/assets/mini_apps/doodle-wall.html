@@ -59,9 +59,9 @@ const isSticker = (q) => q && isWritten(q.e, 48) && isInt(q.z, 10, 900) && Array
 const STILL = [0, 0, 1000, 0], isPlace = (t) => Array.isArray(t) && t.length === 4 && t.every((v) => Number.isSafeInteger(v)) && Math.abs(t[0]) < 1500 && Math.abs(t[1]) < 1800 && t[2] >= 100 && t[2] <= 10000 && Math.abs(t[3]) <= 360;
 const spots = (q) => range(q.p.length / 3, (i) => q.p.slice(i * 3, i * 3 + 3));
 const pairs = (p) => range(p.length / 2, (i) => [p[i * 2], p[i * 2 + 1]]);
-/** The same line in steps of one length, bent like the one on screen. */
-function evenly(p, step) {
-  const all = pairs(p), out = [all[0]]; let left = step, last = all[0];
+/** The same line in steps of one length, bent like the one on screen. Longer steps in a line that nobody could draw. */
+function evenly(p, least) {
+  const all = pairs(p), out = [all[0]], long = all.reduce((sum, b, i) => sum + (i ? Math.hypot(b[0] - all[i - 1][0], b[1] - all[i - 1][1]) : 0), 0), step = Math.max(least, long / 1500); let left = step, last = all[0];
   const go = (x, y) => { let d = Math.hypot(x - last[0], y - last[1]); while (d >= left) { const k = left / d; last = [last[0] + (x - last[0]) * k, last[1] + (y - last[1]) * k]; out.push(last); d -= left; left = step; } left -= d; last = [x, y]; };
   for (let i = 1; i < all.length; i++) { const a = i > 1 ? [(all[i - 1][0] + all[i][0]) / 2, (all[i - 1][1] + all[i][1]) / 2] : all[1], from = last, bend = all[i - 1]; if (i === 1) { go((all[0][0] + all[1][0]) / 2, (all[0][1] + all[1][1]) / 2); continue; } for (let k = 1; k <= 4; k++) { const t = k / 4; go((1 - t) ** 2 * from[0] + 2 * t * (1 - t) * bend[0] + t * t * a[0], (1 - t) ** 2 * from[1] + 2 * t * (1 - t) * bend[1] + t * t * a[1]); } }
   if (all.length > 1) go(...all[all.length - 1]); return out;
@@ -248,7 +248,7 @@ bitchat.on('live', ({ from, data }) => {
   if (!data || !isInt(data.n, 0, 1e6) || from === bitchat.me) return;
   let o = others.get(from);
   if (data.off) { if (o && o.n === data.n) { drop(from); render(shared.state); } return; }
-  const isRow = typeof data.e === 'string'; if (isRow ? !Array.isArray(data.p) || data.p.length && !isSticker(data) : !isShape(data)) return;
+  const isRow = typeof data.e === 'string'; if (isRow ? !Array.isArray(data.p) || !isSticker(data.p.length ? data : { ...data, p: [0, 0, 0] }) : !isShape(data)) return;
   if (o && (o.n !== data.n || o.isRow !== isRow)) { drop(from); o = null; }
   if (!o) {
     o = { n: data.n, isRow, l: isRow ? { e: data.e, z: data.z, m: data.m, p: [] } : { i: 'live', b: data.b, c: data.c, w: data.w, m: data.m, p: [] }, node: el('g'), tag: el('div.tag', { style: { '--of': colorOf(from) } }, nameOf(from)) };

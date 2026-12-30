@@ -27,7 +27,7 @@ const HANDS = ['✊', '✋', '✌️'], NAMES = ['Rock', 'Paper', 'Scissors'], G
 // texts: Rock | Paper | Scissors
 const sealed = (round, hand, key) => sha256(`${round}|${hand}|${key}`).slice(0, 16);
 const bot = {};
-let sent = '', timer;
+let sent = '', timer, isChoosing = false;
 const match = Game({
   seats: 2, isFree: true, botWait: 500, colors: [INKS.clay, INKS.slate],
   setup: () => ({ round: 0, seals: [null, null], open: [null, null], past: [], points: [0, 0] }),
@@ -67,7 +67,10 @@ const match = Game({
     if (v.flight) range(3, (i) => setTimeout(() => play('place'), 150 + i * 300));
     setShown($('#hands'), seat >= 0);
     $('#hands').replaceChildren(...HANDS.map((h, i) => el('button' + (mine && mine.v === i ? '.on' : ''), { disabled: !v.isMine, 'aria-label': t(NAMES[i]), onclick: async () => {
-      const key = secret(); Store.set('choice', { round: match.match.round, n: s.round, v: i, key }); await Store.flush(); match.move({ n: s.round, h: sealed(s.round, i, key) });
+      // A second one would overwrite what opens the first.
+      if (isChoosing) return;
+      isChoosing = true;
+      try { const key = secret(); Store.set('choice', { round: match.match.round, n: s.round, v: i, key }); await Store.flush(); await match.move({ n: s.round, h: sealed(s.round, i, key) }); } finally { isChoosing = false; }
     } }, h)));
     if (seat >= 0 && v.isOn && mine && !s.seals.includes(null) && s.open[seat] === null) {
       clearTimeout(timer);

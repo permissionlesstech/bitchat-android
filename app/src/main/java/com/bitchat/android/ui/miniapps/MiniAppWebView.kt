@@ -118,7 +118,8 @@ internal class MiniAppWebView(
     ) {
         if (!isMainFrame) return
         port = replyProxy
-        message.data?.let(onMessage)
+        // Asking anything else for its text would throw.
+        if (message.type == WebMessageCompat.TYPE_STRING) message.data?.let(onMessage)
     }
 
     private inner class Client : WebViewClient() {

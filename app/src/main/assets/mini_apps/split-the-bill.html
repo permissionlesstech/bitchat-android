@@ -29,7 +29,7 @@ function debts(s) {
   for (;;) {
     list.sort((a, b) => a.v - b.v || (a.id < b.id ? -1 : 1));
     const a = list[0], b = list[list.length - 1];
-    if (!a || a.v >= 0 || b.v <= 0) return out;
+    if (!a || !(a.v < 0) || !(b.v > 0)) return out;
     const n = Math.min(-a.v, b.v);
     out.push([a.id, b.id, n]); a.v += n; b.v -= n;
   }

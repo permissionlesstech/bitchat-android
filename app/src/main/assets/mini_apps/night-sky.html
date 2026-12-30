@@ -29,16 +29,18 @@ const stage = Stage($('#sky canvas'), { aspect: 0, isLive: true, draw(c, w, h, m
   if (wish) { wish.t += ms / 900; const x = w * (1.1 - wish.t * 1.3), y = h * (0.06 + wish.y * 0.3 + wish.t * 0.3), trail = c.createLinearGradient(x, y, x + 130, y - 34); trail.addColorStop(0, '#fff'); trail.addColorStop(1, 'rgba(255,255,255,0)'); c.strokeStyle = trail; c.lineWidth = 3; c.beginPath(); c.moveTo(x, y); c.lineTo(x + 130, y - 34); c.stroke(); if (wish.t > 1) wish = null; }
 } });
 function joined(s, i) { const out = [i]; for (const a of out) for (const [x, y] of s.lines) { const b = x === a ? y : y === a ? x : null; if (b !== null && !out.includes(b)) out.push(b); } return out; }
+/** Stars are named after their message, so that one which comes late does not move the lines. */
+const starAt = (s, id) => s.stars.findIndex((x) => x.id === id);
 const shared = Shared({
   init: () => ({ stars: [], lines: [], names: [] }),
-  apply(s, d, from) {
-    if (Array.isArray(d.star) && d.star.length === 2 && d.star.every((v) => isInt(v, 0, 1000))) { if (s.stars.length < 300) s.stars.push({ x: d.star[0] / 1000, y: d.star[1] / 1000, from, r: (d.star[0] * 7 + d.star[1]) % 10 / 10 }); }
-    else if (Array.isArray(d.line) && d.line.every((i) => isInt(i, 0, s.stars.length - 1)) && d.line[0] !== d.line[1]) { const [a, b] = d.line, k = s.lines.findIndex(([x, y]) => x === a && y === b || x === b && y === a); if (k < 0) s.lines.push([a, b]); else s.lines.splice(k, 1); }
-    else if (typeof d.name === 'string' && isInt(d.at, 0, s.stars.length - 1)) { const group = joined(s, d.at); s.names = s.names.filter((n) => !group.includes(n.at)); if (d.name.trim()) s.names.push({ at: d.at, name: d.name.slice(0, 30) }); }
+  apply(s, d, from, m) {
+    if (Array.isArray(d.star) && d.star.length === 2 && d.star.every((v) => isInt(v, 0, 1000))) { if (s.stars.length < 300) s.stars.push({ id: `${from}.${m.seq}`, x: d.star[0] / 1000, y: d.star[1] / 1000, from, r: (d.star[0] * 7 + d.star[1]) % 10 / 10 }); }
+    else if (Array.isArray(d.line) && d.line.length === 2 && d.line.every((id) => starAt(s, id) >= 0) && d.line[0] !== d.line[1]) { const [a, b] = d.line.map((id) => starAt(s, id)), k = s.lines.findIndex(([x, y]) => x === a && y === b || x === b && y === a); if (k < 0) s.lines.push([a, b]); else s.lines.splice(k, 1); }
+    else if (typeof d.name === 'string' && starAt(s, d.at) >= 0) { const at = starAt(s, d.at), group = joined(s, at); s.names = s.names.filter((n) => !group.includes(n.at)); if (d.name.trim()) s.names.push({ at, name: d.name.slice(0, 30) }); }
   },
   heard(s, m) {
     if (m.data.star) { born.set(s.stars.length - 1, performance.now()); const y = m.data.star[1]; [1, 1.5].forEach((k, i) => tone((1500 - y) * k, { at: i * 0.07, long: 0.5, loud: 0.06 })); }
-    if (m.data.line) { born.set('l' + m.data.line.join('.'), performance.now()); tone(700, { long: 0.3, to: 1000, loud: 0.05 }); }
+    if (m.data.line) { born.set('l' + [m.data.line].flat().map((id) => starAt(s, id)).join('.'), performance.now()); tone(700, { long: 0.3, to: 1000, loud: 0.05 }); }
     if (m.data.name) { wish = { t: 0, y: Math.random() }; play('coin'); }
   },
   render(s) {
@@ -46,14 +48,15 @@ const shared = Shared({
     $('#actions').replaceChildren(...(s.lines.length ? [el('button.pill' + (mode === 'name' ? '.on' : ''), { onclick: () => { mode = mode === 'name' ? 'star' : 'name'; play('tap'); shared.show(); if (mode === 'name') toast(t('Tap a star of the picture')); } }, t('Name a picture'))] : []));
   }
 });
+const id = (i) => shared.state.stars[i].id;
 const near = (x, y) => { let best = null, far = 30; shared.state.stars.forEach((p, i) => { const d = Math.hypot(p.x * stage.w - x, p.y * stage.h - y); if (d < far) { far = d; best = i; } }); return best; };
 onDrag($('#sky'), {
   down(e) { if (!shared.isReady) return false; from = near(e.clientX, e.clientY); finger = null; },
   move(e) { finger = [e.clientX, e.clientY]; },
   up(e) {
     const to = near(e.clientX, e.clientY), start = from; from = null; const isDrag = finger && start !== null && to !== start; finger = null;
-    if (mode === 'name') { if (start !== null && joined(shared.state, start).length > 1) { mode = 'star'; ask(t('What is it?'), { max: 30, onDone: (name) => sendSoon({ at: start, name }) }); shared.show(); } return; }
-    if (isDrag) { if (to !== null) sendSoon({ line: [start, to] }); return; }
+    if (mode === 'name') { if (start !== null && joined(shared.state, start).length > 1) { mode = 'star'; ask(t('What is it?'), { max: 30, onDone: (name) => sendSoon({ at: id(start), name }) }); shared.show(); } return; }
+    if (isDrag) { if (to !== null) sendSoon({ line: [id(start), id(to)] }); return; }
     if (start === null && e.clientY < stage.h - 120) sendSoon({ star: [Math.round(e.clientX / stage.w * 1000), Math.round(e.clientY / stage.h * 1000)] });
   }
 });

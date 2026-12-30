@@ -683,7 +683,14 @@ class MeshCore(
                         recordPublicPacketForGossip(packet)
                     }
                 } catch (_: Exception) { }
-                return fragmentManager.handleFragment(packet)
+                val assembled = fragmentManager.handleFragment(packet)
+                // Only the whole packet says that it counts for a moment and that nobody needs it later.
+                if (assembled?.type == MessageType.GROUP_MESSAGE.value &&
+                    GroupMessagePacketPolicy.isSilentTelemetry(assembled.payload)
+                ) {
+                    gossipSyncManager.removeFragmentsLike(packet)
+                }
+                return assembled
             }
 
             override fun sendAnnouncementToPeer(peerID: String) {

@@ -121,7 +121,7 @@ class MiniAppLibrary(
         private const val MAX_ADDED = 60
         private const val MAX_OPENED = 16
         /** Only for a file without a title that was named after itself when it was added. */
-        private const val FALLBACK_NAME = "App"
+        const val FALLBACK_NAME = "App"
 
         private const val GAP = """\s*+(?:<!--[\s\S]*?-->\s*+)*+"""
         private val HEAD = Regex(
