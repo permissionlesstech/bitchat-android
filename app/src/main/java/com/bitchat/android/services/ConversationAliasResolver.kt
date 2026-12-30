@@ -67,13 +67,6 @@ object ConversationAliasResolver {
                 .distinctBy { it.id }
             state.setPrivateChats(ContactDirectory.canonicalizePrivateChats(currentChats))
 
-            // Move unread flags
-            val unread = state.getUnreadPrivateMessagesValue().toMutableSet()
-            var hadUnread = false
-            mergeKeys.forEach { key -> if (unread.remove(key)) hadUnread = true }
-            if (hadUnread) unread.add(targetConversationID)
-            state.setUnreadPrivateMessages(unread)
-
             // Switch selection if currently viewing an alias that got merged
             val selected = state.getSelectedPrivateChatPeerValue()
             if (selected != null && mergeKeys.contains(selected)) {

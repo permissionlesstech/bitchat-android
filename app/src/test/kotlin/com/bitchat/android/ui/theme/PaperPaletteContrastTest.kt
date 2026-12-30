@@ -58,6 +58,15 @@ class PaperPaletteContrastTest {
     }
 
     @Test
+    fun aPrivateMessageOverTheInternetIsMarkedVisibly() {
+        // The purple padlock on the composer's sunken disc.
+        for (p in listOf(LightPaperPalette, DarkPaperPalette, LightMatrixPalette, DarkMatrixPalette)) {
+            val ratio = contrastRatio(p.accentPurple, p.sunken)
+            assertTrue("padlock on its disc is $ratio in $p", ratio >= 3.0)
+        }
+    }
+
+    @Test
     fun paperSpendsGreenOnlyOnThingsThatWork() {
         for (p in listOf(LightPaperPalette, DarkPaperPalette)) {
             for (color in listOf(p.action, p.selfBubble, p.sectionLabel, p.instrument, p.link)) {

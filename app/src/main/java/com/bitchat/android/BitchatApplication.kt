@@ -83,6 +83,7 @@ class BitchatApplication : LocalizedApplication() {
         // Initialize favorites persistence early so MessageRouter/NostrTransport can use it on startup
         try {
             com.bitchat.android.favorites.FavoritesPersistenceService.initialize(this)
+            com.bitchat.android.invite.FriendInviteSupport.installMeshVerifier()
         } catch (_: Exception) { }
 
         // Restore private conversations before background transports can deliver new messages.

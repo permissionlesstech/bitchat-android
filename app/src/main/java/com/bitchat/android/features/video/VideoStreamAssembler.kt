@@ -6,8 +6,15 @@ import java.util.TreeMap
 sealed interface LiveVideoOutput {
     data class Config(val config: LiveVideoConfig) : LiveVideoOutput
 
-    /** A decodable video access unit: a keyframe, or a delta frame whose references all arrived. */
-    class Video(val sequence: Long, val ptsMs: Long, val keyframe: Boolean, val data: ByteArray) : LiveVideoOutput
+    /** A decodable video access unit: a keyframe, or a picture whose reference was released. */
+    class Video(
+        val sequence: Long,
+        val ptsMs: Long,
+        val keyframe: Boolean,
+        val data: ByteArray,
+        /** No later picture is predicted from this one. */
+        val discardable: Boolean = false
+    ) : LiveVideoOutput
 
     class Audio(val sequence: Long, val ptsMs: Long, val data: ByteArray) : LiveVideoOutput
 
@@ -26,7 +33,9 @@ data class LiveVideoReceiveStats(
     val audioUnits: Int,
     val skippedVideoUnits: Int,
     /** Packet loss over the most recent sequence window, 0.0..1.0. */
-    val recentLoss: Double
+    val recentLoss: Double,
+    /** Pictures cannot be decoded until a keyframe arrives; the viewer asks the streamer for one. */
+    val needsKeyframe: Boolean = false
 )
 
 /**
@@ -34,13 +43,14 @@ data class LiveVideoReceiveStats(
  *
  * Packets may arrive duplicated, reordered, or not at all. Source shards are parsed the moment
  * they arrive; parity rebuilds lost shards once any `k` symbols of a block are present. Units
- * are released per track in sequence order. A gap is skipped after [gapMs]; a skipped video
- * unit breaks the reference chain, so delta frames are withheld until the next keyframe (the
- * player freezes on the last good picture instead of showing corruption).
+ * are released per track in sequence order, ahead of their turn on the [clock], so the player
+ * can schedule them. A missing unit is waited for until the next one that did arrive is due:
+ * by then the sender's parity for it has come and gone. A picture is released only when the
+ * one it was predicted from was released; otherwise it is withheld and the player keeps the
+ * last good picture instead of showing corruption.
  */
 class VideoStreamAssembler(
-    /** Longer than the widest interleaved FEC block window plus multi-hop relay jitter. */
-    private val gapMs: Long = 1_100L,
+    val clock: LivePlayoutClock = LivePlayoutClock(),
     private val maxUnitBytes: Int = 256 * 1024
 ) {
     companion object {
@@ -48,6 +58,9 @@ class VideoStreamAssembler(
         private const val MAX_PENDING_UNITS = 192
         private const val MAX_READY_UNITS = 192
         private const val LOSS_WINDOW = 128
+        /** A gap is given up this long before the next unit is due, leaving time to decode it. */
+        private const val SKIP_LEAD_MS = 40L
+        private const val MAX_RELEASED_REFERENCES = 16
     }
 
     private class BlockState {
@@ -58,27 +71,41 @@ class VideoStreamAssembler(
         var complete = false
     }
 
-    private class PendingUnit(val keyframe: Boolean, val ptsMs: Long, val count: Int) {
+    private class PendingUnit(
+        val keyframe: Boolean,
+        val ptsMs: Long,
+        val count: Int,
+        val discardable: Boolean,
+        val referenceBack: Int
+    ) {
         val fragments = arrayOfNulls<ByteArray>(count)
         var received = 0
         var bytes = 0
     }
 
-    private class ReadyUnit(val ptsMs: Long, val keyframe: Boolean, val data: ByteArray)
+    private class ReadyUnit(
+        val ptsMs: Long,
+        val keyframe: Boolean,
+        val data: ByteArray,
+        val discardable: Boolean,
+        val referenceBack: Int
+    )
 
     private class TrackState {
         val pending = LinkedHashMap<Long, PendingUnit>()
         val ready = TreeMap<Long, ReadyUnit>()
         var next: Long? = null
         var lastReference: Long? = null
-        var gapSinceMs: Long? = null
         var released = 0
     }
 
     private val blocks = LinkedHashMap<Int, BlockState>()
     private val tracks = LiveVideoTrack.entries.associateWith { TrackState() }
     private var lastConfig: LiveVideoConfig? = null
-    private var videoChainBroken = true
+    /** Sequences of released pictures that later ones may be predicted from. */
+    private val releasedReferences = java.util.ArrayDeque<Long>()
+    private var keyframeNeeded = true
+    private var withheldSinceKeyframe = false
     private var expectedUnits: Map<LiveVideoTrack, Int>? = null
     private var endDurationMs: Long? = null
     private var finished = false
@@ -95,6 +122,12 @@ class VideoStreamAssembler(
     /** The sender's END arrived; anything still missing is tail loss, not a pause. */
     val endReceived: Boolean get() = expectedUnits != null
     val isFinished: Boolean get() = finished
+    /**
+     * A picture was withheld because what it was predicted from is missing, and no keyframe has
+     * arrived since: the viewer should ask the streamer for one. False while a new stream's
+     * first keyframe is still on its way.
+     */
+    val needsKeyframe: Boolean get() = withheldSinceKeyframe
 
     fun stats(): LiveVideoReceiveStats {
         val high = highestSequence
@@ -110,7 +143,8 @@ class VideoStreamAssembler(
             videoUnits = tracks.getValue(LiveVideoTrack.VIDEO).released,
             audioUnits = tracks.getValue(LiveVideoTrack.AUDIO).released,
             skippedVideoUnits = skippedVideo,
-            recentLoss = loss
+            recentLoss = loss,
+            needsKeyframe = withheldSinceKeyframe
         )
     }
 
@@ -123,6 +157,7 @@ class VideoStreamAssembler(
         when (val kind = packet.kind) {
             is VideoBurstPacket.Kind.Start -> if (kind.config != lastConfig) {
                 lastConfig = kind.config
+                clock.delayMs = kind.config.repairWindowMs + LivePlayoutClock.MARGIN_MS
                 output += LiveVideoOutput.Config(kind.config)
             }
             is VideoBurstPacket.Kind.Data -> onData(kind, nowMs)
@@ -138,6 +173,8 @@ class VideoStreamAssembler(
                 finished = true
                 return listOf(LiveVideoOutput.Canceled)
             }
+            // A viewer's report travels the other way; the manager never hands one over.
+            is VideoBurstPacket.Kind.Feedback -> Unit
         }
         output += release(nowMs)
         return output
@@ -166,7 +203,7 @@ class VideoStreamAssembler(
         val limit = state.sourceCount
         if (state.complete || kind.index in state.sources || (limit != null && kind.index >= limit)) return
         state.sources[kind.index] = kind.entriesRegion
-        ingestRegion(kind.entriesRegion, nowMs)
+        ingestRegion(kind.entriesRegion, nowMs, rebuilt = false)
         tryRecover(state, nowMs)
     }
 
@@ -207,16 +244,16 @@ class VideoStreamAssembler(
             val region = LiveVideoSymbols.region(rebuilt[index]) ?: continue
             state.sources[index] = region
             recoveredShards++
-            ingestRegion(region, nowMs)
+            ingestRegion(region, nowMs, rebuilt = true)
         }
     }
 
-    private fun ingestRegion(region: ByteArray, nowMs: Long) {
+    private fun ingestRegion(region: ByteArray, nowMs: Long, rebuilt: Boolean) {
         val entries = LiveVideoEntry.decodeAll(region) ?: return
-        entries.forEach { entry -> ingestEntry(entry, nowMs) }
+        entries.forEach { entry -> ingestEntry(entry, nowMs, rebuilt) }
     }
 
-    private fun ingestEntry(entry: LiveVideoEntry, nowMs: Long) {
+    private fun ingestEntry(entry: LiveVideoEntry, nowMs: Long, rebuilt: Boolean) {
         val track = tracks.getValue(entry.track)
         val reference = track.next ?: track.lastReference ?: entry.unitSequence.toLong()
         val sequence = expand(entry.unitSequence, reference)
@@ -231,10 +268,14 @@ class VideoStreamAssembler(
             if (track.lastReference == null) {
                 track.lastReference = sequence
             }
-            pending = PendingUnit(entry.keyframe, entry.ptsMs, entry.fragmentCount)
+            pending = PendingUnit(entry.keyframe, entry.ptsMs, entry.fragmentCount, entry.discardable, entry.referenceBack)
             track.pending[sequence] = pending
+            // A rebuilt shard arrives late by design and says nothing about how fast the path is.
+            if (!rebuilt) clock.observe(entry.ptsMs, nowMs)
         }
-        if (pending.count != entry.fragmentCount || pending.keyframe != entry.keyframe) return
+        if (pending.count != entry.fragmentCount || pending.keyframe != entry.keyframe ||
+            pending.discardable != entry.discardable || pending.referenceBack != entry.referenceBack
+        ) return
         if (pending.fragments[entry.fragmentIndex] != null) return
         pending.bytes += entry.bytes.size
         if (pending.bytes > maxUnitBytes) {
@@ -257,7 +298,7 @@ class VideoStreamAssembler(
             track.next = track.pending.keys.minOrNull()?.let { minOf(it, sequence) } ?: sequence
         }
         track.lastReference = sequence
-        track.ready[sequence] = ReadyUnit(pending.ptsMs, pending.keyframe, data)
+        track.ready[sequence] = ReadyUnit(pending.ptsMs, pending.keyframe, data, pending.discardable, pending.referenceBack)
         if (track.ready.size > MAX_READY_UNITS) {
             // A runaway backlog means the head gap will never fill; skip to the oldest ready unit.
             skipTo(entry.track, track, track.ready.firstKey())
@@ -271,22 +312,19 @@ class VideoStreamAssembler(
                 val next = track.next ?: break
                 val unit = track.ready.remove(next)
                 if (unit != null) {
-                    track.gapSinceMs = null
                     track.next = next + 1
                     track.released++
                     emit(type, next, unit, output)
                     continue
                 }
-                if (track.ready.isEmpty()) {
-                    track.gapSinceMs = null
-                    break
-                }
-                val since = track.gapSinceMs ?: nowMs.also { track.gapSinceMs = it }
-                if (nowMs == Long.MAX_VALUE || nowMs - since >= gapMs) {
-                    val target = track.ready.firstKey()
+                if (track.ready.isEmpty()) break
+                // The head is missing. Wait for it until the next unit that did arrive has
+                // its turn: any parity that could rebuild the missing one is here by then.
+                val target = track.ready.firstKey()
+                val due = clock.dueMs(track.ready.getValue(target).ptsMs)
+                if (nowMs == Long.MAX_VALUE || due == null || nowMs >= due - SKIP_LEAD_MS) {
                     val skipped = skipTo(type, track, target)
                     if (type == LiveVideoTrack.VIDEO && skipped > 0) output += LiveVideoOutput.VideoSkipped(skipped)
-                    track.gapSinceMs = null
                     continue
                 }
                 break
@@ -310,13 +348,27 @@ class VideoStreamAssembler(
         when (type) {
             LiveVideoTrack.AUDIO -> output += LiveVideoOutput.Audio(sequence, unit.ptsMs, unit.data)
             LiveVideoTrack.VIDEO -> {
-                if (unit.keyframe) videoChainBroken = false
-                if (videoChainBroken) {
+                if (unit.keyframe) {
+                    // Nothing after a keyframe is predicted from anything before it.
+                    releasedReferences.clear()
+                    keyframeNeeded = false
+                    withheldSinceKeyframe = false
+                }
+                val decodable = unit.keyframe ||
+                    (!keyframeNeeded && (sequence - unit.referenceBack) in releasedReferences)
+                if (!decodable) {
+                    // Its reference never came. Everything predicted from that one is lost too.
+                    keyframeNeeded = true
+                    withheldSinceKeyframe = true
                     skippedVideo++
                     output += LiveVideoOutput.VideoSkipped(1)
-                } else {
-                    output += LiveVideoOutput.Video(sequence, unit.ptsMs, unit.keyframe, unit.data)
+                    return
                 }
+                if (!unit.discardable) {
+                    releasedReferences.addLast(sequence)
+                    while (releasedReferences.size > MAX_RELEASED_REFERENCES) releasedReferences.removeFirst()
+                }
+                output += LiveVideoOutput.Video(sequence, unit.ptsMs, unit.keyframe, unit.data, unit.discardable)
             }
         }
     }
@@ -326,10 +378,8 @@ class VideoStreamAssembler(
         val skipped = (target - next).coerceAtLeast(0L).toInt()
         if (skipped > 0) {
             track.pending.keys.removeAll { it < target }
-            if (type == LiveVideoTrack.VIDEO) {
-                videoChainBroken = true
-                skippedVideo += skipped
-            }
+            // Whether a skipped picture mattered shows when the next one names its reference.
+            if (type == LiveVideoTrack.VIDEO) skippedVideo += skipped
         }
         track.next = target
         return skipped

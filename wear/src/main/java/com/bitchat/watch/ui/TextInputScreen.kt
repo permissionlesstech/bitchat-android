@@ -22,9 +22,6 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.LocalTextSelectionColors
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Send
-import androidx.compose.material.icons.filled.Mic
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -39,15 +36,15 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.wear.compose.material3.Icon
 import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.Text
+import com.bitchat.android.core.ui.component.paper.PaperIcons
 import com.bitchat.android.ui.theme.BitchatMotion
+import com.bitchat.android.ui.theme.LocalPaperPalette
 import com.bitchat.watch.ui.theme.ChatVisualTokens
-import com.bitchat.android.ui.theme.LocalBitchatPalette
 
 /**
  * Full-screen text input: field auto-focused so the watch IME (with its built-in dictation)
@@ -61,7 +58,7 @@ fun TextInputScreen(
     autoFocus: Boolean = true,
     onSend: (String) -> Unit,
 ) {
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
     val context = androidx.compose.ui.platform.LocalContext.current
     var text by remember { mutableStateOf("") }
     val focusRequester = remember { FocusRequester() }
@@ -95,12 +92,12 @@ fun TextInputScreen(
 
     val canSend = text.isNotBlank()
     val sendContainer by animateColorAsState(
-        targetValue = if (canSend) MaterialTheme.colorScheme.primary else palette.inputButton,
+        targetValue = if (canSend) MaterialTheme.colorScheme.primary else palette.card,
         animationSpec = tween(BitchatMotion.STANDARD_MS),
         label = "sendContainer",
     )
     val sendIcon by animateColorAsState(
-        targetValue = if (canSend) MaterialTheme.colorScheme.onPrimary else palette.textTertiary,
+        targetValue = if (canSend) MaterialTheme.colorScheme.onPrimary else palette.inkFaint,
         animationSpec = tween(BitchatMotion.STANDARD_MS),
         label = "sendIcon",
     )
@@ -112,15 +109,27 @@ fun TextInputScreen(
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Text(
-            text = recipient?.let { "To $it" } ?: "To #mesh",
-            style = ChatVisualTokens.SystemActionStyle,
-            color = palette.textTertiary,
-            textAlign = TextAlign.Center,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp)
-        )
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            // The phone's marks for the same two kinds of message: private, or everyone on the mesh.
+            Icon(
+                imageVector = if (recipient != null) PaperIcons.Lock else PaperIcons.RadioTower,
+                contentDescription = null,
+                tint = palette.inkFaint,
+                modifier = Modifier.size(12.dp)
+            )
+            Text(
+                text = recipient?.let { "To $it" } ?: "To Mesh",
+                style = ChatVisualTokens.SystemActionStyle,
+                color = palette.inkFaint,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false)
+            )
+        }
         CompositionLocalProvider(LocalTextSelectionColors provides HiddenHandleSelectionColors) {
             BasicTextField(
                 value = text,
@@ -137,7 +146,7 @@ fun TextInputScreen(
                     .focusRequester(focusRequester)
                     .clip(FieldShape)
                     .background(MaterialTheme.colorScheme.surfaceContainer)
-                    .border(1.dp, palette.inputOutline, FieldShape)
+                    .border(1.dp, palette.composerBorder, FieldShape)
                     .padding(horizontal = 14.dp, vertical = 12.dp),
                 decorationBox = { innerTextField ->
                     Box {
@@ -145,7 +154,7 @@ fun TextInputScreen(
                             Text(
                                 text = "Message",
                                 style = ChatVisualTokens.MessageBodyStyle,
-                                color = palette.textTertiary
+                                color = palette.inkFaint
                             )
                         }
                         innerTextField()
@@ -172,10 +181,10 @@ fun TextInputScreen(
                         }
                     )
                 },
-                container = palette.inputButton,
+                container = palette.card,
             ) {
                 Icon(
-                    imageVector = Icons.Filled.Mic,
+                    imageVector = PaperIcons.Mic,
                     contentDescription = "Dictate",
                     tint = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.size(ActionIconSize)
@@ -187,7 +196,7 @@ fun TextInputScreen(
                 container = sendContainer,
             ) {
                 Icon(
-                    imageVector = Icons.AutoMirrored.Filled.Send,
+                    imageVector = PaperIcons.ArrowUp,
                     contentDescription = "Send",
                     tint = sendIcon,
                     modifier = Modifier.size(ActionIconSize)
