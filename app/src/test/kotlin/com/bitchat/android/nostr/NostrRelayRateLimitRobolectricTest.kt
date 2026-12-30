@@ -1,9 +1,12 @@
 package com.bitchat.android.nostr
 
 import android.app.Application
+import com.bitchat.android.geohash.LiveLocationPrivacyGate
 import com.google.gson.JsonParser
 import java.io.IOException
+import kotlin.concurrent.thread
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
@@ -39,7 +42,9 @@ class NostrRelayRateLimitRobolectricTest {
     private val strictUrl = NostrRelayManager.defaultRelays()[0]
     private val easyUrl = NostrRelayManager.defaultRelays()[1]
 
-    private val manager = NostrRelayManager(
+    private val manager = newManager(scope)
+
+    private fun newManager(scope: CoroutineScope) = NostrRelayManager(
         webSocketFactory = {
             WebSocket.Factory { request, listener ->
                 val url = "wss://" + request.url.host
@@ -55,6 +60,7 @@ class NostrRelayRateLimitRobolectricTest {
     @After
     fun tearDown() {
         NostrRelayManager.clearPendingGiftWraps()
+        LiveLocationPrivacyGate.update(false)
         scope.cancel()
     }
 
@@ -117,6 +123,85 @@ class NostrRelayRateLimitRobolectricTest {
         pass(5 * 60_000)
         assertEquals(listOf(false), results)
         assertEquals(1, relays.getValue(strictUrl).refused)
+    }
+
+    @Test
+    fun `a confirmed event that several relays refuse is not also sent again by us`() {
+        limits[strictUrl] = 0
+        limits[easyUrl] = 0
+        connect(strictUrl, easyUrl)
+        val results = mutableListOf<Boolean>()
+        manager.sendEventConfirmed(event()) { results += it }
+        pass(0)
+        assertEquals(listOf(false), results)
+        listOf(strictUrl, easyUrl).forEach { relays.getValue(it).perMinute = null }
+        pass(5 * 60_000)
+        listOf(strictUrl, easyUrl).forEach { url ->
+            assertEquals(1, relays.getValue(url).refused)
+            assertTrue(relays.getValue(url).accepted.isEmpty())
+        }
+    }
+
+    @Test
+    fun `a refused event is not sent again once its guard forbids it`() {
+        limits[strictUrl] = 0
+        connect(strictUrl)
+        var isAllowed = true
+        manager.sendEvent(event(), listOf(strictUrl), deliveryGuard = { isAllowed })
+        pass(0)
+        val relay = relays.getValue(strictUrl)
+        assertEquals(1, relay.refused)
+        relay.perMinute = null
+        isAllowed = false
+        pass(5 * 60_000)
+        assertTrue(relay.accepted.isEmpty())
+    }
+
+    @Test
+    fun `nothing about a live location goes out once that is turned off`() {
+        limits[strictUrl] = 1
+        connect(strictUrl)
+        LiveLocationPrivacyGate.update(true)
+        val token = requireNotNull(LiveLocationPrivacyGate.captureToken())
+        val relay = relays.getValue(strictUrl)
+        repeat(3) { manager.sendEvent(event(), listOf(strictUrl), liveLocationToken = token) }
+        pass(0)
+        assertEquals(1, relay.accepted.size)
+        LiveLocationPrivacyGate.update(false)
+        relay.perMinute = null
+        pass(5 * 60_000)
+        assertEquals(1, relay.accepted.size)
+    }
+
+    @Test
+    fun `a relay that opens while an event is handed to it gets that event once`() {
+        val ownScope = CoroutineScope(Dispatchers.Unconfined + SupervisorJob())
+        val eager = newManager(ownScope)
+        try {
+            eager.connect()
+            val relay = relays.getValue(strictUrl)
+            // On its own thread, as in OkHttp, where it asks for everything that still waits.
+            relay.onNextEvent = { thread { relay.open() }.join(5_000) }
+            val event = event()
+            eager.sendEvent(event, listOf(strictUrl))
+            assertEquals(null, relay.onNextEvent)
+            assertEquals(listOf(event.id), relay.accepted)
+        } finally {
+            ownScope.cancel()
+        }
+    }
+
+    @Test
+    fun `expired events do not use up the turns of the others`() {
+        connect(strictUrl)
+        repeat(RelaySendPacer.BURST) { manager.sendEvent(event(), listOf(strictUrl)) }
+        repeat(RelaySendPacer.BURST) { manager.sendEvent(event(), listOf(strictUrl), ttlMs = 500) }
+        val wanted = event()
+        manager.sendEvent(wanted, listOf(strictUrl))
+        pass(RelaySendPacer.INTERVAL_MS)
+        val relay = relays.getValue(strictUrl)
+        assertEquals(RelaySendPacer.BURST + 1, relay.accepted.size)
+        assertEquals(wanted.id, relay.accepted.last())
     }
 
     @Test
@@ -213,6 +298,7 @@ class NostrRelayRateLimitRobolectricTest {
     private inner class StrictRelay(var perMinute: Int?) {
         val accepted = mutableListOf<String>()
         var refused = 0
+        var onNextEvent: (() -> Unit)? = null
         private val takenAtMs = mutableListOf<Long>()
         private var socket: Socket? = null
 
@@ -235,6 +321,10 @@ class NostrRelayRateLimitRobolectricTest {
             override fun send(text: String): Boolean {
                 val message = JsonParser.parseString(text).asJsonArray
                 if (message[0].asString != "EVENT") return true
+                onNextEvent?.let {
+                    onNextEvent = null
+                    it()
+                }
                 val id = message[1].asJsonObject["id"].asString
                 takenAtMs.removeAll { nowMs - it >= 60_000 }
                 val isTaken = perMinute?.let { takenAtMs.size < it } != false
