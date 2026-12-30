@@ -406,6 +406,8 @@ internal fun MediaCaptureSheet(
                 return@launch
             }
             captureRef.set(capture)
+            captureHasAudio = capture.hasAudio
+            if (audioEnabled && !capture.hasAudio) toast(R.string.walkie_failed)
             startedAt = System.currentTimeMillis()
             phase = CapturePhase.RUNNING
             if (stopWhenStarted) finish(canceled = false)

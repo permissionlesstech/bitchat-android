@@ -89,6 +89,8 @@ class VoiceRecorder(
     }
 
     private fun startClassic(classicBurstID: ByteArray?): File? {
+        var opened: MediaRecorder? = null
+        var target: File? = null
         return try {
             val dir = File(context.filesDir, "voicenotes/outgoing").apply { mkdirs() }
             val hex = classicBurstID
@@ -100,7 +102,9 @@ class VoiceRecorder(
                 "voice_" + SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date()) + ".m4a"
             }
             val file = File(dir, name)
+            target = file
             val rec = MediaRecorder()
+            opened = rec
             rec.setAudioSource(MediaRecorder.AudioSource.MIC)
             rec.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
             rec.setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
@@ -120,6 +124,9 @@ class VoiceRecorder(
             file
         } catch (e: Exception) {
             Log.e(TAG, "Failed to start recording: ${e.message}")
+            // Without a microphone every attempt ends here, so leave nothing behind.
+            runCatching { opened?.release() }
+            runCatching { target?.delete() }
             null
         }
     }

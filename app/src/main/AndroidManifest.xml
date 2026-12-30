@@ -72,6 +72,8 @@
     <!-- Device support hint for Wi‑Fi Aware (optional) -->
     <uses-feature android:name="android.hardware.wifi.aware" android:required="false" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
+    <!-- RECORD_AUDIO alone would make Google Play hide the app from devices without a microphone -->
+    <uses-feature android:name="android.hardware.microphone" android:required="false" />
 
     <permission
         android:name="com.bitchat.android.permission.FORCE_FINISH"

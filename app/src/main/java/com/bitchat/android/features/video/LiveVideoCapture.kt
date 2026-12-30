@@ -199,6 +199,10 @@ class LiveVideoCapture(
     private var syntheticThread: Thread? = null
     private var senderThread: Thread? = null
 
+    /** Whether this capture has sound. Known once [start] returns: the microphone may not open. */
+    @Volatile var hasAudio = false
+        private set
+
     val isRunning: Boolean get() = running.get()
     val outputWidth: Int get() = quality.width
     val outputHeight: Int get() = quality.height
@@ -262,7 +266,6 @@ class LiveVideoCapture(
             val file = File(outputDirectory, fileNameFor(streamID))
             file.delete()
             outputFile = file
-            writer = Mp4Writer(file, audioEnabled)
             val live = target != null
             val videoEncoder = VideoEncoder(
                 quality.width,
@@ -284,8 +287,17 @@ class LiveVideoCapture(
                     opus = runCatching { OpusEncoder(quality.audioBitrate) }.getOrNull()
                     if (opus != null) audioCodec = LiveVideoAudioCodec.OPUS_16K_MONO
                 }
-                if (!synthetic) audioRecord = openMicrophone()
+                if (!synthetic && !startMicrophone()) {
+                    aac?.release()
+                    aac = null
+                    opus?.release()
+                    opus = null
+                    audioCodec = LiveVideoAudioCodec.NONE
+                }
             }
+            hasAudio = aac != null
+            // An audio track that never gets a sample can spoil the whole MP4, so leave it out.
+            writer = Mp4Writer(file, hasAudio)
             val streamConfig = LiveVideoConfig(
                 videoEncoder.videoCodec,
                 quality.width,
@@ -307,7 +319,7 @@ class LiveVideoCapture(
                 senderThread = Thread(::senderLoop, "bitchat-video-sender").also(Thread::start)
             }
             videoDrainThread = Thread(::videoDrainLoop, "bitchat-video-encoder").also(Thread::start)
-            if (audioEnabled) audioThread = Thread(::audioLoop, "bitchat-video-audio").also(Thread::start)
+            if (hasAudio) audioThread = Thread(::audioLoop, "bitchat-video-audio").also(Thread::start)
             if (synthetic) syntheticThread = Thread(::syntheticLoop, "bitchat-video-synthetic").also(Thread::start)
             file
         } catch (error: Exception) {
@@ -452,6 +464,15 @@ class LiveVideoCapture(
         }
     }
 
+    /** False on a device without a working microphone, where the pictures are still worth having. */
+    private fun startMicrophone(): Boolean = try {
+        audioRecord = openMicrophone()
+        true
+    } catch (error: Exception) {
+        Log.w(TAG, "No microphone; recording without sound: ${error.message}")
+        false
+    }
+
     @SuppressLint("MissingPermission")
     private fun openMicrophone(): AudioRecord {
         val minBuffer = AudioRecord.getMinBufferSize(
@@ -471,7 +492,13 @@ class LiveVideoCapture(
             record.release()
             error("AudioRecord did not initialize")
         }
-        record.startRecording()
+        try {
+            record.startRecording()
+            if (record.recordingState != AudioRecord.RECORDSTATE_RECORDING) error("AudioRecord did not start")
+        } catch (error: Exception) {
+            record.release()
+            throw error
+        }
         return record
     }
 
