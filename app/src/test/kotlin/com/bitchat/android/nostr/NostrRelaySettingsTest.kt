@@ -90,6 +90,17 @@ class NostrRelaySettingsTest {
     }
 
     @Test
+    fun `escaped path can be stored and removed`() {
+        val added = NostrRelaySettings.add("wss://relay.example.com/private%23relay", builtIn)
+        assertEquals(
+            NostrRelaySettings.AddResult.Success("wss://relay.example.com/private%23relay"),
+            added
+        )
+        NostrRelaySettings.remove("wss://relay.example.com/private%23relay")
+        assertTrue(NostrRelaySettings.customRelays().isEmpty())
+    }
+
+    @Test
     fun `reset clears the store`() {
         NostrRelaySettings.add("relay.example.com", builtIn)
         NostrRelaySettings.reset()

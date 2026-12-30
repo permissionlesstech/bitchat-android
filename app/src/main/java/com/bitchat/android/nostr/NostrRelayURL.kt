@@ -42,9 +42,11 @@ object NostrRelayURL {
         }
 
         val port = uri.port.takeIf { it > 0 && it != dropPort }
-        var path = uri.path.orEmpty()
+        // rawPath / rawQuery keep percent escapes. URI.path and URI.query decode them, so
+        // `?token=a%26b` would split into two parameters and `/private%23relay` would become a fragment.
+        var path = uri.rawPath.orEmpty()
         if (path == "/") path = ""
-        val query = uri.query?.takeIf { it.isNotEmpty() }?.let { "?$it" }.orEmpty()
+        val query = uri.rawQuery?.takeIf { it.isNotEmpty() }?.let { "?$it" }.orEmpty()
         val portPart = port?.let { ":$it" }.orEmpty()
 
         return "$scheme://$rawHost$portPart$path$query"

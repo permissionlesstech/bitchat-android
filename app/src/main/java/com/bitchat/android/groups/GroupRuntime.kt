@@ -10,6 +10,7 @@ import com.bitchat.android.nostr.NostrEvent
 import com.bitchat.android.nostr.NostrFilter
 import com.bitchat.android.nostr.NostrKind
 import com.bitchat.android.nostr.NostrRelayManager
+import com.bitchat.android.nostr.NostrRelaySettings
 import com.bitchat.android.service.MeshForegroundService
 import com.bitchat.android.service.notifications.NotificationManager
 import com.bitchat.android.services.ContactIdentityResolver
@@ -62,7 +63,10 @@ class GroupRuntime private constructor(context: Context) :
         relays.sendEventConfirmed(
             event,
             queueConnectingInboxes = false,
-            deliveryGuard = isAllowed
+            deliveryGuard = isAllowed,
+            // Custom relays may carry the report for members who added the same URL, but Crew
+            // lookup always searches the built-in set. Only a default relay's OK may clear the outbox.
+            confirmRelayUrls = NostrRelayManager.defaultRelays()
         ) { isAccepted -> post { onResult(isAccepted) } }
 
     /** Opens reports away from the thread of the group state, one at a time. */
@@ -136,7 +140,8 @@ class GroupRuntime private constructor(context: Context) :
     }
 
     private val reportRelays = object : CrewReportSearch.Relays {
-        override val urls get() = NostrRelayManager.defaultRelays()
+        override val urls
+            get() = (NostrRelayManager.defaultRelays() + NostrRelaySettings.customRelays()).distinct()
 
         override fun subscribe(
             url: String,

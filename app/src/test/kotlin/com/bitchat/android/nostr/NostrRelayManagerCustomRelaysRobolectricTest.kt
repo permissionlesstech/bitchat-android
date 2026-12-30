@@ -2,10 +2,12 @@ package com.bitchat.android.nostr
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
+import com.bitchat.android.geohash.LiveLocationPrivacyGate
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import okhttp3.Protocol
 import okhttp3.Request
@@ -51,6 +53,7 @@ class NostrRelayManagerCustomRelaysRobolectricTest {
     fun tearDown() {
         NostrRelaySettings.reset()
         NostrRelaySettings.resetForTests()
+        LiveLocationPrivacyGate.update(false)
         scope.cancel()
     }
 
@@ -139,6 +142,112 @@ class NostrRelayManagerCustomRelaysRobolectricTest {
                 listOf(NostrRelayManager.Relay(url = customUrl, isConnected = true))
             )
         )
+    }
+
+    @Test
+    fun `adding a custom relay already held for a geohash publishes DM connectivity`() {
+        val geoUrl = "wss://geo-and-custom.example.org"
+        val geoManager = NostrRelayManager(
+            webSocketFactory = { factory },
+            scope = scope,
+            monotonicClockMs = { 1_000L },
+            awaitTorRoute = { true },
+            closestRelaysForGeohash = { _, _ -> listOf(geoUrl) }
+        )
+        geoManager.connect()
+        dispatcher.scheduler.runCurrent()
+        geoManager.ensureGeohashRelaysConnected("u4pruy", nRelays = 1, includeDefaults = false)
+        dispatcher.scheduler.runCurrent()
+
+        val geoSocket = factory.sockets.single { it.url == geoUrl }
+        geoSocket.open()
+        dispatcher.scheduler.runCurrent()
+        assertFalse(geoManager.isDirectMessageRelayConnected)
+
+        val snapshots = mutableListOf<List<NostrRelayManager.Relay>>()
+        val collectJob = scope.launch { geoManager.relays.collect { snapshots += it } }
+        dispatcher.scheduler.runCurrent()
+        val before = snapshots.size
+
+        assertTrue(
+            NostrRelaySettings.add(geoUrl, NostrRelayManager.builtInRelayUrls)
+                is NostrRelaySettings.AddResult.Success
+        )
+        geoManager.syncCustomRelays()
+        dispatcher.scheduler.runCurrent()
+
+        assertTrue(geoManager.isDirectMessageRelayConnected)
+        assertTrue(snapshots.size > before)
+        assertTrue(snapshots.last().any { it.url == geoUrl && it.isConnected && it.isDirectMessageRelay })
+        collectJob.cancel()
+    }
+
+    @Test
+    fun `removing a custom relay restores live-location gating`() {
+        val liveUrl = "wss://live-custom.example.org"
+        val geoManager = NostrRelayManager(
+            webSocketFactory = { factory },
+            scope = scope,
+            monotonicClockMs = { 1_000L },
+            awaitTorRoute = { true },
+            closestRelaysForGeohash = { _, _ -> listOf(liveUrl) }
+        )
+        geoManager.connect()
+        dispatcher.scheduler.runCurrent()
+
+        LiveLocationPrivacyGate.update(true)
+        val liveToken = requireNotNull(LiveLocationPrivacyGate.captureToken())
+        geoManager.ensureGeohashRelaysConnected(
+            geohash = "u4pruy",
+            nRelays = 1,
+            includeDefaults = false,
+            liveLocationToken = liveToken
+        )
+        dispatcher.scheduler.runCurrent()
+        val liveSocket = factory.sockets.single { it.url == liveUrl }
+        liveSocket.open()
+
+        assertTrue(
+            NostrRelaySettings.add(liveUrl, NostrRelayManager.builtInRelayUrls)
+                is NostrRelaySettings.AddResult.Success
+        )
+        geoManager.syncCustomRelays()
+        dispatcher.scheduler.runCurrent()
+
+        NostrRelaySettings.remove(liveUrl)
+        geoManager.syncCustomRelays()
+        dispatcher.scheduler.runCurrent()
+        assertFalse(liveSocket.closed)
+
+        LiveLocationPrivacyGate.update(false)
+        dispatcher.scheduler.runCurrent()
+
+        assertTrue(liveSocket.closed)
+        assertFalse(geoManager.getRelayStatuses().any { it.url == liveUrl })
+    }
+
+    @Test
+    fun `custom relay OK does not confirm when confirmation is limited to default relays`() {
+        val customUrl = "wss://crew-custom.example.org"
+        NostrRelaySettings.add(customUrl, NostrRelayManager.builtInRelayUrls)
+        manager.syncCustomRelays()
+        manager.connect()
+        dispatcher.scheduler.runCurrent()
+
+        val customSocket = factory.sockets.single { it.url == customUrl }
+        customSocket.open()
+
+        val event = sampleEvent("crew-default-confirm-1")
+        var confirmed: Boolean? = null
+        manager.sendEventConfirmed(
+            event,
+            confirmRelayUrls = NostrRelayManager.defaultRelays()
+        ) { accepted -> confirmed = accepted }
+        dispatcher.scheduler.runCurrent()
+
+        assertTrue(customSocket.sentMessages.any { it.contains(event.id) })
+        customSocket.receive("""["OK","${event.id}",true,""]""")
+        assertEquals(false, confirmed)
     }
 
     private fun sampleEvent(id: String): NostrEvent = NostrEvent(

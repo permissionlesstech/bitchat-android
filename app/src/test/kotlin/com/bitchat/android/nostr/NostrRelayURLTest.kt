@@ -86,4 +86,22 @@ class NostrRelayURLTest {
             NostrRelayURL.normalized("wss://relay.example.com:8443")
         )
     }
+
+    @Test
+    fun `percent escaped path and query are preserved`() {
+        assertEquals(
+            "wss://relay.example.com/private%23relay",
+            NostrRelayURL.normalized("wss://relay.example.com/private%23relay")
+        )
+        assertEquals(
+            "wss://relay.example.com?token=a%26b",
+            NostrRelayURL.normalized("wss://relay.example.com?token=a%26b")
+        )
+        assertEquals(
+            "wss://relay.example.com/my%20relay",
+            NostrRelayURL.normalized("wss://relay.example.com/my%20relay")
+        )
+        val escaped = NostrRelayURL.normalized("wss://relay.example.com/private%23relay?token=a%26b")
+        assertEquals(escaped, NostrRelayURL.normalized(escaped!!))
+    }
 }

@@ -50,7 +50,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.PlainTooltip
@@ -97,7 +96,9 @@ import com.bitchat.android.core.ui.component.paper.PaperDialogAction
 import com.bitchat.android.core.ui.component.paper.PaperDivider
 import com.bitchat.android.core.ui.component.paper.PaperDot
 import com.bitchat.android.core.ui.component.paper.PaperGroup
+import com.bitchat.android.core.ui.component.paper.PaperIconButton
 import com.bitchat.android.core.ui.component.paper.PaperReveal
+import com.bitchat.android.core.ui.component.paper.PaperRevealRows
 import com.bitchat.android.core.ui.component.paper.PaperRevealStyle
 import com.bitchat.android.core.ui.component.paper.PaperRow
 import com.bitchat.android.core.ui.component.paper.PaperRowIcon
@@ -1309,76 +1310,80 @@ private fun CustomNostrRelaysSection(modifier: Modifier = Modifier) {
             )
         }
 
-        customRelays.forEach { relay ->
+        PaperReveal(visible = customRelays.isNotEmpty()) {
             PaperDivider(startInset = PaperRowDividerInset)
+        }
+        PaperRevealRows(
+            items = customRelays,
+            itemKey = { it },
+            dividerInset = PaperRowDividerInset
+        ) { relay ->
             PaperRow(
                 title = relay,
                 leading = { PaperRowIcon(icon = PaperIcons.Link) },
                 trailing = {
-                    IconButton(
+                    PaperIconButton(
+                        icon = PaperIcons.Trash,
+                        contentDescription = stringResource(R.string.about_nostr_relays_remove_cd),
                         onClick = {
                             NostrRelaySettings.remove(relay)
                             NostrRelayManager.shared.syncCustomRelays()
                             relayError = null
-                        }
-                    ) {
-                        Icon(
-                            imageVector = PaperIcons.Trash,
-                            contentDescription = stringResource(R.string.about_nostr_relays_remove_cd),
-                            tint = palette.accentRed
-                        )
-                    }
+                        },
+                        flat = true,
+                        tint = palette.accentRed
+                    )
                 }
             )
         }
 
-        if (customRelays.size < NostrRelaySettings.maxCustomRelays) {
-            PaperDivider(startInset = PaperRowDividerInset)
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = PaperSpacing.Card, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                OutlinedTextField(
-                    value = relayInput,
-                    onValueChange = {
-                        relayInput = it
-                        relayError = null
-                    },
-                    modifier = Modifier.weight(1f),
-                    placeholder = {
-                        Text(
-                            text = stringResource(R.string.about_nostr_relays_placeholder),
-                            style = MaterialTheme.typography.bodySmall
-                        )
-                    },
-                    singleLine = true,
-                    textStyle = MaterialTheme.typography.bodySmall,
-                    shape = PaperShapes.CardSmall,
-                    colors = paperTextFieldColors(),
-                    keyboardOptions = KeyboardOptions(
-                        keyboardType = KeyboardType.Uri,
-                        imeAction = ImeAction.Done,
-                        autoCorrectEnabled = false
-                    ),
-                    keyboardActions = KeyboardActions(onDone = { addRelay() })
-                )
-                IconButton(
-                    onClick = { addRelay() },
-                    enabled = relayInput.trim().isNotEmpty()
+        PaperReveal(visible = customRelays.size < NostrRelaySettings.maxCustomRelays) {
+            Column {
+                PaperDivider(startInset = PaperRowDividerInset)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = PaperSpacing.Card, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Icon(
-                        imageVector = PaperIcons.Plus,
+                    OutlinedTextField(
+                        value = relayInput,
+                        onValueChange = {
+                            relayInput = it
+                            relayError = null
+                        },
+                        modifier = Modifier.weight(1f),
+                        placeholder = {
+                            Text(
+                                text = stringResource(R.string.about_nostr_relays_placeholder),
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                        },
+                        singleLine = true,
+                        textStyle = MaterialTheme.typography.bodySmall,
+                        shape = PaperShapes.CardSmall,
+                        colors = paperTextFieldColors(),
+                        keyboardOptions = KeyboardOptions(
+                            keyboardType = KeyboardType.Uri,
+                            imeAction = ImeAction.Done,
+                            autoCorrectEnabled = false
+                        ),
+                        keyboardActions = KeyboardActions(onDone = { addRelay() })
+                    )
+                    PaperIconButton(
+                        icon = PaperIcons.Plus,
                         contentDescription = stringResource(R.string.about_nostr_relays_add_cd),
+                        onClick = { addRelay() },
+                        flat = true,
+                        enabled = relayInput.trim().isNotEmpty(),
                         tint = if (relayInput.trim().isNotEmpty()) palette.action else palette.inkFaint
                     )
                 }
             }
         }
 
-        relayError?.let { reason ->
+        PaperReveal(relayError) { reason ->
             val err = when (reason) {
                 NostrRelaySettings.AddFailure.Malformed ->
                     stringResource(R.string.about_nostr_relays_error_malformed)

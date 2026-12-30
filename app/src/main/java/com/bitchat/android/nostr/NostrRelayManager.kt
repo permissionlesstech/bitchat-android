@@ -157,7 +157,8 @@ class NostrRelayManager internal constructor(
         var messagesReceived: Int = 0,
         var reconnectAttempts: Int = 0,
         var lastDisconnectedAt: Long? = null,
-        var nextReconnectTime: Long? = null
+        var nextReconnectTime: Long? = null,
+        var isDirectMessageRelay: Boolean = false
     )
     
     // Published state
@@ -1075,7 +1076,7 @@ class NostrRelayManager internal constructor(
         try {
             relaysList.addAll(DEFAULT_RELAYS.map { Relay(it) })
             nonLiveRelayUrls.addAll(DEFAULT_RELAYS)
-            _relays.value = relaysList.map { it.copy() }
+            updateRelaysList()
             updateConnectionStatus()
             LiveLocationPrivacyGate.addRevocationListener(::revokeLiveLocationAccess)
             scope.launch {
@@ -1145,9 +1146,21 @@ class NostrRelayManager internal constructor(
                 ownerRelayLeases.values.any { url in it.relayUrls } ||
                 synchronized(ephemeralUplinkRelays) { url in ephemeralUplinkRelays } ||
                 activeSubscriptions.values.any { info -> info.targetRelayUrls?.contains(url) == true }
+            // Adding a custom URL put it in nonLiveRelayUrls, which skips live-location tokens.
+            // Dropping the custom must restore that gating even when a geohash or lease keeps the socket.
+            if (!isHeldForNonLiveUse(url)) {
+                nonLiveRelayUrls.remove(url)
+                val liveToken = liveLocationTokenHolding(url)
+                if (liveToken != null) {
+                    liveLocationRelayTokens[url] = liveToken
+                } else {
+                    liveLocationRelayTokens.remove(url)
+                }
+            }
             if (!stillNeeded) {
                 backgroundThrottledRelays.remove(url)
                 nonLiveRelayUrls.remove(url)
+                liveLocationRelayTokens.remove(url)
                 reconnectJobs.remove(url)?.cancel()
                 connections.remove(url)?.close(1000, "Custom relay removed")
                 subscriptions.remove(url)
@@ -1447,6 +1460,7 @@ class NostrRelayManager internal constructor(
         deliveryGuard: (() -> Boolean)? = null,
         owner: String? = null,
         ttlMs: Long? = null,
+        confirmRelayUrls: Collection<String>? = null,
         onResult: (Boolean) -> Unit
     ) {
         if (deliveryGuard?.invoke() == false) {
@@ -1482,7 +1496,23 @@ class NostrRelayManager internal constructor(
                 )
             }
         }
-        publishConfirmations.expect(event.id, connectedUrls, onResult)
+        val confirmationUrls = if (confirmRelayUrls != null) {
+            connectedUrls.intersect(confirmRelayUrls.toSet())
+        } else {
+            connectedUrls
+        }
+        if (confirmationUrls.isEmpty()) {
+            // Custom sockets may still take the event, but their OK must not clear a Crew
+            // outbox: confirmation stays on the built-in relays every member can search.
+            scope.launch {
+                sockets.forEach { (relayUrl, webSocket) ->
+                    sendToRelay(event, webSocket, relayUrl, deliveryGuard = deliveryGuard)
+                }
+            }
+            consumePendingGiftWrap(event.id)
+            return onResult(false)
+        }
+        publishConfirmations.expect(event.id, confirmationUrls, onResult)
         scope.launch {
             sockets.forEach { (relayUrl, webSocket) ->
                 if (deliveryGuard?.invoke() == false || !sendToRelay(event, webSocket, relayUrl, deliveryGuard = deliveryGuard)) {
@@ -2418,8 +2448,50 @@ class NostrRelayManager internal constructor(
         return true
     }
 
+    private fun isHeldForNonLiveUse(url: String): Boolean {
+        if (url in DEFAULT_RELAYS || url in customRelayUrls) return true
+        if (geohashToRelays.any { (geohash, urls) ->
+                url in urls && !liveGeohashTokens.containsKey(geohash)
+            }
+        ) {
+            return true
+        }
+        if (synchronized(directMessageExtraRelayUrls) { directMessageExtraRelayUrls.containsKey(url) }) {
+            return true
+        }
+        if (hasNonLiveLeaseFor(url)) return true
+        return activeSubscriptions.values.any { info ->
+            info.liveLocationToken == null && info.targetRelayUrls?.contains(url) == true
+        }
+    }
+
+    private fun liveLocationTokenHolding(url: String): Long? {
+        liveLocationRelayTokens[url]?.let { return it }
+        geohashToRelays.forEach { (geohash, urls) ->
+            if (url in urls) liveGeohashTokens[geohash]?.let { return it }
+        }
+        ownerRelayLeases.values.forEach { lease ->
+            if (url in lease.relayUrls) lease.liveLocationToken?.let { return it }
+        }
+        synchronized(ephemeralUplinkRelays) {
+            ephemeralUplinkRelays[url]?.liveLocationToken
+        }?.let { return it }
+        activeSubscriptions.values.forEach { info ->
+            if (info.targetRelayUrls?.contains(url) == true) {
+                info.liveLocationToken?.let { return it }
+            }
+        }
+        return null
+    }
+
     private fun updateRelaysList() {
-        _relays.value = synchronized(relaysList) { relaysList.map { it.copy() } }
+        _relays.value = synchronized(relaysList) {
+            relaysList.map { relay ->
+                relay.copy(
+                    isDirectMessageRelay = relay.url in DEFAULT_RELAYS || relay.url in customRelayUrls
+                )
+            }
+        }
     }
     
     private fun updateConnectionStatus() {
