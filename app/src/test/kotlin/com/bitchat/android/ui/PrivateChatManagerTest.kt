@@ -359,6 +359,32 @@ class PrivateChatManagerTest {
     }
 
     @Test
+    fun `a block reaches both sides of someone whose Nostr key is only claimed`() {
+        val app = RuntimeEnvironment.getApplication()
+        val prefs = app.getSharedPreferences("pcm-claim-${UUID.randomUUID()}", Context.MODE_PRIVATE)
+        FavoritesPersistenceService.initializeForTesting(SecureIdentityStateManager(prefs, testOnly = true))
+        val favorites = FavoritesPersistenceService.shared
+        val noiseKey = ByteArray(32) { 0x51 }
+        val fingerprint = ContactIdentityResolver.fingerprintHex(noiseKey)
+        val contactID = ContactIdentityResolver.contactConversationIdForNoiseKey(noiseKey)
+        val nostrPubkey = NostrIdentity.generate().publicKeyHex
+        val nostrChatID = "nostr_${nostrPubkey.take(16)}"
+        GeohashAliasRegistry.put(nostrChatID, nostrPubkey)
+        favorites.updateNostrPublicKey(noiseKey, nostrPubkey, isProven = false)
+
+        assertEquals(setOf(nostrPubkey), manager.nostrPubkeysOf(contactID))
+        assertTrue(manager.blockPeer(nostrChatID, mock()))
+        assertTrue(dataManager.isUserBlocked(fingerprint))
+        assertTrue(manager.isPeerBlocked(nostrChatID))
+
+        // Once the owner has proven the key, a block of the claimant leaves them alone.
+        favorites.updateNostrPublicKey(ByteArray(32) { 0x52 }, nostrPubkey)
+        assertTrue(manager.isPeerBlocked(contactID))
+        assertFalse(manager.isPeerBlocked(nostrChatID))
+        assertTrue(manager.nostrPubkeysOf(contactID).isEmpty())
+    }
+
+    @Test
     fun `blocking from a screen leaves no notice in the chat`() {
         val contactID = ContactIdentityResolver.contactConversationIdForNoiseKey(ByteArray(32) { 0x46 })
         val meshService = mock<MeshService>()

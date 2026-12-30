@@ -539,7 +539,10 @@ object FriendInviteSupport {
             return false
         }
 
-        if (storedNpubHex == incomingHex) {
+        // Whoever holds the Noise key named this npub over a session, and now the npub signed for them.
+        val claimedNpubHex = favorites.getFavoriteStatus(noiseKey)?.claimedNostrPublicKey
+            ?.let(ContactIdentityResolver::nostrPubkeyHex)
+        if (storedNpubHex == incomingHex || claimedNpubHex == incomingHex) {
             return true
         }
 

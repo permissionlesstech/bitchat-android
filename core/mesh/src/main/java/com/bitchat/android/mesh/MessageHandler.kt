@@ -892,8 +892,11 @@ class MessageHandler(private val myPeerID: String, private val appContext: andro
                 // The session proves who favorited us, so that counts even if their npub does not.
                 val changed = favorites.updatePeerFavoritedUs(noiseKey, control.isFavorite)
                 if (validNpub != null) {
-                    favorites.updateNostrPublicKey(noiseKey, validNpub)
-                    favorites.updateNostrPublicKeyForPeerID(fromPeerID, validNpub)
+                    favorites.updateNostrPublicKey(
+                        noisePublicKey = noiseKey,
+                        nostrPubkey = validNpub,
+                        isProven = FavoriteControlMessage.hasSignedIdentityBundle(content)
+                    )
                 }
                 // A repeated control (e.g. re-sent on reconnect) changes nothing worth announcing.
                 if (!changed) return

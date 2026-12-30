@@ -1340,6 +1340,29 @@ class MessageHandlerTest {
         }
     }
 
+    @Test
+    fun `an unsigned npub counts only once we favorite whoever claims it`() {
+        val prefs = RuntimeEnvironment.getApplication()
+            .getSharedPreferences("mesh-favorite-claim-test", android.content.Context.MODE_PRIVATE)
+        prefs.edit().clear().commit()
+        FavoritesPersistenceService.initializeForTesting(SecureIdentityStateManager(prefs, testOnly = true))
+        try {
+            val favorites = FavoritesPersistenceService.shared
+            val npub = requireNotNull(ContactIdentityResolver.npubFromHex("44".repeat(32)))
+            whenever(delegate.getPeerInfo(peerID)).thenReturn(verifiedPeerInfo())
+
+            receivePrivateMessage("[FAVORITED]:$npub")
+            assertTrue(favorites.getFavoriteStatus(noiseKey)?.theyFavoritedUs == true)
+            assertNull(favorites.findNostrPubkey(noiseKey))
+            assertNull(favorites.findNoiseKey(npub))
+
+            favorites.updateFavoriteStatus(noiseKey, "peer", isFavorite = true)
+            assertEquals(npub, favorites.findNostrPubkey(noiseKey))
+        } finally {
+            FavoritesPersistenceService.resetForTesting()
+        }
+    }
+
     private fun receivePrivateMessage(content: String) = runBlocking {
         val message = requireNotNull(PrivateMessagePacket("message-id", content).encode())
         whenever(delegate.decryptFromPeer(any(), eq(peerID))).thenReturn(

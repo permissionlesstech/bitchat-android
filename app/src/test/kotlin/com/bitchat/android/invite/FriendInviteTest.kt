@@ -360,6 +360,36 @@ class FriendInviteTest {
     }
 
     @Test
+    fun `someone who named their npub without a signature can prove it with an invite`() {
+        val app = RuntimeEnvironment.getApplication()
+        val prefs = app.getSharedPreferences("invite-claim-test", Context.MODE_PRIVATE)
+        prefs.edit().clear().commit()
+        val identityManager = SecureIdentityStateManager(prefs, testOnly = true)
+        FavoritesPersistenceService.initializeForTesting(identityManager)
+        val favorites = FavoritesPersistenceService.shared
+        val noiseKey = ByteArray(32) { (it + 0x20).toByte() }
+        val nostr = NostrIdentity.generate()
+        fun canBind(identity: NostrIdentity): Boolean {
+            val invite = requireNotNull(FriendInvite.makeSigned("bob", noiseKey, ByteArray(32) { 7 }, identity))
+            return FriendInviteSupport.canBindNostrIdentityFromUnauthenticatedChannel(
+                noiseKey = invite.noisePublicKey,
+                signingKey = invite.signingPublicKey,
+                nostrNpub = invite.nostrNpub,
+                hasVerifiedEd25519Binding = invite.hasVerifiedEd25519Binding,
+                favorites = favorites,
+                identityManager = identityManager
+            )
+        }
+
+        favorites.updatePeerFavoritedUs(noiseKey, true)
+        assertFalse(canBind(nostr))
+
+        favorites.updateNostrPublicKey(noiseKey, nostr.npub, isProven = false)
+        assertTrue(canBind(nostr))
+        assertFalse(canBind(NostrIdentity.generate()))
+    }
+
+    @Test
     fun `a name cannot turn the text around it or break the line`() {
         assertEquals("alice", FriendInvite.sanitizedNickname("\u202Eal\u2066i\nce\u0000\u200F"))
         assertEquals("friend", FriendInvite.sanitizedNickname("\u202E\n"))

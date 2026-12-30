@@ -727,10 +727,6 @@ class NostrDirectMessageHandler(
                         identityManager = identityManager,
                         peerInteropStore = peerInteropStore
                     )
-                    FavoritesPersistenceService.shared.updateNostrPublicKeyForPeerID(
-                        verifiedInvite.shortPeerID,
-                        verifiedInvite.nostrNpub
-                    )
                     noiseKey = verifiedInvite.noisePublicKey
                     acceptedInvite = verifiedInvite
                 }

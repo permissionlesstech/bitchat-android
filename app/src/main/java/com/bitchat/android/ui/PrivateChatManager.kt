@@ -191,6 +191,11 @@ class PrivateChatManager(
                 ?.let { add(it.lowercase()) }
             resolution?.nostrPubkey?.let(ContactIdentityResolver::nostrPubkeyHex)
                 ?.let { add(it.lowercase()) }
+            resolution?.let {
+                runCatching {
+                    FavoritesPersistenceService.shared.findNostrPubkeyOrClaim(it.conversationID)
+                }.getOrNull()
+            }?.let(ContactIdentityResolver::nostrPubkeyHex)?.let { add(it.lowercase()) }
             GeohashAliasRegistry.get(peerID)?.let(ContactIdentityResolver::nostrPubkeyHex)
                 ?.let { add(it.lowercase()) }
         }
@@ -288,7 +293,11 @@ class PrivateChatManager(
                     ContactIdentityResolver.fingerprintHex(it)
                 }
             } else {
-                null
+                nostrPubkeysOf(peerID).firstNotNullOfOrNull { pubkey ->
+                    runCatching {
+                        FavoritesPersistenceService.shared.findNoiseKeyOrClaimant(pubkey)
+                    }.getOrNull()
+                }?.let(ContactIdentityResolver::fingerprintHex)
             }
     }
 
