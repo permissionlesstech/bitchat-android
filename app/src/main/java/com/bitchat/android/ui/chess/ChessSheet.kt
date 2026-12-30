@@ -653,7 +653,7 @@ private fun ChessMatchScreen(
                 ) {
                     Text("Waiting for ${session.opponentName}…", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp)
                     Text("Challenge sent over bitchat", color = ChessThemeColors.TextSecondary, fontSize = 13.sp)
-                )
+                }
             } else if (session.status == ChessMatchStatus.FINISHED && isViewingLive) {
                 GameOverCard(
                     session = session,
