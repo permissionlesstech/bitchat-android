@@ -28,7 +28,9 @@ data class RadarMember(
     val east: Float,
     val north: Float,
     /** The radar is centered on them. */
-    val isCenter: Boolean = false
+    val isCenter: Boolean = false,
+    /** This is where they were some time ago, not where they are. */
+    val isPast: Boolean = false
 )
 
 /** What sits in the middle of the radar while that is not a member. */
@@ -190,12 +192,12 @@ class CrewRadarMotion {
 
     private class Targets(val nowNanos: Long, val version: Int, val urgentColor: Color, val list: List<RadarTarget>)
 
-    /** Whom the beam passes, where they are now. Asked every frame, so kept until something moves. */
+    /** Whom the beam finds, where they are now, which leaves out who was there earlier. Asked every frame, so kept until something moves. */
     fun targets(urgentColor: Color): List<RadarTarget> {
         val now = nowNanos
         targets?.takeIf { it.nowNanos == now && it.version == version && it.urgentColor == urgentColor }
             ?.let { return it.list }
-        val list = dots().filterNot { it.member.isCenter }.map { dot ->
+        val list = dots().filterNot { it.member.isCenter || it.member.isPast }.map { dot ->
             RadarTarget(
                 id = dot.member.id,
                 bearing = Math.toDegrees(atan2(dot.offset.x, -dot.offset.y).toDouble()).toFloat(),
