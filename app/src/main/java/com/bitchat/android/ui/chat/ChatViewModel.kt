@@ -1,5 +1,6 @@
 package com.bitchat.android.ui.chat
 
+import com.bitchat.android.favorites.FavoritesPersistenceService
 import com.bitchat.android.chat.attachmentChat
 import com.bitchat.android.chat.notice
 import com.bitchat.android.chat.privateComposerKey
@@ -43,6 +44,7 @@ import com.bitchat.android.chat.session.PrivateChatSession
 import com.bitchat.android.chat.session.PublicTimeline
 import com.bitchat.android.language.appStrings
 import com.bitchat.android.model.PeerIdentity
+import com.bitchat.android.di.ChatSessionModule
 import com.bitchat.android.services.ContactIdentityResolver
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Dispatchers
@@ -99,6 +101,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.io.File
+import javax.inject.Provider
 import javax.inject.Inject
 import com.bitchat.android.services.DataManager
 import com.bitchat.android.service.notifications.NotificationManager
@@ -270,7 +273,13 @@ class ChatViewModel @Inject constructor(
                 meshAccess = meshAccess,
                 sessionScope = sessionScope
             )
+            val routerBinder = ChatSessionModule.provideRouterBinder(application)
+            val favoritesProvider = Provider {
+                FavoritesPersistenceService.shared
+            }
             val contactFavorites = ContactFavorites(
+                routerBinder = routerBinder,
+                favoritesProvider = favoritesProvider,
                 application = application,
                 state = state,
                 dataManager = dataManager,
@@ -292,6 +301,8 @@ class ChatViewModel @Inject constructor(
                 sessionScope = sessionScope
             )
             val messageSender = MessageSender(
+                routerBinder = routerBinder,
+                favoritesProvider = favoritesProvider,
                 application = application,
                 state = state,
                 messageManager = messageManager,
@@ -308,6 +319,7 @@ class ChatViewModel @Inject constructor(
                 sessionScope = sessionScope
             )
             val chatSessionStartup = ChatSessionStartup(
+                routerBinder = routerBinder,
                 application = application,
                 state = state,
                 dataManager = dataManager,

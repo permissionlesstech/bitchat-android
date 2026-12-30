@@ -231,9 +231,7 @@ class MeshPacketPipelineTest {
         val sorted = GCSFilter.decodeToSortedSet(params.p, params.m, params.data)
         val encodedCount = (params.m ushr params.p).toInt().coerceAtMost(ids.size)
         for (i in 0 until encodedCount) {
-            val v = GCSFilter.h64(ids[i]) % params.m
-            val nonZero = if (v == 0L) 1L else v
-            assertTrue("encoded id $i must be present", GCSFilter.contains(sorted, nonZero))
+            assertTrue("encoded id $i must be present", GCSFilter.mightContain(sorted, ids[i], params.m))
         }
     }
 

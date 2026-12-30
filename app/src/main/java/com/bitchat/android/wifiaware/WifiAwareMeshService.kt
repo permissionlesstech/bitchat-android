@@ -13,7 +13,7 @@ import android.util.Log
 import androidx.annotation.RequiresApi
 import androidx.annotation.RequiresPermission
 import androidx.core.content.ContextCompat
-import com.bitchat.android.crypto.EncryptionService
+import com.bitchat.android.mesh.meshEncryptionService
 import com.bitchat.android.mesh.DirectLinkAnnouncementPolicy
 import com.bitchat.android.mesh.FragmentingPacketSender
 import com.bitchat.android.mesh.MeshCore
@@ -96,7 +96,7 @@ class WifiAwareMeshService(private val context: Context) : MeshService, Transpor
     }
 
     // Core crypto/services
-    private val encryptionService = EncryptionService(context)
+    private val encryptionService = meshEncryptionService(context)
 
     // Peer ID must match BluetoothMeshService: first 16 hex chars of identity fingerprint (8 bytes)
     override val myPeerID: String = encryptionService.getIdentityFingerprint().take(16)

@@ -2,11 +2,12 @@ package com.bitchat.android.mesh
 
 import com.bitchat.android.groups.GroupMesh
 import com.bitchat.android.model.BitchatFilePacket
+import com.bitchat.android.services.MeshPeers
 
 /**
  * Transport-agnostic mesh service API for UI and routing layers.
  */
-interface MeshService : GroupMesh {
+interface MeshService : GroupMesh, MeshPeers {
     var delegate: MeshDelegate?
 
     fun startServices()
@@ -65,8 +66,6 @@ interface MeshService : GroupMesh {
 
     fun getPeerRSSI(): Map<String, Int>
     fun getActivePeerCount(): Int
-    /** Someone who wrote in the public chat and is out of range by now. Kept for a few hours. */
-    fun getHistoricalPeerInfo(peerID: String): PeerInfo? = null
     fun updatePeerInfo(
         peerID: String,
         nickname: String,

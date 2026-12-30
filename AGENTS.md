@@ -55,17 +55,22 @@ with a specific destination.
 
 `app/` is the Kotlin/Compose phone client; its main packages cover UI,
 Navigation 3, Hilt DI, services, BLE/Wi-Fi mesh, Nostr, geohash, private groups,
-and media. `wear/` is the Wear OS client. Shared modules live under `core/`:
-`:core:domain` (models & message identities), `:core:designsystem` (palette,
-peer colors, typography), `:core:tor` (Arti Tor & OkHttp), and `:core:mesh`
-(shared protocol, Noise/crypto, identity, sync, favorites, spam, BLE mesh core,
-private groups and Crew Mode, panic sandbox wipe, and conversation
-persistence). Shared Gradle conventions live in
-`build-logic/`. Module resources live in `src/main/` and JVM tests in
-`src/test/`. Specifications are in `docs/`; tooling is in `tools/`.
+and media. `wear/` is the Wear OS client. Both clients depend directly on
+the following shared modules under `core/`. Dependencies between these layers
+point toward earlier entries.
 
-Both `:app` and `:wear` depend directly on `:core:domain`, `:core:designsystem`,
-and `:core:mesh`; never copy shared Kotlin into `wear/src/`.
+- `:core:domain` holds models and message identities.
+- `:core:protocol` owns packet formats, wire payloads and sync filters.
+- `:core:identity` owns keys, Noise sessions, verification and panic wipe.
+- `:core:conversations` owns contacts, favorites, persistence, spam filtering and files.
+- `:core:voice` owns audio capture and playback.
+- `:core:mesh` owns the engine, BLE, peer routing, gossip, private groups and Crew Mode.
+
+Both clients also use `:core:designsystem` for palette, peer colors and
+typography. The phone uses `:core:tor` for Arti Tor and OkHttp. Never copy shared
+Kotlin into `wear/src/`. Shared Gradle conventions live in `build-logic/`.
+Module resources live under `src/main/` and JVM tests under `src/test/`.
+Specifications are in `docs/` and tooling is in `tools/`.
 
 Keep chat state, commands and sessions in `chat/`, translation helpers in `language/`
 and notice logic in `notices/`. Screens live under `ui/<feature>/`. Keep the

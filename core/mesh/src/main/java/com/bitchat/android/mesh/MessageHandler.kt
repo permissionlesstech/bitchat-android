@@ -366,7 +366,7 @@ class MessageHandler(private val myPeerID: String, private val appContext: andro
         return (handleAnnounceWithResult(routed) as? AnnounceHandlingResult.Accepted)?.isFirst ?: false
     }
 
-    suspend fun handleAnnounceWithResult(routed: RoutedPacket): AnnounceHandlingResult {
+    suspend fun handleAnnounceWithResult(routed: RoutedPacket, verified: VerifiedAnnouncement? = null): AnnounceHandlingResult {
         val packet = routed.packet
         val peerID = routed.peerID ?: "unknown"
 
@@ -395,16 +395,9 @@ class MessageHandler(private val myPeerID: String, private val appContext: andro
             }
         }
         
-        val cached = packet.cachedVerifiedAnnouncement
-        val announcement = if (
-            cached != null &&
-            cached.peerID == peerID &&
-            cached.payloadRef === packet.payload &&
-            cached.signatureRef === packet.signature &&
-            cached.senderIDRef === packet.senderID &&
-            cached.announcement is com.bitchat.android.model.IdentityAnnouncement
-        ) {
-            cached.announcement
+        val announcement = if (verified != null) {
+            if (!verified.covers(packet, peerID)) return AnnounceHandlingResult.Rejected
+            verified.content
         } else {
             AnnouncementIdentityValidator.verify(
                 packet = packet,

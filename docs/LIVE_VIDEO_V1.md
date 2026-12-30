@@ -472,7 +472,7 @@ The executable vector is `ReedSolomonErasureTest.pinnedParityVectorMatchesSpecif
 
 ## Implementation references
 
-- `core/mesh/src/main/java/com/bitchat/android/features/video/VideoBurstPacket.kt`: wire format (shared by `:app` and `:wear` via `:core:mesh`)
+- `core/protocol/src/main/java/com/bitchat/android/features/video/VideoBurstPacket.kt`: wire format (shared by `:app` and `:wear` via `:core:mesh`)
 - `.../features/video/ReedSolomonErasure.kt`: GF(2^8) Cauchy erasure code
 - `.../features/video/VideoStreamPacketizer.kt`, `VideoStreamAssembler.kt`: sender and receiver state machines
 - `.../features/video/LivePlayoutClock.kt`: playout clock and queue delay estimate

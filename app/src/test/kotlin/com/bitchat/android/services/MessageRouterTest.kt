@@ -111,6 +111,17 @@ class MessageRouterTest {
     }
 
     @Test
+    fun `old session cleanup preserves the new expiration listener`() {
+        val removeFirst = router.observeExpirations { error("stale listener") }
+        val removeSecond = router.observeExpirations { expired.add(it) }
+        removeFirst()
+        router.onMessageExpired?.invoke("queued-message")
+        assertEquals(listOf("queued-message"), expired)
+        removeSecond()
+        assertTrue(router.onMessageExpired == null)
+    }
+
+    @Test
     fun `queued message flushes after peer returns and session establishes`() {
         peerOffline()
         val result = router.sendPrivate("hello", peerID, "peer", "msg-1")

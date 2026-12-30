@@ -39,6 +39,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import java.util.Date
 import javax.inject.Inject
+import javax.inject.Provider
 
 /** The public conversation a message is meant for: a [channel], a place, or everyone nearby. */
 data class PublicTimeline(val channel: String?, val location: ChannelID?)
@@ -54,6 +55,8 @@ data class PublicTimeline(val channel: String?, val location: ChannelID?)
 @ActivityRetainedScoped
 class MessageSender @Inject constructor(
     private val application: Application,
+    private val routerBinder: MessageRouter.Binder,
+    private val favoritesProvider: Provider<FavoritesPersistenceService>,
     private val state: ChatState,
     private val messageManager: MessageManager,
     private val channelManager: ChannelManager,
@@ -145,8 +148,7 @@ class MessageSender @Inject constructor(
         recipientNickname: String,
         messageId: String
     ) {
-        val route = MessageRouter
-            .getInstance(application, meshAccess.unified)
+        val route = routerBinder.bind(meshAccess.unified)
             .sendPrivate(content, peerID, recipientNickname, messageId)
         when (route) {
             MessageRouter.RouteResult.NOSTR ->
@@ -448,7 +450,7 @@ class MessageSender @Inject constructor(
                         ?: GeohashConversationRegistry.pubkey(alias)
                 },
                 findNoiseKeyForNostr = { key ->
-                    FavoritesPersistenceService.shared.findNoiseKey(key)
+                    favoritesProvider.get().findNoiseKey(key)
                 }
             )
         )
@@ -471,7 +473,7 @@ class MessageSender @Inject constructor(
                 state.getNicknameValue(),
                 mesh.myPeerID
             ) { messageContent, peerID, recipientNicknameParam, messageId ->
-                val router = MessageRouter.getInstance(application, mesh)
+                val router = routerBinder.bind(mesh)
                 val route = router.sendPrivate(
                     messageContent,
                     peerID,

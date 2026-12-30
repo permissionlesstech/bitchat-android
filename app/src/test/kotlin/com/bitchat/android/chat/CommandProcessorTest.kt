@@ -1,5 +1,6 @@
 package com.bitchat.android.chat
 
+import com.bitchat.android.favorites.FavoritesPersistenceService
 import com.bitchat.android.R
 import android.app.Application
 import android.content.Context
@@ -12,6 +13,7 @@ import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.DeliveryStatus
 import com.bitchat.android.nostr.GeohashConversationRegistry
 import com.bitchat.android.nostr.NostrTransport
+import com.bitchat.android.di.ChatSessionModule
 import com.bitchat.android.services.ContactIdentityResolver
 import com.bitchat.android.ui.EnglishStrings
 import junit.framework.TestCase.assertEquals
@@ -558,6 +560,8 @@ class CommandProcessorTest {
     val sessionScope = com.bitchat.android.chat.session.ChatSessionScope.forTest(testScope)
     val messageSender = com.bitchat.android.chat.session.MessageSender(
       application = context as Application,
+      routerBinder = ChatSessionModule.provideRouterBinder(context),
+      favoritesProvider = { FavoritesPersistenceService.shared },
       state = chatState,
       messageManager = messageManager,
       channelManager = channelManager,

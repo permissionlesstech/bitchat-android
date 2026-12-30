@@ -24,6 +24,7 @@ import com.bitchat.android.services.MessageRouter
 import com.bitchat.android.services.DataManager
 import dagger.hilt.android.scopes.ActivityRetainedScoped
 import javax.inject.Inject
+import javax.inject.Provider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -33,6 +34,8 @@ import kotlinx.coroutines.withContext
 @ActivityRetainedScoped
 class ContactFavorites @Inject constructor(
     private val application: Application,
+    private val routerBinder: MessageRouter.Binder,
+    private val favoritesProvider: Provider<FavoritesPersistenceService>,
     private val state: ChatState,
     private val dataManager: DataManager,
     private val privateChatManager: PrivateChatManager,
@@ -75,7 +78,7 @@ class ContactFavorites @Inject constructor(
             } else if (ContactIdentityResolver.isNoiseKeyHex(peerID)) {
                 noiseKey = ContactIdentityResolver.bytesFromHex(peerID)
                 val rel = noiseKey?.let {
-                    FavoritesPersistenceService.shared.getFavoriteStatus(it)
+                    favoritesProvider.get().getFavoriteStatus(it)
                 }
                 if (rel != null) nickname = rel.peerNickname
             } else {
@@ -88,15 +91,14 @@ class ContactFavorites @Inject constructor(
                 val fingerprint = identityManager.generateFingerprint(noiseKey)
                 val isNowFavorite = dataManager.favoritePeers.contains(fingerprint)
 
-                FavoritesPersistenceService.shared.updateFavoriteStatus(
+                favoritesProvider.get().updateFavoriteStatus(
                     noisePublicKey = noiseKey,
                     nickname = nickname,
                     isFavorite = isNowFavorite
                 )
 
                 runCatching {
-                    MessageRouter
-                        .getInstance(application, mesh)
+                    routerBinder.bind(mesh)
                         .sendFavoriteNotification(peerID, isNowFavorite)
                 }
             }
@@ -146,7 +148,7 @@ class ContactFavorites @Inject constructor(
      */
     suspend fun acceptInvite(
         rawText: String,
-        favorites: FavoritesPersistenceService = FavoritesPersistenceService.shared,
+        favorites: FavoritesPersistenceService = favoritesProvider.get(),
         peerInteropStore: NostrPeerInteropStore = NostrPeerInteropStore.shared,
         nostrIdentityProvider: () -> NostrIdentity? = {
             runCatching { NostrIdentityBridge.getCurrentNostrIdentity(application) }.getOrNull()
@@ -163,8 +165,7 @@ class ContactFavorites @Inject constructor(
             customFavoritePayload: String?
         ) -> Unit = { toPeerID, recipientNpubHint, customFavoritePayload ->
             runCatching {
-                MessageRouter
-                    .getInstance(application, meshAccess.unified)
+                routerBinder.bind(meshAccess.unified)
                     .sendFavoriteNotification(
                         toPeerID = toPeerID,
                         isFavorite = true,
@@ -245,7 +246,7 @@ class ContactFavorites @Inject constructor(
     }
 
     fun refreshPeerFavoritedUs(
-        favorites: FavoritesPersistenceService = FavoritesPersistenceService.shared
+        favorites: FavoritesPersistenceService = favoritesProvider.get()
     ) {
         try {
             val fingerprints = favorites

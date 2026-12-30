@@ -14,6 +14,7 @@ import com.bitchat.android.mesh.MeshService
 import com.bitchat.android.nostr.NostrIdentity
 import com.bitchat.android.nostr.NostrPeerInteropStore
 import com.bitchat.android.nostr.NostrPeerWireMode
+import com.bitchat.android.di.ChatSessionModule
 import com.bitchat.android.services.DataManager
 import com.bitchat.android.chat.ChatState
 import com.bitchat.android.ui.EnglishStrings
@@ -109,6 +110,8 @@ class ContactFavoritesInviteTest {
         )
         return ContactFavorites(
             application = app,
+            routerBinder = ChatSessionModule.provideRouterBinder(app),
+            favoritesProvider = { FavoritesPersistenceService.shared },
             state = state,
             dataManager = dataManager,
             privateChatManager = privateChatManager,

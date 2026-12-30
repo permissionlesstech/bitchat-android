@@ -9,12 +9,16 @@ and portable across implementations.
 
 | Test type | Location | Naming |
 |---|---|---|
-| JVM unit and contract tests | `app/src/test/` | `*Test.kt` |
+| JVM unit and contract tests | `src/test/` in the owning module | `*Test.kt` |
 | Shared deterministic fakes and fixtures | `app/src/test/**/testsupport/` | Descriptive fixture name |
-| Robolectric tests | `app/src/test/` | `*RobolectricTest.kt` |
+| Robolectric tests | `src/test/` in the owning module | `*RobolectricTest.kt` |
 | Android instrumented tests | `app/src/androidTest/` | `*InstrumentedTest.kt` |
 | Coverage-tool tests | `tools/coverage/` | `test_*.py` |
 | Interoperability fixtures | `app/src/test/resources/contracts/` | Protocol and version in filename |
+
+Keep shared Android logging and encoding stubs in `core/domain/src/testFixtures/`.
+Conversation storage fakes live in `core/conversations/src/testFixtures/`.
+Use a test fixture dependency only in modules that need it.
 
 ## Required behavior
 

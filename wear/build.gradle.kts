@@ -84,6 +84,10 @@ kotlin {
 dependencies {
     implementation(project(":core:domain"))
     implementation(project(":core:designsystem"))
+    implementation(project(":core:protocol"))
+    implementation(project(":core:identity"))
+    implementation(project(":core:conversations"))
+    implementation(project(":core:voice"))
     implementation(project(":core:mesh"))
 
     implementation(libs.androidx.core.ktx)
