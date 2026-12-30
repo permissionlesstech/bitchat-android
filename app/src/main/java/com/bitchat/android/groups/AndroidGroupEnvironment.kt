@@ -219,7 +219,15 @@ class AndroidGroupEnvironment internal constructor(
                     queueConnectingInboxes = !ephemeral,
                     deliveryGuard = deliveryGuard,
                     owner = owner,
-                    ttlMs = ttlMs
+                    ttlMs = ttlMs,
+                    // A custom relay's OK is not enough to drop the group outbox: another
+                    // member may read only the built-ins, or only the inbox relays they
+                    // advertised. Keep retrying until one of those sockets accepts it.
+                    confirmRelayUrls = if (ephemeral) {
+                        null
+                    } else {
+                        NostrRelayManager.defaultRelays() + extraRelays
+                    }
                 ) { accepted ->
                     host.post { onResult(accepted) }
                 }
