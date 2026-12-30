@@ -226,9 +226,9 @@ function toast(text, long = 2200) {
 /** A sheet from below. `fill(close)` returns what is in it. */
 const sheets = new Set();
 bitchat.on('back', () => { const last = [...sheets].pop(); if (last) last(); });
-function sheet(title, fill) {
+function sheet(title, fill, onClose) {
   const veil = el('div.veil', { onclick: (e) => { if (e.target === veil) close(); } });
-  const close = () => { veil.remove(); removeEventListener('keydown', onKey); sheets.delete(close); bitchat.holdBack(sheets.size > 0); };
+  const close = () => { veil.remove(); removeEventListener('keydown', onKey); sheets.delete(close); bitchat.holdBack(sheets.size > 0); if (onClose) onClose(); };
   const onKey = (e) => { if (e.key === 'Escape') close(); };
   addEventListener('keydown', onKey);
   veil.append(el('div.sheet', { role: 'dialog', 'aria-modal': 'true', 'aria-label': title }, title && el('h2', {}, title), ...[fill(close)].flat()));

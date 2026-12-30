@@ -141,7 +141,7 @@ a cup next to the others, which opens the list. Call
 | `die(n)`, `face(id)`, `stats([[label, value]])` | A die, someone's circle in their own colour, the numbers on top |
 | `setShown(node, isShown)` | Shows or takes away a part that keeps its place |
 | `actions(…)` | The buttons at the bottom of the page |
-| `sheet(title, fill)`, `ask(title, { onDone })`, `sureButton(…)`, `toast(text)` | Sheets, a line of text, buttons that ask first, a short word |
+| `sheet(title, fill, onClose)`, `ask(title, { onDone })`, `sureButton(…)`, `toast(text)` | Sheets, a line of text, buttons that ask first, a short word |
 | `play('place')`, `tone(…)`, `hiss(…)`, `buzz()` | Sounds made on the spot, and a buzz |
 | `confetti()` | For whoever has won |
 | `Random(seed)` | The same numbers from the same seed everywhere |

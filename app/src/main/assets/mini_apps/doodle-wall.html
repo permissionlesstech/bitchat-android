@@ -5,115 +5,318 @@
 <meta name="bitchat-players" content="1-64">
 <!--kit-->
 <style>
-  main { gap: 10px; padding-bottom: 12px; }
-  #people { overflow-x: auto; scrollbar-width: none; margin: 0 -16px; padding: 2px 16px; } #people::-webkit-scrollbar { display: none; }
-  #people .chip { flex: none; min-height: 48px; padding: 0 14px 0 8px; box-shadow: none; transition: opacity .2s; } #people .chip b { font-variant-numeric: tabular-nums; opacity: .6; }
-  .paper { border-radius: 22px; background: #fffdf6; } .paper svg.done { will-change: transform; } .paper svg g { transition: opacity .3s; } .paper svg .off { opacity: .07; } .short #wall .paper { width: 84%; margin: 0 auto; }
+  main { gap: 8px; }
+  #top { display: flex; align-items: center; gap: 4px; margin-inline-end: -6px; } #people { flex: 1; min-width: 0; min-height: 48px; gap: 6px; overflow-x: auto; scrollbar-width: none; margin-inline-start: -16px; padding: 0 4px 0 16px; } #people::-webkit-scrollbar, .strip::-webkit-scrollbar, #book::-webkit-scrollbar { display: none; }
+  #people .chip { flex: none; min-height: 48px; padding: 0 14px 0 8px; box-shadow: none; transition: opacity .2s; } #people .chip:has(b) { gap: 8px; } #people .chip b { font-variant-numeric: tabular-nums; opacity: .6; } #top .icon { flex: none; color: var(--ink); } #top .icon[disabled] { opacity: .3; }
+  #sheet { width: 25px; height: 25px; border-radius: 8px; box-shadow: 0 0 0 2.5px var(--ink); transform: rotate(-7deg); }
+  #wall { flex: 1; display: grid; place-items: center; min-height: 0; } #wall .paper { width: min(100%, calc((100 * var(--vh) - 266px - var(--less)) / 1.32)); aspect-ratio: 1000/1320; border-radius: 26px; transition: background-color .4s; cursor: crosshair; } .short #wall .paper { width: min(100%, calc((100 * var(--vh) - 242px - var(--less)) / 1.32)); }
+  .paper svg g { transition: opacity .3s; } .paper .off { opacity: .07; } .paper text { user-select: none; -webkit-user-select: none; } .bump { transform-box: fill-box; transform-origin: center; animation: land .45s var(--spring); } @keyframes land { from { transform: scale(1.7); opacity: 0; } }
+  .p0 { background: #fffdf6; } .p1 { background: #1b1a24; } .p2 { background: #d8b98e radial-gradient(rgba(90,60,25,.13) 1px, transparent 1.4px) 0 0/9px 9px; } .p3 { background: #2f5f86 linear-gradient(rgba(255,255,255,.13) 1px, transparent 1px) 0 0/22px 22px; background-image: linear-gradient(rgba(255,255,255,.13) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.13) 1px, transparent 1px); } .p4 { background: linear-gradient(#2c2f5c, #8a5a8c 45%, #ee9a7d 80%, #f8cf9a); } .p5 { background: #dcebdd radial-gradient(rgba(60,110,80,.28) 1.3px, transparent 1.7px) 0 0/20px 20px; }
   .tag { position: absolute; padding: 4px 9px; border-radius: 99px 99px 99px 4px; background: var(--of); color: #fff; font-size: 12px; font-weight: 700; transform: translate(6px, -125%); max-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; pointer-events: none; transition: left .12s linear, top .12s linear; }
-  #empty { position: absolute; inset: 0; display: grid; place-items: center; align-content: center; gap: 10px; text-align: center; padding: 40px; color: #8a8178; pointer-events: none; } #empty svg { position: static; width: 120px; height: 70px; }
-  #stamps { display: flex; direction: ltr; justify-content: space-between; margin-bottom: -8px; } #stamps button { flex: 1; min-width: 0; height: 48px; border-radius: 14px; font-size: 25px; transition: transform .2s var(--spring), background .2s; } #stamps button.on { background: var(--card); box-shadow: var(--shadow); transform: translateY(-3px) scale(1.1); }
-  .bump { transform-box: fill-box; transform-origin: center; animation: arrive .4s var(--spring); }
+  #empty { position: absolute; inset: 0; display: grid; place-items: center; align-content: center; gap: 10px; text-align: center; padding: 40px; color: #7b7268; pointer-events: none; } #empty svg { position: static; width: 150px; height: 88px; } .p1 #empty, .p3 #empty, .p4 #empty { color: rgba(255,255,255,.8); }
+  #dock { background: var(--card); border-radius: 28px; box-shadow: var(--shadow); padding: 6px 10px 8px; margin: 0 -6px; } #modes { display: flex; align-items: center; } #modes .set { display: flex; padding: 4px; border-radius: 20px; background: var(--sunken); margin-inline-end: auto; } #modes .set button { width: 50px; height: 44px; border-radius: 16px; display: grid; place-items: center; color: var(--muted); transition: background .2s, color .2s; } #modes .set .on { background: var(--card); color: var(--ink); box-shadow: 0 1px 4px rgba(40,30,20,.16); } #modes svg { width: 25px; height: 25px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; } #modes .icon.on { color: var(--ink); background: var(--sunken); } #modes b { font-size: 19px; }
+  #tray { height: 68px; overflow: hidden; margin-top: 4px; display: flex; align-items: center; border-bottom: 1.5px solid var(--line); } .short #tray { height: 58px; } .short #dock { padding-block: 4px; }
+  .brush { flex: 1; min-width: 0; height: 100%; display: flex; justify-content: center; align-items: flex-start; } .brush svg { width: 41px; height: 90px; flex: none; transform: translateY(17px); transition: transform .3s var(--spring); filter: drop-shadow(0 2px 2px rgba(40,30,20,.2)); } .brush.on svg { transform: translateY(1px); }
+  .strip { flex: 1; min-width: 0; display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none; margin-inline-end: -10px; } .strip button { flex: none; width: 48px; height: 52px; border-radius: 17px; font-size: 30px; line-height: 1; transition: transform .2s var(--spring), background .2s; } .strip .on { background: var(--sunken); transform: scale(1.08); } #more { flex: none; width: 52px; height: 52px; margin-inline-end: 6px; border-radius: 18px; background: var(--action); color: var(--on-action); display: grid; place-items: center; } #more svg { width: 28px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+  #word { flex: 1; min-width: 0; height: 50px; border-radius: 17px; background: var(--sunken); padding: 0 16px; font-size: 22px; line-height: 1.3; text-align: start; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-inline-end: 6px; } .font { width: 46px; height: 48px; border-radius: 16px; font-size: 22px; } .font.on { background: var(--sunken); }
+  .rubs #tray { height: 118px; border: 0; } .rubs #mix { display: none; } .short .rubs #tray { height: 108px; }
+  #rub { flex: 1; justify-content: center; padding: 0 10px; display: flex; align-items: center; gap: 14px; color: var(--muted); font-size: 15px; line-height: 1.3; } #rub svg { flex: none; width: 76px; }
+  #mix { display: flex; align-items: center; gap: 8px; height: 50px; } .well { flex: none; width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; background: conic-gradient(#e5484d, #f2a33a, #f0d843, #53b365, #3fb3c4, #4a6fdc, #a056d6, #e5529b, #e5484d); } .well::after { content: ''; width: 30px; height: 30px; border-radius: 50%; background: var(--now); box-shadow: 0 0 0 3px var(--card); }
+  .quick { flex: 1; min-width: 0; display: flex; } .quick button { flex: 1; min-width: 0; height: 48px; display: grid; place-items: center; } .quick button::after { content: ''; width: 26px; height: 26px; border-radius: 50%; background: var(--of); box-shadow: inset 0 0 0 1px rgba(128,128,128,.4); transition: transform .2s var(--spring), box-shadow .2s; } .quick .on::after { box-shadow: 0 0 0 2.5px var(--card), 0 0 0 4.5px var(--ink); }
+  #size { appearance: none; -webkit-appearance: none; flex: none; width: 112px; height: 48px; margin: 0; background: none; direction: ltr; touch-action: none; } #size.wide { flex: 1; } #size::-webkit-slider-runnable-track { height: 18px; background: var(--line); clip-path: polygon(0 42%, 100% 0, 100% 100%, 0 58%); border-radius: 9px; } #size::-webkit-slider-thumb { -webkit-appearance: none; width: 26px; height: 26px; } .range { position: relative; display: flex; align-items: center; } .range.wide { flex: 1; gap: 6px; } .range > i { position: absolute; width: 26px; height: 26px; border-radius: 50%; background: var(--ink); box-shadow: 0 0 0 3px var(--card); pointer-events: none; left: calc(var(--at) * (100% - 26px)); }
+  #preview { flex: 1; min-width: 0; height: 64px; border-radius: 18px; overflow: hidden; } #preview svg { width: 100%; height: 100%; } .head { display: flex; gap: 10px; align-items: center; } .head .field { width: 116px; height: 64px; border-radius: 18px; text-align: center; font-weight: 650; padding: 0 6px; font-variant-numeric: tabular-nums; }
+  #tone { position: relative; height: calc(26 * var(--vh)); min-height: 120px; border-radius: 22px; touch-action: none; direction: ltr; background: linear-gradient(transparent, #000), linear-gradient(90deg, #fff, transparent), var(--hue); flex: none; } #hue { position: relative; height: 34px; border-radius: 99px; touch-action: none; flex: none; direction: ltr; background: linear-gradient(90deg, #f00, #ff0 16.6%, #0f0 33.3%, #0ff 50%, #00f 66.6%, #f0f 83.3%, #f00); }
+  .short #tone { height: 104px; min-height: 0; } .short #shades button { height: 36px; } .short .head > * { height: 52px !important; min-height: 0; }
+  .knob { position: absolute; width: 32px; height: 32px; margin: -16px; border-radius: 50%; background: var(--of); box-shadow: 0 0 0 4px #fff, 0 2px 8px rgba(0,0,0,.45); pointer-events: none; } #hue .knob { top: 50%; }
+  #shades { display: grid; grid-template-columns: repeat(8, 1fr); gap: 4px 6px; direction: ltr; } #shades button { height: 40px; border-radius: 13px; background: var(--of); box-shadow: inset 0 0 0 1px rgba(128,128,128,.28); } #shades .on { box-shadow: 0 0 0 2.5px var(--page), 0 0 0 5px var(--ink); }
+  #tabs { display: flex; margin: 0 -8px; } #tabs button { flex: 1; min-width: 0; height: 46px; border-radius: 15px; font-size: 21px; filter: grayscale(1); opacity: .55; transition: all .2s; } #tabs .on { background: var(--sunken); filter: none; opacity: 1; } #book { height: calc(88vh - 210px); min-height: 60px; overflow-y: auto; scrollbar-width: none; margin: 0 -8px; position: relative; overscroll-behavior: contain; } #book section { display: grid; grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); content-visibility: auto; padding-bottom: 14px; } #book section button { height: 46px; font-size: 29px; line-height: 1; border-radius: 13px; } #book section button:active { background: var(--sunken); transform: scale(1.2); } #book .tones { grid-column: 1 / -1; display: flex; gap: 2px; } #book .tones button { flex: none; width: 46px; } #book .tones .on { background: var(--sunken); }
+  #papers { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; } #papers button { aspect-ratio: 1.15; border-radius: 20px; box-shadow: inset 0 0 0 1px rgba(128,128,128,.3); } #papers .on { box-shadow: 0 0 0 3px var(--page), 0 0 0 5.5px var(--ink); }
 </style>
-<main><div id="people"></div><div id="wall"></div><div id="stamps"></div><div id="actions"></div></main>
+<main><div id="top"><div id="people"></div></div><div id="wall"><div class="paper p0"></div></div><div id="dock"><div id="modes"></div><div id="tray"></div><div id="mix"></div></div></main>
 <script>
-// A line goes out live in pieces while it is drawn, and once as a whole that everyone keeps.
-const HIGH = 1180, STAMPS = ['❤️', '😂', '⭐', '🌻', '🐈', '🍄', '👀', '🎉'];
-let stamp = -1, only = null, film = 0, sentTo = 0, sentAt = 0, stroke = 0;
-const others = new Map();
-const isStamp = (d) => isInt(d.s, 0, STAMPS.length - 1) && isInt(d.x, 0, 1000) && isInt(d.y, 0, HIGH) && isInt(d.a, -40, 40);
-const nodeOf = ({ d }) => (d.l ? lineNode(d.l) : el('text', { x: d.x, y: d.y, 'font-size': 120, 'text-anchor': 'middle', 'dominant-baseline': 'central', transform: `rotate(${d.a} ${d.x} ${d.y})` }, STAMPS[d.s]));
+// A stroke goes out live in pieces while it is drawn, and once as a whole that everyone keeps. Nothing is ever taken
+// out of the list, only marked as gone, so an undo of the eraser puts it back exactly where it was.
+const HIGH = 1320, BRUSHES = ['pen', 'nib', 'marker', 'spray', 'neon', 'beads', 'rainbow'], FONTS = ['800 1px system-ui, sans-serif', 'italic 600 1px Georgia, "Noto Serif", serif', '700 1px "Dancing Script", cursive'], PAPERS = 6;
+const LIMITS = { draw: [4, 110], sticker: [50, 460], word: [40, 320] };
+const SHADES = ['#2b2825', '#6b625a', '#a89f93', '#ded6c8', '#fffdf6', '#5a3a28', '#a9714b', '#eac19b', '#8c1f2b', '#c8553d', '#e5484d', '#f2784b', '#f2a33a', '#f0d843', '#f7edb0', '#c9d64a', '#1f4a36', '#3f8f5a', '#6fc07a', '#b9e3b0', '#1f6f78', '#3fb3c4', '#9adfe3', '#cdeef5', '#1d2f6f', '#3f63d6', '#7fa8f5', '#5b3aa6', '#a056d6', '#d4a8f0', '#d6337c', '#f7a8c4'];
+const BOOK = ['😀 😃 😄 😁 😆 😅 😂 🤣 😭 😉 😗 😙 😚 😘 🥰 😍 🤩 🥳 🫠 🙃 🙂 🥲 🥹 😊 ☺️ 😌 😏 😴 😪 🤤 😋 😛 😝 😜 🤪 🥴 😔 🥺 😬 🫥 😑 😐 😶 😶‍🌫️ 🤐 🫡 🤔 🤫 🫢 🤭 🥱 🤗 🫣 😱 🤨 🧐 😒 🙄 😮‍💨 😤 😠 😡 🤬 😞 😓 😟 😥 😢 ☹️ 🙁 🫤 😕 😰 😨 😧 😦 😮 😯 😲 😳 🤯 😖 😣 😩 😫 😵 😵‍💫 🫨 🥶 🥵 🤢 🤮 🤧 🤒 🤕 😷 🤥 😇 🤠 🤑 🤓 😎 🥸 🤡 😈 👿 👻 🎃 💩 🤖 👽 👾 🌛 🌜 🌚 🌝 🌞 ☠️ 👹 👺 🔥 💯 💫 ⭐ 🌟 ✨ 💥 💨 💦 💤 🕳️ 🎉 🙈 🙉 🙊 😺 😸 😹 😻 😼 😽 🙀 😿 😾 ❤️ 🧡 💛 💚 🩵 💙 💜 🤎 🖤 🩶 🤍 🩷 💘 💝 💖 💗 💓 💞 💕 💌 💟 ♥️ ❣️ ❤️‍🩹 💔 ❤️‍🔥 💋 🫂 👥 👤 🗣️ 👣 🧠 🫀 🫁 🩸 🦠 🦷 🦴 💀 👀 👁️ 👄 🫦 👅 👃 👂 🦻 🦶 🦵 🦿 🦾 💪 👏 👍 👎 🫶 🙌 👐 🤲 🤝 🤜 🤛 ✊ 👊 🫳 🫴 🫱 🫲 🫸 🫷 👋 🤚 🖐️ ✋ 🖖 🤟 🤘 ✌️ 🤞 🫰 🤙 🤌 🤏 👌 🫵 👉 👈 ☝️ 👆 👇 🖕 ✍️ 🤳 🙏 💅', '*🙇 *🙋 *💁 *🙆 *🙅 *🤷 *🤦 *🙍 *🙎 *🧏 *💆 *💇 *🧖 *🛀 *🛌 *🧘 *🧑‍🦯 *🧑‍🦼 *🧑‍🦽 *🧎 *🧍 *🚶 *🏃 *🤸 *🏋️ *⛹️ *🤾 *🚴 *🚵 *🧗 🤼 *🤹 *🏌️ *🏇 🤺 ⛷️ *🏂 🪂 *🏄 *🚣 *🏊 *🤽 *🧜 *🧚 🧞 *🧝 *🧙 *🧛 🧟 🧌 *🦸 *🦹 *🥷 *🧑‍🎄 *👼 *💂 *🫅 *🤵 *👰 *🧑‍🚀 *👷 *👮 *🕵️ *🧑‍✈️ *🧑‍🔬 *🧑‍⚕️ *🧑‍🔧 *🧑‍🏭 *🧑‍🚒 *🧑‍🌾 *🧑‍🏫 *🧑‍🎓 *🧑‍💼 *🧑‍⚖️ *🧑‍💻 *🧑‍🎤 *🧑‍🎨 *🧑‍🍳 *👳 *🧕 *👲 *👶 *🧒 *🧑 *🧓 *🧑‍🦳 *🧑‍🦰 *👱 *🧑‍🦱 *🧑‍🦲 *🧔 *🕴️ *💃 *🕺 👯 🧑‍🤝‍🧑 *👭 *👬 *👫 *💏 👩‍❤️‍💋‍👨 👨‍❤️‍💋‍👨 👩‍❤️‍💋‍👩 *💑 👩‍❤️‍👨 👨‍❤️‍👨 👩‍❤️‍👩 *🫄 *🤱 *🧑‍🍼 👪', '💐 🌹 🥀 🌺 🌷 🪷 🌸 💮 🏵️ 🪻 🌻 🌼 🍂 🍁 🍄 🌾 🌱 🌿 🍃 ☘️ 🍀 🪴 🌵 🌴 🌳 🌲 🪵 🪹 🪺 🪨 ⛰️ 🏔️ ❄️ ☃️ ⛄ 🌫️ 🌡️ 🌋 🏜️ 🏞️ 🏝️ 🏖️ 🌅 🌄 🌈 🫧 🌊 🌬️ 🌀 🌪️ ⚡ ☔ 💧 🌧️ 🌩️ ⛈️ 🌨️ ☁️ 🌦️ 🌥️ ⛅ 🌤️ ☀️ 🌙 ☄️ 🌠 🌌 🌍 🌎 🌏 🪐 🌑 🌒 🌓 🌔 🌕 🌖 🌗 🌘 🐵 🦁 🐯 🐱 🐶 🐺 🐻 🐻‍❄️ 🐨 🐼 🐹 🐭 🐰 🦊 🦝 🐮 🐷 🐽 🐗 🦓 🦄 🐴 🫎 🐲 🦎 🐉 🦖 🦕 🐢 🐊 🐍 🐸 🐇 🐁 🐀 🐈 🐈‍⬛ 🐩 🐕 🦮 🐕‍🦺 🐖 🐎 🫏 🐄 🐂 🐃 🦬 🐏 🐑 🐐 🦌 🦙 🦥 🦘 🐘 🦣 🦏 🦛 🦒 🐆 🐅 🐒 🦍 🦧 🐪 🐫 🐿️ 🦫 🦨 🦡 🦔 🦦 🦇 🪽 🪶 🐦 🐦‍⬛ 🐓 🐔 🐣 🐤 🐥 🦅 🦉 🦜 🕊️ 🦤 🦢 🦆 🪿 🦩 🦚 🦃 🐧 🦭 🦈 🐬 🐋 🐳 🐟 🐠 🐡 🦐 🦞 🦀 🦑 🐙 🪼 🦪 🪸 🦂 🕷️ 🕸️ 🐚 🐌 🐜 🦗 🪲 🦟 🪳 🪰 🐝 🐞 🦋 🐛 🪱 🐾', '🍓 🍒 🍎 🍉 🍑 🍊 🥭 🍍 🍌 🍋 🍈 🍏 🍐 🥝 🫒 🫐 🍇 🥥 🍅 🌶️ 🫚 🥕 🍠 🧅 🌽 🥦 🥒 🥬 🫛 🫑 🥑 🍆 🧄 🥔 🫘 🌰 🥜 🍞 🫓 🥐 🥖 🥯 🧇 🥞 🍳 🥚 🧀 🥓 🥩 🍗 🍖 🍔 🌭 🥪 🥨 🍟 🍕 🫔 🌮 🌯 🥙 🧆 🥘 🍝 🥫 🫕 🥣 🥗 🍲 🍛 🍜 🍣 🍤 🥡 🍚 🍱 🥟 🍢 🍙 🍘 🍥 🍡 🥠 🥮 🍧 🍨 🍦 🥧 🍰 🍮 🎂 🧁 🍭 🍬 🍫 🍩 🍪 🍯 🧂 🧈 🍿 🧊 🫙 🥤 🧋 🧃 🥛 🍼 🍵 ☕ 🫖 🧉 🍺 🍻 🥂 🍾 🍷 🥃 🫗 🍸 🍹 🍶 🥢 🍴 🥄 🔪 🍽️', '🎊 🎈 🎀 🎁 🎇 🎆 🧨 🧧 🪔 🪅 🪩 🎐 🎏 🎎 🎑 🎍 🎋 🎄 🎗️ 🥇 🥈 🥉 🏅 🎖️ 🏆 📢 ⚽ ⚾ 🥎 🏀 🏐 🏈 🏉 🥅 🎾 🏸 🥍 🏏 🏑 🏒 🥌 🛷 🎿 ⛸️ 🛼 🩰 🛹 ⛳ 🎯 🏹 🥏 🪃 🪁 🎣 🤿 🩱 🎽 🥋 🥊 🎱 🏓 🎳 ♟️ 🪀 🧩 🎮 🕹️ 🔫 🎲 🎰 🎴 🀄 🃏 🪄 🎩 📷 📸 🖼️ 🎨 🖌️ 🖍️ 🪡 🧵 🧶 🎹 🎷 🎺 🎸 🪕 🎻 🪘 🥁 🪇 🪈 🪗 🎤 🎧 🎚️ 🎛️ 🎙️ 📻 📺 📼 📹 📽️ 🎥 🎞️ 🎬 🎭 🎫 🎟️', '🛑 🚧 🚨 ⛽ 🛢️ 🧭 🛞 🛟 ⚓ 🚏 🚇 🚥 🚦 🛴 🦽 🦼 🩼 🚲 🛵 🏍️ 🚙 🚗 🛻 🚐 🚚 🚛 🚜 🏎️ 🚒 🚑 🚓 🚕 🛺 🚌 🚈 🚝 🚅 🚄 🚂 🚃 🚋 🚎 🚞 🚊 🚉 🚍 🚔 🚘 🚖 🚆 🚢 🛳️ 🛥️ 🚤 ⛴️ ⛵ 🛶 🚟 🚠 🚡 🚁 🛸 🚀 ✈️ 🛫 🛬 🛩️ 🛝 🎢 🎡 🎠 🎪 🗼 🗽 🗿 🗻 🏛️ 💈 ⛲ ⛩️ 🕍 🕌 🕋 🛕 ⛪ 💒 🏩 🏯 🏰 🏗️ 🏢 🏭 🏬 🏪 🏟️ 🏦 🏫 🏨 🏣 🏤 🏥 🏚️ 🏠 🏡 🏘️ 🛖 ⛺ 🏕️ ⛱️ 🏙️ 🌆 🌇 🌃 🌉 🌁 🛤️ 🛣️ 🗾 🗺️ 🌐 💺 🧳', '📱 ☎️ 📞 📟 📠 🔌 🔋 🪫 🖲️ 💽 💾 💿 📀 🖥️ 💻 ⌨️ 🖨️ 🖱️ 🪙 💸 💵 💴 💶 💷 💳 💰 🧾 🧮 ⚖️ 🛒 🛍️ 🕯️ 💡 🔦 🏮 🧱 🪟 🪞 🚪 🪑 🛏️ 🛋️ 🚿 🛁 🚽 🧻 🪠 🧸 🪆 🧷 🪢 🧹 🧴 🧽 🧼 🪥 🪒 🪮 🧺 🧦 🧤 🧣 👖 👕 👚 👔 👗 👘 🥻 👙 🩳 🩲 🧥 🥼 🦺 ⛑️ 🪖 🎓 👒 🧢 👑 🪭 🎒 👝 👛 👜 💼 ☂️ 🌂 💍 💎 💄 👠 👟 👞 🥿 🩴 👡 👢 🥾 🦯 🕶️ 👓 🥽 ⚗️ 🧫 🧪 💉 💊 🩹 🩺 🩻 🧬 🔭 🔬 📡 🛰️ 🧯 🪓 🪜 🪣 🪝 🧲 🧰 🗜️ 🔩 🪛 🪚 🔧 🔨 ⚒️ 🛠️ ⛏️ ⚙️ 🔗 ⛓️ 📎 🖇️ 📏 📐 🖊️ 🖋️ ✒️ ✏️ 📝 📖 📚 📒 📔 📕 📓 📗 📘 📙 🔖 🗒️ 📄 📃 📋 📑 📂 📁 🗂️ 🗃️ 🗄️ 📊 📈 📉 📇 🪪 📌 📍 ✂️ 🗑️ 📰 🗞️ 🏷️ 📦 📫 📪 📬 📭 📮 ✉️ 📧 📩 📨 📤 📥 🗳️ 🕛 🕧 🕐 🕜 🕑 🕝 🕒 🕞 🕓 🕟 🕔 🕠 🕕 🕡 🕖 🕢 🕗 🕣 🕘 🕤 🕙 🕥 🕚 🕦 ⏱️ ⌚ 🕰️ ⌛ ⏳ ⏲️ ⏰ 📅 📆 🗓️ 🪧 🛎️ 🔔 📯 📣 🔍 🔎 🔮 🧿 🪬 📿 🏺 ⚱️ ⚰️ 🪦 🚬 💣 🪤 📜 ⚔️ 🗡️ 🛡️ 🗝️ 🔑 🔐 🔏 🔒 🔓', '🔴 🟠 🟡 🟢 🔵 🟣 🟤 ⚫ ⚪ 🟥 🟧 🟨 🟩 🟦 🟪 🟫 ⬛ ⬜ ♦️ ♣️ ♠️ ♈ ♉ ♊ ♋ ♌ ♍ ♎ ♏ ♐ ♑ ♒ ♓ ⛎ ♀️ ♂️ ⚧️ 💭 🗯️ 💬 🗨️ ❕ ❗ ❔ ❓ ⁉️ ‼️ ⭕ ❌ 🚫 🚳 🚭 🚯 🚱 🚷 📵 🔞 🔕 🔇 🅰️ 🆎 🅱️ 🅾️ 🆑 🆘 ⛔ 📛 ♨️ 💢 🔻 🔺 🉐 ㊙️ ㊗️ 🈴 🈵 🈹 🈲 🉑 🈶 🈚 🈸 🈺 🈷️ ✴️ 🔶 🔸 🔆 🔅 🆚 🎦 📶 🔁 🔂 🔀 ▶️ ⏩ ⏭️ ⏯️ ◀️ ⏪ ⏮️ 🔼 ⏫ 🔽 ⏬ ⏸️ ⏹️ ⏺️ ⏏️ 📴 🛜 📳 📲 🔈 🔉 🔊 🎼 🎵 🎶 ☢️ ☣️ ⚠️ 🚸 ⚜️ 🔱 〽️ 🔰 ✳️ ❇️ ♻️ 💱 💲 💹 🈯 ❎ ✅ ✔️ ☑️ ⬆️ ↗️ ➡️ ↘️ ⬇️ ↙️ ⬅️ ↖️ ↕️ ↔️ ↩️ ↪️ ⤴️ ⤵️ 🔃 🔄 🔙 🔛 🔝 🔚 🔜 🆕 🆓 🆙 🆗 🆒 🆖 ℹ️ 🅿️ 🈁 🈂️ 🈳 🔣 🔤 🔠 🔡 🔢 #️⃣ *️⃣ 0️⃣ 1️⃣ 2️⃣ 3️⃣ 4️⃣ 5️⃣ 6️⃣ 7️⃣ 8️⃣ 9️⃣ 🔟 💠 🔷 🔹 🏧 Ⓜ️ 🚾 🚻 🚹 🚺 ♿ 🚼 🛗 🚮 🚰 🛂 🛃 🛄 🛅 ⚛️ 🛐 🕉️ ☸️ ☮️ ☯️ ☪️ 🪯 ✝️ ☦️ ✡️ 🔯 🕎 ♾️ 🆔 ⚕️ ✖️ ➕ ➖ ➗ 🟰 ➰ ➿ 〰️ ©️ ®️ ™️ 🔘 🔳 ◼️ ◾ ▪️ 🔲 ◻️ ◽ ▫️ 👁️‍🗨️', '🏁 🚩 🎌 🏴 🏳️ 🏳️‍🌈 🏳️‍⚧️ 🏴‍☠️ AC AD AE AF AG AI AL AM AO AQ AR AS AT AU AW AX AZ BA BB BD BE BF BG BH BI BJ BL BM BN BO BQ BR BS BT BV BW BY BZ CA CC CD CF CG CH CI CK CL CM CN CO CP CR CU CV CW CX CY CZ DE DG DJ DK DM DO DZ EA EC EE EG EH ER ES ET EU FI FJ FK FM FO FR GA GB GD GE GF GG GH GI GL GM GN GP GQ GR GS GT GU GW GY HK HM HN HR HT HU IC ID IE IL IM IN IO IQ IR IS IT JE JM JO JP KE KG KH KI KM KN KP KR KW KY KZ LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME MF MG MH MK ML MM MN MO MP MQ MR MS MT MU MV MW MX MY MZ NA NC NE NF NG NI NL NO NP NR NU NZ OM PA PE PF PG PH PK PL PM PN PR PS PT PW PY QA RE RO RS RU RW SA SB SC SD SE SG SH SI SJ SK SL SM SN SO SR SS ST SV SX SY SZ TA TC TD TF TG TH TJ TK TL TM TN TO TR TT TV TW TZ UA UG UM UN US UY UZ VA VC VE VG VI VN VU WF WS XK YE YT ZA ZM ZW 🏴󠁧󠁢󠁥󠁮󠁧󠁿 🏴󠁧󠁢󠁳󠁣󠁴󠁿 🏴󠁧󠁢󠁷󠁬󠁳󠁿'];
+const ICON = {
+  draw: '<path d="M4 20c3-7 5-9 9-13l4-4 4 4-4 4c-4 4-6 6-13 9z"/><path d="M14 6l4 4"/>', sticker: '<path d="M20.5 12.5A8.5 8.5 0 1 1 11.5 3.5c0 5 4 9 9 9z"/><path d="M8 14c1 2 4 2.5 6 1M8.5 9.5v.1M12.5 11v.1"/>', rub: '<path d="M8 20l-5-5L14 4l7 7-9 9zM8.5 9.5l7 7M8 20h13"/>',
+  mirror: '<path d="M12 3v18" stroke-dasharray="2 4"/><path d="M8.5 7L3 18h5.5zM15.5 7L21 18h-5.5z"/>', more: '<path d="M20 12a8.5 8.5 0 1 1-8.5-8.5"/><path d="M8.5 15c1.5 2 5 2 6.5 0M9 9.5v.1M14 9.5v.1M19 2.5v7M15.5 6h7"/>'
+};
+const drawn = (name) => el('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true', html: ICON[name] });
+
+// What is on the wall
+
+const isColor = (c) => typeof c === 'string' && /^#[0-9a-f]{6}$/.test(c), isKey = (x) => typeof x === 'string' && /^\w{1,16}$/.test(x);
+const isShape = (l) => l && isInt(l.b, 0, BRUSHES.length - 1) && isColor(l.c) && isInt(l.w, 2, 120) && Array.isArray(l.p) && l.p.length >= 2 && l.p.length <= 800 && l.p.length % 2 === 0 && l.p.every((x, i) => isInt(x, -60, (i % 2 ? HIGH : 1000) + 60));
+const isSticker = (q) => q && isWritten(q.e, 48) && isInt(q.x, -60, 1060) && isInt(q.y, -60, HIGH + 60) && isInt(q.a, -360, 360) && isInt(q.z, 10, 900) && (q.f === undefined || isInt(q.f, 0, FONTS.length - 1) && isColor(q.c));
+const pairs = (p) => range(p.length / 2, (i) => [p[i * 2], p[i * 2 + 1]]);
+/** The same line in steps of one length, bent like the one on screen. */
+function evenly(p, step) {
+  const all = pairs(p), out = [all[0]]; let left = step, last = all[0];
+  const go = (x, y) => { let d = Math.hypot(x - last[0], y - last[1]); while (d >= left) { const k = left / d; last = [last[0] + (x - last[0]) * k, last[1] + (y - last[1]) * k]; out.push(last); d -= left; left = step; } left -= d; last = [x, y]; };
+  for (let i = 1; i < all.length; i++) { const a = i > 1 ? [(all[i - 1][0] + all[i][0]) / 2, (all[i - 1][1] + all[i][1]) / 2] : all[1], from = last, bend = all[i - 1]; if (i === 1) { go((all[0][0] + all[1][0]) / 2, (all[0][1] + all[1][1]) / 2); continue; } for (let k = 1; k <= 4; k++) { const t = k / 4; go((1 - t) ** 2 * from[0] + 2 * t * (1 - t) * bend[0] + t * t * a[0], (1 - t) ** 2 * from[1] + 2 * t * (1 - t) * bend[1] + t * t * a[1]); } }
+  if (all.length > 1) go(...all[all.length - 1]); return out;
+}
+const at1 = (x) => Math.round(x * 10) / 10;
+function brush(l) {
+  const d = linePath(l.p), line = (stroke, width, more) => el('path', { d, stroke, 'stroke-width': width, fill: 'none', 'stroke-linecap': 'round', 'stroke-linejoin': 'round', ...more }), name = BRUSHES[l.b];
+  if (name === 'marker') return [line(l.c, l.w * 1.7, { opacity: 0.5 })];
+  if (name === 'neon') return [line(l.c, l.w * 2.6, { opacity: 0.16 }), line(l.c, l.w * 1.7, { opacity: 0.3 }), line(l.c, l.w), line('#fff', l.w * 0.4, { opacity: 0.92 })];
+  if (name === 'beads') { const gap = `0.1 ${l.w * 1.3}`; return [line(l.c, l.w * 1.15, { 'stroke-dasharray': gap }), line('#fff', l.w * 0.34, { 'stroke-dasharray': gap, opacity: 0.55, transform: `translate(${-l.w * 0.2} ${-l.w * 0.22})` })]; }
+  if (name === 'rainbow') return [line('url(#rainbow)', l.w * 1.2)];
+  if (name === 'nib') {
+    const p = evenly(l.p, 9), nx = l.w * 0.62, ny = -l.w * 0.4; if (p.length < 2) p.push([p[0][0] + 1, p[0][1] + 1]);
+    const out = p.slice(1).map((b, i) => { const a = p[i], isLeft = (b[0] - a[0]) * ny - (b[1] - a[1]) * nx > 0, k = isLeft ? 1 : -1; return `M${at1(a[0] + nx * k)} ${at1(a[1] + ny * k)}L${at1(b[0] + nx * k)} ${at1(b[1] + ny * k)}L${at1(b[0] - nx * k)} ${at1(b[1] - ny * k)}L${at1(a[0] - nx * k)} ${at1(a[1] - ny * k)}z`; });
+    return [el('path', { d: out.join(''), fill: l.c, stroke: l.c, 'stroke-width': Math.max(2, l.w * 0.12), 'stroke-linejoin': 'round' })];
+  }
+  if (name === 'spray') {
+    const r = Random('spray' + l.i), far = l.w * 1.1 + 8, dots = ['', ''];
+    evenly(l.p, Math.max(9, l.w * 0.28)).forEach(([x, y]) => { for (let i = 0; i < 7; i++) { const a = r.next() * 6.283, q = far * r.next() ** 0.75; dots[i % 2] += `M${at1(x + Math.cos(a) * q)} ${at1(y + Math.sin(a) * q)}h.1`; } });
+    return dots.map((spots, i) => el('path', { d: spots, stroke: l.c, 'stroke-width': (i ? 3.4 : 5.6) + l.w * 0.03, 'stroke-linecap': 'round', opacity: i ? 0.7 : 0.9 }));
+  }
+  return [line(l.c, l.w)];
+}
+const strokeNode = (l) => el('g', {}, brush(l), l.m && el('g', { transform: 'translate(1000 0) scale(-1 1)' }, brush(l)));
+// The part that moves has its own node, because an animation would move the place of a tilted one.
+const stickerNode = (q) => el('g', { transform: `translate(${q.x} ${q.y}) rotate(${q.a})` }, el('text', { style: { font: q.f === undefined ? '1px sans-serif' : FONTS[q.f], 'font-size': q.z + 'px' }, fill: q.c || '#000', 'text-anchor': 'middle', 'dominant-baseline': 'central' }, q.e));
+const nodeOf = (item) => (item.l ? strokeNode(item.l) : stickerNode(item.q));
 
 const shared = Shared({
-  init: () => ({ items: [] }),
+  init: () => ({ items: [], paper: 0, done: {} }),
   apply(s, d, from) {
-    if (d.l && isLine(d.l, HIGH) || isStamp(d)) s.items.push({ d, from });
-    else if (d.undo) { const i = s.items.findLastIndex((x) => x.from === from); if (i >= 0) s.items.splice(i, 1); }
-    else if (d.fresh && from === bitchat.host) s.items = [];
+    const what = isShape(d.l) ? { l: d.l } : isSticker(d.q) ? { q: d.q } : null, i = what && (d.l || d.q).i, own = (k) => s.items.find((x) => x.key === `${from}.${k}`), did = s.done[from] = s.done[from] || [];
+    if (what && isKey(i) && !own(i)) { s.items.push({ ...what, key: `${from}.${i}`, from, isGone: false }); did.push([1, i]); }
+    else if (isKey(d.rub)) { const item = own(d.rub); if (item && !item.isGone) { item.isGone = true; did.push([0, d.rub]); } }
+    else if (d.undo) { const [isAdded, k] = did.pop() || []; if (k) own(k).isGone = !!isAdded; }
+    else if (isInt(d.paper, 0, PAPERS - 1)) s.paper = d.paper;
+    else if (d.fresh && from === bitchat.host) { s.items = []; s.done = {}; }
   },
-  heard(s, m) { drop(m.from); if (m.from !== bitchat.me && m.data && m.data.s !== undefined) play('pop'); },
+  heard(s, m) { if (m.data && m.data.l) drop(m.from); if (m.from !== bitchat.me && m.data) { if (m.data.q) play('pop'); if (m.data.fresh) play('whoosh'); } },
+  ready() { const kept = Store.get('tools', null); if (kept) Object.assign(tool, kept); },
   render
 });
-const pad = Pad($('#wall'), {
-  high: HIGH, widths: [9, 24, 60], canDraw: () => shared.isReady && stamp < 0 && !film,
-  onLine(l) { sentTo = 0; stroke++; sendSoon({ l }); },
-  onUndo() { if (shared.state.items.some((x) => x.from === bitchat.me)) sendSoon({ undo: 1 }); }
-});
-const done = el('svg.done', { viewBox: `0 0 1000 ${HIGH}`, 'aria-hidden': 'true' }), beside = el('svg', { viewBox: `0 0 1000 ${HIGH}`, 'aria-hidden': 'true' });
-const empty = el('div', { id: 'empty' });
-pad.paper.prepend(done, beside, empty);
-pad.onMove = (points) => {
-  empty.hidden = true;
-  const now = Date.now();
-  if (now - sentAt < 90) return;
-  sentAt = now;
-  bitchat.sendLive({ c: pad.paint, w: pad.width, n: stroke, p: points.slice(Math.max(0, sentTo - 1), sentTo + 90).flat() });
-  sentTo = Math.min(points.length, sentTo + 90);
-};
-pad.paper.addEventListener('click', (e) => {
-  if (stamp < 0 || film || !shared.isReady) return;
-  const box = pad.page.getBoundingClientRect();
-  play('pop'); buzz();
-  sendSoon({ s: stamp, x: Math.round(clamp((e.clientX - box.left) / box.width, 0, 1) * 1000), y: Math.round(clamp((e.clientY - box.top) / box.height, 0, 1) * HIGH), a: Math.floor(Math.random() * 41) - 20 });
-});
+const layer = (name) => el('svg.' + name, { viewBox: `0 0 1000 ${HIGH}`, 'aria-hidden': 'true' }), paper = $('.paper'), done = layer('done'), beside = layer('beside'), mine = layer('mine'), empty = el('div', { id: 'empty' });
+const seen = (s = shared.state) => s.items.filter((x) => !x.isGone);
+paper.append(el('svg', { viewBox: '0 0 1 1', style: { width: 0, height: 0 }, html: `<defs><linearGradient id="rainbow" gradientUnits="userSpaceOnUse" x2="330" y2="210" spreadMethod="repeat">${['#e5484d', '#f2a33a', '#f0d843', '#53b365', '#3fa9c4', '#4a6fdc', '#a056d6', '#e5484d'].map((c, i) => `<stop offset="${i / 7}" stop-color="${c}"/>`).join('')}</linearGradient></defs>` }), done, beside, mine, empty);
 
-// Someone else's line while it grows.
-function drop(id) { const o = others.get(id); if (!o) return; others.delete(id); clearTimeout(o.timer); o.path.remove(); o.tag.remove(); }
+// The hand
+
+const tool = { mode: 'draw', brush: 0, color: '#c8553d', quick: ['#2b2825', '#c8553d', '#f2a33a', '#3f8f5a', '#3f63d6', '#d6337c'], sizes: { draw: 18, sticker: 150, word: 110 }, mirror: false, sticker: '❤️', stickers: ['❤️', '😂', '⭐', '🌻', '🐈', '🍄', '👀', '🎉', '🦋', '🌈', '🔥', '🐙', '🍕', '🚀', '👑', '🌙', '🌸', '🎈'], word: '', font: 2, skin: 0 };
+const keep = () => { Store.set('tools', { ...tool }); look(); }, others = new Map(), waiting = new Map(), fingers = new Map();
+let hand = null, only = null, film = 0, sentAt = 0, strokes = 0, isPlanned = false;
+const spot = (e) => { const box = paper.getBoundingClientRect(); return [Math.round(clamp((e.clientX - box.left) / box.width, -0.04, 1.04) * 1000), Math.round(clamp((e.clientY - box.top) / box.height, -0.04, 1.04) * HIGH)]; };
+const ghost = (node) => { if (hand && hand.node) hand.node.replaceWith(node); else mine.append(node); if (hand) hand.node = node; };
+const paint = () => { if (isPlanned) return; isPlanned = true; requestAnimationFrame(() => { isPlanned = false; if (hand) ghost(hand.l ? strokeNode({ ...hand.l, p: hand.points.flat() }) : stickerNode(hand.q)); }); };
+/** Two fingers turn and resize what one finger holds. */
+const grip = () => { const [a, b = a] = [...fingers.values()], q = hand.q; hand.from = { x: (a[0] + b[0]) / 2 - q.x, y: (a[1] + b[1]) / 2 - q.y, far: Math.hypot(a[0] - b[0], a[1] - b[1]), turn: Math.atan2(b[1] - a[1], b[0] - a[0]), z: q.z, a: q.a }; };
+paper.addEventListener('pointerdown', (e) => {
+  if (!shared.isReady || film) return;
+  const p = spot(e), { mode } = tool;
+  if (hand && (hand.l || hand.isRub || fingers.size > 1)) return;
+  if (!hand && mode === 'word' && !tool.word) { writeWord(); return; }
+  paper.setPointerCapture(e.pointerId); fingers.set(e.pointerId, p);
+  if (hand) { grip(); return; }
+  empty.hidden = true;
+  if (mode === 'draw') { hand = { l: { i: newId(), b: tool.brush, c: tool.color, w: tool.sizes.draw, ...(tool.mirror ? { m: 1 } : {}) }, points: [p], sent: 0 }; strokes++; }
+  else if (mode === 'rub') { hand = { isRub: true, last: p }; rub(p); return; }
+  else { hand = { q: { i: newId(), ...(mode === 'word' ? { e: tool.word, f: tool.font, c: tool.color } : { e: tool.sticker }), x: p[0], y: p[1], a: Math.floor(Math.random() * 25) - 12, z: tool.sizes[mode] } }; ghost(stickerNode(hand.q)); fitWord(); grip(); buzz('tap'); }
+  paint();
+});
+function fitWord() { const wide = hand.q.f === undefined ? 0 : hand.node.firstChild.getComputedTextLength(); if (wide > 960) hand.q.z = Math.floor(hand.q.z * 960 / wide); }
+paper.addEventListener('pointermove', (e) => {
+  if (!hand || !fingers.has(e.pointerId)) return;
+  for (const ev of e.getCoalescedEvents ? e.getCoalescedEvents().concat(e).slice(-8) : [e]) {
+    const p = spot(ev);
+    if (hand.isRub) { if (Math.hypot(p[0] - hand.last[0], p[1] - hand.last[1]) > 8) { hand.last = p; rub(p); } continue; }
+    fingers.set(e.pointerId, p);
+    if (hand.l) { const last = hand.points[hand.points.length - 1]; if (hand.points.length < 1600 && Math.hypot(p[0] - last[0], p[1] - last[1]) >= 5) hand.points.push(p); }
+    else {
+      const [a, b = a] = [...fingers.values()], { from, q } = hand; q.x = Math.round(clamp((a[0] + b[0]) / 2 - from.x, -40, 1040)); q.y = Math.round(clamp((a[1] + b[1]) / 2 - from.y, -40, HIGH + 40));
+      if (fingers.size > 1) { q.z = Math.round(clamp(from.z * Math.hypot(a[0] - b[0], a[1] - b[1]) / Math.max(30, from.far), 30, 900)); q.a = Math.round(from.a + (Math.atan2(b[1] - a[1], b[0] - a[0]) - from.turn) * 57.2958) % 360; }
+    }
+  }
+  if (hand.l) tell();
+  if (!hand.isRub) paint();
+});
+function lift(e, isKept) {
+  if (!fingers.delete(e.pointerId) || !hand) return;
+  if (fingers.size) { if (hand.q) grip(); return; }
+  const h = hand; hand = null; if (h.isRub) return;
+  if (h.node) h.node.remove(); if (!isKept) { render(shared.state); return; }
+  const what = h.l ? { l: { ...h.l, p: simplify(h.points, 3).slice(0, 400).flat() } } : { q: h.q }, node = nodeOf(what), { i } = what.l || what.q;
+  mine.append(node); waiting.set(`${bitchat.me}.${i}`, node); if (h.q) { play('pop'); node.firstChild.classList.add('bump'); }
+  sendSoon(what).then(() => setTimeout(() => { if (waiting.delete(`${bitchat.me}.${i}`)) node.remove(); }, 3000));
+}
+paper.addEventListener('pointerup', (e) => lift(e, true)); paper.addEventListener('pointercancel', (e) => lift(e, false));
+/** The others see a stroke grow. */
+function tell() {
+  const now = Date.now(); if (now - sentAt < 90) return; sentAt = now; const { l, points, sent } = hand;
+  bitchat.sendLive({ n: strokes, b: l.b, c: l.c, w: l.w, m: l.m, p: points.slice(Math.max(0, sent - 1), sent + 80).flat() }); hand.sent = Math.min(points.length, sent + 80);
+}
+const isNear = (item, [x, y]) => {
+  if (item.q) { const { q } = item, a = -q.a / 57.2958, dx = x - q.x, dy = y - q.y, wide = q.f === undefined ? q.z * 0.6 : Math.max(q.z * 0.5, q.z * 0.28 * q.e.length); return Math.abs(dx * Math.cos(a) - dy * Math.sin(a)) < wide + 14 && Math.abs(dx * Math.sin(a) + dy * Math.cos(a)) < q.z * 0.6 + 14; }
+  const p = pairs(item.l.p), far = item.l.w * 0.6 + 26; return [x, ...(item.l.m ? [1000 - x] : [])].some((px) => p.some((b, i) => { const a = p[Math.max(0, i - 1)], dx = b[0] - a[0], dy = b[1] - a[1], k = clamp(((px - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy || 1), 0, 1); return Math.hypot(px - a[0] - dx * k, y - a[1] - dy * k) < far; }));
+};
+function rub(p) {
+  for (const item of seen().reverse()) if (item.from === bitchat.me && !item.isRubbed && isNear(item, p)) { item.isRubbed = true; const node = nodes.get(item.key); if (node) node.classList.add('off'); play('slide'); buzz('tap'); sendSoon({ rub: item.key.slice(item.key.indexOf('.') + 1) }).then(() => { item.isRubbed = false; }); }
+}
+
+// Someone else's stroke while it grows.
+function drop(id) { const o = others.get(id); if (!o) return; others.delete(id); clearTimeout(o.timer); o.node.remove(); o.tag.remove(); }
 bitchat.on('live', ({ from, data }) => {
-  if (!data || !isInt(data.n, 0, 1e6) || !isLine(data, HIGH) || from === bitchat.me) return;
+  if (!data || !isInt(data.n, 0, 1e6) || !isShape(data) || from === bitchat.me) return;
   let o = others.get(from);
   if (o && o.n !== data.n) { drop(from); o = null; }
   if (!o) {
-    o = { n: data.n, l: { c: data.c, w: data.w, p: [] }, path: el('path'), tag: el('div.tag', { style: { '--of': colorOf(from) } }, nameOf(from)) };
-    others.set(from, o); pad.paper.append(o.tag);
+    o = { n: data.n, l: { i: 'live', b: data.b, c: data.c, w: data.w, m: data.m, p: [] }, node: el('g'), tag: el('div.tag', { style: { '--of': colorOf(from) } }, nameOf(from)) };
+    others.set(from, o); beside.append(o.node); paper.append(o.tag);
   }
-  if (o.l.p.length < 1500) o.l.p.push(...data.p);
-  const path = lineNode(o.l), [x, y] = data.p.slice(-2);
-  o.path.replaceWith(path); if (!path.isConnected) beside.append(path);
-  o.path = path; o.tag.style.left = `${x / 10}%`; o.tag.style.top = `${y / HIGH * 100}%`;
+  if (o.l.p.length < 3000) o.l.p.push(...data.p);
+  const node = strokeNode(o.l), [x, y] = data.p.slice(-2);
+  o.node.replaceWith(node); o.node = node; o.tag.style.left = `${x / 10}%`; o.tag.style.top = `${y / HIGH * 100}%`;
   empty.hidden = true;
   clearTimeout(o.timer); o.timer = setTimeout(() => drop(from), 6000);
 });
 
-/** Paints the whole wall again from the first line on. */
+/** Paints the whole wall again from the first stroke on. */
 function watch() {
-  const list = shared.state.items, each = clamp(9000 / list.length, 40, 700), run = ++film;
-  only = null; render(shared.state);
-  [...done.children].forEach((node) => { node.style.visibility = 'hidden'; });
+  const list = seen(), each = clamp(11000 / list.length, 45, 900), run = ++film;
+  only = null; render(shared.state); list.forEach((x) => { nodes.get(x.key).style.visibility = 'hidden'; });
   let i = 0;
   (function next() {
     if (film !== run) return;
-    const node = done.children[i++];
-    if (!node) { film = 0; render(shared.state); return; }
-    node.style.visibility = '';
-    const path = node.firstChild;
-    if (path.tagName === 'path' && !isCalm) { path.setAttribute('pathLength', 1); path.style.strokeDasharray = '1 2'; path.animate([{ strokeDashoffset: 1 }, { strokeDashoffset: 0 }], { duration: each * 1.2, easing: 'ease-out' }); } else path.classList.add('bump');
+    const item = list[i++]; if (!item) { film = 0; render(shared.state); return; }
+    const node = nodes.get(item.key), start = performance.now(), long = Math.min(each, 160 + (item.l ? item.l.p.length * 9 : 0));
     if (i % 2) tone(300 + (i * 97) % 500, { long: 0.08, kind: 'triangle', loud: 0.05 });
-    setTimeout(next, each);
+    if (item.q || isCalm) { node.style.visibility = ''; if (item.q) node.firstChild.classList.add('bump'); setTimeout(next, each); return; }
+    const all = pairs(item.l.p); let part = null;
+    (function grow() {
+      if (film !== run) { if (part) part.remove(); return; }
+      const k = clamp((performance.now() - start) / long, 0, 1), fresh = strokeNode({ ...item.l, p: all.slice(0, Math.max(1, Math.ceil(all.length * k))).flat() });
+      if (part) part.replaceWith(fresh); else node.after(fresh); part = fresh;
+      if (k < 1) requestAnimationFrame(grow); else { part.remove(); node.style.visibility = ''; setTimeout(next, Math.max(0, each - long)); }
+    })();
   })();
 }
 
-let shownItems = [];
+const nodes = new Map();
 function render(s, isNew) {
-  const by = new Map();
-  for (const { from } of s.items) by.set(from, (by.get(from) || 0) + 1);
+  const list = seen(s), by = new Map();
+  for (const { from } of list) by.set(from, (by.get(from) || 0) + 1);
   if (only && !by.has(only)) only = null;
   if (film && isNew) film = 0;
+  const keys = new Set(list.map((x) => x.key));
+  for (const [key, node] of nodes) if (!keys.has(key)) { node.remove(); nodes.delete(key); }
   // Only what is new is added, so a full wall stays quick.
-  const same = s.items.findIndex((x, i) => x !== shownItems[i]), from = same < 0 ? s.items.length : same;
-  while (done.children.length > from) done.lastChild.remove();
-  s.items.slice(from).forEach((x) => { const node = nodeOf(x); if (isNew && x.d.s !== undefined) node.classList.add('bump'); done.append(el('g', {}, node)); });
-  shownItems = s.items.slice();
-  [...done.children].forEach((g, i) => { g.classList.toggle('off', !!only && s.items[i].from !== only); if (!film) { g.style.visibility = ''; } });
-  if (isNew || !s.items.length) pad.show([]);
-  empty.hidden = s.items.length > 0 || others.size > 0;
-  if (!empty.firstChild) empty.append(el('svg', { viewBox: '0 0 120 70' }, el('path', { d: 'M8 50C20 10 34 10 38 34S58 62 66 32 88 12 90 34s14 18 22-2', fill: 'none', stroke: INKS.clay, 'stroke-width': 7, 'stroke-linecap': 'round' })), el('div', {}, t('Draw something. Everyone here sees it as you draw.')));
+  let last = null;
+  for (const x of list) {
+    let node = nodes.get(x.key);
+    if (!node) { node = nodeOf(x); nodes.set(x.key, node); if (isNew && x.q && !waiting.has(x.key)) node.firstChild.classList.add('bump'); }
+    if (last ? last.nextSibling !== node : done.firstChild !== node) { if (last) last.after(node); else done.prepend(node); }
+    last = node; node.classList.toggle('off', !!only && x.from !== only); if (!film) node.style.visibility = '';
+    if (waiting.has(x.key)) { waiting.get(x.key).remove(); waiting.delete(x.key); }
+  }
+  paper.className = `paper p${s.paper}`; empty.hidden = list.length > 0 || others.size > 0 || !!hand;
+  if (!empty.firstChild) empty.append(el('svg', { viewBox: '0 0 120 70' }, strokeNode({ i: 'e', b: 6, c: '#000000', w: 7, p: [8, 50, 20, 14, 36, 24, 42, 44, 58, 50, 68, 30, 82, 16, 92, 32, 98, 48, 112, 36] })), el('div', {}, t('Draw something. Everyone here sees it as you draw.')));
   const people = bitchat.players.filter((p) => p.here || by.has(p.id)).map((p) => p.id);
   for (const id of by.keys()) if (!people.includes(id)) people.push(id);
-  $('#people').replaceChildren(...people.map((id) => el('button.chip' + (only === id ? '.on' : ''), { 'aria-pressed': String(only === id), onclick: () => { if (!by.has(id)) return; only = only === id ? null : id; play('tap'); render(shared.state); } }, face(id), shownName(id), by.has(id) && el('b', {}, number(by.get(id))))));
-  tools();
-  const isHost = bitchat.host === bitchat.me, isFull = s.items.length > 2;
-  actions(film ? el('button.pill.soft', { onclick: () => { film = 0; render(shared.state); } }, t('Stop')) : [isHost && sureButton(t('New wall'), t('Tap again to confirm'), () => sendSoon({ fresh: 1 }), 'button.pill.soft', isFull), el('button.pill.soft', { onclick: watch, disabled: !isFull }, t('Watch it grow'))]);
+  $('#people').replaceChildren(...people.map((id) => el('button.chip' + (only === id ? '.on' : ''), { 'aria-label': shownName(id), 'aria-pressed': String(only === id), onclick: () => { if (!by.has(id)) return; only = only === id ? null : id; play('tap'); render(shared.state); } }, face(id), people.length < 3 && shownName(id), by.has(id) && el('b', {}, number(by.get(id))))));
+  document.querySelectorAll('#top > .icon').forEach((b) => b.remove());
+  $('#top').append(el('button.icon', { 'aria-label': t('Paper'), onclick: choosePaper }, el('i', { id: 'sheet', class: `p${s.paper}` })),
+    el('button.icon', { 'aria-label': film ? t('Stop') : t('Watch it grow'), disabled: !film && list.length < 2, onclick: () => { if (film) { film = 0; render(shared.state); } else watch(); } }, icon(film ? 'stop' : 'play')));
+  look();
 }
-const tools = () => $('#stamps').replaceChildren(...STAMPS.map((e, i) => el('button' + (i === stamp ? '.on' : ''), { 'aria-label': `${t('Stamp')} ${e}`, 'aria-pressed': String(i === stamp), onclick: () => { stamp = stamp === i ? -1 : i; play('tap'); tools(); } }, e)));
-$('#wall').addEventListener('click', (e) => { if (e.target.closest('.pots, .width') && stamp >= 0) { stamp = -1; tools(); } });
+
+// The box of tools
+
+const TOOL = [
+  '<path d="M9 30L19 4l10 26z" fill="#ecd2a8"/><path d="M15.3 13.6L19 4l3.7 9.6q-3.7 2.4-7.4 0z" fill="var(--now)"/><path d="M9 30q5-4 10 0t10 0v54H9z" fill="var(--now)"/><path d="M9 30q3-2.4 6-1.5V84H9z" fill="#fff" opacity=".28"/>',
+  '<path d="M19 3l8 22-3 9H14l-3-9z" fill="#d9b45a"/><path d="M19 3v18" stroke="#7a5d1f" stroke-width="1.5"/><circle cx="19" cy="22" r="2.2" fill="#7a5d1f"/><path d="M19 3l3.5 9.5h-7z" fill="var(--now)"/><path d="M12 34h14l3 50H9z" fill="#2f2c33"/><path d="M12 34h4l-2 50H9z" fill="#fff" opacity=".16"/><path d="M11.5 42h15" stroke="#d9b45a" stroke-width="3"/>',
+  '<path d="M13 20V8l12-4v16z" fill="var(--now)"/><path d="M10 20h18v10H10z" fill="#4a464d"/><rect x="7" y="29" width="24" height="60" rx="4" fill="#f7f4ee"/><rect x="7" y="38" width="24" height="13" fill="var(--now)"/><path d="M7 33q0-4 4-4h2v60H7z" fill="#fff" opacity=".5"/>',
+  '<rect x="14" y="5" width="10" height="9" rx="3" fill="#f7f4ee"/><circle cx="16.5" cy="9" r="1.5" fill="var(--now)"/><path d="M10 14h18v6H10z" fill="#b9b4ad"/><path d="M6 27q0-7 7-7h12q7 0 7 7v60H6z" fill="var(--now)"/><path d="M6 27q0-7 7-7v67H6z" fill="#fff" opacity=".3"/><circle cx="19" cy="42" r="7" fill="#fff" opacity=".85"/><circle cx="19" cy="42" r="3" fill="var(--now)"/>',
+  '<path d="M19 12v80" stroke="var(--now)" stroke-width="24" opacity=".2" stroke-linecap="round"/><path d="M19 12v80" stroke="var(--now)" stroke-width="15" stroke-linecap="round"/><path d="M19 13v80" stroke="#fff" stroke-width="6" stroke-linecap="round" opacity=".92"/><path d="M10 36h18v9H10z" fill="#4a464d"/>',
+  '<path d="M19 4v80" stroke="#b9a98f" stroke-width="2"/><g fill="var(--now)"><circle cx="19" cy="13" r="8.5"/><circle cx="19" cy="32" r="10"/><circle cx="19" cy="53" r="10"/><circle cx="19" cy="74" r="10"/></g><g fill="#fff" opacity=".6"><circle cx="16" cy="10" r="2.5"/><circle cx="15.5" cy="28.5" r="3"/><circle cx="15.5" cy="49.5" r="3"/></g>',
+  '<path d="M13 20l3-13q3-4 6 0l3 13z" fill="#e5484d"/><rect x="8" y="19" width="22" height="70" rx="3" fill="#e5484d"/><path d="M8 28h22v9H8z" fill="#f2a33a"/><path d="M8 37h22v9H8z" fill="#f0d843"/><path d="M8 46h22v9H8z" fill="#53b365"/><path d="M8 55h22v9H8z" fill="#4a6fdc"/><path d="M8 64h22v20H8z" fill="#a056d6"/><path d="M8 22q0-3 3-3h3v70H8z" fill="#fff" opacity=".3"/>'];
+function look() {
+  const { mode } = tool, dock = $('#dock'), isPen = mode === 'draw'; dock.style.setProperty('--now', tool.color); dock.className = mode === 'rub' ? 'rubs' : '';
+  const way = (name, label, sign) => el('button' + (mode === name ? '.on' : ''), { 'aria-label': label, 'aria-pressed': String(mode === name), onclick: () => { tool.mode = name; play('tap'); keep(); if (name === 'word' && !tool.word) writeWord(); } }, sign);
+  $('#modes').replaceChildren(el('div.set', {}, way('draw', t('Draw'), drawn('draw')), way('sticker', t('Stickers'), drawn('sticker')), way('word', t('Words'), el('b', {}, 'Aa')), way('rub', t('Eraser'), drawn('rub'))),
+    el('button.icon' + (isPen ? tool.mirror ? '.on' : '' : '.away'), { 'aria-label': t('Mirror'), 'aria-pressed': String(tool.mirror), onclick: () => { tool.mirror = !tool.mirror; play('tap'); keep(); } }, drawn('mirror')),
+    el('button.icon', { 'aria-label': t('Undo'), disabled: !shared.state || !(shared.state.done[bitchat.me] || []).length, onclick: () => { play('slide'); sendSoon({ undo: 1 }); } }, icon('undo')));
+  const strip = $('.strip'), left = strip ? strip.scrollLeft : 0;
+  $('#tray').replaceChildren(...(isPen ? BRUSHES.map((_, i) => el('button.brush' + (i === tool.brush ? '.on' : ''), { 'aria-label': `${t('Brush')} ${number(i + 1)}`, 'aria-pressed': String(i === tool.brush), onclick: () => { tool.brush = i; play('tap'); buzz('tap'); keep(); } }, el('svg', { viewBox: '0 0 38 84', html: TOOL[i] })))
+    : mode === 'sticker' ? [el('button', { id: 'more', 'aria-label': t('Stickers'), onclick: chooseSticker }, drawn('more')), el('div.strip', {}, tool.stickers.map((e) => el('button' + (e === tool.sticker ? '.on' : ''), { 'aria-label': `${t('Stamp')} ${e}`, 'aria-pressed': String(e === tool.sticker), onclick: () => { tool.sticker = e; play('tap'); keep(); } }, e)))]
+    : mode === 'word' ? [el('button', { id: 'word', dir: 'auto', onclick: writeWord, style: { font: FONTS[tool.font], 'font-size': '22px', color: tool.word ? '' : 'var(--muted)' } }, tool.word || t('Write something')), ...FONTS.map((f, i) => el('button.font' + (i === tool.font ? '.on' : ''), { 'aria-label': `Aa ${number(i + 1)}`, 'aria-pressed': String(i === tool.font), style: { font: f, 'font-size': '22px' }, onclick: () => { tool.font = i; play('tap'); keep(); } }, 'Aa'))]
+    : [el('div', { id: 'rub' }, el('div', { html: '<svg viewBox="0 0 70 44"><g transform="rotate(-14 35 22)"><rect x="5" y="9" width="60" height="26" rx="8" fill="#e59aa8"/><path d="M27 9h30q8 0 8 8v10q0 8-8 8H27z" fill="#4f7390"/><path d="M9 14q2-3 6-3h44" stroke="#fff" stroke-width="3" opacity=".45" fill="none" stroke-linecap="round"/></g></svg>' }), t('Rub over something of yours and it is gone'))]));
+  if ($('.strip')) $('.strip').scrollLeft = left;
+  const old = $('#mix .range');
+  if (mode === 'rub') { $('#mix').replaceChildren(); return; }
+  if (old && old.dataset.mode === mode && $('#mix').matches(':focus-within, :active')) { shades(); return; }
+  $('#mix').replaceChildren(...(mode === 'sticker' ? [] : [el('button.well', { 'aria-label': t('Color'), onclick: chooseColor }), el('div.quick')]), sizer(mode)); shades();
+}
+const shades = () => { const node = $('.quick'); if (node) node.replaceChildren(...tool.quick.slice(0, innerWidth < 380 ? 5 : 6).map((c, i) => el('button' + (c === tool.color ? '.on' : ''), { style: { '--of': c }, 'aria-label': `${t('Color')} ${number(i + 1)}`, 'aria-pressed': String(c === tool.color), onclick: () => { tool.color = c; play('tap'); keep(); } }))); };
+function sizer(mode) {
+  const [low, high] = LIMITS[mode], isWide = mode === 'sticker', curve = (k) => Math.round(low + (high - low) * k * k), back = (v) => Math.sqrt((v - low) / (high - low)); let timer = 0, sample = null;
+  const input = el('input', { id: 'size', type: 'range', min: 0, max: 1000, value: back(tool.sizes[mode]) * 1000, 'aria-label': t('Width'), class: isWide ? 'wide' : '' }), knob = el('i'), box = el('div.range' + (isWide ? '.wide' : ''), { 'data-mode': mode }, input, knob), place = () => knob.style.setProperty('--at', input.value / 1000);
+  place();
+  // How large it will be shows on the paper itself.
+  input.oninput = () => {
+    place(); tool.sizes[mode] = curve(input.value / 1000); Store.set('tools', { ...tool }); if (sample) sample.remove(); const x = 500, y = HIGH / 2, z = tool.sizes[mode];
+    sample = mode === 'draw' ? strokeNode({ i: 'size', b: tool.brush, c: tool.color, w: z, p: [340, y + 50, 420, y - 70, 500, y, 580, y + 70, 660, y - 50] }) : stickerNode({ e: mode === 'word' ? tool.word || 'Aa' : tool.sticker, ...(mode === 'word' ? { f: tool.font, c: tool.color } : {}), x, y, a: 0, z });
+    mine.append(sample); clearTimeout(timer); timer = setTimeout(() => sample.remove(), 700);
+  };
+  return box;
+}
+const writeWord = () => ask(t('Write something'), { max: 24, value: tool.word, onDone: (w) => { tool.word = w; tool.mode = 'word'; keep(); } });
+
+// The colors
+
+const toHex = ([h, s, v]) => { const f = (n) => { const k = (n + h / 60) % 6; return Math.round(255 * (v - v * s * Math.max(0, Math.min(k, 4 - k, 1)))).toString(16).padStart(2, '0'); }; return '#' + f(5) + f(3) + f(1); };
+const toTone = (hex) => { const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255), v = Math.max(r, g, b), d = v - Math.min(r, g, b); return [d ? 60 * ((v === r ? (g - b) / d + 6 : v === g ? (b - r) / d + 2 : (r - g) / d + 4) % 6) : 0, v ? d / v : 0, v]; };
+function chooseColor() {
+  let tones = toTone(tool.color);
+  const view = el('div', { id: 'preview', class: `p${shared.state.paper}` }), hex = el('input.field', { maxLength: 7, dir: 'ltr', autocapitalize: 'off', autocomplete: 'off', spellcheck: false, 'aria-label': t('Color'), enterkeyhint: 'done' }), square = el('div', { id: 'tone' }, el('i.knob')), hue = el('div', { id: 'hue' }, el('i.knob')), set = el('div', { id: 'shades' });
+  const show = (isTyped) => {
+    $('#dock').style.setProperty('--now', tool.color); const h = toHex([tones[0], 1, 1]); square.style.setProperty('--hue', h);
+    const [a, b] = [square.firstChild, hue.firstChild]; a.style.left = tones[1] * 100 + '%'; a.style.top = (1 - tones[2]) * 100 + '%'; a.style.setProperty('--of', tool.color); b.style.left = `calc(17px + ${tones[0] / 360} * (100% - 34px))`; b.style.setProperty('--of', h);
+    if (!isTyped) hex.value = tool.color.toUpperCase();
+    view.replaceChildren(el('svg', { viewBox: '0 0 300 90' }, tool.mode === 'word' ? stickerNode({ e: tool.word || 'Aa', f: tool.font, c: tool.color, x: 150, y: 46, a: 0, z: 46 }) : strokeNode({ i: 'view', b: tool.brush, c: tool.color, w: clamp(tool.sizes.draw * 0.6, 6, 24), p: [28, 58, 70, 18, 110, 40, 150, 66, 190, 44, 225, 22, 272, 40] })));
+    set.replaceChildren(...SHADES.map((c, i) => el('button' + (c === tool.color ? '.on' : ''), { style: { '--of': c }, 'aria-label': `${t('Color')} ${number(i + 1)}`, onclick: () => { tones = toTone(c); tool.color = c; play('tap'); show(); } })));
+  };
+  const mix = (next) => { tones = next; tool.color = toHex(tones); show(); }, part = (node, e, room = 0) => { const box = node.getBoundingClientRect(); return [clamp((e.clientX - box.left - room) / (box.width - room * 2), 0, 1), clamp((e.clientY - box.top) / box.height, 0, 1)]; };
+  const inSquare = (e) => { const [x, y] = part(square, e); mix([tones[0], x, 1 - y]); }, inHue = (e) => mix([part(hue, e, 17)[0] * 359.9, tones[1], tones[2]]);
+  onDrag(square, { down: inSquare, move: inSquare, up: () => buzz('tap') }); onDrag(hue, { down: inHue, move: inHue, up: () => buzz('tap') });
+  hex.oninput = () => { const c = '#' + hex.value.replace(/[^0-9a-f]/gi, '').toLowerCase(); if (isColor(c)) { tones = toTone(c); tool.color = c; show(true); } }; hex.onchange = () => show(); hex.onkeydown = (e) => { if (e.key === 'Enter') hex.blur(); };
+  sheet('', (close) => [el('div.head', {}, view, hex), square, hue, set, el('button.pill', { onclick: close }, t('Done'))], () => { if (!tool.quick.includes(tool.color)) tool.quick = [tool.color, ...tool.quick].slice(0, 6); keep(); });
+  show();
+}
+
+// The stickers
+
+const TONES = ['', '\u{1f3fb}', '\u{1f3fc}', '\u{1f3fd}', '\u{1f3fe}', '\u{1f3ff}'], letters = (text) => (Intl.Segmenter ? [...new Intl.Segmenter().segment(text)].map((x) => x.segment) : [...text]);
+const inTone = (e, k) => { const [first, ...rest] = [...e]; return k ? first + TONES[k] + rest.join('').replace(/^\ufe0f/, '') : e; };
+/** Leaves out what this phone would show as an empty box or in pieces. */
+let known = null;
+const isKnown = (e) => { if (!known) { const c = el('canvas').getContext('2d'); c.font = '20px sans-serif'; const wide = c.measureText('😀').width; known = (x) => { const w = c.measureText(x).width; return w < wide * 1.3 && w > wide * 0.7; }; } return known(e); };
+const flag = (code) => (/^[A-Z]{2}$/.test(code) ? [...code].map((x) => String.fromCodePoint(x.charCodeAt(0) + 127397)).join('') : code);
+function chooseSticker() {
+  sheet('', (close) => {
+    const pick = (e) => { tool.sticker = e; tool.stickers = [e, ...tool.stickers.filter((x) => x !== e)].slice(0, 24); tool.mode = 'sticker'; play('pop'); close(); keep(); if ($('.strip')) $('.strip').scrollLeft = 0; };
+    const any = field(t('Any emoji from your keyboard'), { max: 60 }), book = el('div', { id: 'book' }), row = el('div', { id: 'tabs' });
+    any.oninput = () => { const found = letters(any.value).filter((x) => /\p{Extended_Pictographic}|\p{Regional_Indicator}|\u20e3/u.test(x) && x.length <= 48).pop(); if (found) { any.blur(); pick(found); } };
+    const parts = BOOK.map((list, n) => {
+      const part = el('section'), all = list.split(' '), fill = () => part.replaceChildren(...(n === 1 ? [el('div.tones', {}, TONES.map((_, k) => el('button' + (k === tool.skin ? '.on' : ''), { 'aria-pressed': String(k === tool.skin), onclick: () => { tool.skin = k; Store.set('tools', { ...tool }); play('tap'); fill(); } }, inTone('👋', k))))] : []), ...all.map((x) => (x[0] === '*' ? inTone(x.slice(1), tool.skin) : flag(x))).filter(isKnown).map((e) => el('button', { onclick: () => pick(e) }, e)));
+      fill(); part.style['contain-intrinsic-size'] = `auto ${Math.ceil(all.length / 8) * 46 + 14}px`; return part;
+    });
+    const tabsOf = ['😀', '👋', '🐻', '🍓', '⚽', '🚀', '💡', '💜', '🏁'].map((e, i) => el('button', { 'aria-label': e, onclick: () => { play('tap'); book.scrollTop = parts[i].offsetTop; } }, e)), mark = () => { let at = 0; parts.forEach((p, i) => { if (p.offsetTop <= book.scrollTop + 60) at = i; }); tabsOf.forEach((b, i) => b.classList.toggle('on', i === at)); };
+    row.append(...tabsOf); book.append(...parts); book.onscroll = mark; requestAnimationFrame(mark);
+    return [any, row, book];
+  });
+}
+function choosePaper() {
+  sheet(t('Paper'), (close) => [el('div', { id: 'papers' }, range(PAPERS, (i) => el(`button.p${i}` + (i === shared.state.paper ? '.on' : ''), { 'aria-label': `${t('Paper')} ${number(i + 1)}`, 'aria-pressed': String(i === shared.state.paper), onclick: () => { close(); play('slide'); if (i !== shared.state.paper) sendSoon({ paper: i }); } }))),
+    bitchat.host === bitchat.me && sureButton(t('New wall'), t('Tap again to confirm'), () => { close(); sendSoon({ fresh: 1 }); }, 'button.pill.soft', shared.state.items.length > 0)]);
+}
 </script>
