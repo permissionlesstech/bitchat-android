@@ -23,6 +23,10 @@ data object ChatRoute : AppRoute
 @Serializable
 data object MeshPeerListRoute : AppRoute
 
+/** The same page as [MeshPeerListRoute], opened where the people of the current channel are listed. */
+@Serializable
+data object PeopleRoute : AppRoute
+
 /** A full page of one private chat: the chat itself, the overview behind its title, or its media. */
 sealed interface ConversationRoute : AppRoute {
     val conversationID: String
@@ -64,6 +68,12 @@ data class VerificationRoute(
 ) : AppRoute
 
 @Serializable
+data class FriendInviteRoute(
+    val initialInput: String = "",
+    val opensAddTab: Boolean = false
+) : AppRoute
+
+@Serializable
 data class SecurityVerificationRoute(val conversationID: String) : AppRoute, SheetRoute
 
 @Serializable
@@ -84,6 +94,7 @@ object AppRouteCodec {
         WelcomeRoute -> "welcome"
         ChatRoute -> "chat"
         MeshPeerListRoute -> "mesh_peer_list"
+        PeopleRoute -> "people"
         is PrivateChatRoute -> "private_chat$SEP${route.conversationID}"
         is ConversationInfoRoute -> "conversation_info$SEP${route.conversationID}"
         is SharedMediaRoute -> "shared_media$SEP${route.conversationID}"
@@ -94,6 +105,8 @@ object AppRouteCodec {
         PlaceFeedRoute -> "place_feed"
         NoticesRoute -> "notices"
         is VerificationRoute -> "verification$SEP${route.peerID.orEmpty()}$SEP${if (route.scans) "scan" else ""}"
+        is FriendInviteRoute ->
+            "friend_invite$SEP${if (route.opensAddTab) "add" else "mine"}$SEP${route.initialInput}"
         is SecurityVerificationRoute -> "security_verification$SEP${route.conversationID}"
         is WalkieTalkieRoute -> if (route.peerID == null) {
             "walkie_talkie"
@@ -110,6 +123,7 @@ object AppRouteCodec {
             "welcome" -> WelcomeRoute
             "chat" -> ChatRoute
             "mesh_peer_list" -> MeshPeerListRoute
+            "people" -> PeopleRoute
             "private_chat" -> parts.getOrNull(1)?.takeIf(String::isNotEmpty)?.let(::PrivateChatRoute)
             "conversation_info" ->
                 parts.getOrNull(1)?.takeIf(String::isNotEmpty)?.let(::ConversationInfoRoute)
@@ -124,6 +138,10 @@ object AppRouteCodec {
             "verification" -> VerificationRoute(
                 peerID = parts.getOrNull(1)?.takeIf(String::isNotEmpty),
                 scans = parts.getOrNull(2) == "scan"
+            )
+            "friend_invite" -> FriendInviteRoute(
+                initialInput = if (parts.size > 2) parts.drop(2).joinToString(SEP) else "",
+                opensAddTab = parts.getOrNull(1) == "add"
             )
             "security_verification" ->
                 parts.getOrNull(1)?.takeIf(String::isNotEmpty)?.let(::SecurityVerificationRoute)

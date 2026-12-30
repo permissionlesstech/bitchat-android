@@ -40,6 +40,8 @@ class ScannerCameraRobolectricTest {
     /** The code reader comes with Google Play services, which are not here. */
     private val barcodeScanning: MockedStatic<BarcodeScanning> = mockStatic(BarcodeScanning::class.java)
 
+    private val codeReader = mock<BarcodeScanner>()
+
     @get:Rule
     val rules: RuleChain = RuleChain
         .outerRule(object : ExternalResource() {
@@ -49,7 +51,7 @@ class ScannerCameraRobolectricTest {
                     .addActivityIfNotPresent(ComponentName(app, ComponentActivity::class.java))
                 barcodeScanning.`when`<BarcodeScanner> {
                     BarcodeScanning.getClient(any<BarcodeScannerOptions>())
-                }.thenReturn(mock())
+                }.thenReturn(codeReader)
             }
 
             override fun after() = barcodeScanning.close()
@@ -103,6 +105,7 @@ class ScannerCameraRobolectricTest {
         leaveScanner()
 
         verify(camera).unbind(used.firstValue, used.secondValue)
+        verify(codeReader).close()
         assertFalse(isUnavailable)
     }
 

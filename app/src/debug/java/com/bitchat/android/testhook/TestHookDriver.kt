@@ -53,6 +53,7 @@ import com.bitchat.android.services.DataManager
 import com.bitchat.android.ui.PrivateMediaRecipientResolver
 import com.bitchat.android.util.AppConstants
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -1130,6 +1131,16 @@ object TestHookDriver {
         // Simulated link outage: nothing reaches the radio for `outage_ms` from `outage_start_ms`.
         val outageStartMs = intent.getLongExtra("outage_start_ms", -1L)
         val outageMs = intent.getLongExtra("outage_ms", 0L)
+        // Diagnostics: `budget` replaces the packet rate the route promises before viewers report;
+        // `codec` (hevc, h264_high, h264_baseline) and `opus` pick encoders; `tone_pauses` makes
+        // the tone stop every other second, so silence suppression has something to suppress.
+        val budgetOverride = intent.getIntExtra("budget", 0)
+        val encoderChoice = when (intent.getStringExtra("codec")?.lowercase()) {
+            "hevc" -> com.bitchat.android.features.video.VideoEncoderChoice.HEVC
+            "h264_high" -> com.bitchat.android.features.video.VideoEncoderChoice.H264_HIGH
+            "h264_baseline" -> com.bitchat.android.features.video.VideoEncoderChoice.H264_BASELINE
+            else -> com.bitchat.android.features.video.VideoEncoderChoice.BEST
+        }
         val streamStart = System.currentTimeMillis()
         val random = java.util.Random(intent.getLongExtra("seed", 1L))
         val packetIndex = java.util.concurrent.atomic.AtomicInteger()
@@ -1144,18 +1155,44 @@ object TestHookDriver {
             } else {
                 mesh.sendVideoFrame(recipient?.meshPeerID, payload)
             }
-        }, { mesh.liveSendBacklog(recipient?.meshPeerID) }, { mesh.liveSendPacketBudget(recipient?.meshPeerID) })
+        }, { mesh.liveSendBacklog(recipient?.meshPeerID) }, {
+            budgetOverride.takeIf { it > 0 } ?: mesh.liveSendPacketBudget(recipient?.meshPeerID)
+        }, recipient?.meshPeerID)
         val capture = LiveVideoCapture(
             File(context.filesDir, "videos/outgoing"),
             target,
             quality,
             audioEnabled = withAudio,
-            synthetic = true
+            synthetic = true,
+            encoderChoice = encoderChoice,
+            preferOpus = intent.getBooleanExtra("opus", true),
+            syntheticTonePauses = intent.getBooleanExtra("tone_pauses", false)
         )
         capture.start() ?: return err("video_send", "video codec failed to start")
+        // Diagnostics: what the BLE links completed every 250 ms, beside the queue they left.
+        val linkSamples = JSONArray()
+        val ble = MeshServiceHolder.meshService
+        val sampleStart = System.nanoTime()
+        val sampler = CoroutineScope(Dispatchers.Default).launch {
+            while (true) {
+                val counters = ble?.bleSendCounters() ?: longArrayOf(0, 0, 0, 0)
+                linkSamples.put(
+                    JSONArray()
+                        .put((System.nanoTime() - sampleStart) / 1_000_000L)
+                        .put(counters[0]).put(counters[1]).put(counters[2])
+                        .put(ble?.liveSendBacklog() ?: 0)
+                        .put(capture.stats().videoBitrate)
+                        .put(counters[3])
+                        .put(capture.stats().packetRate)
+                        .put(capture.stats().reportedDelayMs)
+                )
+                delay(250L)
+            }
+        }
         delay(durationMs)
         val finalFile = withContext(Dispatchers.IO) { capture.stop(canceled = false) }
-            ?: return err("video_send", "capture did not produce a finalized video")
+        sampler.cancelAndJoin()
+        finalFile ?: return err("video_send", "capture did not produce a finalized video")
         val stats = capture.stats()
         val result = ok("video_send")
             .put("scope", if (recipient == null) "public" else "dm")
@@ -1179,6 +1216,21 @@ object TestHookDriver {
             .put("congestion_episodes", stats.congestionEpisodes)
             .put("max_backlog", stats.maxBacklog)
             .put("stale_dropped", stats.staleDropped)
+            .put("video_codec", stats.videoCodec.name)
+            .put("audio_codec", stats.audioCodec.name)
+            .put("encoder", stats.encoderName)
+            .put("video_bytes", stats.videoBytes)
+            .put("audio_bytes", stats.audioBytes)
+            .put("keyframes", stats.keyframes)
+            .put("discardable_units", stats.discardableUnits)
+            .put("silent_audio_units", stats.silentAudioUnits)
+            .put("packet_rate", stats.packetRate)
+            .put("feedback_reports", stats.feedbackReports)
+            .put("reported_delay_ms", stats.reportedDelayMs)
+            .put("keyframe_requests", stats.keyframeRequests)
+            .put("packet_budget", mesh.liveSendPacketBudget(recipient?.meshPeerID))
+            .put("wifi_peers", runCatching { WifiAwareController.getService()?.getActivePeerCount() ?: 0 }.getOrDefault(-1))
+            .put("link_samples", linkSamples)
         if (!sendFinal || finalFile.length() > LiveVideoLimits.MAX_VIDEO_FILE_BYTES) {
             return result.put("final_sent", false)
         }
@@ -1196,6 +1248,27 @@ object TestHookDriver {
         // Headless test runs may leave MainActivity on onboarding (which disposes ChatScreen and
         // marks appForeground=false); ensure live decoding is enabled while video_recv observes.
         manager.setAppForeground(true)
+        // Diagnostics: `trace` records when every unit was released, shown and heard (the speaker
+        // runs at zero volume); `surface` shows the stream on a Surface, as the chat bubble does.
+        val trace = intent.getBooleanExtra("trace", false)
+        val useSurface = intent.getBooleanExtra("surface", false)
+        manager.traceEnabled = trace
+        if (trace) {
+            if (expectPrivate && fromPeer != null) manager.showDirectMessage(fromPeer) else manager.showPublicMesh()
+        }
+        val surfaceArrivals = java.util.Collections.synchronizedList(ArrayList<LongArray>())
+        val probes = ArrayList<SurfaceProbe>()
+        val knownStreams = manager.live.value.keys
+        val surfaceJob = if (!useSurface) null else CoroutineScope(Dispatchers.Default).launch {
+            manager.live.collect { live ->
+                live.values.filter { it.messageID !in knownStreams && probes.none { p -> p.messageID == it.messageID } }
+                    .forEach { info ->
+                        val probe = SurfaceProbe(info.messageID, info.width, info.height, surfaceArrivals)
+                        probes += probe
+                        manager.attachSurface(info.messageID, probe.surface)
+                    }
+            }
+        }
         val reconnectWindowMs = intent.getLongExtra("reconnect_window_ms", -1L)
         val previousWindow = manager.reconnectWindowMs
         if (reconnectWindowMs > 0) manager.reconnectWindowMs = reconnectWindowMs
@@ -1220,6 +1293,9 @@ object TestHookDriver {
             }
         } finally {
             manager.reconnectWindowMs = previousWindow
+            manager.traceEnabled = false
+            surfaceJob?.cancelAndJoin()
+            probes.forEach { it.close(manager) }
         } ?: return err("video_recv", "timeout waiting for live video")
             .put("live_observed", finished != null)
             .put("sessions", sessions)
@@ -1243,6 +1319,23 @@ object TestHookDriver {
             .put("sessions", sessions)
             .put("silence_closes", silenceCloses)
             .put("reconstruction", playable ?: JSONObject().put("playable", false))
+        if (trace) {
+            fun rows(list: List<LongArray>) = JSONArray().also { array ->
+                list.forEach { row -> array.put(JSONArray().also { cells -> row.forEach(cells::put) }) }
+            }
+            manager.playoutTrace(done.streamID)?.let { recorded ->
+                result.put(
+                    "trace",
+                    JSONObject()
+                        .put("video_units", rows(recorded.copy(recorded.videoUnits)))
+                        .put("audio_units", rows(recorded.copy(recorded.audioUnits)))
+                        .put("video_frames", rows(recorded.copy(recorded.videoFrames)))
+                        .put("audio_played", rows(recorded.copy(recorded.audioPlayed)))
+                        .put("surface", rows(surfaceArrivals.toList()))
+                        .put("packets", rows(recorded.copy(recorded.packets)))
+                )
+            }
+        }
         if (terminal is LiveVideoEvent.Absorbed) {
             result.put("final_absorbed", true).put("final", probeVideo(terminal.finalizedPath))
         }
@@ -1323,6 +1416,32 @@ object TestHookDriver {
             val event = withTimeoutOrNull(timeoutMs) { completion.await() }
                 ?: return@coroutineScope err("video_send", "timeout waiting for video file transfer")
             if (event.failed) err("video_send", "video file transfer failed") else null
+        }
+    }
+
+    /**
+     * A Surface that notes when each picture reaches it and which display time came with it,
+     * so a run can tell what a chat bubble would have shown and when.
+     */
+    private class SurfaceProbe(val messageID: String, width: Int, height: Int, arrivals: MutableList<LongArray>) {
+        private val thread = android.os.HandlerThread("video-surface-probe").also { it.start() }
+        private val reader = android.media.ImageReader.newInstance(
+            width.coerceAtLeast(16), height.coerceAtLeast(16), android.graphics.ImageFormat.PRIVATE, 4
+        )
+        val surface: android.view.Surface = reader.surface
+
+        init {
+            reader.setOnImageAvailableListener({ source ->
+                val image = runCatching { source.acquireNextImage() }.getOrNull() ?: return@setOnImageAvailableListener
+                arrivals += longArrayOf(System.nanoTime(), image.timestamp)
+                image.close()
+            }, android.os.Handler(thread.looper))
+        }
+
+        fun close(manager: LiveVideoManager) {
+            runCatching { manager.detachSurface(messageID, surface) }
+            runCatching { reader.close() }
+            thread.quitSafely()
         }
     }
 

@@ -196,6 +196,14 @@ class WearMotionTest {
     }
 
     @Test
+    fun `the name stands above the first message of a run only`() {
+        showChat(message(1), message(2), message(3).copy(sender = "bob", senderPeerID = "bbbbbbbbbbbbbbbb"))
+        assertEquals(1, ui.count("alice"))
+        assertEquals(1, ui.count("bob"))
+        assertTrue("bob's name is above what bob wrote", top("bob") < top("message 3"))
+    }
+
+    @Test
     fun `a voice note stays put when its id changes`() {
         fun note(id: String) = message(2, "/synthetic/note.m4a").copy(id = id, type = BitchatMessageType.Audio)
         showChat(message(1), note("local"))
