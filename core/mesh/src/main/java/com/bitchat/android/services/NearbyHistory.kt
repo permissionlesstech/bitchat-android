@@ -34,7 +34,7 @@ internal class NearbyChange(
 )
 
 /**
- * The stored history of the public mesh chat ("Nearby"), the same for every type of message.
+ * The stored history of the public mesh chat, the same for every type of message.
  *
  * One rule decides how long anything is kept: [RETENTION_MS] after it was sent, the time for which
  * peers pass public messages on. The message and its file go together. Everything but the ID, the
