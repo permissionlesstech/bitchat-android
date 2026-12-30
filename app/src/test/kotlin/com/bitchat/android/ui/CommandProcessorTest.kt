@@ -548,6 +548,7 @@ class CommandProcessorTest {
   fun `msg command via MessageRouter updates delivery status for NOSTR and DROPPED routes`() {
     val pubkeyHex = "1234567890abcdef".repeat(4)
     val nostrAlias = "nostr_${pubkeyHex.take(16)}"
+    val canonicalGeoID = "nostr_geo_s000_$pubkeyHex"
     GeohashConversationRegistry.set(nostrAlias, "s000", pubkeyHex)
     whenever(meshService.myPeerID).thenReturn("1111222233334444")
     whenever(meshService.getPeerNicknames()).thenReturn(mapOf(nostrAlias to "alice"))
@@ -591,7 +592,7 @@ class CommandProcessorTest {
         onSendMessage = { _, _, _, _, _ -> },
         host = messageSender
       )
-      val nostrMsg = chatState.getPrivateChatsValue()[nostrAlias]?.single()
+      val nostrMsg = chatState.getPrivateChatsValue()[canonicalGeoID]?.single()
       assertEquals(DeliveryStatus.Sent, nostrMsg?.deliveryStatus)
 
       // RouteResult.DROPPED -> DeliveryStatus.Failed
@@ -603,7 +604,7 @@ class CommandProcessorTest {
         onSendMessage = { _, _, _, _, _ -> },
         host = messageSender
       )
-      val droppedMsg = chatState.getPrivateChatsValue()[nostrAlias]?.last()
+      val droppedMsg = chatState.getPrivateChatsValue()[canonicalGeoID]?.last()
       assertEquals(
         DeliveryStatus.Failed("Message could not be sent"),
         droppedMsg?.deliveryStatus

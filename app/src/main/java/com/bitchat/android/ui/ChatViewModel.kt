@@ -620,7 +620,10 @@ class ChatViewModel @Inject constructor(
         VerificationService.buildMyQRString(nickname, npub) ?: ""
 
     fun isPeerVerified(peerID: String, verifiedFingerprints: Set<String>): Boolean {
-        if (peerID.startsWith("nostr_") || peerID.startsWith("nostr:")) return false
+        val trimmed = peerID.trim()
+        if (trimmed.startsWith("nostr_", ignoreCase = true) || trimmed.startsWith("nostr:", ignoreCase = true)) {
+            return false
+        }
         val fingerprint = verificationHandler.getPeerFingerprintForDisplay(peerID)
         return fingerprint != null && verifiedFingerprints.contains(fingerprint)
     }
@@ -948,8 +951,29 @@ class ChatViewModel @Inject constructor(
                 nameOf(ContactIdentityResolver.contactConversationIdForFingerprint(it))
             },
             nameOfPubkey = { pubkey ->
-                nameOf("nostr_${pubkey.take(16)}")
-                    ?: geohashSession.displayNameForNostrPubkeyUI(pubkey).takeUnless { it == "anon" }
+                val normalized = pubkey.trim().lowercase()
+                (AppStateStore.privateConversationDisplayNames.value.keys +
+                    state.privateChats.value.keys)
+                    .firstNotNullOfOrNull { conversationID ->
+                        if (ContactIdentityResolver.parseGeohashDmConversationId(conversationID)
+                                ?.pubkeyHex
+                                ?.equals(normalized, ignoreCase = true) == true
+                        ) {
+                            nameOf(conversationID)
+                        } else {
+                            null
+                        }
+                    }
+                    ?: nameOf("nostr_$normalized")
+                    ?: "nostr_${normalized.take(16)}".takeIf { shortAlias ->
+                        com.bitchat.android.nostr.NostrPeerInteropStore.shared
+                            .accountDmPubkey(shortAlias)
+                            ?.equals(normalized, ignoreCase = true) == true ||
+                            com.bitchat.android.nostr.GeohashConversationRegistry
+                                .pubkey(shortAlias)
+                                ?.equals(normalized, ignoreCase = true) == true
+                    }?.let { nameOf(it) }
+                    ?: geohashSession.displayNameForNostrPubkeyUI(normalized).takeUnless { it == "anon" }
             }
         )
     }

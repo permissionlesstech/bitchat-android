@@ -7,16 +7,66 @@ import java.security.MessageDigest
 
 object ContactIdentityResolver {
     private const val CONTACT_PREFIX = "contact_"
+    private const val GEOHASH_DM_PREFIX = "nostr_geo_"
     private val meshPeerIdRegex = Regex("^[0-9a-fA-F]{16}$")
     private val noiseKeyRegex = Regex("^[0-9a-fA-F]{64}$")
     private val fingerprintRegex = Regex("^[0-9a-fA-F]{64}$")
+    private val geohashRegex = Regex("^[0-9b-hjkmnp-z]{1,12}$")
+    private val geohashDmRegex = Regex("^nostr_geo_([0-9b-hjkmnp-z]{1,12})_([0-9a-f]{64})$")
+    private val fullNostrAccountRegex = Regex("^nostr_[0-9a-f]{64}$", RegexOption.IGNORE_CASE)
+
+    data class GeohashDmConversation(
+        val geohash: String,
+        val pubkeyHex: String
+    )
 
     fun isMeshPeerId(value: String): Boolean = meshPeerIdRegex.matches(value)
 
     fun isNoiseKeyHex(value: String): Boolean = noiseKeyRegex.matches(value)
 
-    fun isNostrAlias(value: String): Boolean =
-        value.startsWith("nostr_") || value.startsWith("nostr:")
+    fun geohashDmConversationId(geohash: String, pubkeyHex: String): String? {
+        val cleanGeohash = geohash.trim().lowercase()
+        val cleanPubkey = nostrPubkeyHex(pubkeyHex) ?: return null
+        if (!geohashRegex.matches(cleanGeohash)) return null
+        return "$GEOHASH_DM_PREFIX${cleanGeohash}_$cleanPubkey"
+    }
+
+    fun parseGeohashDmConversationId(value: String): GeohashDmConversation? {
+        val normalized = value.trim().lowercase()
+        if (!normalized.startsWith(GEOHASH_DM_PREFIX)) return null
+        val match = geohashDmRegex.matchEntire(normalized) ?: return null
+        return GeohashDmConversation(
+            geohash = match.groupValues[1],
+            pubkeyHex = match.groupValues[2]
+        )
+    }
+
+    fun isGeohashDmConversationId(value: String): Boolean =
+        parseGeohashDmConversationId(value) != null
+
+    fun isFullNostrAccountConversationId(value: String): Boolean =
+        fullNostrAccountRegex.matches(value.trim())
+
+    fun redactForLog(value: String?): String? =
+        value?.let {
+            when {
+                isGeohashDmConversationId(it) -> "nostr_geo_<redacted>"
+                isFullNostrAccountConversationId(it) -> "nostr_<redacted>"
+                else -> it
+            }
+        }
+
+    /**
+     * True for account or legacy Nostr conversation aliases (`nostr_<16hex>` / `nostr:<hex>`).
+     * Disjoint geohash DM IDs (`nostr_geo_<geohash>_<64hex>`) are excluded so contact resolution
+     * never merges location-channel chats into saved contacts.
+     */
+    fun isNostrAlias(value: String): Boolean {
+        val normalized = value.trim()
+        return !isGeohashDmConversationId(normalized) &&
+            (normalized.startsWith("nostr_", ignoreCase = true) ||
+                normalized.startsWith("nostr:", ignoreCase = true))
+    }
 
     fun noiseKeyHex(noisePublicKey: ByteArray): String = noisePublicKey.hexEncodedString()
 

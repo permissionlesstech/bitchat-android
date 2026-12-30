@@ -10,6 +10,7 @@ import com.bitchat.android.model.DeliveryStatus
 import com.bitchat.android.model.MessageReactionCodec
 import com.bitchat.android.model.ReactionHistory
 import com.bitchat.android.model.mediaFileName
+import com.bitchat.android.services.ContactIdentityResolver
 import com.bitchat.android.services.PrivateMessageArrivalOrder
 
 /**
@@ -256,10 +257,16 @@ internal fun projectGeohashConversationNames(people: List<GeoPerson>): Map<Strin
 internal fun buildConnectedConversationDisplayNames(
     peerNicknames: Map<String, String>,
     connectedPeers: Collection<String>,
-    geohashConversationNames: Map<String, String>
+    geohashConversationNames: Map<String, String>,
+    currentGeohash: String? = null
 ): Map<String, String> {
-    val geohashAliases = geohashConversationNames.entries.map { (pubkey, name) ->
-        "nostr_${pubkey.take(16)}" to name
+    val geohashAliases = buildList {
+        if (!currentGeohash.isNullOrBlank()) {
+            geohashConversationNames.entries.forEach { (pubkey, name) ->
+                ContactIdentityResolver.geohashDmConversationId(currentGeohash, pubkey)
+                    ?.let { add(it to name) }
+            }
+        }
     }
     val meshNames = connectedPeers.mapNotNull { peerID ->
         peerNicknames[peerID]?.let { peerID to it }
@@ -281,6 +288,10 @@ private fun geohashNickname(
     val keys = buildList {
         nostrPubkey?.lowercase()?.let(::add)
         identityAliases.forEach { alias ->
+            ContactIdentityResolver.parseGeohashDmConversationId(alias)?.let {
+                add(it.pubkeyHex)
+                return@forEach
+            }
             val normalized = alias.lowercase()
             if (normalized.startsWith("nostr_")) add(normalized.removePrefix("nostr_"))
         }
@@ -313,7 +324,7 @@ internal fun sortConversationSummaries(
 )
 
 private fun isNostrConversationKey(value: String): Boolean =
-    value.startsWith("nostr_") || value.startsWith("nostr:")
+    value.trim().let { it.startsWith("nostr_", ignoreCase = true) || it.startsWith("nostr:", ignoreCase = true) }
 
 private fun BitchatMessage.conversationPreview(): String {
     val preview = when (type) {

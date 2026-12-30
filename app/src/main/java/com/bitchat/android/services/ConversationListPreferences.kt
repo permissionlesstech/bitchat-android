@@ -171,9 +171,17 @@ class ConversationListPreferences private constructor(
 
     private fun loadSet(key: String): Set<String> = runCatching {
         val array = JSONArray(stateManager.getSecureValue(key) ?: return emptySet())
-        buildSet {
-            for (index in 0 until array.length()) add(normalize(array.getString(index)))
+        var needsMigration = false
+        val loaded = buildSet {
+            for (index in 0 until array.length()) {
+                val raw = array.getString(index)
+                val normalized = normalize(raw)
+                if (normalized != raw) needsMigration = true
+                add(normalized)
+            }
         }
+        if (needsMigration) saveSet(key, loaded)
+        loaded
     }.getOrDefault(emptySet())
 
     private fun saveSet(key: String, values: Set<String>) {
@@ -182,14 +190,19 @@ class ConversationListPreferences private constructor(
 
     private fun loadDrafts(): Map<String, String> = runCatching {
         val json = JSONObject(stateManager.getSecureValue(DRAFTS_KEY) ?: return emptyMap())
+        var needsMigration = false
         val loaded = buildMap {
             json.keys().forEach { key ->
+                val normalized = normalize(key)
+                if (normalized != key) needsMigration = true
                 json.optString(key).takeIf(String::isNotBlank)?.let {
-                    put(normalize(key), it.take(MAX_DRAFT_CHARS_TOTAL))
+                    put(normalized, it.take(MAX_DRAFT_CHARS_TOTAL))
                 }
             }
         }
-        boundDrafts(loaded)
+        val bounded = boundDrafts(loaded)
+        if (needsMigration) saveDrafts(bounded)
+        bounded
     }.getOrDefault(emptyMap())
 
     private fun saveDrafts(values: Map<String, String>) {

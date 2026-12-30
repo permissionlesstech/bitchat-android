@@ -49,6 +49,7 @@ object ContactDirectory {
     fun canonicalConversationId(peerOrConversationID: String): String {
         val value = peerOrConversationID.trim()
         if (ContactIdentityResolver.isContactConversationId(value)) return value.lowercase()
+        if (ContactIdentityResolver.isGeohashDmConversationId(value)) return value.lowercase()
 
         noiseKeyForAlias(value)?.let {
             return ContactIdentityResolver.contactConversationIdForNoiseKey(it)
@@ -61,6 +62,7 @@ object ContactDirectory {
         }
 
         if (ContactIdentityResolver.isNostrAlias(value)) {
+            GeohashConversationRegistry.canonicalLegacyConversationId(value)?.let { return it }
             nostrPubkeyHexForAlias(value)?.let { pubHex ->
                 findFavoriteByNostrHex(pubHex)?.peerNoisePublicKey?.let {
                     return ContactIdentityResolver.contactConversationIdForNoiseKey(it)
@@ -138,8 +140,16 @@ object ContactDirectory {
         resolution.meshPeerID?.let { aliases.add(it) }
         resolution.noiseKeyHex?.let { aliases.add(it) }
         resolution.nostrPubkey
-            ?.let { ContactIdentityResolver.nostrAliasForPubkey(it) }
-            ?.let { aliases.add(it) }
+            ?.let(ContactIdentityResolver::nostrPubkeyHex)
+            ?.let { pubHex ->
+                val shortAlias = "nostr_${pubHex.take(16)}"
+                if (GeohashConversationRegistry.get(shortAlias) == null &&
+                    accountDmPubkeyProvider(shortAlias)?.equals(pubHex, ignoreCase = true) == true
+                ) {
+                    aliases.add(shortAlias)
+                }
+                aliases.add("nostr_$pubHex")
+            }
         return aliases
     }
 
@@ -210,20 +220,10 @@ object ContactDirectory {
         }
 
     private fun nostrPubkeyHexForAlias(alias: String): String? {
-        accountDmPubkeyProvider(alias)?.let { return it.lowercase() }
-        GeohashConversationRegistry.pubkey(alias)?.let { return it.lowercase() }
-        val prefix = alias.removePrefix("nostr_").removePrefix("nostr:")
-        if (prefix.isBlank()) return null
-        return try {
-            FavoritesPersistenceService.shared.getAllRelationships()
-                .mapNotNull { it.peerNostrPublicKey?.let { npub -> ContactIdentityResolver.nostrPubkeyHex(npub) } }
-                .map { it.lowercase() }
-                .filter { it.startsWith(prefix, ignoreCase = true) }
-                .distinct()
-                .singleOrNull()
-        } catch (_: Exception) {
-            null
-        }
+        val normalized = alias.trim().lowercase()
+        accountDmPubkeyProvider(normalized)?.let { return it.lowercase() }
+        val suffix = normalized.removePrefix("nostr_").removePrefix("nostr:")
+        return ContactIdentityResolver.nostrPubkeyHex(suffix)
     }
 
     private fun findLiveMeshPeerForFingerprint(fingerprint: String): String? {

@@ -1,6 +1,7 @@
 package com.bitchat.android.nostr
 
 import com.bitchat.android.ui.EnglishStrings
+import android.content.Context
 import android.os.Build
 import com.bitchat.android.favorites.FavoriteRelationship
 import com.bitchat.android.favorites.FavoritesPersistenceService
@@ -28,6 +29,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
@@ -83,6 +85,8 @@ class NostrNip17InteropSimulationTest {
         interopCipher = InMemoryConversationStorageCipher()
         NostrPeerInteropStore.shared.resetForTesting(interopFile, interopCipher)
         ContactDirectory.accountDmPubkeyProvider = NostrPeerInteropStore.shared::accountDmPubkey
+        GeohashConversationRegistry.isAccountOwnedLegacyAliasProvider =
+            NostrPeerInteropStore.shared::hasExplicitAccountAlias
 
         conversationDatabaseName = "nostr-sim-${UUID.randomUUID()}.db"
         conversationRepository = ConversationRepository(
@@ -102,6 +106,7 @@ class NostrNip17InteropSimulationTest {
         MessageRouter.disableSchedulerForTesting = false
         NostrPeerInteropStore.shared.resetForTesting()
         ContactDirectory.accountDmPubkeyProvider = { null }
+        GeohashConversationRegistry.isAccountOwnedLegacyAliasProvider = { false }
         GeohashConversationRegistry.clear()
         AppStateStore.clear()
         AppStateStore.setConversationRepositoryForTest(null)
@@ -476,13 +481,19 @@ class NostrNip17InteropSimulationTest {
         ).single()
         handler.onGiftWrap(geoBitChatWrap, geohash = "zzzzzz", identity = geoIdentity)
 
-        val convKey = "nostr_${geoSender.publicKeyHex.take(16)}"
-        assertEquals("zzzzzz", GeohashConversationRegistry.get(convKey))
-        assertEquals(geoSender.publicKeyHex, GeohashConversationRegistry.pubkey(convKey))
-        assertEquals("hello geo nip44", state.getPrivateChatsValue()[convKey]?.single()?.content)
+        val legacyConvKey = "nostr_${geoSender.publicKeyHex.take(16)}"
+        val geoConvKey = requireNotNull(
+            com.bitchat.android.services.ContactIdentityResolver.geohashDmConversationId("zzzzzz", geoSender.publicKeyHex)
+        )
+        assertNull(GeohashConversationRegistry.get(legacyConvKey))
+        assertNull(GeohashConversationRegistry.pubkey(legacyConvKey))
+        assertEquals("zzzzzz", GeohashConversationRegistry.get(geoConvKey))
+        assertEquals(geoSender.publicKeyHex, GeohashConversationRegistry.pubkey(geoConvKey))
+        assertEquals("hello geo nip44", state.getPrivateChatsValue()[geoConvKey]?.single()?.content)
         // Account interop store must remain completely untouched!
         assertNull(NostrPeerInteropStore.shared.mode(geoSender.publicKeyHex))
-        assertNull(NostrPeerInteropStore.shared.accountDmPubkey(convKey))
+        assertNull(NostrPeerInteropStore.shared.accountDmPubkey(legacyConvKey))
+        assertNull(NostrPeerInteropStore.shared.accountDmPubkey(geoConvKey))
     }
 
     @Test
@@ -1089,6 +1100,239 @@ class NostrNip17InteropSimulationTest {
                 accountOutbound.count { NostrProtocol.isGiftWrapAddressed(it, mutualPeerNostr.publicKeyHex) }
             )
             assertTrue(expired.isEmpty())
+        } finally {
+            FavoritesPersistenceService.resetForTesting()
+        }
+    }
+
+    private class IsolationHarness(
+        val state: ChatState, val repo: GeohashRepository, val handler: NostrDirectMessageHandler,
+        val router: MessageRouter, val accountOut: MutableList<NostrEvent>, val geoOut: MutableList<NostrEvent>
+    )
+
+    private fun createIsolationHarness(
+        app: android.app.Application,
+        accountIdentity: NostrIdentity,
+        geoIdentities: Map<String, NostrIdentity>,
+        mesh: MeshService = mock<MeshService>().apply { whenever(myPeerID).thenReturn("1111222233334444") }
+    ): IsolationHarness {
+        val accountOut = mutableListOf<NostrEvent>()
+        val geoOut = mutableListOf<NostrEvent>()
+        val transport = NostrTransport(
+            context = app, senderPeerID = "1111222233334444", peerInteropStore = NostrPeerInteropStore.shared,
+            accountIdentityProvider = { accountIdentity }, geohashIdentityProvider = { requireNotNull(geoIdentities[it]) },
+            accountEventSender = { event, _ -> accountOut.add(event) }, accountInboxEventSender = { _, _ -> },
+            geohashEventSender = { geoOut.add(it) }, dispatcher = Dispatchers.Unconfined
+        )
+        val state = ChatState(scope).apply { setNickname("AndroidUser") }
+        val dataManager = DataManager(app)
+        val repo = GeohashRepository(app, state, dataManager, scope)
+        val seenStore = mock<SeenMessageStore> { on { hasDelivered(any()) } doReturn false; on { hasBeenReadLocally(any()) } doReturn false }
+        val handler = NostrDirectMessageHandler(
+            application = app, state = state,
+            privateChatManager = PrivateChatManager(state, MessageManager(state), dataManager, mock(), EnglishStrings),
+            updateDeliveryStatus = { _, _ -> }, scope = scope, repo = repo, dataManager = dataManager,
+            seenStoreProvider = { seenStore }, peerInteropStore = NostrPeerInteropStore.shared,
+            nostrTransportProvider = { transport }, isAppInBackground = { false }
+        )
+        ContactDirectory.initialize(app) { mesh }
+        MessageRouter.resetForTesting()
+        MessageRouter.nostrTransportFactory = { transport }
+        MessageRouter.nostrReadyProvider = { true }
+        return IsolationHarness(state, repo, handler, MessageRouter.getInstance(app, mesh), accountOut, geoOut)
+    }
+
+    private fun decryptOutbound(events: List<NostrEvent>, peer: NostrIdentity): List<String> =
+        events.filter { NostrProtocol.isGiftWrapAddressed(it, peer.publicKeyHex) }
+            .mapNotNull { NostrProtocol.decryptPrivateMessageDetailed(it, peer)?.senderPubkey }
+
+    @Test
+    fun `geohash DM and account DM from the same key stay isolated across routing, payloads, and ambiguous legacy entries`() = runBlocking {
+        val app = RuntimeEnvironment.getApplication()
+        val androidAccount = NostrIdentity.generate()
+        val geoA = NostrIdentity.generate()
+        val geoB = NostrIdentity.generate()
+        val peer = NostrIdentity.generate()
+        val harness = createIsolationHarness(app, androidAccount, mapOf("u4pruy" to geoA, "s00000" to geoB))
+
+        val accountConvKey = "nostr_${peer.publicKeyHex.take(16)}"
+        val geoConvKeyA = requireNotNull(com.bitchat.android.services.ContactIdentityResolver.geohashDmConversationId("u4pruy", peer.publicKeyHex))
+        val geoConvKeyB = requireNotNull(com.bitchat.android.services.ContactIdentityResolver.geohashDmConversationId("s00000", peer.publicKeyHex))
+
+        // 1. Account DM establishes nostr_<16hex> in NostrPeerInteropStore.
+        harness.handler.onGiftWrap(
+            NostrProtocol.createNip17PrivateMessage("account hello", androidAccount.publicKeyHex, peer),
+            geohash = "", identity = androidAccount
+        )
+        // 2. Geohash silent ACK processes without adding sender to people list.
+        harness.handler.onGiftWrap(
+            NostrProtocol.createPrivateMessage(
+                requireNotNull(NostrEmbeddedBitChat.encodeAckForNostrNoRecipient(NoisePayloadType.DELIVERED, "probe-ack")),
+                geoA.publicKeyHex, peer, NostrProtocol.EnvelopeFormat.NIP44_V2
+            ).single(),
+            geohash = "u4pruy", identity = geoA
+        )
+        assertEquals(0, harness.repo.geohashParticipantCount("u4pruy"))
+
+        // 3. Geohash DMs in two distinct channels land in disjoint nostr_geo_<gh>_<64hex> keys.
+        harness.handler.onGiftWrap(
+            NostrProtocol.createPrivateMessage(
+                requireNotNull(NostrEmbeddedBitChat.encodePMForNostrNoRecipient("geo hello A", "geo-1")),
+                geoA.publicKeyHex, peer, NostrProtocol.EnvelopeFormat.NIP44_V2
+            ).single(),
+            geohash = "u4pruy", identity = geoA
+        )
+        harness.handler.onGiftWrap(
+            NostrProtocol.createPrivateMessage(
+                requireNotNull(NostrEmbeddedBitChat.encodePMForNostrNoRecipient("geo hello B", "geo-2")),
+                geoB.publicKeyHex, peer, NostrProtocol.EnvelopeFormat.NIP44_V2
+            ).single(),
+            geohash = "s00000", identity = geoB
+        )
+        assertEquals(1, harness.repo.geohashParticipantCount("u4pruy"))
+        assertNull(GeohashConversationRegistry.get(accountConvKey))
+        assertEquals("u4pruy", GeohashConversationRegistry.get(geoConvKeyA))
+        assertEquals("s00000", GeohashConversationRegistry.get(geoConvKeyB))
+
+        // 4. Replies stay strictly bound to each conversation's own identity.
+        harness.accountOut.clear()
+        harness.geoOut.clear()
+        assertEquals(MessageRouter.RouteResult.NOSTR, harness.router.sendPrivate("account reply", accountConvKey, "Peer", "acct-reply-1"))
+        assertTrue(harness.geoOut.isEmpty())
+        assertEquals(listOf(androidAccount.publicKeyHex), decryptOutbound(harness.accountOut, peer))
+
+        harness.accountOut.clear()
+        assertEquals(MessageRouter.RouteResult.NOSTR, harness.router.sendPrivate("geo reply A", geoConvKeyA, "Peer", "geo-reply-A"))
+        assertTrue(harness.accountOut.isEmpty())
+        assertEquals(listOf(geoA.publicKeyHex), decryptOutbound(harness.geoOut, peer))
+
+        // 5. Ambiguous pre-upgrade legacy entry (both account alias and poisoned geohash registry)
+        // must never migrate onto nostr_geo_... or hijack account replies onto the geohash identity.
+        GeohashConversationRegistry.set(accountConvKey, "u4pruy", peer.publicKeyHex)
+        assertNull(GeohashConversationRegistry.get(accountConvKey))
+        assertEquals(accountConvKey, ContactDirectory.canonicalConversationId(accountConvKey))
+        harness.accountOut.clear()
+        harness.geoOut.clear()
+        assertEquals(MessageRouter.RouteResult.NOSTR, harness.router.sendPrivate("account reply 2", accountConvKey, "Peer", "acct-reply-2"))
+        assertTrue(harness.geoOut.isEmpty())
+        assertEquals(listOf(androidAccount.publicKeyHex), decryptOutbound(harness.accountOut, peer))
+
+        // 6. Unambiguous pre-upgrade legacy geohash entry for another peer routes incoming non-favorite
+        // account DMs onto sticky nostr_<64hex> (zero lockout, zero message-2 split).
+        val legacyPeer = NostrIdentity.generate()
+        val legacyAlias = "nostr_${legacyPeer.publicKeyHex.take(16)}"
+        val fullFallbackKey = "nostr_${legacyPeer.publicKeyHex.lowercase()}"
+        GeohashConversationRegistry.set(legacyAlias, "u4pruy", legacyPeer.publicKeyHex)
+        harness.handler.onGiftWrap(
+            NostrProtocol.createNip17PrivateMessage("account msg 1", androidAccount.publicKeyHex, legacyPeer),
+            geohash = "", identity = androidAccount
+        )
+        harness.handler.onGiftWrap(
+            NostrProtocol.createNip17PrivateMessage("account msg 2", androidAccount.publicKeyHex, legacyPeer),
+            geohash = "", identity = androidAccount
+        )
+        assertEquals(listOf("account msg 1", "account msg 2"), harness.state.getPrivateChatsValue()[fullFallbackKey]?.map { it.content })
+        assertNull(harness.state.getPrivateChatsValue()[legacyAlias])
+        harness.accountOut.clear()
+        harness.geoOut.clear()
+        assertEquals(MessageRouter.RouteResult.NOSTR, harness.router.sendPrivate("fallback reply", fullFallbackKey, "LegacyPeer", "acct-fallback-reply"))
+        assertTrue(harness.geoOut.isEmpty())
+        assertEquals(listOf(androidAccount.publicKeyHex), decryptOutbound(harness.accountOut, legacyPeer))
+    }
+
+    @Test
+    fun `geohash DM from saved favorite stays isolated from contact and bidirectional 16-hex prefix collisions stay isolated`() = runBlocking {
+        val app = RuntimeEnvironment.getApplication()
+        val prefs = app.getSharedPreferences("fav-iso-${UUID.randomUUID()}", Context.MODE_PRIVATE)
+        val identityManager = com.bitchat.android.identity.SecureIdentityStateManager(prefs, testOnly = true)
+        FavoritesPersistenceService.resetForTesting()
+        FavoritesPersistenceService.initializeForTesting(identityManager)
+        try {
+            val androidAccount = NostrIdentity.generate()
+            val geoIdentity = NostrIdentity.generate()
+            val favPeer = NostrIdentity.generate()
+            val favNoiseKey = ByteArray(32) { (0x41 + it).toByte() }
+            val contactID = com.bitchat.android.services.ContactIdentityResolver.contactConversationIdForNoiseKey(favNoiseKey)
+            val expectedGeoConvKey = requireNotNull(com.bitchat.android.services.ContactIdentityResolver.geohashDmConversationId("u4pruy", favPeer.publicKeyHex))
+            val favNpub = requireNotNull(com.bitchat.android.services.ContactIdentityResolver.npubFromHex(favPeer.publicKeyHex))
+
+            FavoritesPersistenceService.shared.updateFavoriteStatus(favNoiseKey, "SavedFriend", true)
+            FavoritesPersistenceService.shared.updateNostrPublicKey(favNoiseKey, favNpub)
+
+            val mesh = mock<MeshService>()
+            whenever(mesh.myPeerID).thenReturn("1111222233334444")
+            whenever(mesh.getPeerInfo(any())).thenReturn(null)
+            val harness = createIsolationHarness(app, androidAccount, mapOf("u4pruy" to geoIdentity), mesh)
+
+            harness.handler.onGiftWrap(
+                NostrProtocol.createPrivateMessage(
+                    requireNotNull(NostrEmbeddedBitChat.encodePMForNostrNoRecipient("anon hi", "geo-fav-1")),
+                    geoIdentity.publicKeyHex, favPeer, NostrProtocol.EnvelopeFormat.NIP44_V2
+                ).single(),
+                geohash = "u4pruy", identity = geoIdentity
+            )
+            assertNull(harness.state.getPrivateChatsValue()[contactID])
+            assertEquals("anon hi", harness.state.getPrivateChatsValue()[expectedGeoConvKey]?.single()?.content)
+
+            harness.accountOut.clear()
+            harness.geoOut.clear()
+            assertEquals(MessageRouter.RouteResult.NOSTR, harness.router.sendPrivate("anon reply", expectedGeoConvKey, "GeoFriend", "geo-fav-reply"))
+            assertTrue(harness.accountOut.isEmpty())
+            assertEquals(listOf(geoIdentity.publicKeyHex), decryptOutbound(harness.geoOut, favPeer))
+
+            // Unambiguous pre-upgrade legacy nostr_<16hex> geohash entry stays isolated while a
+            // non-mutual favorite's account DM routes to contact_<fp> and records the disjoint full alias.
+            val legacyAlias = "nostr_${favPeer.publicKeyHex.take(16)}"
+            GeohashConversationRegistry.set(legacyAlias, "u4pruy", favPeer.publicKeyHex)
+            harness.handler.onGiftWrap(
+                NostrProtocol.createNip17PrivateMessage("account hi", androidAccount.publicKeyHex, favPeer),
+                geohash = "", identity = androidAccount
+            )
+            assertEquals("account hi", harness.state.getPrivateChatsValue()[contactID]?.single()?.content)
+            assertNull(NostrPeerInteropStore.shared.accountDmPubkey(legacyAlias))
+            assertEquals(favPeer.publicKeyHex, NostrPeerInteropStore.shared.accountDmPubkey("nostr_${favPeer.publicKeyHex.lowercase()}"))
+
+            harness.accountOut.clear()
+            harness.geoOut.clear()
+            assertEquals(MessageRouter.RouteResult.NOSTR, harness.router.sendPrivate("account reply", contactID, "SavedFriend", "acct-fav-reply"))
+            assertTrue(harness.geoOut.isEmpty())
+            assertEquals(listOf(androidAccount.publicKeyHex), decryptOutbound(harness.accountOut, favPeer))
+
+            // 16-hex prefix collision between BLE favorite and non-favorite stays isolated in BOTH directions.
+            val collidingPeer = NostrIdentity.generate()
+            val collidingFavNoiseKey = ByteArray(32) { (0x61 + it).toByte() }
+            val collidingFavContactID = com.bitchat.android.services.ContactIdentityResolver.contactConversationIdForNoiseKey(collidingFavNoiseKey)
+            val collidingFavPubkey = collidingPeer.publicKeyHex.take(16) + "ff".repeat(24)
+            val sharedShortAlias = "nostr_${collidingPeer.publicKeyHex.take(16)}"
+            FavoritesPersistenceService.shared.updateFavoriteStatus(collidingFavNoiseKey, "PrefixTwin", true)
+            FavoritesPersistenceService.shared.updateNostrPublicKey(
+                collidingFavNoiseKey,
+                requireNotNull(com.bitchat.android.services.ContactIdentityResolver.npubFromHex(collidingFavPubkey))
+            )
+            // Direction B: BLE favorite writes to SQLite first; colliding non-favorite DM must not absorb contact_<fp>.
+            AppStateStore.addPrivateMessage(
+                collidingFavContactID,
+                com.bitchat.android.model.BitchatMessage(
+                    id = "ble-fav-1", sender = "PrefixTwin", content = "ble hi",
+                    timestamp = Date(), isPrivate = true, senderPeerID = collidingFavContactID
+                )
+            )
+            harness.handler.onGiftWrap(
+                NostrProtocol.createNip17PrivateMessage("stranger hi", androidAccount.publicKeyHex, collidingPeer),
+                geohash = "", identity = androidAccount
+            )
+            // Direction A: follow-up BLE message for collidingFav must not merge collidingPeer's nostr_<16hex> thread.
+            AppStateStore.addPrivateMessage(
+                collidingFavContactID,
+                com.bitchat.android.model.BitchatMessage(
+                    id = "ble-fav-2", sender = "PrefixTwin", content = "ble hi 2",
+                    timestamp = Date(), isPrivate = true, senderPeerID = collidingFavContactID
+                )
+            )
+            conversationRepository.awaitPendingWrites()
+            assertEquals(listOf("ble hi", "ble hi 2"), AppStateStore.privateMessages.value[collidingFavContactID]?.map { it.content })
+            assertEquals(listOf("stranger hi"), harness.state.getPrivateChatsValue()[sharedShortAlias]?.map { it.content })
+            assertNull(harness.state.getPrivateChatsValue()[collidingFavContactID])
         } finally {
             FavoritesPersistenceService.resetForTesting()
         }

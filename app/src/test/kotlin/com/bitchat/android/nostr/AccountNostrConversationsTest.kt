@@ -65,9 +65,22 @@ class AccountNostrConversationsTest {
         store.recordAccountDmAlias(convKey, pubkeyHex)
         assertEquals(pubkeyHex, AccountNostrConversations.pubkeyHex(contactID, contactID, store, contactKey))
 
-        // A location-channel DM on that alias keeps the contact off the account route.
+        // A pre-upgrade legacy geohash entry does not break a saved contact's account route,
+        // while a self-describing geohash DM ID is never treated as an account DM.
         GeohashConversationRegistry.set(convKey, "zzzzzz", pubkeyHex)
-        assertNull(AccountNostrConversations.pubkeyHex(contactID, contactID, store, contactKey))
+        assertEquals(pubkeyHex, AccountNostrConversations.pubkeyHex(contactID, contactID, store, contactKey))
+        val geoDmId = "nostr_geo_zzzzzz_${pubkeyHex.lowercase()}"
+        assertNull(AccountNostrConversations.pubkeyHex(geoDmId, geoDmId, store, contactKey))
+
+        // Full-alias selection stays sticky even after legacy geohash cleanup, and alias expansion
+        // omits the short alias while a legacy geohash entry claims it.
+        val fullAlias = "nostr_$pubkeyHex"
+        assertEquals(fullAlias, AccountNostrConversations.selectAliasKey(pubkeyHex, store))
+        assertEquals(listOf(fullAlias), AccountNostrConversations.accountAliasesForPubkey(pubkeyHex, store))
+        store.recordAccountDmAlias(fullAlias, pubkeyHex)
+        GeohashConversationRegistry.remove(convKey)
+        assertEquals(fullAlias, AccountNostrConversations.selectAliasKey(pubkeyHex, store))
+        assertEquals(listOf(convKey, fullAlias), AccountNostrConversations.accountAliasesForPubkey(pubkeyHex, store))
     }
 
     @Test

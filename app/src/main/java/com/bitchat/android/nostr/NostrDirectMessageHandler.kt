@@ -177,14 +177,11 @@ class NostrDirectMessageHandler(
             return
         }
 
-        val convKey = "nostr_${senderPubkey.take(16)}"
-
         if (geohash.isEmpty()) {
             handleAccountDm(
                 decrypted = decrypted,
                 content = content,
                 senderPubkey = senderPubkey,
-                convKey = convKey,
                 messageTimestamp = messageTimestamp,
                 recipientIdentity = identity
             )
@@ -192,12 +189,30 @@ class NostrDirectMessageHandler(
             handleGeohashDm(
                 content = content,
                 senderPubkey = senderPubkey,
-                convKey = convKey,
                 geohash = geohash,
                 messageTimestamp = messageTimestamp,
                 recipientIdentity = identity
             )
         }
+    }
+
+    /**
+     * Resolves an account DM peer's conversation ID and interop alias key.
+     *
+     * Saved favorites resolve directly to `contact_<fp>` via exact 64-hex lookup (never a 16-hex
+     * prefix scan). Non-favorites default to `nostr_<16hex>` and fall back to disjoint
+     * `nostr_<64hex>` whenever a legacy geohash thread or another account peer claims that 16-hex
+     * prefix (or a `nostr_<64hex>` thread is already active).
+     */
+    private fun resolveAccountConversation(pubkeyHex: String): Pair<String, String> {
+        val normalizedPubkey = pubkeyHex.trim().lowercase()
+        val aliasKey = AccountNostrConversations.selectAliasKey(normalizedPubkey, peerInteropStore)
+        val noiseKey = runCatching {
+            FavoritesPersistenceService.shared.findNoiseKey(normalizedPubkey)
+        }.getOrNull()
+        val conversationID = noiseKey?.let(ContactIdentityResolver::contactConversationIdForNoiseKey)
+            ?: aliasKey
+        return conversationID to aliasKey
     }
 
     /**
@@ -217,10 +232,8 @@ class NostrDirectMessageHandler(
         val peerPubkey = decrypted.firstPeerRecipientPubkey(localPubkey) ?: return
         if (dataManager.isGeohashUserBlocked(peerPubkey)) return
 
-        val peerConvKey = "nostr_${peerPubkey.take(16)}"
-        // Location-channel DMs use per-geohash identities and must never mix with the account.
-        if (GeohashConversationRegistry.get(peerConvKey) != null) return
-        peerInteropStore.recordAccountDmAlias(peerConvKey, peerPubkey)
+        val (conversationID, aliasKey) = resolveAccountConversation(peerPubkey)
+        peerInteropStore.recordAccountDmAlias(aliasKey, peerPubkey)
         // Our other client reached this peer with plain NIP-17, so a reply from here should too,
         // unless they are already known to speak BitChat framing.
         if (peerInteropStore.mode(peerPubkey) == null &&
@@ -229,7 +242,6 @@ class NostrDirectMessageHandler(
             peerInteropStore.recordMode(NostrPeerWireMode.STANDARD_NIP17_PLAINTEXT, peerPubkey)
         }
 
-        val conversationID = ContactDirectory.canonicalConversationId(peerConvKey)
         val messageId = deriveStandardNip17MessageId(decrypted, localPubkey, content)
         val existingMessages = state.getPrivateChatsValue()[conversationID] ?: emptyList()
         if (existingMessages.any { it.id == messageId }) return
@@ -265,7 +277,6 @@ class NostrDirectMessageHandler(
         decrypted: NostrProtocol.DecryptedPrivateMessage,
         content: String,
         senderPubkey: String,
-        convKey: String,
         messageTimestamp: Date,
         recipientIdentity: NostrIdentity
     ) {
@@ -274,10 +285,11 @@ class NostrDirectMessageHandler(
             // (Damus, Amethyst, Primal, 0xchat, etc.).
             if (!isAcceptablePlainNip17Content(content)) return
 
-            peerInteropStore.recordMode(NostrPeerWireMode.STANDARD_NIP17_PLAINTEXT, senderPubkey)
-            peerInteropStore.recordAccountDmAlias(convKey, senderPubkey)
+            val (conversationID, aliasKey) = resolveAccountConversation(senderPubkey)
 
-            val conversationID = ContactDirectory.canonicalConversationId(convKey)
+            peerInteropStore.recordAccountDmAlias(aliasKey, senderPubkey)
+            peerInteropStore.recordMode(NostrPeerWireMode.STANDARD_NIP17_PLAINTEXT, senderPubkey)
+
             val messageId = deriveStandardNip17MessageId(decrypted, senderPubkey, content)
             val existingMessages = state.getPrivateChatsValue()[conversationID] ?: emptyList()
             if (existingMessages.any { it.id == messageId }) return
@@ -336,37 +348,34 @@ class NostrDirectMessageHandler(
         if (packet.type != com.bitchat.android.protocol.MessageType.NOISE_ENCRYPTED.value) return
 
         val noisePayload = NoisePayload.decode(packet.payload) ?: return
-        peerInteropStore.recordMode(detectedMode, senderPubkey)
 
         if (noisePayload.type == NoisePayloadType.GROUP_INVITE ||
             noisePayload.type == NoisePayloadType.GROUP_KEY_UPDATE
         ) {
+            peerInteropStore.recordMode(detectedMode, senderPubkey)
             onGroupState(noisePayload.type, noisePayload.data, senderPubkey)
             return
         }
 
-        // Account mailbox DM: record alias in NostrPeerInteropStore (never GeohashConversationRegistry).
-        peerInteropStore.recordAccountDmAlias(convKey, senderPubkey)
-        repo.putNostrKeyMapping(convKey, senderPubkey)
+        val (conversationID, aliasKey) = resolveAccountConversation(senderPubkey)
 
-        val conversationID = ContactDirectory.canonicalConversationId(convKey)
-        val senderNickname = senderDisplayName(conversationID, senderPubkey, geohash = "")
+        // Account mailbox DM: record alias in NostrPeerInteropStore (never GeohashConversationRegistry).
+        peerInteropStore.recordAccountDmAlias(aliasKey, senderPubkey)
+        peerInteropStore.recordMode(detectedMode, senderPubkey)
 
         processNoisePayload(
             payload = noisePayload,
             conversationID = conversationID,
-            senderNickname = senderNickname,
             timestamp = messageTimestamp,
             senderPubkey = senderPubkey,
             recipientIdentity = recipientIdentity,
-            isGeohashDm = false
+            geohash = ""
         )
     }
 
     private suspend fun handleGeohashDm(
         content: String,
         senderPubkey: String,
-        convKey: String,
         geohash: String,
         messageTimestamp: Date,
         recipientIdentity: NostrIdentity
@@ -381,36 +390,37 @@ class NostrDirectMessageHandler(
         if (packet.type != com.bitchat.android.protocol.MessageType.NOISE_ENCRYPTED.value) return
 
         val noisePayload = NoisePayload.decode(packet.payload) ?: return
-        if (noisePayload.type == NoisePayloadType.GROUP_INVITE ||
-            noisePayload.type == NoisePayloadType.GROUP_KEY_UPDATE
-        ) {
-            return
+        val isSupportedGeohashPayload = when (noisePayload.type) {
+            NoisePayloadType.PRIVATE_MESSAGE,
+            NoisePayloadType.DELIVERED,
+            NoisePayloadType.READ_RECEIPT,
+            NoisePayloadType.FILE_TRANSFER -> true
+            else -> false
         }
+        if (!isSupportedGeohashPayload) return
 
-        repo.putNostrKeyMapping(convKey, senderPubkey)
-        repo.setConversationGeohash(convKey, geohash)
-        GeohashConversationRegistry.set(convKey, geohash, senderPubkey)
+        // Self-describing geohash DM key stays disjoint from account nostr_<16hex> and contact_<fp>.
+        val conversationID = ContactIdentityResolver.geohashDmConversationId(geohash, senderPubkey) ?: return
 
+        processNoisePayload(
+            payload = noisePayload,
+            conversationID = conversationID,
+            timestamp = messageTimestamp,
+            senderPubkey = senderPubkey,
+            recipientIdentity = recipientIdentity,
+            geohash = geohash
+        )
+    }
+
+    private fun recordGeohashParticipant(geohash: String, senderPubkey: String, timestamp: Date) {
+        if (geohash.isEmpty()) return
         // Ensure sender appears in geohash people list even if they haven't posted publicly yet
         val cached = repo.getCachedNickname(senderPubkey)
         if (cached == null) {
             val base = repo.displayNameForNostrPubkeyUI(senderPubkey).substringBefore("#")
             repo.cacheNickname(senderPubkey, base)
         }
-        repo.updateParticipant(geohash, senderPubkey, messageTimestamp)
-
-        val conversationID = ContactDirectory.canonicalConversationId(convKey)
-        val senderNickname = senderDisplayName(conversationID, senderPubkey, geohash)
-
-        processNoisePayload(
-            payload = noisePayload,
-            conversationID = conversationID,
-            senderNickname = senderNickname,
-            timestamp = messageTimestamp,
-            senderPubkey = senderPubkey,
-            recipientIdentity = recipientIdentity,
-            isGeohashDm = true
-        )
+        repo.updateParticipant(geohash, senderPubkey, timestamp)
     }
 
     private fun deriveStandardNip17MessageId(
@@ -452,12 +462,12 @@ class NostrDirectMessageHandler(
     private suspend fun processNoisePayload(
         payload: NoisePayload,
         conversationID: String,
-        senderNickname: String,
         timestamp: Date,
         senderPubkey: String,
         recipientIdentity: NostrIdentity,
-        isGeohashDm: Boolean
+        geohash: String
     ) {
+        val isGeohashDm = geohash.isNotEmpty()
         when (payload.type) {
             NoisePayloadType.PRIVATE_MESSAGE -> {
                 val pm = PrivateMessagePacket.decode(payload.data) ?: return
@@ -468,7 +478,7 @@ class NostrDirectMessageHandler(
                         control = favoriteControl,
                         rawContent = pm.content,
                         conversationID = conversationID,
-                        senderNickname = senderNickname,
+                        senderNickname = senderDisplayName(conversationID, senderPubkey, geohash),
                         timestamp = timestamp,
                         senderPubkey = senderPubkey,
                         isGeohashDm = isGeohashDm
@@ -482,6 +492,8 @@ class NostrDirectMessageHandler(
                 }
 
                 if (pm.content.isBlank()) return
+                recordGeohashParticipant(geohash, senderPubkey, timestamp)
+                val senderNickname = senderDisplayName(conversationID, senderPubkey, geohash)
 
                 val existingMessages = state.getPrivateChatsValue()[conversationID] ?: emptyList()
                 if (existingMessages.any { it.id == pm.messageID }) {
@@ -588,6 +600,8 @@ class NostrDirectMessageHandler(
             NoisePayloadType.FILE_TRANSFER -> {
                 val file = BitchatFilePacket.decode(payload.data)
                 if (file != null) {
+                    recordGeohashParticipant(geohash, senderPubkey, timestamp)
+                    val senderNickname = senderDisplayName(conversationID, senderPubkey, geohash)
                     val uniqueMsgId = java.util.UUID.randomUUID().toString().uppercase()
                     val savedPath = FileUtils.saveIncomingFile(application, file)
                     val message = BitchatMessage(
@@ -619,7 +633,7 @@ class NostrDirectMessageHandler(
                         onNotifyPrivateMessage(conversationID, senderNickname, message)
                     }
                 } else {
-                    Log.w(TAG, "Failed to decode Nostr file transfer from $conversationID")
+                    Log.w(TAG, "Failed to decode Nostr file transfer")
                 }
             }
             NoisePayloadType.VERIFY_CHALLENGE,

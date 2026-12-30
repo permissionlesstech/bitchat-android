@@ -433,10 +433,6 @@ object NostrBackgroundRuntime {
         }
     }
 
-    fun conversationGeohash(conversationKey: String): String? =
-        if (initialized) eventProcessor.conversationGeohash(conversationKey)
-        else GeohashConversationRegistry.get(conversationKey)
-
     fun displayNameForNostrPubkey(pubkeyHex: String): String? =
         if (initialized) eventProcessor.displayNameForNostrPubkey(pubkeyHex) else null
 

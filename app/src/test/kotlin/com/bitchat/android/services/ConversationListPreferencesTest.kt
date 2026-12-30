@@ -124,6 +124,26 @@ class ConversationListPreferencesTest {
         )
     }
 
+    @Test
+    fun `migrated legacy geohash preferences persist immediately on load`() {
+        val legacyAlias = "nostr_1122334455667788"
+        val geoID = "nostr_geo_u4pruy_" + "1122334455667788".repeat(4)
+
+        val beforeUpgrade = preferences { it }
+        beforeUpgrade.togglePinned(legacyAlias)
+        beforeUpgrade.toggleMuted(legacyAlias)
+        beforeUpgrade.setDraft(legacyAlias, "geo draft")
+
+        // First load after upgrade maps legacyAlias -> geoID and persists the migrated keys immediately.
+        preferences { if (it == legacyAlias) geoID else it }
+
+        // Subsequent load after legacy registry cleanup still restores pin, mute, and draft under geoID.
+        val afterCleanup = preferences { it }
+        assertEquals(setOf(geoID), afterCleanup.pinned.value)
+        assertEquals(setOf(geoID), afterCleanup.muted.value)
+        assertEquals(mapOf(geoID to "geo draft"), afterCleanup.drafts.value)
+    }
+
     private fun preferences(
         canonicalize: (String) -> String = ContactDirectory::canonicalConversationId
     ): ConversationListPreferences {

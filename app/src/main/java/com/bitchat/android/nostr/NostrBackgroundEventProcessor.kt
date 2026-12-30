@@ -150,10 +150,6 @@ internal class NostrBackgroundEventProcessor(
         directMessageHandler.onGiftWrap(event, geohash, identity)
     }
 
-    fun conversationGeohash(conversationKey: String): String? =
-        geohashRepository.getConversationGeohash(conversationKey)
-            ?: GeohashConversationRegistry.get(conversationKey)
-
     fun displayNameForNostrPubkey(pubkeyHex: String): String =
         geohashRepository.displayNameForNostrPubkeyUI(pubkeyHex)
 

@@ -1474,7 +1474,7 @@ class BluetoothMeshService(private val context: Context) : TransportBridgeServic
             // Route geohash read receipts via MessageRouter instead of here
             val geo = runCatching { com.bitchat.android.services.MessageRouter.tryGetInstance() }.getOrNull()
             val isGeoAlias = try {
-                com.bitchat.android.nostr.GeohashConversationRegistry.pubkey(recipientPeerID) != null
+                com.bitchat.android.nostr.GeohashConversationRegistry.get(recipientPeerID) != null
             } catch (_: Exception) { false }
             if (isGeoAlias && geo != null) {
                 geo.sendReadReceipt(com.bitchat.android.model.ReadReceipt(messageID), recipientPeerID)

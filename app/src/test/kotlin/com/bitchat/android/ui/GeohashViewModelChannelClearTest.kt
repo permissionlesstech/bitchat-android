@@ -187,7 +187,7 @@ class GeohashViewModelChannelClearTest {
         state.setSelectedLocationChannel(ChannelID.Location(syntheticGeo))
         val pubkeyUpper = "AB".repeat(32)
         val expectedPubkey = pubkeyUpper.lowercase()
-        val expectedConvKey = "nostr_${expectedPubkey.take(16)}"
+        val expectedConvKey = "nostr_geo_s0000_$expectedPubkey"
         var openedPeer: String? = null
 
         viewModel!!.startGeohashDM(pubkeyUpper) { openedPeer = it }
@@ -195,5 +195,6 @@ class GeohashViewModelChannelClearTest {
         assertEquals(expectedConvKey, openedPeer)
         assertEquals(expectedPubkey, com.bitchat.android.nostr.GeohashConversationRegistry.pubkey(expectedConvKey))
         assertEquals("s0000", com.bitchat.android.nostr.GeohashConversationRegistry.get(expectedConvKey))
+        assertNull(com.bitchat.android.nostr.GeohashConversationRegistry.get("nostr_${expectedPubkey.take(16)}"))
     }
 }

@@ -181,17 +181,24 @@ object AppStateStore {
         peerBlockLookup = senders::isBlockedPeer
     }
 
-    fun initializeConversationPersistence(context: Context) {
+    fun initializeConversationPersistence(
+        context: Context,
+        onLegacyGeohashRetired: (String) -> Unit = {}
+    ) {
         initializeBlockedSenders(context)
         val repository = ConversationRepository.getInstance(context.applicationContext)
         synchronized(this) { attachRepositoryLocked(repository) }
-        repository.initialize { snapshot ->
-            GeohashConversationRegistry.retainStored(
-                snapshot.chats.keys,
-                ContactDirectory::canonicalConversationId
-            )
-            restorePrivateConversations(snapshot)
-        }
+        repository.initialize(
+            onLoaded = { snapshot ->
+                GeohashConversationRegistry.retainStored(
+                    conversationIDs = snapshot.chats.keys,
+                    canonicalID = ContactDirectory::canonicalConversationId,
+                    onLegacyGeohashRetired = onLegacyGeohashRetired
+                )
+                restorePrivateConversations(snapshot)
+            },
+            onLegacyGeohashRekeyed = onLegacyGeohashRetired
+        )
         restoreNearbyHistory(repository)
     }
 

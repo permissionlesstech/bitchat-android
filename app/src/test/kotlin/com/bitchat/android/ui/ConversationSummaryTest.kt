@@ -310,7 +310,7 @@ class ConversationSummaryTest {
     @Test
     fun `connected display names put live mesh nicknames after geohash aliases`() {
         val pubkey = "ab".repeat(32)
-        val geohashAlias = "nostr_${pubkey.take(16)}"
+        val geohashAlias = "nostr_geo_u4pruy_$pubkey"
 
         val names = buildConnectedConversationDisplayNames(
             peerNicknames = mapOf(
@@ -318,13 +318,28 @@ class ConversationSummaryTest {
                 "offline-peer" to "Offline Mesh"
             ),
             connectedPeers = listOf("peer-a"),
-            geohashConversationNames = mapOf(pubkey to "Alice Geo")
+            geohashConversationNames = mapOf(pubkey to "Alice Geo"),
+            currentGeohash = "u4pruy"
         )
 
         assertEquals(listOf(geohashAlias, "peer-a"), names.keys.toList())
         assertEquals("Alice Geo", names[geohashAlias])
         assertEquals("Alice Mesh", names["peer-a"])
         assertEquals(null, names["offline-peer"])
+        assertEquals(null, names["nostr_${pubkey.take(16)}"])
+        assertEquals(
+            "Alice Geo",
+            resolveConversationDisplayName(
+                fallbackName = "anon6765",
+                connectedPeerID = null,
+                peerNicknames = emptyMap(),
+                resolvedContactName = null,
+                persistedDisplayName = null,
+                geohashNicknames = mapOf(pubkey to "Alice Geo"),
+                nostrPubkey = null,
+                identityAliases = setOf(geohashAlias)
+            )
+        )
     }
 
     @Test

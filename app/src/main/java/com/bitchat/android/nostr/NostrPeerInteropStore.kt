@@ -81,6 +81,7 @@ class NostrPeerInteropStore internal constructor(
         private const val STORAGE_FILE = "peer_interop.bin"
         private const val STORAGE_VERSION = 1
         private val AAD_LABEL = "bitchat-nostr-interop/$STORAGE_FILE".toByteArray(Charsets.UTF_8)
+        private val HEX_16_REGEX = Regex("^[0-9a-f]{16}$")
         private val HEX_64_REGEX = Regex("^[0-9a-f]{64}$")
 
         val shared: NostrPeerInteropStore = NostrPeerInteropStore()
@@ -116,6 +117,7 @@ class NostrPeerInteropStore internal constructor(
         val dir = File(context.applicationContext.noBackupFilesDir, STORAGE_DIR)
         startLoading(File(dir, STORAGE_FILE), AndroidConversationStorageCipher(KEY_ALIAS))
         ContactDirectory.accountDmPubkeyProvider = this::accountDmPubkey
+        GeohashConversationRegistry.isAccountOwnedLegacyAliasProvider = this::hasExplicitAccountAlias
     }
 
     /** Points the store at [file] and reads it through [runInBackground]. */
@@ -199,35 +201,55 @@ class NostrPeerInteropStore internal constructor(
     }
 
     /**
-     * Records an account-mailbox virtual conversation key (`nostr_<16hex>` -> 64-hex pubkey).
-     * Never call this for geohash DMs.
+     * Records an account-mailbox virtual conversation key (`nostr_<16hex>` or collision-fallback
+     * `nostr_<64hex>` -> 64-hex pubkey). Never call this for geohash DMs.
      */
     fun recordAccountDmAlias(convKey: String, pubkeyHex: String) {
         val normalized = normalizePubkey(pubkeyHex) ?: return
-        val expectedConvKey = "nostr_${normalized.take(16)}"
-        if (convKey != expectedConvKey) return
+        val trimmedKey = convKey.trim().lowercase()
+        val shortKey = "nostr_${normalized.take(16)}"
+        val fullKey = "nostr_$normalized"
+        if (trimmedKey != shortKey && trimmedKey != fullKey) return
         awaitLoaded()
         synchronized(lock) {
-            if (accountAliases[expectedConvKey] == normalized) return
-            putBounded(accountAliases, expectedConvKey, normalized)
+            if (accountAliases[trimmedKey] == normalized) return
+            putBounded(accountAliases, trimmedKey, normalized)
             persistLocked()
         }
     }
 
     /**
-     * Resolves an account-mailbox virtual conversation key (`nostr_<16hex>`) to its 64-hex pubkey.
-     * Callers must check `GeohashConversationRegistry.get(convKey)` first so geohash DMs stay isolated.
+     * True iff [convKey] is a legacy `nostr_<16hex>` key explicitly recorded as a 1:1 account DM
+     * alias in [accountAliases] (never falls back to group-shared [modesByPubkey]).
+     */
+    fun hasExplicitAccountAlias(convKey: String): Boolean {
+        val normalized = convKey.trim().lowercase()
+        if (!normalized.startsWith("nostr_")) return false
+        val suffix = normalized.removePrefix("nostr_")
+        if (suffix.length != 16 || !HEX_16_REGEX.matches(suffix)) return false
+        awaitLoaded()
+        return synchronized(lock) { accountAliases.containsKey(normalized) }
+    }
+
+    /**
+     * Resolves an account-mailbox virtual conversation key (`nostr_<16hex>` or `nostr_<64hex>`)
+     * to its 64-hex pubkey. Callers must check `GeohashConversationRegistry.get(convKey)` first
+     * so geohash DMs stay isolated.
      */
     fun accountDmPubkey(convKey: String): String? {
-        val trimmed = convKey.trim()
-        if (!trimmed.startsWith("nostr_")) return null
-        val prefix = trimmed.removePrefix("nostr_").lowercase()
-        if (prefix.length != 16) return null
-        val normalizedKey = "nostr_$prefix"
+        val normalized = convKey.trim().lowercase()
+        if (!normalized.startsWith("nostr_")) return null
+        val suffix = normalized.removePrefix("nostr_")
+        val isFullPubkey = suffix.length == 64 && normalizePubkey(suffix) != null
+        if (suffix.length != 16 && !isFullPubkey) return null
+        val normalizedKey = "nostr_$suffix"
         awaitLoaded()
         synchronized(lock) {
             accountAliases[normalizedKey]?.let { return it }
-            return modesByPubkey.keys.firstOrNull { it.startsWith(prefix) }
+            if (isFullPubkey) return null
+            return modesByPubkey.keys
+                .filter { it.startsWith(suffix) && !accountAliases.containsKey("nostr_$it") }
+                .singleOrNull()
         }
     }
 
@@ -385,9 +407,10 @@ class NostrPeerInteropStore internal constructor(
             obj.getAsJsonObject("accountAliases")?.entrySet()?.forEach { (key, value) ->
                 val pub = value.takeIf { it.isJsonPrimitive }?.asString?.let(::normalizePubkey)
                     ?: return@forEach
-                val expectedKey = "nostr_${pub.take(16)}"
-                if (key == expectedKey) {
-                    putBounded(accountAliases, expectedKey, pub)
+                val shortKey = "nostr_${pub.take(16)}"
+                val fullKey = "nostr_$pub"
+                if (key == shortKey || key == fullKey) {
+                    putBounded(accountAliases, key, pub)
                 }
             }
 

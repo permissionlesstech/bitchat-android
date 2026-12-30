@@ -228,13 +228,17 @@ class MessageRouter private constructor(
 
                 if (blockedNostrPubkeys.isNotEmpty()) {
                     val resolution = runCatching { ContactDirectory.resolve(peerID) }.getOrNull()
+                    val accountPubkey = AccountNostrConversations.pubkeyHex(peerID)
                     val candidatePubkeys = buildSet {
                         ContactIdentityResolver.nostrPubkeyHex(peerID)?.let { add(it.lowercase()) }
-                        AccountNostrConversations.pubkeyHex(peerID)?.let { add(it.lowercase()) }
+                        accountPubkey?.let { add(it.lowercase()) }
                         resolution?.nostrPubkey?.let(ContactIdentityResolver::nostrPubkeyHex)
                             ?.let { add(it.lowercase()) }
-                        GeohashConversationRegistry.pubkey(peerID)?.let(ContactIdentityResolver::nostrPubkeyHex)
-                            ?.let { add(it.lowercase()) }
+                        if (accountPubkey == null) {
+                            GeohashConversationRegistry.pubkey(peerID)
+                                ?.let(ContactIdentityResolver::nostrPubkeyHex)
+                                ?.let { add(it.lowercase()) }
+                        }
                     }
                     if (candidatePubkeys.any { candidate ->
                             blockedNostrPubkeys.any { it.equals(candidate, ignoreCase = true) }
@@ -453,24 +457,35 @@ class MessageRouter private constructor(
             val currentMesh = mesh
             // Check block status BEFORE routing geohash DMs or committing outbox entries.
             if (isPeerBlocked(toPeerID, currentMesh)) {
-                Log.d(TAG, "Dropping PM for blocked peer ${toPeerID.take(16)}… msg_id=${messageID.take(8)}…")
+                val peerLabel = if (ContactIdentityResolver.isGeohashDmConversationId(toPeerID)) {
+                    ContactIdentityResolver.redactForLog(toPeerID)
+                } else {
+                    "${toPeerID.take(16)}…"
+                }
+                Log.d(TAG, "Dropping PM for blocked peer $peerLabel msg_id=${messageID.take(8)}…")
                 cancelOutboxForLocked(toPeerID)
                 return@synchronized RouteResult.DROPPED
             }
 
-            // A nostr_<16hex> conversation is a geohash DM iff it has a recorded source geohash.
+            // A conversation is a geohash DM iff it is nostr_geo_<geohash>_<64hex> or an unambiguous legacy nostr_<16hex> entry.
             val sourceGeohash = GeohashConversationRegistry.get(toPeerID)
             if (sourceGeohash != null) {
                 val recipientHex = GeohashConversationRegistry.pubkey(toPeerID)
                     ?: return@synchronized RouteResult.DROPPED
                 if (isPeerBlocked(recipientHex, currentMesh)) {
-                    Log.d(TAG, "Dropping geohash PM for blocked recipient ${toPeerID.take(12)}… id=${messageID.take(8)}…")
+                    Log.d(TAG, "Dropping geohash PM for blocked recipient id=${messageID.take(8)}…")
                     cancelOutboxForLocked(toPeerID)
                     cancelOutboxForLocked(recipientHex)
                     return@synchronized RouteResult.DROPPED
                 }
-                Log.d(TAG, "Routing PM via Nostr (geohash) to alias ${toPeerID.take(12)}… id=${messageID.take(8)}…")
-                val guard = captureDispatchGuardLocked(toPeerID, recipientHex)
+                Log.d(TAG, "Routing PM via Nostr (geohash) id=${messageID.take(8)}…")
+                val guard = DispatchGuard(
+                    persistenceGeneration = persistenceGeneration,
+                    cancellationRevision = cancellationRevision,
+                    conversationID = toPeerID,
+                    scopes = linkedSetOf(toPeerID.lowercase(), recipientHex.lowercase()),
+                    blockCheckIds = linkedSetOf(toPeerID, recipientHex)
+                )
                 effects.add(RouterSideEffect.SendGeohashNostr(content, recipientHex, messageID, sourceGeohash, guard))
                 RouteResult.NOSTR
             } else {
@@ -613,7 +628,7 @@ class MessageRouter private constructor(
                             }
                         }
                         NostrRoute.None -> {
-                            Log.d(TAG, "Queued PM for $conversationID (no mesh, no Nostr mapping) msg_id=${messageID.take(8)}…")
+                            Log.d(TAG, "Queued PM for ${ContactIdentityResolver.redactForLog(conversationID)} (no mesh, no Nostr mapping) msg_id=${messageID.take(8)}…")
                             enqueueLocked(
                                 conversationID,
                                 QueuedMessage(
@@ -651,7 +666,7 @@ class MessageRouter private constructor(
     fun cancelOutboxFor(peerID: String): Int = cancelOutboxForLocked(peerID)
 
     private fun cancelOutboxForLocked(peerID: String): Int {
-        val scopes = matchingPeerScopes(peerID)
+        val scopes = matchingPeerScopes(peerID, resolveNostrPubkey = true)
         if (scopes.isEmpty()) return 0
 
         // Advance the scoped cancellation revision even when outbox is already empty so any
@@ -684,7 +699,12 @@ class MessageRouter private constructor(
 
         if (removedCount > 0) {
             persistOutboxLocked()
-            Log.d(TAG, "Cancelled $removedCount outbox message(s) for ${peerID.take(16)}…")
+            val peerLabel = if (ContactIdentityResolver.isGeohashDmConversationId(peerID)) {
+                ContactIdentityResolver.redactForLog(peerID)
+            } else {
+                "${peerID.take(16)}…"
+            }
+            Log.d(TAG, "Cancelled $removedCount outbox message(s) for $peerLabel")
         } else if (deferredRecoveryActive || outboxStore.isLoadDeferred) {
             outboxWakeup.trySend(Unit)
         }
@@ -805,6 +825,7 @@ class MessageRouter private constructor(
         recipientNpubHint: String? = null,
         customFavoritePayload: String? = null
     ) {
+        if (GeohashConversationRegistry.get(toPeerID) != null) return
         val resolution = ContactDirectory.resolve(toPeerID)
         val meshTarget = resolution.meshPeerID ?: toPeerID.takeIf { ContactIdentityResolver.isMeshPeerId(it) }
         if (meshTarget != null && mesh.getPeerInfo(meshTarget)?.isConnected == true && mesh.hasEstablishedSession(meshTarget)) {
@@ -1546,10 +1567,20 @@ class MessageRouter private constructor(
         return false
     }
 
-    private fun matchingPeerScopes(peerID: String): Set<String> {
+    private fun matchingPeerScopes(
+        peerID: String,
+        resolveNostrPubkey: Boolean = false
+    ): Set<String> {
         val scopes = linkedSetOf<String>()
         val trimmed = peerID.trim()
         if (trimmed.isNotEmpty()) scopes.add(trimmed.lowercase())
+        if (trimmed.isNotEmpty() && GeohashConversationRegistry.get(trimmed) != null) {
+            runCatching {
+                val canonical = ContactDirectory.canonicalConversationId(trimmed)
+                if (canonical.isNotEmpty()) scopes.add(canonical.lowercase())
+            }
+            return scopes
+        }
         runCatching {
             val canonical = ContactDirectory.canonicalConversationId(trimmed)
             if (canonical.isNotEmpty()) scopes.add(canonical.lowercase())
@@ -1568,16 +1599,25 @@ class MessageRouter private constructor(
             }
         }
         runCatching {
-            GeohashConversationRegistry.pubkey(trimmed)?.takeIf { it.isNotBlank() }?.let {
-                scopes.add(it.lowercase())
-            }
-            AccountNostrConversations.pubkeyHex(trimmed, trimmed)?.takeIf { it.isNotBlank() }?.let {
-                scopes.add(it.lowercase())
-            }
+            AccountNostrConversations.pubkeyHex(trimmed, trimmed)
+                ?.takeIf { it.isNotBlank() }
+                ?.let { scopes.add(it.lowercase()) }
             resolveFavoriteNostrPubkey(trimmed)
                 ?.let(ContactIdentityResolver::nostrPubkeyHex)
                 ?.takeIf { it.isNotBlank() }
                 ?.let { scopes.add(it.lowercase()) }
+            if (resolveNostrPubkey) {
+                ContactIdentityResolver.nostrPubkeyHex(trimmed)?.let { pubHex ->
+                    runCatching {
+                        com.bitchat.android.favorites.FavoritesPersistenceService.shared.findNoiseKey(pubHex)
+                    }.getOrNull()?.let { noiseKey ->
+                        scopes.add(ContactIdentityResolver.noiseKeyHex(noiseKey).lowercase())
+                        scopes.add(ContactIdentityResolver.contactConversationIdForNoiseKey(noiseKey).lowercase())
+                        scopes.add(ContactIdentityResolver.peerIdForNoiseKey(noiseKey).lowercase())
+                    }
+                    scopes.addAll(AccountNostrConversations.accountAliasesForPubkey(pubHex))
+                }
+            }
         }
         // Derive deterministic 16-hex mesh peer IDs for offline contact_<fp> and 64-hex noise key
         // scopes so cancellations and deferred tombstones match 16-hex mesh buckets.

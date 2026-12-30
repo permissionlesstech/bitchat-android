@@ -89,7 +89,10 @@ class VerificationHandler(
     }
 
     fun isPeerVerified(peerID: String): Boolean {
-        if (peerID.startsWith("nostr_") || peerID.startsWith("nostr:")) return false
+        val trimmed = peerID.trim()
+        if (trimmed.startsWith("nostr_", ignoreCase = true) || trimmed.startsWith("nostr:", ignoreCase = true)) {
+            return false
+        }
         val fingerprint = getPeerFingerprintForDisplay(peerID)
         return fingerprint != null && _verifiedFingerprints.value.contains(fingerprint)
     }
@@ -287,22 +290,25 @@ class VerificationHandler(
                     }
                     favorite?.peerNoisePublicKey?.let { fingerprintFromNoiseBytes(it) }
                 }
-                peerID.startsWith("nostr_") -> {
-                    val pubHex = GeohashConversationRegistry.pubkey(peerID)
-                    val noiseKey = pubHex?.let {
-                        FavoritesPersistenceService.shared.findNoiseKey(it)
-                    }
-                    noiseKey?.let {
-                        val noiseHex = it.hexEncodedString()
-                        identityManager.getCachedNoiseFingerprint(noiseHex) ?: fingerprintFromNoiseBytes(it)
-                    }
-                }
-                peerID.startsWith("nostr:") -> {
-                    val prefix = peerID.removePrefix("nostr:").trim().lowercase()
+                peerID.trim().startsWith("nostr_", ignoreCase = true) -> null
+                peerID.trim().startsWith("nostr:", ignoreCase = true) -> {
+                    val trimmed = peerID.trim()
+                    val prefix = trimmed.substring("nostr:".length).trim().lowercase()
                     if (prefix.isEmpty()) return null
-                    val pubHex = GeohashConversationRegistry
-                        .pubkeys()
-                        .singleOrNull { it.startsWith(prefix) }
+                    val exactPubHex = ContactIdentityResolver.nostrPubkeyHex(prefix)
+                    val pubHex = exactPubHex ?: run {
+                        val registryPubkeys = GeohashConversationRegistry.pubkeys()
+                        val favoritePubkeys = runCatching {
+                            FavoritesPersistenceService.shared.getAllRelationships()
+                                .mapNotNull { it.peerNostrPublicKey?.let(ContactIdentityResolver::nostrPubkeyHex) }
+                        }.getOrDefault(emptyList())
+                        (registryPubkeys + favoritePubkeys)
+                            .asSequence()
+                            .map { it.lowercase() }
+                            .filter { it.startsWith(prefix) }
+                            .distinct()
+                            .singleOrNull()
+                    }
                     val noiseKey = pubHex?.let(findNoiseKeyByNostrPubkey)
                     noiseKey?.let {
                         val noiseHex = it.hexEncodedString()

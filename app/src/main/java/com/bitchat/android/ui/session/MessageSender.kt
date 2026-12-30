@@ -444,8 +444,8 @@ class MessageSender @Inject constructor(
                 connectedPeers = state.getConnectedPeersValue(),
                 meshNoiseKeyForPeer = { pid -> mesh.getPeerInfo(pid)?.noisePublicKey },
                 nostrPubHexForAlias = { alias ->
-                    NostrPeerInteropStore.shared.accountDmPubkey(alias)
-                        ?: GeohashConversationRegistry.pubkey(alias)
+                    if (GeohashConversationRegistry.get(alias) != null) null
+                    else NostrPeerInteropStore.shared.accountDmPubkey(alias)
                 },
                 findNoiseKeyForNostr = { key ->
                     FavoritesPersistenceService.shared.findNoiseKey(key)

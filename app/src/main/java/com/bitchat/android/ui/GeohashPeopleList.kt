@@ -36,7 +36,8 @@ data class GeoPerson(
 internal data class GeohashPeople(
     val sections: GeohashPeopleSections,
     val myPubkey: String?,
-    val duplicateNames: Set<String>
+    val duplicateNames: Set<String>,
+    val currentGeohash: String? = null
 ) {
     val count: Int get() = sections.onLocation.size + sections.teleportedIn.size
 
@@ -114,10 +115,12 @@ internal fun rememberGeohashPeople(
             geohashPeople
         }
     }
-    val visiblePeople = remember(peopleIncludingSelf, excludedIdentityAliases) {
+    val visiblePeople = remember(peopleIncludingSelf, excludedIdentityAliases, currentGeohash) {
         peopleIncludingSelf.filterNot { person ->
-            val alias = "nostr_${person.id.take(16)}".lowercase()
-            alias in excludedIdentityAliases
+            val geoConvId = currentGeohash?.let {
+                com.bitchat.android.services.ContactIdentityResolver.geohashDmConversationId(it, person.id)
+            }
+            geoConvId != null && geoConvId in excludedIdentityAliases
         }
     }
     val sections = remember(visiblePeople, myHex, isTeleported, teleportedGeo) {
@@ -128,11 +131,12 @@ internal fun rememberGeohashPeople(
             teleportedIds = teleportedGeo
         )
     }
-    return remember(sections, myHex) {
+    return remember(sections, myHex, currentGeohash) {
         GeohashPeople(
             sections = sections,
             myPubkey = myHex,
-            duplicateNames = duplicateGeohashBaseNames(sections.onLocation + sections.teleportedIn)
+            duplicateNames = duplicateGeohashBaseNames(sections.onLocation + sections.teleportedIn),
+            currentGeohash = currentGeohash
         )
     }
 }
@@ -171,6 +175,7 @@ internal fun LazyListScope.geohashPeopleItems(
                     isMe = isMe,
                     isTeleported = isTeleported,
                     showHashSuffix = canonicalNicknameBase(person.displayName) in people.duplicateNames,
+                    currentGeohash = people.currentGeohash,
                     viewModel = viewModel,
                     onClick = if (isMe) null else ({ onOpen(person) })
                 )
@@ -258,6 +263,7 @@ private fun GeohashPersonRow(
     isMe: Boolean,
     isTeleported: Boolean,
     showHashSuffix: Boolean,
+    currentGeohash: String?,
     viewModel: ChatViewModel,
     onClick: (() -> Unit)?
 ) {
@@ -266,8 +272,13 @@ private fun GeohashPersonRow(
     // The identity hue lives on the avatar; the name stays ink so it reads first. Orange is self.
     val color = if (isMe) palette.accentOrange
     else colorForPeer(viewModel.peerIdentityForNostrPubkey(person.id), palette)
-    val draft = if (isMe) "" else {
-        rememberConversationDraft(viewModel, "nostr_${person.id.take(16)}")
+    val draftConversationID = if (isMe) null else {
+        currentGeohash?.let {
+            com.bitchat.android.services.ContactIdentityResolver.geohashDmConversationId(it, person.id)
+        }
+    }
+    val draft = if (draftConversationID == null) "" else {
+        rememberConversationDraft(viewModel, draftConversationID)
     }
     NetworkRow(
         avatar = {

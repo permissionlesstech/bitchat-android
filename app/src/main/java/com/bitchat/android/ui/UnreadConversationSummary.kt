@@ -88,4 +88,4 @@ internal fun buildUnreadConversationSummaries(
 }
 
 private fun isNostrConversationID(value: String): Boolean =
-    value.startsWith("nostr_") || value.startsWith("nostr:")
+    value.trim().let { it.startsWith("nostr_", ignoreCase = true) || it.startsWith("nostr:", ignoreCase = true) }

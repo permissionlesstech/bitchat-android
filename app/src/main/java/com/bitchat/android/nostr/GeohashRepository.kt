@@ -45,19 +45,6 @@ class GeohashRepository(
         }
     }
 
-    // conversation key (e.g., "nostr_<pub16>") -> source geohash it belongs to
-    private val conversationGeohash: MutableMap<String, String> = mutableMapOf()
-
-    @Synchronized
-    fun setConversationGeohash(convKey: String, geohash: String) {
-        if (geohash.isNotEmpty()) {
-            conversationGeohash[convKey] = geohash
-        }
-    }
-
-    @Synchronized
-    fun getConversationGeohash(convKey: String): String? = conversationGeohash[convKey]
-
     /**
      * Resolve a nickname, optionally with its "#abcd" pubkey suffix, to a single pubkey.
      * Returns null when the name is ambiguous so callers never act on the wrong user.
@@ -112,9 +99,6 @@ class GeohashRepository(
         return keys.filter { it.startsWith(needle) }.singleOrNull()
     }
 
-    // peerID alias -> nostr pubkey mapping for geohash DMs and temp aliases
-    private val nostrKeyMapping: MutableMap<String, String> = mutableMapOf()
-
     // Current geohash in view.  Written from the UI thread when the user picks
     // a channel and read from Nostr handler and timer threads - including from
     // the @Synchronized methods below, which only see a published write if the
@@ -135,7 +119,6 @@ class GeohashRepository(
             presenceRefreshJob = null
         }
         participantStore.clear()
-        nostrKeyMapping.clear()
         state.setGeohashPeople(emptyList())
         state.setTeleportedGeo(emptySet())
         state.setGeohashParticipantCounts(emptyMap())
@@ -256,14 +239,6 @@ class GeohashRepository(
         }
         state.setGeohashParticipantCounts(counts)
     }
-
-    @Synchronized
-    fun putNostrKeyMapping(tempKeyOrPeer: String, pubkeyHex: String) {
-        nostrKeyMapping[tempKeyOrPeer] = pubkeyHex
-    }
-
-    @Synchronized
-    fun getNostrKeyMapping(): Map<String, String> = nostrKeyMapping.toMap()
 
     @Synchronized
     fun displayNameForNostrPubkey(pubkeyHex: String): String {

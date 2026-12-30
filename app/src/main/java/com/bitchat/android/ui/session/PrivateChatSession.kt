@@ -235,7 +235,7 @@ class PrivateChatSession @Inject constructor(
      * was accepted (not blocked) and remains the current owner.
      */
     suspend fun start(peerID: String): Boolean {
-        if (peerID.startsWith("nostr_")) {
+        if (peerID.trim().startsWith("nostr_", ignoreCase = true)) {
             geohashSession.ensureGeohashDMSubscriptionForConversation(peerID)
         }
 
