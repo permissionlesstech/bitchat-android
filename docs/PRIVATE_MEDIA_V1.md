@@ -164,20 +164,16 @@ announcement bit or waiting for an arbitrary date is not sufficient. The HSTS
 pin remains necessary after that point; removing old-client consent must not
 re-enable a raw automatic fallback.
 
-On receive, locally addressed unencrypted chat and file packets are limited
-strictly to legacy `MessageType.FILE_TRANSFER` (`0x22`) transfers during this
-migration window. Receivers fail closed unless the packet carries a valid
-Ed25519 signature, the sender's peer record holds a 32-byte Noise static key
-matching its peer ID (the Noise key is read from the peer record, not the wire
-packet), that static key has no persisted private-media HSTS pin (checked
-whether or not a live Noise session is established), the payload decodes as a
-`BitchatFilePacket`, and the packet timestamp is within 15 minutes in the past
-and 10 minutes in the future. Locally addressed unencrypted
-`MessageType.MESSAGE` (`0x02`) packets and malformed directed `0x22` payloads
-are rejected and never fall back into `#mesh`. Rejected locally addressed
-packets do not trigger inner-packet peer liveness updates (outer fragments
-still refresh presence). Broadcast and transit forwarding remain unaffected when
-local saving or delivery fails.
+During migration, Android accepts a locally addressed raw `0x22` file only when
+its signature is valid, its sender has a matching Noise static key in the peer
+record, that key has no persisted private-media pin, and the file payload
+decodes successfully. Android accepts timestamps up to 15 minutes old or 10
+minutes ahead (exceptionally delayed transfers expire).
+
+Android rejects locally addressed plaintext `0x02` packets and undecodable
+directed files without displaying them in `#mesh`. Rejection suppresses the
+inner packet's presence update. Broadcast and transit forwarding retain their
+existing rules.
 
 Public media remains signed broadcast `MessageType.FILE_TRANSFER` (`0x22`) and
 is outside this private-media capability.

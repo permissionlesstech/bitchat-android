@@ -161,23 +161,12 @@ class PacketProcessor(
         // Handle public packet types (no address check needed)
         when (messageType) {
             MessageType.ANNOUNCE -> validPacket = handleAnnounce(routed)
-            MessageType.MESSAGE -> {
+            MessageType.MESSAGE, MessageType.FILE_TRANSFER -> {
                 if (!BroadcastPacketPolicy.isFreshBroadcast(packet, clockMs())) {
                     validPacket = false
-                    Log.w(TAG, "Dropping stale or future-dated broadcast MESSAGE from ${peerID.take(8)}")
+                    Log.w(TAG, "Dropping stale or future-dated broadcast ${messageType.name} from ${peerID.take(8)}")
                 } else {
                     val accepted = handleMessage(routed)
-                    if (packetRelayManager.isPacketAddressedToMe(packet)) {
-                        validPacket = accepted
-                    }
-                }
-            }
-            MessageType.FILE_TRANSFER -> {
-                if (!BroadcastPacketPolicy.isFreshBroadcast(packet, clockMs())) {
-                    validPacket = false
-                    Log.w(TAG, "Dropping stale or future-dated broadcast FILE_TRANSFER from ${peerID.take(8)}")
-                } else {
-                    val accepted = handleMessage(routed) // treat same routing path; parsing happens in handler
                     if (packetRelayManager.isPacketAddressedToMe(packet)) {
                         validPacket = accepted
                     }

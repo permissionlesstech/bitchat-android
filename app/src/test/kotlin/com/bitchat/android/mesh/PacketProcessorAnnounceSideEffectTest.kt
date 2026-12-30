@@ -65,25 +65,16 @@ class PacketProcessorAnnounceSideEffectTest {
     }
 
     @Test
-    fun `rejected directed message does not update last seen or relay`() = runBlocking {
-        val delegate = RecordingDelegate(acceptAnnounce = true, acceptMessage = false)
-        val processor = processor(delegate)
+    fun `directed message updates last seen only when local handler accepts it`() = runBlocking {
+        val rejected = RecordingDelegate(acceptAnnounce = true, acceptMessage = false)
+        processor(rejected).processPacket(routedMessage(MessageType.FILE_TRANSFER, MY_PEER_ID.hexToBytes(), version = 2u))
+        withTimeout(1_000) { rejected.messageHandled.await() }
+        assertNull(withTimeoutOrNull(250) { rejected.lastSeen.await() })
+        assertEquals(0, rejected.relayCount)
 
-        processor.processPacket(directedFileTransfer())
-        withTimeout(1_000) { delegate.messageHandled.await() }
-
-        assertNull(withTimeoutOrNull(250) { delegate.lastSeen.await() })
-        assertEquals(0, delegate.relayCount)
-    }
-
-    @Test
-    fun `accepted directed message updates last seen`() = runBlocking {
-        val delegate = RecordingDelegate(acceptAnnounce = true, acceptMessage = true)
-        val processor = processor(delegate)
-
-        processor.processPacket(directedFileTransfer())
-
-        assertEquals(PEER_ID, withTimeout(1_000) { delegate.lastSeen.await() })
+        val accepted = RecordingDelegate(acceptAnnounce = true, acceptMessage = true)
+        processor(accepted).processPacket(routedMessage(MessageType.FILE_TRANSFER, MY_PEER_ID.hexToBytes(), version = 2u))
+        assertEquals(PEER_ID, withTimeout(1_000) { accepted.lastSeen.await() })
     }
 
     @Test
@@ -91,7 +82,20 @@ class PacketProcessorAnnounceSideEffectTest {
         val delegate = RecordingDelegate(acceptAnnounce = true, acceptMessage = false)
         val processor = processor(delegate)
 
-        processor.processPacket(broadcastMessage())
+        processor.processPacket(routedMessage(MessageType.MESSAGE, SpecialRecipients.BROADCAST))
+        withTimeout(1_000) { delegate.messageHandled.await() }
+
+        assertEquals(PEER_ID, withTimeout(1_000) { delegate.lastSeen.await() })
+        withTimeout(1_000) { delegate.relayed.await() }
+        assertEquals(1, delegate.relayCount)
+    }
+
+    @Test
+    fun `transit file transfer still forwards when not addressed to us`() = runBlocking {
+        val delegate = RecordingDelegate(acceptAnnounce = true, acceptMessage = false)
+        val processor = processor(delegate)
+
+        processor.processPacket(routedMessage(MessageType.FILE_TRANSFER, OTHER_PEER_ID.hexToBytes(), version = 2u))
         withTimeout(1_000) { delegate.messageHandled.await() }
 
         assertEquals(PEER_ID, withTimeout(1_000) { delegate.lastSeen.await() })
@@ -131,31 +135,17 @@ class PacketProcessorAnnounceSideEffectTest {
         return RoutedPacket(packet, PEER_ID, "direct-link")
     }
 
-    private fun directedFileTransfer(): RoutedPacket {
-        val packet = BitchatPacket(
-            version = 2u,
-            type = MessageType.FILE_TRANSFER.value,
-            senderID = PEER_ID.hexToBytes(),
-            recipientID = MY_PEER_ID.hexToBytes(),
-            timestamp = System.currentTimeMillis().toULong(),
-            payload = byteArrayOf(0x01),
-            ttl = 7u
+    private fun routedMessage(type: MessageType, recipientID: ByteArray, version: UByte = 1u): RoutedPacket =
+        RoutedPacket(
+            BitchatPacket(
+                version = version, type = type.value,
+                senderID = PEER_ID.hexToBytes(), recipientID = recipientID,
+                timestamp = System.currentTimeMillis().toULong(),
+                payload = byteArrayOf(0x01), ttl = 7u
+            ),
+            PEER_ID,
+            "direct-link"
         )
-        return RoutedPacket(packet, PEER_ID, "direct-link")
-    }
-
-    private fun broadcastMessage(): RoutedPacket {
-        val packet = BitchatPacket(
-            version = 1u,
-            type = MessageType.MESSAGE.value,
-            senderID = PEER_ID.hexToBytes(),
-            recipientID = SpecialRecipients.BROADCAST,
-            timestamp = System.currentTimeMillis().toULong(),
-            payload = byteArrayOf(0x01),
-            ttl = 7u
-        )
-        return RoutedPacket(packet, PEER_ID, "direct-link")
-    }
 
     private class RecordingDelegate(
         private val acceptAnnounce: Boolean,
@@ -206,5 +196,6 @@ class PacketProcessorAnnounceSideEffectTest {
     private companion object {
         const val MY_PEER_ID = "1111222233334444"
         const val PEER_ID = "aaaabbbbccccdddd"
+        const val OTHER_PEER_ID = "5555666677778888"
     }
 }
