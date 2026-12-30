@@ -429,7 +429,8 @@ class PrivateChatManager(
                     ChessSessionManager.shared.handleIncomingMessage(
                         raw = message.content,
                         peerKey = conversationID,
-                        senderName = message.sender
+                        senderName = message.sender,
+                        messageID = message.id
                     )
                 }
 
@@ -507,7 +508,8 @@ class PrivateChatManager(
             ChessSessionManager.shared.handleIncomingMessage(
                 raw = message.content,
                 peerKey = conversationID,
-                senderName = message.sender
+                senderName = message.sender,
+                messageID = message.id
             )
         }
         return admitted

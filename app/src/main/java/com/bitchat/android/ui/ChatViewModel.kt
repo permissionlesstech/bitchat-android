@@ -69,6 +69,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.io.File
 import javax.inject.Inject
@@ -363,7 +364,11 @@ class ChatViewModel @Inject constructor(
             com.bitchat.android.services.AppStateStore.conversationStoreState.first {
                 it !is com.bitchat.android.services.ConversationStoreState.Loading
             }
-            com.bitchat.android.services.AppStateStore.loadAllPrivateConversationHistories()
+            var loaded = com.bitchat.android.services.AppStateStore.loadAllPrivateConversationHistories()
+            while (!loaded) {
+                delay(1_000)
+                loaded = com.bitchat.android.services.AppStateStore.loadAllPrivateConversationHistories()
+            }
             restoreChessSessionsFromHistory()
         }
     }

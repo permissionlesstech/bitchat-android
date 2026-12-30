@@ -29,7 +29,7 @@ game id and is required.
 | `u` | move | UCI move |
 | `ms` | move | Sender remaining milliseconds after the move |
 | `loser` | timeout | `w` or `b` |
-| `ng` | rematch | New game id when the sender minted one |
+| `ng` | rematch | New game id when the sender minted one. A rematch without `ng` derives a stable id from the retained message id |
 
 Random colour hashes `g` with FNV-1a 32-bit. Even hash is White.
 
@@ -72,7 +72,7 @@ failed Chess row and can be retried with the same message id. After process
 death, retained private history is replayed to rebuild pending challenges and
 in-progress games without sending those packets again. Inbound packets from a
 blocked sender are skipped during that replay. Clock recovery uses the last
-accept or move receipt, not a later draw offer. A restored clock that has
+accept or move that actually applied, not a later draw offer or a rejected packet. A restored clock that has
 already expired is finalized after that replay, so the timeout packet and
 rating are recorded. Finished games rebuilt from history are then reconciled
 with the rating journal.

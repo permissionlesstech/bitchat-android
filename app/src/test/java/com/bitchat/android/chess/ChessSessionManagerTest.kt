@@ -479,6 +479,77 @@ class ChessSessionManagerTest {
     }
 
     @Test
+    fun acceptingAnEarlierDrawOfferStillFinishesAfterALaterReoffer() {
+        val manager = ChessSessionManager()
+        val challenge = manager.sendChallenge("peer-a", "alice", ChessTimeControl(600, 0), ChessColorPreference.WHITE)
+        manager.handleIncomingMessage(
+            ChessWireMessage(t = ChessWireKind.ACCEPT, g = challenge.id).encode(),
+            "peer-a",
+            "alice"
+        )
+        manager.offerDraw(challenge.id)
+        assertTrue(manager.makeLocalMove(ChessMove.fromUci("e2e4")!!, challenge.id))
+        manager.offerDraw(challenge.id)
+        manager.handleIncomingMessage(
+            ChessWireMessage(t = ChessWireKind.DRAW_ACCEPT, g = challenge.id, ply = 0).encode(),
+            "peer-a",
+            "alice"
+        )
+        val session = manager.matches.value[challenge.id]
+        assertNotNull(session)
+        assertEquals(ChessMatchStatus.FINISHED, session!!.status)
+        assertTrue(session.state.outcome is ChessGameOutcome.Draw)
+    }
+
+    @Test
+    fun restoreRebuildsARematchThatArrivedWithoutANewGameId() {
+        val invite = ChessWireMessage(t = ChessWireKind.INVITE, g = "oldgame1", tc = 600, inc = 0, col = "w").encode()
+        val rematch = ChessWireMessage(t = ChessWireKind.REMATCH, g = "oldgame1", tc = 600, inc = 0).encode()
+        val rematchId = ChessSessionManager().rematchGameId(
+            ChessWireMessage.decode(rematch)!!,
+            "m-rematch",
+            "peer-a"
+        )
+        val restored = ChessSessionManager()
+        restored.restoreHistoricalPackets(
+            listOf(
+                ChessHistoricalPacket(invite, "m-invite", "peer-a", "alice", false, 1, 1, 1),
+                ChessHistoricalPacket(ChessWireMessage(t = ChessWireKind.ACCEPT, g = "oldgame1").encode(), "m-accept", "peer-a", "alice", true, 2, 2, 2),
+                ChessHistoricalPacket(ChessWireMessage(t = ChessWireKind.RESIGN, g = "oldgame1").encode(), "m-resign", "peer-a", "alice", true, 3, 3, 3),
+                ChessHistoricalPacket(rematch, "m-rematch", "peer-a", "alice", false, 4, 4, 4),
+                ChessHistoricalPacket(ChessWireMessage(t = ChessWireKind.ACCEPT, g = rematchId).encode(), "m-reaccept", "peer-a", "alice", true, 5, 5, 5)
+            )
+        )
+        val session = restored.matches.value[rematchId]
+        assertNotNull(session)
+        assertEquals(ChessMatchStatus.ACTIVE, session!!.status)
+        assertEquals(0, session.state.moveHistory.size)
+    }
+
+    @Test
+    fun restoreIgnoresARejectedMoveWhenRecoveringTheClock() {
+        val invite = ChessWireMessage(t = ChessWireKind.INVITE, g = "clock003", tc = 60, inc = 0, col = "w").encode()
+        val accept = ChessWireMessage(t = ChessWireKind.ACCEPT, g = "clock003").encode()
+        val rejected = ChessWireMessage(t = ChessWireKind.MOVE, g = "clock003", ply = 99, u = "e2e4", ms = 59_000).encode()
+        val restored = ChessSessionManager()
+        val startedAt = System.currentTimeMillis() - 56_000
+        val rejectedAt = System.currentTimeMillis() - 1_000
+        restored.restoreHistoricalPackets(
+            listOf(
+                ChessHistoricalPacket(invite, "r-invite", "peer-a", "alice", false, startedAt, 1, startedAt),
+                ChessHistoricalPacket(accept, "r-accept", "peer-a", "alice", true, startedAt, 2, startedAt),
+                ChessHistoricalPacket(rejected, "r-bad", "peer-a", "alice", false, rejectedAt, 3, rejectedAt)
+            )
+        )
+        val session = restored.matches.value["clock003"]
+        assertNotNull(session)
+        assertEquals(ChessMatchStatus.ACTIVE, session!!.status)
+        assertEquals(0, session.state.moveHistory.size)
+        assertTrue(session.whiteRemainingMs <= 6_000)
+        assertTrue(session.whiteRemainingMs >= 2_000)
+    }
+
+    @Test
     fun restoreKeepsSpentClockTimeAcrossADrawOffer() {
         val invite = ChessWireMessage(t = ChessWireKind.INVITE, g = "clock002", tc = 60, inc = 0, col = "w").encode()
         val accept = ChessWireMessage(t = ChessWireKind.ACCEPT, g = "clock002").encode()

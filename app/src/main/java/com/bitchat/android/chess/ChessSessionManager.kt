@@ -303,7 +303,13 @@ class ChessSessionManager(context: Context? = null) {
             return
         }
         val ply = session.state.moveHistory.size
-        session = session.copy(outgoingDrawOfferPly = ply, updatedAtMs = System.currentTimeMillis())
+        // A later offer must not hide an earlier unanswered one. The opponent
+        // can still accept the ply they can see while the new offer is in flight.
+        val outstanding = session.outgoingDrawOfferPly
+        session = session.copy(
+            outgoingDrawOfferPly = if (outstanding == null) ply else minOf(outstanding, ply),
+            updatedAtMs = System.currentTimeMillis()
+        )
         if (session.isComputerGame) {
             val cpuAdv = session.state.materialAdvantage(session.localColor.opposite)
             if (cpuAdv <= 0) {
@@ -357,7 +363,8 @@ class ChessSessionManager(context: Context? = null) {
                 handleIncomingMessage(
                     raw = message.content,
                     peerKey = com.bitchat.android.services.ContactDirectory.canonicalConversationId(senderPeerID),
-                    senderName = message.sender
+                    senderName = message.sender,
+                    messageID = message.id
                 )
             } catch (_: Exception) {
             }
@@ -421,7 +428,12 @@ class ChessSessionManager(context: Context? = null) {
         }
     }
 
-    fun handleIncomingMessage(raw: String, peerKey: String, senderName: String): Boolean {
+    fun handleIncomingMessage(
+        raw: String,
+        peerKey: String,
+        senderName: String,
+        messageID: String? = null
+    ): Boolean {
         val wire = ChessWireMessage.decode(raw) ?: return false
         val now = wallNow()
         val clock = clockNow()
@@ -512,7 +524,7 @@ class ChessSessionManager(context: Context? = null) {
                 val cur = _matches.value[wire.g] ?: return true
                 val offeredPly = cur.outgoingDrawOfferPly ?: return true
                 if (!matchesPeer(cur.peerKey, peerKey) || cur.status != ChessMatchStatus.ACTIVE) return true
-                if (wire.ply != null && wire.ply != offeredPly) return true
+                if (wire.ply != null && wire.ply < offeredPly) return true
                 _matches.update { it + (wire.g to cur.copy(outgoingDrawOfferPly = null, updatedAtMs = now)) }
             }
             ChessWireKind.RESIGN -> {
@@ -550,7 +562,7 @@ class ChessSessionManager(context: Context? = null) {
                 if (!matchesPeer(prev.peerKey, peerKey)) return true
                 if (pendingInviteCountFrom(peerKey) >= MAX_PENDING_INVITES_PER_PEER) return true
                 pruneMatchesIfNeeded()
-                val newId = wire.ng ?: UUID.randomUUID().toString().take(8).lowercase()
+                val newId = rematchGameId(wire, messageID, peerKey)
                 if (_matches.value.containsKey(newId)) return true
                 val tc = ChessTimeControl(wire.tc ?: 600, wire.inc ?: 0)
                 val localColor = (prev?.localColor ?: ChessColor.WHITE).opposite
@@ -673,21 +685,20 @@ class ChessSessionManager(context: Context? = null) {
             }
             for (packet in ordered) {
                 val wire = ChessWireMessage.decode(packet.raw) ?: continue
-                val gameID = if (wire.t == ChessWireKind.REMATCH) (wire.ng ?: wire.g) else wire.g
-                // Draw offers and other control packets do not snapshot the clock.
-                // Recovery has to keep the last accept or move receipt, or spent
-                // time disappears while the process was dead.
-                if (packet.receivedAtMs > 0L &&
-                    (wire.t == ChessWireKind.ACCEPT || wire.t == ChessWireKind.MOVE)
-                ) {
-                    lastReceiptByGame[gameID] = packet.receivedAtMs
-                }
+                val gameID = restoredGameId(wire, packet)
+                val before = _matches.value[gameID]
                 if (packet.isLocal) {
                     applyLocalHistoricalPacket(wire, packet)
                 } else {
                     val blockedContext = appContext
                     if (blockedContext != null && isSenderBlocked(blockedContext, packet.peerKey)) continue
-                    handleIncomingMessage(packet.raw, packet.peerKey, packet.senderName)
+                    handleIncomingMessage(packet.raw, packet.peerKey, packet.senderName, packet.messageID)
+                }
+                // Draw offers and other control packets do not snapshot the clock.
+                // Recovery has to keep the last accept or move that actually
+                // applied, or a rejected packet resets spent time.
+                if (packet.receivedAtMs > 0L && clockAnchorAdvanced(wire.t, before, _matches.value[gameID])) {
+                    lastReceiptByGame[gameID] = packet.receivedAtMs
                 }
             }
         } finally {
@@ -736,7 +747,7 @@ class ChessSessionManager(context: Context? = null) {
         when (wire.t) {
             ChessWireKind.INVITE -> restoreLocalInvite(wire, packet.peerKey, packet.senderName)
             ChessWireKind.REMATCH -> {
-                val newId = wire.ng ?: return
+                val newId = rematchGameId(wire, packet.messageID, packet.peerKey)
                 restoreLocalInvite(wire.copy(t = ChessWireKind.INVITE, g = newId), packet.peerKey, packet.senderName)
             }
             ChessWireKind.ACCEPT -> acceptInvite(wire.g)
@@ -786,6 +797,33 @@ class ChessSessionManager(context: Context? = null) {
                 val next = finalizeSession(current.copy(state = current.state.timedOut(loser)))
                 _matches.update { it + (wire.g to next) }
             }
+        }
+    }
+
+    private fun restoredGameId(wire: ChessWireMessage, packet: ChessHistoricalPacket): String =
+        if (wire.t == ChessWireKind.REMATCH) rematchGameId(wire, packet.messageID, packet.peerKey) else wire.g
+
+    /**
+     * A rematch without `ng` still needs one id that live receive and later
+     * replay both recover. The retained message id is the same on both paths.
+     */
+    internal fun rematchGameId(wire: ChessWireMessage, messageID: String?, peerKey: String): String {
+        wire.ng?.takeIf { it.isNotBlank() }?.let { return it }
+        val seed = listOf(messageID.orEmpty(), peerKey, wire.g, wire.encode()).joinToString("|")
+        val digest = java.security.MessageDigest.getInstance("SHA-256").digest(seed.toByteArray())
+        return digest.take(4).joinToString("") { byte -> "%02x".format(byte) }
+    }
+
+    private fun clockAnchorAdvanced(
+        kind: ChessWireKind,
+        before: ChessMatchSession?,
+        after: ChessMatchSession?
+    ): Boolean {
+        if (after == null) return false
+        return when (kind) {
+            ChessWireKind.ACCEPT -> after.status == ChessMatchStatus.ACTIVE && before?.status != ChessMatchStatus.ACTIVE
+            ChessWireKind.MOVE -> after.state.moveHistory.size > (before?.state?.moveHistory?.size ?: 0)
+            else -> false
         }
     }
 
