@@ -132,7 +132,7 @@ What the phone shows in `#mesh` ("Nearby") after a restart comes from its own hi
   - `RequestSyncPacket` in `model/RequestSyncPacket.kt`
   - `GCSFilter`, `PacketIdUtil`, `SyncTypeFlags`, `GossipMessageArchive`, `GossipSyncManager` in `sync/`
   - `BroadcastPacketPolicy` in `mesh/BroadcastPacketPolicy.kt`
-- `BluetoothMeshService` wires `GossipSyncManager` with `GossipMessageArchive(context)` on phone; Wear OS uses `archive = null`.
+- `createPhoneGossipManager` in `mesh/PhoneGossip.kt` wires `GossipSyncManager` with `GossipMessageArchive(context)` on the phone; Wear OS uses `archive = null`.
 - `PacketProcessor` and `MessageHandler` enforce broadcast age limits before accepting, storing, or relaying packets.
 
 ## Consensus vs. Configurable

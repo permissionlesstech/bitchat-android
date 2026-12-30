@@ -10,6 +10,8 @@ import com.bitchat.android.mesh.BluetoothConnectionManager
 import com.bitchat.android.mesh.BluetoothConnectionManagerDelegate
 import com.bitchat.android.mesh.DirectLinkAnnouncementPolicy
 import com.bitchat.android.mesh.MeshCore
+import com.bitchat.android.mesh.MeshHooks
+import com.bitchat.android.mesh.MeshGossipSource
 import com.bitchat.android.mesh.MeshTransport
 import com.bitchat.android.model.RoutedPacket
 import com.bitchat.android.protocol.BitchatPacket
@@ -74,14 +76,13 @@ class WearMeshService private constructor(private val context: Context) : GroupM
             encryptionService = encryptionService,
             myPeerID = myPeerID,
             maxTtl = MAX_TTL,
-            sharedGossipManager = null,
             localCapabilities = PeerCapabilities.LOCAL_SUPPORTED,
-            gossipConfigProvider = object : GossipSyncManager.ConfigProvider {
+            gossip = MeshGossipSource.Owned(object : GossipSyncManager.ConfigProvider {
                 override fun seenCapacity(): Int = 500
                 override fun gcsMaxBytes(): Int = 400
                 override fun gcsTargetFpr(): Double = 0.01
-            },
-            hooks = MeshCore.Hooks(
+            }),
+            hooks = MeshHooks(
                 onMessageReceived = { message -> handleMessageReceived(message) },
                 onAnnounceProcessed = { routed, _ ->
                     // Mirror the phone's BluetoothMeshService: learn the direct BLE

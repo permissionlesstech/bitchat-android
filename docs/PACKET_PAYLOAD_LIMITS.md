@@ -5,7 +5,7 @@ match iOS `PacketPayloadLimits` (bitchat iOS #1719). The wire format is
 unchanged; media senders use the same ratio table so receivers do not reject
 their frames.
 
-Implementation: `app/src/main/java/com/bitchat/android/protocol/PacketPayloadLimits.kt`,
+Implementation: `core/mesh/src/main/java/com/bitchat/android/protocol/PacketPayloadLimits.kt`,
 enforced in `BinaryProtocol` on encode and decode.
 
 ## Why per type
