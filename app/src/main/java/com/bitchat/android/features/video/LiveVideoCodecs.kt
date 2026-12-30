@@ -6,30 +6,50 @@ import android.media.MediaCodecList
 import android.media.MediaFormat
 import android.media.MediaMuxer
 import android.os.Bundle
+import android.os.SystemClock
 import android.util.Log
 import java.io.File
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
-/** Encoded output of [H264Encoder]; [annexB] is exactly what the codec produced. */
+/** Encoded output of [VideoEncoder]; [annexB] is exactly what the codec produced. */
 class EncodedVideoFrame(val annexB: ByteArray, val ptsUs: Long, val keyframe: Boolean)
 
+/** Which encoder a capture asks for. Anything a phone cannot do falls back toward the last entry. */
+enum class VideoEncoderChoice {
+    /** Live streams: HEVC on a hardware encoder, else H.264 High, else H.264 Baseline. */
+    BEST,
+    HEVC,
+    H264_HIGH,
+    /** Recorded clips, which every player must open. */
+    H264_BASELINE
+}
+
 /**
- * H.264 Constrained Baseline encoder fed with YUV pictures through `getInputImage`, which works
- * for every flexible-YUV encoder regardless of its native planar/semi-planar layout.
+ * Video encoder fed with YUV pictures through `getInputImage`, which works for every
+ * flexible-YUV encoder regardless of its native planar/semi-planar layout.
+ *
+ * A live encoder is asked for two temporal layers: every other picture is then predicted only
+ * from the layer below and nothing is predicted from it, so it can be lost, or dropped under
+ * pressure, at the cost of that one picture.
  *
  * [encode] and [drain] may be called from different threads (MediaCodec allows it).
  */
-class H264Encoder(
+class VideoEncoder(
     val width: Int,
     val height: Int,
     private val fps: Int,
     bitrate: Int,
-    keyframeIntervalSeconds: Int
+    keyframeIntervalSeconds: Int,
+    choice: VideoEncoderChoice = VideoEncoderChoice.H264_BASELINE,
+    temporalLayers: Boolean = false
 ) {
     companion object {
-        private const val TAG = "H264Encoder"
+        private const val TAG = "VideoEncoder"
+        private const val TEMPORAL_LAYERS = "android.generic.2"
     }
+
+    private class Attempt(val codec: LiveVideoCodec, val profile: Int, val level: Int)
 
     private val codec: MediaCodec
     private val scaler = YuvScaler(width, height)
@@ -42,16 +62,42 @@ class H264Encoder(
     @Volatile var currentBitrate: Int = bitrate
         private set
 
+    /** What the stream is actually encoded with, after fallbacks. */
+    var videoCodec: LiveVideoCodec = LiveVideoCodec.H264_ANNEX_B
+        private set
+    var encoderName: String = ""
+        private set
+
     init {
-        val format = { withProfile: Boolean, colorFormat: Int ->
-            MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC, width, height).apply {
+        val h264High = Attempt(
+            LiveVideoCodec.H264_ANNEX_B,
+            MediaCodecInfo.CodecProfileLevel.AVCProfileHigh,
+            MediaCodecInfo.CodecProfileLevel.AVCLevel31
+        )
+        val h264Baseline = Attempt(
+            LiveVideoCodec.H264_ANNEX_B,
+            MediaCodecInfo.CodecProfileLevel.AVCProfileBaseline,
+            MediaCodecInfo.CodecProfileLevel.AVCLevel31
+        )
+        val hevc = Attempt(
+            LiveVideoCodec.HEVC_ANNEX_B,
+            MediaCodecInfo.CodecProfileLevel.HEVCProfileMain,
+            MediaCodecInfo.CodecProfileLevel.HEVCMainTierLevel31
+        )
+        val attempts = when (choice) {
+            VideoEncoderChoice.BEST, VideoEncoderChoice.HEVC -> listOf(hevc, h264High, h264Baseline)
+            VideoEncoderChoice.H264_HIGH -> listOf(h264High, h264Baseline)
+            VideoEncoderChoice.H264_BASELINE -> listOf(h264Baseline)
+        }
+        val format = { attempt: Attempt, extras: Boolean, layers: Boolean, colorFormat: Int ->
+            MediaFormat.createVideoFormat(LiveVideoBitstream.mime(attempt.codec), width, height).apply {
                 setInteger(MediaFormat.KEY_COLOR_FORMAT, colorFormat)
                 setInteger(MediaFormat.KEY_BIT_RATE, bitrate)
                 setInteger(MediaFormat.KEY_FRAME_RATE, fps)
                 setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, keyframeIntervalSeconds)
-                if (withProfile) {
-                    setInteger(MediaFormat.KEY_PROFILE, MediaCodecInfo.CodecProfileLevel.AVCProfileBaseline)
-                    setInteger(MediaFormat.KEY_LEVEL, MediaCodecInfo.CodecProfileLevel.AVCLevel31)
+                if (extras) {
+                    setInteger(MediaFormat.KEY_PROFILE, attempt.profile)
+                    setInteger(MediaFormat.KEY_LEVEL, attempt.level)
                     setInteger(MediaFormat.KEY_PRIORITY, 0)
                     if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
                         setInteger(MediaFormat.KEY_LATENCY, 1)
@@ -63,9 +109,29 @@ class H264Encoder(
                         setInteger(MediaFormat.KEY_LOW_LATENCY, 1)
                     }
                 }
+                if (layers) setString(MediaFormat.KEY_TEMPORAL_LAYERING, TEMPORAL_LAYERS)
             }
         }
-        codec = createConfigured(format)
+        var created: MediaCodec? = null
+        for (attempt in attempts) {
+            // A software HEVC encoder costs more battery than the airtime it saves is worth.
+            val hardwareOnly = attempt.codec == LiveVideoCodec.HEVC_ANNEX_B
+            created = createConfigured(attempt.codec, hardwareOnly, temporalLayers) { extras, layers, color ->
+                format(attempt, extras, layers, color)
+            }
+            if (created != null) {
+                videoCodec = attempt.codec
+                break
+            }
+        }
+        codec = created ?: MediaCodec.createEncoderByType(LiveVideoBitstream.MIME_H264).also {
+            linearSemiPlanar = null
+            videoCodec = LiveVideoCodec.H264_ANNEX_B
+            it.configure(
+                format(h264Baseline, false, false, MediaCodecInfo.CodecCapabilities.COLOR_FormatYUV420Flexible),
+                null, null, MediaCodec.CONFIGURE_FLAG_ENCODE
+            )
+        }
         codec.start()
         if (linearSemiPlanar != null) {
             runCatching {
@@ -76,18 +142,24 @@ class H264Encoder(
         }
     }
 
-    private fun createConfigured(format: (Boolean, Int) -> MediaFormat): MediaCodec {
+    private fun createConfigured(
+        videoCodec: LiveVideoCodec,
+        hardwareOnly: Boolean,
+        temporalLayers: Boolean,
+        format: (extras: Boolean, layers: Boolean, colorFormat: Int) -> MediaFormat
+    ): MediaCodec? {
+        val mime = LiveVideoBitstream.mime(videoCodec)
         val candidates = MediaCodecList(MediaCodecList.REGULAR_CODECS).codecInfos
-            .filter { info -> info.isEncoder && info.supportedTypes.any { it.equals(MediaFormat.MIMETYPE_VIDEO_AVC, true) } }
+            .filter { info -> info.isEncoder && info.supportedTypes.any { it.equals(mime, true) } }
+            .filter { info -> !hardwareOnly || info.isHardwareAcceleratedCompat() }
             .filter { info ->
                 runCatching {
-                    info.getCapabilitiesForType(MediaFormat.MIMETYPE_VIDEO_AVC).videoCapabilities
-                        ?.isSizeSupported(width, height) == true
+                    info.getCapabilitiesForType(mime).videoCapabilities?.isSizeSupported(width, height) == true
                 }.getOrDefault(false)
             }
             .sortedBy { info -> if (info.isHardwareAcceleratedCompat()) 0 else 1 }
         for (info in candidates) {
-            val capabilities = info.getCapabilitiesForType(MediaFormat.MIMETYPE_VIDEO_AVC)
+            val capabilities = info.getCapabilitiesForType(mime)
             // Prefer linear NV12/I420 ByteBuffer input to bypass slow gralloc getInputImage() locks on vendor codecs.
             val supportedFormats = capabilities.colorFormats
             val preferredFormat = when {
@@ -97,27 +169,42 @@ class H264Encoder(
                     MediaCodecInfo.CodecCapabilities.COLOR_FormatYUV420Planar
                 else -> MediaCodecInfo.CodecCapabilities.COLOR_FormatYUV420Flexible
             }
-            val attempt = format(true, preferredFormat)
             // CBR keeps each second's airtime predictable on a link with no spare capacity.
-            if (capabilities.encoderCapabilities?.isBitrateModeSupported(
-                    MediaCodecInfo.EncoderCapabilities.BITRATE_MODE_CBR
-                ) == true
-            ) {
-                attempt.setInteger(MediaFormat.KEY_BITRATE_MODE, MediaCodecInfo.EncoderCapabilities.BITRATE_MODE_CBR)
+            val cbr = capabilities.encoderCapabilities?.isBitrateModeSupported(
+                MediaCodecInfo.EncoderCapabilities.BITRATE_MODE_CBR
+            ) == true
+            fun attempt(extras: Boolean, layers: Boolean, color: Int): MediaFormat = format(extras, layers, color).apply {
+                if (extras && cbr) {
+                    setInteger(MediaFormat.KEY_BITRATE_MODE, MediaCodecInfo.EncoderCapabilities.BITRATE_MODE_CBR)
+                }
             }
             val codec = runCatching { MediaCodec.createByCodecName(info.name) }.getOrNull() ?: continue
             var chosenColor = preferredFormat
-            val configured = runCatching {
-                codec.configure(attempt, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
-            }.recoverCatching {
-                // Retry concrete color format without optional low-latency / profile / CBR extras.
-                codec.reset()
-                codec.configure(format(false, preferredFormat), null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
-            }.recoverCatching {
-                // Final fallback to flexible YUV.
-                codec.reset()
-                chosenColor = MediaCodecInfo.CodecCapabilities.COLOR_FormatYUV420Flexible
-                codec.configure(format(false, chosenColor), null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
+            var configured = Result.failure<Unit>(IllegalStateException("not configured"))
+            if (temporalLayers) {
+                configured = runCatching {
+                    codec.configure(attempt(true, true, preferredFormat), null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
+                }
+                if (configured.isFailure) codec.reset()
+            }
+            if (configured.isFailure) {
+                configured = runCatching {
+                    codec.configure(attempt(true, false, preferredFormat), null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
+                }
+            }
+            // A different codec with its profile beats this one without it, so the plain
+            // retries are kept for the last resort only.
+            if (configured.isFailure && videoCodec == LiveVideoCodec.H264_ANNEX_B) {
+                configured = runCatching {
+                    // Retry concrete color format without optional low-latency / profile / CBR extras.
+                    codec.reset()
+                    codec.configure(attempt(false, false, preferredFormat), null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
+                }.recoverCatching {
+                    // Final fallback to flexible YUV.
+                    codec.reset()
+                    chosenColor = MediaCodecInfo.CodecCapabilities.COLOR_FormatYUV420Flexible
+                    codec.configure(attempt(false, false, chosenColor), null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
+                }
             }
             if (configured.isSuccess) {
                 linearSemiPlanar = when (chosenColor) {
@@ -125,15 +212,13 @@ class H264Encoder(
                     MediaCodecInfo.CodecCapabilities.COLOR_FormatYUV420Planar -> false
                     else -> null
                 }
+                encoderName = info.name
                 Log.i(TAG, "Using ${info.name} for ${width}x$height (linearSemiPlanar=$linearSemiPlanar)")
                 return codec
             }
             codec.release()
         }
-        linearSemiPlanar = null
-        return MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_VIDEO_AVC).also {
-            it.configure(format(false, MediaCodecInfo.CodecCapabilities.COLOR_FormatYUV420Flexible), null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
-        }
+        return null
     }
 
     /** Queues one picture; returns false when the encoder had no free input (frame dropped). */
@@ -206,16 +291,19 @@ class H264Encoder(
         }
     }
 
-    /** SPS/PPS + IDR for the wire, so any keyframe is decodable on its own. */
+    /** Parameter sets + keyframe for the wire, so any keyframe is decodable on its own. */
     fun withParameterSets(frame: EncodedVideoFrame): ByteArray {
-        if (!frame.keyframe) return H264NalUnits.withoutFiller(frame.annexB)
-        if (H264NalUnits.containsType(frame.annexB, H264NalUnits.TYPE_SPS)) return frame.annexB
+        val clean = LiveVideoBitstream.withoutFiller(videoCodec, frame.annexB)
+        if (!frame.keyframe) return clean
+        if (LiveVideoBitstream.hasParameterSets(videoCodec, frame.annexB)) return frame.annexB
         val csd = parameterSets ?: outputFormat?.let { format ->
-            val sps = format.getByteBuffer("csd-0")?.toByteArray() ?: return@let null
-            val pps = format.getByteBuffer("csd-1")?.toByteArray() ?: return@let null
-            sps + pps
+            val first = format.getByteBuffer("csd-0")?.toByteArray() ?: return@let null
+            // H.264 splits SPS and PPS over two buffers; HEVC keeps all three sets in the first.
+            if (videoCodec == LiveVideoCodec.HEVC_ANNEX_B) return@let first
+            val second = format.getByteBuffer("csd-1")?.toByteArray() ?: return@let null
+            first + second
         } ?: return frame.annexB
-        return csd + H264NalUnits.withoutFiller(frame.annexB)
+        return csd + clean
     }
 
     fun release() {
@@ -297,6 +385,60 @@ class AacEncoder(bitrate: Int) {
     fun release() {
         runCatching { codec.stop() }
         runCatching { codec.release() }
+    }
+}
+
+/**
+ * Fills the holes in a recording's AAC track with silent frames.
+ *
+ * Players take the sound for their clock and play a track's frames back to back, so where frames
+ * are missing they skip the pictures ahead to the next sound. A sender leaves out sound that
+ * nobody would hear, and sound gets lost on the way, so a live stream is full of such holes.
+ *
+ * Time stamps are the sender's word, and a false one must not cost storage. So a recording is
+ * filled no further than time went by here, plus [MAX_AHEAD_MS]. Sound beyond that has no place.
+ */
+internal class AacSilence(
+    private val nowMs: () -> Long = SystemClock::elapsedRealtime,
+    private val write: (frame: ByteArray, ptsUs: Long) -> Unit
+) {
+    companion object {
+        const val FRAME_US = AacEncoder.SAMPLES_PER_FRAME * 1_000_000L / AacEncoder.SAMPLE_RATE
+        /** How far a stream may run ahead of this clock, as when its first packets came late. */
+        const val MAX_AHEAD_MS = 30_000L
+        /** One AAC-LC mono frame without any sound: a zero spectrum, the same at every bitrate. */
+        private val FRAME = byteArrayOf(0x00, 0xC8.toByte(), 0x00, 0x80.toByte(), 0x23, 0x80.toByte())
+    }
+
+    private var startUs = 0L
+    private var startedMs = -1L
+    private var endUs = 0L
+
+    /** The recording begins at [ptsUs], with or without sound. Only the first call counts. */
+    fun begin(ptsUs: Long) {
+        if (startedMs >= 0) return
+        startedMs = nowMs()
+        startUs = ptsUs
+        endUs = ptsUs
+    }
+
+    /**
+     * Fills up to [ptsUs], to the nearest frame. False when sound at [ptsUs] has no place in the
+     * recording: it is from before the first picture, or from a time that cannot have come yet.
+     */
+    fun fillTo(ptsUs: Long): Boolean {
+        if (startedMs < 0 || ptsUs < startUs) return false
+        if (ptsUs - startUs > (nowMs() - startedMs + MAX_AHEAD_MS) * 1_000L) return false
+        while (ptsUs - endUs >= FRAME_US / 2) {
+            write(FRAME, endUs)
+            endUs += FRAME_US
+        }
+        return true
+    }
+
+    /** A frame of the stream's own sound was written at [ptsUs]. */
+    fun onSound(ptsUs: Long) {
+        endUs = maxOf(endUs, ptsUs + FRAME_US)
     }
 }
 
@@ -400,8 +542,18 @@ class Mp4Writer(private val file: File, private val includeAudio: Boolean) {
 /**
  * Non-blocking wrapper around [Mp4Writer] that moves MediaMuxer disk I/O off the mesh packet
  * worker onto a dedicated writer thread. [finish] drains queued samples synchronously.
+ * With [includeAudio] the sound lasts as long as the pictures; see [AacSilence].
  */
 class AsyncMp4Writer(file: File, includeAudio: Boolean) {
+    private companion object {
+        /**
+         * Sound this far behind the pictures is not coming any more. Silence follows them at this
+         * distance, so that a long quiet stretch is not left to be filled all at once. Longer
+         * than [LiveAudioPlayout] waits before it lets the recorder rest.
+         */
+        const val SOUND_WAIT_US = 10_000_000L
+    }
+
     private sealed interface Op {
         class Format(val format: MediaFormat) : Op
         class Video(val data: ByteArray, val ptsUs: Long, val keyframe: Boolean) : Op
@@ -410,6 +562,7 @@ class AsyncMp4Writer(file: File, includeAudio: Boolean) {
     }
 
     private val delegate = Mp4Writer(file, includeAudio)
+    private val silence = if (includeAudio) AacSilence(write = delegate::writeAudio) else null
     private val queue = java.util.concurrent.LinkedBlockingQueue<Op>(512)
     private val closed = java.util.concurrent.atomic.AtomicBoolean(false)
     @Volatile private var finishResult = false
@@ -442,14 +595,22 @@ class AsyncMp4Writer(file: File, includeAudio: Boolean) {
             while (true) {
                 when (val op = queue.take()) {
                     is Op.Format -> delegate.setVideoFormat(op.format)
-                    is Op.Video -> delegate.writeVideo(op.data, op.ptsUs, op.keyframe)
-                    is Op.Audio -> delegate.writeAudio(op.data, op.ptsUs)
+                    is Op.Video -> {
+                        silence?.begin(op.ptsUs)
+                        silence?.fillTo(op.ptsUs - SOUND_WAIT_US)
+                        delegate.writeVideo(op.data, op.ptsUs, op.keyframe)
+                    }
+                    is Op.Audio -> if (silence?.fillTo(op.ptsUs) == true) {
+                        delegate.writeAudio(op.data, op.ptsUs)
+                        silence.onSound(op.ptsUs)
+                    }
                     Op.Finish -> break
                 }
             }
         } catch (_: InterruptedException) {
             Thread.currentThread().interrupt()
         } finally {
+            silence?.fillTo(delegate.lastPtsUs)
             finishResult = delegate.finish()
         }
     }
