@@ -14,7 +14,12 @@ data class GroupContact(
     val nickname: String,
     val groupSupport: GroupSupport,
     val isOnMesh: Boolean,
-    val nostrPubkeyHex: String?
+    val nostrPubkeyHex: String?,
+    /**
+     * They favorited us, as everyone does who accepts an invite of ours, but are not our favorite.
+     * The name is what they call themselves, so they are offered apart from the people we know.
+     */
+    val isInviteReply: Boolean = false
 ) {
     val isReachable: Boolean get() = isOnMesh || nostrPubkeyHex != null
 
@@ -26,7 +31,8 @@ data class GroupContact(
                 nickname == other.nickname &&
                 groupSupport == other.groupSupport &&
                 isOnMesh == other.isOnMesh &&
-                nostrPubkeyHex == other.nostrPubkeyHex)
+                nostrPubkeyHex == other.nostrPubkeyHex &&
+                isInviteReply == other.isInviteReply)
 
     override fun hashCode(): Int = fingerprint.hashCode()
 }
@@ -142,6 +148,12 @@ interface GroupEnvironment {
     fun addSystemMessage(text: String)
     fun isViewing(conversationID: String): Boolean
     fun notify(conversationID: String, title: String, text: String)
+    fun notifyGroupMessage(
+        conversationID: String,
+        groupName: String,
+        senderNickname: String,
+        text: String
+    ) = notify(conversationID, text(GroupText.NOTIFICATION_TITLE, senderNickname, groupName), text)
     fun notifyGroupInvite(conversationID: String, groupName: String, notice: String)
     fun notifyGroupRemoved(conversationID: String, groupName: String)
     fun notifyGroupAdminChanged(conversationID: String, groupName: String, isNowAdmin: Boolean)

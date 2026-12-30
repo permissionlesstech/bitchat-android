@@ -174,6 +174,28 @@ class CrewLocationConsentTest {
     }
 
     @Test
+    fun `switching the location off forgets the position for beacons`() = runTest {
+        advanceTimeBy(1_000_000)
+        val consent = consent()
+        val location = CrewFindLocation(
+            consent,
+            { locator!! },
+            canUseDeviceLocation = { canUseDeviceLocation },
+            elapsedMs = { testScheduler.currentTime }
+        )
+        provider.freshLocation = fix()
+        assertTrue(location.refresh(CrewFindLocation.OWN_INTERVAL_MS))
+        assertTrue(location.known() != null)
+
+        canUseDeviceLocation = false
+        assertNull(location.known())
+
+        // Switched on again, it takes a new reading.
+        canUseDeviceLocation = true
+        assertNull(location.known())
+    }
+
+    @Test
     fun `a share keeps reading under its own consent`() = runTest {
         advanceTimeBy(1_000_000)
         isSharing = true
@@ -186,6 +208,42 @@ class CrewLocationConsentTest {
         consent.sync()
         assertTrue(locator!!.isAllowed)
         assertTrue(locator!!.recentFix() != null)
+    }
+
+    @Test
+    fun `the radar leaves the pace to a share, and takes it back once that ends`() = runTest {
+        advanceTimeBy(1_000_000)
+        isSharing = true
+        showsPosition = true
+        val consent = consent()
+        consent.sync()
+        locator!!.startUpdates(CrewPinSharer.STILL_INTERVAL_MS)
+        val viewing = launch { consent.ownPosition(isWanted = { showsPosition }) { locator!! }.toList() }
+        advanceTimeBy(5_000)
+        assertEquals(CrewPinSharer.STILL_INTERVAL_MS, provider.intervalMs)
+
+        isSharing = false
+        advanceTimeBy(5_000)
+        assertEquals(CrewPinSharer.UPDATE_INTERVAL_MS, provider.intervalMs)
+        viewing.cancel()
+    }
+
+    @Test
+    fun `a radar that opens while a share spares the GPS turns it on`() = runTest {
+        advanceTimeBy(1_000_000)
+        isSharing = true
+        val consent = consent()
+        consent.sync()
+        locator!!.startUpdates(CrewPinSharer.STILL_INTERVAL_MS, savePower = true)
+        val viewing = launch { consent.ownPosition(isWanted = { showsPosition }) { locator!! }.toList() }
+        advanceTimeBy(5_000)
+        assertTrue(locator!!.isSavingPower)
+
+        showsPosition = true
+        advanceTimeBy(5_000)
+        assertFalse(locator!!.isSavingPower)
+        assertEquals(CrewPinSharer.UPDATE_INTERVAL_MS, provider.intervalMs)
+        viewing.cancel()
     }
 
     @Test
@@ -204,9 +262,24 @@ class CrewLocationConsentTest {
         assertNull(locator!!.recentFix())
     }
 
+    @Test
+    fun `reading once allows it only until it is done`() = runTest {
+        val consent = consent()
+        val wasAllowed = consent.readOnce { locator!!.isAllowed }
+        assertTrue(wasAllowed)
+        assertFalse(locator!!.isAllowed)
+
+        isSuspended = true
+        assertFalse(consent.readOnce { locator!!.isAllowed })
+    }
+
     private class FakeLocationProvider : LocationProvider {
         var updateRequests = 0
+        var intervalMs = 0L
         var cancels = 0
+
+        /** What a request for the location answers; none leaves it open. */
+        var freshLocation: Location? = null
         var isAllowed: () -> Boolean = { false }
         private var updates: ((Location) -> Unit)? = null
 
@@ -217,14 +290,18 @@ class CrewLocationConsentTest {
 
         override fun getLastKnownLocation(callback: (Location?) -> Unit) = callback(null)
 
-        override fun requestFreshLocation(callback: (Location?) -> Unit) = Unit
+        override fun requestFreshLocation(callback: (Location?) -> Unit) {
+            freshLocation?.let(callback)
+        }
 
         override fun requestLocationUpdates(
             intervalMs: Long,
             minDistanceMeters: Float,
+            savePower: Boolean,
             callback: (Location) -> Unit
         ) {
             updateRequests += 1
+            this.intervalMs = intervalMs
             updates = callback
         }
 

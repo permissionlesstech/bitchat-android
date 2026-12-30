@@ -93,6 +93,57 @@ class GroupStoreTest {
     }
 
     @Test
+    fun `legacy departed entries and active unsolicited groups stay protected on upgrade`() {
+        val key = GroupKey(ByteArray(32) { 0x01 })
+        val legacyDeparted = GroupIds.peerID(ByteArray(16) { 0x11 })
+        val legacyGroup = testGroup(0x35)
+        assertNotNull(open().accept(legacyGroup, key))
+        val legacyJson = String(vault.bytes!!)
+            .replace(""","wasProtectedAtJoin":false""", "")
+            .replace(""""departed":{}""", """"departed":{"$legacyDeparted":5}""")
+        assertFalse(legacyJson.contains("wasProtectedAtJoin"))
+        vault.bytes = legacyJson.toByteArray()
+
+        val upgraded = open()
+        assertEquals(5L, upgraded.departedEpoch(legacyDeparted))
+        assertTrue(upgraded.record(legacyGroup.peerID)!!.run { isUnsolicited && wasProtectedAtJoin })
+        assertTrue(upgraded.remove(legacyGroup.peerID, 2, isRemoteRemoval = true))
+        val snapshot = decodeVault()
+        assertEquals(mapOf(legacyDeparted to 5L, legacyGroup.peerID to 2L), snapshot.departedEpochs)
+        assertTrue(snapshot.unsolicitedDepartedEpochs.isEmpty())
+        val fresh = testGroup(0x36)
+        assertNotNull(upgraded.accept(fresh, key))
+        assertFalse(open().record(fresh.peerID)!!.wasProtectedAtJoin)
+    }
+
+    @Test
+    fun `rejoining frees a protected history slot at full 128 capacity across leave restart and removal`() {
+        val first = testGroup(0).peerID
+        val second = testGroup(1).peerID
+        val extra = testGroup(GroupStore.MAX_DEPARTED)
+        val seeded = (0 until GroupStore.MAX_DEPARTED).associate { testGroup(it).peerID to 1L }
+        vault.bytes = GroupStorageCoding.encodeGroups(GroupSnapshot(departedEpochs = seeded))
+        val store = open()
+        val key = GroupKey(ByteArray(32) { 0x05 })
+
+        assertNotNull(store.accept(testGroup(0, epoch = 2), key))
+        assertEquals(GroupStore.MAX_DEPARTED - 1, decodeVault().departedEpochs.size)
+        assertNotNull(store.accept(extra, key))
+        assertTrue(store.remove(extra.peerID, 1, isRemoteRemoval = false))
+        assertTrue(second in decodeVault().departedEpochs)
+
+        val reloaded = open()
+        assertTrue(reloaded.record(first)!!.wasProtectedAtJoin)
+        assertTrue(reloaded.remove(first, 3, isRemoteRemoval = true))
+        val snapshot = decodeVault()
+        assertEquals(GroupStore.MAX_DEPARTED, snapshot.departedEpochs.size)
+        assertEquals(3L, snapshot.departedEpochs[first])
+        assertEquals(1L, snapshot.departedEpochs[extra.peerID])
+        assertFalse(second in snapshot.departedEpochs)
+        assertTrue(snapshot.unsolicitedDepartedEpochs.isEmpty())
+    }
+
+    @Test
     fun `an unavailable key store is retried instead of overwritten`() {
         val id = open().create("Trip", founder.member())!!.group.peerID
         vault.isAvailable = false
@@ -167,10 +218,47 @@ class GroupStoreTest {
 
     private fun open() = GroupStore(vault).also { assertTrue(it.load()) }
 
+    private fun decodeVault() = GroupStorageCoding.decodeGroups(vault.bytes!!)
+
+    private fun testGroup(index: Int, epoch: Long = 1) = BitchatGroup(
+        ByteArray(16).also { it[0] = (index shr 8).toByte(); it[1] = index.toByte() },
+        "G$index", epoch, listOf(founder.member(), member.member()), founder.fingerprint
+    )
+
     private fun queued(group: String, number: Int, size: Int = 10) = OutboxMessage(
         group, "$group-$number", 1, SealedPayload(ByteArray(size)), mapOf(member.fingerprint to 0),
         sentOverMesh = false, confirmedByRelay = false, createdAtMs = number.toLong()
     )
+
+    @Test
+    fun `replaced keys and the wish to be found survive a reload`() {
+        val store = open()
+        val first = store.create("Trip", founder.member())!!
+        val id = first.group.peerID
+        store.update(id) { it.copy(isFindable = true) }
+        repeat(RetiredGroupKey.MAX_COUNT + 1) {
+            store.rotate(id, listOf(founder.member()), listOf(founder.fingerprint), founder.fingerprint)
+        }
+
+        val record = open().record(id)!!
+        assertEquals(store.record(id), record)
+        assertTrue(record.isFindable)
+        assertEquals(RetiredGroupKey.MAX_COUNT, record.retiredKeys.size)
+        assertEquals(record.group.epoch - 1, record.retiredKeys.first().epoch)
+        assertFalse("the oldest key is gone", record.retiredKeys.any { it.key == first.key })
+        assertEquals(setOf(id), open().findableGroupIDs.value)
+    }
+
+    @Test
+    fun `a replaced key is dropped after a week`() {
+        val record = open().create("Trip", founder.member())!!
+        val group = record.group
+        val second = record.withKey(group.copy(epoch = 2), GroupKey(ByteArray(32) { 2 }), 0)
+        val third = second.withKey(group.copy(epoch = 3), GroupKey(ByteArray(32) { 3 }), RetiredGroupKey.MAX_AGE_MS + 1)
+        assertEquals(listOf(2L), third.retiredKeys.map { it.epoch })
+        // The same key again, as when only the name changes, retires nothing.
+        assertEquals(third.retiredKeys, third.withKey(third.group, third.key, 0).retiredKeys)
+    }
 }
 
 /** AES-GCM with a key in memory, with the same failure modes as the Android Keystore. */

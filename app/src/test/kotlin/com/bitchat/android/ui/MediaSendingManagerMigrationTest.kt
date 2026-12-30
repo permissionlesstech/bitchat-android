@@ -15,6 +15,7 @@ import com.bitchat.android.mesh.TransferProgressEvent
 import com.bitchat.android.model.BitchatMessageType
 import com.bitchat.android.model.BitchatFilePacket
 import com.bitchat.android.model.DeliveryStatus
+import com.bitchat.android.model.MessageAuthor
 import com.bitchat.android.services.AppStateStore
 import com.bitchat.android.services.ContactIdentityResolver
 import com.bitchat.android.services.ConversationRepository
@@ -27,12 +28,14 @@ import kotlinx.coroutines.test.TestCoroutineScheduler
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.kotlin.any
+import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
@@ -55,6 +58,7 @@ class MediaSendingManagerMigrationTest {
     private val group = GroupIds.peerID(ByteArray(16) { 7 })
     private lateinit var state: ChatState
     private lateinit var mesh: MeshService
+    private lateinit var channelManager: ChannelManager
     private val internetMedia = mock<InternetMediaSender>()
     private lateinit var manager: MediaSendingManager
     private lateinit var file: File
@@ -77,10 +81,11 @@ class MediaSendingManagerMigrationTest {
         mesh = mock()
         whenever(mesh.myPeerID).thenReturn("0011223344556677")
         whenever(mesh.getPeerNicknames()).thenReturn(mapOf(peerID to "old peer"))
+        channelManager = mock()
         manager = MediaSendingManager(
             state,
             MessageManager(state),
-            mock(),
+            channelManager,
             CoroutineScope(SupervisorJob() + Dispatchers.Unconfined),
             internetMedia = internetMedia,
             mediaWorkDispatcher = Dispatchers.Unconfined,
@@ -1031,6 +1036,64 @@ class MediaSendingManagerMigrationTest {
         } finally {
             voiceFile.parentFile?.deleteRecursively()
         }
+    }
+
+    @Test
+    fun `clearing a channel while a failed retry is in flight deletes the file without resurrecting the row`() {
+        val photo = File(org.robolectric.RuntimeEnvironment.getApplication().filesDir, "images/outgoing/retry-clear.jpg")
+        photo.parentFile!!.mkdirs()
+        file.copyTo(photo, overwrite = true)
+        val messages = MessageManager(state)
+        val failed = failedMessage("FAILED-CH-CLEAR", BitchatMessageType.Image)
+            .copy(content = photo.absolutePath, isPrivate = false, channel = "#team", author = MessageAuthor.Me)
+        state.setJoinedChannels(setOf("#team"))
+        messages.addChannelMessage("#team", failed)
+        whenever(channelManager.refuseSendIfPasswordProtected("#team", "FAILED-CH-CLEAR")).thenAnswer {
+            messages.clearChannelMessages("#team")
+            false
+        }
+        try {
+            manager.retryFailedPublic(failed)
+            verify(mesh, never()).sendFileBroadcast(any())
+            assertTrue(state.getChannelMessagesValue()["#team"].orEmpty().isEmpty())
+            assertFalse(photo.exists())
+        } finally {
+            photo.delete()
+        }
+    }
+
+    @Test
+    fun `missing-file channel retry posts notice only while the failed message still exists`() {
+        val messages = MessageManager(state)
+        val missing = File(org.robolectric.RuntimeEnvironment.getApplication().filesDir, "images/outgoing/missing.jpg")
+        val failed = failedMessage("FAILED-GONE", BitchatMessageType.Image)
+            .copy(content = missing.absolutePath, isPrivate = false, channel = "#team", author = MessageAuthor.Me)
+        state.setCurrentChannel("#other")
+
+        messages.addChannelMessage("#team", failed)
+        manager.retryFailedPublic(failed)
+        assertTrue(state.getChannelMessagesValue()["#team"].orEmpty().any { it.content == text(R.string.media_retry_file_gone) })
+
+        AppStateStore.clearChannelMessages("#team", remove = true)
+        state.setUnreadChannelMessages(emptyMap())
+        manager.retryFailedPublic(failed)
+        assertFalse("#team" in AppStateStore.channelMessages.value)
+        assertEquals(null, state.getUnreadChannelMessagesValue()["#team"])
+    }
+
+    @Test
+    fun `retrying in an unjoined channel skips direct file deletion`() {
+        val messages = MessageManager(state)
+        val failed = failedMessage("FAILED-CH-LEAVE", BitchatMessageType.Image)
+            .copy(isPrivate = false, channel = "#team", author = MessageAuthor.Me)
+        messages.addChannelMessage("#team", failed)
+        state.setJoinedChannels(setOf("#other"))
+
+        manager.retryFailedPublic(failed)
+
+        verify(channelManager, never()).refuseSendIfPasswordProtected(any(), anyOrNull())
+        verify(mesh, never()).sendFileBroadcast(any())
+        assertTrue(file.exists())
     }
 
     /** A manager whose pending-send timeout runs on [scheduler]'s virtual clock. */

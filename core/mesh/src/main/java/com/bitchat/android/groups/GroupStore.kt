@@ -23,8 +23,36 @@ data class GroupRecord(
     val pending: Map<String, PendingState> = emptyMap(),
     val verifiedRoutes: Map<String, VerifiedRoute> = emptyMap(),
     /** When this device created or joined the group. Zero for groups stored before this existed. */
-    val addedAtMs: Long = 0
-)
+    val addedAtMs: Long = 0,
+    /** Keys this group used before, the latest first, to understand members who missed the change. */
+    val retiredKeys: List<RetiredGroupKey> = emptyList(),
+    /** We let this crew find us: our beacons go out until this is turned off. */
+    val isFindable: Boolean = false,
+    /** True when this join superseded a protected departure, keeping future removals protected. */
+    val wasProtectedAtJoin: Boolean = false
+) {
+    /** Moves on to [group] and [key], and keeps the key it replaces for a while. */
+    internal fun withKey(group: BitchatGroup, key: GroupKey, nowMs: Long): GroupRecord = copy(
+        group = group,
+        key = key,
+        retiredKeys = if (key == this.key && group.epoch == this.group.epoch) {
+            retiredKeys
+        } else {
+            (listOf(RetiredGroupKey(this.group.epoch, this.key, nowMs)) + retiredKeys)
+                .filter { nowMs - it.retiredAtMs in 0..RetiredGroupKey.MAX_AGE_MS }
+                .take(RetiredGroupKey.MAX_COUNT)
+        }
+    )
+}
+
+/** A group key that was replaced at [retiredAtMs]. Opens beacons only, never messages. */
+data class RetiredGroupKey(val epoch: Long, val key: GroupKey, val retiredAtMs: Long) {
+    companion object {
+        /** Whoever is away for longer has to come back before their beacons are understood again. */
+        const val MAX_AGE_MS = 7 * 24 * 60 * 60_000L
+        const val MAX_COUNT = 4
+    }
+}
 
 /** Group key with value equality. */
 class GroupKey(val bytes: ByteArray) : Comparable<GroupKey> {
@@ -49,8 +77,10 @@ class GroupKey(val bytes: ByteArray) : Comparable<GroupKey> {
 data class GroupSnapshot(
     /** By conversation ID. */
     val records: Map<String, GroupRecord> = emptyMap(),
-    /** Last epoch of groups we left or were removed from. Older states cannot bring them back. */
-    val departedEpochs: Map<String, Long> = emptyMap()
+    /** Last epoch of groups we left, participated in, or rejoined after a protected departure. */
+    val departedEpochs: Map<String, Long> = emptyMap(),
+    /** Last epoch of brand-new unsolicited groups removed remotely. Evictable by churn. */
+    val unsolicitedDepartedEpochs: Map<String, Long> = emptyMap()
 )
 
 /**
@@ -84,6 +114,10 @@ class GroupStore internal constructor(
     /** When each group was created or joined here, by conversation ID. Zero if not known. */
     val groupAddedAtMs: StateFlow<Map<String, Long>> = _groupAddedAtMs.asStateFlow()
 
+    private val _findableGroupIDs = MutableStateFlow<Set<String>>(emptySet())
+    /** Conversation IDs of the crews we let find us. */
+    val findableGroupIDs: StateFlow<Set<String>> = _findableGroupIDs.asStateFlow()
+
     /** Returns false while the key store is unavailable. Safe to call again. */
     fun load(): Boolean {
         if (isReady) return true
@@ -103,8 +137,16 @@ class GroupStore internal constructor(
 
     internal val records: Collection<GroupRecord> get() = snapshot.records.values
 
-    internal fun departedEpoch(conversationID: String): Long? =
-        snapshot.departedEpochs[conversationID]
+    internal fun departedEpoch(conversationID: String): Long? {
+        val current = snapshot
+        val protectedEpoch = current.departedEpochs[conversationID]
+        val unsolicitedEpoch = current.unsolicitedDepartedEpochs[conversationID]
+        return when {
+            protectedEpoch == null -> unsolicitedEpoch
+            unsolicitedEpoch == null -> protectedEpoch
+            else -> maxOf(protectedEpoch, unsolicitedEpoch)
+        }
+    }
 
     internal fun create(name: String, creator: GroupMember): GroupRecord? {
         if (snapshot.records.size >= BitchatGroup.MAX_GROUPS) return null
@@ -145,9 +187,7 @@ class GroupStore internal constructor(
             if (it in invited || current.pending[it] == PendingState.INVITE) PendingState.INVITE
             else PendingState.KEY_UPDATE
         }
-        return current.copy(
-            group = group,
-            key = newKey(),
+        return current.withKey(group, newKey(), nowMs()).copy(
             isUnsolicited = false,
             pending = pending
         ).reconciled().takeIf(::save)
@@ -158,9 +198,14 @@ class GroupStore internal constructor(
         if (!group.isWellFormed) return null
         val current = record(group.peerID)
         if (current == null && !hasRoomFor(group)) return null
-        val accepted = current?.copy(group = group, key = key)?.reconciled()
+        val accepted = current?.withKey(group, key, nowMs())?.reconciled()
             ?: GroupRecord(
-                group, key, isUnsolicited = true, isUnseen = true, addedAtMs = nowMs()
+                group,
+                key,
+                isUnsolicited = true,
+                isUnseen = true,
+                addedAtMs = nowMs(),
+                wasProtectedAtJoin = group.peerID in snapshot.departedEpochs
             )
         return accepted.takeIf(::save)
     }
@@ -174,12 +219,43 @@ class GroupStore internal constructor(
         return if (updated == current || save(updated)) updated else null
     }
 
-    internal fun remove(conversationID: String, throughEpoch: Long): Boolean {
-        val departed = LinkedHashMap(snapshot.departedEpochs)
-        val previous = departed.remove(conversationID) ?: 0
-        departed[conversationID] = maxOf(previous, throughEpoch)
-        while (departed.size > MAX_DEPARTED) departed.remove(departed.keys.first())
-        return commit(GroupSnapshot(snapshot.records - conversationID, departed))
+    internal fun remove(
+        conversationID: String,
+        throughEpoch: Long,
+        isRemoteRemoval: Boolean = false
+    ): Boolean {
+        val current = snapshot.records[conversationID]
+        val protectedEpoch = snapshot.departedEpochs[conversationID]
+        val unsolicitedEpoch = snapshot.unsolicitedDepartedEpochs[conversationID]
+        val nextEpoch = maxOf(protectedEpoch ?: 0L, unsolicitedEpoch ?: 0L, throughEpoch)
+        val isProtected = !isRemoteRemoval ||
+            current == null ||
+            !current.isUnsolicited ||
+            current.wasProtectedAtJoin ||
+            protectedEpoch != null
+
+        val departed: Map<String, Long>
+        val unsolicitedDeparted: Map<String, Long>
+        if (isProtected) {
+            departed = putBounded(snapshot.departedEpochs, conversationID, nextEpoch)
+            unsolicitedDeparted = if (unsolicitedEpoch != null) {
+                snapshot.unsolicitedDepartedEpochs - conversationID
+            } else {
+                snapshot.unsolicitedDepartedEpochs
+            }
+        } else {
+            departed = snapshot.departedEpochs
+            unsolicitedDeparted = putBounded(
+                snapshot.unsolicitedDepartedEpochs, conversationID, nextEpoch
+            )
+        }
+        return commit(
+            snapshot.copy(
+                records = snapshot.records - conversationID,
+                departedEpochs = departed,
+                unsolicitedDepartedEpochs = unsolicitedDeparted
+            )
+        )
     }
 
     /**
@@ -235,10 +311,26 @@ class GroupStore internal constructor(
 
     private fun save(record: GroupRecord): Boolean {
         val id = record.group.peerID
-        val departed = snapshot.departedEpochs.filterNot { (departedID, epoch) ->
-            departedID == id && epoch < record.group.epoch
-        }
-        return commit(GroupSnapshot(snapshot.records + (id to record), departed))
+        val epoch = record.group.epoch
+        fun Map<String, Long>.withoutOlder(): Map<String, Long> =
+            if ((this[id] ?: Long.MAX_VALUE) < epoch) this - id else this
+        return commit(
+            snapshot.copy(
+                records = snapshot.records + (id to record),
+                departedEpochs = snapshot.departedEpochs.withoutOlder(),
+                unsolicitedDepartedEpochs = snapshot.unsolicitedDepartedEpochs.withoutOlder()
+            )
+        )
+    }
+
+    private fun putBounded(
+        existing: Map<String, Long>,
+        conversationID: String,
+        epoch: Long
+    ): Map<String, Long> = LinkedHashMap(existing).apply {
+        remove(conversationID)
+        this[conversationID] = epoch
+        while (size > MAX_DEPARTED) remove(keys.first())
     }
 
     private fun commit(next: GroupSnapshot): Boolean {
@@ -252,6 +344,7 @@ class GroupStore internal constructor(
         // Before the groups, so that a new group is never listed without its time.
         _groupAddedAtMs.value = next.records.mapValues { it.value.addedAtMs }
         _groups.value = next.records.values.map { it.group }
+        _findableGroupIDs.value = next.records.filterValues { it.isFindable }.keys.toSet()
         _unseenGroupIDs.value = next.records.filterValues { it.isUnseen }.keys
     }
 
@@ -260,7 +353,7 @@ class GroupStore internal constructor(
     private fun randomBytes(size: Int) = ByteArray(size).also(random::nextBytes)
 
     companion object {
-        private const val MAX_DEPARTED = BitchatGroup.MAX_GROUPS * 2
+        internal const val MAX_DEPARTED = BitchatGroup.MAX_GROUPS * 2
     }
 }
 

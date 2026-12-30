@@ -1,6 +1,7 @@
 package com.bitchat.android.groups
 
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -9,9 +10,11 @@ import kotlinx.coroutines.flow.flow
 /**
  * Decides when Crew Mode may read the device location, which it does on this device only:
  * - while we share our live location with some group, Crew Mode's own consent; or
+ * - for a moment, to say in a beacon where we are, or where we were when we heard one, after the
+ *   user turned that on; see [readOnce]; or
  * - while a crew radar is shown that wants our position, to centre it on us: on the phone while
- *   someone else in the group shares theirs, on the watch while the user chose to show it. What is
- *   read for this is never sent: only a share sends pins.
+ *   someone else in the group is on it, on the watch while the user chose to show it. What is
+ *   read for this is never sent.
  *
  * Neither depends on the app's location channels.
  *
@@ -28,15 +31,31 @@ class CrewLocationConsent(
 ) {
     /** For each radar shown, whether it wants our position right now. */
     private val viewers = CopyOnWriteArrayList<() -> Boolean>()
+    private val readers = AtomicInteger(0)
 
     val allowsReading: Boolean
         get() = !isSuspended() &&
             canUseDeviceLocation() &&
-            (isSharing() || viewers.any { it() })
+            (isSharing() || readers.get() > 0 || isShownOnRadar)
+
+    /** Whether a radar is shown that wants our position, and so a precise one. */
+    val isShownOnRadar: Boolean get() = viewers.any { it() }
 
     /** Allows or revokes reading to match the consent; revoking forgets what was read. */
     fun sync() {
         locator()?.setAllowed(allowsReading)
+    }
+
+    /** Allows [read] to use the locator until it returns, whether or not anything else does. */
+    suspend fun <T> readOnce(read: suspend () -> T): T {
+        readers.incrementAndGet()
+        try {
+            sync()
+            return read()
+        } finally {
+            readers.decrementAndGet()
+            sync()
+        }
     }
 
     /**
@@ -50,7 +69,13 @@ class CrewLocationConsent(
         try {
             while (true) {
                 sync()
-                if (allowsReading) current.startUpdates(CrewPinSharer.UPDATE_INTERVAL_MS)
+                // A share that runs sets the pace itself, but may spare the GPS until it knows that
+                // this radar is shown. Without one, this one sets it.
+                val isPacedByShare = isSharing() && current.isUpdating &&
+                    !(current.isSavingPower && isShownOnRadar)
+                if (allowsReading && !isPacedByShare) {
+                    current.startUpdates(CrewPinSharer.UPDATE_INTERVAL_MS)
+                }
                 emit(current.recentFix(MAX_FIX_AGE_MS))
                 delay(POLL_MS)
             }
@@ -62,7 +87,7 @@ class CrewLocationConsent(
 
     companion object {
         /** An older fix no longer says where we are. */
-        const val MAX_FIX_AGE_MS = 60_000L
+        const val MAX_FIX_AGE_MS = 90_000L
         private const val POLL_MS = 2_000L
     }
 }

@@ -195,10 +195,16 @@ internal data class CrewRadarState(
     /** What keeps us off the radar while someone else is on it and we do not share. */
     val positionBlocker: CrewLocationBlocker = CrewLocationBlocker.NONE,
     /**
-     * Our position read on this device only, while someone else shares theirs. Never sent; centers
+     * Our position read on this device only, while someone else is on the radar. Never sent; centers
      * the radar on us while we do not share.
      */
-    val localPosition: CrewLocationBeacon? = null
+    val localPosition: CrewLocationBeacon? = null,
+    /** Whether this crew may find us through the phones of others. */
+    val isFindable: Boolean = false,
+    /** Whether this phone does the same for members of other crews. */
+    val helpsFind: Boolean = false,
+    /** What keeps [helpsFind] from adding where this phone is. */
+    val helpBlocker: CrewLocationBlocker = CrewLocationBlocker.NONE
 ) {
     val isSharing: Boolean get() = share != null
 
@@ -218,14 +224,16 @@ internal class CrewRadarActions(
     val onCheckIn: (CrewCheckInStatus) -> Unit,
     /** SOS, already confirmed by holding its button. */
     val onSosHeld: () -> Unit,
-    val onFollowsPhoneChange: (Boolean) -> Unit
+    val onFollowsPhoneChange: (Boolean) -> Unit,
+    val onFindableChange: (Boolean) -> Unit = {},
+    val onHelpsFindChange: (Boolean) -> Unit = {}
 )
 
 /**
  * Crew Mode for a private group: anyone who asked for help first, our own live location, a radar
  * of the members' live locations that turns with the phone, the crew and check-ins. Works
- * offline. While someone else shares, our own position is read on this device to centre the radar
- * on us, if the location may be used. It is only sent while we share.
+ * offline. While someone else is on the radar, live or last seen, our own position is read on this
+ * device to centre the radar on us, if the location may be used. It is only sent while we share.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -244,11 +252,17 @@ internal fun CrewRadarSheet(
         crew.onRadarShown()
         onStopOrDispose { crew.onRadarHidden() }
     }
+    LifecycleStartEffect(crew, "reports") {
+        val lookUp = crew.lookUpMembers()
+        onStopOrDispose { lookUp.cancel() }
+    }
     val storedPins by crew.pins.collectAsStateWithLifecycle()
     val share by crew.share.collectAsStateWithLifecycle()
     val shareHealth by crew.shareHealth.collectAsStateWithLifecycle()
     val lastCheckIn by crew.lastCheckIn.collectAsStateWithLifecycle()
     val ownPosition by crew.ownPosition.collectAsStateWithLifecycle()
+    val isFindable by crew.isFindable.collectAsStateWithLifecycle()
+    val helpsFind by crew.helpsFind.collectAsStateWithLifecycle()
     val nowMs = rememberClock()
 
     val pins = rememberCurrentPins(storedPins, group, nowMs)
@@ -288,11 +302,14 @@ internal fun CrewRadarSheet(
         lastCheckIn = lastCheckIn?.takeIf { it.isLiveAt(nowMs) },
         blocker = access.blocker.takeIf { share != null || wantsSharing } ?: CrewLocationBlocker.NONE,
         positionBlocker = access.blocker.takeIf {
-            share == null && pins.any { it.fingerprint != myFingerprint && it.location != null }
+            share == null && pins.any { it.fingerprint != myFingerprint && it.place != null }
         } ?: CrewLocationBlocker.NONE,
         hasCompass = hasCompass,
         followsPhone = followsPhone,
-        localPosition = ownPosition
+        localPosition = ownPosition,
+        isFindable = isFindable,
+        helpsFind = helpsFind,
+        helpBlocker = access.blocker.takeIf { helpsFind } ?: CrewLocationBlocker.NONE
     )
     val center = remember(state.myFingerprint, pins, ownPosition) { state.center }
     val actions = CrewRadarActions(
@@ -324,7 +341,14 @@ internal fun CrewRadarSheet(
             crew.checkIn(CrewCheckInStatus.SOS)
             offersSharing = share == null
         },
-        onFollowsPhoneChange = { followsPhone = it }
+        onFollowsPhoneChange = { followsPhone = it },
+        // Works without our location, so it does not ask for it.
+        onFindableChange = crew::setFindable,
+        onHelpsFindChange = { helps ->
+            wantsSharing = false
+            crew.setHelpsFind(helps)
+            if (helps && access.blocker != CrewLocationBlocker.NONE) access.request()
+        }
     )
     val heading = rememberDeviceHeading(
         enabled = hasCompass && followsPhone && center != null,
@@ -463,7 +487,7 @@ internal fun LazyListScope.crewRadarItems(
     val others = state.pins.filter { it.fingerprint != state.myFingerprint }
     // A member alone at the center draws no radar, so the roster measures nothing from them.
     val rosterCenter = center.takeIf { center !is CrewRadarCenter.Member ||
-        others.any { it.location != null && it.fingerprint != center.pin.fingerprint } }
+        others.any { it.place != null && it.fingerprint != center.pin.fingerprint } }
 
     // Always there, with or without alerts: a list at its top holds on to it and so shows an alert
     // that arrives, while one scrolled further down stays put, so that nothing moves under a finger.
@@ -525,6 +549,11 @@ internal fun LazyListScope.crewRadarItems(
                 ),
                 modifier = Modifier.padding(start = 6.dp, end = 6.dp, top = PaperSpacing.Label)
             )
+        }
+    }
+    item(key = "find") {
+        PaperCard(modifier = Modifier.padding(top = PaperSpacing.Group).fillMaxWidth()) {
+            FindControls(state, actions)
         }
     }
     item(key = "footer") {
@@ -661,7 +690,7 @@ private fun rosterOrder(
 ): List<CrewMemberPin> = pins.sortedWith(
     compareByDescending<CrewMemberPin> { it.checkIn?.value?.status?.isUrgent == true }
         .thenBy { pin ->
-            val location = pin.location?.value
+            val location = pin.place
             if (center != null && location != null) center.vectorTo(location).distanceMeters
             else Double.MAX_VALUE
         }
@@ -764,7 +793,7 @@ private fun AlertCard(
     val palette = LocalPaperPalette.current
     val checkIn = pin.checkIn ?: return
     val status = checkIn.value.status
-    val location = pin.location?.value
+    val location = pin.place
     val vector = if (reference != null && location != null) {
         CrewGeo.relativeVector(reference, location)
     } else {
@@ -783,7 +812,8 @@ private fun AlertCard(
     val detail = listOfNotNull(
         location?.accuracyMeters?.takeIf { it in 1 until 0xFFFF }
             ?.let { stringResource(R.string.crew_accuracy, formatDistance(it.toDouble())) },
-        pin.location?.let { relativeTime(it.sentAtMs, nowMs) }
+        stringResource(R.string.crew_last_seen).takeIf { pin.isPlaceLastSeen },
+        pin.placeAtMs?.let { relativeTime(it, nowMs) }
     ).joinToString(" · ")
     val description = listOfNotNull(
         title,
@@ -902,7 +932,7 @@ private fun RadarSection(
 ) {
     val centerPin = (center as? CrewRadarCenter.Member)?.pin
     val around = others.mapNotNull { pin ->
-        pin.location?.value?.takeIf { pin.fingerprint != centerPin?.fingerprint }?.let { pin to it }
+        pin.place?.takeIf { pin.fingerprint != centerPin?.fingerprint }?.let { pin to it }
     }
     PaperSwap(
         RadarContent(state, center, around),
@@ -936,6 +966,8 @@ private fun NoRadar(center: CrewRadarCenter?) {
         )
         SecondaryText(
             text = when {
+                centerPin?.isPlaceLastSeen == true ->
+                    stringResource(R.string.crew_radar_one_seen, centerPin.nickname)
                 centerPin != null -> stringResource(R.string.crew_radar_one_pin, centerPin.nickname)
                 // Our own position is in, but nobody else's yet.
                 center != null -> stringResource(R.string.crew_radar_no_other_pins)
@@ -1068,7 +1100,8 @@ private fun radarMember(pin: CrewMemberPin, vector: CrewRelativeVector?): RadarM
         isUrgent = pin.checkIn?.value?.status?.isUrgent == true,
         east = (sin(bearing) * distance).toFloat(),
         north = (cos(bearing) * distance).toFloat(),
-        isCenter = vector == null
+        isCenter = vector == null,
+        isPast = pin.isPlaceLastSeen
     )
 }
 
@@ -1292,7 +1325,7 @@ private fun MemberRow(
     val checkIn = pin.checkIn
     val status = checkIn?.value?.status
     val isUrgent = status?.isUrgent == true
-    val location = pin.location?.value
+    val location = pin.place
     val centerMember = (center as? CrewRadarCenter.Member)?.pin
     val isCenter = centerMember?.fingerprint == pin.fingerprint
     // From us with a direction, or from the member at the center without one.
@@ -1305,11 +1338,17 @@ private fun MemberRow(
         null
     }
     val fromName = centerMember?.nickname
-    val age = (checkIn?.sentAtMs ?: pin.location?.sentAtMs)?.let { relativeTime(it, nowMs) }
-    val detail = status?.let { stringResource(shortStatusLabel(it)) }
+    val isPast = pin.location == null && pin.lastSeen != null
+    val lastSeen = stringResource(R.string.crew_last_seen)
+    val age = (checkIn?.sentAtMs ?: pin.placeAtMs ?: pin.lastSeen?.heardAtMs)?.let { relativeTime(it, nowMs) }
+    val detail = status?.let { stringResource(shortStatusLabel(it)) } ?: lastSeen.takeIf { isPast }
     val trailing = when {
+        // Where they were, or where whoever heard them was.
+        vector != null && isPast -> "~" + formatDistance(vector.distanceMeters)
         vector != null -> formatDistance(vector.distanceMeters)
         isCenter -> stringResource(R.string.crew_member_is_center)
+        // The row already says "Last seen", and how far away takes a position of ours.
+        location != null && isPast -> ""
         location != null -> stringResource(R.string.crew_member_no_reference)
         else -> stringResource(R.string.crew_member_no_pin)
     }
@@ -1326,8 +1365,9 @@ private fun MemberRow(
                 )
             }
         } ?: pin.nickname,
-        trailing.takeIf { vector == null },
+        trailing.takeIf { vector == null && it.isNotEmpty() },
         status?.let { stringResource(statusLabel(it)) },
+        lastSeen.takeIf { isPast && status == null },
         age,
         pin.batteryPercent?.let { stringResource(R.string.cd_crew_battery, it) }
     ).joinToString(", ")
@@ -1365,7 +1405,11 @@ private fun MemberRow(
                         } else {
                             PaperType.monoValue
                         },
-                        color = if (shown.vector != null) palette.ink else palette.inkFaint
+                        color = when {
+                            shown.vector == null -> palette.inkFaint
+                            isPast -> palette.inkMuted
+                            else -> palette.ink
+                        }
                     )
                 }
             }
@@ -1624,9 +1668,60 @@ private fun CrewShareDuration.label(): String =
 private fun CrewShareDuration.forLabel(): String =
     hours?.let { pluralStringResource(R.plurals.crew_share_for_hours, it, it) } ?: label()
 
+/**
+ * Lets this crew find us through the phones around us and, once that is of use to someone, asks to
+ * do the same for others.
+ */
+@Composable
+private fun FindControls(state: CrewRadarState, actions: CrewRadarActions) {
+    SwitchRow(
+        title = stringResource(R.string.crew_findable_title),
+        subtitle = stringResource(R.string.crew_findable_note),
+        isOn = state.isFindable,
+        onChange = actions.onFindableChange
+    )
+    PaperReveal(visible = state.isFindable || state.helpsFind) {
+        Column {
+            PaperDivider()
+            SwitchRow(
+                title = stringResource(R.string.crew_help_find_title),
+                subtitle = stringResource(R.string.crew_help_find_note),
+                isOn = state.helpsFind,
+                onChange = actions.onHelpsFindChange
+            )
+            RevealedBlocker(state.helpBlocker, actions.onResolvePositionBlocker)
+        }
+    }
+}
+
+/** A title, what the switch does and the switch itself, tappable as a whole. */
+@Composable
+private fun SwitchRow(title: String, subtitle: String, isOn: Boolean, onChange: (Boolean) -> Unit) {
+    val palette = LocalPaperPalette.current
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .toggleable(value = isOn, role = Role.Switch, onValueChange = onChange)
+            .defaultMinSize(minHeight = 64.dp)
+            .padding(horizontal = PaperSpacing.Card, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
+                color = palette.ink
+            )
+            Text(text = subtitle, style = MaterialTheme.typography.bodySmall, color = palette.inkMuted)
+        }
+        Spacer(modifier = Modifier.width(8.dp))
+        PaperSwitch(checked = isOn, onCheckedChange = null)
+    }
+}
+
 /** A [BlockerRow] under a rule while there is something to resolve. */
 @Composable
-private fun RevealedBlocker(blocker: CrewLocationBlocker, onResolve: () -> Unit) {
+internal fun RevealedBlocker(blocker: CrewLocationBlocker, onResolve: () -> Unit) {
     PaperReveal(blocker.takeIf { it != CrewLocationBlocker.NONE }) { shown ->
         Column {
             PaperDivider()
