@@ -20,7 +20,10 @@ internal class NostrPendingEventQueue(
         val liveLocationToken: Long?,
         val owner: String? = null,
         val deliveryGuard: (() -> Boolean)? = null,
-        val priority: RelayPriority = RelayPriority.MESSAGE
+        val priority: RelayPriority = RelayPriority.MESSAGE,
+        val expiresAtMonoMs: Long? = null,
+        /** Counts how often relays refused it for being too fast, starting at 1. */
+        val attempt: Int = 1
     )
 
     private data class Entry(
@@ -31,7 +34,8 @@ internal class NostrPendingEventQueue(
         val owner: String? = null,
         val deliveryGuard: (() -> Boolean)? = null,
         val expiresAtMonoMs: Long? = null,
-        val priority: RelayPriority = RelayPriority.MESSAGE
+        val priority: RelayPriority = RelayPriority.MESSAGE,
+        val attempt: Int = 1
     )
 
     private val lock = Any()
@@ -45,7 +49,8 @@ internal class NostrPendingEventQueue(
         owner: String? = null,
         deliveryGuard: (() -> Boolean)? = null,
         expiresAtMonoMs: Long? = null,
-        priority: RelayPriority = RelayPriority.MESSAGE
+        priority: RelayPriority = RelayPriority.MESSAGE,
+        attempt: Int = 1
     ): Long? {
         val pendingRelays = relayUrls.filterTo(linkedSetOf()) { it.isNotBlank() }
         if (pendingRelays.isEmpty()) return null
@@ -65,7 +70,8 @@ internal class NostrPendingEventQueue(
                     owner = owner,
                     deliveryGuard = deliveryGuard,
                     expiresAtMonoMs = expiresAtMonoMs,
-                    priority = priority
+                    priority = priority,
+                    attempt = attempt
                 )
             )
             queueId
@@ -84,7 +90,9 @@ internal class NostrPendingEventQueue(
                     liveLocationToken = it.liveLocationToken,
                     owner = it.owner,
                     deliveryGuard = it.deliveryGuard,
-                    priority = it.priority
+                    priority = it.priority,
+                    expiresAtMonoMs = it.expiresAtMonoMs,
+                    attempt = it.attempt
                 )
             }
             .toList()

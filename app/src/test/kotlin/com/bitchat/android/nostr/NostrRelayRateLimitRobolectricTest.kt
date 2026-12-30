@@ -162,6 +162,43 @@ class NostrRelayRateLimitRobolectricTest {
     }
 
     @Test
+    fun `a refused event goes out on the next connection if this one is lost first`() {
+        limits[strictUrl] = 0
+        connect(strictUrl)
+        val event = event()
+        manager.sendEvent(event, listOf(strictUrl))
+        pass(0)
+        val relay = relays.getValue(strictUrl)
+        assertEquals(1, relay.refused)
+        relay.drop()
+        relay.perMinute = null
+        pass(60_000)
+        relay.open()
+        pass(60_000)
+        assertEquals(listOf(event.id), relay.accepted)
+    }
+
+    @Test
+    fun `a refused event is not sent again once it expired`() = assertNotSentAgain(ttlMs = 1_000) {}
+
+    @Test
+    fun `a refused event is not sent again once it was cancelled`() =
+        assertNotSentAgain(ttlMs = null) { manager.cancelPendingEvents("someone") }
+
+    private fun assertNotSentAgain(ttlMs: Long?, afterRefusal: () -> Unit) {
+        limits[strictUrl] = 0
+        connect(strictUrl)
+        manager.sendEvent(event(), listOf(strictUrl), owner = "someone", ttlMs = ttlMs)
+        pass(0)
+        val relay = relays.getValue(strictUrl)
+        assertEquals(1, relay.refused)
+        relay.perMinute = null
+        afterRefusal()
+        pass(5 * 60_000)
+        assertTrue(relay.accepted.isEmpty())
+    }
+
+    @Test
     fun `what is only true right now is dropped rather than sent late`() {
         connect(strictUrl)
         repeat(2 * RelaySendPacer.BURST) { manager.sendEvent(event(), listOf(strictUrl)) }
@@ -173,7 +210,7 @@ class NostrRelayRateLimitRobolectricTest {
     }
 
     /** Takes [perMinute] events in any minute, or all if null. */
-    private inner class StrictRelay(private val perMinute: Int?) {
+    private inner class StrictRelay(var perMinute: Int?) {
         val accepted = mutableListOf<String>()
         var refused = 0
         private val takenAtMs = mutableListOf<Long>()
@@ -200,7 +237,7 @@ class NostrRelayRateLimitRobolectricTest {
                 if (message[0].asString != "EVENT") return true
                 val id = message[1].asJsonObject["id"].asString
                 takenAtMs.removeAll { nowMs - it >= 60_000 }
-                val isTaken = perMinute == null || takenAtMs.size < perMinute
+                val isTaken = perMinute?.let { takenAtMs.size < it } != false
                 if (isTaken) {
                     takenAtMs += nowMs
                     accepted += id

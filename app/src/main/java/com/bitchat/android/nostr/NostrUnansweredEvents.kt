@@ -11,6 +11,7 @@ internal class NostrUnansweredEvents(private val capacityPerRelay: Int = 200) {
         val liveLocationToken: Long?,
         val owner: String?,
         val deliveryGuard: (() -> Boolean)?,
+        val expiresAtMonoMs: Long?,
         val attempt: Int
     )
 
