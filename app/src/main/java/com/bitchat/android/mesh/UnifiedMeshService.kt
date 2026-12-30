@@ -50,15 +50,24 @@ class UnifiedMeshService(
     override val myPeerID: String
         get() = bluetooth.myPeerID
 
+    private val delegateLock = Any()
+
+    @Volatile
     override var delegate: MeshDelegate? = null
-        set(value) {
+        set(value) = synchronized(delegateLock) {
+            // A transport that still sees a screen relies on us to deliver its message.
+            if (value == null) publishDelegate(null)
             field = value
-            refreshDelegates()
+            if (value != null) publishDelegate(this)
         }
 
-    fun refreshDelegates() {
-        try { bluetooth.delegate = if (delegate != null) this else null } catch (_: Exception) { }
-        try { wifiService()?.delegate = if (delegate != null) this else null } catch (_: Exception) { }
+    fun refreshDelegates() = synchronized(delegateLock) {
+        publishDelegate(if (delegate == null) null else this)
+    }
+
+    private fun publishDelegate(target: UnifiedMeshService?) {
+        try { bluetooth.delegate = target } catch (_: Exception) { }
+        try { wifiService()?.delegate = target } catch (_: Exception) { }
     }
 
     override fun startServices() {
@@ -588,17 +597,7 @@ class UnifiedMeshService(
         return ids.toList()
     }
 
-    private fun wifiService(): MeshService? {
-        return try {
-            WifiAwareController.getService()?.also { service ->
-                if (delegate != null && service.delegate !== this) {
-                    service.delegate = this
-                }
-            }
-        } catch (_: Exception) {
-            null
-        }
-    }
+    private fun wifiService(): MeshService? = WifiAwareController.getService()
 
     private fun isBleEnabled(): Boolean {
         return try {

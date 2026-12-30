@@ -3,6 +3,7 @@ package com.bitchat.android.mesh
 import com.bitchat.android.board.MeshBoardTraffic
 import com.bitchat.android.favorites.FavoriteControlMessage
 import android.content.Context
+import com.bitchat.android.mesh.engine.MeshDispatcher
 import android.util.Log
 import com.bitchat.android.crypto.EncryptionService
 import com.bitchat.android.model.BitchatMessage
@@ -162,12 +163,14 @@ class MeshCore(
         )
     private val ownsGossipManager: Boolean = sharedGossipManager == null
 
+    @Volatile
     var delegate: MeshDelegate? = null
 
     @Volatile
     private var isActive = false
     @Volatile
     private var terminated = false
+    private val dispatcher = MeshDispatcher(transport) { terminated }
     private val panicTeardownLock = Any()
 
     private fun recordPublicPacketForGossip(packet: BitchatPacket) {
@@ -199,13 +202,11 @@ class MeshCore(
                 }
 
                 override fun sendPacketToPeer(peerID: String, packet: BitchatPacket) {
-                    transport.sendPacketToPeer(peerID, packet)
-                    TransportBridgeService.sendToPeer(transport.id, peerID, packet)
+                    dispatcher.sendToPeer(peerID, packet)
                 }
 
                 override suspend fun sendBulkToPeer(peerID: String, packet: BitchatPacket) {
-                    transport.sendBulkToPeer(peerID, packet)
-                    TransportBridgeService.sendToPeer(transport.id, peerID, packet)
+                    dispatcher.sendBulkToPeer(peerID, packet)
                 }
 
                 override fun signPacketForBroadcast(packet: BitchatPacket): BitchatPacket {
@@ -261,7 +262,14 @@ class MeshCore(
         }
     }
 
+    /** Close the send gate before the radio drains its final LEAVE. Recovery uses stopCore. */
+    fun terminate() {
+        synchronized(panicTeardownLock) { terminated = true }
+        stopCore()
+    }
+
     fun shutdown() {
+        terminate()
         directPeers.clear()
         peerManager.shutdown()
         fragmentManager.shutdown()
@@ -288,24 +296,18 @@ class MeshCore(
     }
 
     fun sendFromBridge(packet: RoutedPacket) {
-        transport.broadcastPacket(packet)
+        dispatcher.broadcastOnThisTransport(packet)
     }
 
-    fun sendFromBridgeAndReport(packet: RoutedPacket): Boolean {
-        return transport.broadcastPacket(packet)
-    }
+    fun sendFromBridgeAndReport(packet: RoutedPacket): Boolean =
+        dispatcher.broadcastOnThisTransport(packet)
 
     private fun dispatchGlobal(routed: RoutedPacket) {
-        transport.broadcastPacket(routed)
-        TransportBridgeService.broadcast(transport.id, routed)
+        dispatcher.broadcast(routed)
     }
 
-    private suspend fun dispatchGlobalAndReport(routed: RoutedPacket): Boolean {
-        val acceptedByLocalTransport = transport.broadcastPacket(routed)
-        val acceptedByBridgedTransport =
-            TransportBridgeService.broadcastAndReport(transport.id, routed)
-        return acceptedByLocalTransport || acceptedByBridgedTransport
-    }
+    private suspend fun dispatchGlobalAndReport(routed: RoutedPacket): Boolean =
+        dispatcher.broadcastAndReport(routed)
 
     private fun setupDelegates() {
         peerManager.delegate = object : PeerManagerDelegate {
@@ -356,7 +358,7 @@ class MeshCore(
                 )
                 val signedPacket = signPacketBeforeBroadcast(responsePacket)
                 if (directPeers.contains(peerID)) {
-                    transport.broadcastPacket(RoutedPacket(signedPacket))
+                    dispatcher.broadcastOnThisTransport(RoutedPacket(signedPacket))
                 } else {
                     dispatchGlobal(RoutedPacket(signedPacket))
                 }
@@ -695,9 +697,7 @@ class MeshCore(
             }
 
             override fun sendToPeer(peerID: String, routed: RoutedPacket): Boolean {
-                val sent = transport.sendPacketToPeer(peerID, routed.packet)
-                TransportBridgeService.sendToPeer(transport.id, peerID, routed.packet)
-                return sent
+                return dispatcher.sendToPeer(peerID, routed)
             }
 
             override fun handleRequestSync(routed: RoutedPacket) {
@@ -884,7 +884,7 @@ class MeshCore(
                 // Never bridge locally-originated direct DM Noise ciphertexts to other transports:
                 // each transport holds its own NoiseSessionManager, so bridging floods BLE and fails decrypt.
                 if (directPeers.contains(recipientPeerID)) {
-                    transport.broadcastPacket(routed)
+                    dispatcher.broadcastOnThisTransport(routed)
                 } else {
                     dispatchGlobal(routed)
                 }
@@ -976,6 +976,7 @@ class MeshCore(
 
     fun sendReadReceipt(messageID: String, recipientPeerID: String, readerNickname: String) {
         scope.launch {
+            if (terminated) return@launch
             if (hooks.readReceiptInterceptor?.invoke(messageID, recipientPeerID) == true) return@launch
             try {
                 val payload = NoisePayload(

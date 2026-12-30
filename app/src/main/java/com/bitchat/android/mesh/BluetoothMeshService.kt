@@ -336,9 +336,10 @@ class BluetoothMeshService(private val context: Context) : TransportBridgeServic
     }
 
     private suspend fun broadcastRoutedPacketAndReport(routed: RoutedPacket): Boolean {
-        if (!isBleTransportEnabled()) return false
+        if (terminated || !isBleTransportEnabled()) return false
         val acceptedByBle =
             connectionManager.broadcastControlPacketAndAwaitAcceptance(routed)
+        if (terminated) return acceptedByBle
         val acceptedByBridgedTransport =
             TransportBridgeService.broadcastAndReport("BLE", routed)
         return acceptedByBle || acceptedByBridgedTransport
@@ -624,11 +625,12 @@ class BluetoothMeshService(private val context: Context) : TransportBridgeServic
                 ) return
 
                 // And forward to UI delegate if attached
-                delegate?.didReceiveMessage(message)
+                val screen = delegate
+                screen?.didReceiveMessage(message)
 
                 // If no UI delegate attached (app closed/backgrounded), show DM or public mesh
                 // reply/mention notifications via the service-owned manager.
-                if (delegate == null) {
+                if (screen == null || delegate == null) {
                     if (
                         message.isPrivate && !message.isAppNotice &&
                         com.bitchat.android.services.ReactionNotificationPolicy.shouldNotify(message, myPeerID)
@@ -1471,6 +1473,7 @@ class BluetoothMeshService(private val context: Context) : TransportBridgeServic
      */
     fun sendReadReceipt(messageID: String, recipientPeerID: String, readerNickname: String) {
         serviceScope.launch {
+            if (terminated) return@launch
             // Route geohash read receipts via MessageRouter instead of here
             val geo = runCatching { com.bitchat.android.services.MessageRouter.tryGetInstance() }.getOrNull()
             val isGeoAlias = try {

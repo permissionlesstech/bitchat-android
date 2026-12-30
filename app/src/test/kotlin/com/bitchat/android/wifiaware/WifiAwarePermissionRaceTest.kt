@@ -150,6 +150,23 @@ class WifiAwarePermissionRaceTest {
         assertSame(replacement, WifiAwareController.getService())
     }
 
+    @Test
+    fun `full stop closes the send gate before waiting for the radio`() = withService { service, _, _, scheduler ->
+        val core = WifiAwareMeshService::class.java.getDeclaredField("meshCore").run {
+            isAccessible = true
+            get(service) as MeshCore
+        }
+        service.stopServices()
+        inOrder(core) {
+            verify(core).sendLeaveAnnouncement()
+            verify(core).terminate()
+        }
+        verify(core, never()).shutdown()
+        scheduler.advanceTimeBy(200)
+        scheduler.runCurrent()
+        verify(core).shutdown()
+    }
+
     private fun withService(denyAttach: Boolean = false,
         test: (WifiAwareMeshService, AttachCallback, WifiAwareSession, TestCoroutineScheduler) -> Unit) {
         val app = RuntimeEnvironment.getApplication()
