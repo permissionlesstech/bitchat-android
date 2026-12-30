@@ -363,7 +363,7 @@ class GroupCoordinator(
         if (!state.group.isMember(ownFingerprint)) {
             if (existing == null) return
             val wasViewing = environment.isViewing(existing.group.peerID)
-            forget(existing.group, state.group.epoch)
+            forget(existing.group, state.group.epoch, isRemoteRemoval = true)
             environment.addSystemMessage(
                 environment.text(GroupText.REMOVED_FROM, existing.group.name)
             )
@@ -455,9 +455,13 @@ class GroupCoordinator(
         return rotated
     }
 
-    private fun forget(group: BitchatGroup, throughEpoch: Long): Boolean {
+    private fun forget(
+        group: BitchatGroup,
+        throughEpoch: Long,
+        isRemoteRemoval: Boolean = false
+    ): Boolean {
         val conversationID = group.peerID
-        if (!store.remove(conversationID, throughEpoch)) return false
+        if (!store.remove(conversationID, throughEpoch, isRemoteRemoval)) return false
         environment.cancelPendingNostr(conversationID)
         messages.removeGroup(conversationID)
         keys.removeGroup(conversationID)

@@ -25,13 +25,19 @@ object PublicInternet {
     /**
      * Resolver for direct connections that also rejects public names pointing at private addresses.
      * Behind Tor the exit node resolves names, so this is never consulted there.
+     *
+     * Some VPN apps answer every name with a placeholder in 198.18.0.0/15 and connect by name
+     * themselves. No local network uses that range, so it is let through here, though not in a URL.
      */
     val dns: Dns = object : Dns {
         override fun lookup(hostname: String): List<InetAddress> =
-            Dns.SYSTEM.lookup(hostname).filter(::isPublicAddress).ifEmpty {
+            Dns.SYSTEM.lookup(hostname).filter { isPublicAddress(it) || isVpnPlaceholder(it) }.ifEmpty {
                 throw UnknownHostException("No public address")
             }
     }
+
+    private fun isVpnPlaceholder(address: InetAddress): Boolean =
+        address is Inet4Address && address.address.let { it[0] == 198.toByte() && it[1] in 18..19 }
 
     private fun isPublicHost(rawHost: String): Boolean {
         if (':' in rawHost) {
