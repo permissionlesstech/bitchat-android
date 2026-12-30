@@ -20,11 +20,7 @@ object MessageGrouping {
     /** Space above a continuation message inside an existing run. */
     val GROUPED_SPACING: Dp = ChatVisualTokens.PaperGroupedSpacing
 
-    /**
-     * Messages further apart than this always start a new group, even from the same sender:
-     * a reply an hour later is a new thought, not a continuation.
-     */
-    const val GROUPING_WINDOW_MS: Long = 5 * 60 * 1000L
+    const val GROUPING_WINDOW_MS: Long = MessageRuns.WINDOW_MS
 
     /**
      * Whether [current] should be rendered as a continuation of [previous], hiding its sender
@@ -35,35 +31,10 @@ object MessageGrouping {
      * the chronological predecessor rather than the visually preceding item.
      */
     fun shouldGroup(previous: BitchatMessage?, current: BitchatMessage): Boolean {
-        if (previous == null) return false
-
         // App notices and action lines never participate in grouping in either direction: they are
         // narration, and folding a real message into them would attribute it to the app.
-        if (isNarration(previous) || isNarration(current)) return false
-
-        // Never group across the public/private boundary or between different channels.
-        if (previous.isPrivate != current.isPrivate) return false
-        if (previous.channel != current.channel) return false
-
-        if (!isSameSender(previous, current)) return false
-
-        val elapsed = current.timestamp.time - previous.timestamp.time
-        return elapsed in 0..GROUPING_WINDOW_MS
-    }
-
-    /**
-     * Identity comparison. Peer IDs are authoritative when both messages carry one, because two
-     * different peers can share a nickname. Falls back to the display name (which includes the
-     * `#abcd` suffix) when peer IDs are unavailable, e.g. for locally injected messages.
-     */
-    private fun isSameSender(previous: BitchatMessage, current: BitchatMessage): Boolean {
-        val previousPeerID = previous.senderPeerID
-        val currentPeerID = current.senderPeerID
-        return if (previousPeerID != null && currentPeerID != null) {
-            previousPeerID.equals(currentPeerID, ignoreCase = true)
-        } else {
-            previous.sender == current.sender
-        }
+        if (previous == null || isNarration(previous) || isNarration(current)) return false
+        return MessageRuns.isContinuation(previous, current)
     }
 
     private fun isNarration(message: BitchatMessage): Boolean =

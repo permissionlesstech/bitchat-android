@@ -23,7 +23,8 @@ enum class MessageType(val value: UByte) {
     GROUP_MESSAGE(0x25u), // Opaque private-group ciphertext broadcast
     NOSTR_CARRIER(0x28u), // Signed Nostr event ferried across mesh for gateway/bridge
     VOICE_FRAME(0x29u), // Ephemeral live push-to-talk frame; never added to gossip sync
-    VIDEO_FRAME(0x2Du); // Ephemeral live video packet; never added to gossip sync
+    VIDEO_FRAME(0x2Du), // Ephemeral live video packet; never added to gossip sync
+    CREW_BEACON(0x2Eu); // "Find my crew" beacon of someone unknown; never added to gossip sync
 
     companion object {
         fun fromValue(value: UByte): MessageType? = when (value) {
@@ -40,6 +41,7 @@ enum class MessageType(val value: UByte) {
             0x28u.toUByte() -> NOSTR_CARRIER
             0x29u.toUByte() -> VOICE_FRAME
             0x2Du.toUByte() -> VIDEO_FRAME
+            0x2Eu.toUByte() -> CREW_BEACON
             else -> null
         }
     }
