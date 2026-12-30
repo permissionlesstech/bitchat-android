@@ -794,7 +794,8 @@ fun MessagesList(
                     .riseWithList(enabled = handsOnTime, spec = MessageEntrySpec)
                     .then(entryModifier)
             ) {
-            AnimatedRowSlot(if (newDay) ({ PaperDayDivider(date = message.timestamp) }) else null)
+            val showsDay = needsDayDivider(previous, message, System.currentTimeMillis())
+            AnimatedRowSlot(if (showsDay) ({ PaperDayDivider(date = message.timestamp) }) else null)
             SwipeToReply(
                 enabled = onReply != null && QuotedReplies.canReply(message),
                 onReply = { onReply?.invoke(message) }

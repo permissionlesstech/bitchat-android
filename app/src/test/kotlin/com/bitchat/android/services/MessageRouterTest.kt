@@ -1638,6 +1638,25 @@ class MessageRouterTest {
         assertEquals(0, testRouter.pendingMessageCount())
     }
 
+    /** The composer's reach disc mirrors this decision in `personReach`. */
+    @Test
+    fun `connected mutual favorite goes over Nostr until the mesh session is established`() {
+        val nostrTransport = mock<NostrTransport>()
+        setupMutualFavoriteWithNostr(noiseKey, peerID, "peer")
+        var nostrOnline = true
+        val testRouter = createRouterWithMocks(nostrTransport = nostrTransport, nostrReady = { nostrOnline })
+
+        peerConnectedNoSession()
+        assertEquals(MessageRouter.RouteResult.NOSTR, testRouter.sendPrivate("a", peerID, "peer", "msg-pending"))
+
+        nostrOnline = false
+        assertEquals(MessageRouter.RouteResult.QUEUED, testRouter.sendPrivate("b", peerID, "peer", "msg-queued"))
+
+        nostrOnline = true
+        peerReady()
+        assertEquals(MessageRouter.RouteResult.MESH, testRouter.sendPrivate("c", peerID, "peer", "msg-ready"))
+    }
+
     private fun setupMutualFavoriteWithNostr(
         peerNoiseKey: ByteArray,
         meshPeerID: String,
