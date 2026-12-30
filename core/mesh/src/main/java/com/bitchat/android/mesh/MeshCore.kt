@@ -165,6 +165,13 @@ class MeshCore(
 
     var delegate: MeshDelegate? = null
 
+    private val dispatchingDelegate = ThreadLocal<MeshDelegate?>()
+    private val dispatching = ThreadLocal<Boolean>()
+
+    /** Delegate captured for the receive currently on this thread, if any. */
+    fun delegateForDispatch(): MeshDelegate? =
+        if (dispatching.get() == true) dispatchingDelegate.get() else delegate
+
     @Volatile
     private var isActive = false
     @Volatile
@@ -520,8 +527,16 @@ class MeshCore(
                 com.bitchat.android.services.AppStateStore.hasSeenMessage(messageID)
 
             override fun onMessageReceived(message: BitchatMessage) {
-                if (hooks.onMessageReceived?.invoke(message) == false) return
-                delegate?.didReceiveMessage(message)
+                val currentDelegate = delegate
+                dispatchingDelegate.set(currentDelegate)
+                dispatching.set(true)
+                try {
+                    if (hooks.onMessageReceived?.invoke(message) == false) return
+                    currentDelegate?.didReceiveMessage(message)
+                } finally {
+                    dispatching.set(false)
+                    dispatchingDelegate.remove()
+                }
             }
 
             override fun onChannelLeave(channel: String, fromPeer: String) {

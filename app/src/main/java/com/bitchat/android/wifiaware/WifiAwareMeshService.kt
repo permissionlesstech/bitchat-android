@@ -256,12 +256,10 @@ class WifiAwareMeshService(private val context: Context) : MeshService, Transpor
                 .admitToAppState(message)
         ) return false
 
-        // UnifiedMeshService is this transport's delegate while the UI is up, and
-        // it already applies chess packets or forwards them to PrivateChatManager.
-        // Snapshot once so a detach between the fallback and the notification
-        // check cannot skip both. A rematch without ng is not idempotent, so this
-        // path must not apply a packet the UI will also apply.
-        val meshDelegate = delegate
+        // Use the same delegate MeshCore will forward to. A rematch without ng
+        // is not idempotent, so this path applies a packet only when that
+        // snapshot is already gone.
+        val meshDelegate = meshCore.delegateForDispatch()
         if (meshDelegate == null && message.isPrivate) {
             try {
                 com.bitchat.android.chess.ChessSessionManager.shared
