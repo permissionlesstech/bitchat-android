@@ -43,7 +43,7 @@ state model, or composition has changed.
 When a populated screen requires a debug fixture, also read
 [../android-ui-visual-review/references/fixture-recipes.md](../android-ui-visual-review/references/fixture-recipes.md).
 
-The current README images are copies of the Google Play phone screenshots. To
+The current README images are small copies (720 x 1280, 256 colors) of the Google Play phone screenshots. To
 refresh them, follow `tools/store_screenshots/README.md`, whose demo content and
 scripts stay in the repository. Use the fixture, crop and cleanup steps below
 only for other images.

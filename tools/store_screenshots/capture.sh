@@ -1,8 +1,9 @@
 #!/bin/bash
 # Captures the raw screens for the Google Play graphics. See README.md in this folder.
-# usage: capture.sh phone|wear EMULATOR_SERIAL RAW_DIR
+# usage: capture.sh phone|wear EMULATOR_SERIAL RAW_DIR [FORMATS]
+# FORMATS: some of p f s t m (phone, foldable, 7-inch, 10-inch, Matrix), such as pm; all without it
 set -u
-MODE=$1 DEVICE=$2 RAW=$3
+MODE=$1 DEVICE=$2 RAW=$3 FORMATS=${4:-pfstm}
 HERE=$(cd "$(dirname "$0")" && pwd)
 ADB=${ANDROID_HOME:-$HOME/Library/Android/sdk}/platform-tools/adb
 PKG=com.bitchat.droid
@@ -58,7 +59,7 @@ grant() {
 media() {
   a push "$HERE/media" /data/local/tmp/ > /dev/null
   a shell "chmod -R a+rX /data/local/tmp/media; run-as $PKG mkdir -p files/store_demo
-    for f in ridge.jpg voice.m4a clip.mp4; do run-as $PKG cp /data/local/tmp/media/\$f files/store_demo/; done"
+    for f in stage.jpg cat.jpg camp.jpg ramen.jpg voice.m4a clip.mp4; do run-as $PKG cp /data/local/tmp/media/\$f files/store_demo/; done"
 }
 
 # MARK: phone
@@ -79,16 +80,23 @@ screens() {
   local p=$1
   shot "${p}_chat"
   tap 'Messages, unread'; shot "${p}_messages"
-  tap ' maya, ' 5; shot "${p}_dm"; back
-  tap ' Summit crew, ' 2; shot "${p}_group"
+  tap ' lena, ' 5; shot "${p}_dm"; back
+  tap ' Festival crew, ' 2; shot "${p}_group"
   # The sheet clears who is talking when it opens, so maya talks after that.
-  tap 'Open walkie'; hook demo_talk --es name maya --es group "'Summit crew'"; sleep 9; shot "${p}_walkie"
+  tap 'Open walkie'; hook demo_talk --es name maya --es group "'Festival crew'"; sleep 9; shot "${p}_walkie"
   hook demo_talk; back
-  tap 'Open crew radar' 3; shot "${p}_radar"; back; back; back
-  hook demo_places; hook demo_globe
-  tap 'Mesh$'; tap 'Teleport$' 5; tap 'Show the whole globe' 3; shot "${p}_globe"; back
-  tap 'Place Feed$'; tap '[0-9] geohash$'; a shell input text xn76fv; sleep 1; tap ' Open$' 2
+  tap 'Open crew radar' 3
+  # On the phone the gesture bar would lie on the SOS button.
+  [ "$p" = p ] && a shell input swipe 640 2300 640 2080 900 && sleep 1.5
+  shot "${p}_radar"; back; back; back
+  hook demo_places
+  tap 'Mesh$'; tap 'Place Feed$'; tap '[0-9] geohash$'; a shell input text xn76fv; sleep 1; tap ' Open$' 2
   hook demo_feed; sleep 2; shot "${p}_feed"; back; back
+  # The globe glows most at night. The small drag hides the gesture hints.
+  hook demo_theme --es theme Dark --es mode Paper; launch; hook demo_places; hook demo_globe
+  tap 'Mesh$'; tap 'Teleport$' 5; tap 'Show the whole globe' 2
+  a shell input swipe 600 900 600 960 800; sleep 2; shot "${p}_globe"; back
+  hook demo_theme --es theme Light --es mode Paper
 }
 
 phone() {
@@ -103,14 +111,17 @@ phone() {
   tap Skip 2 > /dev/null || true  # the welcome only shows while permissions are missing
   hook demo_seed
   # name, pixels, density: phone, foldable, 7-inch, 10-inch
-  for format in 'p 1280x2856 480' 'f 2076x2152 390' 's 1500x2400 400' 't 2560x1600 390'; do
+  for format in 'p 1280x2560 480' 'f 2076x2152 390' 's 1500x2400 400' 't 2560x1600 340'; do
     read -r name pixels density <<< "$format"
+    [[ $FORMATS == *$name* ]] || continue
     a shell "wm size $pixels; wm density $density" < /dev/null; sleep 3
     launch; screens "$name"
   done
-  a shell "wm size 1280x2856; wm density 480"; sleep 3
-  hook demo_theme --es theme Dark --es mode Matrix; launch; shot m_chat
-  hook demo_theme --es theme Light --es mode Paper
+  if [[ $FORMATS == *m* ]]; then
+    a shell "wm size 1280x2560; wm density 480"; sleep 3
+    hook demo_theme --es theme Dark --es mode Matrix; launch; shot m_chat
+    hook demo_theme --es theme Light --es mode Paper
+  fi
   a shell "wm size reset; wm density reset"
 }
 
@@ -132,10 +143,10 @@ wear() {
   shot w_chat
   tap People; for _ in 1 2; do a shell input swipe 454 750 454 100 250; sleep 1.2; done
   tap ' maya' 2; shot w_dm; back
-  tap People; tap ' Summit'; tap Members
+  tap People; tap ' Festival'; tap Members
   a emu geo fix 139.6949 35.6717 > /dev/null; watch_time; tap 'Crew radar' 3; shot w_radar; back
   watch_time; sleep 1; shot w_info
-  tap Walkie; hook demo_talk --es name maya --es group Summit; watch_time; sleep 2; shot w_walkie; back; back
+  tap Walkie; hook demo_talk --es name maya --es group Festival; watch_time; sleep 2; shot w_walkie; back; back
   shot w_group
 }
 
