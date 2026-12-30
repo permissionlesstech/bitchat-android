@@ -144,6 +144,16 @@ data class BitchatPacket(
         ttl = ttl
     )
 
+    /**
+     * Total payload bytes retained in memory by this packet, including any
+     * preserved compressed wire stream alongside [payload].
+     */
+    val retainedPayloadBytes: Int
+        get() {
+            val wire = wirePayload
+            return if (wire != null && wire.compressed) payload.size + wire.bytes.size else payload.size
+        }
+
     fun toBinaryData(padding: Boolean = true): ByteArray? {
         return BinaryProtocol.encode(this, padding = padding)
     }
@@ -564,6 +574,13 @@ object BinaryProtocol {
                 val compressedSize = payloadLength.toInt() - lengthFieldBytes
                 if (compressedSize == 0) {
                     Log.w("BinaryProtocol", "Compressed payload has no deflate bytes")
+                    return null
+                }
+                if (compressedSize > maxPayloadSize) {
+                    Log.w(
+                        "BinaryProtocol",
+                        "Compressed payload for type $type is $compressedSize bytes (cap $maxPayloadSize)"
+                    )
                     return null
                 }
                 // Security check: Compression bomb protection

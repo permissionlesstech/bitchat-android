@@ -20,8 +20,9 @@ frame-wide ceiling turns airtime into memory on every node.
 
 1. The decoded payload of a packet of type `T` may be at most `cap(T)` bytes,
    whether it arrived compressed or not.
-2. For a compressed payload, the declared original size is checked against
-   `cap(T)` before any output buffer is allocated.
+2. For a compressed payload, both the declared original size and the compressed
+   wire byte length are checked against `cap(T)` before any buffer is allocated
+   or inflated (matching iOS).
 3. For a compressed payload, a declared original size greater than
    `ratio(T) × compressedBytes` is rejected before inflating. For
    `FILE_TRANSFER` and `NOISE_ENCRYPTED`, `ratio(T)` is 32, matching iOS:
@@ -91,18 +92,26 @@ Fragment reassembly (`FragmentManager`) and non-prepared outbound planning
 
 ## Not covered here
 
-iOS also gives the gossip stores byte budgets. Android bounds stored group messages
-by size (4 MiB) and has not ported the rest of the gossip byte budgets yet.
+iOS also gives every gossip store a byte budget. Android bounds stored
+`groupMessages`, `fragments`, and `fileTransfers` (4 MiB each) in
+`GossipSyncManager` and pending packets in `PacketProcessor` (8 MiB) using
+`BitchatPacket.retainedPayloadBytes` (decoded payload plus preserved compressed
+wire bytes). Public `messages` remains count-bounded, and Android has not ported
+the remaining iOS gossip byte budgets yet.
 
 ## Tests
 
 - `PacketPayloadLimitsWireContractTest`: literal frames with real DEFLATE
-  bodies at and one byte past the announce and message caps, inside and past
-  the media 32:1 expansion bound, and past the non-media 1032:1 bound.
+  bodies at and one byte past the announce and message caps, compressed wire
+  payloads at and one byte past the announce cap, inside and past the media
+  32:1 expansion bound, and past the non-media 1032:1 bound.
 - `PacketPayloadLimitsTest`: every capped type at and past its cap, compressed
-  and uncompressed, exact 32:1 and 1032:1 ratio boundaries, and per-type
-  `maxFrameBytes` limits.
+  (decoded and wire byte length) and uncompressed, exact 32:1 and 1032:1 ratio
+  boundaries, and per-type `maxFrameBytes` limits.
 - `BinaryProtocolTest`: media encoder behavior either side of the 32:1 ratio.
+- `GossipSyncGroupTest` & `PacketProcessorLoadTest`: retained compressed wire
+  byte accounting and oversized-entry non-eviction against store and ingress
+  byte budgets.
 - `FragmentManagerTest` & `FragmentingPacketSenderTest`: >256-fragment (~1 MiB)
   reassembly and outbound sending, 10,000-fragment boundary, per-type frame caps,
   nested/spoofed inner types, 64-byte map-entry global budget, and sliding timeout.

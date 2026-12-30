@@ -95,6 +95,28 @@ class PacketPayloadLimitsTest {
     }
 
     @Test
+    fun `compressed wire payload reaches its type cap and no further`() {
+        for (type in cappedTypes) {
+            val cap = PacketPayloadLimits.maxPayloadBytes(type)
+
+            val atCap = decodeCompressed(type, originalSize = 1, compressedSize = cap)
+            assertNotNull("type $type compressed wire at cap", atCap)
+            assertEquals(1, atCap!!.payload.size)
+            assertEquals(1 + cap, atCap.retainedPayloadBytes)
+
+            var calls = 0
+            val pastCap = BinaryProtocol.decodeForTesting(
+                compressedFrame(type, originalSize = 1, compressedSize = cap + 1)
+            ) { _, size ->
+                calls += 1
+                ByteArray(size)
+            }
+            assertNull("type $type compressed wire past cap", pastCap)
+            assertEquals("type $type compressed wire past cap must not reach the decompressor", 0, calls)
+        }
+    }
+
+    @Test
     fun `uncompressed payload reaches its type cap and no further`() {
         for (type in cappedTypes) {
             val cap = PacketPayloadLimits.maxPayloadBytes(type)

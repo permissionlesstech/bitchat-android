@@ -3,6 +3,7 @@ package com.bitchat.android.mesh
 import com.bitchat.android.model.RoutedPacket
 import com.bitchat.android.protocol.BitchatPacket
 import com.bitchat.android.protocol.MessageType
+import com.bitchat.android.protocol.WirePayload
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.runCurrent
@@ -59,6 +60,34 @@ class PacketProcessorLoadTest {
             assertEquals(3, handled.size)
             processor.shutdown()
             processor.processPacket(packet(5))
+            runCurrent()
+            assertEquals(3, handled.size)
+        } finally {
+            processor.shutdown()
+        }
+    }
+
+    @Test
+    fun `global payload budget charges preserved compressed wire bytes`() = runTest {
+        val handled = mutableListOf<ULong>()
+        val processor = PacketProcessor(
+            "1111111111111111",
+            StandardTestDispatcher(testScheduler),
+            clockMs = { 0L }
+        )
+        processor.delegate = recordingDelegate(handled)
+        try {
+            val tiny = byteArrayOf(1)
+            val halfBudgetWire = WirePayload(
+                bytes = ByteArray(PacketProcessor.MAX_PENDING_PAYLOAD_BYTES / 2 - tiny.size),
+                compressed = true,
+                forPayload = tiny
+            )
+            repeat(4) { processor.processPacket(packet(it, tiny, "synthetic-peer-$it", halfBudgetWire)) }
+            runCurrent()
+            assertEquals(listOf(0uL, 1uL), handled.sorted())
+
+            processor.processPacket(packet(4, tiny, wirePayload = halfBudgetWire))
             runCurrent()
             assertEquals(3, handled.size)
         } finally {
@@ -142,6 +171,7 @@ class PacketProcessorLoadTest {
         sequence: Int,
         payload: ByteArray = byteArrayOf(1),
         peerID: String = "2222222222222222",
+        wirePayload: WirePayload? = null,
     ) = RoutedPacket(
         BitchatPacket(
             type = MessageType.MESSAGE.value,
@@ -149,6 +179,7 @@ class PacketProcessorLoadTest {
             timestamp = sequence.toULong(),
             payload = payload,
             ttl = 0u,
+            wirePayload = wirePayload,
         ),
         peerID = peerID,
     )

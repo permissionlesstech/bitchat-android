@@ -88,6 +88,28 @@ class PacketPayloadLimitsWireContractTest {
         assertEquals(0, calls)
     }
 
+    @Test
+    fun `v2 announce with compressed wire payload at 4 KiB is accepted`() {
+        val packet = BinaryProtocol.decode(hex(ANNOUNCE_WIRE_4096))
+
+        assertNotNull(packet)
+        assertEquals(MessageType.ANNOUNCE.value, packet!!.type)
+        assertArrayEquals(byteArrayOf(0x41), packet.payload)
+        assertEquals(4097, packet.retainedPayloadBytes)
+    }
+
+    @Test
+    fun `v2 announce with compressed wire payload one byte past 4 KiB is rejected before inflating`() {
+        var calls = 0
+        val packet = BinaryProtocol.decodeForTesting(hex(ANNOUNCE_WIRE_4097)) { data, size ->
+            calls += 1
+            CompressionUtil.decompress(data, size)
+        }
+
+        assertNull(packet)
+        assertEquals(0, calls)
+    }
+
     private fun hex(value: String): ByteArray =
         value.chunked(2).map { it.toInt(16).toByte() }.toByteArray()
 
@@ -98,6 +120,19 @@ class PacketPayloadLimitsWireContractTest {
         const val ANNOUNCE_4097 =
             "0101070102030405060708040016101112131415161710" +
                 "01edc1010d000000c2a0f74f6d0f0714000000706f"
+
+        // 818 empty raw-DEFLATE stored blocks (5 B each = 4,090 B) plus a final stored block
+        // of 1 byte (6 B -> 4,096 B) or 2 bytes (7 B -> 4,097 B).
+        val ANNOUNCE_WIRE_4096 =
+            "020107010203040506070804000010041011121314151617" +
+                "00000001" +
+                "000000ffff".repeat(818) +
+                "010100feff41"
+        val ANNOUNCE_WIRE_4097 =
+            "020107010203040506070804000010051011121314151617" +
+                "00000002" +
+                "000000ffff".repeat(818) +
+                "010200fdff4142"
 
         // Header, sender, 4-byte original size, then the 143-byte deflate body.
         val MESSAGE_131072 =

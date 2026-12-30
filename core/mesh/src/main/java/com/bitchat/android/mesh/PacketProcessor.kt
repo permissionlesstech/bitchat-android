@@ -84,7 +84,7 @@ class PacketProcessor(
             return
         }
         
-        val queued = QueuedPacket(routed, routed.packet.payload.size)
+        val queued = QueuedPacket(routed, routed.packet.retainedPayloadBytes)
         val queue = queues[(peerID.hashCode() and Int.MAX_VALUE) % WORKER_COUNT]
         synchronized(admissionLock) {
             if (!processorScope.isActive ||
