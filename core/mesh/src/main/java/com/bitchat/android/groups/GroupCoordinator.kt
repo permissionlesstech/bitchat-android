@@ -111,8 +111,9 @@ class GroupCoordinator(
         asAdmin(conversationID) {
             val selector = MemberSelector.parse(rawName)
                 ?: return@asAdmin error(GroupText.USAGE_INVITE)
+            // Whoever replied to an invite chose their name, which may be that of someone we know.
             val matches = environment.contacts().filter {
-                selector.matches(it.nickname, it.fingerprint)
+                !it.isInviteReply && selector.matches(it.nickname, it.fingerprint)
             }
             when (matches.size) {
                 0 -> error(GroupText.USER_NOT_FOUND, selector.nickname)

@@ -24,9 +24,35 @@ data class GroupRecord(
     val verifiedRoutes: Map<String, VerifiedRoute> = emptyMap(),
     /** When this device created or joined the group. Zero for groups stored before this existed. */
     val addedAtMs: Long = 0,
+    /** Keys this group used before, the latest first, to understand members who missed the change. */
+    val retiredKeys: List<RetiredGroupKey> = emptyList(),
+    /** We let this crew find us: our beacons go out until this is turned off. */
+    val isFindable: Boolean = false,
     /** True when this join superseded a protected departure, keeping future removals protected. */
     val wasProtectedAtJoin: Boolean = false
-)
+) {
+    /** Moves on to [group] and [key], and keeps the key it replaces for a while. */
+    internal fun withKey(group: BitchatGroup, key: GroupKey, nowMs: Long): GroupRecord = copy(
+        group = group,
+        key = key,
+        retiredKeys = if (key == this.key && group.epoch == this.group.epoch) {
+            retiredKeys
+        } else {
+            (listOf(RetiredGroupKey(this.group.epoch, this.key, nowMs)) + retiredKeys)
+                .filter { nowMs - it.retiredAtMs in 0..RetiredGroupKey.MAX_AGE_MS }
+                .take(RetiredGroupKey.MAX_COUNT)
+        }
+    )
+}
+
+/** A group key that was replaced at [retiredAtMs]. Opens beacons only, never messages. */
+data class RetiredGroupKey(val epoch: Long, val key: GroupKey, val retiredAtMs: Long) {
+    companion object {
+        /** Whoever is away for longer has to come back before their beacons are understood again. */
+        const val MAX_AGE_MS = 7 * 24 * 60 * 60_000L
+        const val MAX_COUNT = 4
+    }
+}
 
 /** Group key with value equality. */
 class GroupKey(val bytes: ByteArray) : Comparable<GroupKey> {
@@ -87,6 +113,10 @@ class GroupStore internal constructor(
     private val _groupAddedAtMs = MutableStateFlow<Map<String, Long>>(emptyMap())
     /** When each group was created or joined here, by conversation ID. Zero if not known. */
     val groupAddedAtMs: StateFlow<Map<String, Long>> = _groupAddedAtMs.asStateFlow()
+
+    private val _findableGroupIDs = MutableStateFlow<Set<String>>(emptySet())
+    /** Conversation IDs of the crews we let find us. */
+    val findableGroupIDs: StateFlow<Set<String>> = _findableGroupIDs.asStateFlow()
 
     /** Returns false while the key store is unavailable. Safe to call again. */
     fun load(): Boolean {
@@ -157,9 +187,7 @@ class GroupStore internal constructor(
             if (it in invited || current.pending[it] == PendingState.INVITE) PendingState.INVITE
             else PendingState.KEY_UPDATE
         }
-        return current.copy(
-            group = group,
-            key = newKey(),
+        return current.withKey(group, newKey(), nowMs()).copy(
             isUnsolicited = false,
             pending = pending
         ).reconciled().takeIf(::save)
@@ -170,7 +198,7 @@ class GroupStore internal constructor(
         if (!group.isWellFormed) return null
         val current = record(group.peerID)
         if (current == null && !hasRoomFor(group)) return null
-        val accepted = current?.copy(group = group, key = key)?.reconciled()
+        val accepted = current?.withKey(group, key, nowMs())?.reconciled()
             ?: GroupRecord(
                 group,
                 key,
@@ -316,6 +344,7 @@ class GroupStore internal constructor(
         // Before the groups, so that a new group is never listed without its time.
         _groupAddedAtMs.value = next.records.mapValues { it.value.addedAtMs }
         _groups.value = next.records.values.map { it.group }
+        _findableGroupIDs.value = next.records.filterValues { it.isFindable }.keys.toSet()
         _unseenGroupIDs.value = next.records.filterValues { it.isUnseen }.keys
     }
 

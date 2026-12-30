@@ -172,6 +172,11 @@ class AppNavigatorTest {
             VerificationRoute("peer-1"),
             VerificationRoute(scans = true),
             VerificationRoute("peer-1", scans = true),
+            FriendInviteRoute(),
+            FriendInviteRoute(
+                initialInput = "https://bitchat.free/invite#v=1&n=alice",
+                opensAddTab = true
+            ),
             ProfileRoute,
             SecurityVerificationRoute("conv-1"),
             WalkieTalkieRoute(),

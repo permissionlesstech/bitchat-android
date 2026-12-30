@@ -5,6 +5,7 @@ import com.bitchat.android.geohash.LiveLocationPrivacyGate
 import com.bitchat.android.geohash.LocationProvider
 import com.bitchat.android.features.voice.LiveVoiceTarget
 import com.bitchat.android.mesh.GroupVoiceRoute
+import com.bitchat.android.mesh.HeardCrewBeacon
 import com.bitchat.android.mesh.MeshGroupTraffic
 import com.bitchat.android.mesh.MeshGroupTrafficHandler
 import com.bitchat.android.services.AppStateStore
@@ -64,6 +65,12 @@ abstract class GroupEngine<E : MeshGroupEnvironment> protected constructor(
         canUseDeviceLocation = { hasPreciseLocationPermission(context) && isSystemLocationEnabled(context) }
     )
     private val crewSharer: CrewPinSharer
+    private val crewFindLocation = CrewFindLocation(
+        crewConsent,
+        locator = { crewLocator },
+        canUseDeviceLocation = { hasPreciseLocationPermission(context) && isSystemLocationEnabled(context) }
+    )
+    protected val crewFinder: CrewFinder
 
     /** Work queued before a panic wipe must not run after it. */
     @Volatile
@@ -84,7 +91,8 @@ abstract class GroupEngine<E : MeshGroupEnvironment> protected constructor(
     }
 
     init {
-        val (groupVault, outboxVault) = SealedFileVault.open(context, "groups", "outbox")
+        val (groupVault, outboxVault, lastSeenVault) =
+            SealedFileVault.open(context, "groups", "outbox", "last_seen")
         store = GroupStore(groupVault)
         environment = makeEnvironment(host)
         coordinator = GroupCoordinator(store, GroupOutbox(outboxVault), environment, crewRadar)
@@ -107,9 +115,11 @@ abstract class GroupEngine<E : MeshGroupEnvironment> protected constructor(
             radar = crewRadar,
             locator = { crewLocator },
             prepareAccess = ::syncCrewLocationAccess,
+            needsPrecision = { crewConsent.isShownOnRadar },
             batteryPercent = { CrewPinLocator.batteryPercent(context) },
             send = ::sendCrewLocation
         )
+        crewFinder = CrewFinder(scope, store, crewRadar, lastSeenVault, finderDevice())
     }
 
     val groups: StateFlow<List<BitchatGroup>> get() = store.groups
@@ -121,7 +131,7 @@ abstract class GroupEngine<E : MeshGroupEnvironment> protected constructor(
     val unseenGroupIDs: StateFlow<Set<String>> get() = store.unseenGroupIDs
     val groupAddedAtMs: StateFlow<Map<String, Long>> get() = store.groupAddedAtMs
 
-    /** Crew Mode pins and check-ins by conversation ID. Memory only. */
+    /** Crew Mode pins, check-ins and who was last seen where, by conversation ID. */
     val crewPins: StateFlow<Map<String, CrewGroupPins>> get() = crewRadar.pins
 
     /** Groups with which this device shares its live location, and until when. Memory only. */
@@ -143,8 +153,10 @@ abstract class GroupEngine<E : MeshGroupEnvironment> protected constructor(
         scope.launch {
             while (!coordinator.load()) delay(LOAD_RETRY_MS)
             _areGroupsLoaded.value = true
+            crewFinder.start()
             coordinator.flush()
         }
+        watchFinding()
         watchPeers()
         watchOpenConversation()
         onStarted()
@@ -220,6 +232,66 @@ abstract class GroupEngine<E : MeshGroupEnvironment> protected constructor(
         syncCrewLocationAccess()
     }
 
+    /** Crews that may find us, by conversation ID. Kept until it is turned off. */
+    val crewFindable: StateFlow<Set<String>> get() = store.findableGroupIDs
+
+    /** Lets a crew find us, or no longer: then they are also asked to forget where we were. */
+    fun setCrewFindable(conversationID: String, on: Boolean) = post {
+        val changed = store.record(conversationID)?.let { it.isFindable != on } == true
+        if (changed && store.update(conversationID) { it.copy(isFindable = on) } != null && !on) {
+            crewFinder.askToForget(conversationID)
+        }
+    }
+
+    /**
+     * Whether finding reads the location with the app closed: to say where we are, or on the phone
+     * where we heard someone.
+     */
+    protected open val usesLocationForFinding: Flow<Boolean>
+        get() = store.findableGroupIDs.map { it.isNotEmpty() }
+
+    /** Called when [usesLocationForFinding] changes, for the service that keeps us going to follow. */
+    protected abstract fun onCrewFindingChanged()
+
+    private fun watchFinding() {
+        scope.launch {
+            usesLocationForFinding.distinctUntilChanged().collect { uses ->
+                val changed = CrewFindForegroundState.usesLocation.value != uses
+                CrewFindForegroundState.update(uses)
+                if (changed) onCrewFindingChanged()
+            }
+        }
+    }
+
+    /** Called for every beacon, after those of our own crews were understood. */
+    protected open fun onCrewBeaconHeard(beacon: HeardCrewBeacon) = Unit
+
+    /**
+     * Leaves one of our own beacons where the crew looks for reports, for members who are not near.
+     * Nothing where there is no internet of our own, as on the watch.
+     */
+    protected open fun reportOwnBeacon(beacon: ByteArray) = Unit
+
+    /** Our position at most [CrewFindLocation.HELPER_MAX_AGE_MS] old, to say where a beacon was heard. */
+    protected suspend fun positionForReport(): CrewFindPosition? {
+        crewFindLocation.refresh(CrewFindLocation.HELPER_MAX_AGE_MS)
+        return crewFindLocation.known()
+            ?.takeIf { it.ageMs <= 2 * CrewFindLocation.HELPER_MAX_AGE_MS && !isSuspended }?.position
+    }
+
+    private fun finderDevice() = object : CrewFinderDevice {
+        override val isSuspended get() = this@GroupEngine.isSuspended
+        override fun myFingerprint() = environment.myFingerprint()
+        override fun sign(data: ByteArray) = environment.sign(data)
+        override fun isBlocked(fingerprint: String) = environment.isBlocked(fingerprint)
+        override fun batteryPercent() = CrewPinLocator.batteryPercent(context)
+        override fun broadcast(beacon: ByteArray, senderID: ByteArray) =
+            environment.broadcastCrewBeacon(beacon, senderID)
+        override fun report(beacon: ByteArray) = reportOwnBeacon(beacon)
+        override fun knownPosition() = crewFindLocation.known()
+        override suspend fun refreshPosition(maxAgeMs: Long) = crewFindLocation.refresh(maxAgeMs)
+    }
+
     /** Whether crew radars show our own position, without sharing it. */
     val crewShowsPosition: StateFlow<Boolean> get() = crewPosition.isOn
 
@@ -235,13 +307,13 @@ abstract class GroupEngine<E : MeshGroupEnvironment> protected constructor(
     fun crewOwnPosition(): Flow<CrewFix?> =
         crewConsent.ownPosition(isWanted = { crewPosition.isOn.value }) { crewLocator }
 
-    /** The same, but while someone else shares their location with [conversationID], unasked. */
+    /** The same, but while the radar of [conversationID] shows someone else, unasked. */
     @OptIn(ExperimentalCoroutinesApi::class)
     fun crewOwnPositionAmongOthers(conversationID: String): Flow<CrewFix?> = crewPins
         .map { CrewRadarStore.isSomeoneElseLocated(it[conversationID], environment.myFingerprint()) }
         .distinctUntilChanged()
         .flowOn(dispatcher)
-        .flatMapLatest { othersShare -> crewConsent.ownPosition(isWanted = { othersShare }) { crewLocator } }
+        .flatMapLatest { othersShown -> crewConsent.ownPosition(isWanted = { othersShown }) { crewLocator } }
 
     private fun syncCrewLocationAccess() = crewConsent.sync()
 
@@ -371,14 +443,19 @@ abstract class GroupEngine<E : MeshGroupEnvironment> protected constructor(
         session += 1
         // Coordinates leave memory at once, before anything else of the wipe runs.
         crewRadar.wipe()
+        crewFindLocation.forget()
         CrewSharingNotificationState.clear()
         syncCrewLocationAccess()
     }
 
     suspend fun wipe(): Boolean = withContext(dispatcher) {
         environment.forget()
-        coordinator.wipe()
+        // Each of them, also when one of them fails.
+        listOf(onWipe(), crewFinder.wipe(), coordinator.wipe()).all { it }
     }
+
+    /** Erases what only this app keeps, on the thread that owns the group state. */
+    protected open fun onWipe(): Boolean = true
 
     fun resumeAfterPanic() {
         isSuspended = false
@@ -398,6 +475,13 @@ abstract class GroupEngine<E : MeshGroupEnvironment> protected constructor(
             val copy = payload.copyOf()
             post { coordinator.onMessage(copy, viaNostr = false) }
         }
+
+        override fun onCrewBeacon(beacon: HeardCrewBeacon) = post {
+            crewFinder.onBeacon(beacon)
+            onCrewBeaconHeard(beacon)
+        }
+
+        override fun onLinkReady() = crewFinder.onLinkReady()
 
         override fun groupVoiceRoute(
             remoteStaticKey: ByteArray,
