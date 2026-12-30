@@ -136,6 +136,10 @@
     <string name="crew_share_no_fix">تعذّر تحديد الموقع. جرّب في مكان مكشوف.</string>
     <string name="crew_share_unavailable">الموقع غير متاح</string>
     <string name="crew_share_not_sent">لم يُرسل الموقع</string>
+    <string name="crew_share_duration_1_h">ساعة</string>
+    <string name="crew_share_duration_4_h">4 ساعات</string>
+    <string name="crew_share_duration_8_h">8 ساعات</string>
+    <string name="crew_share_duration_24_h">24 ساعة</string>
     <string name="crew_share_duration_until_stopped">حتى أوقفها</string>
     <plurals name="crew_share_duration_hours">
         <item quantity="zero">%d ساعة</item>

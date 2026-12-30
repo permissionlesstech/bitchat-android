@@ -34,10 +34,10 @@ more than one screen there, not here.
   hairline in its accent (red or green); everything else is a plain `card`.
 - The beam and rings use `instrument` and the compass `action`, so in Paper the only colours on the
   dial are people: their own hue, `accentRed` when urgent, `accentOrange` for ourselves.
-- **Sharing is one line, as high on as off**, so the radar below never moves. How long it goes on
-  stands under the title with two small arrows (`For 4 hours`, then `4 h left`), and a tap on it opens
-  the durations in a menu, each with the time it would end. Picking one while sharing starts again from
-  now. Only what keeps sharing from working, such as a missing permission, adds a line.
+- **Sharing is one line, as high on as off.** How long it goes on stands under the title with a small
+  arrow (`For 4 hours`, then `4 h left`). A tap on it slides the durations out beneath it, a segmented
+  track, and says when the chosen one ends. Picking one slides them back in, and while sharing starts
+  again from now. What keeps sharing from working, such as a missing permission, adds a line.
 - The four check-ins (Safe, Moving, Meetup, Need help) are a segmented track. In large type they stand
   two by two, so no word breaks apart.
 - **SOS** is one solid red button. It sends after a hold of 1.5 seconds, which fills it; a tap does

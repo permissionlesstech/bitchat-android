@@ -124,6 +124,10 @@
     <string name="crew_share_no_fix">Geen GPS-signaal. Probeer het buiten.</string>
     <string name="crew_share_unavailable">Locatie niet beschikbaar</string>
     <string name="crew_share_not_sent">Locatie niet verzonden</string>
+    <string name="crew_share_duration_1_h">1 u</string>
+    <string name="crew_share_duration_4_h">4 u</string>
+    <string name="crew_share_duration_8_h">8 u</string>
+    <string name="crew_share_duration_24_h">24 u</string>
     <string name="crew_share_duration_until_stopped">Tot ik stop</string>
     <plurals name="crew_share_duration_hours">
         <item quantity="one">%d uur</item>

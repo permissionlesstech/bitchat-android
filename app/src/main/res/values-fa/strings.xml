@@ -124,6 +124,10 @@
     <string name="crew_share_no_fix">موقعیت پیدا نشد. در فضای باز امتحان کنید.</string>
     <string name="crew_share_unavailable">موقعیت در دسترس نیست</string>
     <string name="crew_share_not_sent">موقعیت ارسال نشد</string>
+    <string name="crew_share_duration_1_h">۱ ساعت</string>
+    <string name="crew_share_duration_4_h">۴ ساعت</string>
+    <string name="crew_share_duration_8_h">۸ ساعت</string>
+    <string name="crew_share_duration_24_h">۲۴ ساعت</string>
     <string name="crew_share_duration_until_stopped">تا وقتی قطع کنم</string>
     <plurals name="crew_share_duration_hours">
         <item quantity="one">%d ساعت</item>

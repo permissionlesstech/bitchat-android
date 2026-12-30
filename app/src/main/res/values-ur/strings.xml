@@ -124,6 +124,10 @@
     <string name="crew_share_no_fix">مقام نہیں ملا۔ کھلی جگہ میں کوشش کریں۔</string>
     <string name="crew_share_unavailable">مقام دستیاب نہیں</string>
     <string name="crew_share_not_sent">مقام نہیں بھیجا گیا</string>
+    <string name="crew_share_duration_1_h">1 گھنٹہ</string>
+    <string name="crew_share_duration_4_h">4 گھنٹے</string>
+    <string name="crew_share_duration_8_h">8 گھنٹے</string>
+    <string name="crew_share_duration_24_h">24 گھنٹے</string>
     <string name="crew_share_duration_until_stopped">روکنے تک</string>
     <plurals name="crew_share_duration_hours">
         <item quantity="one">%d گھنٹہ</item>

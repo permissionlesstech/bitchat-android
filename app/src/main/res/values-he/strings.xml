@@ -127,6 +127,10 @@
     <string name="crew_share_no_fix">המיקום לא נמצא. כדאי לנסות בחוץ.</string>
     <string name="crew_share_unavailable">המיקום לא זמין</string>
     <string name="crew_share_not_sent">המיקום לא נשלח</string>
+    <string name="crew_share_duration_1_h">שעה</string>
+    <string name="crew_share_duration_4_h">4 שעות</string>
+    <string name="crew_share_duration_8_h">8 שעות</string>
+    <string name="crew_share_duration_24_h">24 שעות</string>
     <string name="crew_share_duration_until_stopped">עד שאפסיק</string>
     <plurals name="crew_share_duration_hours">
         <item quantity="one">שעה אחת</item>

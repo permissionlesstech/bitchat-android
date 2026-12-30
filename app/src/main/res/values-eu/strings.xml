@@ -124,6 +124,10 @@
     <string name="crew_share_no_fix">Ez dago GPS seinalerik. Saiatu kanpoan.</string>
     <string name="crew_share_unavailable">Kokapena ez dago erabilgarri</string>
     <string name="crew_share_not_sent">Kokapena ez da bidali</string>
+    <string name="crew_share_duration_1_h">1 h</string>
+    <string name="crew_share_duration_4_h">4 h</string>
+    <string name="crew_share_duration_8_h">8 h</string>
+    <string name="crew_share_duration_24_h">24 h</string>
     <string name="crew_share_duration_until_stopped">Gelditu arte</string>
     <plurals name="crew_share_duration_hours">
         <item quantity="one">ordubete</item>

@@ -24,7 +24,6 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
-import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
@@ -87,6 +86,7 @@ class CrewRadarSheetMotionTest {
                 R.string.crew_alert_sos -> "%1\$s sent SOS"
                 R.string.crew_share_title -> "Share live location"
                 R.string.crew_privacy_footer -> "Memory only"
+                R.string.crew_share_duration_until_stopped -> "Until I stop"
                 R.string.cd_crew_share_duration -> "%1\$s. Change how long to share"
                 R.string.crew_findable_title -> "Let my crew find me"
                 R.string.crew_help_find_title -> "Help others be found"
@@ -245,14 +245,23 @@ class CrewRadarSheetMotionTest {
     }
 
     @Test
-    fun theTimeCanBeChangedWithSharingOffAndOn() {
-        show(crewState())
+    fun theDurationsSlideOutUnderTheTimeAndBackInOnceOneIsPicked() {
+        val picked = mutableListOf<CrewShareDuration>()
+        show(crewState(), actions = CrewRadarActions({}, { picked += it }, {}, {}, {}, {}, {}))
+        val time = compose.onNode(hasContentDescription("Change how long to share", substring = true))
+        val untilStopped = compose.onNode(hasContentDescription("Until I stop"))
         listOf(crewState(), live()).forEach { shown ->
             compose.runOnUiThread { state = shown }
-            compose.onNode(hasContentDescription("Change how long to share", substring = true))
-                .assertHasClickAction()
-                .assertHeightIsAtLeast(48.dp)
+            time.assertHeightIsAtLeast(48.dp)
+            val closed = footer.getUnclippedBoundsInRoot().top
+            untilStopped.assertDoesNotExist()
+            time.performClick()
+            assertTrue(footer.getUnclippedBoundsInRoot().top - closed >= 48.dp)
+            untilStopped.assertHeightIsAtLeast(48.dp).performClick()
+            compose.waitUntil { footer.getUnclippedBoundsInRoot().top == closed }
+            untilStopped.assertDoesNotExist()
         }
+        assertEquals(List(2) { CrewShareDuration.UNTIL_STOPPED }, picked)
     }
 
     @Test

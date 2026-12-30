@@ -130,6 +130,10 @@
     <string name="crew_share_no_fix">Нет сигнала. Попробуйте на улице.</string>
     <string name="crew_share_unavailable">Геопозиция недоступна</string>
     <string name="crew_share_not_sent">Геопозиция не отправлена</string>
+    <string name="crew_share_duration_1_h">1 ч</string>
+    <string name="crew_share_duration_4_h">4 ч</string>
+    <string name="crew_share_duration_8_h">8 ч</string>
+    <string name="crew_share_duration_24_h">24 ч</string>
     <string name="crew_share_duration_until_stopped">Пока не выключу</string>
     <plurals name="crew_share_duration_hours">
         <item quantity="one">%d час</item>

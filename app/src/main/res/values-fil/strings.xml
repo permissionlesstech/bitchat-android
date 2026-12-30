@@ -124,6 +124,10 @@
     <string name="crew_share_no_fix">Walang GPS signal. Subukan sa labas.</string>
     <string name="crew_share_unavailable">Hindi available ang lokasyon</string>
     <string name="crew_share_not_sent">Hindi naipadala ang lokasyon</string>
+    <string name="crew_share_duration_1_h">1 oras</string>
+    <string name="crew_share_duration_4_h">4 oras</string>
+    <string name="crew_share_duration_8_h">8 oras</string>
+    <string name="crew_share_duration_24_h">24 oras</string>
     <string name="crew_share_duration_until_stopped">Hanggang itigil</string>
     <plurals name="crew_share_duration_hours">
         <item quantity="one">%d oras</item>

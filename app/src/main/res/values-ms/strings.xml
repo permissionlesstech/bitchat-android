@@ -121,6 +121,10 @@
     <string name="crew_share_no_fix">Tiada isyarat GPS. Cuba di luar.</string>
     <string name="crew_share_unavailable">Lokasi tidak tersedia</string>
     <string name="crew_share_not_sent">Lokasi tidak dihantar</string>
+    <string name="crew_share_duration_1_h">1 jam</string>
+    <string name="crew_share_duration_4_h">4 jam</string>
+    <string name="crew_share_duration_8_h">8 jam</string>
+    <string name="crew_share_duration_24_h">24 jam</string>
     <string name="crew_share_duration_until_stopped">Sampai berhenti</string>
     <plurals name="crew_share_duration_hours">
         <item quantity="other">%d jam</item>

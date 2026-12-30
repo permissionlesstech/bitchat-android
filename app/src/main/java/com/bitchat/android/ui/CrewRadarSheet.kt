@@ -44,6 +44,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -60,6 +61,8 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -98,7 +101,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.collapse
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.expand
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.onClick
@@ -125,10 +130,8 @@ import com.bitchat.android.core.ui.component.paper.PaperRow
 import com.bitchat.android.core.ui.component.paper.PaperRowIcon
 import com.bitchat.android.core.ui.component.paper.PaperDivider
 import com.bitchat.android.core.ui.component.paper.PaperDot
-import com.bitchat.android.core.ui.component.paper.PaperDropdownMenu
 import com.bitchat.android.core.ui.component.paper.PaperElevation
 import com.bitchat.android.core.ui.component.paper.PaperIcons
-import com.bitchat.android.core.ui.component.paper.PaperMenuAction
 import com.bitchat.android.core.ui.component.paper.PaperRevealEach
 import com.bitchat.android.core.ui.component.paper.PaperRevealRows
 import com.bitchat.android.core.ui.component.paper.PaperSectionHeader
@@ -168,6 +171,7 @@ import java.util.Locale
 import kotlin.math.cos
 import kotlin.math.roundToInt
 import kotlin.math.sin
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -1467,8 +1471,8 @@ private const val LOW_BATTERY_PERCENT = 20
 
 /**
  * Our live location in one line, as high with sharing on as off: what it does, how long it goes on,
- * and the switch. The time opens the durations, on or off. Only what keeps sharing from working adds
- * a line.
+ * and the switch. The time slides the durations out beneath it, on or off, and picking one slides
+ * them back in. Picking while sharing starts the share again from now.
  */
 @Composable
 private fun ShareControl(state: CrewRadarState, actions: CrewRadarActions) {
@@ -1481,6 +1485,9 @@ private fun ShareControl(state: CrewRadarState, actions: CrewRadarActions) {
         animationSpec = tween(BitchatMotion.STANDARD_MS),
         label = "crewShareWash"
     )
+    var isChoosing by rememberSaveable { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    val closing = remember { arrayOf<Job?>(null) }
     val press = remember { MutableInteractionSource() }
     Box(modifier = Modifier.fillMaxWidth()) {
         // Modulated, because a layer of its own would cut off the shadow.
@@ -1507,7 +1514,11 @@ private fun ShareControl(state: CrewRadarState, actions: CrewRadarActions) {
                     titleColor = easedColor(if (isWorking) tint else palette.ink),
                     isLive = isWorking && state.shareHealth == CrewShareHealth.LIVE,
                     state = state,
-                    onDurationChange = actions.onDurationChange,
+                    isChoosing = isChoosing,
+                    onChoosingChange = {
+                        closing[0]?.cancel()
+                        isChoosing = it
+                    },
                     press = press,
                     modifier = Modifier.weight(1f)
                 )
@@ -1521,6 +1532,33 @@ private fun ShareControl(state: CrewRadarState, actions: CrewRadarActions) {
                     checkedColor = palette.accentGreen,
                     onCheckedColor = palette.onAccentGreen
                 )
+            }
+            PaperReveal(visible = isChoosing) {
+                Box(
+                    modifier = Modifier.padding(
+                        start = PaperSpacing.Card,
+                        end = PaperSpacing.Card,
+                        top = 2.dp,
+                        bottom = 14.dp
+                    )
+                ) {
+                    DurationPicker(
+                        selected = state.duration,
+                        onSelect = {
+                            actions.onDurationChange(it)
+                            closing[0]?.cancel()
+                            closing[0] = scope.launch {
+                                // The choice is seen to arrive before it folds away.
+                                delay(BitchatMotion.STANDARD_MS + 120L)
+                                isChoosing = false
+                            }
+                        },
+                        // The usual track would disappear into the tinted card.
+                        trackColor = easedColor(
+                            if (isWorking) tint.copy(alpha = 0.16f) else palette.segmentedTrack
+                        )
+                    )
+                }
             }
             RevealedBlocker(state.blocker, actions.onResolveShareBlocker)
         }
@@ -1538,8 +1576,8 @@ private fun shareStatus(health: CrewShareHealth): Pair<String, Boolean> = when (
 }
 
 /**
- * [title] over how long we will share, or how much of it is left. Opens the durations; picking one
- * while sharing starts the share again from now.
+ * [title] over how long we will share, or how much of it is left, and while choosing also when that
+ * ends. Opens and closes the durations.
  */
 @Composable
 private fun ShareTime(
@@ -1547,14 +1585,20 @@ private fun ShareTime(
     titleColor: Color,
     isLive: Boolean,
     state: CrewRadarState,
-    onDurationChange: (CrewShareDuration) -> Unit,
+    isChoosing: Boolean,
+    onChoosingChange: (Boolean) -> Unit,
     press: MutableInteractionSource,
     modifier: Modifier = Modifier
 ) {
     val palette = LocalPaperPalette.current
     val time = state.share?.let { timeLeft(it, state.nowMs) } ?: state.duration.forLabel()
     val timeDescription = stringResource(R.string.cd_crew_share_duration, time)
-    var isChoosing by rememberSaveable { mutableStateOf(false) }
+    val untilMs = if (state.share != null) state.share.untilMs else state.duration.durationMs?.let { state.nowMs + it }
+    val arrowTurn by animateFloatAsState(
+        if (isChoosing) 180f else 0f,
+        animationSpec = tween(BitchatMotion.STANDARD_MS),
+        label = "crewShareDurations"
+    )
     Box(
         // Taller than the switch, so that this alone gives the row its height.
         modifier = modifier.defaultMinSize(minHeight = 64.dp),
@@ -1565,10 +1609,17 @@ private fun ShareTime(
         Box(
             modifier = Modifier
                 .matchParentSize()
-                .clickable(interactionSource = press, indication = null, role = Role.DropdownList) {
-                    isChoosing = true
+                .clickable(interactionSource = press, indication = null, role = Role.Button) {
+                    onChoosingChange(!isChoosing)
                 }
-                .semantics { contentDescription = timeDescription }
+                .semantics {
+                    contentDescription = timeDescription
+                    if (isChoosing) {
+                        collapse { onChoosingChange(false); true }
+                    } else {
+                        expand { onChoosingChange(true); true }
+                    }
+                }
         )
         Column(
             modifier = Modifier.padding(start = PaperSpacing.Card, top = 10.dp, bottom = 10.dp),
@@ -1589,46 +1640,39 @@ private fun ShareTime(
                     modifier = Modifier.easedTextHeight().semantics { liveRegion = LiveRegionMode.Polite }
                 )
             }
-            Row(
+            FlowRow(
                 modifier = Modifier.clearAndSetSemantics { },
-                verticalAlignment = Alignment.CenterVertically
+                itemVerticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    text = time,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = palette.ink,
-                    modifier = Modifier.weight(1f, fill = false)
-                )
-                Spacer(modifier = Modifier.width(2.dp))
+                Text(text = time, style = MaterialTheme.typography.bodyMedium, color = palette.ink)
+                PaperReveal(untilMs.takeIf { isChoosing }, style = PaperRevealStyle.Inline) { shown ->
+                    Text(
+                        text = " · " + shareEnd(shown, state.nowMs),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = palette.inkMuted
+                    )
+                }
                 Icon(
-                    PaperIcons.ChevronsUpDown,
+                    PaperIcons.ChevronDown,
                     contentDescription = null,
                     tint = palette.inkMuted,
-                    modifier = Modifier.size(16.dp)
+                    modifier = Modifier
+                        .padding(start = 2.dp)
+                        .size(16.dp)
+                        .graphicsLayer { rotationZ = arrowTurn }
                 )
             }
         }
-        PaperDropdownMenu(
-            expanded = isChoosing,
-            onDismissRequest = { isChoosing = false },
-            actions = CrewShareDuration.entries.map { duration ->
-                PaperMenuAction(
-                    title = duration.label(),
-                    trailing = duration.durationMs?.let { shareEnd(state.nowMs, it) },
-                    isSelected = duration == state.duration,
-                    onClick = { onDurationChange(duration) }
-                )
-            }
-        )
     }
 }
 
 /** "until 21:20", with the day where that would read as a time today. */
 @Composable
-private fun shareEnd(nowMs: Long, durationMs: Long): String {
+private fun shareEnd(untilMs: Long, nowMs: Long): String {
     val locale = LocalConfiguration.current.locales[0] ?: Locale.getDefault()
     val is24Hour = DateFormat.is24HourFormat(LocalContext.current)
-    val hasDay = durationMs >= DateUtils.DAY_IN_MILLIS
+    // A share of 24 hours has a little less left as soon as it runs.
+    val hasDay = untilMs - nowMs > 23 * DateUtils.HOUR_IN_MILLIS
     val format = remember(locale, is24Hour, hasDay) {
         val pattern = if (hasDay) {
             DateFormat.getBestDateTimePattern(locale, if (is24Hour) "EEEHm" else "EEEhma")
@@ -1637,7 +1681,7 @@ private fun shareEnd(nowMs: Long, durationMs: Long): String {
         }
         SimpleDateFormat(pattern, locale)
     }
-    return stringResource(R.string.crew_share_until, format.format(Date(nowMs + durationMs)))
+    return stringResource(R.string.crew_share_until, format.format(Date(untilMs)))
 }
 
 @Composable
@@ -1658,6 +1702,7 @@ private fun timeLeft(share: CrewShare, nowMs: Long): String {
 private val CrewShareDuration.hours: Int?
     get() = durationMs?.let { (it / DateUtils.HOUR_IN_MILLIS).toInt() }
 
+/** "4 hours" where a segment only has room for [shortLabel]. */
 @Composable
 private fun CrewShareDuration.label(): String =
     hours?.let { pluralStringResource(R.plurals.crew_share_duration_hours, it, it) }
@@ -1667,6 +1712,68 @@ private fun CrewShareDuration.label(): String =
 @Composable
 private fun CrewShareDuration.forLabel(): String =
     hours?.let { pluralStringResource(R.plurals.crew_share_for_hours, it, it) } ?: label()
+
+/**
+ * The durations in one track. Each segment is as wide as its label needs plus an equal share of
+ * what is left, because "Until I stop" needs far more than "1 h". Where they do not fit side by
+ * side, as in very large type, the last one takes a line of its own.
+ */
+@Composable
+private fun DurationPicker(
+    selected: CrewShareDuration,
+    onSelect: (CrewShareDuration) -> Unit,
+    trackColor: Color
+) {
+    SegmentTrack(
+        selectedIndex = CrewShareDuration.entries.indexOf(selected),
+        rowWidths = { natural, width, gap ->
+            val spare = width - gap * (natural.size - 1) - natural.sum()
+            if (spare >= 0) {
+                listOf(natural.map { it + spare / natural.size })
+            } else {
+                val short = natural.size - 1
+                listOf(List(short) { (width - gap * (short - 1)) / short }, listOf(width))
+            }
+        },
+        modifier = Modifier.selectableGroup(),
+        trackColor = trackColor
+    ) {
+        CrewShareDuration.entries.forEach { duration ->
+            DurationSegment(duration, isSelected = duration == selected, onClick = { onSelect(duration) })
+        }
+    }
+}
+
+@Composable
+private fun DurationSegment(duration: CrewShareDuration, isSelected: Boolean, onClick: () -> Unit) {
+    val spoken = duration.label()
+    Box(
+        modifier = Modifier
+            .clip(SegmentShape)
+            .selectable(selected = isSelected, role = Role.RadioButton, onClick = onClick)
+            .semantics { contentDescription = spoken }
+            .defaultMinSize(minWidth = 44.dp, minHeight = 48.dp)
+            .padding(horizontal = 6.dp, vertical = 8.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        SteadyLabel(
+            text = stringResource(duration.shortLabel),
+            isBold = isSelected,
+            color = segmentTint(isSelected),
+            modifier = Modifier.clearAndSetSemantics { }
+        )
+    }
+}
+
+@get:StringRes
+private val CrewShareDuration.shortLabel: Int
+    get() = when (this) {
+        CrewShareDuration.ONE_HOUR -> R.string.crew_share_duration_1_h
+        CrewShareDuration.FOUR_HOURS -> R.string.crew_share_duration_4_h
+        CrewShareDuration.EIGHT_HOURS -> R.string.crew_share_duration_8_h
+        CrewShareDuration.TWENTY_FOUR_HOURS -> R.string.crew_share_duration_24_h
+        CrewShareDuration.UNTIL_STOPPED -> R.string.crew_share_duration_until_stopped
+    }
 
 /**
  * Lets this crew find us through the phones around us and, once that is of use to someone, asks to
@@ -1784,6 +1891,7 @@ private fun SegmentTrack(
     selectedIndex: Int,
     rowWidths: (natural: List<Int>, width: Int, gap: Int) -> List<List<Int>>,
     modifier: Modifier = Modifier,
+    trackColor: Color = LocalPaperPalette.current.segmentedTrack,
     segments: @Composable () -> Unit
 ) {
     val palette = LocalPaperPalette.current
@@ -1807,7 +1915,7 @@ private fun SegmentTrack(
         Layout(
             modifier = modifier
                 .fillMaxWidth()
-                .background(palette.segmentedTrack, SegmentTrackShape)
+                .background(trackColor, SegmentTrackShape)
                 .then(
                     if (palette.useCardHairline) {
                         Modifier.border(1.dp, palette.hairline, SegmentTrackShape)

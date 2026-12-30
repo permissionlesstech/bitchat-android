@@ -121,6 +121,10 @@
     <string name="crew_share_no_fix">測位できません。屋外でお試しください。</string>
     <string name="crew_share_unavailable">位置情報を取得できません</string>
     <string name="crew_share_not_sent">位置情報を送信できませんでした</string>
+    <string name="crew_share_duration_1_h">1 時間</string>
+    <string name="crew_share_duration_4_h">4 時間</string>
+    <string name="crew_share_duration_8_h">8 時間</string>
+    <string name="crew_share_duration_24_h">24 時間</string>
     <string name="crew_share_duration_until_stopped">停止するまで</string>
     <plurals name="crew_share_duration_hours">
         <item quantity="other">%d 時間</item>

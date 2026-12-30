@@ -124,6 +124,10 @@
     <string name="crew_share_no_fix">লোকেশন মেলেনি। খোলা জায়গায় চেষ্টা করুন।</string>
     <string name="crew_share_unavailable">লোকেশন পাওয়া যাচ্ছে না</string>
     <string name="crew_share_not_sent">লোকেশন পাঠানো যায়নি</string>
+    <string name="crew_share_duration_1_h">১ ঘণ্টা</string>
+    <string name="crew_share_duration_4_h">৪ ঘণ্টা</string>
+    <string name="crew_share_duration_8_h">৮ ঘণ্টা</string>
+    <string name="crew_share_duration_24_h">২৪ ঘণ্টা</string>
     <string name="crew_share_duration_until_stopped">থামানো পর্যন্ত</string>
     <plurals name="crew_share_duration_hours">
         <item quantity="one">%d ঘণ্টা</item>

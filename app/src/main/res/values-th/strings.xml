@@ -121,6 +121,10 @@
     <string name="crew_share_no_fix">จับตำแหน่งไม่ได้ ลองออกไปกลางแจ้ง</string>
     <string name="crew_share_unavailable">ไม่มีข้อมูลตำแหน่ง</string>
     <string name="crew_share_not_sent">ยังไม่ได้ส่งตำแหน่ง</string>
+    <string name="crew_share_duration_1_h">1 ชม.</string>
+    <string name="crew_share_duration_4_h">4 ชม.</string>
+    <string name="crew_share_duration_8_h">8 ชม.</string>
+    <string name="crew_share_duration_24_h">24 ชม.</string>
     <string name="crew_share_duration_until_stopped">จนกว่าจะหยุด</string>
     <plurals name="crew_share_duration_hours">
         <item quantity="other">%d ชั่วโมง</item>

@@ -121,6 +121,10 @@
     <string name="crew_share_no_fix">위치를 잡을 수 없습니다. 실외에서 시도하세요.</string>
     <string name="crew_share_unavailable">위치를 사용할 수 없음</string>
     <string name="crew_share_not_sent">위치가 전송되지 않음</string>
+    <string name="crew_share_duration_1_h">1시간</string>
+    <string name="crew_share_duration_4_h">4시간</string>
+    <string name="crew_share_duration_8_h">8시간</string>
+    <string name="crew_share_duration_24_h">24시간</string>
     <string name="crew_share_duration_until_stopped">중지할 때까지</string>
     <plurals name="crew_share_duration_hours">
         <item quantity="other">%d시간</item>

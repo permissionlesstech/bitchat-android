@@ -124,6 +124,10 @@
     <string name="crew_share_no_fix">लोकेशन नहीं मिली। खुली जगह में कोशिश करें।</string>
     <string name="crew_share_unavailable">लोकेशन उपलब्ध नहीं</string>
     <string name="crew_share_not_sent">लोकेशन नहीं भेजी गई</string>
+    <string name="crew_share_duration_1_h">1 घंटा</string>
+    <string name="crew_share_duration_4_h">4 घंटे</string>
+    <string name="crew_share_duration_8_h">8 घंटे</string>
+    <string name="crew_share_duration_24_h">24 घंटे</string>
     <string name="crew_share_duration_until_stopped">रोकने तक</string>
     <plurals name="crew_share_duration_hours">
         <item quantity="one">%d घंटा</item>

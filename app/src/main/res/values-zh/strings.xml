@@ -121,6 +121,10 @@
     <string name="crew_share_no_fix">没有定位信号，请到室外试试。</string>
     <string name="crew_share_unavailable">位置不可用</string>
     <string name="crew_share_not_sent">位置未发送</string>
+    <string name="crew_share_duration_1_h">1 小时</string>
+    <string name="crew_share_duration_4_h">4 小时</string>
+    <string name="crew_share_duration_8_h">8 小时</string>
+    <string name="crew_share_duration_24_h">24 小时</string>
     <string name="crew_share_duration_until_stopped">直到我停止</string>
     <plurals name="crew_share_duration_hours">
         <item quantity="other">%d 小时</item>

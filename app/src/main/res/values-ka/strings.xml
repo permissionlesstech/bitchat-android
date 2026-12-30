@@ -124,6 +124,10 @@
     <string name="crew_share_no_fix">მდებარეობა ვერ დადგინდა. სცადეთ გარეთ.</string>
     <string name="crew_share_unavailable">მდებარეობა მიუწვდომელია</string>
     <string name="crew_share_not_sent">მდებარეობა არ გაიგზავნა</string>
+    <string name="crew_share_duration_1_h">1 სთ</string>
+    <string name="crew_share_duration_4_h">4 სთ</string>
+    <string name="crew_share_duration_8_h">8 სთ</string>
+    <string name="crew_share_duration_24_h">24 სთ</string>
     <string name="crew_share_duration_until_stopped">შეწყვეტამდე</string>
     <plurals name="crew_share_duration_hours">
         <item quantity="one">%d საათი</item>

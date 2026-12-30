@@ -124,6 +124,10 @@
     <string name="crew_share_no_fix">இருப்பிடம் தெரியவில்லை. திறந்தவெளியில் முயலவும்.</string>
     <string name="crew_share_unavailable">இருப்பிடம் கிடைக்கவில்லை</string>
     <string name="crew_share_not_sent">இருப்பிடம் அனுப்பப்படவில்லை</string>
+    <string name="crew_share_duration_1_h">1 மணிநேரம்</string>
+    <string name="crew_share_duration_4_h">4 மணிநேரம்</string>
+    <string name="crew_share_duration_8_h">8 மணிநேரம்</string>
+    <string name="crew_share_duration_24_h">24 மணிநேரம்</string>
     <string name="crew_share_duration_until_stopped">நிறுத்தும் வரை</string>
     <plurals name="crew_share_duration_hours">
         <item quantity="one">%d மணிநேரம்</item>

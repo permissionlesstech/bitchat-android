@@ -124,6 +124,10 @@
     <string name="crew_share_no_fix">Kein GPS-Signal. Versuch es im Freien.</string>
     <string name="crew_share_unavailable">Standort nicht verfügbar</string>
     <string name="crew_share_not_sent">Standort nicht gesendet</string>
+    <string name="crew_share_duration_1_h">1 h</string>
+    <string name="crew_share_duration_4_h">4 h</string>
+    <string name="crew_share_duration_8_h">8 h</string>
+    <string name="crew_share_duration_24_h">24 h</string>
     <string name="crew_share_duration_until_stopped">Bis ich stoppe</string>
     <plurals name="crew_share_duration_hours">
         <item quantity="one">%d Stunde</item>

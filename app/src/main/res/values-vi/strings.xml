@@ -121,6 +121,10 @@
     <string name="crew_share_no_fix">Không định vị được. Hãy thử ở ngoài trời.</string>
     <string name="crew_share_unavailable">Không có thông tin vị trí</string>
     <string name="crew_share_not_sent">Chưa gửi được vị trí</string>
+    <string name="crew_share_duration_1_h">1 giờ</string>
+    <string name="crew_share_duration_4_h">4 giờ</string>
+    <string name="crew_share_duration_8_h">8 giờ</string>
+    <string name="crew_share_duration_24_h">24 giờ</string>
     <string name="crew_share_duration_until_stopped">Đến khi dừng</string>
     <plurals name="crew_share_duration_hours">
         <item quantity="other">%d giờ</item>

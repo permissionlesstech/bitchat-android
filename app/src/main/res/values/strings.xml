@@ -128,6 +128,10 @@
     <string name="crew_share_no_fix">No fix. Try outdoors.</string>
     <string name="crew_share_unavailable">Location unavailable</string>
     <string name="crew_share_not_sent">Location not sent</string>
+    <string name="crew_share_duration_1_h">1 h</string>
+    <string name="crew_share_duration_4_h">4 h</string>
+    <string name="crew_share_duration_8_h">8 h</string>
+    <string name="crew_share_duration_24_h">24 h</string>
     <string name="crew_share_duration_until_stopped">Until I stop</string>
     <plurals name="crew_share_duration_hours">
         <item quantity="one">%d hour</item>
