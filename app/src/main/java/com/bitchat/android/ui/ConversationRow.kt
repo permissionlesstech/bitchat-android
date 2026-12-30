@@ -455,6 +455,7 @@ private fun conversationPreviewText(conversation: ConversationSummary): String {
             stringResource(R.string.reply_preview_video)
         conversation.latestMessageType == BitchatMessageType.File ->
             conversation.latestMessagePreview.ifBlank { stringResource(R.string.reply_preview_file) }
+        conversation.latestMessageIsChess -> stringResource(R.string.chess_preview)
         else -> conversation.latestMessagePreview.ifBlank { "…" }
     }
     return when {

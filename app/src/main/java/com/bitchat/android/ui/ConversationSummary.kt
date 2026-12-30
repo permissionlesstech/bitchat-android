@@ -25,6 +25,8 @@ internal data class ConversationSummary(
     val latestActivityOrder: Long,
     val latestMessageType: BitchatMessageType,
     val latestMessagePreview: String,
+    /** True when the previewed message is a chess packet, so the row can name it in the reader's language. */
+    val latestMessageIsChess: Boolean = false,
     /** Emoji of the latest message when it is a reaction; shown instead of the preview. */
     val latestReaction: String? = null,
     val latestMessageIsOutgoing: Boolean = false,
@@ -118,6 +120,7 @@ internal fun buildConversationSummaries(
             latestActivityOrder = latest.arrivalOrder(),
             latestMessageType = preview.type,
             latestMessagePreview = preview.conversationPreview(),
+            latestMessageIsChess = ChessControlCodec.isChessWireMessage(preview),
             latestReaction = MessageReactionCodec.parse(preview)?.emoji,
             latestMessageIsOutgoing = isOutgoing(preview),
             latestDeliveryStatus = preview.deliveryStatus,
@@ -161,6 +164,7 @@ internal fun buildGroupConversationSummaries(
         latestActivityOrder = latest?.arrivalOrder() ?: ConversationSummary.NO_MESSAGES,
         latestMessageType = preview?.type ?: BitchatMessageType.Message,
         latestMessagePreview = preview?.conversationPreview().orEmpty(),
+        latestMessageIsChess = preview?.let(ChessControlCodec::isChessWireMessage) == true,
         latestReaction = preview?.let(MessageReactionCodec::parse)?.emoji,
         latestMessageIsOutgoing = preview != null && isOutgoing(preview),
         latestDeliveryStatus = preview?.deliveryStatus,

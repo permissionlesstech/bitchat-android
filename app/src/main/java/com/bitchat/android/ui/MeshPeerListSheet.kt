@@ -1150,7 +1150,7 @@ fun PrivateChatSheet(
                                         }
                                         showChessDialog = true
                                     },
-                                    contentDescription = "Play Chess",
+                                    contentDescription = stringResource(R.string.chess_play),
                                     modifier = gap
                                 ) {
                                     Text(

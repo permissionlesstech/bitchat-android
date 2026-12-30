@@ -17,7 +17,8 @@ object NotificationTextUtils {
         val voice: String,
         val video: String,
         val file: String,
-        val reaction: (emoji: String) -> String
+        val chess: String = "Chess",
+        val reaction: (emoji: String) -> String,
     ) {
         companion object {
             val ENGLISH = Labels("Sent an image", "Sent a voice message", "Sent a video", "Sent a file") { "reacted $it" }
@@ -47,7 +48,7 @@ object NotificationTextUtils {
                     if (name.isNotBlank()) name else labels.file
                 }
                 else -> when {
-                    ChessControlCodec.isChessWireMessage(message) -> "Chess"
+                    ChessControlCodec.isChessWireMessage(message) -> labels.chess
                     else -> MessageReactionCodec.parse(message)?.let { labels.reaction(it.emoji) }
                         ?: MessageReplyCodec.bodyOf(message.content)
                 }

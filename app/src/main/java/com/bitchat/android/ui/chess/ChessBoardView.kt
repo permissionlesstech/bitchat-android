@@ -33,6 +33,8 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.res.stringResource
+import com.bitchat.android.R
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.LayoutDirection
@@ -107,18 +109,34 @@ fun ChessBoardView(
                         }
                         val coordColor = if (sq.isLightSquare) ChessThemeColors.DarkSquare else ChessThemeColors.LightSquare
 
+                        val pieceName = piece?.let {
+                            val colorName = stringResource(if (it.color == ChessColor.WHITE) R.string.cd_chess_white else R.string.cd_chess_black)
+                            val typeName = stringResource(
+                                when (it.type) {
+                                    ChessPieceType.KING -> R.string.cd_chess_king
+                                    ChessPieceType.QUEEN -> R.string.cd_chess_queen
+                                    ChessPieceType.ROOK -> R.string.cd_chess_rook
+                                    ChessPieceType.BISHOP -> R.string.cd_chess_bishop
+                                    ChessPieceType.KNIGHT -> R.string.cd_chess_knight
+                                    ChessPieceType.PAWN -> R.string.cd_chess_pawn
+                                }
+                            )
+                            stringResource(R.string.cd_chess_square_piece, sq.algebraic, colorName, typeName)
+                        } ?: stringResource(R.string.cd_chess_square_empty, sq.algebraic)
                         val squareDescription = buildString {
-                            append(sq.algebraic)
-                            if (piece != null) {
+                            append(pieceName)
+                            if (isSelected) {
                                 append(", ")
-                                append(if (piece.color == ChessColor.WHITE) "white " else "black ")
-                                append(piece.type.name.lowercase())
-                            } else {
-                                append(", empty")
+                                append(stringResource(R.string.cd_chess_selected))
                             }
-                            if (isSelected) append(", selected")
-                            if (isLegalTarget) append(if (piece != null) ", legal capture" else ", legal move")
-                            if (isCheck) append(", in check")
+                            if (isLegalTarget) {
+                                append(", ")
+                                append(stringResource(if (piece != null) R.string.cd_chess_legal_capture else R.string.cd_chess_legal_move))
+                            }
+                            if (isCheck) {
+                                append(", ")
+                                append(stringResource(R.string.cd_chess_in_check))
+                            }
                         }
 
                         Box(

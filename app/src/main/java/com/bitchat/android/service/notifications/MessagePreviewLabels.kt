@@ -11,7 +11,8 @@ fun messagePreviewLabels(strings: AppStrings) = NotificationTextUtils.Labels(
     voice = strings.get(R.string.reply_preview_voice),
     video = strings.get(R.string.reply_preview_video),
     file = strings.get(R.string.reply_preview_file),
-    reaction = { emoji -> strings.get(R.string.reaction_preview, emoji) }
+    reaction = { emoji -> strings.get(R.string.reaction_preview, emoji) },
+    chess = strings.get(R.string.chess_preview)
 )
 
 fun Context.messagePreviewLabels() = messagePreviewLabels(appStrings())

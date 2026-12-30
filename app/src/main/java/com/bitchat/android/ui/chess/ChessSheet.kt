@@ -42,6 +42,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -65,6 +66,7 @@ import com.bitchat.android.chess.ChessSquare
 import com.bitchat.android.chess.ChessTerminationReason
 import com.bitchat.android.chess.ChessTimeControl
 import com.bitchat.android.chess.FideRatingProfile
+import com.bitchat.android.R
 
 @Composable
 fun ChessDialog(
@@ -185,8 +187,9 @@ private fun ChessLobbyScreen(
             Spacer(Modifier.width(10.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(localNickname, color = ChessThemeColors.TextPrimary, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                Text("FIDE Mesh Rating", color = ChessThemeColors.TextSecondary, fontSize = 11.sp)
+                Text(stringResource(R.string.chess_fide_mesh_rating), color = ChessThemeColors.TextSecondary, fontSize = 11.sp)
             }
+            val closeLabel = stringResource(R.string.chess_close)
             Box(
                 modifier = Modifier
                     .size(32.dp)
@@ -195,7 +198,7 @@ private fun ChessLobbyScreen(
                     .clickable { onDismiss() },
                 contentAlignment = Alignment.Center
             ) {
-                Text("✕", color = ChessThemeColors.TextSecondary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                Text("✕", color = ChessThemeColors.TextSecondary, fontSize = 14.sp, fontWeight = FontWeight.Bold, modifier = Modifier.semantics { contentDescription = closeLabel })
             }
         }
 
@@ -219,24 +222,24 @@ private fun ChessLobbyScreen(
                 ) {
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         Text(
-                            "♟ ${invite.opponentName} (${invite.opponentRating}) challenged you!",
+                            stringResource(R.string.chess_challenged_you, invite.opponentName, invite.opponentRating),
                             color = ChessThemeColors.TextPrimary,
                             fontWeight = FontWeight.Bold,
                             fontSize = 14.sp
                         )
-                        Text(invite.timeControl.displayLabel, color = ChessThemeColors.PrimaryGreen, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                        Text(invite.timeControl.localizedLabel(), color = ChessThemeColors.PrimaryGreen, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         Button(
                             onClick = { manager.acceptInvite(invite.id); onOpenMatch(invite.id) },
                             colors = ButtonDefaults.buttonColors(containerColor = ChessThemeColors.PrimaryGreen),
                             modifier = Modifier.weight(1f)
-                        ) { Text("Accept", color = Color.White, fontWeight = FontWeight.Bold) }
+                        ) { Text(stringResource(R.string.chess_accept), color = Color.White, fontWeight = FontWeight.Bold) }
                         Button(
                             onClick = { manager.declineInvite(invite.id) },
                             colors = ButtonDefaults.buttonColors(containerColor = ChessThemeColors.SurfaceElevated),
                             modifier = Modifier.weight(1f)
-                        ) { Text("Decline", color = ChessThemeColors.TextSecondary) }
+                        ) { Text(stringResource(R.string.chess_decline), color = ChessThemeColors.TextSecondary) }
                     }
                 }
             }
@@ -259,14 +262,14 @@ private fun ChessLobbyScreen(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(3.dp)
                     ) {
-                        Text(cat.displayName, color = ChessThemeColors.TextSecondary, fontSize = 11.sp)
+                        Text(cat.localizedName(), color = ChessThemeColors.TextSecondary, fontSize = 11.sp)
                         Text(
                             "${stats.rating}${if (stats.isProvisional) "?" else ""}",
                             color = ChessThemeColors.TextPrimary,
                             fontWeight = FontWeight.ExtraBold,
                             fontSize = 16.sp
                         )
-                        Text("${stats.wins}W-${stats.draws}D-${stats.losses}L", color = ChessThemeColors.TextSecondary, fontSize = 9.sp)
+                        Text(stringResource(R.string.chess_record, stats.wins, stats.draws, stats.losses), color = ChessThemeColors.TextSecondary, fontSize = 9.sp)
                     }
                 }
             }
@@ -284,13 +287,13 @@ private fun ChessLobbyScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("⏱ ${selectedTimeControl.displayLabel}", color = ChessThemeColors.TextPrimary, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+                        Text(selectedTimeControl.localizedLabel(), color = ChessThemeColors.TextPrimary, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
                         Text("▾", color = ChessThemeColors.TextSecondary)
                     }
                     DropdownMenu(expanded = showTimeMenu, onDismissRequest = { showTimeMenu = false }) {
                         ChessTimeControl.PRESETS.forEach { preset ->
                             DropdownMenuItem(
-                                text = { Text(preset.displayLabel) },
+                                text = { Text(preset.localizedLabel()) },
                                 onClick = { selectedTimeControl = preset; showTimeMenu = false }
                             )
                         }
@@ -305,12 +308,12 @@ private fun ChessLobbyScreen(
                             .padding(horizontal = 12.dp, vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(selectedColorPref.displayName, color = ChessThemeColors.TextPrimary, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                        Text(selectedColorPref.localizedName(), color = ChessThemeColors.TextPrimary, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
                     }
                     DropdownMenu(expanded = showColorMenu, onDismissRequest = { showColorMenu = false }) {
                         ChessColorPreference.entries.forEach { pref ->
                             DropdownMenuItem(
-                                text = { Text(pref.displayName) },
+                                text = { Text(pref.localizedName()) },
                                 onClick = { selectedColorPref = pref; showColorMenu = false }
                             )
                         }
@@ -329,13 +332,13 @@ private fun ChessLobbyScreen(
                     .fillMaxWidth()
                     .height(52.dp)
             ) {
-                Text("Play $opponentName!", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 18.sp)
+                Text(stringResource(R.string.chess_play_opponent, opponentName), color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 18.sp)
             }
 
             // Active & Recent Games carousel
             val visibleGames = allMatches.filter { it.status != ChessMatchStatus.DECLINED }
             if (visibleGames.isNotEmpty()) {
-                Text("Active & Recent Games", color = ChessThemeColors.TextSecondary, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                Text(stringResource(R.string.chess_active_recent), color = ChessThemeColors.TextSecondary, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                 Row(
                     modifier = Modifier.horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -360,8 +363,15 @@ private fun ChessLobbyScreen(
                                 onTapSquare = {},
                                 modifier = Modifier.size(146.dp)
                             )
-                            Text(game.opponentName, color = ChessThemeColors.TextPrimary, fontWeight = FontWeight.Bold, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text("${game.opponentRating} • ${game.timeControl.displayLabel}", color = ChessThemeColors.TextSecondary, fontSize = 11.sp)
+                            Text(
+                                if (game.isComputerGame) stringResource(R.string.chess_computer, game.aiDifficulty?.localizedLabel() ?: game.opponentName) else game.opponentName,
+                                color = ChessThemeColors.TextPrimary,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 13.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text("${game.opponentRating} • ${game.timeControl.localizedLabel()}", color = ChessThemeColors.TextSecondary, fontSize = 11.sp)
                         }
                     }
                 }
@@ -378,8 +388,8 @@ private fun ChessLobbyScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("Play Computer", color = ChessThemeColors.TextPrimary, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                Text(selectedDifficulty.label, color = ChessThemeColors.PrimaryGreen, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                Text(stringResource(R.string.chess_play_computer), color = ChessThemeColors.TextPrimary, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                Text(selectedDifficulty.localizedLabel(), color = ChessThemeColors.PrimaryGreen, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
             }
             if (showDifficultyPicker) {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -399,8 +409,8 @@ private fun ChessLobbyScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Column {
-                                Text(level.label, color = ChessThemeColors.TextPrimary, fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                                Text("Est. FIDE ${level.displayRating}", color = ChessThemeColors.TextSecondary, fontSize = 12.sp)
+                                Text(level.localizedLabel(), color = ChessThemeColors.TextPrimary, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                                Text(stringResource(R.string.chess_est_fide, level.displayRating), color = ChessThemeColors.TextSecondary, fontSize = 12.sp)
                             }
                             Text(
                                 when (level) {
@@ -469,14 +479,14 @@ private fun ChessMatchScreen(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                "‹ Chess",
+                stringResource(R.string.chess_back_to_lobby_short),
                 color = ChessThemeColors.TextSecondary,
                 fontWeight = FontWeight.SemiBold,
                 fontSize = 14.sp,
                 modifier = Modifier.clickable { onBackToLobby() }
             )
-            Text("bitchat chess", color = ChessThemeColors.TextPrimary, fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
-            Text(session.timeControl.displayLabel, color = ChessThemeColors.PrimaryGreen, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+            Text(stringResource(R.string.chess_title), color = ChessThemeColors.TextPrimary, fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
+            Text(session.timeControl.localizedLabel(), color = ChessThemeColors.PrimaryGreen, fontWeight = FontWeight.Bold, fontSize = 12.sp)
         }
 
         // Move strip
@@ -490,7 +500,7 @@ private fun ChessMatchScreen(
         ) {
             if (session.state.moveHistory.isEmpty()) {
                 Text(
-                    if (session.status == ChessMatchStatus.AWAITING_ACCEPT) "Awaiting opponent…" else "White to move",
+                    if (session.status == ChessMatchStatus.AWAITING_ACCEPT) stringResource(R.string.chess_awaiting_opponent) else stringResource(R.string.chess_white_to_move),
                     color = ChessThemeColors.TextSecondary,
                     fontSize = 12.sp
                 )
@@ -526,7 +536,7 @@ private fun ChessMatchScreen(
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Text(
-                    "${session.opponentName} offered a draw",
+                    stringResource(R.string.chess_offered_draw, session.opponentName),
                     color = Color.White,
                     fontSize = 13.sp,
                     fontWeight = FontWeight.SemiBold,
@@ -535,7 +545,7 @@ private fun ChessMatchScreen(
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
-                        "Accept",
+                        stringResource(R.string.chess_accept),
                         color = Color.White,
                         fontWeight = FontWeight.Bold,
                         fontSize = 13.sp,
@@ -546,7 +556,7 @@ private fun ChessMatchScreen(
                             .padding(horizontal = 10.dp, vertical = 5.dp)
                     )
                     Text(
-                        "Decline",
+                        stringResource(R.string.chess_decline),
                         color = ChessThemeColors.TextSecondary,
                         fontSize = 13.sp,
                         modifier = Modifier
@@ -609,15 +619,15 @@ private fun ChessMatchScreen(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Text("Promote Pawn", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                    Text(stringResource(R.string.chess_promote_pawn), color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         ChessPieceType.promotionChoices.forEach { promo ->
                             val spoken = when (promo) {
-                                ChessPieceType.QUEEN -> "Promote to queen"
-                                ChessPieceType.ROOK -> "Promote to rook"
-                                ChessPieceType.BISHOP -> "Promote to bishop"
-                                ChessPieceType.KNIGHT -> "Promote to knight"
-                                else -> "Promote pawn"
+                                ChessPieceType.QUEEN -> stringResource(R.string.chess_promote_queen)
+                                ChessPieceType.ROOK -> stringResource(R.string.chess_promote_rook)
+                                ChessPieceType.BISHOP -> stringResource(R.string.chess_promote_bishop)
+                                ChessPieceType.KNIGHT -> stringResource(R.string.chess_promote_knight)
+                                else -> stringResource(R.string.chess_promote_pawn)
                             }
                             Box(
                                 modifier = Modifier
@@ -651,8 +661,8 @@ private fun ChessMatchScreen(
                         .padding(18.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    Text("Waiting for ${session.opponentName}…", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                    Text("Challenge sent over bitchat", color = ChessThemeColors.TextSecondary, fontSize = 13.sp)
+                    Text(stringResource(R.string.chess_waiting_for, session.opponentName), color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                    Text(stringResource(R.string.chess_challenge_sent), color = ChessThemeColors.TextSecondary, fontSize = 13.sp)
                 }
             } else if (session.status == ChessMatchStatus.FINISHED && isViewingLive) {
                 GameOverCard(
@@ -669,10 +679,10 @@ private fun ChessMatchScreen(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Text("Challenge declined", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                    Text("${session.opponentName} declined this game.", color = ChessThemeColors.TextSecondary, fontSize = 13.sp)
+                    Text(stringResource(R.string.chess_challenge_declined), color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                    Text(stringResource(R.string.chess_declined_game, session.opponentName), color = ChessThemeColors.TextSecondary, fontSize = 13.sp)
                     TextButton(onClick = onBackToLobby) {
-                        Text("Back to lobby", color = ChessThemeColors.PrimaryGreen, fontWeight = FontWeight.SemiBold)
+                        Text(stringResource(R.string.chess_back_to_lobby), color = ChessThemeColors.PrimaryGreen, fontWeight = FontWeight.SemiBold)
                     }
                 }
             }
@@ -691,39 +701,39 @@ private fun ChessMatchScreen(
         ) {
             Box {
                 Text(
-                    "☰ Options",
+                    stringResource(R.string.chess_options),
                     color = ChessThemeColors.TextSecondary,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.clickable { showOptionsMenu = true }.padding(horizontal = 10.dp, vertical = 4.dp)
                 )
                 DropdownMenu(expanded = showOptionsMenu, onDismissRequest = { showOptionsMenu = false }) {
-                    DropdownMenuItem(text = { Text("Flip Board") }, onClick = { isBoardFlipped = !isBoardFlipped; showOptionsMenu = false })
+                    DropdownMenuItem(text = { Text(stringResource(R.string.chess_flip_board)) }, onClick = { isBoardFlipped = !isBoardFlipped; showOptionsMenu = false })
                     if (session.status == ChessMatchStatus.ACTIVE && !session.state.outcome.isFinished) {
-                        DropdownMenuItem(text = { Text("Offer Draw") }, onClick = { manager.offerDraw(session.id); showOptionsMenu = false })
-                        DropdownMenuItem(text = { Text("Resign") }, onClick = { showResignConfirm = true; showOptionsMenu = false })
+                        DropdownMenuItem(text = { Text(stringResource(R.string.chess_offer_draw)) }, onClick = { manager.offerDraw(session.id); showOptionsMenu = false })
+                        DropdownMenuItem(text = { Text(stringResource(R.string.chess_resign)) }, onClick = { showResignConfirm = true; showOptionsMenu = false })
                     }
                 }
             }
             if (showResignConfirm) {
                 AlertDialog(
                     onDismissRequest = { showResignConfirm = false },
-                    title = { Text("Resign Match?") },
-                    text = { Text("This will immediately end the match and update your FIDE rating.") },
+                    title = { Text(stringResource(R.string.chess_resign_match)) },
+                    text = { Text(stringResource(R.string.chess_resign_confirm)) },
                     confirmButton = {
                         TextButton(onClick = { showResignConfirm = false; manager.resign(session.id) }) {
-                            Text("Resign", color = Color(0xFFE53935))
+                            Text(stringResource(R.string.chess_resign), color = Color(0xFFE53935))
                         }
                     },
                     dismissButton = {
                         TextButton(onClick = { showResignConfirm = false }) {
-                            Text("Cancel")
+                            Text(stringResource(R.string.chess_cancel))
                         }
                     }
                 )
             }
             Text(
-                "💬 Chat",
+                stringResource(R.string.chess_chat),
                 color = ChessThemeColors.TextSecondary,
                 fontSize = 12.sp,
                 fontWeight = FontWeight.SemiBold,
@@ -731,7 +741,7 @@ private fun ChessMatchScreen(
             )
             val curPly = viewingPly ?: session.state.moveHistory.size
             Text(
-                "‹ Back",
+                stringResource(R.string.chess_back),
                 color = if (curPly > 0) ChessThemeColors.TextPrimary else ChessThemeColors.TextSecondary.copy(alpha = 0.4f),
                 fontSize = 12.sp,
                 fontWeight = FontWeight.Bold,
@@ -741,7 +751,7 @@ private fun ChessMatchScreen(
             )
             val canFwd = viewingPly != null && viewingPly!! < session.state.moveHistory.size
             Text(
-                "Forward ›",
+                stringResource(R.string.chess_forward),
                 color = if (canFwd) ChessThemeColors.TextPrimary else ChessThemeColors.TextSecondary.copy(alpha = 0.4f),
                 fontSize = 12.sp,
                 fontWeight = FontWeight.Bold,
@@ -764,7 +774,7 @@ private fun PlayerBar(
     ratingProfile: FideRatingProfile
 ) {
     val isLocal = color == session.localColor
-    val name = if (isLocal) localNickname else session.opponentName
+    val name = if (isLocal) localNickname else if (session.isComputerGame) stringResource(R.string.chess_computer, session.aiDifficulty?.localizedLabel() ?: session.opponentName) else session.opponentName
     val rating = if (isLocal) ratingProfile.stats(session.timeControl.category).rating else session.opponentRating
     val remainingMs = if (color == ChessColor.WHITE) session.whiteRemainingMs else session.blackRemainingMs
     val isTicking = session.status == ChessMatchStatus.ACTIVE && !session.state.outcome.isFinished && session.state.activeColor == color
@@ -834,8 +844,17 @@ private fun PlayerBar(
 private fun GameOverCard(session: ChessMatchSession, onRematch: () -> Unit, onLobby: () -> Unit) {
     val title = when (val o = session.state.outcome) {
         is ChessGameOutcome.Ongoing -> ""
-        is ChessGameOutcome.Draw -> "Draw"
-        is ChessGameOutcome.Win -> if (o.winner == session.localColor) "You Won!" else "${session.opponentName} Won"
+        is ChessGameOutcome.Draw -> stringResource(R.string.chess_draw)
+        is ChessGameOutcome.Win -> if (o.winner == session.localColor) {
+            stringResource(R.string.chess_you_won)
+        } else {
+            val opponent = if (session.isComputerGame) {
+                stringResource(R.string.chess_computer, session.aiDifficulty?.localizedLabel() ?: session.opponentName)
+            } else {
+                session.opponentName
+            }
+            stringResource(R.string.chess_opponent_won, opponent)
+        }
     }
     val reason = when (val o = session.state.outcome) {
         is ChessGameOutcome.Win -> o.reason
@@ -843,15 +862,15 @@ private fun GameOverCard(session: ChessMatchSession, onRematch: () -> Unit, onLo
         else -> null
     }
     val subtitle = when (reason) {
-        ChessTerminationReason.CHECKMATE -> "by Checkmate"
-        ChessTerminationReason.STALEMATE -> "by Stalemate"
-        ChessTerminationReason.INSUFFICIENT_MATERIAL -> "by Insufficient Material"
-        ChessTerminationReason.FIFTY_MOVE_RULE -> "by 50-Move Rule"
-        ChessTerminationReason.THREEFOLD_REPETITION -> "by Threefold Repetition"
-        ChessTerminationReason.RESIGNATION -> "by Resignation"
-        ChessTerminationReason.DRAW_AGREEMENT -> "by Agreement"
-        ChessTerminationReason.TIMEOUT -> "on Time"
-        ChessTerminationReason.TIMEOUT_INSUFFICIENT_MATERIAL -> "Timeout vs Insufficient Material"
+        ChessTerminationReason.CHECKMATE -> stringResource(R.string.chess_by_checkmate)
+        ChessTerminationReason.STALEMATE -> stringResource(R.string.chess_by_stalemate)
+        ChessTerminationReason.INSUFFICIENT_MATERIAL -> stringResource(R.string.chess_by_insufficient_material)
+        ChessTerminationReason.FIFTY_MOVE_RULE -> stringResource(R.string.chess_by_fifty_move)
+        ChessTerminationReason.THREEFOLD_REPETITION -> stringResource(R.string.chess_by_threefold)
+        ChessTerminationReason.RESIGNATION -> stringResource(R.string.chess_by_resignation)
+        ChessTerminationReason.DRAW_AGREEMENT -> stringResource(R.string.chess_by_agreement)
+        ChessTerminationReason.TIMEOUT -> stringResource(R.string.chess_on_time)
+        ChessTerminationReason.TIMEOUT_INSUFFICIENT_MATERIAL -> stringResource(R.string.chess_timeout_insufficient)
         null -> ""
     }
 
@@ -868,7 +887,7 @@ private fun GameOverCard(session: ChessMatchSession, onRematch: () -> Unit, onLo
         session.localRatingUpdate?.let { upd ->
             val sign = if (upd.delta >= 0) "+" else ""
             Text(
-                "FIDE ${upd.oldRating} → ${upd.newRating} ($sign${upd.delta}) • K=${upd.kFactor}",
+                stringResource(R.string.chess_rating_update, upd.oldRating, upd.newRating, sign, upd.delta, upd.kFactor),
                 color = if (upd.delta >= 0) ChessThemeColors.PrimaryGreen else ChessThemeColors.CheckRed,
                 fontWeight = FontWeight.Bold,
                 fontSize = 13.sp,
@@ -882,11 +901,46 @@ private fun GameOverCard(session: ChessMatchSession, onRematch: () -> Unit, onLo
             Button(
                 onClick = onRematch,
                 colors = ButtonDefaults.buttonColors(containerColor = ChessThemeColors.PrimaryGreen)
-            ) { Text("Rematch", color = Color.White, fontWeight = FontWeight.Bold) }
+            ) { Text(stringResource(R.string.chess_rematch), color = Color.White, fontWeight = FontWeight.Bold) }
             Button(
                 onClick = onLobby,
                 colors = ButtonDefaults.buttonColors(containerColor = ChessThemeColors.SurfaceElevated)
-            ) { Text("Lobby", color = ChessThemeColors.TextPrimary) }
+            ) { Text(stringResource(R.string.chess_lobby), color = ChessThemeColors.TextPrimary) }
         }
     }
 }
+
+@Composable
+private fun ChessTimeControl.localizedLabel(): String = when {
+    isUnlimited -> stringResource(R.string.chess_unlimited)
+    incrementSeconds == 0 -> stringResource(R.string.chess_minutes, initialSeconds / 60)
+    else -> stringResource(R.string.chess_time_increment, initialSeconds / 60, incrementSeconds)
+}
+
+@Composable
+private fun ChessColorPreference.localizedName(): String = stringResource(
+    when (this) {
+        ChessColorPreference.WHITE -> R.string.chess_color_white
+        ChessColorPreference.RANDOM -> R.string.chess_color_random
+        ChessColorPreference.BLACK -> R.string.chess_color_black
+    }
+)
+
+@Composable
+private fun ChessRatingCategory.localizedName(): String = stringResource(
+    when (this) {
+        ChessRatingCategory.BULLET -> R.string.chess_bullet
+        ChessRatingCategory.BLITZ -> R.string.chess_blitz
+        ChessRatingCategory.RAPID -> R.string.chess_rapid
+        ChessRatingCategory.CLASSICAL -> R.string.chess_classical
+    }
+)
+
+@Composable
+private fun ChessAIDifficulty.localizedLabel(): String = stringResource(
+    when (this) {
+        ChessAIDifficulty.BEGINNER -> R.string.chess_beginner
+        ChessAIDifficulty.INTERMEDIATE -> R.string.chess_intermediate
+        ChessAIDifficulty.ADVANCED -> R.string.chess_advanced
+    }
+)
