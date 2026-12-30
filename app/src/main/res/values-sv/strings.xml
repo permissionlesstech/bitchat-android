@@ -1152,6 +1152,7 @@
     <string name="video_live_rate">%1$.1f kbps över mesh</string>
     <string name="video_unavailable">Video ej tillgänglig</string>
     <string name="video_too_short">Videon är för kort</string>
+    <string name="video_no_microphone">Mikrofonen är inte tillgänglig. Spelar in utan ljud.</string>
     <string name="video_prepare_failed">Det gick inte att förbereda videon för mesh-nätet</string>
     <string name="video_camera_failed">Kamera eller videokodare ej tillgänglig</string>
     <string name="video_trimmed">Lång video förkortad till första minuten</string>

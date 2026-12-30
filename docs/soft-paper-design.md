@@ -329,6 +329,8 @@ more than one screen there, not here.
   pressed. Switched on, it shows the quality above it, or why there will be a clip instead of a stream.
 - The shutter is felt each time it does something: a photo, a start and a stop, also one at the time
   limit. So are the switches around it: mode, lens, quality and microphone.
+- Where the microphone cannot be opened, or the device has none, a video is recorded without sound: a
+  toast says so, and the microphone button is gone while it records.
 - The backdrop around the picture is the scene, blurred. It follows the scene slowly and never pulses.
 - A photo or a clip is looked at before it is kept. "Retake" goes back, the check puts it above the
   field, exactly where the shutter was. It is not the send arrow, because nothing is sent yet.

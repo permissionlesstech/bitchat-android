@@ -1152,6 +1152,7 @@
     <string name="video_live_rate">%1$.1f kbps amin\'ny mesh</string>
     <string name="video_unavailable">Tsy misy ny horonan-tsary</string>
     <string name="video_too_short">Fohy loatra ny horonan-tsary</string>
+    <string name="video_no_microphone">Tsy azo ampiasaina ny mikrô. Mandraikitra tsy misy feo.</string>
     <string name="video_prepare_failed">Tsy voaomana ho an\'ny mesh ity horonan-tsary ity</string>
     <string name="video_camera_failed">Tsy misy ny fakan-tsary na ny encoder horonan-tsary</string>
     <string name="video_trimmed">Notapahina ho minitra voalohany ilay horonan-tsary lava</string>

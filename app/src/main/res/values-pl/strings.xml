@@ -1174,6 +1174,7 @@
     <string name="video_live_rate">%1$.1f kbps przez sieć mesh</string>
     <string name="video_unavailable">Wideo niedostępne</string>
     <string name="video_too_short">Wideo jest za krótkie</string>
+    <string name="video_no_microphone">Mikrofon niedostępny. Nagrywanie bez dźwięku.</string>
     <string name="video_prepare_failed">Nie udało się przygotować tego wideo dla sieci mesh</string>
     <string name="video_camera_failed">Kamera lub koder wideo niedostępne</string>
     <string name="video_trimmed">Długie wideo przycięte do pierwszej minuty</string>

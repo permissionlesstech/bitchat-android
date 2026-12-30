@@ -1163,6 +1163,7 @@
     <string name="video_live_rate">%1$.1f kbps pela mesh</string>
     <string name="video_unavailable">Vídeo indisponível</string>
     <string name="video_too_short">Vídeo muito curto</string>
+    <string name="video_no_microphone">Microfone indisponível. Gravando sem som.</string>
     <string name="video_prepare_failed">Não foi possível preparar este vídeo para a mesh</string>
     <string name="video_camera_failed">Câmera ou codificador de vídeo indisponível</string>
     <string name="video_trimmed">Vídeo longo cortado para o primeiro minuto</string>

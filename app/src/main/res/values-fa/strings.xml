@@ -1152,6 +1152,7 @@
     <string name="video_live_rate">%1$.1f kbps از طریق mesh</string>
     <string name="video_unavailable">ویدیو در دسترس نیست</string>
     <string name="video_too_short">ویدیو خیلی کوتاه است</string>
+    <string name="video_no_microphone">میکروفون در دسترس نیست. ضبط بدون صدا انجام می‌شود.</string>
     <string name="video_prepare_failed">آماده‌سازی این ویدیو برای mesh ممکن نشد</string>
     <string name="video_camera_failed">دوربین یا رمزگذار ویدیو در دسترس نیست</string>
     <string name="video_trimmed">ویدیوی طولانی به دقیقهٔ اول آن کوتاه شد</string>

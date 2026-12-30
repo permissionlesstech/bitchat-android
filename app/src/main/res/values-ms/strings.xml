@@ -1141,6 +1141,7 @@
     <string name="video_live_rate">%1$.1f kbps melalui mesh</string>
     <string name="video_unavailable">Video tidak tersedia</string>
     <string name="video_too_short">Video terlalu pendek</string>
+    <string name="video_no_microphone">Mikrofon tidak tersedia. Merakam tanpa bunyi.</string>
     <string name="video_prepare_failed">Tidak dapat menyediakan video ini untuk mesh</string>
     <string name="video_camera_failed">Kamera atau pengekod video tidak tersedia</string>
     <string name="video_trimmed">Video panjang dipotong kepada minit pertamanya</string>

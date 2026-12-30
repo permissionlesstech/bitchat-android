@@ -1152,6 +1152,7 @@
     <string name="video_live_rate">%1$.1f kbps mesh-ით</string>
     <string name="video_unavailable">ვიდეო მიუწვდომელია</string>
     <string name="video_too_short">ვიდეო ძალიან მოკლეა</string>
+    <string name="video_no_microphone">მიკროფონი მიუწვდომელია. იწერება ხმის გარეშე.</string>
     <string name="video_prepare_failed">ამ ვიდეოს mesh-ისთვის მომზადება ვერ მოხერხდა</string>
     <string name="video_camera_failed">კამერა ან ვიდეო ენკოდერი მიუწვდომელია</string>
     <string name="video_trimmed">გრძელი ვიდეო შემოკლდა პირველ წუთამდე</string>

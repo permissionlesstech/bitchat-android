@@ -1152,6 +1152,7 @@
     <string name="video_live_rate">mesh வழியாக %1$.1f kbps</string>
     <string name="video_unavailable">வீடியோ கிடைக்கவில்லை</string>
     <string name="video_too_short">வீடியோ மிகவும் சிறியது</string>
+    <string name="video_no_microphone">மைக்ரோஃபோன் கிடைக்கவில்லை. ஒலியின்றி பதிவாகிறது.</string>
     <string name="video_prepare_failed">இந்த வீடியோவை mesh-க்குத் தயார் செய்ய முடியவில்லை</string>
     <string name="video_camera_failed">கேமரா அல்லது வீடியோ என்கோடர் கிடைக்கவில்லை</string>
     <string name="video_trimmed">நீண்ட வீடியோ அதன் முதல் நிமிடத்திற்குக் குறைக்கப்பட்டது</string>

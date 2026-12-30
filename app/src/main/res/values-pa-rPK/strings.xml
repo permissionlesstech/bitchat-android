@@ -1152,6 +1152,7 @@
     <string name="video_live_rate">mesh راہیں %1$.1f kbps</string>
     <string name="video_unavailable">ویڈیو دستیاب نہیں</string>
     <string name="video_too_short">ویڈیو بہت چھوٹی اے</string>
+    <string name="video_no_microphone">مائیکروفون دستیاب نئیں۔ آواز توں بغیر ریکارڈنگ ہو رہی اے۔</string>
     <string name="video_prepare_failed">ایس ویڈیو نوں mesh لئی تیار نہیں کیتا جا سکیا</string>
     <string name="video_camera_failed">کیمرا یا ویڈیو انکوڈر دستیاب نہیں</string>
     <string name="video_trimmed">لمی ویڈیو نوں اوہدے پہلے منٹ تک کٹ دتا گیا</string>
