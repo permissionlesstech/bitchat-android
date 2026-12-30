@@ -257,6 +257,8 @@ await bitchat.send({ move: 'e2e4' });
 | `kind` | `'direct'` or `'group'` |
 | `language` | Such as `'pt-BR'`. The page brings its own translations and sets `lang` and `dir` itself |
 | `theme` | `{ dark, colors }` |
+| `sound` | Whether this person wants to hear apps. The switch is in the client's header, so a page needs none |
+| `menu(isShown)` | Shows or hides a menu button in the client's header, for what is rarely needed. A tap fires `menu`, and the page shows what is in it |
 | `send(data)` | Sends any JSON value to everyone, for good. Resolves to `{ seq }`, or rejects with an `Error` |
 | `sendLive(data)` | Sends to whoever has the app open right now, in range. May get lost. For a finger that moves |
 | `messages()` | Everything said so far, in the order that all copies agree on |
@@ -272,6 +274,8 @@ await bitchat.send({ move: 'e2e4' });
 | `live` | `{ from, data }` |
 | `players` | The new `players`: someone came, left or changed their name |
 | `theme` | The new `theme` |
+| `sound` | The new `sound`: true or false |
+| `menu` | None. The menu button was tapped |
 
 | Limit | |
 |---|---|
@@ -377,11 +381,12 @@ The page side is `bitchat.js`. Its messages are JSON text:
 
 | From the page | Answer |
 |---|---|
-| `{ id, call: "start" }` | `{ reply: id, value: { me, host, kind, language, theme, players, messages, saved } }` |
+| `{ id, call: "start" }` | `{ reply: id, value: { me, host, kind, language, theme, sound, players, messages, saved } }` |
 | `{ id, call: "send", json }` | `{ reply: id, value: { seq } }` or `{ reply: id, error }` |
 | `{ id, call: "live", json }` | `{ reply: id, value: {} }` |
 | `{ id, call: "save", json }` | `{ reply: id, value: {} }` or `{ reply: id, error }` |
 | `{ id, call: "haptic", kind }` | None |
+| `{ id, call: "menu", shown }` | None |
 
 | To the page | |
 |---|---|
@@ -389,6 +394,8 @@ The page side is `bitchat.js`. Its messages are JSON text:
 | `{ event: "live", from, json }` | |
 | `{ event: "players", players }` | |
 | `{ event: "theme", theme }` | |
+| `{ event: "sound", sound }` | Where the client can, it mutes the page as well |
+| `{ event: "menu" }` | |
 
 `json` and `saved` are JSON text inside a string, so the client never has to parse what an app says.
 

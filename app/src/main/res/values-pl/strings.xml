@@ -1235,7 +1235,6 @@
     <string name="mini_app_remove">Usuń aplikację</string>
     <string name="mini_app_preview">Miniaplikacja: %1$s</string>
     <string name="mini_app_open">Otwórz</string>
-    <string name="mini_app_reload">Wczytaj aplikację ponownie</string>
     <string name="mini_app_news">Coś nowego</string>
     <string name="mini_app_alone">Nikogo innego jeszcze tu nie ma</string>
     <string name="mini_app_loading">Pobieranie aplikacji</string>

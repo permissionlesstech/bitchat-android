@@ -1199,7 +1199,6 @@
     <string name="mini_app_remove">移除應用程式</string>
     <string name="mini_app_preview">小程式：%1$s</string>
     <string name="mini_app_open">開啟</string>
-    <string name="mini_app_reload">重新載入應用程式</string>
     <string name="mini_app_news">有新內容</string>
     <string name="mini_app_alone">還沒有其他人</string>
     <string name="mini_app_loading">正在取得應用程式</string>

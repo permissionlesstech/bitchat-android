@@ -1199,7 +1199,6 @@
     <string name="mini_app_remove">アプリを削除</string>
     <string name="mini_app_preview">ミニアプリ: %1$s</string>
     <string name="mini_app_open">開く</string>
-    <string name="mini_app_reload">アプリを再読み込み</string>
     <string name="mini_app_news">新着あり</string>
     <string name="mini_app_alone">まだほかに誰もいません</string>
     <string name="mini_app_loading">アプリを取得中</string>

@@ -1235,7 +1235,6 @@
     <string name="mini_app_remove">Удалить приложение</string>
     <string name="mini_app_preview">Мини-приложение: %1$s</string>
     <string name="mini_app_open">Открыть</string>
-    <string name="mini_app_reload">Перезагрузить приложение</string>
     <string name="mini_app_news">Есть новое</string>
     <string name="mini_app_alone">Пока здесь больше никого нет</string>
     <string name="mini_app_loading">Получение приложения</string>

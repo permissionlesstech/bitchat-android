@@ -11,7 +11,9 @@ data class MiniAppSurroundings(
     val language: String,
     val isDark: Boolean,
     /** CSS colours by the name the app sees them under. */
-    val colors: Map<String, String>
+    val colors: Map<String, String>,
+    /** Whether the person wants to hear apps. */
+    val hasSound: Boolean = true
 )
 
 /**
@@ -29,6 +31,8 @@ class MiniAppBridge(
     private var surroundings: MiniAppSurroundings,
     private val nowMs: () -> Long,
     private val onPlayers: (here: Int) -> Unit,
+    /** Whether the page has a menu to open, see [openMenu]. */
+    private val onMenu: (hasMenu: Boolean) -> Unit,
     private val haptic: (kind: String) -> Unit,
     private val emit: (json: String) -> Unit
 ) : MiniAppListener {
@@ -87,14 +91,22 @@ class MiniAppBridge(
             "send" -> answer(id) { send(message.string("json")) }
             "save" -> answer(id) { save(message.string("json")) }
             "live" -> answer(id) { sendLive(message.string("json")) }
+            "menu" -> onMenu(message.get("shown")?.takeIf { it.isJsonPrimitive }?.asBoolean == true)
             "haptic" -> if (buzzing.take(nowMs())) haptic(message.string("kind").orEmpty())
         }
     }
 
     fun onSurroundingsChanged(changed: MiniAppSurroundings) {
-        if (changed == surroundings) return
+        val before = surroundings
         surroundings = changed
-        if (isStarted) event("theme") { add("theme", theme()) }
+        if (!isStarted) return
+        if (changed.hasSound != before.hasSound) event("sound") { addProperty("sound", changed.hasSound) }
+        if (changed.copy(hasSound = before.hasSound) != before) event("theme") { add("theme", theme()) }
+    }
+
+    /** Asks the page to show its menu. What is in it stays on the page, away from our own header. */
+    fun openMenu() {
+        if (isStarted) event("menu") {}
     }
 
     private fun start(id: Int) {
@@ -110,6 +122,7 @@ class MiniAppBridge(
                 addProperty("kind", if (isGroup) "group" else "direct")
                 addProperty("language", surroundings.language)
                 add("theme", theme())
+                addProperty("sound", surroundings.hasSound)
                 add("players", players())
                 add("messages", messages(history))
                 addProperty("saved", coordinator.note().decodeToString())

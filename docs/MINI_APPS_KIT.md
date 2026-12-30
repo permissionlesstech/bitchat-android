@@ -95,8 +95,7 @@ A vote, a bill or a plan is a list that everyone adds to. These apps use `Shared
 <main class="tool"><div class="list"></div><div id="actions"></div></main>
 ```
 
-Only `.list` scrolls. The first row above it and the one main button below it stay where they are,
-however long the list gets.
+Only `.list` scrolls. The one main button below it stays where it is, however long the list gets.
 Things are cards, or `.line`s in a `.card.lines`. Adding something and its details open in a `sheet`.
 
 - Give each thing an ID with `newId()` when it is sent, and refer to it by that ID. A position in the list is not the
@@ -123,7 +122,7 @@ Things are cards, or `.line`s in a `.card.lines`. Adding something and its detai
 
 ## A game to play alone
 
-`Scores({ low, day })` shows who is best in the first row, and the best of everyone in the chat behind it. Call
+`Scores({ low, day })` lists the best of everyone in the chat in the menu. Call
 `scores.post(value)` when a game ends. With `day: true` everyone has the same puzzle that day, from
 `Random('name|' + dayKey())`, and the list starts anew the next.
 
@@ -140,7 +139,7 @@ Things are cards, or `.line`s in a `.card.lines`. Adding something and its detai
 | `onDrag`, `onSwipe` | Fingers, mouse and arrow keys |
 | `die(n)`, `face(id)`, `stats([[label, value]])` | A die, someone's circle in their own colour, the numbers on top |
 | `setShown(node, isShown)` | Shows or takes away a part that keeps its place |
-| `setMenu(…)` | What is rarely needed, in the first row next to the sound |
+| `setMenu(…)` | Buttons for what is rarely needed, behind the menu in the header of BitChat |
 | `sheet(title, fill)`, `ask(title, { onDone })`, `sureButton(…)`, `toast(text)` | Sheets, a line of text, buttons that ask first, a short word |
 | `play('place')`, `tone(…)`, `hiss(…)`, `buzz()` | Sounds made on the spot, and a buzz |
 | `confetti()` | For whoever has won |
@@ -163,9 +162,8 @@ These apps sit inside a chat and are used for a minute, with one thumb, often by
 
 A page is laid out once. After that only the game itself moves, never what is around it: somebody is about to tap there.
 
-- **Each part has one place for good.** From top to bottom: the first row with the sound and what is rarely needed,
-  people or numbers, the game, the words, the main button. The kit puts the first row and the main button (`#actions`)
-  there. Do not centre the page vertically around parts that come and go.
+- **Each part has one place for good.** From top to bottom: people or numbers, the game, the words, the main button
+  (`#actions`), which the kit puts at the bottom. Do not centre the page vertically around parts that come and go.
 - **Take a part away with `setShown(node, false)`**, not with `hidden` or by removing it. It leaves an empty place of
   the same size.
 - **Parts that take turns share one place.** Put them into a `.swap`, which is as large as its largest part:
@@ -192,8 +190,8 @@ A page is laid out once. After that only the game itself moves, never what is ar
   that is left for the game itself: `width: min(100%, calc(var(--room) * 0.8))`.
 - One main button (`.pill`) at the bottom, as wide as the page, where the rest of BitChat has it. At most one more next
   to it (`.pill.soft`).
-- What is rarely needed, such as giving up, starting over or the currency, is quiet text in the first row
-  (`button.quiet`), far from the thumb that plays.
+- What is rarely needed, such as giving up, starting over or the currency, goes into the menu with
+  `setMenu` (`button.quiet`). The sound switch is in the header too, one for all apps. Neither takes room on the page.
 - The first look says what to do: one line below the title, no manual, no tour. It goes once the first move is made.
 - An empty list says what it is for and shows how to begin.
 
@@ -222,7 +220,7 @@ A page is laid out once. After that only the game itself moves, never what is ar
 
 - With 2, 4 and 6 people, a long name, an empty and a full list.
 - At 360 × 640 and at 412 × 860, light and dark, in German and in Arabic.
-- Play a whole round and watch only the first row and the main button: they must not move. In the console of a browser
+- Play a whole round and watch only the main button: it must not move. In the console of a browser
   this lists whatever does:
 
   ```js

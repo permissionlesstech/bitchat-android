@@ -35,7 +35,7 @@ const at = (row, x) => bar * 64 + row * 8 + x;
 function tap(row, x) { const i = at(row, x), v = shared.state.on[i] ? 0 : 1; if (v && !isOn) PLAY[row](0); buzz('tap'); sendSoon({ at: i, v }); }
 function toggle() {
   isOn = !isOn; clearInterval(timer); document.querySelectorAll('#lights i').forEach((n) => n.classList.remove('on'));
-  if (isOn) { Store.set('sound', true); const c = Sound.wake(); if (!c) { isOn = false; return; } step = 0; next = c.currentTime + 0.12; timer = setInterval(plan, 40); }
+  if (isOn) { const c = Sound.open(); if (!c) { isOn = false; return; } step = 0; next = c.currentTime + 0.12; timer = setInterval(plan, 40); }
   shared.show();
 }
 function plan() {

@@ -11,14 +11,14 @@
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body { height: 100%; }
 /* As high as the page was before a keyboard came up, so nothing moves when it does. The kit sets it. */
-:root { --vh: 1vh; --gap: 14px; --room: calc(100 * var(--vh) - 290px); }
+:root { --vh: 1vh; --gap: 14px; --room: calc(100 * var(--vh) - 238px); }
 /* --room is the height that a game has if there are people above it, and words, a button and the last row below. */
-:root.short { --gap: 7px; --room: calc(100 * var(--vh) - 254px); }
+:root.short { --gap: 7px; --room: calc(100 * var(--vh) - 203px); }
 body { margin: 0; background: var(--page); color: var(--ink); font: 16px/1.4 system-ui, sans-serif;
   user-select: none; -webkit-user-select: none; overflow-x: hidden; overscroll-behavior: none; }
 /* Nothing is seen before the whole page is there. */
 main:not(.ready) { visibility: hidden; }
-main { min-height: calc(100 * var(--vh)); max-width: 520px; margin: 0 auto; padding: 0 16px 12px; display: flex; flex-direction: column; gap: var(--gap); }
+main { min-height: calc(100 * var(--vh)); max-width: 520px; margin: 0 auto; padding: 8px 16px 12px; display: flex; flex-direction: column; gap: var(--gap); }
 main > .grow:empty { margin-top: calc(-1 * var(--gap)); }
 button, input, textarea { font: inherit; color: inherit; }
 button { border: 0; background: none; padding: 0; touch-action: manipulation; }
@@ -73,9 +73,8 @@ button:focus-visible, [tabindex]:focus-visible { outline: 3px solid var(--slate)
 .dock { margin-top: auto; position: sticky; bottom: 12px; z-index: 3; } .dock > #actions, .dock > .part { align-self: end; }
 /* Where a list will be, while there is nothing in it. */
 .empty { padding: 28px 18px; text-align: center; color: var(--muted); text-wrap: balance; } .empty b { display: block; color: var(--ink); font-size: 18px; margin-bottom: 4px; }
-/* The first row, for what is rarely needed: the sound and the best results at one end, leaving at the other. */
-#menu { display: flex; align-items: center; min-height: 48px; margin: 0 -8px calc(2px - var(--gap)); position: relative; z-index: 4; pointer-events: none; } #menu > * { pointer-events: auto; } #menu .grow { pointer-events: none; }
-#best { display: flex; align-items: center; gap: 7px; color: var(--ink); font-variant-numeric: tabular-nums; } #best .face { width: 24px; height: 24px; font-size: 11px; } #best svg { width: 20px; height: 20px; fill: none; stroke: var(--muted); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+/* What the menu in the header of BitChat opens. */
+.menu { display: flex; flex-direction: column; gap: 8px; } .menu > button { width: 100%; min-height: 48px; border-radius: 99px; background: var(--sunken); color: var(--ink); font-size: 15px; } .menu > .quiet.sure { justify-items: center; }
 .quiet { min-height: 48px; padding: 0 12px; border-radius: 99px; color: var(--muted); font-weight: 600; font-size: 14px; line-height: 1.15; }
 /* As wide as the longer of its two texts. */
 .sure { display: inline-grid; align-items: center; justify-items: center; } .sure > span { grid-area: 1 / 1; } .quiet.sure { justify-items: end; }
@@ -123,12 +122,12 @@ canvas { display: block; touch-action: none; }
 .pots button { flex: none; width: 48px; height: 48px; display: grid; place-items: center; } .pots button::after { content: ''; width: 34px; height: 34px; border-radius: 50%; background: var(--of); box-shadow: inset 0 0 0 1px rgba(128,128,128,.45); transition: transform .2s var(--spring), box-shadow .2s; }
 .pots button.on::after { transform: scale(1.12); box-shadow: 0 0 0 3px var(--page), 0 0 0 5px var(--ink); } .width { flex: none; width: 48px; height: 48px; border-radius: 50%; background: #fffdf6; display: grid; place-items: center; box-shadow: var(--shadow); } .width i { aspect-ratio: 1; border-radius: 50%; }
 /* A short screen. Not a media query, because a keyboard would switch it on. */
-.short main { padding: 0 16px 8px; } .short .dock { bottom: 8px; } .short .person { min-height: 40px; padding: 5px 12px; } .short #words { min-height: 64px; gap: 0; } .short .card { padding: 12px; } .short .stat { padding: 6px 14px; }
+.short main { padding: 6px 16px 8px; } .short .dock { bottom: 8px; } .short .person { min-height: 40px; padding: 5px 12px; } .short #words { min-height: 64px; gap: 0; } .short .card { padding: 12px; } .short .stat { padding: 6px 14px; }
 /* While a keyboard covers a part of the page, for a field that is on the page itself. */
-.typing main { min-height: 0; } .typing #menu, .typing #people, .typing #words { display: none; } .typing main.tool { height: 100vh; }
+.typing main { min-height: 0; } .typing #people, .typing #words { display: none; } .typing main.tool { height: 100vh; }
 /* An app that is a list, such as a vote: only the list scrolls, and what one can do stays in its place below it. */
 main.tool { height: calc(100 * var(--vh)); min-height: 0; gap: 6px; }
-.tool > .list { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; margin: 0 -16px; padding: 6px 16px 16px; display: flex; flex-direction: column; gap: 12px; }
+.tool > .list { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; margin: -8px -16px 0; padding: 12px 16px 16px; display: flex; flex-direction: column; gap: 12px; }
 .tool > .list::-webkit-scrollbar { display: none; }
 .tool > .list > * { flex: none; } .tool > .list > .empty { margin: auto; max-width: 300px; } .empty .sign { display: block; font-size: 64px; line-height: 1.2; margin-bottom: 8px; }
 :where(.tool, .sheet) .caption { font-size: 14px; font-weight: 600; color: var(--muted); margin: 4px 4px -4px; }

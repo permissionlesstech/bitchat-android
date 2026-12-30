@@ -26,6 +26,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
@@ -96,9 +97,14 @@ internal fun MiniAppScreen(
     )
     val context = LocalContext.current
     var here by remember { mutableIntStateOf(0) }
+    val sound = viewModel.miniApps.sound
+    val hasSound by sound.isOn.collectAsStateWithLifecycle()
+    var hasMenu by remember { mutableStateOf(false) }
+    var menuTaps by remember { mutableIntStateOf(0) }
 
     LaunchedEffect(invite, appConversation, attempt) {
         progress = null
+        hasMenu = false
         stage = when {
             invite == null || !invite.isSupported -> AppStage.NeedsUpdate
             !MiniAppSandbox.isSupported -> AppStage.OldEngine
@@ -130,19 +136,16 @@ internal fun MiniAppScreen(
                     else -> stringResource(R.string.mini_app_alone)
                 }
             ) {
-                PaperReveal(stage is AppStage.Running) {
+                PaperReveal(stage is AppStage.Running && hasMenu) {
                     ConversationHeaderAction(
-                        onClick = { attempt += 1 },
-                        contentDescription = stringResource(R.string.mini_app_reload)
-                    ) {
-                        Icon(
-                            PaperIcons.RotateCw,
-                            contentDescription = null,
-                            modifier = Modifier.size(HeaderIconSize),
-                            tint = LocalPaperPalette.current.ink
-                        )
-                    }
+                        onClick = { menuTaps += 1 },
+                        contentDescription = stringResource(R.string.place_feed_more_actions)
+                    ) { HeaderIcon(PaperIcons.EllipsisVertical) }
                 }
+                ConversationHeaderAction(
+                    onClick = { sound.set(!hasSound) },
+                    contentDescription = stringResource(if (hasSound) R.string.cd_mute else R.string.cd_unmute)
+                ) { HeaderIcon(if (hasSound) PaperIcons.Volume else PaperIcons.VolumeOff) }
             }
             PaperSwap(stage, modifier = Modifier.weight(1f).fillMaxWidth()) { shown ->
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -154,7 +157,10 @@ internal fun MiniAppScreen(
                             invite = invite,
                             host = host,
                             miniApps = viewModel.miniApps,
+                            hasSound = hasSound,
+                            menuTaps = menuTaps,
                             onPlayers = { here = it },
+                            onMenu = { hasMenu = it },
                             onLeft = { stage = AppStage.Left },
                             onStopped = { stage = AppStage.Stopped }
                         )
@@ -166,6 +172,14 @@ internal fun MiniAppScreen(
         }
     }
 }
+
+@Composable
+private fun HeaderIcon(icon: ImageVector) = Icon(
+    icon,
+    contentDescription = null,
+    modifier = Modifier.size(HeaderIconSize),
+    tint = LocalPaperPalette.current.ink
+)
 
 @Composable
 private fun StageNote(stage: AppStage, progress: Float?, isSlow: Boolean, onRetry: () -> Unit) {
@@ -225,13 +239,17 @@ private fun RunningApp(
     invite: MiniAppInvite,
     host: String?,
     miniApps: MiniApps,
+    hasSound: Boolean,
+    /** Goes up with every tap on the menu in the header. */
+    menuTaps: Int,
     onPlayers: (here: Int) -> Unit,
+    onMenu: (hasMenu: Boolean) -> Unit,
     onLeft: () -> Unit,
     onStopped: () -> Unit
 ) {
     val palette = LocalPaperPalette.current
     val language = LocalConfiguration.current.locales[0].toLanguageTag()
-    val surroundings = remember(palette, language) { surroundingsOf(palette, language) }
+    val surroundings = remember(palette, language, hasSound) { surroundingsOf(palette, language, hasSound) }
     val hapticView = LocalView.current
     val page = remember(content) { arrayOfNulls<MiniAppWebView>(1) }
 
@@ -243,6 +261,7 @@ private fun RunningApp(
             hostSender = host,
             surroundings = surroundings,
             onPlayers = onPlayers,
+            onMenu = onMenu,
             haptic = { kind -> hapticView.performHapticFeedback(hapticOf(kind)) },
             emit = { json -> page[0]?.send(json) },
             onRefused = onLeft,
@@ -250,7 +269,12 @@ private fun RunningApp(
         )
         onDispose { miniApps.close(page) }
     }
-    LaunchedEffect(surroundings) { miniApps.onSurroundingsChanged(page, surroundings) }
+    LaunchedEffect(surroundings) {
+        page[0]?.setSound(surroundings.hasSound)
+        miniApps.onSurroundingsChanged(page, surroundings)
+    }
+    val tapsBefore = remember(content) { menuTaps }
+    LaunchedEffect(menuTaps) { if (menuTaps > tapsBefore) miniApps.openMenu(page) }
     // Not when paused: next to another app or under a dialog it is still on screen.
     LifecycleStartEffect(content) {
         page[0]?.setOnScreen(true)
@@ -280,6 +304,7 @@ private fun RunningApp(
                         ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
                     )
                     page[0] = it
+                    it.setSound(hasSound)
                     it.start()
                 }
             },
@@ -294,11 +319,12 @@ private fun RunningApp(
 
 private const val PATIENCE_MS = 15_000L
 
-private fun surroundingsOf(palette: PaperPalette, language: String): MiniAppSurroundings {
+private fun surroundingsOf(palette: PaperPalette, language: String, hasSound: Boolean): MiniAppSurroundings {
     fun css(color: Color) = MiniAppSandbox.css(color.toArgb())
     return MiniAppSurroundings(
         language = language,
         isDark = palette.isDark,
+        hasSound = hasSound,
         colors = mapOf(
             "page" to css(palette.paper),
             "card" to css(palette.card),

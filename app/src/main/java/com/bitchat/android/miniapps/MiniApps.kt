@@ -55,6 +55,8 @@ class MiniApps internal constructor(
     /** What is known of each session, by [MiniAppCoordinator.sessionKey]. */
     val sessions: StateFlow<Map<String, MiniAppSessionState>> = _sessions.asStateFlow()
 
+    val sound = MiniAppSound(context)
+
     val apps: StateFlow<List<LibraryApp>> get() = library.apps
 
     private val coordinator = MiniAppCoordinator(
@@ -156,6 +158,7 @@ class MiniApps internal constructor(
         hostSender: String?,
         surroundings: MiniAppSurroundings,
         onPlayers: (here: Int) -> Unit,
+        onMenu: (hasMenu: Boolean) -> Unit,
         haptic: (kind: String) -> Unit,
         emit: (json: String) -> Unit,
         onRefused: () -> Unit,
@@ -175,6 +178,7 @@ class MiniApps internal constructor(
             surroundings = surroundings,
             nowMs = { environment.nowMs },
             onPlayers = { here -> main.post { onPlayers(here) } },
+            onMenu = { hasMenu -> main.post { onMenu(hasMenu) } },
             haptic = { kind -> main.post { haptic(kind) } },
             emit = { json -> main.post { emit(json) } }
         )
@@ -195,6 +199,8 @@ class MiniApps internal constructor(
 
     fun onSurroundingsChanged(owner: Any, surroundings: MiniAppSurroundings) =
         post { if (bridgeOwner === owner) bridge?.onSurroundingsChanged(surroundings) }
+
+    fun openMenu(owner: Any) = post { if (bridgeOwner === owner) bridge?.openMenu() }
 
     fun close(owner: Any) = post {
         if (bridgeOwner !== owner) return@post

@@ -34,12 +34,9 @@ function el(tag, props, ...children) {
 }
 
 const ICONS = {
-  sound: '<path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/>',
-  mute: '<path d="M11 5 6 9H3v6h3l5 4zM16 9.5l5 5M21 9.5l-5 5"/>',
   undo: '<path d="M4 9h10a6 6 0 0 1 0 12h-3"/><path d="M8 5 4 9l4 4"/>',
   close: '<path d="M6 6l12 12M18 6 6 18"/>', plus: '<path d="M12 5v14M5 12h14"/>', check: '<path d="M5 13l4 4L19 7"/>',
   trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>', pen: '<path d="M4 20l1-5L16 4l4 4L9 19z"/>',
-  cup: '<path d="M8 4h8v6a4 4 0 0 1-8 0zM8 6H4.5c0 3 1.2 4.5 3.7 4.7M16 6h3.5c0 3-1.2 4.5-3.7 4.7M12 14v5M8.5 20h7"/>',
   play: '<path d="M7 5l12 7-12 7z"/>', stop: '<path d="M7 7h10v10H7z"/>', turn: '<path d="M20 11a8 8 0 1 0-2 6"/><path d="M20 5v6h-6"/>'
 };
 const icon = (name) => { const s = el('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true' }); s.innerHTML = ICONS[name]; return s; };
@@ -158,9 +155,10 @@ const Store = {
 
 const Sound = {
   context: null,
-  get isOn() { return Store.get('sound', true); },
-  wake() {
-    if (!Sound.isOn) return null;
+  get isOn() { return bitchat.sound; },
+  wake() { return Sound.isOn ? Sound.open() : null; },
+  /** The clock of the sound, also while nobody wants to hear it. */
+  open() {
     try {
       Sound.context = Sound.context || new (window.AudioContext || window.webkitAudioContext)();
       if (Sound.context.state === 'suspended') Sound.context.resume();
@@ -493,21 +491,29 @@ function Shared({ init, apply, render, heard, ready }) {
   return shared;
 }
 
-let soundSwitch = null, bestOf = null, extras = [];
-/** The first row has what is rarely needed, and the main button goes to the bottom of the screen. */
+let extras = [], bestOf = null, hasMenu = false;
+/** The main button goes to the bottom of the screen. */
 function frame() {
-  if (soundSwitch) return;
-  const look = () => { soundSwitch.replaceChildren(icon(Sound.isOn ? 'sound' : 'mute')); soundSwitch.setAttribute('aria-label', t('Sound')); soundSwitch.setAttribute('aria-pressed', String(Sound.isOn)); };
-  soundSwitch = el('button.icon', { id: 'sound', onclick: () => { Store.set('sound', !Sound.isOn); Sound.wake(); look(); play('tap'); } });
-  look();
-  $('main').prepend(el('div', { id: 'menu' }));
-  showMenu();
   const dock = $('#actions') && $('#actions').closest('main > *');
   if (dock && !$('main.tool')) { dock.classList.add('dock'); $('main').append(dock); }
+  bitchat.on('menu', openMenu);
 }
-function showMenu() { const menu = $('#menu'); if (menu) menu.replaceChildren(...[soundSwitch, bestOf && bestOf(), el('span.grow'), ...extras].filter(Boolean)); }
-/** What is rarely needed, such as clearing everything, goes into the first row next to the sound. */
+const menuItems = () => [bestOf && bestOf(), ...extras].flat().filter(Boolean);
+function openMenu() {
+  if ($('.veil') || !menuItems().length) return;
+  const list = el('div.menu', {}, menuItems());
+  const close = sheet('', () => list);
+  // Gone before the button does its work, unless the button only asks whether we are sure.
+  list.addEventListener('click', (e) => { const button = e.target.closest('button'); if (button && !(button.matches('.sure') && button.lastChild.matches('.away'))) close(); }, true);
+}
+/** What is rarely needed, such as clearing everything, is behind the menu in the header of BitChat, and takes no room here. */
 function setMenu(...nodes) { extras = nodes.filter(Boolean); showMenu(); }
+function showMenu() {
+  const items = menuItems(), list = $('.menu');
+  if (hasMenu !== !!items.length) { hasMenu = !!items.length; bitchat.menu(hasMenu); }
+  if (!list) return;
+  if (items.length) list.replaceChildren(...items); else list.closest('.veil').click();
+}
 /** What a list shows while there is nothing in it. */
 const nothing = (title, text = '', sign = '') => el('div.empty', {}, sign && el('span.sign', { 'aria-hidden': 'true' }, sign), title && el('b', {}, title), text);
 
@@ -547,8 +553,7 @@ function Scores({ low = false, day = false, format = number } = {}) {
     showMenu();
   };
   const title = day ? t('Best today') : t('Best');
-  // Who is best is in the first row, everybody else behind it.
-  bestOf = () => { const [first] = ranks(); return first && el('button.quiet', { id: 'best', 'aria-label': `${title}: ${nameOf(first[0])}, ${format(first[1])}`, onclick: () => { sheet(title, () => list); } }, icon('cup'), face(first[0]), format(first[1])); };
+  bestOf = () => ranks().length > 0 && [el('div.caption', {}, title), list];
   const scores = {
     get mine() { return best[bitchat.me]; },
     get top() { return Object.values(best).reduce((a, b) => (isBetter(b, a) ? b : a), undefined); },
@@ -747,7 +752,7 @@ function Game(game) {
     if (flight) busy = { timer: setTimeout(() => { busy.timer = 0; show(); }, flight) };
     if (busy) { view.isMine = false; view.isOver = false; view.flight = flight; }
 
-    const people = $('#people') || $('main').insertBefore(el('div', { id: 'people' }), $('#menu') ? $('#menu').nextSibling : $('main').firstChild);
+    const people = $('#people') || $('main').insertBefore(el('div', { id: 'people' }), $('main').firstChild);
     const seats = match.players.slice().sort((a, b) => (b === bitchat.host) - (a === bitchat.host) || (a < b ? -1 : 1));
     // Three to a row, or two where one would be left alone or the points are long.
     const isWide = match.isOn && game.points && seats.some((id) => String(game.points(state, match.players.indexOf(id))).length > 3);

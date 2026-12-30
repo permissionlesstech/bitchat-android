@@ -5,6 +5,7 @@ import com.bitchat.android.miniapps.MiniAppCoordinator.Companion.directConversat
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -35,10 +36,11 @@ class MiniAppBridgeTest {
     }
     private val coordinator = MiniAppCoordinator(environment, MemoryFiles()) { _, _ -> }
     private val hostID = MiniAppPlayers.id(invite.sessionID, me)
+    private var hasMenu = false
     private val bridge = MiniAppBridge(
         coordinator, conversation, hostID, isGroup = false,
         surroundings = MiniAppSurroundings("en", isDark = false, colors = mapOf("page" to "#fff")),
-        nowMs = { nowMs }, onPlayers = {}, haptic = haptics::add
+        nowMs = { nowMs }, onPlayers = {}, onMenu = { hasMenu = it }, haptic = haptics::add
     ) { answers += JsonParser.parseString(it).asJsonObject }.also { assertTrue(it.open(invite)) }
 
     private fun call(name: String, json: String? = null, id: Int = 1): JsonObject? {
@@ -149,6 +151,30 @@ class MiniAppBridgeTest {
         val value = answers.single { it.get("reply")?.asInt == 9 }.getAsJsonObject("value")
         assertEquals("7", value.get("saved").asString)
         assertEquals(2, value.getAsJsonArray("players").size())
+    }
+
+    @Test
+    fun `an app hears about the sound switch and about nothing else then`() {
+        val value = requireNotNull(call("start")).getAsJsonObject("value")
+        assertTrue(value.get("sound").asBoolean)
+        answers.clear()
+        val quiet = MiniAppSurroundings("en", isDark = false, colors = mapOf("page" to "#fff"), hasSound = false)
+        bridge.onSurroundingsChanged(quiet)
+        bridge.onSurroundingsChanged(quiet)
+        assertEquals(listOf("sound"), answers.map { it.get("event").asString })
+        assertFalse(answers.single().get("sound").asBoolean)
+    }
+
+    @Test
+    fun `the menu in the header is there when the app has one and opens on its page`() {
+        call("start")
+        bridge.onPageMessage("""{"id":0,"call":"menu","shown":true}""")
+        assertTrue(hasMenu)
+        answers.clear()
+        bridge.openMenu()
+        assertEquals(listOf("menu"), answers.map { it.get("event").asString })
+        bridge.onPageMessage("""{"id":0,"call":"menu","shown":[]}""")
+        assertFalse(hasMenu)
     }
 
     @Test

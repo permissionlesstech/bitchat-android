@@ -92,6 +92,13 @@
         applyTheme(api.theme);
         fire('theme', api.theme);
         break;
+      case 'sound':
+        api.sound = message.sound;
+        fire('sound', api.sound);
+        break;
+      case 'menu':
+        fire('menu');
+        break;
     }
   };
 
@@ -102,12 +109,13 @@
     kind: null,
     language: null,
     theme: null,
+    sound: true,
     players: [],
     saved: null,
     start() {
       if (!started) {
         started = call('start').then((value) => {
-          for (const name of ['me', 'host', 'kind', 'language', 'theme', 'players']) api[name] = value[name];
+          for (const name of ['me', 'host', 'kind', 'language', 'theme', 'sound', 'players']) api[name] = value[name];
           applyTheme(api.theme);
           try { api.saved = parse(value.saved); } catch (e) { /* Nothing saved yet. */ }
           for (const raw of value.messages) take(raw);
@@ -134,6 +142,7 @@
       return call('save', { json }).then(() => { api.saved = parse(json); });
     },
     sendLive: (data) => { call('live', { json: stringify(data) }).catch(() => {}); },
+    menu: (isShown) => { port.postMessage(stringify({ id: 0, call: 'menu', shown: !!isShown })); },
     haptic: (kind) => { port.postMessage(stringify({ id: 0, call: 'haptic', kind: String(kind || 'tap') })); }
   };
   Object.defineProperty(window, 'bitchat', { value: api, writable: false, configurable: false });

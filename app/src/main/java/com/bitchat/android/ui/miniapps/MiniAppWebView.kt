@@ -98,6 +98,11 @@ internal class MiniAppWebView(
         }
     }
 
+    /** Also for an app that does not ask whether it may be heard. */
+    fun setSound(isOn: Boolean) {
+        if (WebViewFeature.isFeatureSupported(WebViewFeature.MUTE_AUDIO)) WebViewCompat.setAudioMuted(this, !isOn)
+    }
+
     fun start() = loadUrl(MiniAppSandbox.PAGE_URL)
 
     fun send(json: String) {
