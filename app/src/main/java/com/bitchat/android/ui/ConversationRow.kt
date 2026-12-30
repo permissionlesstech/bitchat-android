@@ -272,7 +272,7 @@ private fun ConversationRow(
             .takeIf { marks.theyFavoritedUs && !marks.isFavorite },
         stringResource(R.string.fingerprint_verified_label).takeIf { marks.isVerified },
         stringResource(R.string.conversation_pinned).takeIf { conversation.isPinned },
-        stringResource(R.string.person_muted).takeIf { conversation.isMuted }
+        stringResource(R.string.conversation_muted).takeIf { conversation.isMuted }
     ).filter(String::isNotBlank).joinToString()
 
     val rowColor by animatePaperColorAsState(

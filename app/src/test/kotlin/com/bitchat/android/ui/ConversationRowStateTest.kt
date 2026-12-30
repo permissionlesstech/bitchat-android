@@ -8,9 +8,14 @@ import org.junit.Test
 class ConversationRowStateTest {
     @Test
     fun `every language that names muted also names pinned`() {
-        File("src/main/res").listFiles().orEmpty()
+        val catalogs = File("src/main/res").listFiles().orEmpty()
             .map { File(it, "strings.xml") }
-            .filter { it.isFile && "name=\"person_muted\"" in it.readText() }
+            .filter { it.isFile }
+        val english = catalogs.single { it.parentFile.name == "values" }.readText()
+        assertTrue("values/strings.xml", "name=\"conversation_muted\"" in english)
+        assertTrue("values/strings.xml", "name=\"conversation_pinned\"" in english)
+        catalogs
+            .filter { "name=\"conversation_muted\"" in it.readText() }
             .forEach { strings ->
                 assertTrue(strings.path, "name=\"conversation_pinned\"" in strings.readText())
             }
