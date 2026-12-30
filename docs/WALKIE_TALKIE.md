@@ -18,7 +18,7 @@ long-press still records inline in the composer, sending on release.
 | --- | --- | --- |
 | Public `#mesh` timeline | Tap the composer's microphone (Bluetooth mesh only) | `#mesh` broadcast |
 | 1:1 private chat with a mesh peer | Tap the composer's microphone | Noise-encrypted DM |
-| Private group | Tap the composer's microphone | Noise-encrypted live to members in range, with seamless encrypted Internet fallback (`GROUP_MESSAGE` + Blossom) for online members |
+| Private group | Tap the walkie-talkie in the chat's header, its row on the group's page, or the composer's microphone | Noise-encrypted live to members in range, with seamless encrypted Internet fallback (`GROUP_MESSAGE` + Blossom) for online members |
 
 Named `#channels`, geohash identities and Nostr-only contacts have no live voice
 route, so tapping opens nothing there; where the microphone is shown, a long-press

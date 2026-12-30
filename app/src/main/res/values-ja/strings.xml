@@ -95,9 +95,6 @@
     </plurals>
     <string name="crew_alert_sos">%1$s が SOS を発信しました</string>
     <string name="crew_alert_need_help">%1$s が助けを求めています</string>
-    <string name="crew_alert_show_position">自分の位置を表示して方向を確認</string>
-    <string name="crew_show_position">自分の位置を表示</string>
-    <string name="crew_show_position_note">この端末だけに表示され、共有されません。</string>
     <string name="crew_offer_share_title">位置情報を共有しますか？</string>
     <string name="crew_offer_share_text">#%1$s があなたを見つけられるようにします。いつでも停止できます。</string>
     <string name="crew_offer_share_confirm">共有</string>
@@ -106,6 +103,7 @@
     <string name="crew_compass">コンパス</string>
     <string name="cd_crew_compass">コンパス。スマートフォンの向きに合わせてレーダーが回転します</string>
     <string name="crew_radar_one_pin">共有しているのは %1$s だけです。</string>
+    <string name="crew_radar_one_seen">自分の位置を表示すると、%1$s がいた場所が分かります。</string>
     <string name="crew_radar_center_local">自分が中心 · 共有していません</string>
     <string name="crew_radar_center_member">%1$s からの距離</string>
     <string name="crew_radar_center_middle">仲間全体が中心</string>
@@ -175,7 +173,12 @@
     <string name="crew_distance_meters">%1$d m</string>
     <string name="crew_distance_kilometers">%1$s km</string>
     <string name="cd_crew_battery">バッテリー残量 %1$d パーセント</string>
-    <string name="crew_privacy_footer">暗号化済み · メモリ内のみ</string>
+    <string name="crew_findable_title">クルーが自分を探せるようにする</string>
+    <string name="crew_findable_note">圏外やGPSなしでも、近くの端末があなたの場所を伝えます。</string>
+    <string name="crew_help_find_title">ほかの人の捜索に協力</string>
+    <string name="crew_help_find_note">あなたの位置情報は暗号化され、近くにいる人のクルーだけに共有されます。</string>
+    <string name="crew_last_seen">最後の確認</string>
+    <string name="crew_privacy_footer">暗号化済み · 最後の確認は24時間保存</string>
     <string name="crew_direction_n">北</string>
     <string name="crew_direction_ne">北東</string>
     <string name="crew_direction_e">東</string>
@@ -197,7 +200,6 @@
     <string name="cd_messages_unread">メッセージ、未読あり</string>
     <string name="profile_title">プロフィール</string>
     <string name="person_mute">ミュート</string>
-    <string name="person_muted">ミュート中</string>
     <string name="person_message">メッセージ</string>
     <string name="person_groups_in_common">共通のグループ</string>
     <string name="shared_media_title">共有した項目</string>
@@ -1179,4 +1181,34 @@
     <string name="photo_capture_failed">写真を撮影できませんでした</string>
     <string name="cd_shutter">写真を撮るか動画を録画</string>
     <string name="cd_stop_recording">録画を停止</string>
+    <string name="friend_invite_title">友だちを招待・追加</string>
+    <string name="friend_invite_tab_my_invite">自分の招待</string>
+    <string name="friend_invite_tab_add_friend">友だちを追加</string>
+    <string name="friend_invite_qr_title">スキャンして私を追加</string>
+    <string name="friend_invite_subtitle">このリンクまたは QR を友だちに共有してください。タップすると、オンラインでは Nostr、オフラインでは Bluetooth メッシュでエンドツーエンド暗号化接続されます。</string>
+    <string name="friend_invite_share">招待リンクを共有</string>
+    <string name="friend_invite_copy">招待リンクをコピー</string>
+    <string name="friend_invite_paste_label">または招待リンクをペースト</string>
+    <string name="friend_invite_add">追加</string>
+    <string name="friend_invite_share_payload">bitchat で私 (@%1$s) を追加して、オフラインでもプライベートにチャットしよう:\n%2$s\n\nbitchat を入手: %3$s / %4$s</string>
+    <string name="friend_invite_error_invalid">有効な bitchat の招待リンクではないようです。</string>
+    <string name="friend_invite_error_identity_unavailable">ID キーの準備がまだ完了していません。しばらくしてからもう一度お試しください。</string>
+    <string name="friend_invite_error_self">これはあなた自身の招待リンクです — 友だちに共有してください。</string>
+    <string name="friend_invite_error_blocked">この相手をブロックしています。先に「設定」でブロックを解除してください。</string>
+    <string name="friend_invite_confirm">%1$s さんからチャットへの招待です。追加すると、お互いのお気に入りになります。</string>
+    <string name="group_invite_link">リンクで招待</string>
+    <string name="group_invite_explanation">参加してほしい人に共有してください。承認されたら「%1$s」から追加します。</string>
+    <string name="group_invite_qr_title">スキャンして参加</string>
+    <string name="group_invite_share_payload">bitchat で「%1$s」に参加:\n%2$s\n\nbitchat を入手: %3$s / %4$s</string>
+    <string name="group_invite_replies">あなたを追加した人</string>
+    <string name="group_invite_confirm">%1$s さんからこのグループへの招待です。承認すると、相手があなたを追加できます。</string>
+    <string name="group_invite_accept">承認</string>
+    <string name="group_invite_accepted">%1$s への招待を承認しました。%2$s さんがあなたを追加できるようになりました。</string>
+    <string name="group_invite_error_member">すでにこのグループに参加しています。</string>
+    <string name="friend_invite_error_conflict">このリンクは、すでに知っている相手と一致しません。新しいリンクをもらってください。</string>
+    <string name="channel_share_action">チャンネルを共有</string>
+    <string name="channel_share_payload">bitchat の #%1$s チャンネルに参加: bitchat://geohash/%1$s — はじめてですか？ %2$s / %3$s から入手し、ロケーションチャンネルで #%1$s と入力してください。</string>
+    <string name="channel_share_precision_title">精密なロケーションチャンネルを共有しますか？</string>
+    <string name="channel_share_precision_message">このチャンネルは狭い範囲をカバーします。SMSで送った招待は通信事業者と双方の端末に見えます — bitchatを使っていることだけでなく、その場所への関心も伝わります。</string>
+    <string name="channel_share_precision_confirm">それでも共有</string>
 </resources>

@@ -105,9 +105,6 @@
     </plurals>
     <string name="crew_alert_sos">أرسل %1$s نداء SOS</string>
     <string name="crew_alert_need_help">يحتاج %1$s إلى مساعدة</string>
-    <string name="crew_alert_show_position">اعرض موقعي لمعرفة الطريق</string>
-    <string name="crew_show_position">اعرض موقعي</string>
-    <string name="crew_show_position_note">على هذا الهاتف فقط. لا تتم مشاركته.</string>
     <string name="crew_offer_share_title">مشاركة موقعك؟</string>
     <string name="crew_offer_share_text">ليتمكن #%1$s من العثور عليك. يمكنك الإيقاف في أي وقت.</string>
     <string name="crew_offer_share_confirm">مشاركة</string>
@@ -116,6 +113,7 @@
     <string name="crew_compass">البوصلة</string>
     <string name="cd_crew_compass">البوصلة، تدير الرادار مع حركة هاتفك</string>
     <string name="crew_radar_one_pin">لا يشارك موقعه سوى %1$s.</string>
+    <string name="crew_radar_one_seen">أظهر موقعك لترى أين كان %1$s.</string>
     <string name="crew_radar_center_local">أنت في المركز · موقعك غير مُشارَك</string>
     <string name="crew_radar_center_member">المسافات من %1$s</string>
     <string name="crew_radar_center_middle">المركز وسط الرفاق</string>
@@ -215,7 +213,12 @@
     <string name="crew_distance_meters">%1$d م</string>
     <string name="crew_distance_kilometers">%1$s كم</string>
     <string name="cd_crew_battery">البطارية %1$d بالمئة</string>
-    <string name="crew_privacy_footer">مشفّر · في الذاكرة فقط</string>
+    <string name="crew_findable_title">السماح لفريقي بالعثور عليّ</string>
+    <string name="crew_findable_note">تنقل الهواتف القريبة مكانك، حتى دون شبكة أو GPS.</string>
+    <string name="crew_help_find_title">المساعدة في العثور على الآخرين</string>
+    <string name="crew_help_find_note">يُشارَك موقعك مشفّرًا مع فريق الشخص القريب منك فقط.</string>
+    <string name="crew_last_seen">آخر ظهور</string>
+    <string name="crew_privacy_footer">مشفّر · يُحفظ آخر ظهور لمدة 24 ساعة</string>
     <string name="crew_direction_n">ش</string>
     <string name="crew_direction_ne">ش ق</string>
     <string name="crew_direction_e">ق</string>
@@ -237,7 +240,6 @@
     <string name="cd_messages_unread">الرسائل، توجد رسائل غير مقروءة</string>
     <string name="profile_title">الملف الشخصي</string>
     <string name="person_mute">كتم</string>
-    <string name="person_muted">مكتوم</string>
     <string name="person_message">مراسلة</string>
     <string name="person_groups_in_common">المجموعات المشتركة</string>
     <string name="shared_media_title">الوسائط المشتركة</string>
@@ -1239,4 +1241,34 @@
     <string name="photo_capture_failed">تعذّر التقاط الصورة</string>
     <string name="cd_shutter">التقط صورة أو سجّل فيديو</string>
     <string name="cd_stop_recording">إيقاف التسجيل</string>
+    <string name="friend_invite_title">دعوة وإضافة أصدقاء</string>
+    <string name="friend_invite_tab_my_invite">دعوتي</string>
+    <string name="friend_invite_tab_add_friend">إضافة صديق</string>
+    <string name="friend_invite_qr_title">امسح الرمز لإضافتي</string>
+    <string name="friend_invite_subtitle">شارك هذا الرابط أو رمز QR مع صديق. النقر عليه يربطكما بتشفير تام بين الطرفين — عبر الإنترنت باستخدام Nostr ودون اتصال عبر شبكة بلوتوث.</string>
+    <string name="friend_invite_share">مشاركة رابط الدعوة</string>
+    <string name="friend_invite_copy">نسخ رابط الدعوة</string>
+    <string name="friend_invite_paste_label">أو الصق رابط دعوة</string>
+    <string name="friend_invite_add">إضافة</string>
+    <string name="friend_invite_share_payload">أضفني (@%1$s) على bitchat للدردشة بخصوصية — حتى دون اتصال:\n%2$s\n\nاحصل على bitchat: %3$s / %4$s</string>
+    <string name="friend_invite_error_invalid">لا يبدو هذا رابط دعوة bitchat صالحًا.</string>
+    <string name="friend_invite_error_identity_unavailable">مفاتيح هويتك ليست جاهزة بعد. حاول مجددًا بعد لحظة.</string>
+    <string name="friend_invite_error_self">هذا رابط الدعوة الخاص بك — شاركه مع صديق بدلًا من ذلك.</string>
+    <string name="friend_invite_error_blocked">لقد حظرت هذا الشخص. ألغِ الحظر من الإعدادات أولًا.</string>
+    <string name="friend_invite_confirm">%1$s يدعوك إلى الدردشة. سيصبح كل منكما في مفضلة الآخر.</string>
+    <string name="group_invite_link">الدعوة عبر رابط</string>
+    <string name="group_invite_explanation">شارك هذا مع من تريد انضمامه. بعد أن يقبل، أضفه من “%1$s”.</string>
+    <string name="group_invite_qr_title">امسح الرمز للانضمام</string>
+    <string name="group_invite_share_payload">انضم إلى “%1$s” على bitchat:\n%2$s\n\nاحصل على bitchat: %3$s / %4$s</string>
+    <string name="group_invite_replies">أضافوك</string>
+    <string name="group_invite_confirm">%1$s يدعوك إلى هذه المجموعة. اقبل ليتمكن من إضافتك.</string>
+    <string name="group_invite_accept">قبول</string>
+    <string name="group_invite_accepted">قبلت الدعوة إلى %1$s. يمكن لـ %2$s إضافتك الآن.</string>
+    <string name="group_invite_error_member">أنت بالفعل في هذه المجموعة.</string>
+    <string name="friend_invite_error_conflict">لا يطابق هذا الرابط الشخص الذي تعرفه بالفعل. اطلب منه رابطًا جديدًا.</string>
+    <string name="channel_share_action">مشاركة القناة</string>
+    <string name="channel_share_payload">انضم إلى قناة #%1$s على bitchat: bitchat://geohash/%1$s — جديد على bitchat؟ حمّله من %2$s / %3$s ثم اكتب #%1$s ضمن قنوات الموقع.</string>
+    <string name="channel_share_precision_title">مشاركة قناة موقع دقيقة؟</string>
+    <string name="channel_share_precision_message">تغطي هذه القناة منطقة صغيرة. الدعوة عبر الرسائل تظهر لمشغّل الشبكة والجهازين — وتكشف الاهتمام بذلك المكان، وليس فقط أن شخصًا يستخدم bitchat.</string>
+    <string name="channel_share_precision_confirm">المشاركة على أي حال</string>
 </resources>

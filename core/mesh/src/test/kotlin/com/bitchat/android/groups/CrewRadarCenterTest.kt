@@ -32,6 +32,21 @@ class CrewRadarCenterTest {
     private val cedar = pin("c".repeat(64), 0.0, 0.002)
 
     @Test
+    fun `only someone else on the radar calls for our position`() {
+        fun isNeeded(vararg pins: CrewMemberPin) =
+            CrewRadarStore.isSomeoneElseLocated(pins.associateBy { it.fingerprint }, me)
+
+        assertTrue(isNeeded(pin(me, 0.0, 0.0), maple))
+        assertFalse(isNeeded(pin(me, 0.0, 0.0)))
+        val seenAt = CrewSighting(CrewLocationBeacon.of(0.0, 0.001)!!, atMs = 0, expiresAtMs = 1, isOwn = true)
+        val lost = pin("d".repeat(64)).copy(lastSeen = CrewLastSeen(0, 1, batteryPercent = null, sighting = seenAt))
+        assertTrue(isNeeded(lost))
+        assertFalse(isNeeded(lost.copy(lastSeen = lost.lastSeen!!.copy(sighting = null))))
+        assertFalse(isNeeded(pin("d".repeat(64), status = CrewCheckInStatus.SOS)))
+        assertFalse(CrewRadarStore.isSomeoneElseLocated(null, me))
+    }
+
+    @Test
     fun `our own pin comes first`() {
         val center = CrewRadarCenter.choose(
             me,

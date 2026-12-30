@@ -99,9 +99,6 @@
     </plurals>
     <string name="crew_alert_sos">%1$s envió un SOS</string>
     <string name="crew_alert_need_help">%1$s necesita ayuda</string>
-    <string name="crew_alert_show_position">Mostrar mi posición para ver la dirección</string>
-    <string name="crew_show_position">Mostrar mi posición</string>
-    <string name="crew_show_position_note">Solo en este teléfono. No se comparte.</string>
     <string name="crew_offer_share_title">¿Compartir tu ubicación?</string>
     <string name="crew_offer_share_text">Para que #%1$s pueda encontrarte. Puedes dejar de hacerlo en cualquier momento.</string>
     <string name="crew_offer_share_confirm">Compartir</string>
@@ -110,6 +107,7 @@
     <string name="crew_compass">Brújula</string>
     <string name="cd_crew_compass">Brújula, gira el radar con tu teléfono</string>
     <string name="crew_radar_one_pin">Solo %1$s comparte su ubicación.</string>
+    <string name="crew_radar_one_seen">Muestra tu posición para ver dónde estaba %1$s.</string>
     <string name="crew_radar_center_local">Centrado en ti · sin compartir</string>
     <string name="crew_radar_center_member">Distancias desde %1$s</string>
     <string name="crew_radar_center_middle">Centrado en el grupo</string>
@@ -191,7 +189,12 @@
     <string name="crew_distance_meters">%1$d m</string>
     <string name="crew_distance_kilometers">%1$s km</string>
     <string name="cd_crew_battery">Batería al %1$d por ciento</string>
-    <string name="crew_privacy_footer">Cifrado · solo en memoria</string>
+    <string name="crew_findable_title">Permitir que mi grupo me encuentre</string>
+    <string name="crew_findable_note">Los teléfonos cercanos transmiten dónde estás, incluso sin señal ni GPS.</string>
+    <string name="crew_help_find_title">Ayudar a encontrar a otros</string>
+    <string name="crew_help_find_note">Comparte tu ubicación cifrada solo con el grupo de alguien cercano.</string>
+    <string name="crew_last_seen">Visto por última vez</string>
+    <string name="crew_privacy_footer">Cifrado · última vez visto: 24 h</string>
     <string name="crew_direction_n">N</string>
     <string name="crew_direction_ne">NE</string>
     <string name="crew_direction_e">E</string>
@@ -213,7 +216,6 @@
     <string name="cd_messages_unread">Mensajes, sin leer</string>
     <string name="profile_title">Perfil</string>
     <string name="person_mute">Silenciar</string>
-    <string name="person_muted">Silenciado</string>
     <string name="person_message">Mensaje</string>
     <string name="person_groups_in_common">Grupos en común</string>
     <string name="shared_media_title">Compartido</string>
@@ -1203,4 +1205,34 @@
     <string name="photo_capture_failed">No se pudo tomar la foto</string>
     <string name="cd_shutter">Tomar una foto o grabar vídeo</string>
     <string name="cd_stop_recording">Detener grabación</string>
+    <string name="friend_invite_title">Invitar y añadir amigos</string>
+    <string name="friend_invite_tab_my_invite">Mi invitación</string>
+    <string name="friend_invite_tab_add_friend">Añadir amigo</string>
+    <string name="friend_invite_qr_title">Escanea para añadirme</string>
+    <string name="friend_invite_subtitle">Comparte este enlace o QR con un amigo. Al tocarlo os conectaréis con cifrado de extremo a extremo — en línea por Nostr y sin conexión por malla Bluetooth.</string>
+    <string name="friend_invite_share">Compartir enlace de invitación</string>
+    <string name="friend_invite_copy">Copiar enlace de invitación</string>
+    <string name="friend_invite_paste_label">O pega un enlace de invitación</string>
+    <string name="friend_invite_add">Añadir</string>
+    <string name="friend_invite_share_payload">Añádeme (@%1$s) en bitchat para chatear en privado — incluso sin conexión:\n%2$s\n\nDescarga bitchat: %3$s / %4$s</string>
+    <string name="friend_invite_error_invalid">Eso no parece un enlace de invitación válido de bitchat.</string>
+    <string name="friend_invite_error_identity_unavailable">Tus claves de identidad aún no están listas. Inténtalo de nuevo en un momento.</string>
+    <string name="friend_invite_error_self">Ese es tu propio enlace de invitación — compártelo con un amigo.</string>
+    <string name="friend_invite_error_blocked">Has bloqueado a esta persona. Desbloquéala primero en Ajustes.</string>
+    <string name="friend_invite_confirm">%1$s te invita a chatear. Cada uno pasará a ser favorito del otro.</string>
+    <string name="group_invite_link">Invitar con un enlace</string>
+    <string name="group_invite_explanation">Comparte esto con quien deba unirse. Cuando acepte, añádelo en “%1$s”.</string>
+    <string name="group_invite_qr_title">Escanea para unirte</string>
+    <string name="group_invite_share_payload">Únete a “%1$s” en bitchat:\n%2$s\n\nDescarga bitchat: %3$s / %4$s</string>
+    <string name="group_invite_replies">Te añadieron</string>
+    <string name="group_invite_confirm">%1$s te invita a este grupo. Si aceptas, podrá añadirte.</string>
+    <string name="group_invite_accept">Aceptar</string>
+    <string name="group_invite_accepted">Aceptaste la invitación a %1$s. %2$s ya puede añadirte.</string>
+    <string name="group_invite_error_member">Ya estás en este grupo.</string>
+    <string name="friend_invite_error_conflict">Este enlace no coincide con la persona que ya conoces. Pídele uno nuevo.</string>
+    <string name="channel_share_action">Compartir canal</string>
+    <string name="channel_share_payload">Únete al canal #%1$s en bitchat: bitchat://geohash/%1$s — ¿nuevo en bitchat? Consíguelo en %2$s / %3$s y luego escribe #%1$s en canales de ubicación.</string>
+    <string name="channel_share_precision_title">¿Compartir un canal de ubicación precisa?</string>
+    <string name="channel_share_precision_message">Este canal cubre un área pequeña. Una invitación enviada por SMS es visible para el operador y ambos teléfonos — revela interés en ese lugar, no solo que alguien usa bitchat.</string>
+    <string name="channel_share_precision_confirm">Compartir de todos modos</string>
 </resources>

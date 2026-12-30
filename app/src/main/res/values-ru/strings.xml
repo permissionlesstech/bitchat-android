@@ -101,9 +101,6 @@
     </plurals>
     <string name="crew_alert_sos">SOS от %1$s</string>
     <string name="crew_alert_need_help">%1$s: нужна помощь</string>
-    <string name="crew_alert_show_position">Показать моё местоположение, чтобы увидеть направление</string>
-    <string name="crew_show_position">Показывать моё местоположение</string>
-    <string name="crew_show_position_note">Только на этом телефоне. Никому не видно.</string>
     <string name="crew_offer_share_title">Поделиться геопозицией?</string>
     <string name="crew_offer_share_text">Чтобы #%1$s могли вас найти. Остановить можно в любой момент.</string>
     <string name="crew_offer_share_confirm">Поделиться</string>
@@ -112,6 +109,7 @@
     <string name="crew_compass">Компас</string>
     <string name="cd_crew_compass">Компас: поворачивает радар вместе с телефоном</string>
     <string name="crew_radar_one_pin">Геопозицией делится только %1$s.</string>
+    <string name="crew_radar_one_seen">Покажите своё место, чтобы увидеть, где был(а) %1$s.</string>
     <string name="crew_radar_center_local">В центре вы · другим не видно</string>
     <string name="crew_radar_center_member">В центре %1$s</string>
     <string name="crew_radar_center_middle">В центре вся группа</string>
@@ -199,7 +197,12 @@
     <string name="crew_distance_meters">%1$d м</string>
     <string name="crew_distance_kilometers">%1$s км</string>
     <string name="cd_crew_battery">Заряд батареи %1$d процентов</string>
-    <string name="crew_privacy_footer">Зашифровано · только в памяти</string>
+    <string name="crew_findable_title">Команда может меня найти</string>
+    <string name="crew_findable_note">Телефоны рядом передают, где вы, даже без связи и GPS.</string>
+    <string name="crew_help_find_title">Помогать искать других</string>
+    <string name="crew_help_find_note">Ваша геопозиция в зашифрованном виде видна только команде того, кто рядом.</string>
+    <string name="crew_last_seen">Последнее появление</string>
+    <string name="crew_privacy_footer">Зашифровано · последнее место хранится 24 ч</string>
     <string name="crew_direction_n">С</string>
     <string name="crew_direction_ne">СВ</string>
     <string name="crew_direction_e">В</string>
@@ -221,7 +224,6 @@
     <string name="cd_messages_unread">Сообщения, есть непрочитанные</string>
     <string name="profile_title">Профиль</string>
     <string name="person_mute">Без звука</string>
-    <string name="person_muted">Без звука</string>
     <string name="person_message">Написать</string>
     <string name="person_groups_in_common">Общие группы</string>
     <string name="shared_media_title">Фото и файлы</string>
@@ -1215,4 +1217,34 @@
     <string name="photo_capture_failed">Не удалось сделать фото</string>
     <string name="cd_shutter">Сделать фото или записать видео</string>
     <string name="cd_stop_recording">Остановить запись</string>
+    <string name="friend_invite_title">Пригласить и добавить друзей</string>
+    <string name="friend_invite_tab_my_invite">Моё приглашение</string>
+    <string name="friend_invite_tab_add_friend">Добавить друга</string>
+    <string name="friend_invite_qr_title">Отсканируйте, чтобы добавить меня</string>
+    <string name="friend_invite_subtitle">Поделитесь этой ссылкой или QR-кодом с другом. Переход по ней установит сквозное шифрование — онлайн через Nostr и офлайн через Bluetooth mesh.</string>
+    <string name="friend_invite_share">Поделиться приглашением</string>
+    <string name="friend_invite_copy">Скопировать ссылку</string>
+    <string name="friend_invite_paste_label">Или вставьте ссылку-приглашение</string>
+    <string name="friend_invite_add">Добавить</string>
+    <string name="friend_invite_share_payload">Добавь меня (@%1$s) в bitchat, чтобы общаться приватно — даже офлайн:\n%2$s\n\nСкачать bitchat: %3$s / %4$s</string>
+    <string name="friend_invite_error_invalid">Это не похоже на действительную ссылку-приглашение bitchat.</string>
+    <string name="friend_invite_error_identity_unavailable">Ваши ключи идентификации ещё не готовы. Повторите попытку через мгновение.</string>
+    <string name="friend_invite_error_self">Это ваша собственная ссылка-приглашение — поделитесь ею с другом.</string>
+    <string name="friend_invite_error_blocked">Вы заблокировали этого человека. Сначала разблокируйте его в настройках.</string>
+    <string name="friend_invite_confirm">%1$s приглашает вас в чат. Вы окажетесь друг у друга в избранном.</string>
+    <string name="group_invite_link">Пригласить по ссылке</string>
+    <string name="group_invite_explanation">Поделитесь этим с теми, кто должен вступить. Когда они примут приглашение, добавьте их через «%1$s».</string>
+    <string name="group_invite_qr_title">Отсканируйте, чтобы вступить</string>
+    <string name="group_invite_share_payload">Вступайте в «%1$s» в bitchat:\n%2$s\n\nСкачать bitchat: %3$s / %4$s</string>
+    <string name="group_invite_replies">Добавили вас</string>
+    <string name="group_invite_confirm">%1$s приглашает вас в эту группу. Примите приглашение, чтобы вас могли добавить.</string>
+    <string name="group_invite_accept">Принять</string>
+    <string name="group_invite_accepted">Вы приняли приглашение в %1$s. Теперь %2$s может вас добавить.</string>
+    <string name="group_invite_error_member">Вы уже в этой группе.</string>
+    <string name="friend_invite_error_conflict">Эта ссылка не совпадает с человеком, которого вы уже знаете. Попросите у него новую.</string>
+    <string name="channel_share_action">Поделиться каналом</string>
+    <string name="channel_share_payload">Присоединяйся к каналу #%1$s в bitchat: bitchat://geohash/%1$s — впервые в bitchat? Скачай на %2$s / %3$s, затем введи #%1$s в каналах локации.</string>
+    <string name="channel_share_precision_title">Поделиться точным каналом локации?</string>
+    <string name="channel_share_precision_message">Этот канал покрывает небольшую область. Приглашение по SMS видно оператору и обоим устройствам — оно раскрывает интерес к этому месту, а не только то, что кто-то пользуется bitchat.</string>
+    <string name="channel_share_precision_confirm">Всё равно поделиться</string>
 </resources>
