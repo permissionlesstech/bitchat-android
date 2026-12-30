@@ -55,7 +55,7 @@ object CrewHeading {
 }
 
 /** Turns raw compass readings into the headings that are worth showing. */
-internal class CrewHeadingFilter {
+class CrewHeadingFilter {
     /** Follows every reading, including steps too small to show. */
     private var smoothed: Float? = null
     private var shown: Float? = null
