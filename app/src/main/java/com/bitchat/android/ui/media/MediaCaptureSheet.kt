@@ -80,6 +80,9 @@ import androidx.compose.ui.unit.round
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.bitchat.android.R
 import com.bitchat.android.core.ui.component.paper.PaperShapes
 import com.bitchat.android.features.media.ImageUtils
@@ -87,6 +90,7 @@ import com.bitchat.android.features.video.LiveVideoCapture
 import com.bitchat.android.features.video.LiveVideoLimits
 import com.bitchat.android.features.video.LiveVideoManager
 import com.bitchat.android.features.video.LiveVideoQuality
+import com.bitchat.android.features.video.LiveVideoTarget
 import com.bitchat.android.features.video.VideoTranscoder
 import com.bitchat.android.onboarding.CameraPermission
 import com.bitchat.android.onboarding.MicrophonePermission
@@ -164,10 +168,13 @@ internal fun MediaCaptureSheet(
     onStreamEnded: (peer: String?, channel: String?, path: String) -> Unit,
     onPickFromGallery: (withVideos: Boolean) -> Unit,
     onPickFile: () -> Unit,
-    onClose: () -> Unit
+    onClose: () -> Unit,
+    captureFactory: (File, LiveVideoTarget?, LiveVideoQuality, Boolean) -> LiveVideoCapture =
+        { dir, target, quality, audioEnabled -> LiveVideoCapture(dir, target, quality, audioEnabled) }
 ) {
     val context = LocalContext.current
     val hostView = LocalView.current
+    val lifecycleOwner = LocalLifecycleOwner.current
     val scope = rememberCoroutineScope()
     val latestOnClose by rememberUpdatedState(onClose)
     val latestOnAttach by rememberUpdatedState(onAttach)
@@ -213,6 +220,7 @@ internal fun MediaCaptureSheet(
     var askedForCamera by remember { mutableStateOf(false) }
     var askedForMic by remember { mutableStateOf(false) }
     val captureRef = remember { AtomicReference<LiveVideoCapture?>(null) }
+    val startCanceled = remember { AtomicBoolean(false) }
     val draftRef = remember { AtomicReference<CaptureDraft?>(null) }
     val disposed = remember { AtomicBoolean(false) }
     val videoDir = remember { videoOutgoingDirectory(context) }
@@ -272,16 +280,41 @@ internal fun MediaCaptureSheet(
     }
 
     fun dismiss() {
-        if (closing) return
+        if (closing || disposed.get()) return
         closing = true
+        if (!lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) {
+            phase = CapturePhase.IDLE
+            latestOnClose()
+            return
+        }
         scope.launch {
             if (progress.value < 0.5f) {
                 sheetIn.animateTo(0f, tween(BitchatMotion.EMPHASIZED_MS, easing = FastOutSlowInEasing))
             } else {
                 contentAlpha.animateTo(0f, tween(BitchatMotion.EMPHASIZED_MS, easing = FastOutSlowInEasing))
             }
-            latestOnClose()
+            if (!disposed.get()) latestOnClose()
         }
+    }
+
+    fun enterFinishing() {
+        phase = CapturePhase.FINISHING
+        processingLabel = R.string.video_finishing
+        hold = HoldState.NONE
+        holdProgress = 0f
+        clipProgress = 0f
+        weakLink = false
+        stopWhenStarted = false
+    }
+
+    fun resetCaptureState() {
+        phase = CapturePhase.IDLE
+        hold = HoldState.NONE
+        holdProgress = 0f
+        clipProgress = 0f
+        weakLink = false
+        stopWhenStarted = false
+        captureHasAudio = false
     }
 
     fun discardDraft() {
@@ -295,22 +328,19 @@ internal fun MediaCaptureSheet(
         phase = CapturePhase.REVIEW
     }
 
-    fun finish(canceled: Boolean) {
+    fun finish(canceled: Boolean, suppressToasts: Boolean = false) {
         val capture = captureRef.getAndSet(null) ?: return
         val wasLive = recordingLive
         val tooShort = capture.elapsedMs() < LiveVideoCapture.MIN_VALID_DURATION_MS
-        phase = CapturePhase.FINISHING
-        processingLabel = R.string.video_finishing
-        hold = HoldState.NONE
-        holdProgress = 0f
+        enterFinishing()
         CaptureDeliveryScope.launch {
             val file = withContext(Dispatchers.IO) { capture.stop(canceled) }
             captureHasAudio = false
             if (file == null) {
-                if (!canceled) {
+                if (!canceled && !suppressToasts && !disposed.get()) {
                     if (tooShort) toast(R.string.video_too_short) else if (!wasLive) toast(R.string.video_prepare_failed)
                 }
-                phase = CapturePhase.IDLE
+                if (!disposed.get()) resetCaptureState()
                 return@launch
             }
             if (wasLive) {
@@ -363,12 +393,13 @@ internal fun MediaCaptureSheet(
         val audioEnabled = micOn && micPermission.isGranted
         // Its microphone would record a voice note that is still playing.
         VoiceNotePlayback.getInstance(context).pause()
-        val capture = LiveVideoCapture(
-            outputDirectory = videoDir,
-            target = if (live) liveTarget else null,
-            quality = preset,
-            audioEnabled = audioEnabled
+        val capture = captureFactory(
+            videoDir,
+            if (live) liveTarget else null,
+            preset,
+            audioEnabled
         )
+        startCanceled.set(false)
         recordingLive = live
         recordingPreset = preset
         captureHasAudio = audioEnabled
@@ -378,37 +409,47 @@ internal fun MediaCaptureSheet(
         clipProgress = 0f
         phase = CapturePhase.STARTING
         haptic(HapticFeedbackConstants.LONG_PRESS)
-        scope.launch {
-            // Codec enumeration, MediaCodec configuration, and AudioRecord setup can block on
-            // vendor media services, so keep initialization off the main thread.
-            val started = withContext(Dispatchers.IO) {
-                val id = capture.start()
-                if (id != null && disposed.get()) {
-                    capture.stop(canceled = true)
-                    null
-                } else {
-                    id
-                }
-            }
-            if (started == null) {
-                if (!disposed.get()) {
-                    toast(R.string.video_camera_failed)
-                    if (phase == CapturePhase.STARTING) {
-                        phase = CapturePhase.IDLE
-                        hold = HoldState.NONE
-                        captureHasAudio = false
+        // Finish or cancel outside the composed scope so disposal never drops cleanup after start().
+        CaptureDeliveryScope.launch {
+            var published = false
+            try {
+                // Codec enumeration, MediaCodec configuration, and AudioRecord setup can block on
+                // vendor media services, so keep initialization off the main thread.
+                val started = withContext(Dispatchers.IO) {
+                    if (disposed.get() || startCanceled.get()) {
+                        null
+                    } else {
+                        val id = capture.start(isCanceled = { disposed.get() || startCanceled.get() })
+                        if (id != null && (disposed.get() || startCanceled.get())) {
+                            capture.stop(canceled = true)
+                            null
+                        } else {
+                            id
+                        }
                     }
                 }
-                return@launch
+                if (started == null) {
+                    if (!disposed.get() && !startCanceled.get()) {
+                        toast(R.string.video_camera_failed)
+                    }
+                    return@launch
+                }
+                if (disposed.get() || startCanceled.get()) {
+                    withContext(Dispatchers.IO) { capture.stop(canceled = true) }
+                    return@launch
+                }
+                published = true
+                captureRef.set(capture)
+                startedAt = System.currentTimeMillis()
+                phase = CapturePhase.RUNNING
+                if (stopWhenStarted) finish(canceled = false)
+            } finally {
+                if (!published && !disposed.get() &&
+                    (phase == CapturePhase.STARTING || phase == CapturePhase.FINISHING)
+                ) {
+                    resetCaptureState()
+                }
             }
-            if (disposed.get()) {
-                Thread { capture.stop(canceled = true) }.start()
-                return@launch
-            }
-            captureRef.set(capture)
-            startedAt = System.currentTimeMillis()
-            phase = CapturePhase.RUNNING
-            if (stopWhenStarted) finish(canceled = false)
         }
     }
 
@@ -621,9 +662,26 @@ internal fun MediaCaptureSheet(
         }
     }
 
+    fun interruptCapture() {
+        if (phase == CapturePhase.STARTING && startCanceled.compareAndSet(false, true)) {
+            enterFinishing()
+        }
+        finish(canceled = !recordingLive, suppressToasts = true)
+    }
+
+    // Stop active or starting capture when CameraX stops on backgrounding or screen lock.
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_STOP) interruptCapture()
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
     DisposableEffect(Unit) {
         onDispose {
             disposed.set(true)
+            startCanceled.set(true)
             // Leaving ends an active live stream (viewers already received it), but discards an
             // unfinished clip or photo so disposal never sends unconfirmed media.
             captureRef.getAndSet(null)?.let { capture ->

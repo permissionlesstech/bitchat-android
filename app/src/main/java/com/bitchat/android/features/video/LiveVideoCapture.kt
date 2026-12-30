@@ -255,8 +255,9 @@ class LiveVideoCapture(
     }
 
     @SuppressLint("MissingPermission")
-    fun start(): File? {
+    fun start(isCanceled: () -> Boolean = { false }): File? {
         if (running.get()) return outputFile
+        if (isCanceled()) return null
         return try {
             outputDirectory.mkdirs()
             val file = File(outputDirectory, fileNameFor(streamID))
@@ -275,6 +276,7 @@ class LiveVideoCapture(
             )
             encoder = videoEncoder
             encoderName = videoEncoder.encoderName
+            if (isCanceled()) return abortStart()
             var audioCodec = LiveVideoAudioCodec.NONE
             if (audioEnabled) {
                 // The file always gets AAC; the stream gets Opus when the phone can make it.
@@ -284,8 +286,10 @@ class LiveVideoCapture(
                     opus = runCatching { OpusEncoder(quality.audioBitrate) }.getOrNull()
                     if (opus != null) audioCodec = LiveVideoAudioCodec.OPUS_16K_MONO
                 }
-                if (!synthetic) audioRecord = openMicrophone()
+                if (isCanceled()) return abortStart()
+                if (!synthetic) audioRecord = openMicrophone(isCanceled) ?: return abortStart()
             }
+            if (isCanceled()) return abortStart()
             val streamConfig = LiveVideoConfig(
                 videoEncoder.videoCodec,
                 quality.width,
@@ -297,11 +301,14 @@ class LiveVideoCapture(
             )
             config = streamConfig
             packetizer = VideoStreamPacketizer(streamID, streamConfig, quality.fec)
-            startNs = System.nanoTime()
-            running.set(true)
             if (target != null) {
                 // Only the links this stream uses are sped up: the peer's for a private stream.
                 boost = com.bitchat.android.mesh.LiveMediaLinkBoost.acquire(target.peerID)
+            }
+            if (isCanceled()) return abortStart()
+            startNs = System.nanoTime()
+            running.set(true)
+            if (target != null) {
                 LiveVideoSenders.register(this)
                 senderRunning.set(true)
                 senderThread = Thread(::senderLoop, "bitchat-video-sender").also(Thread::start)
@@ -312,14 +319,22 @@ class LiveVideoCapture(
             file
         } catch (error: Exception) {
             Log.w(TAG, "Live video capture unavailable: ${error.message}")
-            running.set(false)
-            senderRunning.set(false)
-            releaseTransport()
-            releaseCodecs()
-            outputFile?.delete()
-            outputFile = null
-            null
+            abortStart()
         }
+    }
+
+    private fun abortStart(): File? {
+        running.set(false)
+        senderRunning.set(false)
+        releaseTransport()
+        releaseCodecs()
+        encoderName = ""
+        writer = null
+        config = null
+        packetizer = null
+        outputFile?.delete()
+        outputFile = null
+        return null
     }
 
     /**
@@ -453,7 +468,7 @@ class LiveVideoCapture(
     }
 
     @SuppressLint("MissingPermission")
-    private fun openMicrophone(): AudioRecord {
+    private fun openMicrophone(isCanceled: () -> Boolean): AudioRecord? {
         val minBuffer = AudioRecord.getMinBufferSize(
             AacEncoder.SAMPLE_RATE,
             AudioFormat.CHANNEL_IN_MONO,
@@ -470,6 +485,10 @@ class LiveVideoCapture(
         if (record.state != AudioRecord.STATE_INITIALIZED) {
             record.release()
             error("AudioRecord did not initialize")
+        }
+        if (isCanceled()) {
+            record.release()
+            return null
         }
         record.startRecording()
         return record
