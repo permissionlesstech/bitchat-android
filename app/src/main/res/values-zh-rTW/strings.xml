@@ -1221,4 +1221,7 @@
     <string name="about_nostr_relays_error_malformed">這看起來不像中繼 URL</string>
     <string name="about_nostr_relays_error_duplicate">該中繼已在清單中</string>
     <string name="about_nostr_relays_error_limit">最多 %1$d 個自訂中繼</string>
+    <string name="about_nostr_relays_remove_title">要移除這個中繼嗎？</string>
+    <string name="about_nostr_relays_remove_message">%1$s 將不再在此裝置上使用。</string>
+    <string name="about_nostr_relays_remove_confirm">移除</string>
 </resources>

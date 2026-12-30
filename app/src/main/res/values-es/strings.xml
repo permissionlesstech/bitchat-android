@@ -1245,4 +1245,7 @@
     <string name="about_nostr_relays_error_malformed">Eso no parece una URL de relé</string>
     <string name="about_nostr_relays_error_duplicate">Ese relé ya está en la lista</string>
     <string name="about_nostr_relays_error_limit">Como máximo %1$d relés propios</string>
+    <string name="about_nostr_relays_remove_title">¿Quitar este relé?</string>
+    <string name="about_nostr_relays_remove_message">%1$s ya no se usará en este dispositivo.</string>
+    <string name="about_nostr_relays_remove_confirm">Quitar</string>
 </resources>

@@ -1221,4 +1221,7 @@
     <string name="about_nostr_relays_error_malformed">Đó không giống URL máy chủ chuyển tiếp</string>
     <string name="about_nostr_relays_error_duplicate">Máy chủ đó đã có trong danh sách</string>
     <string name="about_nostr_relays_error_limit">Tối đa %1$d máy chủ tùy chỉnh</string>
+    <string name="about_nostr_relays_remove_title">Xóa máy chủ chuyển tiếp này?</string>
+    <string name="about_nostr_relays_remove_message">%1$s sẽ không còn được dùng trên thiết bị này.</string>
+    <string name="about_nostr_relays_remove_confirm">Xóa</string>
 </resources>

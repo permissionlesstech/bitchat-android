@@ -1233,4 +1233,7 @@
     <string name="about_nostr_relays_error_malformed">இது ரிலே URL போலத் தெரியவில்லை</string>
     <string name="about_nostr_relays_error_duplicate">அந்த ரிலே ஏற்கனவே பட்டியலில் உள்ளது</string>
     <string name="about_nostr_relays_error_limit">அதிகபட்சம் %1$d தனிப்பயன் ரிலேக்கள்</string>
+    <string name="about_nostr_relays_remove_title">இந்த ரிலேவை நீக்கவா?</string>
+    <string name="about_nostr_relays_remove_message">%1$s இனி இந்தச் சாதனத்தில் பயன்படுத்தப்படாது.</string>
+    <string name="about_nostr_relays_remove_confirm">நீக்கு</string>
 </resources>

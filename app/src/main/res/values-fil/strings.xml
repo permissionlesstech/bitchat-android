@@ -1233,4 +1233,7 @@
     <string name="about_nostr_relays_error_malformed">Hindi iyon mukhang relay URL</string>
     <string name="about_nostr_relays_error_duplicate">Nasa listahan na ang relay na iyon</string>
     <string name="about_nostr_relays_error_limit">Hanggang %1$d custom na relay</string>
+    <string name="about_nostr_relays_remove_title">Alisin ang relay na ito?</string>
+    <string name="about_nostr_relays_remove_message">Hindi na gagamitin ang %1$s sa device na ito.</string>
+    <string name="about_nostr_relays_remove_confirm">Alisin</string>
 </resources>

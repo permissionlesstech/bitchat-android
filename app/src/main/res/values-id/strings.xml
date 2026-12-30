@@ -1221,4 +1221,7 @@
     <string name="about_nostr_relays_error_malformed">Itu tidak terlihat seperti URL relai</string>
     <string name="about_nostr_relays_error_duplicate">Relai itu sudah ada di daftar</string>
     <string name="about_nostr_relays_error_limit">Paling banyak %1$d relai kustom</string>
+    <string name="about_nostr_relays_remove_title">Hapus relay ini?</string>
+    <string name="about_nostr_relays_remove_message">%1$s tidak akan digunakan lagi di perangkat ini.</string>
+    <string name="about_nostr_relays_remove_confirm">Hapus</string>
 </resources>

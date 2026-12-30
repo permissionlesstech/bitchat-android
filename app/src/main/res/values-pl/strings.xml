@@ -1257,4 +1257,7 @@
     <string name="about_nostr_relays_error_malformed">To nie wygląda na adres przekaźnika</string>
     <string name="about_nostr_relays_error_duplicate">Ten przekaźnik jest już na liście</string>
     <string name="about_nostr_relays_error_limit">Najwyżej %1$d własnych przekaźników</string>
+    <string name="about_nostr_relays_remove_title">Usunąć ten przekaźnik?</string>
+    <string name="about_nostr_relays_remove_message">%1$s nie będzie już używany na tym urządzeniu.</string>
+    <string name="about_nostr_relays_remove_confirm">Usuń</string>
 </resources>

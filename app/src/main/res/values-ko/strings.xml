@@ -1221,4 +1221,7 @@
     <string name="about_nostr_relays_error_malformed">릴레이 URL처럼 보이지 않습니다</string>
     <string name="about_nostr_relays_error_duplicate">그 릴레이는 이미 목록에 있습니다</string>
     <string name="about_nostr_relays_error_limit">맞춤 릴레이는 최대 %1$d개입니다</string>
+    <string name="about_nostr_relays_remove_title">이 릴레이를 삭제할까요?</string>
+    <string name="about_nostr_relays_remove_message">%1$s은(는) 이 기기에서 더 이상 사용되지 않습니다.</string>
+    <string name="about_nostr_relays_remove_confirm">삭제</string>
 </resources>

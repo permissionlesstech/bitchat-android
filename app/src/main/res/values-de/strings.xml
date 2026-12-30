@@ -1233,4 +1233,7 @@
     <string name="about_nostr_relays_error_malformed">Das sieht nicht nach einer Relay-URL aus</string>
     <string name="about_nostr_relays_error_duplicate">Dieses Relay steht schon auf der Liste</string>
     <string name="about_nostr_relays_error_limit">Höchstens %1$d eigene Relays</string>
+    <string name="about_nostr_relays_remove_title">Dieses Relay entfernen?</string>
+    <string name="about_nostr_relays_remove_message">%1$s wird auf diesem Gerät nicht mehr verwendet.</string>
+    <string name="about_nostr_relays_remove_confirm">Entfernen</string>
 </resources>

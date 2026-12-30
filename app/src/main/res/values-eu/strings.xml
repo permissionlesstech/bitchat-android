@@ -1233,4 +1233,7 @@
     <string name="about_nostr_relays_error_malformed">Horrek ez dirudi errele URL bat</string>
     <string name="about_nostr_relays_error_duplicate">Errele hori dagoeneko zerrendan dago</string>
     <string name="about_nostr_relays_error_limit">Gehienez %1$d errele pertsonalizatu</string>
+    <string name="about_nostr_relays_remove_title">Errelebo hau kendu?</string>
+    <string name="about_nostr_relays_remove_message">%1$s ez da gehiago erabiliko gailu honetan.</string>
+    <string name="about_nostr_relays_remove_confirm">Kendu</string>
 </resources>

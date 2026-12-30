@@ -1245,4 +1245,7 @@
     <string name="about_nostr_relays_error_malformed">Questo non sembra un URL di relay</string>
     <string name="about_nostr_relays_error_duplicate">Quel relay è già nell\'elenco</string>
     <string name="about_nostr_relays_error_limit">Al massimo %1$d relay personalizzati</string>
+    <string name="about_nostr_relays_remove_title">Rimuovere questo relay?</string>
+    <string name="about_nostr_relays_remove_message">%1$s non verrà più usato su questo dispositivo.</string>
+    <string name="about_nostr_relays_remove_confirm">Rimuovi</string>
 </resources>

@@ -1233,4 +1233,7 @@
     <string name="about_nostr_relays_error_malformed">Dat lijkt geen relay-URL</string>
     <string name="about_nostr_relays_error_duplicate">Die relay staat al op de lijst</string>
     <string name="about_nostr_relays_error_limit">Hoogstens %1$d eigen relays</string>
+    <string name="about_nostr_relays_remove_title">Deze relay verwijderen?</string>
+    <string name="about_nostr_relays_remove_message">%1$s wordt niet meer gebruikt op dit apparaat.</string>
+    <string name="about_nostr_relays_remove_confirm">Verwijderen</string>
 </resources>

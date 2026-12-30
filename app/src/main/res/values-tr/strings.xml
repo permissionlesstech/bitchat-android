@@ -1233,4 +1233,7 @@
     <string name="about_nostr_relays_error_malformed">Bu bir röle URL\'si gibi görünmüyor</string>
     <string name="about_nostr_relays_error_duplicate">Bu röle zaten listede</string>
     <string name="about_nostr_relays_error_limit">En fazla %1$d özel röle</string>
+    <string name="about_nostr_relays_remove_title">Bu röle kaldırılsın mı?</string>
+    <string name="about_nostr_relays_remove_message">%1$s artık bu cihazda kullanılmayacak.</string>
+    <string name="about_nostr_relays_remove_confirm">Kaldır</string>
 </resources>

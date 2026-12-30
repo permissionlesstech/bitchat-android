@@ -1257,4 +1257,7 @@
     <string name="about_nostr_relays_error_malformed">Це не схоже на адресу ретранслятора</string>
     <string name="about_nostr_relays_error_duplicate">Цей ретранслятор уже є в списку</string>
     <string name="about_nostr_relays_error_limit">Щонайбільше %1$d власних ретрансляторів</string>
+    <string name="about_nostr_relays_remove_title">Вилучити цей ретранслятор?</string>
+    <string name="about_nostr_relays_remove_message">%1$s більше не використовуватиметься на цьому пристрої.</string>
+    <string name="about_nostr_relays_remove_confirm">Вилучити</string>
 </resources>

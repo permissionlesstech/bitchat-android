@@ -1233,4 +1233,7 @@
     <string name="about_nostr_relays_error_malformed">یہ ریلے URL جیسا نہیں لگتا</string>
     <string name="about_nostr_relays_error_duplicate">وہ ریلے پہلے سے فہرست میں ہے</string>
     <string name="about_nostr_relays_error_limit">زیادہ سے زیادہ %1$d حسب ضرورت ریلے</string>
+    <string name="about_nostr_relays_remove_title">یہ ریلے ہٹائیں؟</string>
+    <string name="about_nostr_relays_remove_message">%1$s اب اس آلے پر استعمال نہیں ہوگا۔</string>
+    <string name="about_nostr_relays_remove_confirm">ہٹائیں</string>
 </resources>

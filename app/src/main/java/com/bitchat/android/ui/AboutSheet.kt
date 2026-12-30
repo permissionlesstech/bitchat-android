@@ -1280,6 +1280,7 @@ private fun CustomNostrRelaysSection(modifier: Modifier = Modifier) {
     val customRelays by NostrRelaySettings.customRelaysFlow.collectAsState()
     var relayInput by remember { mutableStateOf("") }
     var relayError by remember { mutableStateOf<NostrRelaySettings.AddFailure?>(null) }
+    var relayPendingRemoval by remember { mutableStateOf<String?>(null) }
 
     fun addRelay() {
         when (val result = NostrRelaySettings.add(relayInput, NostrRelayManager.builtInRelayUrls)) {
@@ -1325,11 +1326,7 @@ private fun CustomNostrRelaysSection(modifier: Modifier = Modifier) {
                     PaperIconButton(
                         icon = PaperIcons.Trash,
                         contentDescription = stringResource(R.string.about_nostr_relays_remove_cd),
-                        onClick = {
-                            NostrRelaySettings.remove(relay)
-                            NostrRelayManager.shared.syncCustomRelays()
-                            relayError = null
-                        },
+                        onClick = { relayPendingRemoval = relay },
                         flat = true,
                         tint = palette.accentRed
                     )
@@ -1404,5 +1401,28 @@ private fun CustomNostrRelaysSection(modifier: Modifier = Modifier) {
                     .semantics { liveRegion = LiveRegionMode.Polite }
             )
         }
+    }
+
+    relayPendingRemoval?.let { relay ->
+        PaperAlertDialog(
+            onDismissRequest = { relayPendingRemoval = null },
+            title = stringResource(R.string.about_nostr_relays_remove_title),
+            text = stringResource(R.string.about_nostr_relays_remove_message, relay),
+            confirm = PaperDialogAction(
+                text = stringResource(R.string.about_nostr_relays_remove_confirm),
+                onClick = {
+                    NostrRelaySettings.remove(relay)
+                    NostrRelayManager.shared.syncCustomRelays()
+                    relayError = null
+                    relayPendingRemoval = null
+                },
+                style = PaperButtonStyle.Destructive
+            ),
+            dismiss = PaperDialogAction(
+                text = stringResource(R.string.cancel),
+                onClick = { relayPendingRemoval = null },
+                style = PaperButtonStyle.Text
+            )
+        )
     }
 }

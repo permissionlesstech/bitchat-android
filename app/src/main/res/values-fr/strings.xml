@@ -1245,4 +1245,7 @@
     <string name="about_nostr_relays_error_malformed">Cela ne ressemble pas à une URL de relais</string>
     <string name="about_nostr_relays_error_duplicate">Ce relais est déjà dans la liste</string>
     <string name="about_nostr_relays_error_limit">Au plus %1$d relais personnalisés</string>
+    <string name="about_nostr_relays_remove_title">Retirer ce relais ?</string>
+    <string name="about_nostr_relays_remove_message">%1$s ne sera plus utilisé sur cet appareil.</string>
+    <string name="about_nostr_relays_remove_confirm">Retirer</string>
 </resources>

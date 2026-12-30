@@ -1233,4 +1233,7 @@
     <string name="about_nostr_relays_error_malformed">এটি রিলে URL বলে মনে হচ্ছে না</string>
     <string name="about_nostr_relays_error_duplicate">এই রিলে ইতিমধ্যে তালিকায় আছে</string>
     <string name="about_nostr_relays_error_limit">সর্বোচ্চ %1$dটি কাস্টম রিলে</string>
+    <string name="about_nostr_relays_remove_title">এই রিলে সরাবেন?</string>
+    <string name="about_nostr_relays_remove_message">%1$s আর এই ডিভাইসে ব্যবহার হবে না।</string>
+    <string name="about_nostr_relays_remove_confirm">সরান</string>
 </resources>

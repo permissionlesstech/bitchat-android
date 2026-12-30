@@ -1233,4 +1233,7 @@
     <string name="about_nostr_relays_error_malformed">Det ser inte ut som en relä-URL</string>
     <string name="about_nostr_relays_error_duplicate">Det reläet finns redan i listan</string>
     <string name="about_nostr_relays_error_limit">Högst %1$d egna reläer</string>
+    <string name="about_nostr_relays_remove_title">Ta bort den här relän?</string>
+    <string name="about_nostr_relays_remove_message">%1$s kommer inte längre att användas på den här enheten.</string>
+    <string name="about_nostr_relays_remove_confirm">Ta bort</string>
 </resources>

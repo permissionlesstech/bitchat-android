@@ -1233,4 +1233,7 @@
     <string name="about_nostr_relays_error_malformed">Tsy toy ny URL relay izany</string>
     <string name="about_nostr_relays_error_duplicate">Efa ao amin\'ny lisitra io relay io</string>
     <string name="about_nostr_relays_error_limit">Relay manokana %1$d farafahabetsany</string>
+    <string name="about_nostr_relays_remove_title">Esorina ity relay ity?</string>
+    <string name="about_nostr_relays_remove_message">Tsy hampiasaina intsony eto amin\'ity fitaovana ity ny %1$s.</string>
+    <string name="about_nostr_relays_remove_confirm">Esory</string>
 </resources>

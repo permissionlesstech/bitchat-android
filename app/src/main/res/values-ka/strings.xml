@@ -1233,4 +1233,7 @@
     <string name="about_nostr_relays_error_malformed">ეს რელეს URL-ს არ ჰგავს</string>
     <string name="about_nostr_relays_error_duplicate">ეს რელე უკვე არის სიაში</string>
     <string name="about_nostr_relays_error_limit">მაქსიმუმ %1$d მორგებული რელე</string>
+    <string name="about_nostr_relays_remove_title">წავშალოთ ეს რელე?</string>
+    <string name="about_nostr_relays_remove_message">%1$s ამ მოწყობილობაზე აღარ გამოიყენება.</string>
+    <string name="about_nostr_relays_remove_confirm">წაშლა</string>
 </resources>

@@ -1221,4 +1221,7 @@
     <string name="about_nostr_relays_error_malformed">นั่นดูไม่เหมือน URL ของรีเลย์</string>
     <string name="about_nostr_relays_error_duplicate">รีเลย์นั้นอยู่ในรายการแล้ว</string>
     <string name="about_nostr_relays_error_limit">รีเลย์ที่กำหนดเองได้ไม่เกิน %1$d รายการ</string>
+    <string name="about_nostr_relays_remove_title">ลบรีเลย์นี้หรือไม่</string>
+    <string name="about_nostr_relays_remove_message">%1$s จะไม่ถูกใช้บนอุปกรณ์นี้อีกต่อไป</string>
+    <string name="about_nostr_relays_remove_confirm">ลบ</string>
 </resources>

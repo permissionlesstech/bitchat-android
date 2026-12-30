@@ -1233,4 +1233,7 @@
     <string name="about_nostr_relays_error_malformed">यो रिले URL जस्तो देखिँदैन</string>
     <string name="about_nostr_relays_error_duplicate">त्यो रिले पहिले नै सूचीमा छ</string>
     <string name="about_nostr_relays_error_limit">बढीमा %1$d अनुकूल रिले</string>
+    <string name="about_nostr_relays_remove_title">यो रिले हटाउने?</string>
+    <string name="about_nostr_relays_remove_message">%1$s अब यो यन्त्रमा प्रयोग हुने छैन।</string>
+    <string name="about_nostr_relays_remove_confirm">हटाउनुहोस्</string>
 </resources>

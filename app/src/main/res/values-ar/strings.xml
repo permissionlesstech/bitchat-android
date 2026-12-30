@@ -1281,4 +1281,7 @@
     <string name="about_nostr_relays_error_malformed">هذا لا يبدو عنوان مرحل</string>
     <string name="about_nostr_relays_error_duplicate">هذا المرحل موجود بالفعل في القائمة</string>
     <string name="about_nostr_relays_error_limit">بحد أقصى %1$d مرحلات مخصصة</string>
+    <string name="about_nostr_relays_remove_title">هل تريد إزالة هذا المرحّل؟</string>
+    <string name="about_nostr_relays_remove_message">لن يُستخدم %1$s بعد الآن على هذا الجهاز.</string>
+    <string name="about_nostr_relays_remove_confirm">إزالة</string>
 </resources>

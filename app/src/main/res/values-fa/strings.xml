@@ -1233,4 +1233,7 @@
     <string name="about_nostr_relays_error_malformed">این شبیه نشانی رله نیست</string>
     <string name="about_nostr_relays_error_duplicate">این رله از قبل در فهرست است</string>
     <string name="about_nostr_relays_error_limit">حداکثر %1$d رله سفارشی</string>
+    <string name="about_nostr_relays_remove_title">این رله حذف شود؟</string>
+    <string name="about_nostr_relays_remove_message">%1$s دیگر روی این دستگاه استفاده نمی‌شود.</string>
+    <string name="about_nostr_relays_remove_confirm">حذف</string>
 </resources>

@@ -1233,4 +1233,7 @@
     <string name="about_nostr_relays_error_malformed">ایہ ریلے URL وانگ نہیں لگدا</string>
     <string name="about_nostr_relays_error_duplicate">اوہ ریلے پہلے ای لسٹ وچ اے</string>
     <string name="about_nostr_relays_error_limit">ودھ توں ودھ %1$d کسٹم ریلے</string>
+    <string name="about_nostr_relays_remove_title">ایہ ریلے ہٹائیے؟</string>
+    <string name="about_nostr_relays_remove_message">%1$s ہن اس ڈیوائس تے استعمال نہیں ہووے گا۔</string>
+    <string name="about_nostr_relays_remove_confirm">ہٹاؤ</string>
 </resources>

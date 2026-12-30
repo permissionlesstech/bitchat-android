@@ -1245,4 +1245,7 @@
     <string name="about_nostr_relays_error_malformed">זה לא נראה כמו כתובת ממסר</string>
     <string name="about_nostr_relays_error_duplicate">הממסר הזה כבר ברשימה</string>
     <string name="about_nostr_relays_error_limit">לכל היותר %1$d ממסרים מותאמים</string>
+    <string name="about_nostr_relays_remove_title">להסיר את הממסר הזה?</string>
+    <string name="about_nostr_relays_remove_message">%1$s לא ישמש יותר במכשיר הזה.</string>
+    <string name="about_nostr_relays_remove_confirm">הסרה</string>
 </resources>

@@ -1221,4 +1221,7 @@
     <string name="about_nostr_relays_error_malformed">Itu tidak kelihatan seperti URL geganti</string>
     <string name="about_nostr_relays_error_duplicate">Geganti itu sudah ada dalam senarai</string>
     <string name="about_nostr_relays_error_limit">Paling banyak %1$d geganti tersuai</string>
+    <string name="about_nostr_relays_remove_title">Buang geganti ini?</string>
+    <string name="about_nostr_relays_remove_message">%1$s tidak akan digunakan lagi pada peranti ini.</string>
+    <string name="about_nostr_relays_remove_confirm">Buang</string>
 </resources>

@@ -1233,4 +1233,7 @@
     <string name="about_nostr_relays_error_malformed">यह रिले URL जैसा नहीं लगता</string>
     <string name="about_nostr_relays_error_duplicate">यह रिले पहले से सूची में है</string>
     <string name="about_nostr_relays_error_limit">अधिकतम %1$d कस्टम रिले</string>
+    <string name="about_nostr_relays_remove_title">यह रिले हटाएँ?</string>
+    <string name="about_nostr_relays_remove_message">%1$s अब इस डिवाइस पर इस्तेमाल नहीं होगा।</string>
+    <string name="about_nostr_relays_remove_confirm">हटाएँ</string>
 </resources>
