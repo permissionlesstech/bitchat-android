@@ -1,13 +1,31 @@
 package com.bitchat.android.cashu
 
+import kotlinx.coroutines.runBlocking
+import org.cashudevkit.Id
 import org.cashudevkit.QuoteState
+import org.cashudevkit.WalletDatabase
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import com.bitchat.android.ui.wallet.pasted
 import org.junit.Test
+import org.mockito.kotlin.any
+import org.mockito.kotlin.doAnswer
+import org.mockito.kotlin.mock
 
 class CashuWalletTest {
+    @Test
+    fun aRestoreRaisesTheCounterAndNeverAddsToIt() = runBlocking<Unit> {
+        var counter = 0u
+        val db = mock<WalletDatabase> { onBlocking { incrementKeysetCounter(any(), any()) }.doAnswer { counter += it.getArgument<Int>(1).toUInt(); counter } }
+        val keeper = CashuWallet.CounterKeeper(db)
+        val keyset = Id("00ad268c4d1f5826")
+        assertEquals(120u, keeper.incrementKeysetCounter(keyset, 120u))
+        repeat(5) { assertEquals(120u, keeper.incrementKeysetCounter(keyset, 120u)) }
+        assertEquals(120u, keeper.incrementKeysetCounter(keyset, 7u))
+        assertEquals(150u, keeper.incrementKeysetCounter(keyset, 150u))
+    }
+
     @Test
     fun pastedTextLosesLineBreaksAndLinkPrefixes() {
         assertEquals("cashuBabcdef", pasted(" cashuBabc\n def \n"))

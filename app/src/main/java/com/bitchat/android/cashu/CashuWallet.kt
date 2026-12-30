@@ -82,7 +82,20 @@ object CashuWallet {
 
     data class Summary(val balance: Long, val mints: List<MintBalance> = emptyList())
 
-    private class Opened(val wallet: Wallet, val db: WalletDatabase, val mint: String)
+    /** [restorer]: the same wallet for the library's restore only, see [CounterKeeper]. */
+    private class Opened(val wallet: Wallet, val restorer: Wallet, val db: WalletDatabase, val mint: String)
+
+    /**
+     * The library's restore adds what it found to the counter that new ecash is derived from, where it
+     * should raise the counter to it. Every restore would leave a gap, and after 300 unused numbers a
+     * restore stops looking: later ecash could not be recovered, not even from the phrase.
+     */
+    internal class CounterKeeper(private val db: WalletDatabase) : WalletDatabase by db {
+        override suspend fun incrementKeysetCounter(keysetId: Id, count: UInt): UInt {
+            val now = db.incrementKeysetCounter(keysetId, 0u)
+            return if (count > now) db.incrementKeysetCounter(keysetId, count - now) else now
+        }
+    }
 
     private val mutex = Mutex()
     private val opened = HashMap<String, Opened>()
@@ -245,8 +258,8 @@ object CashuWallet {
         directory(context).mkdirs()
         val mnemonic = mnemonic(context)
         val db = createWalletDb(WalletDbBackend.Sqlite(file(context, mint).path))
-        val wallet = Wallet(mint, CurrencyUnit.Sat, mnemonic, customWalletStore(db), WalletConfig(null))
-        return Opened(wallet, db, mint).also { opened[mint] = it }
+        fun wallet(store: WalletDatabase) = Wallet(mint, CurrencyUnit.Sat, mnemonic, customWalletStore(store), WalletConfig(null))
+        return Opened(wallet(db), wallet(CounterKeeper(db)), db, mint).also { opened[mint] = it }
     }
 
     private fun all(context: Context): List<Opened> = mints(context).map { open(context, it) }
@@ -541,7 +554,7 @@ object CashuWallet {
     private suspend fun rescan(o: Opened) {
         val held = o.db.getProofs(null, null, outside, null)
         // It works in batches: one that fails leaves the batches before it behind.
-        try { o.wallet.restore() } finally {
+        try { o.restorer.restore() } finally {
             for ((state, group) in held.groupBy { it.state }) o.db.updateProofsState(group.map { it.y }, state)
         }
     }
