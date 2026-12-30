@@ -46,8 +46,9 @@ def main() -> int:
     parser.add_argument("--repo-root", type=Path, default=Path("."))
     parser.add_argument("--readme", type=Path, default=Path("README.md"))
     parser.add_argument("--asset", action="append", type=Path, required=True)
-    parser.add_argument("--min-width", type=int, default=1080)
-    parser.add_argument("--min-height", type=int, default=1920)
+    parser.add_argument("--min-width", type=int, default=720)
+    parser.add_argument("--min-height", type=int, default=1280)
+    parser.add_argument("--max-kilobytes", type=int, default=150, help="keeps the README fast to load")
     parser.add_argument("--require-same-size", action="store_true")
     args = parser.parse_args()
 
@@ -88,6 +89,9 @@ def main() -> int:
                 f"{reference} is below the high-resolution minimum: "
                 f"{width}x{height} < {args.min_width}x{args.min_height}"
             )
+        kilobytes = asset_path.stat().st_size / 1024
+        if kilobytes > args.max_kilobytes:
+            fail(f"{reference} is too large: {kilobytes:.0f} KB > {args.max_kilobytes} KB")
         dimensions.add((width, height))
         assets.append({"path": reference, "width": width, "height": height})
 

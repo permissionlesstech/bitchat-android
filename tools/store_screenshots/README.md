@@ -33,11 +33,13 @@ at every image before you upload it.
 | `wearScreenshots` | Wear OS: the bare screen, as Play demands | 908 x 908 |
 | `featureGraphic.png` | Feature graphic | 1024 x 500 |
 
-The project `README.md` shows six of the phone screenshots. Copy them again after a rebuild:
+The project `README.md` shows six of the phone screenshots, 270 pixels wide. They are kept small, so that the page
+loads fast. Make them again after a rebuild:
 
 ```sh
 while read -r from to; do
-  cp "fastlane/metadata/android/en-US/images/phoneScreenshots/$from.png" "docs/screenshots/readme-$to.png"
+  magick "fastlane/metadata/android/en-US/images/phoneScreenshots/$from.png" -resize 720x -strip \
+    -dither None -colors 256 "PNG8:docs/screenshots/readme-$to.png"
 done <<< "1_chat mesh-chat
 2_globe geohash-globe
 3_radar crew-radar
