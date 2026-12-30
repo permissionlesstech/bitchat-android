@@ -284,22 +284,6 @@ fun WalkieTalkieContent(
     var cancelArmed by remember { mutableStateOf(false) }
     var outcome by remember { mutableStateOf<WalkieOutcome?>(null) }
 
-    // Never leave the microphone open behind a closed sheet or a retuned channel.
-    DisposableEffect(transmitter) {
-        onDispose { transmitter.release(cancel = true) }
-    }
-
-    // Nor behind a backgrounded app or a locked screen: the sheet stays composed there, and a
-    // screen-reader (tap-to-start) hold would otherwise keep recording until the cap sends it.
-    val lifecycleOwner = LocalLifecycleOwner.current
-    DisposableEffect(lifecycleOwner, transmitter) {
-        val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_STOP) transmitter.release(cancel = true)
-        }
-        lifecycleOwner.lifecycle.addObserver(observer)
-        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
-    }
-
     // A radio you are holding should not go dark mid-sentence.
     DisposableEffect(view) {
         val previous = view.keepScreenOn
@@ -328,6 +312,29 @@ fun WalkieTalkieContent(
             rivers.values.forEach { it.erase(it.voiceId(voice)) }
             ghosts.remove(voice)
         }
+    }
+
+    // Never leave the microphone open behind a closed sheet, a retuned channel, a paused/backgrounded
+    // app, or a locked screen: cancel silently and discard any interrupted take from the waveform.
+    fun cancelActiveTake() {
+        transmitter.cancel()
+        take[0]?.let {
+            take[0] = null
+            discardTake(it)
+        }
+    }
+    DisposableEffect(transmitter) {
+        onDispose { cancelActiveTake() }
+    }
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner, transmitter) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_PAUSE || event == Lifecycle.Event.ON_STOP) {
+                cancelActiveTake()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
     // Takes with nothing to show for them: they fade as they are, then are wiped as well.
     val fading = remember { mutableStateMapOf<String, Float>() }

@@ -19,9 +19,16 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.testing.TestLifecycleOwner
 import com.bitchat.android.features.voice.VoiceRecorder
 import java.io.File
 import java.time.Duration
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.StandardTestDispatcher
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -29,7 +36,6 @@ import org.junit.rules.ExternalResource
 import org.junit.rules.RuleChain
 import org.junit.runner.RunWith
 import org.mockito.kotlin.any
-import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
@@ -60,7 +66,9 @@ class VoiceRecordButtonGestureTest {
     private val stopCanceledArgs = mutableListOf<Boolean>()
     private lateinit var view: View
     private var slidesToCancel = false
+    private lateinit var lifecycleOwner: TestLifecycleOwner
     private lateinit var noteFile: File
+    private var recorderStarts = 0
 
     /** Local JVM tests do not package app resources, so every label resolves to a placeholder. */
     private fun labelResources(): Resources {
@@ -71,27 +79,40 @@ class VoiceRecordButtonGestureTest {
         }
     }
 
-    private fun setContent(hasWalkieTalkie: Boolean = true) {
+    private fun setContent(
+        hasWalkieTalkie: Boolean = true,
+        ioDispatcher: CoroutineDispatcher = Dispatchers.Unconfined
+    ) {
+        lifecycleOwner = TestLifecycleOwner(Lifecycle.State.RESUMED)
+        recorderStarts = 0
         stopCanceledArgs.clear()
-        noteFile = File(RuntimeEnvironment.getApplication().cacheDir, "note.m4a").apply {
+        val note = File(RuntimeEnvironment.getApplication().cacheDir, "note.m4a").apply {
             writeBytes(byteArrayOf(1, 2, 3))
         }
+        noteFile = note
         val recorder = mock<VoiceRecorder> {
-            on { start() } doReturn noteFile
+            on { start() }.thenAnswer {
+                recorderStarts++
+                note.writeBytes(byteArrayOf(1, 2, 3))
+                note
+            }
             on { stop(any()) }.thenAnswer { invocation ->
                 val canceled = invocation.getArgument<Boolean>(0)
                 stopCanceledArgs += canceled
                 if (canceled) {
-                    noteFile.delete()
+                    note.delete()
                     null
                 } else {
-                    noteFile
+                    note
                 }
             }
         }
         compose.setContent {
             view = LocalView.current
-            CompositionLocalProvider(LocalResources provides labelResources()) {
+            CompositionLocalProvider(
+                LocalResources provides labelResources(),
+                LocalLifecycleOwner provides lifecycleOwner
+            ) {
                 VoiceRecordButton(
                     modifier = Modifier.testTag("mic"),
                     recorderFactory = { recorder },
@@ -104,7 +125,8 @@ class VoiceRecordButtonGestureTest {
                     onFinish = { events += "finish" },
                     shouldCancel = { slidesToCancel },
                     onCancel = { events += "cancel" },
-                    onHoldNeeded = { events += "hint" }
+                    onHoldNeeded = { events += "hint" },
+                    ioDispatcher = ioDispatcher
                 )
             }
         }
@@ -232,5 +254,113 @@ class VoiceRecordButtonGestureTest {
         setContent(hasWalkieTalkie = false)
         compose.onNodeWithTag("mic")
             .assert(SemanticsMatcher.keyNotDefined(SemanticsActions.OnClick))
+    }
+
+    @Test
+    fun `pausing mid-recording cancels, deletes the audio file, and allows a fresh hold on resume`() {
+        setContent()
+        compose.onNodeWithTag("mic").performTouchInput {
+            down(center)
+            advanceEventTime(viewConfiguration.longPressTimeoutMillis + 50)
+            move()
+        }
+        compose.mainClock.advanceTimeBy(1_000)
+        compose.waitForIdle()
+        assertEquals(listOf("start"), events)
+
+        compose.runOnIdle { lifecycleOwner.handleLifecycleEvent(Lifecycle.Event.ON_PAUSE) }
+        compose.waitForIdle()
+
+        assertEquals(listOf("start", "cancel"), events)
+        assertEquals(listOf(true), stopCanceledArgs)
+        assertEquals(false, noteFile.exists())
+
+        // A late lift from the interrupted hold must not send; a fresh hold after resume still works.
+        compose.onNodeWithTag("mic").performTouchInput { up() }
+        compose.runOnIdle { lifecycleOwner.handleLifecycleEvent(Lifecycle.Event.ON_RESUME) }
+        compose.waitForIdle()
+        assertEquals(listOf("start", "cancel"), events)
+
+        press { longPress -> longPress + 300 }
+        assertEquals(listOf("start", "cancel", "start", "finish"), events)
+    }
+
+    @Test
+    fun `pausing during arming never starts the recorder and pausing during the release tail cancels`() {
+        setContent()
+        compose.onNodeWithTag("mic").performTouchInput {
+            down(center)
+            advanceEventTime(viewConfiguration.longPressTimeoutMillis / 2)
+        }
+        compose.runOnIdle { lifecycleOwner.handleLifecycleEvent(Lifecycle.Event.ON_PAUSE) }
+        compose.mainClock.advanceTimeBy(2_000)
+        compose.waitForIdle()
+
+        assertEquals(0, recorderStarts)
+        assertEquals(emptyList<String>(), events)
+
+        compose.onNodeWithTag("mic").performTouchInput { up() }
+        compose.runOnIdle { lifecycleOwner.handleLifecycleEvent(Lifecycle.Event.ON_RESUME) }
+        compose.waitForIdle()
+        compose.onNodeWithTag("mic").performTouchInput {
+            down(center)
+            advanceEventTime(viewConfiguration.longPressTimeoutMillis + 50)
+            move()
+        }
+        compose.mainClock.advanceTimeBy(200)
+        compose.waitForIdle()
+        assertEquals(listOf("start"), events)
+
+        compose.mainClock.autoAdvance = false
+        try {
+            compose.onNodeWithTag("mic").performTouchInput { up() }
+            compose.mainClock.advanceTimeBy(100)
+            assertEquals(listOf("start"), events)
+            assertEquals(emptyList<Boolean>(), stopCanceledArgs)
+            compose.runOnUiThread { lifecycleOwner.handleLifecycleEvent(Lifecycle.Event.ON_PAUSE) }
+            compose.mainClock.advanceTimeBy(1_000)
+        } finally {
+            compose.mainClock.autoAdvance = true
+        }
+        compose.waitForIdle()
+
+        assertEquals(listOf("start", "cancel"), events)
+        assertEquals(listOf(true), stopCanceledArgs)
+        assertEquals(false, noteFile.exists())
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun `resuming while pause cleanup is still stopping blocks a second start until cleanup finishes`() {
+        val stopDispatcher = StandardTestDispatcher()
+        setContent(ioDispatcher = stopDispatcher)
+        compose.onNodeWithTag("mic").performTouchInput {
+            down(center)
+            advanceEventTime(viewConfiguration.longPressTimeoutMillis + 50)
+            move()
+        }
+        compose.mainClock.advanceTimeBy(200)
+        compose.waitForIdle()
+        assertEquals(1, recorderStarts)
+
+        compose.runOnIdle { lifecycleOwner.handleLifecycleEvent(Lifecycle.Event.ON_PAUSE) }
+        compose.onNodeWithTag("mic").performTouchInput { up() }
+        compose.runOnIdle { lifecycleOwner.handleLifecycleEvent(Lifecycle.Event.ON_RESUME) }
+        compose.waitForIdle()
+
+        // Pressing again before the old recorder finishes closing must not open a second one.
+        press { longPress -> longPress + 300 }
+        assertEquals(1, recorderStarts)
+        assertEquals(emptyList<Boolean>(), stopCanceledArgs)
+        assertEquals(listOf("start", "cancel"), events)
+
+        stopDispatcher.scheduler.advanceUntilIdle()
+        compose.waitForIdle()
+        assertEquals(listOf(true), stopCanceledArgs)
+        assertEquals(false, noteFile.exists())
+
+        press { longPress -> longPress + 300 }
+        assertEquals(2, recorderStarts)
+        assertEquals(listOf("start", "cancel", "start", "finish"), events)
     }
 }

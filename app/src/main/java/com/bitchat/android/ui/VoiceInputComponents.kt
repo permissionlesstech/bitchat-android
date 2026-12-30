@@ -30,6 +30,9 @@ import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.bitchat.android.core.ui.component.paper.PaperIcons
 import com.bitchat.android.features.voice.VoiceRecorder
 import com.bitchat.android.onboarding.MicrophonePermission
@@ -38,10 +41,15 @@ import com.bitchat.android.onboarding.rememberPermissionRequester
 import com.bitchat.android.ui.media.VoiceNotePlayback
 import com.bitchat.android.ui.theme.BitchatMotion
 import com.bitchat.android.ui.theme.LocalPaperPalette
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 
@@ -113,7 +121,8 @@ fun VoiceRecordButton(
     onCancel: () -> Unit = {},
     /** Tapped where only a hold does something, or let go too early to have said anything. */
     onHoldNeeded: () -> Unit = {},
-    onProblem: (ComposerProblem) -> Unit = {}
+    onProblem: (ComposerProblem) -> Unit = {},
+    ioDispatcher: CoroutineDispatcher = Dispatchers.IO
 ) {
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
@@ -169,20 +178,39 @@ fun VoiceRecordButton(
         }
     }
 
-    // Last line of defence: if the button is removed while capturing — the cluster swapping to
-    // send, the sheet closing, the screen going away — release the recorder and tell the caller,
-    // so nothing is left holding the microphone or showing a recording UI.
-    DisposableEffect(Unit) {
-        onDispose {
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val latestLifecycleOwner = rememberUpdatedState(lifecycleOwner)
+    var cancelGeneration by remember { mutableIntStateOf(0) }
+    var stopJob by remember { mutableStateOf<Job?>(null) }
+
+    // Leaving the foreground or composition (screen lock, app switch, sheet closing) must never
+    // keep the microphone open or let an arm window or release tail finish in the background.
+    LifecycleResumeEffect(Unit, lifecycleOwner) {
+        onPauseOrDispose {
             ampJob?.cancel()
             ampJob = null
             if (isCapturing) {
+                val activeRecorder = recorder
+                val activePath = recordedFilePath
                 isCapturing = false
-                runCatching { recorder?.stop(canceled = true) }
                 recorder = null
                 recordedFilePath = null
+                cancelGeneration++
                 latestOnTrackFinger.value(null)
                 latestOnCancel.value()
+                if (scope.isActive) {
+                    stopJob = scope.launch(start = CoroutineStart.UNDISPATCHED) {
+                        withContext(NonCancellable + ioDispatcher) {
+                            runCatching { activeRecorder?.stop(canceled = true)?.delete() }
+                            activePath?.let { runCatching { File(it).delete() } }
+                        }
+                    }
+                } else {
+                    runCatching { activeRecorder?.stop(canceled = true)?.delete() }
+                    activePath?.let { runCatching { File(it).delete() } }
+                }
+            } else if (isPressed) {
+                cancelGeneration++
             }
         }
     }
@@ -223,15 +251,16 @@ fun VoiceRecordButton(
                     }
                 }
             }
-            .pointerInput(Unit) {
+            .pointerInput(cancelGeneration) {
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false)
+                    val startGeneration = cancelGeneration
                     // Guard 1: ignore anything arriving before the swap animation settled.
                     if (SystemClock.uptimeMillis() - composedAt < ArmDelayMs) {
                         return@awaitEachGesture
                     }
-                    // Guard 2: never start a second capture on top of a live one.
-                    if (isCapturing) return@awaitEachGesture
+                    // Guard 2: never start a second capture while one is live or still closing.
+                    if (isCapturing || stopJob?.isActive == true) return@awaitEachGesture
 
                     // Acknowledge the finger landing, before it is known to be a tap or a hold.
                     view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
@@ -249,6 +278,12 @@ fun VoiceRecordButton(
                         isPressed = false
                     }
                     if (stolenDuringArm) return@awaitEachGesture
+                    if (
+                        cancelGeneration != startGeneration ||
+                        !latestLifecycleOwner.value.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
+                    ) {
+                        return@awaitEachGesture
+                    }
                     val openWalkieTalkie = latestOnOpenWalkieTalkie.value
                     if (releasedEarly != null && openWalkieTalkie != null) {
                         // The walkie-talkie asks for the microphone itself, when its key is held.

@@ -133,8 +133,9 @@ playing mid-way.
   Leaving or being removed from the tuned group closes the screen, so that a hold
   never goes to another channel instead.
 - **Safety.** Closing the screen, retuning, the screen leaving composition, or
-  the app going to the background (including locking the phone) mid-hold always
-  closes the microphone and drops the audio. A touch gesture torn down mid-hold
+  the app pausing or stopping (including locking the phone) mid-hold or during
+  the release tail always closes the microphone, drops the audio, and discards
+  the interrupted take from the waveform. A touch gesture torn down mid-hold
   drops it too. The screen stays awake while open. Screen readers get a
   tap-to-start, tap-to-send action because they cannot hold.
 - **Headphones.** Without headphones the walkie-talkie plays out loud, by design.
@@ -213,9 +214,10 @@ watch-specific.
   or reject buzz for sent and cancelled.
 - **Listening.** The open walkie page claims the conversation as visible, so
   incoming live bursts auto-play exactly as they do in the watch chat.
-- **Safety.** Leaving the page, swiping away from it, or the app stopping
-  mid-hold always closes the microphone and drops the audio. The screen stays
-  awake while the page is showing.
+- **Safety.** Leaving the page, swiping away from it mid-hold, or the app
+  pausing, stopping, or leaving composition (including during the release tail)
+  always closes the microphone and drops the audio. The screen stays awake
+  while the page is showing.
 
 | Piece | File |
 | --- | --- |

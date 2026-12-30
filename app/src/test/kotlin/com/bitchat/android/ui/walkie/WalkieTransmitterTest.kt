@@ -31,16 +31,27 @@ class WalkieTransmitterTest {
         override val streamedLiveOverMesh: Boolean = isLive
     ) : WalkieRecorder {
         var starts = 0
+        var polls = 0
         val stops = mutableListOf<Boolean>()
+        var onFinishInput: (() -> Unit)? = null
+        var onStop: (() -> Unit)? = null
 
         override fun start(): File? {
             starts++
             return file
         }
 
-        override fun pollAmplitude(): Int = amplitude
+        override fun pollAmplitude(): Int {
+            polls++
+            return amplitude
+        }
+
+        override fun finishInput() {
+            onFinishInput?.invoke()
+        }
 
         override fun stop(canceled: Boolean): File? {
+            onStop?.invoke()
             stops += canceled
             if (canceled) file?.delete()
             return if (canceled) null else file
@@ -286,5 +297,106 @@ class WalkieTransmitterTest {
         assertEquals("aabbccddeeff0011", clip.burstIDHex)
         assertTrue(clip.streamedLiveOverMesh)
         assertTrue("fallback duration should reflect hold time", clip.durationMs >= 1_500L)
+    }
+
+    @Test
+    fun cancellingDuringSendingTailDiscardsAudioWithoutSending() = runTest {
+        val file = note()
+        val h = Harness(this, FakeRecorder(file))
+
+        h.transmitter.press()
+        runCurrent()
+        advanceTimeBy(2_000)
+        h.transmitter.release(cancel = false)
+        runCurrent()
+        assertTrue(h.transmitter.state.value is WalkieTransmitState.Sending)
+
+        advanceTimeBy(100)
+        h.transmitter.cancel()
+        advanceTimeBy(WalkieTalkieRules.RELEASE_TAIL_MS + 1)
+        runCurrent()
+
+        assertEquals(listOf(true), h.recorder.stops)
+        assertTrue(h.sent.isEmpty())
+        assertTrue(h.outcomes.isEmpty())
+        assertFalse(file.exists())
+        assertEquals(WalkieTransmitState.Idle, h.transmitter.state.value)
+        assertTrue(h.transmitter.press())
+    }
+
+    @Test
+    fun cancellingDuringOnAirStopsMeteringAndDropsAudioSilently() = runTest {
+        val file = note()
+        val h = Harness(this, FakeRecorder(file))
+
+        h.transmitter.press()
+        runCurrent()
+        advanceTimeBy(500)
+        val pollsBeforeCancel = h.recorder.polls
+        assertTrue(pollsBeforeCancel > 0)
+
+        h.transmitter.cancel()
+        runCurrent()
+        advanceTimeBy(1_000)
+
+        assertEquals(pollsBeforeCancel, h.recorder.polls)
+        assertEquals(0f, h.transmitter.micLevel.value)
+        assertEquals(listOf(true), h.recorder.stops)
+        assertTrue(h.sent.isEmpty())
+        assertTrue(h.outcomes.isEmpty())
+        assertFalse(file.exists())
+        assertEquals(WalkieTransmitState.Idle, h.transmitter.state.value)
+    }
+
+    @Test
+    fun cancellingBeforeStartOrDuringFinalizationResetsToIdleWithoutSending() = runTest {
+        val preStart = Harness(this, FakeRecorder(note()))
+        assertTrue(preStart.transmitter.press())
+        preStart.transmitter.cancel()
+        runCurrent()
+
+        assertEquals(0, preStart.recorder.starts)
+        assertTrue(preStart.sent.isEmpty())
+        assertTrue(preStart.outcomes.isEmpty())
+        assertEquals(WalkieTransmitState.Idle, preStart.transmitter.state.value)
+
+        // Cancelling while finishInput() drains the live encoder must still stop as canceled (live CANCELED, not END).
+        val drainFile = folder.newFile("voice_note_drain.m4a").apply { writeBytes(byteArrayOf(1, 2, 3)) }
+        val midDrainRecorder = FakeRecorder(drainFile)
+        val midDrain = Harness(this, midDrainRecorder)
+        midDrainRecorder.onFinishInput = { midDrain.transmitter.cancel() }
+
+        assertTrue(midDrain.transmitter.press())
+        runCurrent()
+        advanceTimeBy(2_000)
+        midDrain.transmitter.release(cancel = false)
+        advanceTimeBy(WalkieTalkieRules.RELEASE_TAIL_MS + 1)
+        runCurrent()
+
+        assertEquals(listOf(true), midDrain.recorder.stops)
+        assertTrue(midDrain.sent.isEmpty())
+        assertTrue(midDrain.outcomes.isEmpty())
+        assertFalse(drainFile.exists())
+        assertEquals(WalkieTransmitState.Idle, midDrain.transmitter.state.value)
+
+        // Cancelling after finishInput() while stop() is already running must still drop the file without sending.
+        val stopFile = folder.newFile("voice_note_stop.m4a").apply { writeBytes(byteArrayOf(4, 5, 6)) }
+        val midStopRecorder = FakeRecorder(stopFile)
+        val midStop = Harness(this, midStopRecorder)
+        midStopRecorder.onStop = { midStop.transmitter.cancel() }
+
+        assertTrue(midStop.transmitter.press())
+        runCurrent()
+        advanceTimeBy(2_000)
+        midStop.transmitter.release(cancel = false)
+        advanceTimeBy(WalkieTalkieRules.RELEASE_TAIL_MS + 1)
+        runCurrent()
+
+        assertEquals(listOf(false), midStop.recorder.stops)
+        assertTrue(midStop.sent.isEmpty())
+        assertTrue(midStop.outcomes.isEmpty())
+        assertFalse(stopFile.exists())
+        assertEquals(WalkieTransmitState.Idle, midStop.transmitter.state.value)
+        assertTrue(midStop.transmitter.press())
     }
 }

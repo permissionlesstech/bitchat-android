@@ -160,7 +160,9 @@ more than one screen there, not here.
   own attachment, and none shows in another chat.
 - **Nothing sends itself.** A voice note goes out only when the finger lifts. A red ring around the
   microphone fills over the 10 seconds, the last three count down ("3 s left"), and then the field
-  says "Full. Let go to send", except over the cancel button. Sliding away still cancels. With large text the word "Cancel" gives way
+  says "Full. Let go to send", except over the cancel button. Sliding away still cancels. Pausing the
+  app, locking the screen, or closing the composer cancels an active recording (including during
+  arming and the release tail) and deletes the unfinished clip. With large text the word "Cancel" gives way
   first, so the time never wraps. A tap where there is no walkie-talkie shows "Hold to record".
 - **Nothing fails silently.** What went wrong with a picked photo, video or file or the microphone shows in a
   card above the field, and what is wrong with the camera in place of its picture, with "Open settings" where only the system settings help. A first private photo
