@@ -504,6 +504,49 @@ class MediaCaptureSheetTest {
     }
 
     @Test
+    fun `stopping the app during a live broadcast closes even when saving the file fails`() {
+        val owner = prepareCapture()
+        val running = AtomicBoolean(false)
+        val stopped = CountDownLatch(1)
+        val streamed = mutableListOf<String>()
+        var closes = 0
+        lateinit var capture: LiveVideoCapture
+        try {
+            compose.setContent {
+                Sheet(
+                    channel = null,
+                    canGoLive = true,
+                    owner = owner,
+                    onStreamEnded = { _, _, path -> streamed += path },
+                    onClose = { closes++ }
+                ) { _, _, _, _ ->
+                    mockCapture(
+                        elapsedMs = 2_000L,
+                        onStats = { running.set(true) },
+                        onStart = { File("live_no_file.mp4") },
+                        onStop = { canceled ->
+                            if (!canceled) stopped.countDown()
+                            null
+                        }
+                    ).also { capture = it }
+                }
+            }
+            tap(R.string.media_tray_go_live)
+            tapShutter()
+            awaitMain { running.get() }
+            compose.mainClock.autoAdvance = false
+            owner.emit(Lifecycle.Event.ON_STOP)
+            assertTrue("Active live stream must stop on ON_STOP", stopped.await(3, TimeUnit.SECONDS))
+            awaitMain { closes == 1 }
+            verify(capture, times(1)).stop(false)
+            assertTrue(streamed.isEmpty())
+            assertEquals(0, ShadowToast.shownToastCount())
+        } finally {
+            compose.mainClock.autoAdvance = true
+        }
+    }
+
+    @Test
     fun `stopping the app while capture is starting cancels it without lockout or toast`() {
         val owner = prepareCapture()
         val entered = CountDownLatch(1)

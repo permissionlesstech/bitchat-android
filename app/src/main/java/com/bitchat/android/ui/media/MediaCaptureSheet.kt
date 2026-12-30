@@ -340,7 +340,9 @@ internal fun MediaCaptureSheet(
                 if (!canceled && !suppressToasts && !disposed.get()) {
                     if (tooShort) toast(R.string.video_too_short) else if (!wasLive) toast(R.string.video_prepare_failed)
                 }
-                if (!disposed.get()) resetCaptureState()
+                if (!disposed.get()) {
+                    if (wasLive && !canceled && !tooShort) dismiss() else resetCaptureState()
+                }
                 return@launch
             }
             if (wasLive) {
