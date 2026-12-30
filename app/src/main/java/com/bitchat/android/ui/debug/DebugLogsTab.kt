@@ -151,7 +151,7 @@ private fun TorStatusCard() {
     val status by tor.statusFlow.collectAsStateWithLifecycle()
     val display = torStatusDisplay(status)
     DebugCard {
-        val port = status.socksPort ?: tor.currentSocksAddress()?.port
+        val port = (status.socksPort ?: tor.currentSocksAddress()?.port)?.takeIf { it > 0 }
         PaperRow(
             title = stringResource(R.string.about_tor_title),
             subtitle = when {

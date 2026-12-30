@@ -34,6 +34,8 @@ class ArtiTorManagerCircuitHealthRobolectricTest {
     private var duringStart: () -> Unit = {}
 
     private val proxy: ArtiProxy = mock {
+        doAnswer { 45120 }.on { boundSocksPort }
+        doAnswer { "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef" }.on { activeAuthSecret }
         doAnswer {
             startCalls++
             duringStart()
@@ -45,7 +47,10 @@ class ArtiTorManagerCircuitHealthRobolectricTest {
     fun setUp() = TorPreferenceManager.set(application, TorMode.ON)
 
     @After
-    fun tearDown() = TorPreferenceManager.set(application, TorMode.ON)
+    fun tearDown() {
+        OkHttpProvider.configureSocksAuth(0, null)
+        TorPreferenceManager.set(application, TorMode.ON)
+    }
 
     @Test
     fun `a destination that always refuses while others work leaves tor alone`() = withRunningTor { tor ->
@@ -287,10 +292,8 @@ class ArtiTorManagerCircuitHealthRobolectricTest {
     }
 
     private fun assertTorIsTheOnlyRoute(tor: ArtiTorManager) {
-        assertEquals(
-            InetSocketAddress("127.0.0.1", ArtiTorManager.DEFAULT_SOCKS_PORT),
-            tor.currentSocksAddress()
-        )
+        val address = tor.currentSocksAddress()
+        assertTrue("Tor route must stay on a non-null loopback SOCKS address", address != null && address.address.isLoopbackAddress)
     }
 
     private companion object {

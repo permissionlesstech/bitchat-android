@@ -40,11 +40,12 @@ object ArtiNative {
     external fun initialize(dataDir: String): Int
 
     /**
-     * Start SOCKS proxy on specified port
-     * @param port Port number for SOCKS proxy (e.g., 9050)
-     * @return 0 on success, error code otherwise
+     * Start authenticated loopback SOCKS5 proxy on specified port (0 for kernel-assigned ephemeral port).
+     * @param port Port number for SOCKS proxy (0..65535)
+     * @param authSecret Per-launch RFC 1929 password required from local clients (1..255 UTF-8 bytes)
+     * @return Bound TCP port (1..65535) on success, negative error code otherwise
      */
-    external fun startSocksProxy(port: Int): Int
+    external fun startSocksProxy(port: Int, authSecret: String): Int
 
     /**
      * Toggle Arti's dormant power-saving mode (`DormantMode::Soft` when true,

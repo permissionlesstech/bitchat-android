@@ -20,6 +20,7 @@ import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -38,6 +39,11 @@ class ArtiTorManagerRestartRobolectricTest {
 
     private val application: Application = ApplicationProvider.getApplicationContext()
 
+    @After
+    fun tearDown() {
+        OkHttpProvider.configureSocksAuth(0, null)
+    }
+
     /** Records proxy calls; the first [failFirstStarts] starts throw a non-bind failure. */
     private class ProxyProbe(var failFirstStarts: Int = 0) {
         var duringStart: () -> Unit = {}
@@ -48,6 +54,8 @@ class ArtiTorManagerRestartRobolectricTest {
             private set
 
         val proxy: ArtiProxy = mock {
+            doAnswer { if (running) 45120 else 0 }.on { boundSocksPort }
+            doAnswer { if (running) "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef" else null }.on { activeAuthSecret }
             doAnswer {
                 startCalls++
                 duringStart()

@@ -12,7 +12,6 @@ import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Before
 import org.junit.Test
@@ -26,15 +25,10 @@ import org.robolectric.RobolectricTestRunner
 @RunWith(RobolectricTestRunner::class)
 class ArtiTorManagerBindRetryRobolectricTest {
 
-    private companion object {
-        const val DEFAULT_PORT = ArtiTorManager.DEFAULT_SOCKS_PORT
-        const val MAX_BIND_RETRIES = ArtiTorManager.MAX_BIND_ATTEMPTS
-
-    }
-
     private val application: Application = ApplicationProvider.getApplicationContext()
-    private val occupiedPorts = mutableSetOf<Int>()
-    private val startAttempts = mutableListOf<Int>()
+    private val requestedPorts = mutableListOf<Int>()
+    private var nextBoundPort = 43100
+    private var failBind = false
     private var listeningPort: Int? = null
 
     @Before
@@ -44,61 +38,58 @@ class ArtiTorManagerBindRetryRobolectricTest {
 
     @After
     fun restoreDefaultTorMode() {
+        OkHttpProvider.configureSocksAuth(0, null)
         TorPreferenceManager.set(application, TorMode.ON)
     }
 
     @Test
-    fun `bind failure moves the listener onto the advertised SOCKS port`() = runTest {
-        occupiedPorts += DEFAULT_PORT
-
+    fun `proxy requests ephemeral port 0 and publishes bound port only after start succeeds`() = runTest {
         val manager = managerWithTorOn()
 
-        assertEquals(listOf(DEFAULT_PORT, DEFAULT_PORT + 1), startAttempts)
-        assertEquals(DEFAULT_PORT + 1, listeningPort)
-        assertEquals(listeningPort, manager.currentSocksAddress()?.port)
+        assertEquals(listOf(ArtiTorManager.EPHEMERAL_SOCKS_PORT), requestedPorts)
+        assertEquals(43101, listeningPort)
+        assertEquals(43101, manager.currentSocksAddress()?.port)
+        assertEquals(43101, manager.statusFlow.value.socksPort)
     }
 
     @Test
-    fun `tor off and on after a bind failure listens on the advertised default port`() = runTest {
-        occupiedPorts += DEFAULT_PORT
+    fun `tor off and on rotates ephemeral port and clears socksAddr when stopped`() = runTest {
         val manager = managerWithTorOn()
-        occupiedPorts.clear()
+        assertEquals(43101, manager.currentSocksAddress()?.port)
 
         manager.applyMode(application, TorMode.OFF)
         assertNull(manager.currentSocksAddress())
         manager.applyMode(application, TorMode.ON)
 
-        assertEquals(DEFAULT_PORT, listeningPort)
-        assertEquals(DEFAULT_PORT, manager.currentSocksAddress()?.port)
+        assertEquals(43102, listeningPort)
+        assertEquals(43102, manager.currentSocksAddress()?.port)
     }
 
     @Test
-    fun `exhausted bind retries stay fail closed after trying each port once`() = runTest {
-        val triedPorts = (DEFAULT_PORT..DEFAULT_PORT + MAX_BIND_RETRIES).toList()
-        occupiedPorts += triedPorts
+    fun `failed bind stays fail closed on port 0 instead of advertising squattable port`() = runTest {
+        failBind = true
 
         val manager = managerWithTorOn()
 
-        assertEquals(triedPorts, startAttempts)
         assertNull(listeningPort)
         assertEquals(ArtiTorManager.TorState.ERROR, manager.statusFlow.value.state)
         assertFalse(manager.statusFlow.value.running)
+        assertNull(manager.statusFlow.value.socksPort)
         assertFalse(manager.isProxyEnabled())
-        // A published SOCKS address keeps HTTP clients on the dead proxy instead of going direct.
-        assertNotNull(manager.currentSocksAddress())
+        assertEquals(ArtiTorManager.FAIL_CLOSED_SOCKS_ADDRESS, manager.currentSocksAddress())
     }
 
     @Test
-    fun `tor starts by itself once a port is free again`() = runTest {
-        occupiedPorts += DEFAULT_PORT..DEFAULT_PORT + MAX_BIND_RETRIES
+    fun `tor starts by itself on scheduled retry after transient bind failure`() = runTest {
+        failBind = true
         val manager = managerWithTorOn()
-        occupiedPorts.clear()
+        failBind = false
 
         advanceTimeBy(ArtiTorManager.FIRST_START_RETRY_MS + 1)
         runCurrent()
 
-        assertEquals(DEFAULT_PORT, listeningPort)
-        assertEquals(DEFAULT_PORT, manager.currentSocksAddress()?.port)
+        assertEquals(43101, listeningPort)
+        assertEquals(43101, manager.currentSocksAddress()?.port)
     }
 
     private suspend fun TestScope.managerWithTorOn(): ArtiTorManager {
@@ -112,19 +103,28 @@ class ArtiTorManagerBindRetryRobolectricTest {
         return manager
     }
 
-    /** Behaves like ArtiProxy: the port is fixed at construction and bound by start(). */
-    private fun fakeProxy(port: Int): ArtiProxy {
+    private fun fakeProxy(requestedPort: Int): ArtiProxy {
         val proxy = mock<ArtiProxy>()
+        var boundPort = 0
+        var secret: String? = null
+        whenever(proxy.boundSocksPort).doAnswer { boundPort }
+        whenever(proxy.activeAuthSecret).doAnswer { secret }
         doAnswer {
-            startAttempts += port
-            if (port in occupiedPorts) {
-                throw ArtiException("Failed to bind SOCKS proxy to port $port (port already in use)")
+            requestedPorts += requestedPort
+            if (failBind) {
+                boundPort = 0
+                secret = null
+                throw ArtiException("Failed to bind SOCKS proxy to port $requestedPort")
             }
-            listeningPort = port
+            boundPort = ++nextBoundPort
+            secret = "secret-$boundPort"
+            listeningPort = boundPort
             null
         }.whenever(proxy).start()
         doAnswer {
-            if (listeningPort == port) listeningPort = null
+            if (listeningPort == boundPort) listeningPort = null
+            boundPort = 0
+            secret = null
             null
         }.whenever(proxy).stop()
         return proxy
