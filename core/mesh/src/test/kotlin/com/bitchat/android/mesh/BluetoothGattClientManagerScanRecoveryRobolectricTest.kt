@@ -7,6 +7,7 @@ import android.bluetooth.le.ScanCallback
 import android.bluetooth.le.ScanFilter
 import android.bluetooth.le.ScanSettings
 import android.content.Context
+import com.bitchat.android.diagnostics.DebugSettingsManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.cancel
@@ -14,6 +15,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestCoroutineScheduler
 import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertSame
 import org.junit.Before
 import org.junit.Test
@@ -27,9 +29,11 @@ import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
 class BluetoothGattClientManagerScanRecoveryRobolectricTest {
     private val scheduler = TestCoroutineScheduler()
     private val scope = CoroutineScope(StandardTestDispatcher(scheduler))
@@ -40,6 +44,8 @@ class BluetoothGattClientManagerScanRecoveryRobolectricTest {
     fun setUp() {
         val adapter = mock<BluetoothAdapter> {
             on { isEnabled } doReturn true
+            on { isLeCodedPhySupported } doReturn true
+            on { isLeExtendedAdvertisingSupported } doReturn true
             on { bluetoothLeScanner } doReturn scanner
         }
         val bluetoothManager = mock<BluetoothManager> {
@@ -61,6 +67,7 @@ class BluetoothGattClientManagerScanRecoveryRobolectricTest {
         val powerManager = mock<PowerManager> {
             on { profile } doReturn MutableStateFlow(continuousProfile)
             on { getScanSettings() } doReturn ScanSettings.Builder().build()
+            on { getScanSettings(true) } doReturn ScanSettings.Builder().setLegacy(false).build()
         }
         manager = BluetoothGattClientManager(
             context,
@@ -115,6 +122,23 @@ class BluetoothGattClientManagerScanRecoveryRobolectricTest {
         callback.onScanFailed(ScanCallback.SCAN_FAILED_INTERNAL_ERROR)
 
         verify(scanner).stopScan(callback)
+    }
+
+    @Test
+    fun `continuous scan stays legacy until opt in and returns to legacy when disabled`() {
+        val settings = DebugSettingsManager.getInstance()
+        try {
+            for (mode in listOf(BleLongRangeMode.ADAPTIVE, BleLongRangeMode.OFF)) {
+                allowNextScanStart()
+                settings.setBleLongRangeMode(mode)
+                scheduler.runCurrent()
+            }
+            val scans = argumentCaptor<ScanSettings>()
+            verify(scanner, times(3)).startScan(any<List<ScanFilter>>(), scans.capture(), any<ScanCallback>())
+            assertEquals(listOf(true, false, true), scans.allValues.map { it.legacy })
+        } finally {
+            settings.setBleLongRangeMode(BleLongRangeMode.OFF)
+        }
     }
 
     private fun startedCallback(): ScanCallback {

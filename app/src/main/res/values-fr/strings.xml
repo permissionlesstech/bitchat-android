@@ -1235,4 +1235,12 @@
     <string name="channel_share_precision_title">Partager un canal de localisation précis ?</string>
     <string name="channel_share_precision_message">Ce canal couvre une petite zone. Une invitation envoyée par SMS est visible par l’opérateur et les deux appareils — elle révèle un intérêt pour ce lieu, pas seulement que quelqu’un utilise bitchat.</string>
     <string name="channel_share_precision_confirm">Partager quand même</string>
+    <string name="location_bluetooth_long_range_subtitle">Bluetooth longue portée • env. %1$s</string>
+    <string name="location_bluetooth_long_range_wifi_subtitle">Bluetooth longue portée • Wifi • env. %1$s</string>
+    <string name="mesh_long_range_badge">longue portée</string>
+    <string name="mesh_long_range_all_coded">Connecté en longue portée (Coded PHY)</string>
+    <string name="mesh_long_range_some_coded">Certaines connexions en longue portée (Coded PHY)</string>
+    <string name="mesh_long_range_waiting">Longue portée active • en attente de pairs à proximité</string>
+    <string name="mesh_long_range_standard_links">Les pairs connectés utilisent le Bluetooth standard</string>
+    <string name="mesh_long_range_unsupported">Longue portée non prise en charge par ce téléphone • Bluetooth standard</string>
 </resources>

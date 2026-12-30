@@ -1,5 +1,6 @@
 package com.bitchat.android.mesh
 
+import android.annotation.SuppressLint
 import android.bluetooth.*
 import android.bluetooth.le.BluetoothLeScanner
 import android.bluetooth.le.ScanCallback
@@ -8,9 +9,14 @@ import android.bluetooth.le.ScanResult
 import android.content.Context
 import android.os.ParcelUuid
 import android.util.Log
+import com.bitchat.android.diagnostics.DebugScanResult
+import com.bitchat.android.diagnostics.DebugSettingsManager
 import com.bitchat.android.protocol.BitchatPacket
 import com.bitchat.android.util.AppConstants
 import com.bitchat.android.util.toHexString
+import java.util.*
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
@@ -18,14 +24,10 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import java.util.*
-import java.util.concurrent.atomic.AtomicBoolean
-import com.bitchat.android.diagnostics.DebugSettingsManager
-import com.bitchat.android.diagnostics.DebugScanResult
 
 /**
  * Manages GATT client operations, scanning, and client-side connections.
@@ -43,6 +45,10 @@ class BluetoothGattClientManager(
 ) {
     
     companion object {
+        private const val RSSI_POLL_INTERVAL_MS = 5_000L        // connected-link RSSI sampling (local HCI read, no airtime)
+        private const val CODED_RETRY_AFTER_MS = 20_000L        // MAX_RANGE: retry a refused/overridden Coded request once
+        private const val MAX_CODED_REQUESTS_PER_LINK = 2
+        private const val PHY_REREAD_DELAY_MS = 2_000L         // re-read PHY after an adaptive request
         private const val TAG = "BluetoothGattClientManager"
         // Self-healing scan recovery tuning
         private const val SCAN_RETRY_BASE_MS = 3_000L          // base backoff for transient scan failures
@@ -55,11 +61,55 @@ class BluetoothGattClientManager(
     }
     
     // Core Bluetooth components
+    /** Per client link PHY bookkeeping; lives as long as the GATT connection. */
+    private class ClientPhyState(
+        val linkID: String,
+        val gatt: BluetoothGatt,
+        /** Scan RSSI when the connection was started (diagnostics only). */
+        val initialRssi: Int?
+    ) {
+        /** Spaces out repeated requests when the remote ignores or refuses them. */
+        val backoff = PhyRequestBackoff()
+        val adaptive = AdaptivePhyController { BleAdaptiveSettings.current() }
+        @Volatile var txPhy: Int = 0
+        @Volatile var rxPhy: Int = 0
+        @Volatile var codedRequests: Int = 0
+        @Volatile var lastRequestAt: Long = 0L
+        var rssiJob: Job? = null
+        val isCoded: Boolean get() = txPhy == BluetoothDevice.PHY_LE_CODED && rxPhy == BluetoothDevice.PHY_LE_CODED
+    }
+
+    private val clientPhyStates = ConcurrentHashMap<String, ClientPhyState>()
+    private fun longRangeMode(): BleLongRangeMode =
+        try {
+            DebugSettingsManager.getInstance().bleLongRangeMode.value
+        } catch (_: Exception) {
+            BleLongRangeMode.DEFAULT
+        }
+
+    private fun codedCoding(): BleCodedCoding =
+        try {
+            com.bitchat.android.diagnostics.DebugSettingsManager.getInstance().bleCodedCoding.value
+        } catch (_: Exception) {
+            BleCodedCoding.DEFAULT
+        }
+
+    private fun capabilities(): BleRadioCapabilities =
+        BleRadioCapabilities.detect(bluetoothAdapter).also { BleLinkDiagnostics.setCapabilities(it) }
+
+    @Volatile private var extendedScan = false
+    internal fun closePhy(id: String, address: String, status: Int?) {
+        val state = clientPhyStates.remove(id) ?: return
+        state.rssiJob?.cancel()
+        BleLinkDiagnostics.onLinkClosed(id, address, status)
+    }
+
     private val bluetoothManager: BluetoothManager = 
         context.getSystemService(Context.BLUETOOTH_SERVICE) as BluetoothManager
     private val bluetoothAdapter: BluetoothAdapter? = bluetoothManager.adapter
     // Android hands out no scanner while Bluetooth is off, so never keep one.
     private val bleScanner: BluetoothLeScanner? get() = bluetoothAdapter?.bluetoothLeScanner
+
 
     /**
      * Public: Connect to a device by MAC address (for debug UI / test hooks)
@@ -182,8 +232,16 @@ class BluetoothGattClientManager(
         )
         run = newRun
         newRun.launch {
-            powerManager.profile.map { it.mode to it.ble }.distinctUntilChanged()
-                .collectLatest { (_, schedule) -> scan(schedule) }
+            combine(powerManager.profile, DebugSettingsManager.getInstance().bleLongRangeMode) { profile, mode ->
+                Triple(profile.mode, profile.ble, mode)
+            }.distinctUntilChanged()
+                .collectLatest { (_, schedule, _) ->
+                    try {
+                        scan(schedule)
+                    } finally {
+                        if (newRun === run) onScanStateChanged(false)
+                    }
+                }
         }
         return true
     }
@@ -196,6 +254,7 @@ class BluetoothGattClientManager(
         val ended = run ?: return
         run = null
         ended.cancel()
+        clientPhyStates.forEach { (id, state) -> closePhy(id, state.gatt.device.address, null) }
         onScanStateChanged(false)
 
         val abandoned = synchronized(attempts) {
@@ -285,7 +344,11 @@ class BluetoothGattClientManager(
                 // The stack keeps a registration that fails after startScan; release it regardless
                 // of the flag so the next start doesn't report already-started.
                 stopScanning(force = true)
-
+                if (extendedScan && errorCode != 6 && errorCode != ScanCallback.SCAN_FAILED_ALREADY_STARTED) {
+                    BleLinkDiagnostics.onExtendedScanRejected(errorCode)
+                    scheduleScanRestart("legacy-fallback", SCAN_RETRY_BASE_MS)
+                    return
+                }
                 when (errorCode) {
                     1 -> {
                         // Already started: the stack thought a scan was running. It was stopped
@@ -321,11 +384,21 @@ class BluetoothGattClientManager(
             lastScanStartTime = currentTime
             isCurrentlyScanning = true
             
-            scanner.startScan(scanFilters, powerManager.getScanSettings(), scanCallback)
+            extendedScan = BleLongRangePolicy.shouldUseExtendedScan(
+                longRangeMode(), capabilities(), BleLinkDiagnostics.isExtendedScanRejected()
+            )
+            scanner.startScan(scanFilters, powerManager.getScanSettings(extendedScan), scanCallback)
+            BleLinkDiagnostics.onScanMode(
+                if (extendedScan) BleLinkDiagnostics.ScanMode.EXTENDED_ALL_PHYS else BleLinkDiagnostics.ScanMode.LEGACY_1M
+            )
             Log.i(TAG, "BLE scan started")
         } catch (e: Exception) {
             Log.e(TAG, "Exception starting scan: ${e.message}")
             isCurrentlyScanning = false
+            if (extendedScan) {
+                BleLinkDiagnostics.onExtendedScanRejected(ScanCallback.SCAN_FAILED_FEATURE_UNSUPPORTED)
+                scheduleScanRestart("legacy-fallback", SCAN_RETRY_BASE_MS)
+            }
         }
     }
     
@@ -334,6 +407,7 @@ class BluetoothGattClientManager(
      */
     private fun stopScanning(force: Boolean = false): Unit = synchronized(scanLock) {
         if (!isCurrentlyScanning && !force) return@synchronized
+        BleLinkDiagnostics.onScanMode(BleLinkDiagnostics.ScanMode.STOPPED)
         // Without a scanner Bluetooth is off, which has already ended the scan.
         isCurrentlyScanning = false
         lastScanStopTime = System.currentTimeMillis()
@@ -410,6 +484,10 @@ class BluetoothGattClientManager(
             return
         }
 
+        val isLegacy = result.isLegacy
+        val primaryPhy = result.primaryPhy
+        val heardOnCoded = !isLegacy && primaryPhy == BluetoothDevice.PHY_LE_CODED
+        BleLinkDiagnostics.onScanResult(isLegacy, primaryPhy, rssi)
         // Proof the scanner is alive and finding our network: refresh liveness and clear backoff.
         lastScanResultTime = System.currentTimeMillis()
         scanRetryCount = 0
@@ -441,6 +519,7 @@ class BluetoothGattClientManager(
                         deviceName = device.name,
                         deviceAddress = deviceAddress,
                         rssi = rssi,
+                        primaryPhy = primaryPhy, isLegacy = isLegacy,
                         peerID = peerID
                     )
                 )
@@ -448,7 +527,7 @@ class BluetoothGattClientManager(
         }
 
         // Power-aware RSSI filtering
-        if (rssi < powerManager.getRSSIThreshold()) {
+        if (rssi < BleLongRangePolicy.connectRssiThreshold(longRangeMode(), powerManager.profile.value.mode, heardOnCoded)) {
             return
         }
         
@@ -480,7 +559,7 @@ class BluetoothGattClientManager(
         
         // Add pending connection and start connection
         if (connectionTracker.addPendingConnection(deviceAddress)) {
-            connectToDevice(device, rssi, peerID)
+            connectToDevice(device, rssi, peerID, primaryPhy)
         }
     }
     
@@ -489,7 +568,7 @@ class BluetoothGattClientManager(
      */
     @Suppress("DEPRECATION")
     @OptIn(kotlinx.coroutines.DelicateCoroutinesApi::class)
-    private fun connectToDevice(device: BluetoothDevice, rssi: Int, peerID: String? = null) {
+    private fun connectToDevice(device: BluetoothDevice, rssi: Int, peerID: String? = null, advertisedPhy: Int? = null) {
         val run = run ?: return
         if (!permissionManager.hasBluetoothPermissions()) return
 
@@ -515,6 +594,7 @@ class BluetoothGattClientManager(
                     linkID = linkID
                 )
                 connectionTracker.addDeviceConnection(deviceAddress, deviceConn)?.let {
+                    closePhy(it.linkID, deviceAddress, null)
                     delegate?.onDeviceDisconnected(it.device, it.linkID, it.observedPeerID)
                 }
                 if (disconnected.get() || !run.isActive) {
@@ -523,6 +603,10 @@ class BluetoothGattClientManager(
                         ?.let { connectionTracker.closeClientConnections(listOf(it)) }
                     return
                 }
+                BleLinkDiagnostics.onLinkOpened(linkID, deviceAddress, isClient = true, advertisedPhy, rssi)
+                BleLinkDiagnostics.onLinkState(linkID, "negotiating")
+                clientPhyStates[linkID] = ClientPhyState(linkID, gatt, rssi.takeIf { it != Int.MIN_VALUE })
+                readLinkPhy(gatt)
                 gatt.discoverServices()
             }
 
@@ -566,6 +650,7 @@ class BluetoothGattClientManager(
                     }
                 } else if (newState == BluetoothProfile.STATE_DISCONNECTED) {
                     disconnected.set(true)
+                closePhy(linkID, deviceAddress, status)
                     endAttempt(attempt)
                     if (status != BluetoothGatt.GATT_SUCCESS) {
                         Log.w(TAG, "Disconnected from $deviceAddress with error status $status (client)")
@@ -685,7 +770,12 @@ class BluetoothGattClientManager(
                                     delay(200)
                                     if (!disconnected.get() && connectionTracker.isLinkCurrent(deviceAddress, linkID)) {
                                         Log.i(TAG, "Connected to $deviceAddress (client)")
+                                        BleLinkDiagnostics.onLinkState(linkID, "connected")
                                         delegate?.onDeviceConnected(device, linkID, isClient = true)
+                                        clientPhyStates[linkID]?.let { state ->
+                                            requestInitialPhy(state)
+                                            startRssiPolling(state)
+                                        }
                                     }
                                 }
                             } else {
@@ -710,8 +800,22 @@ class BluetoothGattClientManager(
                 }
             }
             
+            override fun onPhyUpdate(gatt: BluetoothGatt, txPhy: Int, rxPhy: Int, status: Int) {
+                onLinkPhy(linkID, txPhy, rxPhy, status, fromUpdate = true)
+            }
+
+            override fun onPhyRead(gatt: BluetoothGatt, txPhy: Int, rxPhy: Int, status: Int) {
+                onLinkPhy(linkID, txPhy, rxPhy, status, fromUpdate = false)
+            }
+
+            override fun onReadRemoteRssi(gatt: BluetoothGatt, rssi: Int, status: Int) {
+                if (status != BluetoothGatt.GATT_SUCCESS) return
+                onLinkRssi(linkID, deviceAddress, rssi)
+            }
+
             override fun onCharacteristicChanged(gatt: BluetoothGatt, characteristic: BluetoothGattCharacteristic) {
                 if (disconnected.get() || !run.isActive) return
+                BleLinkDiagnostics.onReceived(linkID)
                 val value = characteristic.value
                 val packet = BitchatPacket.fromBinaryData(value)
                 if (packet != null) {
@@ -736,7 +840,12 @@ class BluetoothGattClientManager(
         }
         
         try {
-            val gatt = device.connectGatt(context, false, gattCallback, BluetoothDevice.TRANSPORT_LE)
+            val mask = BleLongRangePolicy.connectPhyMask(longRangeMode(), capabilities(), advertisedPhy)
+            val gatt = if (mask != BluetoothDevice.PHY_LE_1M_MASK) {
+                device.connectGatt(context, false, gattCallback, BluetoothDevice.TRANSPORT_LE, mask)
+            } else {
+                device.connectGatt(context, false, gattCallback, BluetoothDevice.TRANSPORT_LE)
+            }
             if (gatt == null) {
                 Log.e(TAG, "connectGatt returned null for $deviceAddress")
                 endAttempt(attempt)
@@ -753,7 +862,188 @@ class BluetoothGattClientManager(
             endAttempt(attempt)
         }
     }
-    
+
+    private fun onLinkPhy(linkID: String, txPhy: Int, rxPhy: Int, status: Int, fromUpdate: Boolean) {
+        clientPhyStates[linkID]?.let { state ->
+            if (status == BluetoothGatt.GATT_SUCCESS) {
+                state.txPhy = txPhy
+                state.rxPhy = rxPhy
+            }
+            if (status == BluetoothGatt.GATT_SUCCESS) state.backoff.onPhy(state.isCoded)
+        }
+        BleLinkDiagnostics.onPhy(linkID, txPhy, rxPhy, status, fromUpdate)
+    }
+
+    @SuppressLint("MissingPermission") // guarded by hasBluetoothPermissions()
+    private fun readLinkPhy(gatt: BluetoothGatt) {
+        if (!permissionManager.hasBluetoothPermissions()) return
+        try { gatt.readPhy() } catch (_: Exception) { }
+    }
+
+    @SuppressLint("MissingPermission") // guarded by hasBluetoothPermissions()
+    private fun requestPhy(state: ClientPhyState, coded: Boolean, reason: String? = null) {
+        if (!permissionManager.hasBluetoothPermissions()) return
+        reason?.let {
+            BleLinkDiagnostics.event(
+                "Adaptive: client ${state.gatt.device.address} -> ${if (coded) "Coded" else "1M"} ($it)"
+            )
+        }
+        try {
+            state.lastRequestAt = System.currentTimeMillis()
+            if (coded) {
+                state.codedRequests++
+                val coding = codedCoding()
+                BleLinkDiagnostics.onPhyRequested(state.linkID, "Coded ${coding.label}")
+                state.gatt.setPreferredPhy(
+                    BluetoothDevice.PHY_LE_CODED_MASK,
+                    BluetoothDevice.PHY_LE_CODED_MASK,
+                    BleLongRangePolicy.phyOption(coding)
+                )
+            } else {
+                BleLinkDiagnostics.onPhyRequested(state.linkID, "1M")
+                state.gatt.setPreferredPhy(
+                    BluetoothDevice.PHY_LE_1M_MASK,
+                    BluetoothDevice.PHY_LE_1M_MASK,
+                    BluetoothDevice.PHY_OPTION_NO_PREFERRED
+                )
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "setPreferredPhy failed: ${e.message}")
+        }
+    }
+
+    private fun requestInitialPhy(state: ClientPhyState) {
+        when (longRangeMode()) {
+            BleLongRangeMode.MAX_RANGE ->
+                if (capabilities().leCodedPhy && !state.isCoded) requestPhy(state, coded = true)
+            // ADAPTIVE decides from the first link RSSI reading (see onLinkRssi), not the scan RSSI:
+            // advertisement RSSI was measured 20+ dB away from link RSSI on real devices.
+            BleLongRangeMode.ADAPTIVE -> Unit
+            BleLongRangeMode.OFF -> Unit
+        }
+    }
+
+    private fun applyDecision(state: ClientPhyState, decision: AdaptivePhyController.Decision, rssi: Int?) {
+        if (!state.backoff.allow(decision.target, System.currentTimeMillis())) return
+        val coded = decision.target == AdaptivePhyController.Target.CODED
+        requestPhy(state, coded, reasonText(decision.reason, rssi))
+        // Some remotes change nothing without a callback: re-read so the state is known.
+        run?.launch {
+            delay(PHY_REREAD_DELAY_MS)
+            if (clientPhyStates[state.linkID] === state) readLinkPhy(state.gatt)
+        }
+    }
+
+    /**
+     * Feed a send result into the ADAPTIVE controller: repeated failures on a 1M link move it to
+     * Coded before the link drops.
+     */
+    fun onSendResult(linkID: String, success: Boolean) {
+        if (longRangeMode() != BleLongRangeMode.ADAPTIVE) return
+        val state = clientPhyStates[linkID] ?: return
+        if (!capabilities().leCodedPhy) return
+        state.adaptive.onSendResult(success, state.isCoded)?.let { applyDecision(state, it, null) }
+    }
+
+    /**
+     * Smoothed link RSSI of our outgoing connection to [peerID], if any. Incoming connections from
+     * the same peer cover the same radio path, so they follow this measurement.
+     */
+    fun outgoingSmoothedRssi(peerID: String): Int? =
+        clientPhyStates.values.firstOrNull { state ->
+            val address = state.gatt.device.address
+            (connectionTracker.getObservedPeerForLink(address, state.linkID)) == peerID
+        }?.adaptive?.smoothedRssi?.toInt()
+
+    /** True when we hold an outgoing connection on [address] (its server-side report is a mirror). */
+    fun hasOutgoingLink(address: String): Boolean =
+        clientPhyStates.values.any { it.gatt.device.address == address }
+
+    /**
+     * Sample link RSSI every few seconds (a local controller read, no extra airtime). Feeds the
+     * diagnostics and the ADAPTIVE PHY controller, and replaces the stale scan-time RSSI.
+     */
+    @SuppressLint("MissingPermission") // guarded by hasBluetoothPermissions()
+    private fun startRssiPolling(state: ClientPhyState) {
+        if (longRangeMode() == BleLongRangeMode.OFF) return
+        state.rssiJob?.cancel()
+        state.rssiJob = run?.launch {
+            while (isActive && clientPhyStates[state.linkID] === state) {
+                try {
+                    if (permissionManager.hasBluetoothPermissions()) state.gatt.readRemoteRssi()
+                } catch (_: Exception) { }
+                // ADAPTIVE samples faster near a switching threshold, slower when far from it.
+                delay(
+                    if (longRangeMode() == BleLongRangeMode.ADAPTIVE) state.adaptive.pollIntervalMs(state.isCoded)
+                    else RSSI_POLL_INTERVAL_MS
+                )
+            }
+        }
+    }
+
+    private fun onLinkRssi(linkID: String, deviceAddress: String, rssi: Int) {
+        if (!connectionTracker.updateDeviceConnectionIfCurrent(deviceAddress, linkID) { it.copy(rssi = rssi) }) return
+        BleLinkDiagnostics.onLinkRssi(linkID, rssi)
+        delegate?.onRSSIUpdated(deviceAddress, rssi)
+
+        val state = clientPhyStates[linkID] ?: return
+        val now = System.currentTimeMillis()
+        when (longRangeMode()) {
+            BleLongRangeMode.ADAPTIVE -> {
+                if (!capabilities().leCodedPhy) return
+                // The first link reading doubles as the "weak at connect" check.
+                val first = state.adaptive.smoothedRssi == null
+                val decision = if (first) state.adaptive.onConnected(rssi, state.isCoded) else null
+                (decision ?: state.adaptive.onRssi(rssi, state.isCoded, now))?.let { applyDecision(state, it, rssi) }
+                val wanted = if (state.isCoded) AdaptivePhyController.Target.ONE_M else AdaptivePhyController.Target.CODED
+                BleLinkDiagnostics.onAdaptiveState(
+                    linkID,
+                    state.adaptive.smoothedRssi?.toInt(),
+                    listOfNotNull(
+                        state.backoff.refusalNote(wanted, now),
+                        state.adaptive.pendingNote(state.isCoded, now)
+                    ).joinToString("; ").ifEmpty { null }
+                )
+            }
+            BleLongRangeMode.MAX_RANGE -> {
+                // The remote (or its stack) can move the link off Coded; ask again, bounded.
+                if (!state.isCoded &&
+                    state.codedRequests < MAX_CODED_REQUESTS_PER_LINK &&
+                    now - state.lastRequestAt > CODED_RETRY_AFTER_MS &&
+                    capabilities().leCodedPhy
+                ) {
+                    requestPhy(state, coded = true)
+                }
+            }
+            BleLongRangeMode.OFF -> Unit
+        }
+    }
+
+    /**
+     * Re-apply the PHY policy to current client links after a mode or coding change.
+     * [recodeCodedLinks] re-requests Coded on links already on Coded so a new coding takes effect.
+     */
+    fun applyLinkPhyPolicy(recodeCodedLinks: Boolean = false) {
+        val mode = longRangeMode()
+        clientPhyStates.values.forEach { state ->
+            when (mode) {
+                BleLongRangeMode.OFF -> {
+                    state.rssiJob?.cancel()
+                    state.rssiJob = null
+                    if (state.txPhy != BluetoothDevice.PHY_LE_1M) requestPhy(state, coded = false)
+                }
+                BleLongRangeMode.MAX_RANGE -> {
+                    state.codedRequests = 0
+                    if (!state.isCoded || recodeCodedLinks) requestPhy(state, coded = true)
+                    if (state.rssiJob?.isActive != true) startRssiPolling(state)
+                }
+                BleLongRangeMode.ADAPTIVE -> {
+                    if (state.rssiJob?.isActive != true) startRssiPolling(state)
+                }
+            }
+        }
+    }
+
     /**
      * Ask for notifications, waiting for our turn: the stack refuses while a packet is being written.
      */
@@ -790,5 +1080,16 @@ class BluetoothGattClientManager(
             onScanStateChanged(false)
             delay(schedule.scanOffMs)
         }
+    }
+}
+
+internal fun reasonText(reason: AdaptivePhyController.Reason, rssi: Int?): String {
+    val signal = rssi?.let { " $it dBm" } ?: ""
+    return when (reason) {
+        AdaptivePhyController.Reason.WEAK_SIGNAL -> "weak signal$signal"
+        AdaptivePhyController.Reason.SIGNAL_DROP -> "sudden signal drop$signal"
+        AdaptivePhyController.Reason.SEND_FAILURES -> "repeated send failures"
+        AdaptivePhyController.Reason.WEAK_AT_CONNECT -> "weak at connect$signal"
+        AdaptivePhyController.Reason.STRONG_SIGNAL -> "strong, stable signal$signal"
     }
 }

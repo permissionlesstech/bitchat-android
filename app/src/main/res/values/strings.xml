@@ -1248,4 +1248,12 @@
     <string name="channel_share_precision_title">Share a precise location channel?</string>
     <string name="channel_share_precision_message">This channel covers a small area. An invite sent over SMS is visible to the carrier and both handsets — it discloses interest in that place, not only that someone uses bitchat.</string>
     <string name="channel_share_precision_confirm">Share anyway</string>
+  <string name="location_bluetooth_long_range_subtitle">Bluetooth long range • est. %1$s</string>
+  <string name="location_bluetooth_long_range_wifi_subtitle">Bluetooth long range • Wifi • est. %1$s</string>
+  <string name="mesh_long_range_badge">long range</string>
+  <string name="mesh_long_range_all_coded">Connected over long range (Coded PHY)</string>
+  <string name="mesh_long_range_some_coded">Some connections over long range (Coded PHY)</string>
+  <string name="mesh_long_range_waiting">Long range on • waiting for nearby peers</string>
+  <string name="mesh_long_range_standard_links">Connected peers use standard Bluetooth</string>
+  <string name="mesh_long_range_unsupported">Long range not supported by this phone • standard Bluetooth</string>
 </resources>

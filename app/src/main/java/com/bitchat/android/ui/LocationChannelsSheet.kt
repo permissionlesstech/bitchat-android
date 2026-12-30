@@ -39,6 +39,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import com.bitchat.android.mesh.BleLinkDiagnostics
+import com.bitchat.android.mesh.BleRangeIndicator
+import kotlinx.coroutines.delay
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -225,12 +228,11 @@ fun LocationChannelsSheet(
                     // that change size.
                     item(key = "nearby_card") {
                         PaperCard(modifier = SectionModifier) {
+                            val indicator = rememberBleRangeIndicator()
                             ChannelOptionRow(
                                 title = stringResource(R.string.section_nearby),
-                                subtitle = stringResource(
-                                    if (wifiAwareEnabled) R.string.channels_nearby_wifi
-                                    else R.string.channels_nearby
-                                ),
+                                subtitle = meshSubtitle(indicator, wifiAwareEnabled),
+                                longRange = indicator.kind == BleRangeIndicator.Kind.LONG_RANGE,
                                 isSelected = selectedChannel is ChannelID.Mesh,
                                 participantCount = activeMeshCount,
                                 onClick = {
@@ -565,6 +567,7 @@ private fun ChannelOptionRow(
     subtitle: String,
     isSelected: Boolean,
     participantCount: Int,
+    longRange: Boolean = false,
     titleIsGeohash: Boolean = false,
     trailingContent: (@Composable (() -> Unit))? = null,
     onClick: () -> Unit
@@ -611,6 +614,14 @@ private fun ChannelOptionRow(
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f, fill = false)
                 )
+                if (longRange) {
+                    Text(
+                        stringResource(R.string.mesh_long_range_badge),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = palette.accentGreen,
+                        modifier = Modifier.padding(start = 8.dp)
+                    )
+                }
                 // Zero often means that nobody has been heard yet, so only people are counted.
                 PaperReveal(participantCount.takeIf { it > 0 }, style = PaperRevealStyle.Inline) { count ->
                     AnimatedCountLabel(
@@ -792,4 +803,46 @@ internal fun channelForManualGeohash(value: String): GeohashChannel? {
         level = geohashLevelForLength(normalized.length),
         geohash = normalized
     )
+}
+
+private fun formatRange(meters: IntRange): String = "~${meters.first}–${meters.last}m"
+
+/** Samples BLE radio diagnostics while the sheet is visible; a cheap in-memory read, no radio work. */
+@Composable
+private fun rememberBleRangeIndicator(): BleRangeIndicator {
+    var indicator by remember { mutableStateOf(BleRangeIndicator.from(BleLinkDiagnostics.snapshot())) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            indicator = BleRangeIndicator.from(BleLinkDiagnostics.snapshot())
+            delay(1_000)
+        }
+    }
+    return indicator
+}
+
+@Composable
+private fun meshSubtitle(indicator: BleRangeIndicator, wifiAwareEnabled: Boolean): String {
+    val range = formatRange(indicator.estimatedRangeMeters)
+    if (indicator.kind != BleRangeIndicator.Kind.LONG_RANGE) {
+        val base = stringResource(
+            if (wifiAwareEnabled) R.string.channels_nearby_wifi else R.string.channels_nearby
+        )
+        return if (indicator.kind == BleRangeIndicator.Kind.STANDARD_UNSUPPORTED) {
+            base + "\n" + stringResource(R.string.mesh_long_range_unsupported)
+        } else {
+            base
+        }
+    }
+    val base = stringResource(
+        if (wifiAwareEnabled) R.string.location_bluetooth_long_range_wifi_subtitle
+        else R.string.location_bluetooth_long_range_subtitle,
+        range
+    )
+    val status = when (indicator.links) {
+        BleRangeIndicator.Links.NONE -> stringResource(R.string.mesh_long_range_waiting)
+        BleRangeIndicator.Links.ALL_CODED -> stringResource(R.string.mesh_long_range_all_coded)
+        BleRangeIndicator.Links.SOME_CODED -> stringResource(R.string.mesh_long_range_some_coded)
+        BleRangeIndicator.Links.STANDARD -> stringResource(R.string.mesh_long_range_standard_links)
+    }
+    return "$base\n$status"
 }

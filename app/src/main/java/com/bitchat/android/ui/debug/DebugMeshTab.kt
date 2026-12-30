@@ -253,7 +253,11 @@ private fun ScanResultRow(result: DebugScanResult, onConnect: () -> Unit) {
     DebugDeviceRow(
         dotColor = deviceColor(result.peerID),
         title = result.peerID ?: result.deviceName?.takeIf { it.isNotBlank() } ?: stringResource(R.string.unknown),
-        subtitle = addressAndSignal(result.deviceAddress, result.rssi),
+        subtitle = addressAndSignal(result.deviceAddress, result.rssi) + when {
+            result.isLegacy == true -> " / legacy 1M"
+            result.primaryPhy != null -> " / extended " + com.bitchat.android.mesh.BleLongRangePolicy.phyName(result.primaryPhy!!)
+            else -> ""
+        },
         actionLabel = stringResource(R.string.debug_connect),
         onAction = onConnect
     )

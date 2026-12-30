@@ -90,7 +90,7 @@ class BluetoothConnectionManager internal constructor(
     }
     
     // Delegate for component managers to call back to main manager
-    private val componentDelegate = object : BluetoothConnectionManagerDelegate {
+    private val componentDelegate: BluetoothConnectionManagerDelegate = object : BluetoothConnectionManagerDelegate {
         override fun onPacketReceived(
             packet: BitchatPacket,
             peerID: String,
@@ -121,6 +121,10 @@ class BluetoothConnectionManager internal constructor(
         }
 
         override fun onDeviceDisconnected(device: BluetoothDevice, linkID: String?, peerID: String?) {
+            if (linkID != null) {
+                clientManager.closePhy(linkID, device.address, null)
+                serverManager.onLinkRemoved(device, linkID)
+            }
             packetBroadcaster.onLinkDisconnected(device.address, linkID)
             delegate?.onDeviceDisconnected(device, linkID, peerID)
         }
@@ -130,10 +134,14 @@ class BluetoothConnectionManager internal constructor(
         }
 
         override fun onGattClientWriteComplete(deviceAddress: String, linkID: String, status: Int) {
+            BleLinkDiagnostics.onSendComplete(deviceAddress, linkID, status == BluetoothGatt.GATT_SUCCESS)
+            clientManager.onSendResult(linkID, status == BluetoothGatt.GATT_SUCCESS)
             packetBroadcaster.onGattClientWriteComplete(deviceAddress, linkID, status)
         }
 
         override fun onGattServerNotificationComplete(deviceAddress: String, linkID: String?, status: Int) {
+            BleLinkDiagnostics.onSendComplete(deviceAddress, linkID, status == BluetoothGatt.GATT_SUCCESS)
+            if (linkID != null) serverManager.onSendResult(linkID, status == BluetoothGatt.GATT_SUCCESS)
             packetBroadcaster.onGattServerNotificationComplete(deviceAddress, linkID, status)
         }
         
@@ -166,7 +174,9 @@ class BluetoothConnectionManager internal constructor(
     
     // Read-only link & peer observation queries backed by connectionTracker
     fun observePeerIfCurrent(deviceAddress: String, linkID: String, peerID: String): Boolean =
-        connectionTracker.observePeerIfCurrent(deviceAddress, linkID, peerID)
+        connectionTracker.observePeerIfCurrent(deviceAddress, linkID, peerID).also {
+            if (it) BleLinkDiagnostics.onLinkPeer(linkID, peerID)
+        }
 
     fun isLinkCurrent(deviceAddress: String, linkID: String): Boolean =
         connectionTracker.isLinkCurrent(deviceAddress, linkID)
@@ -188,6 +198,36 @@ class BluetoothConnectionManager internal constructor(
 
     fun getAddressPeerSnapshot(): Map<String, String> =
         connectionTracker.getAddressPeerSnapshot()
+
+    init {
+        serverManager.isOwnOutgoing = clientManager::hasOutgoingLink
+        serverManager.outgoingLinkRssi = clientManager::outgoingSmoothedRssi
+        connectionScope.launch {
+            var previous = settings.bleLongRangeMode.value
+            settings.bleLongRangeMode.collect { mode ->
+                BleLinkDiagnostics.setMode(mode)
+                if (mode != previous) {
+                    BleLinkDiagnostics.resetExtendedScanRejection()
+                    reapplyLongRangePhy()
+                    previous = mode
+                }
+            }
+        }
+        connectionScope.launch {
+            var previous = settings.bleCodedCoding.value
+            settings.bleCodedCoding.collect { coding ->
+                BleLinkDiagnostics.setCoding(coding)
+                if (coding != previous && settings.bleLongRangeMode.value != BleLongRangeMode.OFF) reapplyLongRangePhy()
+                previous = coding
+            }
+        }
+    }
+
+    fun reapplyLongRangePhy() {
+        if (!isActive) return
+        serverManager.applyLinkPhyPolicy()
+        clientManager.applyLinkPhyPolicy(recodeCodedLinks = true)
+    }
 
     private val reconciler: Job = connectionScope.launch {
         targets().distinctUntilChanged().conflate().collect { target ->
@@ -395,7 +435,7 @@ class BluetoothConnectionManager internal constructor(
             runCatching {
                 connection.gatt?.requestConnectionPriority(android.bluetooth.BluetoothGatt.CONNECTION_PRIORITY_HIGH)
             }
-            if (request2M && !repeat) {
+            if (request2M && !repeat && settings.bleLongRangeMode.value == BleLongRangeMode.OFF) {
                 runCatching {
                     connection.gatt?.setPreferredPhy(
                         android.bluetooth.BluetoothDevice.PHY_LE_2M_MASK,

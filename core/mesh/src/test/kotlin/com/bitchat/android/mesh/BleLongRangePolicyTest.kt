@@ -1,0 +1,100 @@
+package com.bitchat.android.mesh
+
+import android.bluetooth.BluetoothDevice
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class BleLongRangePolicyTest {
+
+    private val coded = BleRadioCapabilities(
+        leCodedPhy = true,
+        le2MPhy = true,
+        leExtendedAdvertising = true,
+        lePeriodicAdvertising = true,
+        multipleAdvertisement = true,
+        maxAdvertisingDataLength = 251
+    )
+    private val legacyOnly = BleRadioCapabilities.NONE.copy(multipleAdvertisement = true)
+
+    @Test
+    fun `coded advertising and extended scanning need coded phy and extended advertising`() {
+        assertTrue(BleLongRangePolicy.shouldAdvertiseCoded(BleLongRangeMode.MAX_RANGE, coded))
+        assertTrue(BleLongRangePolicy.shouldUseExtendedScan(BleLongRangeMode.ADAPTIVE, coded, false))
+
+        assertFalse(BleLongRangePolicy.shouldAdvertiseCoded(BleLongRangeMode.MAX_RANGE, legacyOnly))
+        assertFalse(BleLongRangePolicy.shouldUseExtendedScan(BleLongRangeMode.MAX_RANGE, legacyOnly, false))
+        assertFalse(
+            BleLongRangePolicy.shouldAdvertiseCoded(
+                BleLongRangeMode.MAX_RANGE,
+                coded.copy(leExtendedAdvertising = false)
+            )
+        )
+    }
+
+    @Test
+    fun `off mode keeps stock legacy behavior even on coded hardware`() {
+        assertFalse(BleLongRangePolicy.shouldAdvertiseCoded(BleLongRangeMode.OFF, coded))
+        assertFalse(BleLongRangePolicy.shouldUseExtendedScan(BleLongRangeMode.OFF, coded, false))
+        assertFalse(BleLongRangePolicy.shouldRequestCodedOnConnect(BleLongRangeMode.OFF, coded))
+        assertEquals(
+            BluetoothDevice.PHY_LE_1M_MASK,
+            BleLongRangePolicy.connectPhyMask(BleLongRangeMode.OFF, coded, BluetoothDevice.PHY_LE_CODED)
+        )
+    }
+
+    @Test
+    fun `runtime rejection of extended scan falls back to legacy scanning`() {
+        assertFalse(BleLongRangePolicy.shouldUseExtendedScan(BleLongRangeMode.MAX_RANGE, coded, true))
+    }
+
+    @Test
+    fun `advertisement too large for the controller disables coded advertising`() {
+        val shortData = coded.copy(maxAdvertisingDataLength = BleLongRangePolicy.CODED_ADVERTISEMENT_BYTES - 1)
+        assertFalse(BleLongRangePolicy.shouldAdvertiseCoded(BleLongRangeMode.MAX_RANGE, shortData))
+    }
+
+    @Test
+    fun `connection initiates on the phy the advertisement was heard on`() {
+        assertEquals(
+            BluetoothDevice.PHY_LE_CODED_MASK,
+            BleLongRangePolicy.connectPhyMask(BleLongRangeMode.MAX_RANGE, coded, BluetoothDevice.PHY_LE_CODED)
+        )
+        assertEquals(
+            BluetoothDevice.PHY_LE_1M_MASK,
+            BleLongRangePolicy.connectPhyMask(BleLongRangeMode.MAX_RANGE, coded, BluetoothDevice.PHY_LE_1M)
+        )
+        assertEquals(
+            BluetoothDevice.PHY_LE_1M_MASK or BluetoothDevice.PHY_LE_CODED_MASK,
+            BleLongRangePolicy.connectPhyMask(BleLongRangeMode.MAX_RANGE, coded, null)
+        )
+        assertEquals(
+            BluetoothDevice.PHY_LE_1M_MASK,
+            BleLongRangePolicy.connectPhyMask(BleLongRangeMode.MAX_RANGE, legacyOnly, null)
+        )
+    }
+
+    @Test
+    fun `only max range requests coded on connect`() {
+        assertTrue(BleLongRangePolicy.shouldRequestCodedOnConnect(BleLongRangeMode.MAX_RANGE, coded))
+        assertFalse(BleLongRangePolicy.shouldRequestCodedOnConnect(BleLongRangeMode.ADAPTIVE, coded))
+        assertFalse(BleLongRangePolicy.shouldRequestCodedOnConnect(BleLongRangeMode.MAX_RANGE, legacyOnly))
+    }
+
+    @Test
+    fun `weak coded advertisements are accepted while stock thresholds are kept when off`() {
+        val balanced = PowerManager.PowerMode.BALANCED
+        assertEquals(-85, BleLongRangePolicy.connectRssiThreshold(BleLongRangeMode.OFF, balanced, heardOnCoded = true))
+        assertEquals(-90, BleLongRangePolicy.connectRssiThreshold(BleLongRangeMode.MAX_RANGE, balanced, heardOnCoded = false))
+        assertTrue(BleLongRangePolicy.connectRssiThreshold(BleLongRangeMode.MAX_RANGE, balanced, heardOnCoded = true) <= -100)
+    }
+
+    @Test
+    fun `long range requires an explicit saved mode`() {
+        assertEquals(BleLongRangeMode.OFF, BleLongRangeMode.fromName("bogus"))
+        assertEquals(BleLongRangeMode.OFF, BleLongRangeMode.fromName(null))
+        assertEquals(BleLongRangeMode.MAX_RANGE, BleLongRangeMode.fromName("MAX_RANGE"))
+        assertEquals(BleLongRangeMode.ADAPTIVE, BleLongRangeMode.fromName("ADAPTIVE"))
+    }
+}
