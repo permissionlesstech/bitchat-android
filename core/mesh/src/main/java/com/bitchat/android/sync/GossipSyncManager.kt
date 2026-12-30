@@ -489,12 +489,13 @@ class GossipSyncManager(
                 if (!GroupMessagePacketPolicy.isFresh(packet, now)) return
                 if (GroupMessagePacketPolicy.isSilentTelemetry(packet.payload)) return
                 val id = PacketIdUtil.computeIdBytes(packet).toHexString()
-                synchronized(groupMessages) {
-                    groupMessages[id] = packet
-                    trimMapByCountAndBytesLocked(groupMessages, GROUP_MESSAGE_CAPACITY, GROUP_MESSAGE_MAX_BYTES)
+                val stored = synchronized(groupMessages) {
+                    putBoundedLocked(groupMessages, id, packet, GROUP_MESSAGE_CAPACITY, GROUP_MESSAGE_MAX_BYTES)
                 }
-                invalidateSnapshotCache()
-                cleanupWakeup.trySend(Unit)
+                if (stored) {
+                    invalidateSnapshotCache()
+                    cleanupWakeup.trySend(Unit)
+                }
             }
             isBroadcastMessage -> {
                 if (!BroadcastPacketPolicy.isFreshBroadcast(packet, now)) return
@@ -521,22 +522,24 @@ class GossipSyncManager(
                 if (!fragmentPayload.isValid()) return
                 if (!SyncTypeFlags.isSyncableFragmentOriginalType(fragmentPayload.originalType)) return
                 val id = PacketIdUtil.computeIdBytes(packet).toHexString()
-                synchronized(fragments) {
-                    fragments[id] = packet
-                    trimMapByCountAndBytesLocked(fragments, FRAGMENT_CAPACITY, FRAGMENT_MAX_BYTES)
+                val stored = synchronized(fragments) {
+                    putBoundedLocked(fragments, id, packet, FRAGMENT_CAPACITY, FRAGMENT_MAX_BYTES)
                 }
-                invalidateSnapshotCache()
-                cleanupWakeup.trySend(Unit)
+                if (stored) {
+                    invalidateSnapshotCache()
+                    cleanupWakeup.trySend(Unit)
+                }
             }
             isBroadcastFile -> {
                 if (!BroadcastPacketPolicy.isFreshBroadcast(packet, now)) return
                 val id = PacketIdUtil.computeIdBytes(packet).toHexString()
-                synchronized(fileTransfers) {
-                    fileTransfers[id] = packet
-                    trimMapByCountAndBytesLocked(fileTransfers, FILE_TRANSFER_CAPACITY, FILE_TRANSFER_MAX_BYTES)
+                val stored = synchronized(fileTransfers) {
+                    putBoundedLocked(fileTransfers, id, packet, FILE_TRANSFER_CAPACITY, FILE_TRANSFER_MAX_BYTES)
                 }
-                invalidateSnapshotCache()
-                cleanupWakeup.trySend(Unit)
+                if (stored) {
+                    invalidateSnapshotCache()
+                    cleanupWakeup.trySend(Unit)
+                }
             }
             isAnnouncement -> {
                 if (packet.timestamp > Long.MAX_VALUE.toULong()) return
@@ -1814,17 +1817,22 @@ class GossipSyncManager(
         }
     }
 
-    private fun trimMapByCountAndBytesLocked(
+    private fun putBoundedLocked(
         map: LinkedHashMap<String, BitchatPacket>,
+        id: String,
+        packet: BitchatPacket,
         maxCount: Int,
         maxBytes: Int
-    ) {
+    ): Boolean {
+        if (maxCount <= 0 || packet.retainedPayloadBytes > maxBytes) return false
+        map[id] = packet
         trimMapByCountLocked(map, maxCount)
-        var excess = map.values.sumOf { it.payload.size } - maxBytes
+        var excess = map.values.sumOf { it.retainedPayloadBytes.toLong() } - maxBytes.toLong()
         val oldestFirst = map.values.iterator()
-        while (excess > 0 && oldestFirst.hasNext()) {
-            excess -= oldestFirst.next().payload.size
+        while (excess > 0L && oldestFirst.hasNext()) {
+            excess -= oldestFirst.next().retainedPayloadBytes.toLong()
             oldestFirst.remove()
         }
+        return true
     }
 }
