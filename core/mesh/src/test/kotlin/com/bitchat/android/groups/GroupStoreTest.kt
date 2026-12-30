@@ -259,6 +259,59 @@ class GroupStoreTest {
         // The same key again, as when only the name changes, retires nothing.
         assertEquals(third.retiredKeys, third.withKey(third.group, third.key, 0).retiredKeys)
     }
+
+    @Test
+    fun `accept rejects founder and member signing key swaps while allowing valid updates`() {
+        val store = open()
+        val third = TestPerson(3)
+        val fourth = TestPerson(4)
+        val key = GroupKey(ByteArray(32) { 0x09 })
+        val initial = BitchatGroup(
+            ByteArray(16) { 0x22 },
+            "Trip",
+            1,
+            listOf(founder.member(), member.member(), third.member()),
+            founder.fingerprint
+        )
+        val accepted = store.accept(initial, key)!!
+
+        assertNull(store.accept(initial.copy(epoch = 2, creatorFingerprint = member.fingerprint), key))
+        assertNull(
+            store.accept(
+                initial.copy(
+                    epoch = 2,
+                    members = listOf(
+                        founder.member().copy(signingKey = fourth.signingKey),
+                        member.member(),
+                        third.member()
+                    )
+                ),
+                key
+            )
+        )
+        assertNull(
+            store.accept(
+                initial.copy(
+                    epoch = 2,
+                    members = listOf(
+                        founder.member(),
+                        member.member().copy(signingKey = fourth.signingKey),
+                        third.member()
+                    )
+                ),
+                key
+            )
+        )
+        assertEquals(accepted, store.record(initial.peerID))
+        assertEquals(accepted, open().record(initial.peerID))
+
+        val updated = initial.copy(
+            epoch = 2,
+            members = listOf(founder.member(), third.member(), fourth.member()),
+            adminFingerprints = listOf(founder.fingerprint, third.fingerprint)
+        )
+        assertEquals(updated, store.accept(updated, key)?.group)
+    }
 }
 
 /** AES-GCM with a key in memory, with the same failure modes as the Android Keystore. */

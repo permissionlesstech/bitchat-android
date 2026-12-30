@@ -193,10 +193,16 @@ class GroupStore internal constructor(
         ).reconciled().takeIf(::save)
     }
 
-    /** Stores a state whose signature and authority the caller has checked. */
+    /** Stores a state whose signature and authority the caller has checked, keeping pinned keys. */
     internal fun accept(group: BitchatGroup, key: GroupKey): GroupRecord? {
         if (!group.isWellFormed) return null
         val current = record(group.peerID)
+        if (current != null &&
+            (!current.group.hasSameCreator(group) ||
+                !current.group.preservesExistingMemberSigningKeys(group))
+        ) {
+            return null
+        }
         if (current == null && !hasRoomFor(group)) return null
         val accepted = current?.withKey(group, key, nowMs())?.reconciled()
             ?: GroupRecord(

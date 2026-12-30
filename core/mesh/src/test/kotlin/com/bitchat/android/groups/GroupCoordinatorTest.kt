@@ -5,6 +5,7 @@ import com.bitchat.android.model.DeliveryStatus
 import com.bitchat.android.model.MessageReactionCodec
 import com.bitchat.android.model.PeerCapabilities
 import com.bitchat.android.model.RemoteMediaReference
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -260,6 +261,109 @@ class GroupCoordinatorTest {
             signer = bob
         )
         assertEquals(before, carol.group)
+    }
+
+    @Test
+    fun `a co-admin cannot substitute another member's or co-admin's signing key`() {
+        val group = trip(bob, carol, dave)
+        alice.coordinator.setAdmin(group, bob.fingerprint, true)
+        alice.coordinator.setAdmin(group, carol.fingerprint, true)
+        network.run()
+        val before = dave.group
+        // Default test key is all zeros, which wins a same-epoch tie-break on unpatched code.
+        assertTrue(GroupKey(ByteArray(32)) < dave.record.key)
+
+        val swappedAdmin = before.members.map {
+            if (it.fingerprint == carol.fingerprint) it.copy(signingKey = bob.person.signingKey) else it
+        }
+        val swappedMember = before.members.map {
+            if (it.fingerprint == dave.fingerprint) it.copy(signingKey = bob.person.signingKey) else it
+        }
+        assertRejected(dave, before.copy(epoch = before.epoch + 1, members = swappedAdmin), signer = bob)
+        assertRejected(dave, before.copy(epoch = before.epoch + 1, members = swappedMember), signer = bob)
+        assertRejected(dave, before.copy(members = swappedAdmin), signer = bob)
+        assertRejected(dave, before.copy(members = swappedMember), signer = bob)
+
+        assertTrue(alice.coordinator.setAdmin(group, dave.fingerprint, true).success)
+        assertTrue(alice.coordinator.remove(group, carol.fingerprint).success)
+        val eve = network.phone(5)
+        alice.knows(eve)
+        network.link(alice, eve)
+        assertTrue(alice.coordinator.invite(group, listOf(eve.fingerprint)).success)
+        network.run()
+        assertTrue(dave.group.isAdmin(dave.fingerprint))
+        assertFalse(dave.group.isMember(carol.fingerprint))
+        assertTrue(dave.group.isMember(eve.fingerprint))
+    }
+
+    @Test
+    fun `invites and updates with a wrong local signing key are rejected without blocking removal`() {
+        val poisonedInvite = BitchatGroup(
+            ByteArray(16) { 0x41 },
+            "Poisoned",
+            1,
+            listOf(alice.person.member(), bob.person.member().copy(signingKey = dave.person.signingKey)),
+            alice.fingerprint
+        )
+        receive(bob, poisonedInvite, alice, PendingState.INVITE)
+        assertNull(bob.store.group(poisonedInvite.peerID))
+
+        val group = trip(bob, carol)
+        val before = bob.record
+        val poisonedUpdate = before.group.copy(
+            epoch = before.group.epoch + 1,
+            members = before.group.members.map {
+                if (it.fingerprint == bob.fingerprint) it.copy(signingKey = dave.person.signingKey) else it
+            }
+        )
+        assertRejected(bob, poisonedUpdate, signer = alice)
+        assertEquals(before, bob.record)
+
+        val withoutSigningKey = object : GroupEnvironment by bob.environment {
+            override fun mySigningKey(): ByteArray? = null
+        }
+        val coordinator = GroupCoordinator(bob.store, bob.outbox, withoutSigningKey, bob.crewRadar)
+        val renamed = before.group.copy(epoch = before.group.epoch + 1, name = "Renamed")
+        coordinator.onState(
+            GroupStateSender(alice.fingerprint), PendingState.KEY_UPDATE, signed(renamed, alice)
+        )
+        assertEquals(before, bob.record)
+
+        val removed = before.group.copy(
+            epoch = before.group.epoch + 1,
+            members = listOf(alice.person.member(), carol.person.member())
+        )
+        coordinator.onState(
+            GroupStateSender(alice.fingerprint), PendingState.KEY_UPDATE, signed(removed, alice)
+        )
+        assertNull(bob.store.group(group))
+    }
+
+    @Test
+    fun `a member removed in one epoch can be re-added with a new key later, not across a skipped removal`() {
+        trip(bob, carol)
+        val epoch2 = carol.group
+        val removed = epoch2.copy(
+            epoch = epoch2.epoch + 1,
+            members = listOf(alice.person.member(), carol.person.member())
+        )
+        val readded = epoch2.copy(
+            epoch = epoch2.epoch + 2,
+            members = listOf(
+                alice.person.member(),
+                carol.person.member(),
+                bob.person.member().copy(signingKey = dave.person.signingKey)
+            )
+        )
+
+        assertRejected(carol, readded, signer = alice)
+        assertArrayEquals(bob.person.signingKey, carol.group.member(bob.fingerprint)!!.signingKey)
+
+        receive(carol, removed, alice)
+        assertFalse(carol.group.isMember(bob.fingerprint))
+        receive(carol, readded, alice)
+        assertEquals(readded.epoch, carol.group.epoch)
+        assertArrayEquals(dave.person.signingKey, carol.group.member(bob.fingerprint)!!.signingKey)
     }
 
     @Test

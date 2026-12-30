@@ -344,8 +344,10 @@ class GroupCoordinator(
         val key = GroupKey(state.key)
         if (existing != null) {
             // Verification alone proves that a current admin signed this. An admin still must not
-            // replace the founder, and an old state must not undo a newer one.
+            // replace the founder or swap a continuing member's signing key, and an old state must
+            // not undo a newer one.
             if (!existing.group.hasSameCreator(state.group)) return
+            if (!existing.group.preservesExistingMemberSigningKeys(state.group)) return
             val step = state.group.epoch - existing.group.epoch
             if (step !in 0..BitchatGroup.MAX_EPOCH_STEP) return
             // Two admins changed the group at once. Everyone keeps the smaller key.
@@ -360,7 +362,8 @@ class GroupCoordinator(
         }
 
         val ownFingerprint = environment.myFingerprint() ?: return
-        if (!state.group.isMember(ownFingerprint)) {
+        val ownMember = state.group.member(ownFingerprint)
+        if (ownMember == null) {
             if (existing == null) return
             val wasViewing = environment.isViewing(existing.group.peerID)
             forget(existing.group, state.group.epoch, isRemoteRemoval = true)
@@ -372,6 +375,8 @@ class GroupCoordinator(
             }
             return
         }
+        val ownSigningKey = environment.mySigningKey() ?: return
+        if (!ownMember.signingKey.contentEquals(ownSigningKey)) return
 
         val candidate = state.group.copy(
             name = state.group.name.trim(),
