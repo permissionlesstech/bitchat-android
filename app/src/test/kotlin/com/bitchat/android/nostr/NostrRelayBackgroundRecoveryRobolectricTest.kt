@@ -44,6 +44,27 @@ class NostrRelayBackgroundRecoveryRobolectricTest {
     }
 
     @Test
+    fun `relays count as gone without a network and reconnect at once when it returns`() {
+        val manager = newManager()
+        val relay = NostrRelayManager.defaultRelays().first()
+        manager.connect()
+        dispatcher.scheduler.runCurrent()
+        openRelay(relay)
+        assertTrue(manager.isDirectMessageRelayConnected)
+
+        factory.reset()
+        manager.onNetworkLost()
+        dispatcher.scheduler.runCurrent()
+        assertFalse(manager.isDirectMessageRelayConnected)
+        advance(60_000)
+        assertTrue("nothing is tried without a network", factory.openedSinceReset.isEmpty())
+
+        manager.onNetworkAvailable()
+        dispatcher.scheduler.runCurrent()
+        assertTrue(factory.openedSinceReset.any { it.url == relay })
+    }
+
+    @Test
     fun `background-throttled relay wakes immediately when healthy alternative disconnects`() {
         val manager = newManager()
         val relays = NostrRelayManager.defaultRelays()
