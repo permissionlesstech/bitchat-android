@@ -55,7 +55,7 @@ the evidence form, and the evidence form says the payer reads the two states.
 - `k` is a fresh secp256k1 key per request id. For a request made for a
   direct `SELECT` it is bound to the Noise key that asked. It is used once and
   dropped when the request closes (a direct one after 120 seconds, monotonic
-  clock; at most 64 are open).
+  clock; at most 64 are open and 4 for one key, see `cashu-nearby.md`).
 - The receiver reaches a mint when the mint itself answered a request within
   2 seconds; keys served from the wallet's cache do not count. The answer is
   reused for 10 seconds so a peer cannot make a device poll the mint; a missed
@@ -108,9 +108,10 @@ payment lost in transit is lost, and a rejected one cannot be taken back. Anythi
 a refused request) leaves the balance untouched.
 
 Both wallets keep their proofs in complete 1…512 sat denomination sets as far
-as the balance allows, so any amount up to 1 023 sat is exact without the
-mint. When the exact amount is not at hand and the mint is in reach, the
-payer first swaps its proofs at the mint for change (the mint's fee applies).
+as the balance allows, at most ten sets on Android, so any amount up to 1 023
+sat is exact without the mint. When the exact amount is not at hand and the
+mint is in reach, the payer first swaps as many of its proofs as that takes at
+the mint for change (the mint's fee applies).
 
 The Android payer checks its own evidence with the receiver's verifier before
 it deletes, and stops the payment if it fails. It uses its revocation list
@@ -120,6 +121,17 @@ A plain token (wallet, a payment to a receiver that reaches its mint, or
 `/pay` to a peer without nearby payments) is made by
 the wallet library, which takes its proofs out of the spendable balance, so
 they can never also be paid with evidence.
+
+The mint does not know that ecash was paid until the receiver swaps it, so its
+restore (NUT-09), which the wallet uses to finish a swap that was cut short,
+would hand the payer the same proofs again. Android therefore keeps the public
+point `Y` of every proof it deletes and drops those proofs again after each
+restore and whenever it opens the database. A payment whose points could not
+be stored is not sent and its ecash stays.
+
+While a swap of the wallet's own ecash was cut short, some of it may be spent
+already. Android does not pay with evidence from that mint until the mint has
+said which.
 
 ## Recovery phrase and offline sending
 
@@ -169,25 +181,13 @@ cannot be read stops the wallet instead of being replaced.
 
 ## Panic wipe
 
-A panic wipe keeps the money and removes the traces of its use.
+A panic wipe leaves the wallet alone (`cashu-nearby.md`). Both seeds, all
+ecash, ecash received offline that still waits for its swap, payments the mint
+refused, the mode, the history with the names of the people in it and the
+revocation list are kept. (iOS still removes the history.)
 
-Kept: both seeds, unspent proofs, ecash received offline that still waits for
-its swap, top-up invoices that may still be paid, a Lightning payment that is
-under way, the mode, and mints that hold any of these. A token the wallet made
-and nobody has claimed is still its ecash, so that history line stays.
-
-Removed: the history, the names of the people who paid, payments the mint
-refused, the wallet library's transaction log, finished or expired quotes,
-spent proofs, and mints that hold nothing. The device's attestation key
-record is removed with the rest of the app's keys on both clients; a new one
-is made when the wallet next prepares to pay.
-
-The wallet writes a marker before it starts, so a scrub that was cut short
-runs again before the wallet is next used. Rows are deleted through the wallet
-library: their bytes can remain in the database files' free pages until SQLite
-reuses them. On iOS the superseded pocket wallet is erased; the sat ecash it
-could still spend is first written out as tokens, which the wallet claims
-when their mint answers.
+The device's attestation key record is removed with the rest of the app's
+keys on both clients; a new one is made when the wallet next prepares to pay.
 
 ## Receiving
 
@@ -198,8 +198,11 @@ wallet app.
 
 A `TOKEN` with evidence is refused only if it is not valid money: a mint the
 request did not name, a proof the mint did not sign (NUT-12 DLEQ against
-cached keys), a secret that occurs twice or was received before, or a payload
-that cannot be read. It is answered `rejected`: reason 03 when the payload
+cached keys), a keyset of another unit, a secret that is a NUT-10 condition
+(locked ecash), a signature that is not a compressed point, a secret that
+occurs twice or was received before, or a payload that cannot be read. Android
+also refuses ecash of an uncached keyset while 20 such payments wait: anyone
+can make them up. It is answered `rejected`: reason 03 when the payload
 cannot be opened or the request never carried `att`, 04 when the wallet
 refuses the ecash. The amount is not compared with the request: the payer has
 already deleted what it sent.
@@ -216,10 +219,15 @@ two states, which the receipt carries:
 
 Both settle at launch, when the wallet is opened, on `/wallet`, after a
 payment arrives and when the network returns. While something still waits, the
-wallet tries again after 5, 15, 30, 60, 120 and 300 seconds. For every mint that answers within 6 seconds the wallet
-fetches new keysets, re-checks every signature, asks the mint which proofs
-are spent and swaps the rest in one batch. Ecash the mint did not sign or has
-already redeemed is marked failed and shown to the user.
+wallet tries again after 5, 15, 30, 60, 120 and 300 seconds. For every mint
+that answers within 6 seconds the wallet fetches new keysets, re-checks every
+signature, asks the mint which proofs are spent and swaps the rest in batches
+of at most 100 proofs. If a batch fails while the mint answers, each of its
+payments is swapped on its own, so one cannot hold up the others. A payment is
+marked before its swap: if that is cut short, the wallet first fetches the
+swap's outputs from the mint, and only proofs that are spent without them
+count as redeemed by someone else. Ecash the mint did not sign or has already
+redeemed is marked failed and shown to the user.
 
 Proofs on v3 keysets are not accepted yet: neither wallet library reads them,
 so NUT-00 receive-time verification does not apply.

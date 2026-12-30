@@ -1003,6 +1003,7 @@ class CashuPayments(
                 val why = e.message ?: "wallet error"
                 return@run finish(sending, Outcome("failed:$why", amount, "false", why))
             }
+            sealed = option != null
             val left = Sent(sending, amount, made.text, from, offerKey)
             val answer = CompletableDeferred<Message>().also { answered = it }
             // 15 s for the receipt, the token again every 3.5 s: the receiver answers the same token the same way.

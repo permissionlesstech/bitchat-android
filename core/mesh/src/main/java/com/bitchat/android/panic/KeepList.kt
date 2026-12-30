@@ -37,6 +37,8 @@ object KeepList {
         "hotspot",
         // The Cashu wallet's mints and the tokens it still has to take back.
         "cashu_wallet",
+        // Google's public list of revoked keys, needed to check offline payments.
+        "cashu_security_v2",
         "androidx.work.util.id",
         "androidx.work.util.preferences"
     )

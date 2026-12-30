@@ -54,9 +54,9 @@ Paying a receiver who has no internet is opt-in: it moves the ecash under a
 second seed that never leaves the device, so the phrase no longer restores it
 (`cashu-attestation.md`, "Recovery phrase and offline sending").
 
-A panic wipe leaves the wallet alone. Everything in it is kept: the phrase,
-the ecash, tokens nobody has claimed, invoices, payments under way, the
-history and the mints. It is money that exists nowhere else, and a wipe that
+A panic wipe leaves the wallet alone. Everything in it is kept: the seeds,
+the ecash, ecash received offline that still waits for its swap, tokens nobody
+has claimed, invoices, payments under way, the history and the mints. It is money that exists nowhere else, and a wipe that
 decided what to keep could lose some of it. The price is that the history,
 with the names of the people paid, survives a panic. (iOS still removes the
 history.) A swap that was cut short, by a panic or a killed app, is finished

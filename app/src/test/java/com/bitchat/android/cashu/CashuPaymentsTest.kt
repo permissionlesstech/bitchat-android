@@ -86,6 +86,10 @@ class CashuPaymentsTest {
             return CashuWallet.Accepted(payload.proofs.sumOf { it.amount }, attested, null)
         }
         override suspend fun fee(payload: CashuPayload) = 1L
+        // The same as the real ones, without another thread.
+        override suspend fun unseal(payload: String, from: String?, secret: ByteArray) =
+            runCatching { CashuPayload.decode(CashuEnvelope.open(payload, CashuDleq.unhex(from!!), secret)) }.getOrNull()
+        override suspend fun publicKey(secret: ByteArray) = CashuDleq.hex(CashuEnvelope.publicKey(secret))
         override suspend fun settle(): CashuWallet.Settled {
             tries++
             if (!online) return CashuWallet.Settled(0, emptySet(), emptySet(), "a mint did not answer")
@@ -949,6 +953,20 @@ class CashuPaymentsTest {
         receipt(CashuNearbyWire.PENDING, amount = 40)
         assertEquals("pending", outcome().result)
         assertTrue(money.received.isEmpty() && money.owed.isEmpty())
+    }
+
+    @Test fun anEvidencePaymentWithoutAnAnswerIsNotMadeAgain() {
+        money.optin = true
+        payAlice(offline)
+        scheduler.advanceTimeBy(15_001)
+        checkAlice(offline)
+        assertEquals("refused:unconfirmed" to "wallet_nearby_offline_still_unconfirmed alice", outcome().let { it.result to it.words })
+        assertEquals(listOf(40L), money.debited)
+        // Busy is not an answer: a repeat may have come through before.
+        receipt(CashuNearbyWire.REJECTED, reason = CashuNearbyWire.BUSY)
+        assertEquals("refused:unconfirmed", outcome().result)
+        receipt(CashuNearbyWire.PENDING, amount = 40)
+        assertEquals("pending", outcome().result)
     }
 
     @Test fun aRequestWithoutAttIsPaidWithAPlainTokenInEitherMode() {

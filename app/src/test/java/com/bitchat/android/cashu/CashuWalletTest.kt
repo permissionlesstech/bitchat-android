@@ -1,12 +1,18 @@
 package com.bitchat.android.cashu
 
+import kotlinx.coroutines.runBlocking
+import org.cashudevkit.Id
 import org.cashudevkit.QuoteState
+import org.cashudevkit.WalletDatabase
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import com.bitchat.android.ui.wallet.pasted
 import org.junit.Test
+import org.mockito.kotlin.any
+import org.mockito.kotlin.doAnswer
+import org.mockito.kotlin.mock
 
 /** NUT-12 test vector plus the denomination inventory, exact selection and fee logic. */
 class CashuWalletTest {
@@ -37,6 +43,26 @@ class CashuWalletTest {
     }
 
     @Test
+    fun aLargeBalanceAsksForNoMoreThanOneSwapCanCarry() {
+        val target = CashuWallet.splitTarget(5_000_000, emptyMap())
+        assertEquals(CashuWallet.SET_AMOUNTS.associateWith { 10 }, target.groupingBy { it }.eachCount())
+        // The sets are complete already.
+        assertTrue(CashuWallet.splitTarget(5_000_000, CashuWallet.SET_AMOUNTS.associateWith { 10 }).isEmpty())
+    }
+
+    @Test
+    fun ecashLockedToAKeyIsNotTaken() {
+        val proof = CashuProof(1, "00ab", secret, c)
+        assertTrue(CashuWallet.plain(proof))
+        assertFalse(CashuWallet.plain(proof.copy(secret = """["P2PK",{"nonce":"00","data":"$c"}]""")))
+        // Readers of JSON skip white space.
+        assertFalse(CashuWallet.plain(proof.copy(secret = " \n[\"HTLC\",{}]")))
+        // A mint takes a compressed point only.
+        assertFalse(CashuWallet.plain(proof.copy(C = "04" + c.drop(2) + c.drop(2))))
+        assertFalse(CashuWallet.plain(proof.copy(C = "")))
+    }
+
+    @Test
     fun oneSetPaysEveryAmountExactly() {
         val amounts = CashuWallet.SET_AMOUNTS
         for (amount in 1..CashuWallet.MAX_OFFLINE_AMOUNT) {
@@ -48,6 +74,18 @@ class CashuWalletTest {
         assertNull(CashuWallet.selectExact(1024, amounts))
         assertNull(CashuWallet.selectExact(3, listOf(2, 2, 4)))
         assertEquals(2, CashuWallet.selectExact(12, listOf(4, 4, 4, 8))?.size)
+    }
+
+    @Test
+    fun aRestoreRaisesTheCounterAndNeverAddsToIt() = runBlocking<Unit> {
+        var counter = 0u
+        val db = mock<WalletDatabase> { onBlocking { incrementKeysetCounter(any(), any()) }.doAnswer { counter += it.getArgument<Int>(1).toUInt(); counter } }
+        val keeper = CashuWallet.CounterKeeper(db)
+        val keyset = Id("00ad268c4d1f5826")
+        assertEquals(120u, keeper.incrementKeysetCounter(keyset, 120u))
+        repeat(5) { assertEquals(120u, keeper.incrementKeysetCounter(keyset, 120u)) }
+        assertEquals(120u, keeper.incrementKeysetCounter(keyset, 7u))
+        assertEquals(150u, keeper.incrementKeysetCounter(keyset, 150u))
     }
 
     @Test
