@@ -235,6 +235,23 @@ object NostrBackgroundRuntime {
                     }
                 }
         }
+        scope.launch {
+            // A public custom fallback is part of the advertised inbox list, so a newly
+            // connected custom relay or a membership change has to refresh kind 10050.
+            combine(
+                relayManager.relays,
+                NostrRelaySettings.customRelaysFlow
+            ) { relays, customs ->
+                val advertised = (defaultRelays + customs.mapNotNull(NostrProtocol::normalizeRelayUrl)).toSet()
+                relays.filter { it.isConnected && it.url in advertised }.map { it.url }.toSet() to customs
+            }
+                .distinctUntilChanged()
+                .collect { (connected, _) ->
+                    if (connected.isNotEmpty()) {
+                        publishDmRelayListIfConnected()
+                    }
+                }
+        }
     }
 
     private fun publishDmRelayListIfConnected() {
@@ -245,7 +262,7 @@ object NostrBackgroundRuntime {
         val publisher = DmRelayListPublisher.getInstance(application)
         publisher.publishIfChanged(
             identity = identity,
-            relays = NostrRelayManager.defaultRelays(),
+            relays = relayManager.advertisedDirectMessageRelays(),
             allowPublish = allowDmRelayListPublish,
             send = { event, onAccepted ->
                 relayManager.sendEventConfirmed(event, onResult = onAccepted)

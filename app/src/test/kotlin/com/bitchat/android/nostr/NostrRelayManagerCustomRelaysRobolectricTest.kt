@@ -317,6 +317,26 @@ class NostrRelayManagerCustomRelaysRobolectricTest {
         assertTrue(customSocket.sentMessages.any { it.contains(event.id) })
     }
 
+    @Test
+    fun `advertised DM relays include a public custom URL and skip an onion`() {
+        val publicUrl = "wss://public-custom.example.org"
+        val onionUrl = "wss://hidden.onion"
+        assertTrue(
+            NostrRelaySettings.add(publicUrl, NostrRelayManager.builtInRelayUrls)
+                is NostrRelaySettings.AddResult.Success
+        )
+        assertTrue(
+            NostrRelaySettings.add(onionUrl, NostrRelayManager.builtInRelayUrls)
+                is NostrRelaySettings.AddResult.Success
+        )
+        manager.syncCustomRelays()
+
+        val advertised = manager.advertisedDirectMessageRelays()
+        assertTrue(publicUrl in advertised)
+        assertFalse(advertised.any { it.contains(".onion") })
+        assertTrue(NostrRelayManager.defaultRelays().all { it in advertised })
+    }
+
     private fun sampleEvent(id: String): NostrEvent = NostrEvent(
         id = id,
         pubkey = "a".repeat(64),

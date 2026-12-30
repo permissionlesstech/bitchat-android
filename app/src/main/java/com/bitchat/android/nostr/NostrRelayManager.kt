@@ -1464,6 +1464,13 @@ class NostrRelayManager internal constructor(
         relays.any { it.isConnected && it.url in DEFAULT_RELAYS }
 
     /**
+     * Relays this account can advertise on kind 10050: the built-in set plus any
+     * public `wss://` custom relays. Onion and private URLs stay local.
+     */
+    fun advertisedDirectMessageRelays(): List<String> =
+        (DEFAULT_RELAYS + customRelayUrls.mapNotNull(NostrProtocol::normalizeRelayUrl)).distinct()
+
+    /**
      * Publishes [event] to the connected default and custom DM relays (plus any validated
      * [extraRelayUrls]) and reports whether at least one connected relay accepted it via NIP-01
      * `OK`. Unlike [sendEvent], nothing is queued for the default/custom DM relays: the caller
