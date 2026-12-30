@@ -630,7 +630,7 @@ class BluetoothMeshService(private val context: Context) : TransportBridgeServic
                 if (delegate == null && message.isPrivate) {
                     try {
                         com.bitchat.android.chess.ChessSessionManager.shared
-                            .handleIncomingPrivateMessage(message)
+                            .handleIncomingPrivateMessage(message, context)
                     } catch (_: Exception) { }
                 }
 

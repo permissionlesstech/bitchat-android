@@ -118,6 +118,41 @@ class ChessSessionManagerTest {
         assertNull(manager.matches.value["drawply"]!!.incomingDrawOfferPly)
     }
 
+    @Test
+    fun acceptingADrawSendsTheCurrentPly() {
+        val manager = ChessSessionManager()
+        val sent = mutableListOf<String>()
+        manager.onSendWireMessage = { payload, _ -> sent.add(payload) }
+        manager.handleIncomingMessage(
+            ChessWireMessage(
+                t = ChessWireKind.INVITE,
+                g = "drawacc",
+                tc = 600,
+                inc = 0,
+                col = "w"
+            ).encode(),
+            "peer-a",
+            "alice"
+        )
+        manager.acceptInvite("drawacc")
+        manager.handleIncomingMessage(
+            ChessWireMessage(t = ChessWireKind.DRAW_OFFER, g = "drawacc", ply = 0).encode(),
+            "peer-a",
+            "alice"
+        )
+        manager.handleIncomingMessage(
+            ChessWireMessage(t = ChessWireKind.MOVE, g = "drawacc", u = "e2e4", ply = 1).encode(),
+            "peer-a",
+            "alice"
+        )
+        manager.respondToDrawOffer("drawacc", true)
+
+        val accept = sent.mapNotNull { ChessWireMessage.decode(it) }
+            .last { it.t == ChessWireKind.DRAW_ACCEPT }
+        assertEquals(1, accept.ply)
+        assertEquals(ChessMatchStatus.FINISHED, manager.matches.value["drawacc"]!!.status)
+    }
+
     private fun message(content: String) = BitchatMessage(
         id = content.hashCode().toString(),
         sender = "alice",

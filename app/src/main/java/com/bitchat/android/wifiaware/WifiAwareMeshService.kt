@@ -259,7 +259,7 @@ class WifiAwareMeshService(private val context: Context) : MeshService, Transpor
         if (delegate == null && message.isPrivate) {
             try {
                 com.bitchat.android.chess.ChessSessionManager.shared
-                    .handleIncomingPrivateMessage(message)
+                    .handleIncomingPrivateMessage(message, context)
             } catch (_: Exception) { }
         }
 

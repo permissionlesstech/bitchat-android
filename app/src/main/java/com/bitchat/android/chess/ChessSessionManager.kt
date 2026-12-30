@@ -296,7 +296,11 @@ class ChessSessionManager(context: Context? = null) {
             _matches.update { it + (gameId to clocked.copy(incomingDrawOfferPly = null)) }
             return
         }
-        val offerPly = clocked.incomingDrawOfferPly ?: return
+        val ply = if (accept) {
+            clocked.state.moveHistory.size
+        } else {
+            clocked.incomingDrawOfferPly ?: return
+        }
         val next = if (accept) {
             if (!clocked.isComputerGame) {
                 localDrawAcceptByGameId[gameId] = clocked.state.moveHistory.size
@@ -308,20 +312,66 @@ class ChessSessionManager(context: Context? = null) {
         _matches.update { it + (gameId to next) }
         if (!clocked.isComputerGame) {
             val kind = if (accept) ChessWireKind.DRAW_ACCEPT else ChessWireKind.DRAW_DECLINE
-            onSendWireMessage?.invoke(ChessWireMessage(t = kind, g = gameId, ply = offerPly).encode(), clocked.peerKey)
+            onSendWireMessage?.invoke(ChessWireMessage(t = kind, g = gameId, ply = ply).encode(), clocked.peerKey)
         }
     }
 
-    fun handleIncomingPrivateMessage(message: com.bitchat.android.model.BitchatMessage) {
-        val senderPeerID = message.senderPeerID ?: return
-        if (!ChessWireMessage.isChessWireMessage(message.content)) return
-        peerKeyResolver = com.bitchat.android.services.ContactDirectory::canonicalConversationId
-        handleIncomingMessage(
-            raw = message.content,
-            peerKey = com.bitchat.android.services.ContactDirectory.canonicalConversationId(senderPeerID),
-            senderName = message.sender
-        )
+    fun handleIncomingPrivateMessage(
+        message: com.bitchat.android.model.BitchatMessage,
+        context: Context
+    ) {
+        scope.launch {
+            try {
+                val senderPeerID = message.senderPeerID ?: return@launch
+                if (!ChessWireMessage.isChessWireMessage(message.content)) return@launch
+                if (isSenderBlocked(context, senderPeerID)) return@launch
+                peerKeyResolver = com.bitchat.android.services.ContactDirectory::canonicalConversationId
+                handleIncomingMessage(
+                    raw = message.content,
+                    peerKey = com.bitchat.android.services.ContactDirectory.canonicalConversationId(senderPeerID),
+                    senderName = message.sender
+                )
+            } catch (_: Exception) {
+            }
+        }
     }
+
+    private fun isSenderBlocked(context: Context, peerID: String): Boolean = runCatching {
+        val dataManager = com.bitchat.android.services.DataManager(context.applicationContext)
+        dataManager.loadBlockedUsers()
+        dataManager.loadGeohashBlockedUsers()
+        val fingerprint = runCatching {
+            com.bitchat.android.mesh.PeerFingerprintManager.getInstance().getFingerprintForPeer(peerID)
+        }.getOrNull()
+            ?: com.bitchat.android.services.ContactIdentityResolver.fingerprintFromContactConversationId(peerID)
+            ?: com.bitchat.android.services.ContactIdentityResolver.fingerprintFromContactConversationId(
+                com.bitchat.android.services.ContactDirectory.canonicalConversationId(peerID)
+            )
+            ?: runCatching {
+                com.bitchat.android.services.ContactDirectory.resolve(peerID).noisePublicKey
+            }.getOrNull()?.let(com.bitchat.android.services.ContactIdentityResolver::fingerprintHex)
+            ?: com.bitchat.android.services.ContactDirectory.noiseKeyOfAbsentPeer(peerID)
+                ?.let(com.bitchat.android.services.ContactIdentityResolver::fingerprintHex)
+            ?: if (com.bitchat.android.services.ContactIdentityResolver.isNoiseKeyHex(peerID)) {
+                com.bitchat.android.services.ContactIdentityResolver.bytesFromHex(peerID)
+                    ?.let(com.bitchat.android.services.ContactIdentityResolver::fingerprintHex)
+            } else {
+                null
+            }
+        if (fingerprint != null && dataManager.isUserBlocked(fingerprint)) return true
+        val nostrKeys = buildSet {
+            com.bitchat.android.services.ContactIdentityResolver.nostrPubkeyHex(peerID)?.let { add(it.lowercase()) }
+            runCatching { com.bitchat.android.nostr.AccountNostrConversations.pubkeyHex(peerID) }.getOrNull()
+                ?.let { add(it.lowercase()) }
+            runCatching { com.bitchat.android.services.ContactDirectory.resolve(peerID).nostrPubkey }.getOrNull()
+                ?.let(com.bitchat.android.services.ContactIdentityResolver::nostrPubkeyHex)
+                ?.let { add(it.lowercase()) }
+            com.bitchat.android.nostr.GeohashAliasRegistry.get(peerID)
+                ?.let(com.bitchat.android.services.ContactIdentityResolver::nostrPubkeyHex)
+                ?.let { add(it.lowercase()) }
+        }
+        nostrKeys.any { dataManager.isGeohashUserBlocked(it) }
+    }.getOrDefault(false)
 
     fun resign(gameId: String) {
         val current = _matches.value[gameId] ?: return
