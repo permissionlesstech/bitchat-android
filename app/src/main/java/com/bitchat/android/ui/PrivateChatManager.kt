@@ -503,6 +503,7 @@ class PrivateChatManager(
             true
         }
         if (admitted && ChessWireMessage.isChessWireMessage(message.content)) {
+            ChessSessionManager.shared.peerKeyResolver = ContactDirectory::canonicalConversationId
             ChessSessionManager.shared.handleIncomingMessage(
                 raw = message.content,
                 peerKey = conversationID,

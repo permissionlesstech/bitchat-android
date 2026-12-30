@@ -69,6 +69,7 @@ class ChessSessionManager(context: Context? = null) {
     private val localDrawAcceptByGameId = mutableMapOf<String, Int>()
     private var ratingBaseline: FideRatingProfile = _ratingProfile.value
     private val ratingEvents = mutableListOf<RatingEvent>()
+    private var ratingContextAttached = false
 
     private data class RatingEvent(
         val gameId: String,
@@ -88,10 +89,29 @@ class ChessSessionManager(context: Context? = null) {
 
     fun attachContext(context: Context) {
         ratingStore = FideRatingStore(context.applicationContext)
+        if (ratingContextAttached) return
         val loaded = ratingStore.load()
         _ratingProfile.value = loaded
         ratingBaseline = loaded
-        ratingEvents.clear()
+        ratingContextAttached = true
+    }
+
+    private fun pendingInviteCountFrom(peerKey: String): Int =
+        _matches.value.values.count { matchesPeer(it.peerKey, peerKey) && it.status == ChessMatchStatus.INCOMING_INVITE }
+
+    private fun pruneMatchesIfNeeded() {
+        val current = _matches.value
+        if (current.size <= MAX_RETAINED_MATCHES) return
+        val overflow = current.size - MAX_RETAINED_MATCHES
+        val drop = current.values
+            .filter { it.status == ChessMatchStatus.FINISHED || it.status == ChessMatchStatus.DECLINED }
+            .sortedBy { it.updatedAtMs }
+            .take(overflow)
+            .map { it.id }
+            .toSet()
+        if (drop.isNotEmpty()) {
+            _matches.update { matches -> matches.filterKeys { it !in drop } }
+        }
     }
 
     fun matchesForPeer(peerKey: String): List<ChessMatchSession> =
@@ -249,8 +269,13 @@ class ChessSessionManager(context: Context? = null) {
     fun offerDraw(gameId: String) {
         val current = _matches.value[gameId] ?: return
         if (current.status != ChessMatchStatus.ACTIVE || current.state.outcome.isFinished) return
-        val ply = current.state.moveHistory.size
-        var session = current.copy(outgoingDrawOfferPly = ply, updatedAtMs = System.currentTimeMillis())
+        var session = applyElapsedClock(current, clockNow())
+        if (session.state.outcome.isFinished) {
+            _matches.update { it + (gameId to session) }
+            return
+        }
+        val ply = session.state.moveHistory.size
+        session = session.copy(outgoingDrawOfferPly = ply, updatedAtMs = System.currentTimeMillis())
         if (session.isComputerGame) {
             val cpuAdv = session.state.materialAdvantage(session.localColor.opposite)
             if (cpuAdv <= 0) {
@@ -266,19 +291,24 @@ class ChessSessionManager(context: Context? = null) {
     fun respondToDrawOffer(gameId: String, accept: Boolean) {
         val current = _matches.value[gameId] ?: return
         if (current.status != ChessMatchStatus.ACTIVE || current.incomingDrawOfferPly == null) return
-        val ply = current.state.moveHistory.size
+        val clocked = applyElapsedClock(current, clockNow())
+        if (clocked.state.outcome.isFinished) {
+            _matches.update { it + (gameId to clocked.copy(incomingDrawOfferPly = null)) }
+            return
+        }
+        val ply = clocked.state.moveHistory.size
         val next = if (accept) {
-            if (!current.isComputerGame) {
-                localDrawAcceptByGameId[gameId] = current.state.moveHistory.size
+            if (!clocked.isComputerGame) {
+                localDrawAcceptByGameId[gameId] = clocked.state.moveHistory.size
             }
-            finalizeSession(current.copy(state = current.state.agreedDraw(), incomingDrawOfferPly = null))
+            finalizeSession(clocked.copy(state = clocked.state.agreedDraw(), incomingDrawOfferPly = null))
         } else {
-            current.copy(incomingDrawOfferPly = null, updatedAtMs = System.currentTimeMillis())
+            clocked.copy(incomingDrawOfferPly = null, updatedAtMs = System.currentTimeMillis())
         }
         _matches.update { it + (gameId to next) }
-        if (!current.isComputerGame) {
+        if (!clocked.isComputerGame) {
             val kind = if (accept) ChessWireKind.DRAW_ACCEPT else ChessWireKind.DRAW_DECLINE
-            onSendWireMessage?.invoke(ChessWireMessage(t = kind, g = gameId, ply = ply).encode(), current.peerKey)
+            onSendWireMessage?.invoke(ChessWireMessage(t = kind, g = gameId, ply = ply).encode(), clocked.peerKey)
         }
     }
 
@@ -309,6 +339,8 @@ class ChessSessionManager(context: Context? = null) {
         when (wire.t) {
             ChessWireKind.INVITE -> {
                 if (_matches.value.containsKey(wire.g)) return true
+                if (pendingInviteCountFrom(peerKey) >= MAX_PENDING_INVITES_PER_PEER) return true
+                pruneMatchesIfNeeded()
                 val tc = ChessTimeControl(wire.tc ?: 600, wire.inc ?: 0)
                 val pref = ChessColorPreference.fromCode(wire.col)
                 val challengerColor = ChessWireMessage.resolveChallengerColor(pref, wire.g)
@@ -409,8 +441,10 @@ class ChessSessionManager(context: Context? = null) {
                 _matches.update { it + (wire.g to next) }
             }
             ChessWireKind.REMATCH -> {
-                val prev = _matches.value[wire.g]
-                if (prev != null && !matchesPeer(prev.peerKey, peerKey)) return true
+                val prev = _matches.value[wire.g] ?: return true
+                if (!matchesPeer(prev.peerKey, peerKey)) return true
+                if (pendingInviteCountFrom(peerKey) >= MAX_PENDING_INVITES_PER_PEER) return true
+                pruneMatchesIfNeeded()
                 val newId = wire.ng ?: UUID.randomUUID().toString().take(8).lowercase()
                 if (_matches.value.containsKey(newId)) return true
                 val tc = ChessTimeControl(wire.tc ?: 600, wire.inc ?: 0)
@@ -503,7 +537,6 @@ class ChessSessionManager(context: Context? = null) {
             whiteRemainingMs = wMs,
             blackRemainingMs = bMs,
             lastClockTickMs = now,
-            incomingDrawOfferPly = null,
             outgoingDrawOfferPly = null,
             updatedAtMs = wallNow()
         )
@@ -521,15 +554,14 @@ class ChessSessionManager(context: Context? = null) {
         if (!result.ratingApplied && !result.isComputerGame) {
             val score = result.state.outcome.scoreFor(result.localColor)
             if (score != null) {
-                ratingEvents.removeAll { it.gameId == result.id }
-                ratingEvents.add(
-                    RatingEvent(
-                        gameId = result.id,
-                        category = result.timeControl.category,
-                        opponentRating = result.opponentRating,
-                        score = score
-                    )
+                val event = RatingEvent(
+                    gameId = result.id,
+                    category = result.timeControl.category,
+                    opponentRating = result.opponentRating,
+                    score = score
                 )
+                val existing = ratingEvents.indexOfFirst { it.gameId == result.id }
+                if (existing >= 0) ratingEvents[existing] = event else ratingEvents.add(event)
                 rebuildRatingsFromEvents()
                 val update = _matches.value[result.id]?.localRatingUpdate
                 result = result.copy(ratingApplied = true, localRatingUpdate = update)
@@ -632,6 +664,8 @@ class ChessSessionManager(context: Context? = null) {
         private const val MIN_VALID_RATING = 100
         private const val MAX_VALID_RATING = 4_000
         private const val MAX_VALID_CLOCK_MS = ChessTimeControl.MAX_INITIAL_SECONDS * 1000
+        private const val MAX_PENDING_INVITES_PER_PEER = 10
+        private const val MAX_RETAINED_MATCHES = 100
 
         private fun clampRating(raw: Int?): Int =
             (raw ?: FideRatingCalculator.INITIAL_RATING).coerceIn(MIN_VALID_RATING, MAX_VALID_RATING)

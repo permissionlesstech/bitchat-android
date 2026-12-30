@@ -157,7 +157,7 @@ object AppStateStore {
     private fun neverCountsAsUnread(message: BitchatMessage): Boolean =
         message.author != MessageAuthor.Other ||
             MessageReactionCodec.isReaction(message) ||
-            ChessControlCodec.isChessWireMessage(message)
+            ChessControlCodec.isSilentChessPacket(message)
 
     private fun attachRepositoryLocked(repository: ConversationRepository?) {
         if (repository !== conversationRepository) _unreadPrivateMessageIDs.value = emptyMap()

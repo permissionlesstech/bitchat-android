@@ -1283,7 +1283,7 @@ internal class ConversationDatabase(
                 val message = cursor.toMessage()
                 if (message.author == MessageAuthor.Other &&
                     !MessageReactionCodec.isReaction(message) &&
-                    !ChessControlCodec.isChessWireMessage(message)
+                    !ChessControlCodec.isSilentChessPacket(message)
                 ) {
                     return message.id
                 }

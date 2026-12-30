@@ -9,7 +9,7 @@ import com.bitchat.android.model.ReactionHistory
 object ReactionNotificationPolicy {
     /** Taking a reaction back is not news; everything else is. */
     fun shouldNotify(message: BitchatMessage, myPeerID: String): Boolean {
-        if (ChessControlCodec.isChessWireMessage(message)) return false
+        if (ChessControlCodec.isSilentChessPacket(message)) return false
         if (!MessageReactionCodec.isReaction(message)) return true
         val conversationID = message.senderPeerID
             ?.let(ContactDirectory::canonicalConversationId)
