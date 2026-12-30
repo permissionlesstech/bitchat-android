@@ -5,9 +5,9 @@
 <meta name="bitchat-players" content="1-64">
 <!--kit-->
 <style>#meadow { border-radius: 24px; overflow: hidden; box-shadow: var(--shadow); touch-action: none; width: min(100%, calc(var(--room) - 14px)); margin: 0 auto; }</style>
-<main><div id="stats"></div><div id="meadow"><div><canvas></canvas></div></div><div id="words"><div id="status" role="status"></div><div id="hint"></div></div><div id="actions"></div><div id="scores"></div></main>
+<main><div id="stats"></div><div id="meadow"><div><canvas></canvas></div></div><div id="words"><div id="status" role="status"></div><div id="hint"></div></div><div id="actions"></div></main>
 <script>
-const N = 15, WAYS = { left: [-1, 0], right: [1, 0], up: [0, -1], down: [0, 1] }, FOOD = ['🍎', '🍓', '🍒', '🍑', '🫐'], scores = Scores($('#scores')); let game = null, bits = [];
+const N = 15, WAYS = { left: [-1, 0], right: [1, 0], up: [0, -1], down: [0, 1] }, FOOD = ['🍎', '🍓', '🍒', '🍑', '🫐'], scores = Scores(); let game = null, bits = [];
 const begin = () => { game = { body: [[7, 8], [6, 8], [5, 8], [4, 8]], way: 'right', next: [], score: 0, isOn: false, isOver: false, part: 0, food: null, gulps: [] }; put(); show(); stage.isLive = true; stage.redraw(); };
 const put = () => { const spots = range(N * N, (i) => [i % N, Math.floor(i / N)]).filter(([x, y]) => !game.body.some((b) => b[0] === x && b[1] === y)); game.food = [...spots[Math.floor(Math.random() * spots.length)], FOOD[Math.floor(Math.random() * FOOD.length)]]; };
 function step() {

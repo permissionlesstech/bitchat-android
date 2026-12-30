@@ -18,7 +18,7 @@ body { margin: 0; background: var(--page); color: var(--ink); font: 16px/1.4 sys
   user-select: none; -webkit-user-select: none; overflow-x: hidden; overscroll-behavior: none; }
 /* Nothing is seen before the whole page is there. */
 main:not(.ready) { visibility: hidden; }
-main { min-height: calc(100 * var(--vh)); max-width: 520px; margin: 0 auto; padding: 8px 16px 8px; display: flex; flex-direction: column; gap: var(--gap); }
+main { min-height: calc(100 * var(--vh)); max-width: 520px; margin: 0 auto; padding: 0 16px 12px; display: flex; flex-direction: column; gap: var(--gap); }
 main > .grow:empty { margin-top: calc(-1 * var(--gap)); }
 button, input, textarea { font: inherit; color: inherit; }
 button { border: 0; background: none; padding: 0; touch-action: manipulation; }
@@ -59,17 +59,23 @@ button:focus-visible, [tabindex]:focus-visible { outline: 3px solid var(--slate)
 #people.many { flex-wrap: wrap; } #people.many .person { flex: 1 1 28%; padding: 6px 9px; gap: 6px; } #people.many .face { width: 26px; height: 26px; } #people.many span { font-size: 14px; }
 #people.many.two .person { flex-basis: 44%; }
 /* What is said has the room of a line and two short ones, whether something is said or not. */
-#words { min-height: 70px; display: flex; flex-direction: column; gap: 4px; }
+#words { min-height: 70px; display: grid; align-content: start; row-gap: 4px; }
+/* Lines nobody sees, because the text of a phone may be larger than a height in pixels expects. */
+#words::before { content: '\200b\A\200b'; white-space: pre; font-size: 14px; } #status::after { content: '\200b'; }
+#words > #status { grid-area: 1 / 1; } #words::before, #words > #hint { grid-area: 2 / 1; }
 #status { min-height: 26px; text-align: center; font-weight: 650; font-size: 18px; text-wrap: balance; }
 #hint { text-align: center; color: var(--muted); font-size: 14px; text-wrap: balance; }
 #actions { display: flex; justify-content: center; align-items: center; gap: 8px; min-height: 48px; }
 /* It may lie over what takes turns with it, which has to stay in reach. */
 #actions { pointer-events: none; } #actions > * { pointer-events: auto; }
-#actions .pill { min-width: 0; padding: 0 20px; line-height: 1.15; }
+#actions .pill { flex: 1; min-width: 0; padding: 0 16px; line-height: 1.15; }
+/* The main button is at the bottom of the screen, as everywhere in BitChat, and a longer page scrolls below it. */
+.dock { margin-top: auto; position: sticky; bottom: 12px; z-index: 3; } .dock > #actions, .dock > .part { align-self: end; }
 /* Where a list will be, while there is nothing in it. */
 .empty { padding: 28px 18px; text-align: center; color: var(--muted); text-wrap: balance; } .empty b { display: block; color: var(--ink); font-size: 18px; margin-bottom: 4px; }
-/* The last row, for what is rarely needed: the sound in one corner, leaving in the other. */
-#foot { display: flex; justify-content: space-between; align-items: center; min-height: 48px; margin: auto -8px 0; }
+/* The first row, for what is rarely needed: the sound and the best results at one end, leaving at the other. */
+#menu { display: flex; align-items: center; min-height: 48px; margin: 0 -8px calc(2px - var(--gap)); position: relative; z-index: 4; pointer-events: none; } #menu > * { pointer-events: auto; } #menu .grow { pointer-events: none; }
+#best { display: flex; align-items: center; gap: 7px; color: var(--ink); font-variant-numeric: tabular-nums; } #best .face { width: 24px; height: 24px; font-size: 11px; } #best svg { width: 20px; height: 20px; fill: none; stroke: var(--muted); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .quiet { min-height: 48px; padding: 0 12px; border-radius: 99px; color: var(--muted); font-weight: 600; font-size: 14px; line-height: 1.15; }
 /* As wide as the longer of its two texts. */
 .sure { display: inline-grid; align-items: center; justify-items: center; } .sure > span { grid-area: 1 / 1; } .quiet.sure { justify-items: end; }
@@ -95,6 +101,8 @@ button:focus-visible, [tabindex]:focus-visible { outline: 3px solid var(--slate)
 .sheet { width: 100%; max-width: 560px; max-height: 88%; overflow: auto; padding: 22px 20px 24px; border-radius: 26px 26px 0 0; background: var(--page);
   display: flex; flex-direction: column; gap: 14px; animation: up .3s var(--ease); }
 @keyframes up { from { transform: translateY(60%); } }
+/* A field in it that is written into does not end up behind its button. */
+.sheet { scroll-padding: 20px 0 92px; }
 .sheet h2 { margin: 0; font-size: 19px; line-height: 1.25; }
 .scores { display: flex; flex-direction: column; gap: 2px; padding: 8px 14px; }
 .scores div { display: flex; align-items: center; gap: 10px; min-height: 40px; }
@@ -115,13 +123,14 @@ canvas { display: block; touch-action: none; }
 .pots button { flex: none; width: 48px; height: 48px; display: grid; place-items: center; } .pots button::after { content: ''; width: 34px; height: 34px; border-radius: 50%; background: var(--of); box-shadow: inset 0 0 0 1px rgba(128,128,128,.45); transition: transform .2s var(--spring), box-shadow .2s; }
 .pots button.on::after { transform: scale(1.12); box-shadow: 0 0 0 3px var(--page), 0 0 0 5px var(--ink); } .width { flex: none; width: 48px; height: 48px; border-radius: 50%; background: #fffdf6; display: grid; place-items: center; box-shadow: var(--shadow); } .width i { aspect-ratio: 1; border-radius: 50%; }
 /* A short screen. Not a media query, because a keyboard would switch it on. */
-.short main { padding: 6px 16px 4px; } .short .person { min-height: 40px; padding: 5px 12px; } .short #words { min-height: 64px; gap: 0; } .short .card { padding: 12px; } .short .stat { padding: 6px 14px; }
+.short main { padding: 0 16px 8px; } .short .dock { bottom: 8px; } .short .person { min-height: 40px; padding: 5px 12px; } .short #words { min-height: 64px; gap: 0; } .short .card { padding: 12px; } .short .stat { padding: 6px 14px; }
+/* While a keyboard covers a part of the page, for a field that is on the page itself. */
+.typing main { min-height: 0; } .typing #menu, .typing #people, .typing #words { display: none; } .typing main.tool { height: 100vh; }
 /* An app that is a list, such as a vote: only the list scrolls, and what one can do stays in its place below it. */
 main.tool { height: calc(100 * var(--vh)); min-height: 0; gap: 6px; }
-.tool > .list { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; margin: -8px -16px 0; padding: 12px 16px 16px; display: flex; flex-direction: column; gap: 12px; }
+.tool > .list { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; margin: 0 -16px; padding: 6px 16px 16px; display: flex; flex-direction: column; gap: 12px; }
 .tool > .list::-webkit-scrollbar { display: none; }
 .tool > .list > * { flex: none; } .tool > .list > .empty { margin: auto; max-width: 300px; } .empty .sign { display: block; font-size: 64px; line-height: 1.2; margin-bottom: 8px; }
-.tool > #actions .pill { flex: 1; max-width: 360px; }
 :where(.tool, .sheet) .caption { font-size: 14px; font-weight: 600; color: var(--muted); margin: 4px 4px -4px; }
 :where(.tool, .sheet) .card h2 { margin: 0; font-size: 20px; line-height: 1.25; overflow-wrap: anywhere; }
 :where(.tool, .sheet) .by { display: flex; align-items: center; gap: 8px; min-height: 28px; color: var(--muted); font-size: 14px; font-weight: 600; } :where(.tool, .sheet) .by .face { width: 24px; height: 24px; font-size: 11px; } :where(.tool, .sheet) .by .end { margin-inline-start: auto; }

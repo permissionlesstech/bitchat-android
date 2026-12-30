@@ -7,7 +7,7 @@
 <style>
   #bath { border-radius: 26px; overflow: hidden; box-shadow: var(--shadow); position: relative; } #count { position: absolute; inset: 0; display: grid; place-items: center; font-size: 110px; font-weight: 800; color: #fff; text-shadow: 0 4px 0 rgba(0,0,0,.15); pointer-events: none; } #count span { animation: arrive .4s var(--spring); }
   #feet { display: flex; gap: 12px; direction: ltr; } #feet button { flex: 1; height: 118px; border-radius: 30px; background: #e08a3c; box-shadow: inset 0 -7px 0 rgba(0,0,0,.16); display: grid; place-items: center; transition: transform .06s, opacity .2s; } #feet button:active { transform: scale(.95); } #feet button.next { background: #f0a350; } #feet button:not(.next) { opacity: .62; } #feet svg { width: 62px; fill: #fff; } #feet button + button svg { transform: scaleX(-1); }
-  #low3 { min-height: 118px; } #low3 #actions { align-self: center; }
+  #low3 { min-height: 118px; }
 </style>
 <main><div id="bath"><canvas></canvas><div id="count"></div></div><div id="words"><div id="status" role="status"></div><div id="hint"></div></div><div class="swap" id="low3"><div id="feet"></div><div id="actions"></div></div><div class="grow"></div></main>
 <script>

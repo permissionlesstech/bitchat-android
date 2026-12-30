@@ -39,7 +39,7 @@ const shared = Shared({
     stage.redraw(); if (batch) batch.p.forEach((i) => { s.cells[i] = batch.c; });
     $('#pots').replaceChildren(...INK.map((c, i) => el('button' + (i === paint ? '.on' : ''), { style: { '--of': c }, 'aria-label': `${t('Color')} ${i + 1}`, onclick: () => { paint = i; play('tap'); shared.show(); } })));
     $('#who').replaceChildren(...Object.entries(s.by).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([id, n]) => el('span', {}, face(id), number(n))));
-    setFoot(s.cells.some((x) => x !== null) && sureButton(t('Clear'), t('Tap again to confirm'), () => sendSoon({ clear: 1 }), 'button.quiet'));
+    setMenu(s.cells.some((x) => x !== null) && sureButton(t('Clear'), t('Tap again to confirm'), () => sendSoon({ clear: 1 }), 'button.quiet'));
   }
 });
 const put = (e) => {

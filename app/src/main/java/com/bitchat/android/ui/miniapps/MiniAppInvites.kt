@@ -21,6 +21,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -212,7 +213,8 @@ internal fun MiniAppIcon(icon: String, size: Dp, modifier: Modifier = Modifier) 
         modifier = modifier
             .size(size)
             .clip(PaperShapes.Chip)
-            .background(palette.sunken)
+            // Some emoji are black, so in the dark they need a lighter tile.
+            .background(if (palette.isDark && icon.isNotEmpty()) lerp(palette.sunken, palette.ink, 0.4f) else palette.sunken)
             .clearAndSetSemantics {},
         contentAlignment = Alignment.Center
     ) {

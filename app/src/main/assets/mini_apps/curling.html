@@ -4,7 +4,7 @@
 <meta name="bitchat-icon" content="🥌">
 <meta name="bitchat-players" content="2">
 <!--kit-->
-<style>#rink { border-radius: 22px; overflow: hidden; box-shadow: var(--shadow); width: min(100%, calc(var(--room) - 34px) * .62); margin: 0 auto; } #left { display: flex; justify-content: space-between; direction: ltr; } #left div { display: flex; gap: 4px; } #left i { width: 18px; height: 18px; border-radius: 50%; background: var(--of); box-shadow: inset 0 0 0 3px #9b958c; }</style>
+<style>#rink { border-radius: 22px; overflow: hidden; box-shadow: var(--shadow); width: min(100%, calc(var(--room) - 34px) * .62); margin: 0 auto; } #left { display: flex; justify-content: space-between; min-height: 18px; direction: ltr; } #left div { display: flex; gap: 4px; } #left i { width: 18px; height: 18px; border-radius: 50%; background: var(--of); box-shadow: inset 0 0 0 3px #9b958c; }</style>
 <main><div class="grow"></div><div id="left"></div><div id="rink"><canvas></canvas></div><div id="words"><div id="status" role="status"></div><div id="hint"></div></div><div id="actions"></div><div class="grow"></div></main>
 <script>
 // The ice is 1000 wide and 1613 long. Every phone moves the stones by the same steps, so only the push is sent.

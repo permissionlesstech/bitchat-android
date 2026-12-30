@@ -61,8 +61,8 @@ function fill(node, p) {
     $('em', button).textContent = number(counts[k]);
     $('.who', button).replaceChildren(faces(all.filter((id) => p.votes[id].includes(k)), 3));
   });
-  $('.under', node).replaceChildren(el('button.quiet', { onclick: () => votesOf(p) }, t('Voted: {0}', ratio(all.length, Math.max(all.length, bitchat.players.length)))),
-    canEnd(p) && (p.isShut ? el('button.quiet', { onclick: () => sendSoon({ poll: p.id, shut: 0 }) }, t('Open again')) : sureButton(t('Close the vote'), t('Tap again to confirm'), () => sendSoon({ poll: p.id, shut: 1 }), 'button.quiet')));
+  $('.under', node).replaceChildren(...[el('button.quiet', { onclick: () => votesOf(p) }, t('Voted: {0}', ratio(all.length, Math.max(all.length, bitchat.players.length)))),
+    canEnd(p) && (p.isShut ? el('button.quiet', { onclick: () => sendSoon({ poll: p.id, shut: 0 }) }, t('Open again')) : sureButton(t('Close the vote'), t('Tap again to confirm'), () => sendSoon({ poll: p.id, shut: 1 }), 'button.quiet'))].filter(Boolean));
   return node;
 }
 /** Who has voted for what, and who has not. */
@@ -81,7 +81,7 @@ function asking() {
     range(3, more);
     const which = el('div'), look = () => which.replaceChildren(tabs([[false, t('One answer')], [true, t('Several answers')]], many, (x) => { many = x; look(); }));
     look(); setTimeout(() => question.focus(), 60);
-    return [question, list, which, el('button.pill', { onclick: () => {
+    return [question, which, list, el('button.pill', { onclick: () => {
       const of = [...list.children].map((f) => f.value.trim()).filter(Boolean), text = question.value.trim();
       if (!text) { question.focus(); play('no'); return; }
       if (of.length < 2) { toast(t('Give at least two answers')); return; }

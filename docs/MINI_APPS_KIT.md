@@ -95,7 +95,8 @@ A vote, a bill or a plan is a list that everyone adds to. These apps use `Shared
 <main class="tool"><div class="list"></div><div id="actions"></div></main>
 ```
 
-Only `.list` scrolls. The one main button below it and the last row stay where they are, however long the list gets.
+Only `.list` scrolls. The first row above it and the one main button below it stay where they are,
+however long the list gets.
 Things are cards, or `.line`s in a `.card.lines`. Adding something and its details open in a `sheet`.
 
 - Give each thing an ID with `newId()` when it is sent, and refer to it by that ID. A position in the list is not the
@@ -122,7 +123,7 @@ Things are cards, or `.line`s in a `.card.lines`. Adding something and its detai
 
 ## A game to play alone
 
-`Scores($('#scores'), { low, day })` is a list with the best of everyone in the chat. Call
+`Scores({ low, day })` shows who is best in the first row, and the best of everyone in the chat behind it. Call
 `scores.post(value)` when a game ends. With `day: true` everyone has the same puzzle that day, from
 `Random('name|' + dayKey())`, and the list starts anew the next.
 
@@ -139,7 +140,7 @@ Things are cards, or `.line`s in a `.card.lines`. Adding something and its detai
 | `onDrag`, `onSwipe` | Fingers, mouse and arrow keys |
 | `die(n)`, `face(id)`, `stats([[label, value]])` | A die, someone's circle in their own colour, the numbers on top |
 | `setShown(node, isShown)` | Shows or takes away a part that keeps its place |
-| `setFoot(…)` | What is rarely needed, in the last row next to the sound |
+| `setMenu(…)` | What is rarely needed, in the first row next to the sound |
 | `sheet(title, fill)`, `ask(title, { onDone })`, `sureButton(…)`, `toast(text)` | Sheets, a line of text, buttons that ask first, a short word |
 | `play('place')`, `tone(…)`, `hiss(…)`, `buzz()` | Sounds made on the spot, and a buzz |
 | `confetti()` | For whoever has won |
@@ -162,8 +163,9 @@ These apps sit inside a chat and are used for a minute, with one thumb, often by
 
 A page is laid out once. After that only the game itself moves, never what is around it: somebody is about to tap there.
 
-- **Each part has one place for good.** From top to bottom: people or numbers, the game, the words, the main button,
-  the last row. Do not centre the page vertically around parts that come and go.
+- **Each part has one place for good.** From top to bottom: the first row with the sound and what is rarely needed,
+  people or numbers, the game, the words, the main button. The kit puts the first row and the main button (`#actions`)
+  there. Do not centre the page vertically around parts that come and go.
 - **Take a part away with `setShown(node, false)`**, not with `hidden` or by removing it. It leaves an empty place of
   the same size.
 - **Parts that take turns share one place.** Put them into a `.swap`, which is as large as its largest part:
@@ -172,11 +174,15 @@ A page is laid out once. After that only the game itself moves, never what is ar
   are while the others play. `add('Roll', false)` in `buttons` does that.
 - **Keep room for what will be said.** `#words` is as high as a line and two short ones, also while it is silent. A list
   that will have a row for each person has all of its rows from the start, empty ones pale.
-- **Lists that grow come last**, or scroll by themselves. Mark one at the end of the page with `.below`, and the last
-  row goes above it.
+- **Lists that grow come last**, or scroll by themselves. The main button stays at the
+  bottom of the screen, and a longer page scrolls below it.
 - **A button does not change its size.** `sureButton` is as wide as the longer of its two texts. Numbers that change
   are `font-variant-numeric: tabular-nums`.
 - **The keyboard covers the page but does not squeeze it.** Measure heights with `calc(50 * var(--vh))`, not `50vh`.
+  Only while somebody writes into a field on the page itself, `.typing` is set and the rows on top make room. What they
+  write about, such as a drawing, has to stay in sight: give it a size for `.typing`.
+- **The text of a phone may be larger.** A height in pixels does not grow with it, so leave room, and let `#words` keep
+  its lines.
 - Things may glide to a new place in the game (`Board` does). They do not change places while somebody taps them: a
   list sorts itself anew when it is opened, not with every heart it gets.
 
@@ -184,8 +190,10 @@ A page is laid out once. After that only the game itself moves, never what is ar
 
 - A game fits one screen of 360 × 640 pixels without scrolling, with everything needed to play it. `--room` is the height
   that is left for the game itself: `width: min(100%, calc(var(--room) * 0.8))`.
-- One main button (`.pill`), at most one more next to it (`.pill.soft`). What is rarely needed, such as giving up or
-  starting over, is quiet text in the last row (`button.quiet`).
+- One main button (`.pill`) at the bottom, as wide as the page, where the rest of BitChat has it. At most one more next
+  to it (`.pill.soft`).
+- What is rarely needed, such as giving up, starting over or the currency, is quiet text in the first row
+  (`button.quiet`), far from the thumb that plays.
 - The first look says what to do: one line below the title, no manual, no tour. It goes once the first move is made.
 - An empty list says what it is for and shows how to begin.
 
@@ -214,7 +222,7 @@ A page is laid out once. After that only the game itself moves, never what is ar
 
 - With 2, 4 and 6 people, a long name, an empty and a full list.
 - At 360 × 640 and at 412 × 860, light and dark, in German and in Arabic.
-- Play a whole round and watch only the main button and the last row: they must not move. In the console of a browser
+- Play a whole round and watch only the first row and the main button: they must not move. In the console of a browser
   this lists whatever does:
 
   ```js

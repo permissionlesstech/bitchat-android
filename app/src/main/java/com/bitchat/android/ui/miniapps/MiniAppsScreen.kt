@@ -184,7 +184,7 @@ internal fun MiniAppsScreen(
                         MiniApps.AddResult.NO_SPACE -> R.string.mini_app_no_space
                         else -> R.string.mini_app_add_hint
                     }
-                    PaperGroup {
+                    PaperGroup(Modifier.padding(horizontal = PaperSpacing.Screen)) {
                         PaperRow(
                             title = stringResource(R.string.mini_app_add),
                             subtitle = stringResource(note),
@@ -225,7 +225,7 @@ private fun RemoveAppDialog(app: LibraryApp, onDismiss: () -> Unit, onConfirm: (
 @Composable
 private fun AppGroup(apps: List<LibraryApp>, onOpen: (LibraryApp) -> Unit, onRemove: ((LibraryApp) -> Unit)?) {
     PaperReveal(apps.takeIf { it.isNotEmpty() }) { shown ->
-        PaperGroup {
+        PaperGroup(Modifier.padding(horizontal = PaperSpacing.Screen)) {
             PaperRevealEach(shown, itemKey = { it.hashHex }, container = { rows -> Column { rows() } }) { app ->
                 Column {
                     if (app != shown.first()) PaperDivider(startInset = AppRowInset)

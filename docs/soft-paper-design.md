@@ -192,7 +192,9 @@ more than one screen there, not here.
   and chips at the top show one shelf alone. A private chat leaves out what takes three people. From font scale 1.3 up there is one card to a row.
 - Below them is one card with the apps that were added, and a row to add an HTML file. A tap invites the chat and opens the app.
 - The apps are paper too: flat colours, wood and card instead of gloss, pieces that glide and land, sounds
-  made on the spot with a switch at the bottom of every page ([the kit](MINI_APPS_KIT.md)).
+  made on the spot ([the kit](MINI_APPS_KIT.md)). In the dark their emoji stand on a lighter tile, because some are black.
+- The first row of an app has the sound, the best result and what is rarely needed, such as giving up. The main
+  button is as wide as the page and at the bottom of the screen.
 - Nothing jumps. Every part has one place for good, buttons are disabled rather than removed, and what comes and goes
   keeps its room. The rules for a page are in the [design guidelines](MINI_APPS_KIT.md#design-guidelines).
 - An invite is a raised ticket in the chat with the app's own emoji, its name and one line: how many have

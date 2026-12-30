@@ -28,7 +28,7 @@ const shared = Shared({
     if (!keys.children.length) keys.append(...range(8, (row) => [el('span', { style: { '--of': COLORS[row] } }, SIGNS[row]), ...range(8, (x) => el('button' + (x % 4 ? '' : '.beat'), { style: { '--of': COLORS[row] }, onclick: () => tap(row, x) }))]).flat());
     keys.querySelectorAll('button').forEach((b, i) => { const by = s.on[at(Math.floor(i / 8), i % 8)]; b.classList.toggle('on', !!by); b.setAttribute('aria-pressed', String(!!by)); b.setAttribute('aria-label', `${SIGNS[Math.floor(i / 8)]} ${i % 8 + 1}`); });
     const names = [...new Set(Object.values(s.on))]; $('#status').replaceChildren(el('div.row', {}, names.slice(0, 7).map((id) => face(id)))); $('#hint').textContent = names.length ? '' : t(ABOUT);
-    setFoot(names.length > 0 && sureButton(t('Clear'), t('Tap again to confirm'), () => sendSoon({ clear: 1 }), 'button.quiet'));
+    setMenu(names.length > 0 && sureButton(t('Clear'), t('Tap again to confirm'), () => sendSoon({ clear: 1 }), 'button.quiet'));
   }
 });
 const at = (row, x) => bar * 64 + row * 8 + x;

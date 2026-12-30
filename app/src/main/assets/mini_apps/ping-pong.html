@@ -79,7 +79,8 @@ const match = Game({
   },
   sound: (v) => (v.last.data.miss ? 'coin' : ''),
   status: (s, v) => (s.hits > 2 ? t('{0} hits in a row', number(s.hits)) : canServe(v) ? t('Swipe to serve') : ''),
-  buttons(s, v, add) { if (v.isMine && s.ball && !ball) add(t('Ready'), () => { incoming(); match.show(); }); },
+  // For a ball that came while the app was closed. One that has just been hit flies by itself.
+  buttons(s, v, add) { if (v.isMine && s.ball && !ball && !(v.isNew && v.last.seat !== v.seat)) add(t('Ready'), () => { incoming(); match.show(); }); },
   render(v) {
     const was = view; view = v;
     const { state: s } = v;

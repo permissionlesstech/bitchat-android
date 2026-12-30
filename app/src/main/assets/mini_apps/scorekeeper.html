@@ -29,7 +29,7 @@ const shared = Shared({
       if (isNew) $('#table').scrollLeft = document.documentElement.dir === 'rtl' ? -1e6 : 1e6;
     }
     $('#actions').replaceChildren(el('button.pill', { onclick: () => (s.who.length ? round() : begin()) }, s.who.length ? t('Add a round') : t('New game')));
-    setFoot(s.who.length > 0 && el('button.quiet', { onclick: begin }, t('New game')));
+    setMenu(s.who.length > 0 && el('button.quiet', { onclick: begin }, t('New game')));
   }
 });
 function begin() {

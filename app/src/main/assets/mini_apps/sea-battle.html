@@ -9,7 +9,7 @@
   #sea { width: min(100%, calc(var(--room) - 128px)); margin: 0 auto; } .sea { border-radius: 22px; overflow: hidden; box-shadow: var(--shadow); touch-action: none; background: #2f6277; } .sea canvas { position: absolute; inset: 0; }
   #low2 { display: flex; gap: 14px; align-items: center; } #home { width: 168px; } .short #home { width: 142px; } #home .sea { border-radius: 16px; } #home .cells { pointer-events: none; }
   #home small, #left small { display: block; font-size: 13px; font-weight: 600; color: var(--muted); margin-bottom: 6px; }
-  #side { flex: 1; min-width: 0; } .swap #actions { align-self: center; }
+  #side { flex: 1; min-width: 0; }
   #left { display: flex; flex-direction: column; gap: 5px; }
   .boat { display: flex; gap: 3px; height: 18px; } .boat i { width: 20px; height: 14px; background: var(--ink); opacity: .82; transition: background .4s, opacity .4s; } .boat i:first-child { border-radius: 4px 2px 2px 4px; } .boat i:last-child { border-radius: 2px 9px 9px 2px; }
   .boat.down i { background: var(--red); opacity: .28; } .jolt { animation: shake .12s 4; }
@@ -132,13 +132,16 @@ stages[0].canvas.parentElement.style.position = 'relative';
 
 const cellAt = (e) => { const [x, y] = stages[0].at(e); return x < 0 || x >= 1 || y < 0 || y >= 1 ? -1 : Math.floor(y * SIZE) * SIZE + Math.floor(x * SIZE); };
 const shipAt = (cell) => layout(draft).findIndex((cells) => cells.includes(cell));
+/** Ships that are not hidden yet are still there after leaving the app. */
+const keepDraft = () => { if (!match.isPractice) { Store.set('draft', { round: match.match.round, fleet: draft }); Store.flush(); } };
+const keptDraft = () => { const kept = !match.isPractice && Store.get('draft'); return kept && kept.round === match.match.round ? kept.fleet : null; };
 const swap = (i, ship) => draft.map((old, k) => (k === i ? ship : old));
 function turnAt(cell) {
   const i = shipAt(cell);
   if (i < 0) return;
   const [start, isDown] = draft[i], way = isDown ? 1 : SIZE;
   const fit = range(SHIPS[i]).map((k) => start - k * way).concat(range(100)).map((at) => [at, isDown ? 0 : 1]).find((ship) => layout(swap(i, ship)));
-  if (fit) { draft = swap(i, fit); play('slide'); buzz(); }
+  if (fit) { draft = swap(i, fit); keepDraft(); play('slide'); buzz(); }
   stages[0].redraw();
 }
 function shoot(at) {
@@ -162,7 +165,7 @@ onDrag(main, {
     stages[0].redraw();
   },
   up(e) {
-    if (held) { const { i, ship, from, isFree, hasMoved } = held; held = null; if (!hasMoved) turnAt(from); else if (isFree) { draft = swap(i, ship); play('place'); } else play('no'); }
+    if (held) { const { i, ship, from, isFree, hasMoved } = held; held = null; if (!hasMoved) turnAt(from); else if (isFree) { draft = swap(i, ship); keepDraft(); play('place'); } else play('no'); }
     else { const at = aim; aim = -1; if (e.type === 'pointerup') shoot(at); }
     stages[0].redraw();
   }
@@ -246,11 +249,11 @@ const match = Game({
     if (isAsked(s) && last.seat === v.seat && !match.isPractice && !(bitchat.player(v.players[1 - v.seat]) || {}).here) return t('The answer comes when {0} opens the app', nameOf(v.players[1 - v.seat]));
     return s.shots.length === 0 && canShoot() ? t('Slide your finger to aim, let go to shoot') : '';
   },
-  buttons(s, v, add) { view = v; if (v.seat >= 0 && isHiding()) { add(t('Shuffle'), () => { draft = randomFleet(); play('dice'); stages[0].redraw(); }, 'button.pill.soft'); add(t('Ready'), hide); } },
+  buttons(s, v, add) { view = v; if (v.seat >= 0 && isHiding()) { add(t('Shuffle'), () => { draft = randomFleet(); keepDraft(); play('dice'); stages[0].redraw(); }, 'button.pill.soft'); add(t('Ready'), hide); } },
   render(v) {
     view = v;
     const { state: s, seat } = v;
-    if (isHiding()) { if (!draft) draft = randomFleet(); } else { draft = null; held = null; }
+    if (isHiding()) { if (!draft) { draft = keptDraft() || randomFleet(); keepDraft(); } } else { draft = null; held = null; }
     if (!canShoot()) aim = -1;
     const own = seat >= 0 ? ours() : null, last = lastShot(s);
     if (v.isStart) effects.length = 0;

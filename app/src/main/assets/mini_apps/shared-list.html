@@ -32,7 +32,7 @@ const shared = Shared({
     if (!list.length) blank.replaceChildren(nothing('', ABOUT, '📝'));
     paper.append(blank); blank.hidden = list.length > 0;
     const done = list.filter((x) => x.by).length;
-    setFoot(done > 0 && sureButton(t('Remove what is done'), t('Tap again to confirm'), () => sendSoon({ sweep: 1 }), 'button.quiet'), el('span.quiet', { style: { 'line-height': '48px' } }, done && done === list.length ? t('All done') : list.length ? ratio(done, list.length) : ''));
+    setMenu(done > 0 && sureButton(t('Remove what is done'), t('Tap again to confirm'), () => sendSoon({ sweep: 1 }), 'button.quiet'), el('span.quiet', { style: { 'line-height': '48px' } }, done && done === list.length ? t('All done') : list.length ? ratio(done, list.length) : ''));
     $('#add button').textContent = t('Add'); $('#add input').placeholder = t('Something to add');
   }
 });

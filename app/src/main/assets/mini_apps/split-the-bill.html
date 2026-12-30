@@ -55,7 +55,7 @@ const shared = Shared({
         [a, b].includes(bitchat.me) || a[0] === '+' || b[0] === '+' ? sureButton(t('Paid back'), t('Tap again to confirm'), () => sendSoon({ id: newId(), sum: n, by: a, among: [b], back: 1 })) : null)))] : []),
       caption(t('Paid')), el('div.card.lines', {}, s.bills.slice().reverse().map((b, i) => el('button.line' + (isNew && !i ? '.rise' : ''), { onclick: () => details(b) }, face(b.by), el('div.what', { dir: 'auto' }, b.back ? '🤝' : b.what || '·', el('small', {}, `${shownName(b.by)} → ${partsOf(b).map(([id]) => shownName(id)).join(', ')}`)), el('b', {}, price(b.sum)))))]));
     $('#actions').replaceChildren(el('button.pill', { onclick: pay }, t('Add a bill')));
-    setFoot(el('button.quiet', { onclick: () => sheet(t('Currency'), (close) => el('div.chips', {}, SIGNS.map((x) => el('button.chip' + (x === s.sign ? '.on' : ''), { onclick: () => { close(); sendSoon({ sign: x }); } }, x || '–')))) }, t('Currency') + (s.sign ? ` ${s.sign}` : '')));
+    setMenu(el('button.quiet', { onclick: () => sheet(t('Currency'), (close) => el('div.chips', {}, SIGNS.map((x) => el('button.chip' + (x === s.sign ? '.on' : ''), { onclick: () => { close(); sendSoon({ sign: x }); } }, x || '–')))) }, t('Currency') + (s.sign ? ` ${s.sign}` : '')));
   }
 });
 function details(b) {
