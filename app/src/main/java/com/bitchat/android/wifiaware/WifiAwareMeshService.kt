@@ -656,15 +656,16 @@ class WifiAwareMeshService(private val context: Context) : MeshService, Transpor
         try { com.bitchat.android.services.AppStateStore.clearTransportPeers("WIFI") } catch (_: Exception) { }
         try { com.bitchat.android.services.AppStateStore.clearTransportDirectPeers("WIFI") } catch (_: Exception) { }
 
-        if (wasActive) {
-            meshCore.sendLeaveAnnouncement()
+        try {
+            if (wasActive) meshCore.sendLeaveAnnouncement()
+        } finally {
+            meshCore.terminate()
         }
 
         serviceScope.launch {
             delay(200)
             if (panicStopped.get()) return@launch
 
-            meshCore.stopCore()
             connectionTracker.stop() // Handles socket closing and callback unregistration
 
             publishSession?.close();   publishSession   = null
