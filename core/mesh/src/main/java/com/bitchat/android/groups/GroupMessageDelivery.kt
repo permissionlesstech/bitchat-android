@@ -266,7 +266,12 @@ class GroupMessageDelivery(
             if (sentOn != connection) return@sendMessageViaNostr
             inFlight.remove(delivery)
             // Going offline must not use up attempts. The next connection flushes again.
-            if (!accepted && !environment.isNostrConnected) return@sendMessageViaNostr
+            // A sender-only custom relay can keep isNostrConnected true while every
+            // confirmation relay is offline, so that case is offline for accounting too.
+            if (!accepted && !environment.isNostrConfirmConnected(pubkeyHex)) {
+                if (environment.isNostrConnected) scheduleRetry()
+                return@sendMessageViaNostr
+            }
             val current = outbox.find(message.conversationID, message.messageID)
                 ?: return@sendMessageViaNostr
             val updated = outbox.recordRelayResult(current, delivery.fingerprint, accepted)

@@ -123,6 +123,11 @@ class AndroidGroupEnvironment internal constructor(
 
     override val isNostrConnected: Boolean get() = relays.isDirectMessageRelayConnected
 
+    override fun isNostrConfirmConnected(pubkeyHex: String): Boolean {
+        val confirm = (NostrRelayManager.defaultRelays() + NostrPeerInteropStore.shared.dmRelays(pubkeyHex)).toSet()
+        return relays.relays.value.any { it.isConnected && it.url in confirm }
+    }
+
     override fun sendStateViaNostr(
         payload: ByteArray,
         kind: PendingState,

@@ -797,6 +797,26 @@ class GroupCoordinatorTest {
     }
 
     @Test
+    fun `a custom-only connection does not use up group retry attempts`() {
+        val group = trip(bob)
+        network.unlink(alice, bob)
+        alice.environment.favorites += bob.fingerprint
+        network.connectRelays(alice)
+        alice.isConfirmRelayConnected = false
+        network.relaysAccept = false
+        send(alice, "wait for a readable relay")
+        network.advance(10 * 60 * 1000)
+        assertTrue(alice.outbox.messages.isNotEmpty())
+        assertFalse(alice.status("wait for a readable relay") is DeliveryStatus.Failed)
+        alice.isConfirmRelayConnected = true
+        network.relaysAccept = true
+        network.connectRelays(bob)
+        alice.coordinator.flush()
+        network.run()
+        assertEquals(listOf("wait for a readable relay"), bob.texts(group))
+    }
+
+    @Test
     fun `a message that relays keep refusing fails`() {
         trip(bob)
         network.unlink(alice, bob)
