@@ -327,6 +327,7 @@ more than one screen there, not here.
 - Video is private until the user says otherwise. "Live broadcast" is a switch on the picture that is
   off, and on only for who came by way of Go live; even then nothing goes out before the shutter is
   pressed. Switched on, it shows the quality above it, or why there will be a clip instead of a stream.
+  Leaving the app discards a clip or a capture still starting, and ends a live broadcast that is already running.
 - The shutter is felt each time it does something: a photo, a start and a stop, also one at the time
   limit. So are the switches around it: mode, lens, quality and microphone.
 - The backdrop around the picture is the scene, blurred. It follows the scene slowly and never pulses.
