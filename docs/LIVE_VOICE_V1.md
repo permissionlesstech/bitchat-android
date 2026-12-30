@@ -76,9 +76,9 @@ encrypts one [group-scoped](#group-scope) packet separately for each member that
 is in range and has an established Noise session, in the same envelope as a
 direct message. The members are chosen when the hold begins.
 
-Android checks its own copy of the group again for every packet it sends: a
-member removed during the hold receives no more of it, and once the user has left
-the group nobody does. iOS keeps the members it chose until the hold ends.
+Android excludes blocked members when a hold begins and rechecks membership and
+the blocklist before each packet. iOS keeps the members it chose until the hold
+ends.
 
 A receiver accepts a group-scoped packet only if all of these hold:
 

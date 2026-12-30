@@ -33,9 +33,11 @@ class GroupKeyDelivery(
 
     private class Answers(val newestRequestMs: Long, val sentAtMs: List<Long>)
 
+    private class RememberedRemoval(val member: GroupMember, val verifiedNostrPubkeyHex: String?)
+
     private val inFlight = mutableMapOf<Recipient, Attempt>()
     /** People removed from groups we administer since the app started. Kept in memory only. */
-    private val removed = LinkedHashMap<Recipient, GroupMember>()
+    private val removed = LinkedHashMap<Recipient, RememberedRemoval>()
     /** When each member last got a state again on their return. */
     private val lastReplayMs = mutableMapOf<Recipient, Long>()
     /** The newest request answered for each person, and when recent answers were sent. */
@@ -88,17 +90,19 @@ class GroupKeyDelivery(
     fun onKeySyncRequest(request: GroupKeySyncRequest, senderFingerprint: String) {
         if (senderFingerprint != request.requesterFingerprint) return
         val record = store.record(GroupIds.peerID(request.groupID)) ?: return
-        if (environment.isBlocked(senderFingerprint) || !isAdmin(record)) return
+        if (!isAdmin(record)) return
         val recipient = Recipient(record.group.peerID, senderFingerprint)
         val member = record.group.member(senderFingerprint)
         if (member == null) {
             // Someone we removed who missed the notice.
             val former = removed[recipient] ?: return
-            if (request.verify(former.signingKey) && mayAnswer(recipient, request)) {
+            if (environment.isBlocked(senderFingerprint, former.verifiedNostrPubkeyHex)) return
+            if (request.verify(former.member.signingKey) && mayAnswer(recipient, request)) {
                 sendRemovalNotice(former, record)
             }
             return
         }
+        if (environment.isMemberBlocked(record, senderFingerprint)) return
         if (request.currentEpoch > record.group.epoch) return
         if (!request.verify(member.signingKey) || !mayAnswer(recipient, request)) return
         val owed = store.update(record.group.peerID) {
@@ -112,19 +116,22 @@ class GroupKeyDelivery(
      * Tells a removed member that they are out. The notice carries a random throwaway key: they
      * must be able to verify the roster without learning the new group key.
      */
-    fun notifyRemoved(member: GroupMember, record: GroupRecord) {
+    fun notifyRemoved(member: GroupMember, record: GroupRecord, verifiedNostrPubkeyHex: String?) {
+        val removal = RememberedRemoval(member, verifiedNostrPubkeyHex)
         val recipient = Recipient(record.group.peerID, member.fingerprint)
         removed.remove(recipient)
-        removed[recipient] = member
+        removed[recipient] = removal
         while (removed.size > MAX_REMEMBERED_REMOVALS) removed.remove(removed.keys.first())
-        sendRemovalNotice(member, record)
+        sendRemovalNotice(removal, record)
     }
 
-    private fun sendRemovalNotice(member: GroupMember, record: GroupRecord) {
+    private fun sendRemovalNotice(removal: RememberedRemoval, record: GroupRecord) {
+        val member = removal.member
         if (!isAdmin(record) || record.group.isMember(member.fingerprint)) {
             removed.remove(Recipient(record.group.peerID, member.fingerprint))
             return
         }
+        if (environment.isBlocked(member.fingerprint, removal.verifiedNostrPubkeyHex)) return
         val throwaway = GroupKey(
             ByteArray(BitchatGroup.KEY_LENGTH).also(SecureRandom()::nextBytes)
         )
@@ -132,8 +139,10 @@ class GroupKeyDelivery(
         environment.connectedPeerID(member.fingerprint)?.let {
             environment.sendState(notice, PendingState.KEY_UPDATE, it)
         }
-        environment.nostrPubkeyHex(member)?.let {
-            environment.sendStateViaNostr(notice, PendingState.KEY_UPDATE, it) {}
+        environment.nostrPubkeyHex(member)?.takeIf {
+            environment.isNostrRecipientAllowed(member.fingerprint, it)
+        }?.let {
+            environment.sendStateViaNostr(notice, PendingState.KEY_UPDATE, it, record.group.peerID, member.fingerprint) {}
         }
     }
 
@@ -143,6 +152,7 @@ class GroupKeyDelivery(
         val payload by lazy(LazyThreadSafetyMode.NONE) { signedState(record.group, record.key) }
         val delivered = mutableSetOf<String>()
         recipients.forEach { (fingerprint, kind) ->
+            if (environment.isMemberBlocked(record, fingerprint)) return@forEach
             val member = record.group.member(fingerprint) ?: return@forEach
             val peerID = environment.connectedPeerID(fingerprint)
             if (peerID == null) {
@@ -153,6 +163,7 @@ class GroupKeyDelivery(
             }
             val pubkeyHex = environment.nostrPubkeyHex(member) ?: return@forEach
             if (!environment.isNostrConnected) return@forEach
+            if (!environment.isNostrRecipientAllowed(fingerprint, pubkeyHex)) return@forEach
             val recipient = Recipient(conversationID, fingerprint)
             val attempt = Attempt(record.group.epoch, record.key, kind, pubkeyHex)
             if (mayPublish(recipient, attempt)) publish(payload ?: return, recipient, attempt)
@@ -162,7 +173,9 @@ class GroupKeyDelivery(
 
     /** Sends a state the member should already have, over the mesh only. */
     private fun replay(record: GroupRecord, fingerprint: String) {
-        if (!isAdmin(record) || fingerprint == environment.myFingerprint()) return
+        if (!isAdmin(record) || fingerprint == environment.myFingerprint() ||
+            environment.isMemberBlocked(record, fingerprint)
+        ) return
         val peerID = environment.connectedPeerID(fingerprint) ?: return
         val recipient = Recipient(record.group.peerID, fingerprint)
         val nowMs = environment.nowMs
@@ -194,10 +207,15 @@ class GroupKeyDelivery(
             payload = payload,
             kind = attempt.kind,
             pubkeyHex = attempt.pubkeyHex,
-            conversationID = recipient.conversationID
+            conversationID = recipient.conversationID,
+            recipientFingerprint = recipient.fingerprint
         ) { accepted ->
             if (sentOn != connection || inFlight[recipient] != attempt) return@sendStateViaNostr
             inFlight.remove(recipient)
+            if (!accepted && !environment.isRecipientAllowed(
+                    store.record(recipient.conversationID), recipient.fingerprint, attempt.pubkeyHex
+                )
+            ) return@sendStateViaNostr
             if (!isStillOwed(recipient, attempt)) {
                 retries.remove(recipient)
             } else if (accepted) {

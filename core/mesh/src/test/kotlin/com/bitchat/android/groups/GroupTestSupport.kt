@@ -132,15 +132,24 @@ internal class TestNetwork {
 
     fun neighbours(phone: TestPhone) = phones.filter { setOf(phone, it) in links }
 
-    fun publish(pubkeyHex: String, onResult: (Boolean) -> Unit, deliver: (TestPhone) -> Unit) {
+    fun publish(
+        pubkeyHex: String,
+        onResult: (Boolean) -> Unit,
+        deliveryGuard: () -> Boolean = { true },
+        deliver: (TestPhone) -> Unit
+    ) {
         val isAccepted = relaysAccept
         if (isAccepted) {
             val recipient = phones.firstOrNull {
                 it.person.nostr.publicKeyHex == pubkeyHex && it.isOnNostr
             }
-            if (recipient != null) later { deliver(recipient) } else mailbox += pubkeyHex to deliver
+            if (recipient != null) {
+                later { if (deliveryGuard()) deliver(recipient) }
+            } else {
+                mailbox += pubkeyHex to deliver
+            }
         }
-        later { onResult(isAccepted) }
+        later { onResult(isAccepted && deliveryGuard()) }
     }
 
     fun connectRelays(phone: TestPhone) {
@@ -156,6 +165,19 @@ internal class TestNetwork {
         phone.isOnNostr = false
         phone.coordinator.onRelaysDisconnected()
         run()
+    }
+
+    /** Creates a relay-connected group founded by [founder] with mutual-favorite [members]. */
+    fun relayTrip(founder: TestPhone, vararg members: TestPhone): String {
+        (listOf(founder) + members).forEach(::connectRelays)
+        members.forEach {
+            founder.environment.favorites += it.person.fingerprint
+            it.environment.favorites += founder.person.fingerprint
+        }
+        val group = requireNotNull(founder.coordinator.createGroup("Trip").conversationID)
+        check(founder.coordinator.invite(group, members.map { it.person.fingerprint }).success)
+        run()
+        return group
     }
 }
 
@@ -253,6 +275,7 @@ internal class TestEnvironment(
     /** Fingerprints of people who answered an invite and are no favorites. */
     val inviteReplies = mutableSetOf<String>()
     val blocked = mutableSetOf<String>()
+    val blockedNostrPubkeys = mutableSetOf<String>()
     val messages = mutableMapOf<String, MutableList<BitchatMessage>>()
     val statuses = mutableMapOf<String, DeliveryStatus>()
     val systemMessages = mutableListOf<String>()
@@ -302,7 +325,10 @@ internal class TestEnvironment(
         requestedSessions += fingerprint
     }
 
-    override fun isBlocked(fingerprint: String) = fingerprint in blocked
+    override fun isBlocked(fingerprint: String, nostrPubkeyHex: String?): Boolean =
+        fingerprint in blocked ||
+            nostrPubkeyHex?.trim()?.lowercase()?.takeIf { it.isNotEmpty() }?.let { it in blockedNostrPubkeys } == true ||
+            favoriteNostrPubkeyHex(fingerprint)?.lowercase()?.let { it in blockedNostrPubkeys } == true
 
     override fun favoriteNostrPubkeyHex(fingerprint: String) =
         people[fingerprint]?.nostr?.publicKeyHex?.takeIf { fingerprint in favorites }
@@ -333,10 +359,15 @@ internal class TestEnvironment(
         kind: PendingState,
         pubkeyHex: String,
         conversationID: String?,
+        recipientFingerprint: String,
         onResult: (Boolean) -> Unit
     ) {
         sentStates += SentState(kind, payload, pubkeyHex)
-        network.publish(pubkeyHex, onResult) { recipient ->
+        network.publish(
+            pubkeyHex,
+            onResult,
+            deliveryGuard = { isNostrRecipientAllowed(recipientFingerprint, pubkeyHex) }
+        ) { recipient ->
             val known = recipient.environment.favorites.firstOrNull {
                 it == phone.person.fingerprint
             }
@@ -350,10 +381,15 @@ internal class TestEnvironment(
         payload: ByteArray,
         pubkeyHex: String,
         conversationID: String?,
+        recipientFingerprint: String,
         onResult: (Boolean) -> Unit
     ) {
         nostrMessages += payload
-        network.publish(pubkeyHex, onResult) { it.coordinator.onMessage(payload, viaNostr = true) }
+        network.publish(
+            pubkeyHex,
+            onResult,
+            deliveryGuard = { isNostrRecipientAllowed(recipientFingerprint, pubkeyHex) }
+        ) { it.coordinator.onMessage(payload, viaNostr = true) }
     }
 
     override fun appendMessage(conversationID: String, message: BitchatMessage): Boolean {

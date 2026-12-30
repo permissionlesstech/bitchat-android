@@ -31,7 +31,7 @@ class WearGroupEnvironment internal constructor(
     override fun favoriteNostrPubkeyHex(fingerprint: String): String? = null
 
     /** The watch has no way to block anyone yet. */
-    override fun isBlocked(fingerprint: String): Boolean = false
+    override fun isBlocked(fingerprint: String, nostrPubkeyHex: String?): Boolean = false
 
     override val isNostrConnected: Boolean get() = false
 
@@ -40,6 +40,7 @@ class WearGroupEnvironment internal constructor(
         kind: PendingState,
         pubkeyHex: String,
         conversationID: String?,
+        recipientFingerprint: String,
         onResult: (Boolean) -> Unit
     ) = host.post { onResult(false) }
 
@@ -47,6 +48,7 @@ class WearGroupEnvironment internal constructor(
         payload: ByteArray,
         pubkeyHex: String,
         conversationID: String?,
+        recipientFingerprint: String,
         onResult: (Boolean) -> Unit
     ) = host.post { onResult(false) }
 

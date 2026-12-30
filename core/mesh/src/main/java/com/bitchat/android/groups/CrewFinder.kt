@@ -20,12 +20,15 @@ interface CrewFinderDevice {
     val isSuspended: Boolean
     fun myFingerprint(): String?
     fun sign(data: ByteArray): ByteArray?
-    fun isBlocked(fingerprint: String): Boolean
+    fun isBlocked(fingerprint: String, nostrPubkeyHex: String? = null): Boolean
     fun batteryPercent(): Int?
     fun broadcast(beacon: ByteArray, senderID: ByteArray)
 
     /** Leaves [beacon] with the relays, where the crew looks for reports. */
-    fun report(beacon: ByteArray)
+    fun report(beacon: ByteArray, conversationID: String, epoch: Long)
+
+    /** Drops queued self-reports for [conversationID]. */
+    fun discardReports(conversationID: String) = Unit
 
     /** Our last fix and its age, without reading the location for it. */
     fun knownPosition(): KnownPosition?
@@ -133,13 +136,32 @@ class CrewFinder internal constructor(
 
     /** Waits a moment for a position that is due. One that takes longer is told once it is there. */
     private suspend fun sendWithNewPosition(crews: Set<String>) = coroutineScope {
-        val isSharing = crews.any { it in radar.sharing.value }
+        val eligible = crews.filterTo(LinkedHashSet(), ::canBroadcastTo)
+        if (eligible.isEmpty()) return@coroutineScope
+        val isSharing = eligible.any { it in radar.sharing.value }
         val maxAgeMs = if (isSharing) SHARE_POSITION_MAX_AGE_MS else CrewFindLocation.OWN_INTERVAL_MS
         val reading = async { device.refreshPosition(maxAgeMs) }
         val isDone = withTimeoutOrNull(POSITION_WAIT_MS) { reading.join() } != null
-        sendBeacons(crews)
-        if (!isDone && reading.await()) sendBeacons(crews)
+        sendBeacons(eligible)
+        if (!isDone && reading.await()) sendBeacons(eligible)
     }
+
+    /** True while [conversationID] has another member and none of its other members are blocked. */
+    fun canBroadcastTo(conversationID: String): Boolean {
+        val record = store.record(conversationID) ?: return false
+        val fingerprint = device.myFingerprint()?.takeIf(record.group::isMember) ?: return false
+        val others = record.group.members.filter { it.fingerprint != fingerprint }
+        return others.isNotEmpty() && others.none { isMemberBlocked(record, it) }
+    }
+
+    /** True while [conversationID] is still at [epoch] and safe to broadcast to. */
+    fun canBroadcastEpoch(conversationID: String?, epoch: Long?): Boolean =
+        conversationID != null && epoch != null &&
+            store.record(conversationID)?.group?.epoch == epoch &&
+            canBroadcastTo(conversationID)
+
+    private fun isMemberBlocked(record: GroupRecord, member: GroupMember): Boolean =
+        device.isBlocked(member.fingerprint, record.verifiedNostrPubkeyHex(member))
 
     /**
      * The last place of a share stays with the crew if it breaks off. Once the user stops it or its
@@ -153,14 +175,17 @@ class CrewFinder internal constructor(
     }
 
     internal fun sendBeacons(crews: Set<String>) {
+        val eligible = crews.filter(::canBroadcastTo)
+        if (eligible.isEmpty()) return
         sentAtMs = clock()
-        crews.forEach { sendBeacon(it, CrewFindBeacon.MAX_KEEP_MINUTES) }
+        eligible.forEach { sendBeacon(it, CrewFindBeacon.MAX_KEEP_MINUTES) }
     }
 
     /** Tells the crew to forget where we have been, when we no longer want to be found. */
     fun askToForget(conversationID: String) {
         senders.remove(conversationID)
         reported.remove(conversationID)
+        if (!device.isSuspended) device.discardReports(conversationID)
         sendBeacon(conversationID, keepMinutes = 0)
         // Used once: whoever wants to be found again soon would be taken for just reported as well.
         senders.remove(conversationID)
@@ -168,8 +193,11 @@ class CrewFinder internal constructor(
 
     private fun sendBeacon(conversationID: String, keepMinutes: Int) {
         if (device.isSuspended) return
+        val canBroadcast = canBroadcastTo(conversationID)
+        if (!canBroadcast && keepMinutes > 0) return
         val record = store.record(conversationID) ?: return
         val fingerprint = device.myFingerprint()?.takeIf(record.group::isMember) ?: return
+        if (record.group.members.none { it.fingerprint != fingerprint }) return
         val nowMs = clock()
         val known = device.knownPosition()?.takeIf { keepMinutes > 0 }
         val beacon = CrewFindBeacon(
@@ -185,8 +213,12 @@ class CrewFinder internal constructor(
         // Where we were before a share must not keep where we are now from being reported.
         val hasPosition = known != null &&
             (conversationID !in radar.sharing.value || known.ageMs <= SHARE_POSITION_MAX_AGE_MS)
-        device.broadcast(sealed, senderID(conversationID, slot.keys.hour, hasPosition))
-        if (keepMinutes == 0 || isReportDue(conversationID, hasPosition)) device.report(sealed)
+        if (canBroadcast) {
+            device.broadcast(sealed, senderID(conversationID, slot.keys.hour, hasPosition))
+        }
+        if (keepMinutes == 0 || isReportDue(conversationID, hasPosition)) {
+            device.report(sealed, conversationID, record.group.epoch)
+        }
     }
 
     /**
@@ -258,7 +290,7 @@ class CrewFinder internal constructor(
     ) {
         val member = member(record, beacon.memberID) ?: return
         if (device.isSuspended || member.fingerprint == device.myFingerprint()) return
-        if (device.isBlocked(member.fingerprint) || beacon.sentAtMs > clock() + MAX_CLOCK_SKEW_MS) return
+        if (isMemberBlocked(record, member) || beacon.sentAtMs > clock() + MAX_CLOCK_SKEW_MS) return
         // A beacon that was recorded and played again later tells nothing about where they are.
         if (heardAtMs - beacon.sentAtMs !in -MAX_CLOCK_SKEW_MS..MAX_HEARD_AFTER_MS) return
         val conversationID = record.group.peerID

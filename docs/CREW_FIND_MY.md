@@ -118,6 +118,8 @@ A device sends beacons for a crew in two cases:
    60 seconds until the share ends, `keep` = 1440. If it breaks off, for example because the battery
    dies, the crew still has the last place.
 
+Beacons and queued self-reports are skipped while any other member of the crew is blocked, the crew has no other members, or the group epoch has changed. Stopping sharing or turning off finding while blocked discards older queued self-reports and queues one position-free forget report to send once eligible.
+
 Neither needs a location. If the device has one that is at most 15 minutes old, it goes into the
 beacon. When the location is switched off or no longer permitted, it forgets the position at once and
 sends beacons without one. It reads its location for this at most every 5 minutes, or every 2 minutes

@@ -71,7 +71,7 @@ interface GroupEnvironment {
     fun connectedPeerID(fingerprint: String): String?
     /** Starts a session if the member is in range without one. */
     fun requestSession(fingerprint: String)
-    fun isBlocked(fingerprint: String): Boolean
+    fun isBlocked(fingerprint: String, nostrPubkeyHex: String? = null): Boolean
     /** Nostr key exchanged directly with a favorite. */
     fun favoriteNostrPubkeyHex(fingerprint: String): String?
 
@@ -86,12 +86,14 @@ interface GroupEnvironment {
         kind: PendingState,
         pubkeyHex: String,
         conversationID: String? = null,
+        recipientFingerprint: String,
         onResult: (Boolean) -> Unit
     )
     fun sendMessageViaNostr(
         payload: ByteArray,
         pubkeyHex: String,
         conversationID: String? = null,
+        recipientFingerprint: String,
         onResult: (Boolean) -> Unit
     )
 
@@ -103,8 +105,9 @@ interface GroupEnvironment {
         conversationID: String,
         payload: ByteArray,
         pubkeyHex: String,
+        recipientFingerprint: String,
         onResult: (Boolean) -> Unit
-    ) = sendMessageViaNostr(payload, pubkeyHex, conversationID, onResult)
+    ) = sendMessageViaNostr(payload, pubkeyHex, conversationID, recipientFingerprint, onResult)
 
     /** Cancels any queued Nostr publications belonging to [conversationID]. */
     fun cancelPendingNostr(conversationID: String) = Unit
@@ -199,6 +202,31 @@ fun GroupEnvironment.addGroupSystemMessage(conversationID: String, text: String)
 fun GroupEnvironment.nostrPubkeyHex(member: GroupMember): String? =
     favoriteNostrPubkeyHex(member.fingerprint) ?: member.nostrPubkeyHex
 
+/** Whether a Nostr payload may be sent to [fingerprint] at [pubkeyHex]. */
+fun GroupEnvironment.isNostrRecipientAllowed(fingerprint: String, pubkeyHex: String): Boolean {
+    val normalized = pubkeyHex.trim().lowercase()
+    return normalized.isNotEmpty() && !isBlocked(fingerprint, normalized)
+}
+
+internal fun GroupRecord.verifiedNostrPubkeyHex(member: GroupMember): String? =
+    verifiedRoutes[member.fingerprint]
+        ?.takeIf { it.signingKeyHex == member.signingKey.toHexKey() }
+        ?.nostrPubkeyHex
+
+fun GroupEnvironment.isMemberBlocked(record: GroupRecord, fingerprint: String): Boolean =
+    isBlocked(fingerprint, record.group.member(fingerprint)?.let(record::verifiedNostrPubkeyHex))
+
+fun GroupEnvironment.isRecipientAllowed(
+    record: GroupRecord?,
+    fingerprint: String,
+    pubkeyHex: String
+): Boolean {
+    val normalized = pubkeyHex.trim().lowercase()
+    if (normalized.isEmpty() || isBlocked(fingerprint, normalized)) return false
+    val verified = record?.group?.member(fingerprint)?.let(record::verifiedNostrPubkeyHex)
+    return verified == null || verified == normalized || !isBlocked(fingerprint, verified)
+}
+
 /** Fills in our own and every known Nostr key, so that other members learn the routes too. */
 fun GroupEnvironment.withKnownRoutes(
     members: List<GroupMember>,
@@ -209,10 +237,7 @@ fun GroupEnvironment.withKnownRoutes(
         val known = if (member.fingerprint == ownFingerprint) {
             myNostrIdentity()?.publicKeyHex?.lowercase()
         } else {
-            favoriteNostrPubkeyHex(member.fingerprint)
-                ?: record?.verifiedRoutes?.get(member.fingerprint)
-                    ?.takeIf { it.signingKeyHex == member.signingKey.toHexKey() }
-                    ?.nostrPubkeyHex
+            favoriteNostrPubkeyHex(member.fingerprint) ?: record?.verifiedNostrPubkeyHex(member)
         }
         val fallback = member.nostrPubkeyHex
             ?: record?.group?.member(member.fingerprint)?.nostrPubkeyHex

@@ -464,6 +464,110 @@ class GroupCoordinatorTest {
         assertEquals(1, carol.store.groups.value.size)
     }
 
+    @Test
+    fun `blocked members do not receive queued messages, mesh sessions, or rotated keys`() {
+        val group = network.relayTrip(alice, bob, carol)
+        network.disconnectRelays(alice)
+        network.link(alice, carol)
+        network.lossyLinks += carol
+        send(alice, "sent over mesh before block")
+        network.lossyLinks -= carol
+        network.unlink(alice, carol)
+        send(alice, "queued before block")
+        assertEquals(DeliveryStatus.Sending, alice.status("queued before block"))
+
+        alice.environment.blocked += bob.fingerprint
+        alice.environment.requestedSessions.clear()
+        val broadcastsBefore = alice.environment.broadcasts.size
+        network.link(alice, bob)
+        network.link(alice, carol)
+        alice.coordinator.flush()
+        network.run()
+        assertEquals(broadcastsBefore, alice.environment.broadcasts.size)
+        assertTrue(alice.environment.requestedSessions.isEmpty())
+
+        val nostrBefore = alice.environment.nostrMessages.size
+        network.connectRelays(alice)
+        assertEquals(nostrBefore + 2, alice.environment.nostrMessages.size)
+        send(alice, "while bob blocked")
+        assertEquals(broadcastsBefore, alice.environment.broadcasts.size)
+        assertEquals(listOf("sent over mesh before block", "queued before block", "while bob blocked"), carol.texts(group))
+        assertTrue(bob.texts(group).isEmpty())
+
+        val bobStatesBefore = alice.environment.sentStates.count {
+            it.to == bob.environment.myPeerID || it.to == bob.person.nostr.publicKeyHex
+        }
+        alice.environment.requestedSessions.clear()
+        assertTrue(alice.coordinator.setAdmin(group, carol.fingerprint, true).success)
+        network.run()
+        assertEquals(3, carol.group.epoch)
+        assertEquals(2, bob.group.epoch)
+        assertFalse(bob.fingerprint in alice.environment.requestedSessions)
+
+        assertTrue(alice.coordinator.remove(group, bob.fingerprint).success)
+        network.run()
+        assertEquals(bobStatesBefore, alice.environment.sentStates.count {
+            it.to == bob.environment.myPeerID || it.to == bob.person.nostr.publicKeyHex
+        })
+        network.disconnectRelays(alice)
+        send(alice, "after bob removed")
+        assertEquals(broadcastsBefore + 1, alice.environment.broadcasts.size)
+        assertTrue(bob.texts(group).isEmpty())
+    }
+
+    @Test
+    fun `blocking a member or Nostr key mid-flight stops delivery and retries until unblocked`() {
+        val group = network.relayTrip(alice, bob, carol)
+        assertTrue(alice.coordinator.send("in flight before block", group))
+        assertTrue(alice.coordinator.setAdmin(group, carol.fingerprint, true).success)
+        alice.environment.blocked += bob.fingerprint
+        network.run()
+        assertEquals(listOf("in flight before block"), carol.texts(group))
+        assertEquals(3, carol.group.epoch)
+        assertTrue(bob.texts(group).isEmpty())
+        assertEquals(2, bob.group.epoch)
+
+        val beforeRetry = alice.environment.nostrMessages.size to alice.environment.sentStates.size
+        network.advance(10 * 60 * 1_000L)
+        assertEquals(beforeRetry, alice.environment.nostrMessages.size to alice.environment.sentStates.size)
+
+        // Blocking only Bob's Nostr pubkey mid-flight leaves retry count at zero until unblocked and flushed.
+        alice.environment.blocked.clear()
+        assertTrue(alice.coordinator.send("in flight pubkey block", group))
+        alice.environment.blockedNostrPubkeys += bob.person.nostr.publicKeyHex.lowercase()
+        network.run()
+        assertEquals(0, alice.outbox.messages.single().waiting[bob.fingerprint])
+        alice.environment.blockedNostrPubkeys.clear()
+        alice.coordinator.flush()
+        network.run()
+        assertEquals(listOf("in flight pubkey block"), bob.texts(group))
+        assertEquals(3, bob.group.epoch)
+    }
+
+    @Test
+    fun `blocking a non-favorite member by verified Nostr route blocks mesh, relay, and incoming state`() {
+        val group = trip(bob, carol)
+        assertFalse(bob.fingerprint in alice.environment.favorites)
+        val bobNostrKey = bob.person.nostr.publicKeyHex.lowercase()
+        alice.environment.blockedNostrPubkeys += bobNostrKey
+        send(bob, "blocked first binding")
+        send(carol, "carol proof")
+        assertEquals(bobNostrKey, alice.record.verifiedRoutes[bob.fingerprint]?.nostrPubkeyHex)
+        assertEquals(listOf("carol proof"), alice.texts(group))
+
+        val invite = BitchatGroup(ByteArray(16) { 9 }, "Spam", 1, listOf(bob.person.member(), alice.person.member()), bob.fingerprint)
+        alice.coordinator.onState(GroupStateSender(bob.fingerprint, bobNostrKey), PendingState.INVITE, signed(invite, bob))
+        assertEquals(1, alice.store.groups.value.size)
+
+        listOf(alice, bob, carol).forEach { it.isOnNostr = true }
+        network.unlink(alice, carol)
+        val broadcastsBefore = alice.environment.broadcasts.size
+        send(alice, "after verified route block")
+        assertEquals(broadcastsBefore, alice.environment.broadcasts.size)
+        assertEquals(listOf("carol proof", "after verified route block"), carol.texts(group))
+        assertEquals(listOf("blocked first binding"), bob.texts(group))
+    }
+
     // Delivery of states
 
     @Test

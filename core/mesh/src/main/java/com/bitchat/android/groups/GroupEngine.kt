@@ -95,7 +95,9 @@ abstract class GroupEngine<E : MeshGroupEnvironment> protected constructor(
             SealedFileVault.open(context, "groups", "outbox", "last_seen")
         store = GroupStore(groupVault)
         environment = makeEnvironment(host)
-        coordinator = GroupCoordinator(store, GroupOutbox(outboxVault), environment, crewRadar)
+        coordinator = GroupCoordinator(
+            store, GroupOutbox(outboxVault), environment, crewRadar, onGroupForgotten = ::discardOwnReports
+        )
         // Leaving a group, being removed or a wipe can end the last share as well.
         scope.launch { crewRadar.sharing.collect { syncCrewLocationAccess() } }
         scope.launch {
@@ -270,7 +272,10 @@ abstract class GroupEngine<E : MeshGroupEnvironment> protected constructor(
      * Leaves one of our own beacons where the crew looks for reports, for members who are not near.
      * Nothing where there is no internet of our own, as on the watch.
      */
-    protected open fun reportOwnBeacon(beacon: ByteArray) = Unit
+    protected open fun reportOwnBeacon(beacon: ByteArray, conversationID: String, epoch: Long) = Unit
+
+    /** Drops queued self-reports for [conversationID] once sharing or finding stops. */
+    protected open fun discardOwnReports(conversationID: String) = Unit
 
     /** Our position at most [CrewFindLocation.HELPER_MAX_AGE_MS] old, to say where a beacon was heard. */
     protected suspend fun positionForReport(): CrewFindPosition? {
@@ -283,11 +288,14 @@ abstract class GroupEngine<E : MeshGroupEnvironment> protected constructor(
         override val isSuspended get() = this@GroupEngine.isSuspended
         override fun myFingerprint() = environment.myFingerprint()
         override fun sign(data: ByteArray) = environment.sign(data)
-        override fun isBlocked(fingerprint: String) = environment.isBlocked(fingerprint)
+        override fun isBlocked(fingerprint: String, nostrPubkeyHex: String?) =
+            environment.isBlocked(fingerprint, nostrPubkeyHex)
         override fun batteryPercent() = CrewPinLocator.batteryPercent(context)
         override fun broadcast(beacon: ByteArray, senderID: ByteArray) =
             environment.broadcastCrewBeacon(beacon, senderID)
-        override fun report(beacon: ByteArray) = reportOwnBeacon(beacon)
+        override fun report(beacon: ByteArray, conversationID: String, epoch: Long) =
+            reportOwnBeacon(beacon, conversationID, epoch)
+        override fun discardReports(conversationID: String) = discardOwnReports(conversationID)
         override fun knownPosition() = crewFindLocation.known()
         override suspend fun refreshPosition(maxAgeMs: Long) = crewFindLocation.refresh(maxAgeMs)
     }
@@ -379,16 +387,19 @@ abstract class GroupEngine<E : MeshGroupEnvironment> protected constructor(
 
     /** How many other members would hear us live. */
     fun liveListenerCount(conversationID: String): Int =
-        currentGroup(conversationID)?.let(::liveListeners)?.size ?: 0
+        currentRecord(conversationID)?.let(::liveListeners)?.size ?: 0
 
     /** Speaks live to the members in range, or null if there are none. */
     fun liveVoiceTarget(conversationID: String): LiveVoiceTarget? {
-        val group = currentGroup(conversationID) ?: return null
-        val listeners = liveListeners(group).ifEmpty { return null }
+        val record = currentRecord(conversationID) ?: return null
+        val listeners = liveListeners(record).ifEmpty { return null }
         return GroupLiveVoiceTarget(
-            group.groupID,
+            record.group.groupID,
             listeners,
             currentGroup = { currentGroup(conversationID) },
+            isBlocked = { fingerprint ->
+                currentRecord(conversationID)?.let { environment.isMemberBlocked(it, fingerprint) } ?: true
+            },
             sendFrame = environment::sendVoiceFrame
         )
     }
@@ -396,8 +407,9 @@ abstract class GroupEngine<E : MeshGroupEnvironment> protected constructor(
     /** Opens sessions with members in range, without which they could not hear us live. */
     fun prepareLiveVoice(conversationID: String) = post {
         val ownFingerprint = environment.myFingerprint()
-        store.group(conversationID)?.members.orEmpty()
-            .filter { it.fingerprint != ownFingerprint }
+        val record = store.record(conversationID) ?: return@post
+        record.group.members
+            .filter { it.fingerprint != ownFingerprint && !environment.isMemberBlocked(record, it.fingerprint) }
             .forEach { environment.requestSession(it.fingerprint) }
     }
 
@@ -415,10 +427,15 @@ abstract class GroupEngine<E : MeshGroupEnvironment> protected constructor(
     }
 
     protected fun currentGroup(conversationID: String): BitchatGroup? =
-        store.groups.value.firstOrNull { it.peerID == conversationID }.takeUnless { isSuspended }
+        currentRecord(conversationID)?.group
 
-    private fun liveListeners(group: BitchatGroup): Map<String, String> =
-        GroupVoice.listeners(group, environment.myFingerprint(), environment::connectedPeerID)
+    protected fun currentRecord(conversationID: String): GroupRecord? =
+        store.record(conversationID).takeUnless { isSuspended }
+
+    private fun liveListeners(record: GroupRecord): Map<String, String> =
+        GroupVoice.listeners(
+            record.group, environment.myFingerprint(), environment::connectedPeerID
+        ) { environment.isMemberBlocked(record, it) }
 
     /** Current route to every other member, by fingerprint. */
     suspend fun memberRoutes(conversationID: String): Map<String, MemberRoute> =
@@ -486,12 +503,12 @@ abstract class GroupEngine<E : MeshGroupEnvironment> protected constructor(
         override fun groupVoiceRoute(
             remoteStaticKey: ByteArray,
             groupID: ByteArray
-        ): GroupVoiceRoute? = if (isSuspended) null else GroupVoice.route(
-            store.groups.value,
-            groupID,
-            ContactIdentityResolver.fingerprintHex(remoteStaticKey),
-            environment::isBlocked
-        )
+        ): GroupVoiceRoute? {
+            val record = currentRecord(GroupIds.peerID(groupID)) ?: return null
+            return GroupVoice.route(
+                listOf(record.group), groupID, ContactIdentityResolver.fingerprintHex(remoteStaticKey)
+            ) { environment.isMemberBlocked(record, it) }
+        }
 
         override fun onPeerReady(peerID: String) = post {
             environment.fingerprintOf(peerID)?.let(coordinator::onPeerConnected)

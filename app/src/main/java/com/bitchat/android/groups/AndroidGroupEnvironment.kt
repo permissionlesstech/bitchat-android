@@ -3,6 +3,7 @@ package com.bitchat.android.groups
 import android.content.Context
 import androidx.core.app.NotificationManagerCompat
 import com.bitchat.android.favorites.FavoriteRelationship
+import com.bitchat.android.favorites.FavoritesChangeListener
 import com.bitchat.android.favorites.FavoritesPersistenceService
 import com.bitchat.android.features.media.remote.RemoteMediaService
 import com.bitchat.android.features.voice.LiveVoiceManager
@@ -42,6 +43,15 @@ class AndroidGroupEnvironment internal constructor(
     }
     private val preferences by lazy { DataManager(context) }
     private var blockListGeneration: Long? = null
+    private var cachedBlockedNostr: Set<String> = emptySet()
+    private var blockedFavoriteFingerprints: Set<String> = emptySet()
+    private var cachedFavorites: FavoritesPersistenceService? = null
+    @Volatile
+    private var favoritesDirty = true
+    private val favoritesListener = object : FavoritesChangeListener {
+        override fun onFavoriteChanged(noiseKeyHex: String) { favoritesDirty = true }
+        override fun onAllCleared() { favoritesDirty = true }
+    }
     private val fingerprints = ConcurrentHashMap<String, String>()
 
     override val mesh: MeshService
@@ -56,7 +66,14 @@ class AndroidGroupEnvironment internal constructor(
 
     override fun forget() {
         super.forget()
-        blockListGeneration = null
+        synchronized(this) {
+            blockListGeneration = null
+            cachedBlockedNostr = emptySet()
+            blockedFavoriteFingerprints = emptySet()
+            favoritesDirty = true
+            cachedFavorites?.removeListener(favoritesListener)
+            cachedFavorites = null
+        }
         fingerprints.clear()
         notifications.clearAllNotifications(removeConversationShortcuts = true)
     }
@@ -91,14 +108,47 @@ class AndroidGroupEnvironment internal constructor(
     }
 
     /** Asked for every live voice frame too, on the mesh's threads. */
-    @Synchronized
-    override fun isBlocked(fingerprint: String): Boolean {
+    override fun isBlocked(fingerprint: String, nostrPubkeyHex: String?): Boolean {
+        val blockedNostr: Set<String>
+        val blockedFavorites: Set<String>
+        synchronized(this) {
+            refreshBlockListsLocked()
+            if (preferences.isUserBlocked(fingerprint)) return true
+            blockedNostr = cachedBlockedNostr
+            blockedFavorites = if (blockedNostr.isEmpty()) emptySet() else {
+                refreshBlockedFavoritesLocked(blockedNostr)
+                blockedFavoriteFingerprints
+            }
+        }
+        if (blockedNostr.isEmpty()) return false
+        val normalized = nostrPubkeyHex?.trim()?.lowercase()?.takeIf { it.isNotEmpty() }
+        return (normalized != null && normalized in blockedNostr) || fingerprint in blockedFavorites
+    }
+
+    private fun refreshBlockListsLocked() {
         val generation = DataManager.blockListGeneration()
         if (blockListGeneration != generation) {
             preferences.loadBlockedUsers()
+            preferences.loadGeohashBlockedUsers()
+            cachedBlockedNostr = preferences.geohashBlockedUsers
             blockListGeneration = generation
+            favoritesDirty = true
         }
-        return preferences.isUserBlocked(fingerprint)
+    }
+
+    private fun refreshBlockedFavoritesLocked(blockedNostr: Set<String>) {
+        val current = runCatching { FavoritesPersistenceService.shared }.getOrNull()
+        if (current !== cachedFavorites) {
+            cachedFavorites?.removeListener(favoritesListener)
+            current?.addListener(favoritesListener)
+            cachedFavorites = current
+            favoritesDirty = true
+        }
+        if (!favoritesDirty) return
+        favoritesDirty = false
+        blockedFavoriteFingerprints = current?.getAllRelationships().orEmpty().mapNotNullTo(HashSet()) { fav ->
+            fingerprintOf(fav).takeIf { nostrPubkeyHex(fav)?.let { key -> key in blockedNostr } == true }
+        }
     }
 
     override fun favoriteNostrPubkeyHex(fingerprint: String): String? =
@@ -128,6 +178,7 @@ class AndroidGroupEnvironment internal constructor(
         kind: PendingState,
         pubkeyHex: String,
         conversationID: String?,
+        recipientFingerprint: String,
         onResult: (Boolean) -> Unit
     ) {
         val type = when (kind) {
@@ -137,9 +188,10 @@ class AndroidGroupEnvironment internal constructor(
         publish(
             content = NostrEmbeddedBitChat.encodeGroupStateForNostr(type, payload, pubkeyHex, myPeerID),
             pubkeyHex = pubkeyHex,
+            recipientFingerprint = recipientFingerprint,
             ephemeral = false,
             owner = conversationID?.let(::groupOwner),
-            deliveryGuard = conversationID?.let { id -> { host.isGroupActive(id) } },
+            isAllowed = { conversationID == null || host.isGroupActive(conversationID) },
             onResult = onResult
         )
     }
@@ -148,13 +200,15 @@ class AndroidGroupEnvironment internal constructor(
         payload: ByteArray,
         pubkeyHex: String,
         conversationID: String?,
+        recipientFingerprint: String,
         onResult: (Boolean) -> Unit
     ) = publish(
         content = NostrEmbeddedBitChat.encodeGroupMessageForNostr(payload, pubkeyHex, myPeerID),
         pubkeyHex = pubkeyHex,
+        recipientFingerprint = recipientFingerprint,
         ephemeral = false,
         owner = conversationID?.let(::groupOwner),
-        deliveryGuard = conversationID?.let { id -> { host.isGroupActive(id) } },
+        isAllowed = { conversationID == null || host.isGroupActive(conversationID) },
         onResult = onResult
     )
 
@@ -162,13 +216,15 @@ class AndroidGroupEnvironment internal constructor(
         conversationID: String,
         payload: ByteArray,
         pubkeyHex: String,
+        recipientFingerprint: String,
         onResult: (Boolean) -> Unit
     ) = publish(
         content = NostrEmbeddedBitChat.encodeGroupMessageForNostr(payload, pubkeyHex, myPeerID),
         pubkeyHex = pubkeyHex,
+        recipientFingerprint = recipientFingerprint,
         ephemeral = true,
         owner = null,
-        deliveryGuard = { host.canSendCrewLocation(conversationID) },
+        isAllowed = { host.canSendCrewLocation(conversationID) },
         onResult = onResult
     )
 
@@ -181,16 +237,18 @@ class AndroidGroupEnvironment internal constructor(
     private fun publish(
         content: String?,
         pubkeyHex: String,
+        recipientFingerprint: String,
         ephemeral: Boolean,
         owner: String?,
-        deliveryGuard: (() -> Boolean)?,
+        isAllowed: () -> Boolean,
         onResult: (Boolean) -> Unit
     ) {
-        if (deliveryGuard?.invoke() == false) return host.post { onResult(false) }
+        val deliveryGuard = { isAllowed() && isNostrRecipientAllowed(recipientFingerprint, pubkeyHex) }
+        if (!deliveryGuard()) return host.post { onResult(false) }
         val identity = myNostrIdentity()
         if (content == null || identity == null) return host.post { onResult(false) }
         background.launch {
-            if (deliveryGuard?.invoke() == false) {
+            if (!deliveryGuard()) {
                 host.post { onResult(false) }
                 return@launch
             }
@@ -207,7 +265,7 @@ class AndroidGroupEnvironment internal constructor(
                     preferredFormat = format
                 ).single()
             }.getOrNull()
-            if (event == null || deliveryGuard?.invoke() == false) {
+            if (event == null || !deliveryGuard()) {
                 host.post { onResult(false) }
             } else {
                 NostrRelayManager.registerPendingGiftWrap(event.id)
@@ -233,7 +291,7 @@ class AndroidGroupEnvironment internal constructor(
                             resolver.resolveIfStale(pubkeyHex)
                         } else {
                             resolver.deliverToMissedInboxRelays(pubkeyHex, extraRelays) { missedRelays ->
-                                if (deliveryGuard?.invoke() == false) return@deliverToMissedInboxRelays
+                                if (!deliveryGuard()) return@deliverToMissedInboxRelays
                                 relays.sendEventToInboxRelays(
                                     event = event,
                                     inboxRelayUrls = missedRelays,

@@ -278,7 +278,8 @@ still shown.
   outbox or retried: a late location is wrong, and a stored one outlives its purpose.
   Live pins go out on the mesh every time and to each member's relay at most every 30
   seconds per group, which keeps relay traffic within limits. A check-in with a pin goes
-  to both at once. A check-in without a pin is queued like any message.
+  to both at once. While a blocked member remains in the group, Crew pins and located
+  check-ins skip mesh broadcasts. A check-in without a pin is queued like any message.
 - **Radar.** The sheet shows anyone who sent *SOS* or *Need help* first, then our own
   sharing: a card with the switch and the duration while off, and one row with the
   time left and the switch while on. The radar follows, centered on our own last pin, or,
@@ -326,9 +327,14 @@ still shown.
   sender repeats queued messages from the last 10 minutes that the member may have
   missed. A message reaches the whole mesh, so it is repeated at most every 10 seconds
   however many members return. Older ones are left to gossip sync.
-- A message goes out on the mesh at once and to each member with a known Nostr key.
-  If no member is nearby and no relay accepted it, it waits in an encrypted outbox for
-  up to 24 hours and is then marked as not delivered.
+- A message goes out on the mesh at once and to each unblocked member with a known Nostr
+  key; mesh broadcasts are skipped while a blocked member remains in the group or the group
+  has no other members. Blocked members are excluded from outgoing fan-out and mesh session
+  requests, and outgoing publications recheck eligibility before sending; if unblocked, the
+  outbox resumes legitimate outstanding deliveries. If no unblocked member received it on
+  the mesh and no relay accepted it, it waits in an encrypted outbox for up to 24 hours and
+  is then marked as not delivered; when every other member is blocked, a new message fails
+  without entering the outbox.
 - Members' Nostr keys come from favorites first, then from proofs in messages, then
   from the roster.
 - Devices keep the latest 200 group messages from the mesh, at most 4 MiB and at most
@@ -342,7 +348,7 @@ still shown.
 
 - **Live.** A hold on the composer's microphone or in the
   [walkie-talkie](WALKIE_TALKIE.md) streams to each member in range over their own Noise
-  session. Packets name the group, and both ends check membership against their own copy
+  session (excluding blocked members on Android). Packets name the group, and both ends check membership against their own copy
   of it ([Live voice v1](LIVE_VOICE_V1.md#private-group)). Opening a group starts sessions
   with the members in range.
 - **Voice note.** The finished recording is encrypted, uploaded to a public server and
@@ -401,7 +407,7 @@ still shown.
   and downloaded within 60 seconds) from members of
   that group—except in unsolicited groups (groups others added us to and we have not written
   in), where non-favorite/unverified members cannot trigger automatic downloads.
-- **Leaving.** Someone removed during a hold hears no more of it. A recording or photo for a
+- **Leaving.** On Android, someone removed or blocked during a hold hears no more of it. A recording or photo for a
   group we have left meanwhile is deleted and sent to nobody.
 
 ## Limits
