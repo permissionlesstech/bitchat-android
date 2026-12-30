@@ -115,7 +115,6 @@
     <string name="cd_crew_radar_summary">夥伴雷達。%1$s</string>
     <string name="cd_crew_radar_member">%1$s，%3$s方 %2$s</string>
     <string name="crew_share_title">分享即時位置</string>
-    <string name="crew_share_off_hint">每 %1$s更新一次</string>
     <string name="crew_share_live">正在即時分享</string>
     <string name="cd_crew_share_duration">%1$s。變更分享時間長度</string>
     <string name="crew_share_locating">正在尋找你的位置…</string>
@@ -123,25 +122,23 @@
     <string name="crew_share_unavailable">無法取得位置</string>
     <string name="crew_share_not_sent">位置未送出</string>
     <string name="crew_share_duration_1_h">1 小時</string>
-    <string name="crew_share_duration_3_h">3 小時</string>
+    <string name="crew_share_duration_4_h">4 小時</string>
     <string name="crew_share_duration_8_h">8 小時</string>
+    <string name="crew_share_duration_24_h">24 小時</string>
     <string name="crew_share_duration_until_stopped">直到我停止</string>
-    <plurals name="cd_crew_share_duration_hours">
+    <plurals name="crew_share_duration_hours">
         <item quantity="other">%d 小時</item>
     </plurals>
-    <string name="crew_share_note">只有群組看得到。停止分享 %1$s後消失。</string>
+    <plurals name="crew_share_for_hours">
+        <item quantity="other">分享 %d 小時</item>
+    </plurals>
+    <string name="crew_share_until">至 %1$s</string>
     <string name="crew_just_now">剛剛</string>
     <plurals name="crew_minutes_left">
         <item quantity="other">還剩 %d 分鐘</item>
     </plurals>
     <plurals name="crew_hours_left">
         <item quantity="other">還剩 %d 小時</item>
-    </plurals>
-    <plurals name="crew_duration_minutes">
-        <item quantity="other">%d 分鐘</item>
-    </plurals>
-    <plurals name="crew_duration_seconds">
-        <item quantity="other">%d 秒</item>
     </plurals>
     <string name="crew_location_needed">需要位置權限。</string>
     <string name="crew_location_permission_blocked">位置權限遭拒。</string>

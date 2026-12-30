@@ -24,6 +24,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasContentDescription
@@ -85,6 +86,8 @@ class CrewRadarSheetMotionTest {
                 R.string.crew_alert_sos -> "%1\$s sent SOS"
                 R.string.crew_share_title -> "Share live location"
                 R.string.crew_privacy_footer -> "Memory only"
+                R.string.crew_share_duration_until_stopped -> "Until I stop"
+                R.string.cd_crew_share_duration -> "%1\$s. Change how long to share"
                 R.string.crew_findable_title -> "Let my crew find me"
                 R.string.crew_help_find_title -> "Help others be found"
                 R.string.crew_last_seen -> "Last seen"
@@ -229,11 +232,36 @@ class CrewRadarSheetMotionTest {
     fun whatKeepsSharingFromWorkingOpensInTheCard() {
         show(crewState())
         assertGlides(framesOf(footer, crewState().copy(blocker = CrewLocationBlocker.SYSTEM_OFF)), atLeast = 40f)
-        val live = crewState().copy(
-            share = CrewShare(CrewShareDuration.ONE_HOUR, NOW_MS + 3_600_000),
-            shareHealth = CrewShareHealth.LIVE
-        )
-        assertGlides(framesOf(footer, live), atLeast = 60f)
+        assertGlides(framesOf(footer, live()), atLeast = 40f)
+    }
+
+    @Test
+    fun turningSharingOnOrOffMovesNothingBelowIt() {
+        show(crewState())
+        listOf(live(), crewState()).forEach { next ->
+            val frames = framesOf(footer, next)
+            assertEquals("$frames", 0f, frames.max() - frames.min(), 0f)
+        }
+    }
+
+    @Test
+    fun theDurationsSlideOutUnderTheTimeAndBackInOnceOneIsPicked() {
+        val picked = mutableListOf<CrewShareDuration>()
+        show(crewState(), actions = CrewRadarActions({}, { picked += it }, {}, {}, {}, {}, {}))
+        val time = compose.onNode(hasContentDescription("Change how long to share", substring = true))
+        val untilStopped = compose.onNode(hasContentDescription("Until I stop"))
+        listOf(crewState(), live()).forEach { shown ->
+            compose.runOnUiThread { state = shown }
+            time.assertHeightIsAtLeast(48.dp)
+            val closed = footer.getUnclippedBoundsInRoot().top
+            untilStopped.assertDoesNotExist()
+            time.performClick()
+            assertTrue(footer.getUnclippedBoundsInRoot().top - closed >= 48.dp)
+            untilStopped.assertHeightIsAtLeast(48.dp).performClick()
+            compose.waitUntil { footer.getUnclippedBoundsInRoot().top == closed }
+            untilStopped.assertDoesNotExist()
+        }
+        assertEquals(List(2) { CrewShareDuration.UNTIL_STOPPED }, picked)
     }
 
     @Test
@@ -281,6 +309,11 @@ class CrewRadarSheetMotionTest {
             location = place?.let { CrewTimed(it, NOW_MS, NOW_MS + 120_000) },
             checkIn = status?.let { CrewTimed(CrewCheckInPayload(it), NOW_MS, NOW_MS + 1_800_000) },
             updatedAtMs = NOW_MS
+        )
+
+        fun live() = crewState().copy(
+            share = CrewShare(CrewShareDuration.ONE_HOUR, NOW_MS + 3_600_000),
+            shareHealth = CrewShareHealth.LIVE
         )
 
         fun crewState(vararg pins: CrewMemberPin) = CrewRadarState(

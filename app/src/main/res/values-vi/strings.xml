@@ -115,7 +115,6 @@
     <string name="cd_crew_radar_summary">Radar nhóm bạn. %1$s</string>
     <string name="cd_crew_radar_member">%1$s, %2$s về phía %3$s</string>
     <string name="crew_share_title">Chia sẻ vị trí trực tiếp</string>
-    <string name="crew_share_off_hint">Cập nhật mỗi %1$s</string>
     <string name="crew_share_live">Đang chia sẻ trực tiếp</string>
     <string name="cd_crew_share_duration">%1$s. Thay đổi thời gian chia sẻ</string>
     <string name="crew_share_locating">Đang tìm vị trí của bạn…</string>
@@ -123,25 +122,23 @@
     <string name="crew_share_unavailable">Không có thông tin vị trí</string>
     <string name="crew_share_not_sent">Chưa gửi được vị trí</string>
     <string name="crew_share_duration_1_h">1 giờ</string>
-    <string name="crew_share_duration_3_h">3 giờ</string>
+    <string name="crew_share_duration_4_h">4 giờ</string>
     <string name="crew_share_duration_8_h">8 giờ</string>
+    <string name="crew_share_duration_24_h">24 giờ</string>
     <string name="crew_share_duration_until_stopped">Đến khi dừng</string>
-    <plurals name="cd_crew_share_duration_hours">
+    <plurals name="crew_share_duration_hours">
         <item quantity="other">%d giờ</item>
     </plurals>
-    <string name="crew_share_note">Chỉ nhóm này thấy. Biến mất %1$s sau khi bạn dừng.</string>
+    <plurals name="crew_share_for_hours">
+        <item quantity="other">Trong %d giờ</item>
+    </plurals>
+    <string name="crew_share_until">đến %1$s</string>
     <string name="crew_just_now">vừa xong</string>
     <plurals name="crew_minutes_left">
         <item quantity="other">còn %d phút</item>
     </plurals>
     <plurals name="crew_hours_left">
         <item quantity="other">còn %d giờ</item>
-    </plurals>
-    <plurals name="crew_duration_minutes">
-        <item quantity="other">%d phút</item>
-    </plurals>
-    <plurals name="crew_duration_seconds">
-        <item quantity="other">%d giây</item>
     </plurals>
     <string name="crew_location_needed">Cần quyền vị trí.</string>
     <string name="crew_location_permission_blocked">Quyền vị trí bị từ chối.</string>

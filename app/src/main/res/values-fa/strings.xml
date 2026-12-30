@@ -118,7 +118,6 @@
     <string name="cd_crew_radar_summary">رادار همراهان. %1$s</string>
     <string name="cd_crew_radar_member">%1$s، در فاصلهٔ %2$s به سمت %3$s</string>
     <string name="crew_share_title">اشتراک‌گذاری موقعیت زنده</string>
-    <string name="crew_share_off_hint">به‌روزرسانی هر %1$s</string>
     <string name="crew_share_live">اشتراک‌گذاری زنده</string>
     <string name="cd_crew_share_duration">%1$s. تغییر مدت اشتراک‌گذاری</string>
     <string name="crew_share_locating">در حال یافتن موقعیت شما…</string>
@@ -126,14 +125,19 @@
     <string name="crew_share_unavailable">موقعیت در دسترس نیست</string>
     <string name="crew_share_not_sent">موقعیت ارسال نشد</string>
     <string name="crew_share_duration_1_h">۱ ساعت</string>
-    <string name="crew_share_duration_3_h">۳ ساعت</string>
+    <string name="crew_share_duration_4_h">۴ ساعت</string>
     <string name="crew_share_duration_8_h">۸ ساعت</string>
+    <string name="crew_share_duration_24_h">۲۴ ساعت</string>
     <string name="crew_share_duration_until_stopped">تا وقتی قطع کنم</string>
-    <plurals name="cd_crew_share_duration_hours">
+    <plurals name="crew_share_duration_hours">
         <item quantity="one">%d ساعت</item>
         <item quantity="other">%d ساعت</item>
     </plurals>
-    <string name="crew_share_note">فقط برای گروه. %1$s پس از توقف پاک می‌شود.</string>
+    <plurals name="crew_share_for_hours">
+        <item quantity="one">برای %d ساعت</item>
+        <item quantity="other">برای %d ساعت</item>
+    </plurals>
+    <string name="crew_share_until">تا %1$s</string>
     <string name="crew_just_now">همین حالا</string>
     <plurals name="crew_minutes_left">
         <item quantity="one">%d دقیقه مانده</item>
@@ -142,14 +146,6 @@
     <plurals name="crew_hours_left">
         <item quantity="one">%d ساعت مانده</item>
         <item quantity="other">%d ساعت مانده</item>
-    </plurals>
-    <plurals name="crew_duration_minutes">
-        <item quantity="one">%d دقیقه</item>
-        <item quantity="other">%d دقیقه</item>
-    </plurals>
-    <plurals name="crew_duration_seconds">
-        <item quantity="one">%d ثانیه</item>
-        <item quantity="other">%d ثانیه</item>
     </plurals>
     <string name="crew_location_needed">به مجوز مکان نیاز دارد.</string>
     <string name="crew_location_permission_blocked">مجوز مکان رد شده است.</string>

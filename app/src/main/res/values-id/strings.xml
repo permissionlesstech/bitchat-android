@@ -115,7 +115,6 @@
     <string name="cd_crew_radar_summary">Radar kru. %1$s</string>
     <string name="cd_crew_radar_member">%1$s, %2$s ke arah %3$s</string>
     <string name="crew_share_title">Bagikan lokasi terkini</string>
-    <string name="crew_share_off_hint">Diperbarui setiap %1$s</string>
     <string name="crew_share_live">Sedang dibagikan</string>
     <string name="cd_crew_share_duration">%1$s. Ubah durasi berbagi</string>
     <string name="crew_share_locating">Mencari lokasi Anda…</string>
@@ -123,25 +122,23 @@
     <string name="crew_share_unavailable">Lokasi tidak tersedia</string>
     <string name="crew_share_not_sent">Lokasi tidak terkirim</string>
     <string name="crew_share_duration_1_h">1 jam</string>
-    <string name="crew_share_duration_3_h">3 jam</string>
+    <string name="crew_share_duration_4_h">4 jam</string>
     <string name="crew_share_duration_8_h">8 jam</string>
+    <string name="crew_share_duration_24_h">24 jam</string>
     <string name="crew_share_duration_until_stopped">Sampai disetop</string>
-    <plurals name="cd_crew_share_duration_hours">
+    <plurals name="crew_share_duration_hours">
         <item quantity="other">%d jam</item>
     </plurals>
-    <string name="crew_share_note">Khusus grup. Hilang %1$s setelah Anda berhenti.</string>
+    <plurals name="crew_share_for_hours">
+        <item quantity="other">Selama %d jam</item>
+    </plurals>
+    <string name="crew_share_until">hingga %1$s</string>
     <string name="crew_just_now">baru saja</string>
     <plurals name="crew_minutes_left">
         <item quantity="other">sisa %d mnt</item>
     </plurals>
     <plurals name="crew_hours_left">
         <item quantity="other">sisa %d jam</item>
-    </plurals>
-    <plurals name="crew_duration_minutes">
-        <item quantity="other">%d mnt</item>
-    </plurals>
-    <plurals name="crew_duration_seconds">
-        <item quantity="other">%d detik</item>
     </plurals>
     <string name="crew_location_needed">Perlu izin lokasi.</string>
     <string name="crew_location_permission_blocked">Izin lokasi ditolak.</string>

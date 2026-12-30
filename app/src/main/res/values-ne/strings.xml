@@ -118,7 +118,6 @@
     <string name="cd_crew_radar_summary">टोलीको रडार। %1$s</string>
     <string name="cd_crew_radar_member">%1$s, %3$s तिर %2$s टाढा</string>
     <string name="crew_share_title">लाइभ लोकेसन सेयर गर्नुहोस्</string>
-    <string name="crew_share_off_hint">हरेक %1$s मा अपडेट हुन्छ</string>
     <string name="crew_share_live">लाइभ सेयर हुँदै छ</string>
     <string name="cd_crew_share_duration">%1$s। कति बेर सेयर गर्ने भनेर फेर्नुहोस्</string>
     <string name="crew_share_locating">तपाईंको लोकेसन खोजिँदै छ…</string>
@@ -126,14 +125,19 @@
     <string name="crew_share_unavailable">लोकेसन उपलब्ध छैन</string>
     <string name="crew_share_not_sent">लोकेसन पठाइएन</string>
     <string name="crew_share_duration_1_h">१ घण्टा</string>
-    <string name="crew_share_duration_3_h">३ घण्टा</string>
+    <string name="crew_share_duration_4_h">४ घण्टा</string>
     <string name="crew_share_duration_8_h">८ घण्टा</string>
+    <string name="crew_share_duration_24_h">२४ घण्टा</string>
     <string name="crew_share_duration_until_stopped">नरोकेसम्म</string>
-    <plurals name="cd_crew_share_duration_hours">
+    <plurals name="crew_share_duration_hours">
         <item quantity="one">%d घण्टा</item>
         <item quantity="other">%d घण्टा</item>
     </plurals>
-    <string name="crew_share_note">समूहले मात्र देख्छ। रोकेको %1$s पछि हट्छ।</string>
+    <plurals name="crew_share_for_hours">
+        <item quantity="one">%d घण्टाका लागि</item>
+        <item quantity="other">%d घण्टाका लागि</item>
+    </plurals>
+    <string name="crew_share_until">%1$s सम्म</string>
     <string name="crew_just_now">भर्खरै</string>
     <plurals name="crew_minutes_left">
         <item quantity="one">%d मिनेट बाँकी</item>
@@ -142,14 +146,6 @@
     <plurals name="crew_hours_left">
         <item quantity="one">%d घण्टा बाँकी</item>
         <item quantity="other">%d घण्टा बाँकी</item>
-    </plurals>
-    <plurals name="crew_duration_minutes">
-        <item quantity="one">%d मिनेट</item>
-        <item quantity="other">%d मिनेट</item>
-    </plurals>
-    <plurals name="crew_duration_seconds">
-        <item quantity="one">%d सेकेन्ड</item>
-        <item quantity="other">%d सेकेन्ड</item>
     </plurals>
     <string name="crew_location_needed">लोकेसनको अनुमति चाहिन्छ।</string>
     <string name="crew_location_permission_blocked">लोकेसनको अनुमति दिइएको छैन।</string>
