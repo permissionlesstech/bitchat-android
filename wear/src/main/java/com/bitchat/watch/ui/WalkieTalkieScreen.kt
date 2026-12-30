@@ -253,12 +253,14 @@ fun WalkieTalkieScreen(
     var outcome by remember { mutableStateOf<WalkieOutcome?>(null) }
 
     // The microphone never outlives the page, the screen, or the app being in front.
-    DisposableEffect(transmitter) { onDispose { transmitter.release(cancel = true) } }
+    DisposableEffect(transmitter) { onDispose { transmitter.cancel() } }
     LaunchedEffect(active) { if (!active) transmitter.release(cancel = true) }
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner, transmitter) {
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_STOP) transmitter.release(cancel = true)
+            if (event == Lifecycle.Event.ON_PAUSE || event == Lifecycle.Event.ON_STOP) {
+                transmitter.cancel()
+            }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }

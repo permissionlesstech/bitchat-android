@@ -4,9 +4,12 @@ import com.bitchat.android.features.voice.VoiceRecorder
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -36,6 +39,7 @@ interface WalkieRecorder {
     val streamedLiveOverMesh: Boolean get() = isLive
     fun start(): File?
     fun pollAmplitude(): Int
+    fun finishInput() {}
     fun stop(canceled: Boolean): File?
 }
 
@@ -46,6 +50,7 @@ fun VoiceRecorder.asWalkieRecorder(): WalkieRecorder = object : WalkieRecorder {
     override val streamedLiveOverMesh: Boolean get() = this@asWalkieRecorder.streamedLiveOverMesh
     override fun start(): File? = this@asWalkieRecorder.start()
     override fun pollAmplitude(): Int = this@asWalkieRecorder.pollAmplitude()
+    override fun finishInput() = this@asWalkieRecorder.finishInput()
     override fun stop(canceled: Boolean): File? = this@asWalkieRecorder.stop(canceled)
 }
 
@@ -98,7 +103,8 @@ class WalkieTransmitter(
     val outcomes: SharedFlow<WalkieOutcome> = _outcomes.asSharedFlow()
 
     /** Completed with `true` to cancel, `false` to send. */
-    private var release: CompletableDeferred<Boolean>? = null
+    @Volatile private var release: CompletableDeferred<Boolean>? = null
+    @Volatile private var transmitJob: Job? = null
 
     /** Starts a transmission. Returns false when one is already in progress. */
     fun press(): Boolean {
@@ -106,7 +112,17 @@ class WalkieTransmitter(
         val signal = CompletableDeferred<Boolean>()
         release = signal
         _state.value = WalkieTransmitState.Starting
-        scope.launch { transmit(signal) }
+        val job = scope.launch(start = CoroutineStart.LAZY) { transmit(signal) }
+        transmitJob = job
+        job.invokeOnCompletion {
+            if (transmitJob === job) {
+                transmitJob = null
+                release = null
+                _micLevel.value = 0f
+                _state.value = WalkieTransmitState.Idle
+            }
+        }
+        job.start()
         return true
     }
 
@@ -115,18 +131,31 @@ class WalkieTransmitter(
         release?.complete(cancel)
     }
 
-    private suspend fun transmit(signal: CompletableDeferred<Boolean>) {
+    /**
+     * Aborts an active transmission across [WalkieTransmitState.Starting],
+     * [WalkieTransmitState.OnAir], and [WalkieTransmitState.Sending], closing the
+     * microphone and discarding the audio without emitting a user-facing outcome.
+     */
+    fun cancel() {
+        transmitJob?.cancel()
+    }
+
+    private suspend fun CoroutineScope.transmit(signal: CompletableDeferred<Boolean>) {
         val recorder = runCatching(recorderFactory).getOrNull()
         if (recorder == null) {
             finish(WalkieOutcome.FAILED)
             return
         }
+        var meter: Job? = null
         var stopped = false
+        var result: File? = null
+        val outcome: WalkieOutcome
         try {
             val file = withContext(ioDispatcher) { runCatching { recorder.start() }.getOrNull() }
             if (file == null) {
                 stopped = true
                 withContext(NonCancellable + ioDispatcher) { runCatching { recorder.stop(canceled = true) } }
+                ensureActive()
                 finish(WalkieOutcome.FAILED)
                 return
             }
@@ -134,7 +163,7 @@ class WalkieTransmitter(
             val isLive = recorder.isLive
             _state.value = WalkieTransmitState.OnAir(startedAt, isLive)
 
-            val meter = scope.launch {
+            meter = launch {
                 while (isActive) {
                     _micLevel.value = WalkieTalkieRules.micLevel(runCatching { recorder.pollAmplitude() }.getOrDefault(0))
                     delay(meterIntervalMs)
@@ -152,46 +181,61 @@ class WalkieTransmitter(
             meter.cancel()
             _micLevel.value = 0f
 
+            if (!discard) {
+                // Drain capture before committing live END, so a pause mid-drain still sends CANCELED.
+                withContext(NonCancellable + ioDispatcher) {
+                    runCatching { recorder.finishInput() }
+                }
+                ensureActive()
+            }
             stopped = true
             // Discarded holds stop as canceled, so live listeners get the cancel and no note follows.
-            val result = withContext(NonCancellable + ioDispatcher) {
-                runCatching { recorder.stop(canceled = discard) }.getOrNull()
+            withContext(NonCancellable + ioDispatcher) {
+                result = runCatching { recorder.stop(canceled = discard) }.getOrNull()
             }
-            val outcome = when {
+            ensureActive()
+            outcome = when {
                 cancel == true -> WalkieOutcome.CANCELED
                 tooShort || result == null -> WalkieOutcome.TOO_SHORT
                 cancel == null -> WalkieOutcome.SENT_AT_LIMIT
                 else -> WalkieOutcome.SENT
             }
             if (outcome == WalkieOutcome.SENT || outcome == WalkieOutcome.SENT_AT_LIMIT) {
+                val fileToSend = result!!
+                result = null
                 val durationMs = recorder.lastDurationMs.takeIf { it > 0L }
                     ?: (clock() - startedAt).coerceAtLeast(0L)
                 val clip = WalkieRecordedClip(
-                    filePath = result!!.absolutePath,
+                    filePath = fileToSend.absolutePath,
                     burstIDHex = recorder.burstIDHex,
                     durationMs = durationMs,
                     streamedLiveOverMesh = recorder.streamedLiveOverMesh
                 )
                 onSendClip?.invoke(clip) ?: onSend(clip.filePath)
-            } else {
-                result?.let { runCatching { it.delete() } }
             }
-            finish(outcome)
         } finally {
+            meter?.cancel()
             if (!stopped) {
-                // The hosting scope went away mid-hold: close the microphone and drop the audio.
+                // The hosting scope went away or cancel() interrupted the hold: close the mic and drop audio.
                 _micLevel.value = 0f
-                _state.value = WalkieTransmitState.Idle
-                release = null
                 withContext(NonCancellable + ioDispatcher) {
                     runCatching { recorder.stop(canceled = true)?.delete() }
                 }
+            } else {
+                result?.let { fileToDelete ->
+                    withContext(NonCancellable + ioDispatcher) {
+                        runCatching { fileToDelete.delete() }
+                    }
+                }
             }
         }
+        finish(outcome)
     }
 
     private fun finish(outcome: WalkieOutcome) {
+        transmitJob = null
         release = null
+        _micLevel.value = 0f
         _state.value = WalkieTransmitState.Idle
         _outcomes.tryEmit(outcome)
     }
