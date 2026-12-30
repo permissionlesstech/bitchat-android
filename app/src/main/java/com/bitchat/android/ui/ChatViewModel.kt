@@ -655,10 +655,8 @@ class ChatViewModel @Inject constructor(
     fun hidePasswordPrompt() = channelManager.hidePasswordPrompt()
     fun switchToChannel(channel: String?) = channelManager.switchToChannel(channel)
 
-    fun leaveChannel(channel: String) {
-        channelManager.leaveChannel(channel)
-        meshAccess.unified.sendMessage("left $channel", emptyList(), null)
-    }
+    // Says nothing on the mesh: a public message would tell everyone nearby the channel's name.
+    fun leaveChannel(channel: String) = channelManager.leaveChannel(channel)
 
     // MARK: - Private Groups
     fun sendGroupMessage(content: String, groupPeerID: String, onAccepted: (Boolean) -> Unit = {}) =
