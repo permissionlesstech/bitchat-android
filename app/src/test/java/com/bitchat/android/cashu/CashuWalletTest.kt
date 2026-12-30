@@ -1,5 +1,6 @@
 package com.bitchat.android.cashu
 
+import org.cashudevkit.QuoteState
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -64,6 +65,19 @@ class CashuWalletTest {
         assertEquals(1, CashuWallet.fee(6, 150))
         assertEquals(2, CashuWallet.fee(7, 150))
         assertEquals(0, CashuWallet.fee(3, 0))
+    }
+
+    @Test
+    fun anInvoiceIsForgottenOnlyOnTheMintsWord() {
+        val now = 1_000L
+        assertTrue(CashuWallet.quoteOver(QuoteState.ISSUED, 0, now))
+        assertTrue(CashuWallet.quoteOver(QuoteState.UNPAID, 999, now))
+        assertFalse(CashuWallet.quoteOver(QuoteState.UNPAID, 1_000, now))
+        // No expiry named.
+        assertFalse(CashuWallet.quoteOver(QuoteState.UNPAID, 0, now))
+        // Paid in time but not minted yet, however old the invoice is.
+        assertFalse(CashuWallet.quoteOver(QuoteState.PAID, 1, now))
+        assertFalse(CashuWallet.quoteOver(QuoteState.PENDING, 1, now))
     }
 }
 

@@ -75,7 +75,7 @@ class WearMeshService private constructor(private val context: Context) : GroupM
             myPeerID = myPeerID,
             maxTtl = MAX_TTL,
             sharedGossipManager = null,
-            localCapabilities = PeerCapabilities.LOCAL_SUPPORTED,
+            localCapabilities = PeerCapabilities.SHARED_SUPPORTED,
             gossipConfigProvider = object : GossipSyncManager.ConfigProvider {
                 override fun seenCapacity(): Int = 500
                 override fun gcsMaxBytes(): Int = 400

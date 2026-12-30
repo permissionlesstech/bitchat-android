@@ -2,6 +2,7 @@ package com.bitchat.android.model
 
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -104,5 +105,12 @@ class IdentityAnnouncementTest {
             PeerCapabilities.PRIVATE_MEDIA.rawValue or PeerCapabilities.GROUPS.rawValue or PeerCapabilities.CASHU_NEARBY.rawValue,
             PeerCapabilities.LOCAL_SUPPORTED.rawValue
         )
+    }
+
+    @Test
+    fun `only the phone app announces nearby payments`() {
+        assertTrue(PeerCapabilities.LOCAL_SUPPORTED.contains(PeerCapabilities.CASHU_NEARBY))
+        assertFalse(PeerCapabilities.SHARED_SUPPORTED.contains(PeerCapabilities.CASHU_NEARBY))
+        assertTrue(PeerCapabilities.SHARED_SUPPORTED.contains(PeerCapabilities.GROUPS))
     }
 }

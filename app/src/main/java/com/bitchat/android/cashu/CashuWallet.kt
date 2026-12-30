@@ -12,14 +12,17 @@ import com.bitchat.android.net.OkHttpProvider
 import com.bitchat.android.panic.KeepList
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.Request
 import org.cashudevkit.Amount
 import org.cashudevkit.CurrencyUnit
 import org.cashudevkit.Id
+import org.cashudevkit.MintQuote
 import org.cashudevkit.MintUrl
 import org.cashudevkit.PaymentMethod
 import org.cashudevkit.Proof
@@ -72,6 +75,7 @@ object CashuWallet {
     private const val KV = "bitchat"
     private const val PREFS = "cashu_wallet"
     private const val HISTORY_LIMIT = 100
+    private const val MAX_INFO_BYTES = 1_000_000L
 
     class WalletException(message: String) : Exception(message)
 
@@ -128,6 +132,23 @@ object CashuWallet {
     private val mutex = Mutex()
     private val opened = HashMap<String, Opened>()
 
+    /** Holds the wallet for a step that moves ecash. The step ends on its own, also when its screen or session goes away. */
+    private suspend fun <T> moving(block: suspend () -> T): T = withContext(NonCancellable) { mutex.withLock { block() } }
+
+    /**
+     * Marks [o] while [block] has the mint sign new ecash. If the app is killed or the answer is lost in
+     * between, the mark stays and [recover] fetches that ecash from the mint.
+     */
+    private suspend fun <T> swapping(o: Opened, block: suspend () -> T): T {
+        val earlier = unfinished(o)
+        if (!earlier) o.db.kvWrite(KV, "unfinished", "swap", byteArrayOf(1))
+        suspend fun over() { if (!earlier) runCatching { o.db.kvRemove(KV, "unfinished", "swap") } }
+        // A WalletException comes from this wallet, before it asked the mint for anything.
+        return try { block() } catch (e: WalletException) { over(); throw e }.also { over() }
+    }
+
+    private suspend fun unfinished(o: Opened) = o.db.kvRead(KV, "unfinished", "swap") != null
+
     fun canonical(url: String): String = url.trim().trimEnd('/')
 
     /** A sat amount as the wallet shows it. */
@@ -162,9 +183,8 @@ object CashuWallet {
         val mint = canonical(url)
         if (!mint.startsWith("https://") || android.net.Uri.parse(mint).host.isNullOrEmpty()) throw WalletException("a mint address starts with https://")
         if (mint in mints(context)) return mint
-        val o = mutex.withLock { open(context, mint) }
         try {
-            for (keyset in o.wallet.refreshKeysets()) o.wallet.loadKeysetKeys(keyset.id)
+            loadKeys(context, mint)
         } catch (e: Exception) {
             throw WalletException("this mint did not answer")
         }
@@ -172,12 +192,17 @@ object CashuWallet {
         return mint
     }
 
+    /** Opened again for every request: a switch of Tor in between counts from the next one on. */
+    private suspend fun loadKeys(context: Context, mint: String) {
+        for (keyset in mutex.withLock { open(context, mint) }.wallet.refreshKeysets()) {
+            mutex.withLock { open(context, mint) }.wallet.loadKeysetKeys(keyset.id)
+        }
+    }
+
     /** Removes a mint that holds nothing. Its database stays on disk, empty. */
     suspend fun removeMint(context: Context, url: String) = mutex.withLock {
         val mint = canonical(url)
-        for (o in stores(context, mint)) {
-            if (unspent(o).isNotEmpty() || pendingTokens(o).any { !it.doubleSpent }) throw WalletException("this mint still holds ecash")
-        }
+        if (stores(context, mint).any { holds(context, it) }) throw WalletException("this mint still holds ecash, a token nobody claimed or a payment under way")
         storeMints(context, mints(context).filter { it != mint })
         for (purse in Purse.entries) opened.remove("$purse $mint")
     }
@@ -382,6 +407,36 @@ object CashuWallet {
 
     private fun amounts(values: List<Long>) = SplitTarget.Values(values.map { Amount(it.toULong()) })
 
+    /**
+     * Whether money could still come from [o]: ecash, a token nobody claimed, a payment under way or an
+     * invoice that can be paid. The mint is asked first; what it cannot answer counts as held.
+     */
+    private suspend fun holds(context: Context, o: Opened): Boolean {
+        val answers = reachable(o.mint)
+        if (answers) runCatching { if (unfinished(o)) recover(o) else forgetSpent(o, outside) }
+        if (unfinished(o) || o.db.getProofs(null, null, outside + ProofState.UNSPENT, null).isNotEmpty() || o.mint in owed(context).values) return true
+        if (pendingTokens(o).any { !it.doubleSpent }) return true
+        if (o.db.getMeltQuotes().any { it.state == QuoteState.PENDING }) return true
+        val now = System.currentTimeMillis() / 1000
+        return mintQuotes(o).any { quote ->
+            val state = if (answers) runCatching { o.wallet.checkMintQuote(quote.id).state }.getOrNull() else null
+            // An unpaid invoice without an expiry would hold the mint forever. Its quote stays in the database.
+            state == null || !(quoteOver(state, quote.expiry.toLong(), now) || state == QuoteState.UNPAID && quote.expiry == 0uL)
+        }
+    }
+
+    /** Ecash that is not in the balance: in a token this wallet handed out, or in a payment under way. */
+    private val outside = listOf(ProofState.PENDING, ProofState.RESERVED, ProofState.PENDING_SPENT)
+
+    /** Drops the ecash in [states] that the mint says was spent: a token someone claimed, or a swap whose answer was lost. */
+    private suspend fun forgetSpent(o: Opened, states: List<ProofState>) {
+        for (batch in o.db.getProofs(null, null, states, null).chunked(100)) {
+            val spent = o.wallet.checkProofsSpent(batch.map { it.proof })
+            val gone = batch.filterIndexed { index, _ -> spent[index] }
+            if (gone.isNotEmpty()) o.db.updateProofs(emptyList(), gone.map { it.y })
+        }
+    }
+
     // region Balance & funding
 
     suspend fun summary(context: Context): Summary = mutex.withLock {
@@ -440,17 +495,20 @@ object CashuWallet {
         // Without a network Tor cannot answer: the mint is out of reach now, as it is for a direct request.
         if (viaTor && !tor.statusFlow.value.networkAvailable) return false
         val limit = if (viaTor) ms * 4 else ms
-        // bitchat's client, which goes through Tor while bitchat is set to use it. No pooled connections:
-        // one that died with the last network would be reused and time out, so the mint would look offline.
-        val client = OkHttpProvider.httpClient().newBuilder().followRedirects(false)
-            .connectionPool(okhttp3.ConnectionPool(0, 1, TimeUnit.SECONDS)).build()
         // Asked directly: a wallet-library refresh is no liveness check, newer versions answer from their cache.
         val request = Request.Builder().url("$mint/v1/info").build()
         // Not a child of the caller: a resolver stuck in DNS must not hold the answer past the deadline.
         val answer = CoroutineScope(Dispatchers.IO).async {
             tor.awaitSelectedRoute(limit) && runCatching {
-                client.newCall(request).apply { timeout().timeout(limit, TimeUnit.MILLISECONDS) }.execute()
-                    .use { it.isSuccessful && JSONObject(it.body.string()).length() > 0 }
+                // bitchat's client, which goes through Tor while bitchat is set to use it: taken once the route
+                // stands, Tor may have moved to another port. No pooled connections: one that died with the
+                // last network would be reused and time out, so the mint would look offline.
+                val client = OkHttpProvider.httpClient().newBuilder().followRedirects(false)
+                    .connectionPool(okhttp3.ConnectionPool(0, 1, TimeUnit.SECONDS)).build()
+                client.newCall(request).apply { timeout().timeout(limit, TimeUnit.MILLISECONDS) }.execute().use {
+                    // A mint must not fill the memory with its answer.
+                    it.isSuccessful && !it.body.source().request(MAX_INFO_BYTES + 1) && JSONObject(it.body.string()).length() > 0
+                }
             }.getOrDefault(false)
         }
         return (withTimeoutOrNull(limit) { answer.await() } ?: false).also { probes[mint] = Probe(android.os.SystemClock.elapsedRealtime(), ms, it) }
@@ -458,29 +516,44 @@ object CashuWallet {
 
     /** Returns a bolt11 invoice at [mint]; paying it lets [claimFunding] mint the ecash. */
     suspend fun fundingInvoice(context: Context, amount: Long, mint: String = defaultMint(context)): String = mutex.withLock {
+        if (amount <= 0) throw WalletException("enter an amount")
         open(context, mint).wallet.mintQuote(PaymentMethod.Bolt11, Amount(amount.toULong()), null, null).request
     }
 
+    private suspend fun mintQuotes(o: Opened): List<MintQuote> = o.db.getMintQuotes().filter { canonical(it.mintUrl.url) == o.mint }
+
+    /**
+     * Whether nothing can come of a quote any more. [state] is what the mint says now, never what is
+     * stored here: an invoice may have been paid while the app was closed. Expiry 0: the mint named none.
+     */
+    internal fun quoteOver(state: QuoteState, expiry: Long, now: Long): Boolean =
+        state == QuoteState.ISSUED || state == QuoteState.UNPAID && expiry in 1 until now
+
     /** Mints every paid funding invoice into complete denomination sets. Returns sats minted. */
-    suspend fun claimFunding(context: Context): Long = mutex.withLock {
+    suspend fun claimFunding(context: Context): Long {
         var minted = 0L
-        for (o in every(context)) {
-            for (quote in runCatching { o.db.getMintQuotes() }.getOrDefault(emptyList())) {
-                if (canonical(quote.mintUrl.url) != o.mint) continue
-                val state = runCatching { o.wallet.checkMintQuote(quote.id).state }.getOrDefault(quote.state)
-                val amount = quote.amount?.value?.toLong()
-                if (state == QuoteState.PAID && amount != null) {
-                    val got = runCatching { o.wallet.mint(quote.id, amounts(splitTarget(amount, inventory(o))), null) }.getOrNull() ?: continue
-                    val sum = got.sumOf { it.amount.value.toLong() }
-                    minted += sum
-                    record(o, Entry(quote.id, System.currentTimeMillis(), "topup", sum, o.mint))
-                }
-                if (state == QuoteState.ISSUED || state == QuoteState.PAID || quote.expiry.toLong() < System.currentTimeMillis() / 1000) {
-                    runCatching { o.db.removeMintQuote(quote.id) }
-                }
-            }
+        for (mint in mints(context)) {
+            // Probed without holding the wallet: a mint out of reach must not stall everything else.
+            if (mutex.withLock { stores(context, mint).all { mintQuotes(it).isEmpty() } } || !reachable(mint, 6_000)) continue
+            minted += moving { stores(context, mint).sumOf { o -> mintQuotes(o).sumOf { claim(open(context, mint, o.purse), it) } } }
         }
-        minted
+        return minted
+    }
+
+    private suspend fun claim(o: Opened, quote: MintQuote): Long {
+        val state = runCatching { o.wallet.checkMintQuote(quote.id).state }.getOrNull() ?: return 0
+        val amount = quote.amount?.value?.toLong()
+        if (state != QuoteState.PAID || amount == null) {
+            if (quoteOver(state, quote.expiry.toLong(), System.currentTimeMillis() / 1000)) runCatching { o.db.removeMintQuote(quote.id) }
+            return 0
+        }
+        // Reserved by an attempt that was cut short. None is under way: this one holds the wallet.
+        quote.usedByOperation?.let { runCatching { o.db.releaseMintQuote(it) } }
+        val got = runCatching { swapping(o) { o.wallet.mint(quote.id, SplitTarget.None, null) } }.getOrNull() ?: return 0
+        val sum = got.sumOf { it.amount.value.toLong() }
+        record(o, Entry(quote.id, System.currentTimeMillis(), "topup", sum, o.mint))
+        runCatching { o.db.removeMintQuote(quote.id) }
+        return sum
     }
 
     // endregion
@@ -493,12 +566,16 @@ object CashuWallet {
         runCatching { o.db.kvWrite(KV, "history", "%013d-%s".format(entry.time, entry.id.take(40)), json.toString().toByteArray()) }
     }
 
-    /** Newest first. Older lines than the last [HISTORY_LIMIT] per mint are dropped. */
+    /** Newest first. Older lines than the last [HISTORY_LIMIT] per mint are dropped, except tokens nobody claimed yet. */
     suspend fun history(context: Context): List<Entry> = mutex.withLock {
         every(context).flatMap { o ->
             val keys = runCatching { o.db.kvList(KV, "history") }.getOrDefault(emptyList()).sorted()
-            for (old in keys.dropLast(HISTORY_LIMIT)) runCatching { o.db.kvRemove(KV, "history", old) }
-            keys.takeLast(HISTORY_LIMIT).mapNotNull { key ->
+            val old = keys.dropLast(HISTORY_LIMIT).filter { key ->
+                val json = runCatching { JSONObject(String(o.db.kvRead(KV, "history", key)!!)) }.getOrNull()
+                val token = json?.optString("token").orEmpty()
+                (token.isNotEmpty() && unclaimed(o, token)).also { if (!it) runCatching { o.db.kvRemove(KV, "history", key) } }
+            }
+            (old + keys.takeLast(HISTORY_LIMIT)).mapNotNull { key ->
                 runCatching {
                     val json = JSONObject(String(o.db.kvRead(KV, "history", key)!!))
                     Entry(json.getString("id"), json.getLong("time"), json.getString("kind"), json.getLong("amount"), o.mint,
@@ -508,6 +585,14 @@ object CashuWallet {
         }.sortedByDescending { it.time }
     }
 
+    /** A token this wallet made is still its ecash until someone claims it. When in doubt it is. */
+    private suspend fun unclaimed(o: Opened, token: String): Boolean = runCatching {
+        o.db.getProofsByYs(proofs(o, token).map { PublicKey(proofY(it)) }).any { it.state != ProofState.SPENT }
+    }.getOrDefault(true)
+
+    private suspend fun proofs(o: Opened, token: String): List<Proof> =
+        Token.decode(token).proofs(o.db.getMintKeysets(MintUrl(o.mint)).orEmpty())
+
     // endregion
 
     // region Bearer tokens and Lightning
@@ -516,10 +601,11 @@ object CashuWallet {
      * A bearer token worth [amount] from [mint]. Asks the mint for change when the exact amount is
      * not at hand. [peer]: who it is for, named in the history.
      */
-    suspend fun createToken(context: Context, amount: Long, mint: String = defaultMint(context), peer: String? = null): String = mutex.withLock {
+    suspend fun createToken(context: Context, amount: Long, mint: String = defaultMint(context), peer: String? = null): String = moving {
         if (amount <= 0) throw WalletException("enter an amount")
         val o = open(context, mint)
-        val token = try {
+        if (balance(o) < amount) throw WalletException("not enough ecash at this mint")
+        val token = try { swapping(o) {
             val prepared = o.wallet.prepareSend(Amount(amount.toULong()), SendOptions(null, null, SplitTarget.None, SendKind.OnlineExact, false, false, null, emptyMap()))
             // Whoever claims the token pays the mint's fee: one the fee eats can be neither claimed nor taken back.
             if (runCatching { fee(o, prepared.proofs()) }.getOrDefault(0) >= amount) {
@@ -527,10 +613,10 @@ object CashuWallet {
                 throw WalletException("too small: this mint's fee would take all of it")
             }
             prepared.confirm(null).encode()
-        } catch (e: WalletException) {
+        } } catch (e: WalletException) {
             throw e
         } catch (e: Exception) {
-            throw WalletException(if (unspent(o).sumOf { it.proof.amount.value.toLong() } < amount) "not enough ecash at this mint" else "the mint has to make change for this amount and did not answer")
+            throw WalletException("the mint has to make change for this amount and did not answer")
         }
         record(o, Entry(java.util.UUID.randomUUID().toString(), System.currentTimeMillis(), if (peer == null) "token" else "sent", amount, mint, peer, token))
         token
@@ -563,7 +649,16 @@ object CashuWallet {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getStringSet("takeback", emptySet()).orEmpty()
             .associate { it.substringAfter(' ') to it.substringBefore(' ') }
 
+    /** Whether the mint says that all of [token] was spent. Only then can it never be taken back. */
+    suspend fun spent(context: Context, token: String, mint: String): Boolean = reachable(mint) && runCatching {
+        mutex.withLock {
+            val o = open(context, mint)
+            proofs(o, token).let { it.isNotEmpty() && o.wallet.checkProofsSpent(it).all { spent -> spent } }
+        }
+    }.getOrDefault(false)
+
     /** Remembers [token] for the next sync, or forgets it when [mint] is null. */
+    @Synchronized
     fun owe(context: Context, token: String, mint: String?) {
         val rest = owed(context).filterKeys { it != token }.map { "${it.value} ${it.key}" }
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
@@ -571,7 +666,7 @@ object CashuWallet {
     }
 
     /** Swaps a bearer token into the wallet. Needs the token's mint. Returns sats received after the mint's fee. */
-    suspend fun receiveToken(context: Context, text: String, from: String? = null): Long = mutex.withLock {
+    suspend fun receiveToken(context: Context, text: String, from: String? = null): Long = moving {
         val token = runCatching { Token.decode(text.trim().removePrefix("cashu:")) }.getOrNull() ?: throw WalletException("this is not a Cashu token")
         if (token.unit() != CurrencyUnit.Sat) throw WalletException("only sat ecash is supported")
         val mint = canonical(token.mintUrl().url)
@@ -585,7 +680,7 @@ object CashuWallet {
         val options = ReceiveOptions(amounts(splitTarget(net, inventory(o))), emptyList(), emptyList(), emptyMap())
         val received = try {
             check(!playOffline)
-            o.wallet.receive(token, options).value.toLong()
+            swapping(o) { o.wallet.receive(token, options) }.value.toLong()
         } catch (e: Exception) {
             throw WalletException("the mint did not take this token: already claimed, or the mint is out of reach")
         }
@@ -604,10 +699,10 @@ object CashuWallet {
     }
 
     /** Pays a quoted Lightning invoice. Returns sats spent, fee included. */
-    suspend fun payLightning(context: Context, quote: LightningQuote): Long = mutex.withLock {
+    suspend fun payLightning(context: Context, quote: LightningQuote): Long = moving {
         val o = open(context, quote.mint)
         val paid = try {
-            o.wallet.prepareMelt(quote.id).confirm()
+            swapping(o) { o.wallet.prepareMelt(quote.id).confirm() }
         } catch (e: Exception) {
             throw WalletException("the payment did not go through")
         }
@@ -905,9 +1000,38 @@ object CashuWallet {
      * the ecash in a token this wallet handed out. Those proofs keep their state.
      */
     private suspend fun rescan(o: Opened) {
-        val held = o.db.getProofs(null, null, listOf(ProofState.PENDING, ProofState.RESERVED, ProofState.PENDING_SPENT), null)
-        o.wallet.restore()
-        for ((state, group) in held.groupBy { it.state }) o.db.updateProofsState(group.map { it.y }, state)
+        val held = o.db.getProofs(null, null, outside, null)
+        // It works in batches: one that fails leaves the batches before it behind.
+        try { o.wallet.restore() } finally {
+            for ((state, group) in held.groupBy { it.state }) o.db.updateProofsState(group.map { it.y }, state)
+        }
+    }
+
+    /** Settles with the mints what is open: swaps that were cut short and handed-out tokens that were claimed. */
+    suspend fun recover(context: Context) {
+        for (mint in mints(context)) runCatching {
+            val open = mutex.withLock { open(context, mint).let { unfinished(it) || it.db.getProofs(null, null, outside, null).isNotEmpty() } }
+            if (!open || !reachable(mint, 6_000)) return@runCatching
+            moving { open(context, mint).let { if (unfinished(it)) recover(it) else forgetSpent(it, outside) } }
+        }
+    }
+
+    /** Fetches the ecash of a swap that was cut short: signed by the mint, never stored here. */
+    private suspend fun recover(o: Opened) {
+        rescanned(o)
+        // The mint signs the change of a Lightning payment only when that ends.
+        if (o.db.getMeltQuotes().none { it.state == QuoteState.PENDING }) o.db.kvRemove(KV, "unfinished", "swap")
+    }
+
+    /** Sats a [rescan] added to the balance, with a history line for them. */
+    private suspend fun rescanned(o: Opened): Long {
+        // What the wallet gained: the mint also reports the ecash that was here already.
+        val before = balance(o)
+        rescan(o)
+        forgetSpent(o, outside + ProofState.UNSPENT)
+        val gained = maxOf(balance(o) - before, 0)
+        if (gained > 0) record(o, Entry(java.util.UUID.randomUUID().toString(), System.currentTimeMillis(), "restored", gained, o.mint))
+        return gained
     }
 
     /**
@@ -952,14 +1076,14 @@ object CashuWallet {
      * Looks up the ecash the mints still know under a recovery phrase. A different phrase replaces
      * this wallet's, which is only allowed while the wallet holds nothing. Returns sats found.
      */
-    suspend fun restore(context: Context, phrase: String): Long = mutex.withLock {
+    suspend fun restore(context: Context, phrase: String): Long = moving {
         val words = phrase.lowercase().trim().split(Regex("\\s+")).joinToString(" ")
         if (runCatching { mnemonicToEntropy(words) }.isFailure) throw WalletException("this is not a recovery phrase")
         if (offlineSending(context)) throw WalletException("turn offline sending off first")
         directory(context).mkdirs()
         if (words != mnemonic(context, Purse.PHRASE)) {
             for (o in every(context)) {
-                if (unspent(o).isNotEmpty() || pendingTokens(o).any { !it.doubleSpent }) throw WalletException("this wallet holds ecash under its own phrase: spend it first")
+                if (holds(context, o)) throw WalletException("this wallet holds ecash under its own phrase: spend it first")
             }
             saveSeed(context, Purse.PHRASE, words)
             opened.clear()
@@ -967,13 +1091,7 @@ object CashuWallet {
         var found = 0L
         for (mint in mints(context)) {
             if (!reachable(mint, 6_000)) continue
-            val o = open(context, mint)
-            // What the wallet gained: the mint also reports the ecash that was here already.
-            val before = balance(o)
-            rescan(o)
-            val gained = balance(o) - before
-            if (gained > 0) record(o, Entry(java.util.UUID.randomUUID().toString(), System.currentTimeMillis(), "restored", gained, mint))
-            found += maxOf(gained, 0)
+            found += rescanned(open(context, mint))
         }
         found
     }
@@ -982,69 +1100,15 @@ object CashuWallet {
 
     // region Panic wipe
 
-    private fun scrubMarker(context: Context) = File(directory(context), "scrub")
-
-    /** A scrub is owed: set before a panic wipe starts, so one that was cut short runs again. */
-    fun markScrub(context: Context) {
-        if (exists(context)) runCatching { scrubMarker(context).createNewFile() }
-    }
-
-    fun scrubOwed(context: Context): Boolean = scrubMarker(context).exists()
-
-    /** A token this wallet made is still its ecash until someone claims it. */
-    private suspend fun unclaimed(o: Opened, token: String): Boolean = runCatching {
-        val proofs = Token.decode(token).proofs(o.db.getMintKeysets(MintUrl(o.mint)).orEmpty())
-        o.db.getProofsByYs(proofs.map { PublicKey(proofY(it)) }).any { it.state != ProofState.SPENT }
-    }.getOrDefault(false)
-
     /**
-     * Removes what tells how the wallet was used and keeps the ecash: the seeds, unspent proofs,
-     * ecash waiting for its swap, top-ups that may still be paid and tokens nobody claimed yet.
+     * Before a panic wipe, which leaves the whole wallet alone (KeepList). Waits for a swap under way, so
+     * the restart after the wipe does not cut it short, and brings in what early versions kept outside
+     * the wallet's own files: the seed and the mint.
      */
-    // shortcut: rows are deleted through the wallet library, so their bytes stay in the database
-    // file's free pages until SQLite reuses them, and databases of removed mints are not visited.
-    // Upgrade to a rewrite of the files if the wipe must hold against forensic recovery.
-    suspend fun scrub(context: Context) = mutex.withLock {
-        val keep = mutableListOf<String>()
-        // A wallet that cannot be opened now is left alone, marker included: it is scrubbed when it can.
-        val wallets = runCatching { every(context) }.getOrNull() ?: return@withLock
-        for (o in wallets) {
-            var holds = runCatching { unspent(o).isNotEmpty() }.getOrDefault(true)
-            for (key in runCatching { o.db.kvList(KV, "history") }.getOrDefault(emptyList())) {
-                val token = runCatching { JSONObject(String(o.db.kvRead(KV, "history", key)!!)) }.getOrNull()
-                    ?.takeIf { it.optString("kind") == "token" }?.optString("token").orEmpty()
-                if (token.isNotEmpty() && unclaimed(o, token)) holds = true else runCatching { o.db.kvRemove(KV, "history", key) }
-            }
-            for (pending in runCatching { pendingTokens(o) }.getOrDefault(emptyList())) {
-                if (pending.doubleSpent) {
-                    runCatching { o.db.kvRemove(KV, "pending", pending.id) }
-                } else {
-                    holds = true
-                    runCatching { store(o, pending.copy(sender = "")) }
-                }
-            }
-            for (transaction in runCatching { o.db.listTransactions(null, null, null) }.getOrDefault(emptyList())) {
-                runCatching { o.db.removeTransaction(transaction.id) }
-            }
-            val now = System.currentTimeMillis() / 1000
-            for (quote in runCatching { o.db.getMintQuotes() }.getOrDefault(emptyList())) {
-                if (quote.state == QuoteState.ISSUED || quote.expiry.toLong() < now) runCatching { o.db.removeMintQuote(quote.id) } else holds = true
-            }
-            // A Lightning payment under way keeps its quote: its change still has to come back.
-            for (quote in runCatching { o.db.getMeltQuotes() }.getOrDefault(emptyList())) {
-                if (quote.state != QuoteState.PENDING) runCatching { o.db.removeMeltQuote(quote.id) }
-            }
-            runCatching {
-                val spent = o.db.getProofs(null, null, listOf(ProofState.SPENT), null)
-                if (spent.isNotEmpty()) o.db.updateProofs(emptyList(), spent.map { it.y })
-            }
-            if (holds && o.mint !in keep) keep += o.mint
-        }
-        // Mints that hold nothing say where the user has been.
-        val preferences = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
-        (if (keep.isEmpty()) preferences.remove("mints") else preferences.putString("mints", JSONArray(keep).toString())).commit()
-        probes.clear()
-        scrubMarker(context).delete()
+    suspend fun prepareForPanic(context: Context) = mutex.withLock {
+        if (!exists(context)) return@withLock
+        runCatching { mnemonic(context, Purse.PHRASE) }
+        mints(context).takeIf { it.isNotEmpty() }?.let { storeMints(context, it) }
         Unit
     }
 

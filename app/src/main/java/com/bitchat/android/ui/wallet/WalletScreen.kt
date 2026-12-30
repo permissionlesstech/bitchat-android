@@ -2,6 +2,7 @@ package com.bitchat.android.ui.wallet
 
 import android.net.Uri
 import androidx.compose.foundation.Image
+import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -12,7 +13,10 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -378,7 +382,9 @@ private fun ReceiveSheet(state: WalletViewModel.State, mints: List<CashuWallet.M
     LaunchedEffect(state.invoice) { if (state.invoice != null) shown = true else if (shown) onPaid() }
     var amount by rememberSaveable { mutableStateOf("") }
     var token by rememberSaveable { mutableStateOf("") }
-    var mint by rememberSaveable { mutableStateOf(mints.firstOrNull()?.url ?: "") }
+    var mint by rememberSaveable { mutableStateOf("") }
+    // The mints may still be loading when the sheet opens.
+    LaunchedEffect(mints) { if (mints.none { it.url == mint }) mint = mints.firstOrNull()?.url ?: "" }
     SheetBody(
         stringResource(if (checking) R.string.wallet_nearby_check else R.string.wallet_receive), state,
         tabs = if (checking) null else ({ RailTabs(rail) { rail = it } })
@@ -394,7 +400,7 @@ private fun ReceiveSheet(state: WalletViewModel.State, mints: List<CashuWallet.M
             rail == Rail.Lightning -> {
                 Field(amount, { amount = it.filter(Char::isDigit).take(9) }, stringResource(R.string.wallet_amount), KeyboardType.Number, focus = true)
                 MintPicker(mints, mint) { mint = it }
-                Action(stringResource(R.string.wallet_create_invoice), state.busy || amount.isEmpty()) { viewModel.createInvoice(amount.toLong(), mint) }
+                Action(stringResource(R.string.wallet_create_invoice), state.busy || (amount.toLongOrNull() ?: 0) <= 0 || mint.isEmpty()) { viewModel.createInvoice(amount.toLong(), mint) }
             }
             state.unknownMint != null -> {
                 Hint(stringResource(R.string.wallet_add_unknown_mint, host(state.unknownMint.first)))
@@ -418,7 +424,8 @@ private fun SendSheet(state: WalletViewModel.State, mints: List<CashuWallet.Mint
     var amount by rememberSaveable { mutableStateOf("") }
     var invoice by rememberSaveable { mutableStateOf("") }
     // The fullest mint: the one most likely to cover the amount.
-    var mint by rememberSaveable { mutableStateOf(mints.maxByOrNull { it.balance }?.url ?: "") }
+    var mint by rememberSaveable { mutableStateOf("") }
+    LaunchedEffect(mints) { if (mints.none { it.url == mint }) mint = mints.maxByOrNull { it.balance }?.url ?: "" }
     SheetBody(
         stringResource(if (checking) R.string.wallet_nearby_check else R.string.wallet_send), state,
         tabs = if (checking) null else ({ RailTabs(rail, first = Rail.Ecash) { rail = it } })
@@ -433,7 +440,7 @@ private fun SendSheet(state: WalletViewModel.State, mints: List<CashuWallet.Mint
             rail == Rail.Ecash -> {
                 Field(amount, { amount = it.filter(Char::isDigit).take(9) }, stringResource(R.string.wallet_amount), KeyboardType.Number, focus = true)
                 MintPicker(mints, mint) { mint = it }
-                Action(stringResource(R.string.wallet_create_token), state.busy || amount.isEmpty()) { viewModel.createToken(amount.toLong(), mint) }
+                Action(stringResource(R.string.wallet_create_token), state.busy || (amount.toLongOrNull() ?: 0) <= 0 || mint.isEmpty()) { viewModel.createToken(amount.toLong(), mint) }
             }
             state.quote != null -> {
                 Action(stringResource(R.string.wallet_pay_quote, state.quote.amount, state.quote.fee), state.busy, viewModel::payQuote)
@@ -441,7 +448,7 @@ private fun SendSheet(state: WalletViewModel.State, mints: List<CashuWallet.Mint
             else -> {
                 Field(invoice, { invoice = it }, stringResource(R.string.wallet_paste_invoice), KeyboardType.Password, paste = true)
                 MintPicker(mints, mint) { mint = it }
-                Action(stringResource(R.string.wallet_quote), state.busy || invoice.isEmpty()) { viewModel.quote(invoice, mint) }
+                Action(stringResource(R.string.wallet_quote), state.busy || invoice.isEmpty() || mint.isEmpty()) { viewModel.quote(invoice, mint) }
             }
         }
     }
@@ -458,7 +465,7 @@ private fun ReceiveNearby(asking: CashuPayments.Asking?, viewModel: WalletViewMo
         asked = true
         viewModel.ask(amount.toLongOrNull()?.takeIf { it > 0 })
     }
-    DisposableEffect(Unit) { onDispose { viewModel.stopAsking() } }
+    OnClosed(viewModel::stopAsking)
     LaunchedEffect(asking?.received) { if (asking?.received != null) onPaid() }
     when {
         asking?.emojis != null -> {
@@ -495,7 +502,7 @@ private fun SendNearby(payment: CashuPayments.Paying?, good: Boolean, viewModel:
     val offers by viewModel.offers.collectAsStateWithLifecycle()
     val bluetooth by produceState(true) { while (true) { value = viewModel.bluetoothOn(); delay(2_000) } }
     var amount by rememberSaveable { mutableStateOf("") }
-    DisposableEffect(Unit) { onDispose { viewModel.leave() } }
+    OnClosed(viewModel::leave)
     when {
         payment == null && !bluetooth -> Hint(stringResource(R.string.wallet_nearby_send_bluetooth))
         // A payment that just went through has the sheet to itself.
@@ -530,6 +537,13 @@ private fun SendNearby(payment: CashuPayments.Paying?, good: Boolean, viewModel:
     }
 }
 
+/** Runs [action] when this leaves the screen, not when the activity is only made anew (a turned tablet): the payment goes on. */
+@Composable
+private fun OnClosed(action: () -> Unit) {
+    val activity = LocalActivity.current
+    DisposableEffect(Unit) { onDispose { if (activity?.isChangingConfigurations != true) action() } }
+}
+
 /** The four emojis of the check in code order, each with its name; a screen reader hears the names. */
 @Composable
 private fun Emojis(emojis: List<Pair<String, String>>) {
@@ -549,7 +563,8 @@ private fun Emojis(emojis: List<Pair<String, String>>) {
 /** A sheet: title, optional tab bar (which brings its own inset), then the padded content and the last outcome. */
 @Composable
 private fun SheetBody(title: String, state: WalletViewModel.State, tabs: (@Composable () -> Unit)? = null, content: @Composable () -> Unit) {
-    Column(modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(top = 20.dp, bottom = 24.dp)) {
+    // Scrolls: with the keyboard open or large text a small screen has no room for all of it.
+    Column(modifier = Modifier.fillMaxWidth().imePadding().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(top = 20.dp, bottom = 24.dp)) {
         Box(Modifier.padding(horizontal = AboutHorizontalPadding)) { BitchatSheetTitle(title) }
         tabs?.invoke()
         Column(

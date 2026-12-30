@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.bitchat.android.R
 import com.bitchat.android.cashu.CashuPayments
+import com.bitchat.android.cashu.CashuPreview
 import com.bitchat.android.cashu.CashuWallet
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -57,7 +58,7 @@ class WalletViewModel @Inject constructor(
     val paying = payments.paying
 
     /** The sheet a debug preview opens the wallet on. */
-    val preview: String? get() = CashuPayments.preview.value
+    val preview: String? get() = CashuPreview.sheet.value
 
     init {
         refresh()
@@ -93,7 +94,7 @@ class WalletViewModel @Inject constructor(
     /** The wallet screen closed: a preview's made-up state goes with it. */
     fun endPreview() {
         if (preview != null) {
-            CashuPayments.preview.value = null
+            CashuPreview.end()
             payments.asking.value = null
             payments.offers.value = emptyList()
             payments.paying.value = null
@@ -166,6 +167,7 @@ class WalletViewModel @Inject constructor(
     fun claim(token: String) = act {
         try {
             val received = CashuWallet.receiveToken(context, token)
+            payments.takenBack(token)
             return@act { copy(unknownMint = null, notice = Notice(context.getString(R.string.wallet_claimed, received), true)) }
         } catch (e: CashuWallet.UnknownMintException) {
             return@act { copy(unknownMint = e.mint to token) }
@@ -178,6 +180,7 @@ class WalletViewModel @Inject constructor(
         act {
             CashuWallet.addMint(context, mint)
             val received = CashuWallet.receiveToken(context, token)
+            payments.takenBack(token)
             return@act { copy(unknownMint = null, notice = Notice(context.getString(R.string.wallet_claimed, received), true)) }
         }
     }

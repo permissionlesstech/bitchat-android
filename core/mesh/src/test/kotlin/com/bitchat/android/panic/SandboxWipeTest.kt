@@ -16,20 +16,23 @@ import java.io.File
 class SandboxWipeTest {
 
     @Test
-    fun `wipe keeps the Cashu wallet, its mint list and nothing else under no_backup`() {
+    fun `wipe keeps the whole Cashu wallet and nothing else under no_backup`() {
         val context = RuntimeEnvironment.getApplication()
         val dataDir = File(context.applicationInfo.dataDir)
-        context.getSharedPreferences("cashu_wallet", Context.MODE_PRIVATE).edit().putString("mints", "[\"https://mint.example\"]").commit()
+        context.getSharedPreferences("cashu_wallet", Context.MODE_PRIVATE).edit().putString("mints", "[\"https://mint.example\"]")
+            .putStringSet("takeback", setOf("https://mint.example cashuBsynthetic")).commit()
         val wallet = File(dataDir, "no_backup/cashu/wallet-mint.example.sqlite").apply { parentFile?.mkdirs(); writeText("synthetic") }
+        val journal = File(dataDir, "no_backup/cashu/wallet-mint.example.sqlite-wal").apply { writeText("synthetic") }
         val seed = File(dataDir, "no_backup/cashu/seed-phrase").apply { writeText("synthetic") }
         val neighbour = File(dataDir, "no_backup/cashu-other/file").apply { parentFile?.mkdirs(); writeText("synthetic") }
 
         val result = SandboxWipe.wipe(context, wipeKeystore = { true })
 
         assertTrue(result.confirmed)
-        assertTrue(wallet.exists() && seed.exists())
+        assertTrue(listOf(wallet, journal, seed).all { it.readText() == "synthetic" })
         assertFalse(neighbour.exists())
         assertEquals("[\"https://mint.example\"]", context.getSharedPreferences("cashu_wallet", Context.MODE_PRIVATE).getString("mints", null))
+        assertEquals(setOf("https://mint.example cashuBsynthetic"), context.getSharedPreferences("cashu_wallet", Context.MODE_PRIVATE).getStringSet("takeback", null))
         assertTrue(KeepList.CASHU_SEED_KEY_ALIAS in KeepList.keptKeystoreAliases)
     }
 

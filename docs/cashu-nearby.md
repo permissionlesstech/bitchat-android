@@ -21,7 +21,9 @@ the same state in chat and `/pay <sats>` pays the person in a private chat.
 The ecash is derived from a 12-word recovery phrase the wallet shows on
 request. Entering the words in a wallet restores the ecash the listed mints
 still know (NUT-09/NUT-13); a different phrase is accepted only by a wallet
-that holds nothing. The phrase is stored apart from everything a panic wipe
+that holds nothing: no ecash, no token nobody has claimed, no payment under way
+and no invoice that could still be paid. A mint is removed under the same rule.
+The phrase is stored apart from everything a panic wipe
 removes (iOS: a keychain service of its own, this device only; Android: the
 wallet directory, sealed with an AndroidKeyStore key). A phrase that cannot be
 read stops the wallet instead of being replaced.
@@ -52,11 +54,20 @@ Paying a receiver who has no internet is opt-in: it moves the ecash under a
 second seed that never leaves the device, so the phrase no longer restores it
 (`cashu-attestation.md`, "Recovery phrase and offline sending").
 
-A panic wipe keeps the ecash and removes the history: kept are the seeds,
-unspent proofs, ecash received offline that still waits for its swap, top-up invoices that may still be paid, a Lightning payment
-under way, a token nobody has claimed yet, and the mints that hold any of
-these. The wallet writes a marker first, so a wipe that was cut short runs
-again before the wallet is next used. On iOS the pocket wallet of earlier
+A panic wipe leaves the wallet alone. Everything in it is kept: the phrase,
+the ecash, tokens nobody has claimed, invoices, payments under way, the
+history and the mints. It is money that exists nowhere else, and a wipe that
+decided what to keep could lose some of it. The price is that the history,
+with the names of the people paid, survives a panic. (iOS still removes the
+history.) A swap that was cut short, by a panic or a killed app, is finished
+at the next sync: the wallet marks its database before the mint signs new
+ecash, and fetches that ecash from the mint while the mark is there.
+
+An invoice is forgotten only when its mint says that the ecash was issued, or
+that it expired unpaid. A mint that does not answer changes nothing. A token to
+take back is forgotten only once it is back or its mint says it was spent.
+
+On iOS the pocket wallet of earlier
 versions (`CashuWalletStore`) is superseded: its sat balance moves into this
 wallet at launch and on every sync, mint by mint, when that mint answers.
 
@@ -104,7 +115,7 @@ otherwise does not ask (`cashu-attestation.md`).
 | swaps the token | accepted, with the amount that arrived | paid |
 | refuses it, or does not answer | rejected, not claimed | takes the token back |
 | not asked: wrong mint or unit, too little, unreadable token, closed request, busy | rejected, with the reason | takes the token back |
-| no receipt within 15 s | | sent, not confirmed; the token stays in its history and can be taken back |
+| no receipt within 15 s | | sent, not confirmed; the token stays in its history and can be taken back. The same request is not paid again before that; a late receipt still settles the payment |
 
 Taking a token back is a swap at the payer's mint and costs that mint's fee.
 If the mint does not answer, the wallet tries again on its next sync. A
@@ -259,7 +270,9 @@ and at least the amount asked for. After an accepted payment the request is
 closed and cancelled.
 
 A request made for a direct `SELECT` is bound to the Noise key that asked,
-used once and dropped after 120 seconds; at most 64 are open.
+used once and dropped after 120 seconds; at most 64 are open. One key
+has at most 4 of them, a fifth replaces its oldest, and while 64 are open a new
+key gets none.
 
 A `TOKEN` with `e1` and `e2` is read only for a request that carried `att`,
 with that request's key; `cashu-attestation.md` says how it is checked and

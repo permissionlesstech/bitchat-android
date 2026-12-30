@@ -39,6 +39,8 @@ interface MeshService : GroupMesh {
     fun broadcastCashu(cancel: Boolean, payload: ByteArray) {}
     /** Remote static key and handshake hash of the peer's established Noise session. */
     fun getNoiseSession(peerID: String): com.bitchat.android.noise.AuthenticatedNoiseSession? = null
+    /** Starts the handshake for the session that [getNoiseSession] reports, on the transport Cashu messages use. */
+    fun startNoiseSession(peerID: String) = initiateNoiseHandshake(peerID)
     /** Drops the peer's Noise session, so the next handshake makes a new one. */
     fun resetNoiseSession(peerID: String) {}
     fun sendNostrCarrier(payload: ByteArray, recipientPeerID: String? = null): Boolean = false

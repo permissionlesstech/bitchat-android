@@ -222,7 +222,7 @@ object CashuNearbyWire {
             reader.read(0).takeIf { reader.at == reader.data.size }
         }.getOrNull() as? Map<*, *> ?: return null
         val amount = root["a"]
-        if (amount != null && amount !is Long) return null
+        if (amount != null && (amount !is Long || amount <= 0)) return null
         fun key(value: Any?, length: Int = 64) = (value as? String)?.trim()?.lowercase()
             ?.takeIf { it.length == length && it.all { c -> c in "0123456789abcdef" } }
         // An `att` that cannot be used makes the request unpayable: it must not be paid as if it had none.

@@ -9,11 +9,11 @@ import com.bitchat.android.cashu.CashuAttestationVerifier
 import com.bitchat.android.cashu.CashuDeviceAttestor
 import com.bitchat.android.cashu.CashuEnvelope
 import com.bitchat.android.cashu.CashuNearbyWire
-import com.bitchat.android.cashu.CashuPayments
 import com.bitchat.android.cashu.CashuPayments.Asking
 import com.bitchat.android.cashu.CashuPayments.Offer
 import com.bitchat.android.cashu.CashuPayments.Paying
 import com.bitchat.android.cashu.CashuPayments.Step
+import com.bitchat.android.cashu.CashuPreview
 import com.bitchat.android.cashu.CashuRevocations
 import com.bitchat.android.cashu.CashuTrust
 import com.bitchat.android.cashu.CashuWallet
@@ -52,7 +52,7 @@ class CashuDebugReceiver : BroadcastReceiver() {
                 val argument = step.substringAfter("=", "")
                 log("step ${step.take(80)}")
                 try {
-                    val payments = CashuPayments.instance
+                    val payments = CashuPreview.payments
                     when (step.substringBefore("=")) {
                         // Whether a request by Tor's SOCKS port, the one the mint probe and the wallet library use, leaves through Tor.
                         "tor" -> {
@@ -94,10 +94,6 @@ class CashuDebugReceiver : BroadcastReceiver() {
                         "phrase" -> log("phrase words=${CashuWallet.recoveryPhrase(app)?.size ?: 0} offlineSending=${CashuWallet.offlineSending(app)} " +
                             "print=${CashuWallet.seedPrint(app, CashuWallet.Purse.PHRASE)} device=${CashuWallet.seedPrint(app, CashuWallet.Purse.DEVICE)}")
                         "restore" -> log("restore found ${CashuWallet.restore(app, CashuWallet.recoveryPhrase(app).orEmpty().joinToString(" "))} ${CashuWallet.summary(app)}")
-                        "scrub" -> {
-                            CashuWallet.scrub(app)
-                            log("scrubbed history=${CashuWallet.history(app).size} ${CashuWallet.summary(app)}")
-                        }
                         "history" -> CashuWallet.history(app).take(12).forEach { log("history ${it.kind} ${it.amount} ${it.peer ?: ""} ${android.net.Uri.parse(it.mint).host}") }
                         "fund" -> {
                             CashuWallet.fundingInvoice(app, argument.toLong())
@@ -181,7 +177,7 @@ class CashuDebugReceiver : BroadcastReceiver() {
 
     /** Puts a made-up state into the engine and opens the wallet on the sheet that shows it. */
     private fun preview(state: String) {
-        val payments = CashuPayments.instance ?: run { log("app not running"); return }
+        val payments = CashuPreview.payments ?: run { log("app not running"); return }
         val emojis = CashuNearbyWire.emojis(ByteArray(32) { it.toByte() }, "req-1", "11".repeat(32), "22".repeat(32))
         val alice = Paying("0f1e2d3c4b5a6978", "", "alice", 2100, direct = false)
         payments.asking.value = when (state) {
@@ -205,7 +201,7 @@ class CashuDebugReceiver : BroadcastReceiver() {
             "send-sending" -> alice.copy(name = "bob", amount = null, step = Step.SENDING)
             else -> null
         }
-        CashuPayments.preview.value = if (state.startsWith("receive")) "receive" else "send"
+        CashuPreview.sheet.value = if (state.startsWith("receive")) "receive" else "send"
         log("preview $state")
     }
 

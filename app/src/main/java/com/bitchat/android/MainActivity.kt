@@ -320,7 +320,7 @@ class MainActivity : OrientationAwareActivity() {
 
                 // Set by the debug hook only (CashuDebugReceiver): a wallet preview opens the wallet.
                 LaunchedEffect(Unit) {
-                    com.bitchat.android.cashu.CashuPayments.preview.collect { if (it != null) navigator.goTo(WalletRoute) }
+                    com.bitchat.android.cashu.CashuPreview.sheet.collect { if (it != null) navigator.goTo(WalletRoute) }
                 }
 
                 val started = isActivityStarted.value
