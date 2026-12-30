@@ -38,11 +38,13 @@ import java.io.InterruptedIOException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import java.io.IOException
 import java.net.Inet6Address
 import java.net.ServerSocket
@@ -85,6 +87,9 @@ class WifiAwareMeshService(private val context: Context) : MeshService, Transpor
         private const val RECOVERY_RESTART_DELAY_MS = 500L
         private const val ATTACH_RETRY_BASE_MS = 3_000L
         private const val ATTACH_RETRY_MAX_MS = 60_000L
+        private const val BULK_SEND_BACKLOG = 8
+        private const val BULK_FRAME_INTERVAL_MS = 20L
+        private const val SHUTDOWN_DRAIN_TIMEOUT_MS = 1_000L
 
         /**
          * Delay before re-attaching after [consecutiveFailures] failed attaches in a row.
@@ -123,6 +128,8 @@ class WifiAwareMeshService(private val context: Context) : MeshService, Transpor
     @Volatile private var isActive = false
     private val panicStopped = AtomicBoolean(false)
     private val recoveryLock = Any()
+    @Volatile private var stopRequested = false
+    @Volatile private var outboundClosed = false
     @Volatile private var recoveryInProgress = false
     private var startRequestedDuringRecovery = false
     private val sessionGeneration = AtomicInteger(0)
@@ -289,19 +296,38 @@ class WifiAwareMeshService(private val context: Context) : MeshService, Transpor
     }
 
     /**
-     * Broadcasts raw bytes to currently connected peer.
+     * Broadcasts raw bytes to currently connected peers.
      */
     private fun broadcastRaw(bytes: ByteArray): Boolean {
         var accepted = false
         connectionTracker.peerSockets.forEach { (pid, sock) ->
-            try {
-                sock.write(bytes)
-                accepted = true
-            } catch (e: IOException) {
-                Log.e(TAG, "TX: write failed to ${pid.take(8)}: ${e.message}")
-            }
+            if (writeOrDisconnect(pid, sock, bytes)) accepted = true
         }
         return accepted
+    }
+
+    private fun openSocketOrDisconnect(peerID: String): SyncedSocket? {
+        val sock = connectionTracker.getSocketForPeer(peerID) ?: return null
+        if (!sock.isClosed()) return sock
+        handlePeerDisconnection(peerID, sock)
+        return null
+    }
+
+    private fun writeOrDisconnect(peerID: String, sock: SyncedSocket, data: ByteArray): Boolean {
+        if (outboundClosed) return false
+        if (sock.isClosed()) {
+            handlePeerDisconnection(peerID, sock)
+            return false
+        }
+        return try {
+            sock.write(data).also { accepted ->
+                if (!accepted && !outboundClosed) Log.w(TAG, "TX: outbound queue full for ${peerID.take(8)}; dropping ${data.size}B frame")
+            }
+        } catch (e: IOException) {
+            Log.e(TAG, "TX: write to ${peerID.take(8)} failed: ${e.message}")
+            handlePeerDisconnection(peerID, sock)
+            false
+        }
     }
 
     // TransportLayer implementation
@@ -328,6 +354,11 @@ class WifiAwareMeshService(private val context: Context) : MeshService, Transpor
         sendPacketToPeer(peerID, packet)
     }
 
+    override suspend fun sendBulkToPeer(peerID: String, packet: BitchatPacket) {
+        if (NoiseBridgePolicy.shouldDropBridgedLocalNoisePacket(packet, myPeerID, ::isDirectWifiPeer)) return
+        sendBulkPacketToPeer(peerID, packet)
+    }
+
     /**
      * Broadcasts routed packet to currently connected peers.
      */
@@ -335,16 +366,14 @@ class WifiAwareMeshService(private val context: Context) : MeshService, Transpor
         val packet = routed.packet
         if (packet.senderID.toHexString() == myPeerID && !packet.route.isNullOrEmpty()) {
             val firstHop = packet.route!![0].toHexString()
-            if (sendRoutedPacketToPeer(firstHop, routed)) {
-                return true
-            }
+            if (sendRoutedPacketToPeer(firstHop, routed)) return true
+            if (connectionTracker.getSocketForPeer(firstHop)?.isClosed() == false) return false
         }
 
         val recipientId = packet.recipientID?.toHexString()
         if (recipientId != null && !packet.recipientID.contentEquals(SpecialRecipients.BROADCAST)) {
-            if (sendRoutedPacketToPeer(recipientId, routed)) {
-                return true
-            }
+            if (sendRoutedPacketToPeer(recipientId, routed)) return true
+            if (connectionTracker.getSocketForPeer(recipientId)?.isClosed() == false) return false
         }
 
         return fragmentingSender.send(routed, "Wi-Fi Aware broadcast") { single ->
@@ -364,8 +393,29 @@ class WifiAwareMeshService(private val context: Context) : MeshService, Transpor
         return sendRoutedPacketToPeer(peerID, RoutedPacket(packet))
     }
 
+    private suspend fun sendBulkPacketToPeer(peerID: String, packet: BitchatPacket): Boolean {
+        if (openSocketOrDisconnect(peerID) == null) return false
+        return fragmentingSender.sendPaced(
+            RoutedPacket(packet),
+            "Wi-Fi Aware peer ${peerID.take(8)}",
+            awaitRoom = { awaitBulkSendRoom(peerID) }
+        ) { single ->
+            sendSinglePacketToPeer(peerID, single.packet)
+        }
+    }
+
+    private suspend fun awaitBulkSendRoom(peerID: String) {
+        if (openSocketOrDisconnect(peerID) == null) return
+        delay(BULK_FRAME_INTERVAL_MS)
+        while (true) {
+            val sock = openSocketOrDisconnect(peerID) ?: return
+            if (sock.pendingFrameCount() < BULK_SEND_BACKLOG) return
+            sock.awaitSendRoom(BULK_SEND_BACKLOG)
+        }
+    }
+
     private fun sendRoutedPacketToPeer(peerID: String, routed: RoutedPacket): Boolean {
-        if (connectionTracker.getSocketForPeer(peerID) == null) {
+        if (openSocketOrDisconnect(peerID) == null) {
             return false
         }
         return fragmentingSender.send(routed, "Wi-Fi Aware peer ${peerID.take(8)}") { single ->
@@ -379,19 +429,9 @@ class WifiAwareMeshService(private val context: Context) : MeshService, Transpor
     }
 
     private fun sendSinglePacketToPeer(peerID: String, packet: BitchatPacket): Boolean {
+        val sock = openSocketOrDisconnect(peerID) ?: return false
         val data = packet.toBinaryData() ?: return false
-        val sock = connectionTracker.getSocketForPeer(peerID)
-        if (sock == null) {
-            Log.d(TAG, "TX: no socket for ${peerID.take(8)}")
-            return false
-        }
-        try {
-            sock.write(data)
-            return true
-        } catch (e: IOException) {
-            Log.e(TAG, "TX: write to ${peerID.take(8)} failed: ${e.message}")
-            return false
-        }
+        return writeOrDisconnect(peerID, sock, data)
     }
 
     
@@ -409,7 +449,7 @@ class WifiAwareMeshService(private val context: Context) : MeshService, Transpor
         Manifest.permission.CHANGE_WIFI_STATE
     ])
     override fun startServices() {
-        if (isPanicSuspended() || isActive) return
+        if (isPanicSuspended() || isActive || stopRequested) return
         if (!hasDiscoveryPermission()) {
             Log.i(TAG, "Wi-Fi Aware discovery permission unavailable; not starting")
             return
@@ -433,7 +473,7 @@ class WifiAwareMeshService(private val context: Context) : MeshService, Transpor
             return
         }
         val generation = synchronized(recoveryLock) {
-            if (isPanicSuspended() || isActive) return
+            if (isPanicSuspended() || isActive || stopRequested) return
             if (recoveryInProgress) {
                 startRequestedDuringRecovery = true
                 Log.i(TAG, "Wi-Fi Aware recovery cleanup still in progress; deferring start")
@@ -642,6 +682,8 @@ class WifiAwareMeshService(private val context: Context) : MeshService, Transpor
      */
     override fun stopServices() {
         val wasActive = synchronized(recoveryLock) {
+            if (stopRequested) return
+            stopRequested = true
             val active = isActive
             isActive = false
             sessionGeneration.incrementAndGet()
@@ -656,34 +698,49 @@ class WifiAwareMeshService(private val context: Context) : MeshService, Transpor
         try { com.bitchat.android.services.AppStateStore.clearTransportPeers("WIFI") } catch (_: Exception) { }
         try { com.bitchat.android.services.AppStateStore.clearTransportDirectPeers("WIFI") } catch (_: Exception) { }
 
-        if (wasActive) {
+        if (wasActive && !panicStopped.get()) {
             meshCore.sendLeaveAnnouncement()
+        }
+        outboundClosed = true
+        val drainingSockets = if (wasActive) {
+            connectionTracker.activeSockets().also { it.forEach(SyncedSocket::finishWrites) }
+        } else {
+            emptyList()
         }
 
         serviceScope.launch {
-            delay(200)
-            if (panicStopped.get()) return@launch
+            try {
+                if (panicStopped.get()) return@launch
+                if (drainingSockets.isNotEmpty()) {
+                    withTimeoutOrNull(SHUTDOWN_DRAIN_TIMEOUT_MS) {
+                        for (sock in drainingSockets) sock.awaitSendRoom(1)
+                    }
+                    if (panicStopped.get()) return@launch
+                }
+                delay(200)
+                if (panicStopped.get()) return@launch
 
-            meshCore.stopCore()
-            connectionTracker.stop() // Handles socket closing and callback unregistration
+                meshCore.stopCore()
+                connectionTracker.stop() // Handles socket closing and callback unregistration
 
-            publishSession?.close();   publishSession   = null
-            subscribeSession?.close(); subscribeSession = null
-            wifiAwareSession?.close(); wifiAwareSession = null
+                publishSession?.close();   publishSession   = null
+                subscribeSession?.close(); subscribeSession = null
+                wifiAwareSession?.close(); wifiAwareSession = null
 
-            handleToPeerId.clear()
-            subscribeHandles.clear()
-            publishHandles.clear()
-            discoveredTimestamps.clear()
-            ingressLinks.clear()
+                handleToPeerId.clear()
+                subscribeHandles.clear()
+                publishHandles.clear()
+                discoveredTimestamps.clear()
+                ingressLinks.clear()
 
-            meshCore.shutdown()
+                meshCore.shutdown()
 
-            // Tear down listener threads; this instance is discarded after a full stop.
-            try { listenerExec.shutdownNow() } catch (_: Exception) { }
-
-            com.bitchat.android.wifiaware.WifiAwareController.onServiceStopped(this@WifiAwareMeshService)
-            serviceScope.cancel()
+                // Tear down listener threads; this instance is discarded after a full stop.
+                try { listenerExec.shutdownNow() } catch (_: Exception) { }
+            } finally {
+                com.bitchat.android.wifiaware.WifiAwareController.onServiceStopped(this@WifiAwareMeshService)
+                serviceScope.cancel()
+            }
         }
     }
 
@@ -1011,7 +1068,7 @@ class WifiAwareMeshService(private val context: Context) : MeshService, Transpor
                         try { network.bindSocket(client) } catch (e: Exception) { Log.w(TAG, "Server bindSocket EPERM: ${e.message}") }
                         client.keepAlive = true
                         Log.i(TAG, "Connected to ${peerId.take(8)} (server)")
-                        val synced = SyncedSocket(client)
+                        val synced = SyncedSocket(client, parentJob = serviceScope.coroutineContext[Job])
                         activeSocket = synced
                         connectionTracker.onClientConnected(peerId, synced)
                         publishControllerDebugSnapshot()
@@ -1254,7 +1311,7 @@ class WifiAwareMeshService(private val context: Context) : MeshService, Transpor
                         val sock = connectAwareClientSocket(network, scopedAddr, connectPort, peerId)
                         Log.i(TAG, "Connected to ${peerId.take(8)} (client)")
 
-                        val synced = SyncedSocket(sock)
+                        val synced = SyncedSocket(sock, parentJob = serviceScope.coroutineContext[Job])
                         activeSocket = synced
                         connectionTracker.onClientConnected(peerId, synced)
                         publishControllerDebugSnapshot()
@@ -1323,7 +1380,7 @@ class WifiAwareMeshService(private val context: Context) : MeshService, Transpor
             var discoveryMessageId = 0
             var nextTcpAt = 0L
             var nextDiscoveryAt = 0L
-            while (connectionTracker.isConnected(peerId)) {
+            while (this@WifiAwareMeshService.isActive && !outboundClosed && connectionTracker.getSocketForPeer(peerId) === socket && !socket.isClosed()) {
                 val now = android.os.SystemClock.elapsedRealtime()
                 val schedule = powerManager.profile.value.wifiAware
 
@@ -1449,8 +1506,12 @@ class WifiAwareMeshService(private val context: Context) : MeshService, Transpor
         val ingressLinkID = UUID.randomUUID().toString()
         val ingressLink = IngressLinkPolicy.Link(logicalPeerId, socket)
         ingressLinks[ingressLinkID] = ingressLink
+        var readClosed = false
         while (isActive) {
-            val raw = socket.read() ?: break
+            val raw = socket.read() ?: run {
+                readClosed = true
+                break
+            }
             
             if (raw.isEmpty()) {
                 // Keep-alive (0 length frame)
@@ -1476,6 +1537,7 @@ class WifiAwareMeshService(private val context: Context) : MeshService, Transpor
         }
 
         ingressLinks.remove(ingressLinkID, ingressLink)
+        if (!readClosed && stopRequested && !panicStopped.get()) return
         
         // Breaking out of the loop means the socket is dead or service is stopping.
         Log.i(TAG, "Disconnected from ${logicalPeerId.take(8)} (socket closed)")
@@ -1484,34 +1546,15 @@ class WifiAwareMeshService(private val context: Context) : MeshService, Transpor
     }
 
     private fun handleNetworkFailure(peerId: String) {
-         serviceScope.launch {
-            if (!connectionTracker.isConnected(peerId)) {
-                val canonicalPeerId = connectionTracker.canonicalPeerId(peerId)
-                connectionTracker.disconnect(peerId)
-                meshCore.removePeer(canonicalPeerId)
-                if (canonicalPeerId != peerId) {
-                    meshCore.removePeer(peerId)
-                }
-            }
-        }
+        handlePeerDisconnection(peerId, null)
     }
 
     private fun handlePeerDisconnection(initialId: String, socket: SyncedSocket? = null) {
         serviceScope.launch {
-            // Check if this socket is the current active one before nuking the session
-            val currentSocket = connectionTracker.getSocketForPeer(initialId)
-            val canonicalPeerId = connectionTracker.canonicalPeerId(initialId)
-            if (currentSocket === socket) {
-                connectionTracker.disconnect(initialId)
-                meshCore.removePeer(canonicalPeerId)
-                if (canonicalPeerId != initialId) {
-                    meshCore.removePeer(initialId)
-                }
-            } else if (socket == null && currentSocket == null) {
-                // Fallback: If we don't have a specific socket context but we are already disconnected, ensure cleanup
-                connectionTracker.disconnect(initialId)
-                meshCore.removePeer(canonicalPeerId)
-                if (canonicalPeerId != initialId) {
+            val removedCanonicalId = connectionTracker.disconnectIfCurrent(initialId, socket)
+            if (removedCanonicalId != null) {
+                meshCore.removePeer(removedCanonicalId)
+                if (removedCanonicalId != initialId) {
                     meshCore.removePeer(initialId)
                 }
             }
@@ -1616,7 +1659,10 @@ class WifiAwareMeshService(private val context: Context) : MeshService, Transpor
         meshCore.sendVideoFeedback(streamerPeerID, isPrivate, payload)
     }
 
-    override fun liveSendBacklog(): Int = meshCore.liveSendBacklog()
+    override fun liveSendBacklog(): Int = liveSendBacklog(null)
+
+    override fun liveSendBacklog(recipientPeerID: String?): Int =
+        meshCore.liveSendBacklog() + connectionTracker.pendingFrameBacklog(recipientPeerID)
 
     override fun liveSendPacketBudget(recipientPeerID: String?): Int = 300
 
@@ -1804,7 +1850,9 @@ class WifiAwareMeshService(private val context: Context) : MeshService, Transpor
      */
     fun stopForPanic() {
         if (!panicStopped.compareAndSet(false, true)) return
+        outboundClosed = true
         synchronized(recoveryLock) {
+            stopRequested = true
             isActive = false
             sessionGeneration.incrementAndGet()
             startRequestedDuringRecovery = false
@@ -1858,6 +1906,8 @@ class WifiAwareMeshService(private val context: Context) : MeshService, Transpor
         override fun sendPacketToPeer(peerID: String, packet: BitchatPacket): Boolean {
             return this@WifiAwareMeshService.sendPacketToPeer(peerID, packet)
         }
+        override suspend fun sendBulkToPeer(peerID: String, packet: BitchatPacket): Boolean =
+            this@WifiAwareMeshService.sendBulkPacketToPeer(peerID, packet)
         override fun sendPacketToLink(
             relayAddress: String,
             ingressLinkID: String,
@@ -1870,16 +1920,7 @@ class WifiAwareMeshService(private val context: Context) : MeshService, Transpor
                 currentTransportForRelay = connectionTracker::getSocketForPeer
             ) ?: return false
             val data = packet.toBinaryData() ?: return false
-            return try {
-                link.transport.write(data)
-                true
-            } catch (e: IOException) {
-                Log.e(
-                    TAG,
-                    "TX: exact-link write to ${relayAddress.take(8)} failed: ${e.message}"
-                )
-                false
-            }
+            return writeOrDisconnect(relayAddress, link.transport, data)
         }
         override fun cancelTransfer(transferId: String): Boolean {
             return fragmentingSender.cancelTransfer(transferId)
