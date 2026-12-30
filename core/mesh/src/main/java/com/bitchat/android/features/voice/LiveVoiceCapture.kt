@@ -118,9 +118,7 @@ class LiveVoiceCapture(
             codec = encoder
             val mediaMuxer = MediaMuxer(file.absolutePath, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
             muxer = mediaMuxer
-            val record = if (syntheticPcm) {
-                null
-            } else {
+            if (!syntheticPcm) {
                 val minBuffer = AudioRecord.getMinBufferSize(
                     SAMPLE_RATE,
                     AudioFormat.CHANNEL_IN_MONO,
@@ -134,19 +132,14 @@ class LiveVoiceCapture(
                     AudioFormat.ENCODING_PCM_16BIT,
                     max(minBuffer * 4, SAMPLES_PER_AAC_FRAME * 16)
                 ).also {
-                    if (it.state != AudioRecord.STATE_INITIALIZED) {
-                        it.release()
-                        error("AudioRecord did not initialize")
-                    }
+                    // Set before anything can fail, so that the cleanup below releases it.
+                    audioRecord = it
+                    if (it.state != AudioRecord.STATE_INITIALIZED) error("AudioRecord did not initialize")
                     it.startRecording()
-                    if (it.recordingState != AudioRecord.RECORDSTATE_RECORDING) {
-                        it.release()
-                        error("AudioRecord did not start")
-                    }
+                    if (it.recordingState != AudioRecord.RECORDSTATE_RECORDING) error("AudioRecord did not start")
                 }
             }
 
-            audioRecord = record
             startedAtMs = System.currentTimeMillis()
             senderRunning.set(true)
             senderThread = Thread(::senderLoop, "bitchat-ptt-sender").also(Thread::start)

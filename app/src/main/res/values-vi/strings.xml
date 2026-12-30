@@ -1141,6 +1141,7 @@
     <string name="video_live_rate">%1$.1f kbps qua mesh</string>
     <string name="video_unavailable">Video không khả dụng</string>
     <string name="video_too_short">Video quá ngắn</string>
+    <string name="video_no_microphone">Micrô không khả dụng. Đang quay không có tiếng.</string>
     <string name="video_prepare_failed">Không thể chuẩn bị video này cho mesh</string>
     <string name="video_camera_failed">Camera hoặc bộ mã hóa video không khả dụng</string>
     <string name="video_trimmed">Video dài đã được cắt còn phút đầu tiên</string>

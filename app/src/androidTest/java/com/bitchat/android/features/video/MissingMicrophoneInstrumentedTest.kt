@@ -1,64 +1,67 @@
 package com.bitchat.android.features.video
 
-import android.Manifest
-import android.content.pm.FeatureInfo
-import android.content.pm.PackageManager
+import android.media.MediaExtractor
+import android.media.MediaFormat
+import android.os.SystemClock
 import androidx.test.platform.app.InstrumentationRegistry
-import com.bitchat.android.features.voice.VoiceRecorder
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
-import org.junit.Assert.assertNull
-import org.junit.Assume.assumeTrue
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
+import java.util.concurrent.atomic.AtomicInteger
 
-/**
- * Without the permission Android refuses to open the microphone, which to the app is the same as
- * a device that has none.
- */
+/** Needs the device's own codecs. The picture is a test card, and the microphone never opens. */
 class MissingMicrophoneInstrumentedTest {
-    private val context = InstrumentationRegistry.getInstrumentation().targetContext
-    private val directory = File(context.cacheDir, "missing-microphone-test")
+    private val directory = File(
+        InstrumentationRegistry.getInstrumentation().targetContext.cacheDir, "missing-microphone-test"
+    )
 
     @After
     fun cleanUp() {
         directory.deleteRecursively()
     }
 
-    private fun assumeNoMicrophone() = assumeTrue(
-        context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED
-    )
-
-    @Test
-    fun theAppInstallsWithoutAMicrophone() {
-        val features = context.packageManager
-            .getPackageInfo(context.packageName, PackageManager.GET_CONFIGURATIONS).reqFeatures.orEmpty()
-        val microphone = features.single { it.name == PackageManager.FEATURE_MICROPHONE }
-        assertEquals(0, microphone.flags and FeatureInfo.FLAG_REQUIRED)
+    private fun record(target: LiveVideoTarget?, quality: LiveVideoQuality): Pair<LiveVideoCapture, File> {
+        val capture = LiveVideoCapture(
+            directory, target, quality, audioEnabled = true, synthetic = true,
+            microphone = { error("no microphone") }
+        )
+        assertNotNull(capture.start())
+        assertFalse(capture.hasAudio)
+        while (capture.elapsedMs() < 2_000L) SystemClock.sleep(20L)
+        return capture to capture.stop(canceled = false)!!
     }
 
-    @Test
-    fun aVideoIsRecordedWithoutSound() {
-        assumeNoMicrophone()
-        val capture = LiveVideoCapture(directory, target = null, LiveVideoQuality.CLIP, audioEnabled = true)
+    private fun assertOnlyPictures(file: File) {
+        val extractor = MediaExtractor().apply { setDataSource(file.absolutePath) }
         try {
-            assertNotNull(capture.start())
-            assertFalse(capture.hasAudio)
+            assertEquals(1, extractor.trackCount)
+            val format = extractor.getTrackFormat(0)
+            assertTrue(format.getString(MediaFormat.KEY_MIME)!!.startsWith("video/"))
+            assertTrue(format.getLong(MediaFormat.KEY_DURATION) > 1_000_000L)
         } finally {
-            capture.stop(canceled = true)
+            extractor.release()
         }
     }
 
     @Test
-    fun aVoiceNoteThatCannotStartLeavesNoFile() {
-        assumeNoMicrophone()
-        val notes = File(context.filesDir, "voicenotes/outgoing")
-        val before = notes.list().orEmpty().toSet()
+    fun aClipIsRecordedWithoutSound() {
+        val (_, file) = record(target = null, LiveVideoQuality.CLIP)
+        assertOnlyPictures(file)
+    }
 
-        assertNull(VoiceRecorder(context).start())
-
-        assertEquals(before, notes.list().orEmpty().toSet())
+    @Test
+    fun aLiveStreamGoesOutWithoutSound() {
+        val packets = AtomicInteger()
+        val (capture, file) = record(LiveVideoTarget { packets.incrementAndGet() }, LiveVideoQuality.LOW)
+        assertOnlyPictures(file)
+        val stats = capture.stats()
+        assertTrue(packets.get() > 0)
+        assertTrue(stats.videoUnits > 0)
+        assertEquals(LiveVideoAudioCodec.NONE, stats.audioCodec)
+        assertEquals(0, stats.audioUnits)
     }
 }

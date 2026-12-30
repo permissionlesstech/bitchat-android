@@ -1152,6 +1152,7 @@
     <string name="video_live_rate">%1$.1f kbps mesh bidez</string>
     <string name="video_unavailable">Bideoa ez dago erabilgarri</string>
     <string name="video_too_short">Bideoa laburregia da</string>
+    <string name="video_no_microphone">Mikrofonoa ez dago erabilgarri. Soinurik gabe grabatzen.</string>
     <string name="video_prepare_failed">Ezin izan da bideo hau mesh-erako prestatu</string>
     <string name="video_camera_failed">Kamera edo bideo-kodetzailea ez dago erabilgarri</string>
     <string name="video_trimmed">Bideo luzea lehen minutura moztu da</string>

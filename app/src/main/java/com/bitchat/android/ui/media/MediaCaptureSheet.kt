@@ -371,7 +371,8 @@ internal fun MediaCaptureSheet(
         )
         recordingLive = live
         recordingPreset = preset
-        captureHasAudio = audioEnabled
+        // Held in PHOTO the button is not there yet, so it waits until the microphone is open.
+        captureHasAudio = audioEnabled && mode == CameraMode.VIDEO
         hold = if (holding) HoldState.HOLDING else HoldState.NONE
         stopWhenStarted = false
         weakLink = false
@@ -407,7 +408,8 @@ internal fun MediaCaptureSheet(
             }
             captureRef.set(capture)
             captureHasAudio = capture.hasAudio
-            if (audioEnabled && !capture.hasAudio) toast(R.string.walkie_failed)
+            // A recording that ends at once has its own message.
+            if (audioEnabled && !capture.hasAudio && !stopWhenStarted) toast(R.string.video_no_microphone)
             startedAt = System.currentTimeMillis()
             phase = CapturePhase.RUNNING
             if (stopWhenStarted) finish(canceled = false)

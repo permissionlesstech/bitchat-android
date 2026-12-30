@@ -1152,6 +1152,7 @@
     <string name="video_live_rate">%1$.1f kbps sa mesh</string>
     <string name="video_unavailable">Hindi available ang video</string>
     <string name="video_too_short">Masyadong maikli ang video</string>
+    <string name="video_no_microphone">Hindi available ang mikropono. Nagre-record nang walang tunog.</string>
     <string name="video_prepare_failed">Hindi maihanda ang video na ito para sa mesh</string>
     <string name="video_camera_failed">Hindi available ang camera o video encoder</string>
     <string name="video_trimmed">Pinutol ang mahabang video sa unang minuto nito</string>

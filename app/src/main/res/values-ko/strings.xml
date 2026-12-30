@@ -1141,6 +1141,7 @@
     <string name="video_live_rate">mesh를 통해 %1$.1f kbps</string>
     <string name="video_unavailable">동영상을 사용할 수 없음</string>
     <string name="video_too_short">동영상이 너무 짧음</string>
+    <string name="video_no_microphone">마이크를 사용할 수 없음. 소리 없이 녹화 중.</string>
     <string name="video_prepare_failed">이 동영상을 mesh용으로 준비할 수 없습니다</string>
     <string name="video_camera_failed">카메라 또는 동영상 인코더를 사용할 수 없음</string>
     <string name="video_trimmed">긴 동영상을 처음 1분으로 잘랐습니다</string>

@@ -1152,6 +1152,7 @@
     <string name="video_live_rate">mesh-এর মাধ্যমে %1$.1f kbps</string>
     <string name="video_unavailable">ভিডিও উপলভ্য নয়</string>
     <string name="video_too_short">ভিডিও খুব ছোট</string>
+    <string name="video_no_microphone">মাইক্রোফোন পাওয়া যাচ্ছে না। শব্দ ছাড়া রেকর্ড হচ্ছে।</string>
     <string name="video_prepare_failed">এই ভিডিওটি mesh-এর জন্য প্রস্তুত করা যায়নি</string>
     <string name="video_camera_failed">ক্যামেরা বা ভিডিও এনকোডার উপলভ্য নয়</string>
     <string name="video_trimmed">দীর্ঘ ভিডিওটি প্রথম মিনিটে ছাঁটা হয়েছে</string>

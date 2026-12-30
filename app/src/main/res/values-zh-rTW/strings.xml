@@ -1141,6 +1141,7 @@
     <string name="video_live_rate">透過 mesh 傳輸 %1$.1f kbps</string>
     <string name="video_unavailable">影片無法使用</string>
     <string name="video_too_short">影片太短</string>
+    <string name="video_no_microphone">麥克風無法使用。正在無聲錄影。</string>
     <string name="video_prepare_failed">無法為 mesh 準備此影片</string>
     <string name="video_camera_failed">相機或影片編碼器無法使用</string>
     <string name="video_trimmed">長影片已裁剪為第一分鐘</string>

@@ -1152,6 +1152,7 @@
     <string name="video_live_rate">mesh پر %1$.1f kbps</string>
     <string name="video_unavailable">ویڈیو دستیاب نہیں</string>
     <string name="video_too_short">ویڈیو بہت مختصر ہے</string>
+    <string name="video_no_microphone">مائیکروفون دستیاب نہیں۔ آواز کے بغیر ریکارڈنگ ہو رہی ہے۔</string>
     <string name="video_prepare_failed">اس ویڈیو کو mesh کے لیے تیار نہیں کیا جا سکا</string>
     <string name="video_camera_failed">کیمرا یا ویڈیو انکوڈر دستیاب نہیں</string>
     <string name="video_trimmed">لمبی ویڈیو کو اس کے پہلے منٹ تک مختصر کر دیا گیا</string>

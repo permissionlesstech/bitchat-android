@@ -501,7 +501,8 @@ shows, since the scene itself is silent for TalkBack. Skipping is always possibl
 - Use Wear Material: `TransformingLazyColumn`, `EdgeButton`, rows of equal height. Keep its shape-aware
   padding (`withAdditionalPadding`, `withVerticalClearance`), and test round screens at 192.
 - Header and action bar float over a list with constant padding and hide while reading back. Actions are
-  48. One finger, a few seconds: main actions at the bottom, and text entry always offers dictation.
+  48. One finger, a few seconds: main actions at the bottom, and text entry offers dictation wherever the
+  watch has it.
 - Haptics are `WearHaptics`: `knock` started or received, `click` done, `reject` cancelled, `tick` small.
 
 ## 10. Working on UI

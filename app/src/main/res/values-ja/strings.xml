@@ -1141,6 +1141,7 @@
     <string name="video_live_rate">mesh 経由で %1$.1f kbps</string>
     <string name="video_unavailable">動画を利用できません</string>
     <string name="video_too_short">動画が短すぎます</string>
+    <string name="video_no_microphone">マイクを使用できません。音声なしで録画します。</string>
     <string name="video_prepare_failed">この動画を mesh 用に準備できませんでした</string>
     <string name="video_camera_failed">カメラまたは動画エンコーダーを利用できません</string>
     <string name="video_trimmed">長い動画は最初の 1 分にカットされました</string>

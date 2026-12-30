@@ -1152,6 +1152,7 @@
     <string name="video_live_rate">mesh üzerinden %1$.1f kbps</string>
     <string name="video_unavailable">Video kullanılamıyor</string>
     <string name="video_too_short">Video çok kısa</string>
+    <string name="video_no_microphone">Mikrofon kullanılamıyor. Sessiz kaydediliyor.</string>
     <string name="video_prepare_failed">Bu video mesh için hazırlanamadı</string>
     <string name="video_camera_failed">Kamera veya video kodlayıcı kullanılamıyor</string>
     <string name="video_trimmed">Uzun video ilk dakikasına kırpıldı</string>

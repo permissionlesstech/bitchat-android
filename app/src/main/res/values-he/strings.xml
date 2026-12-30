@@ -1163,6 +1163,7 @@
     <string name="video_live_rate">%1$.1f kbps דרך ה-mesh</string>
     <string name="video_unavailable">הווידאו אינו זמין</string>
     <string name="video_too_short">הסרטון קצר מדי</string>
+    <string name="video_no_microphone">המיקרופון לא זמין. ההקלטה ללא קול.</string>
     <string name="video_prepare_failed">לא ניתן היה להכין את הסרטון הזה עבור ה-mesh</string>
     <string name="video_camera_failed">המצלמה או מקודד הווידאו אינם זמינים</string>
     <string name="video_trimmed">סרטון ארוך קוצר לדקה הראשונה שלו</string>

@@ -1152,6 +1152,7 @@
     <string name="video_live_rate">%1$.1f kbps via mesh</string>
     <string name="video_unavailable">Video niet beschikbaar</string>
     <string name="video_too_short">Video te kort</string>
+    <string name="video_no_microphone">Microfoon niet beschikbaar. Opname zonder geluid.</string>
     <string name="video_prepare_failed">Kan deze video niet voorbereiden voor het mesh</string>
     <string name="video_camera_failed">Camera of video-encoder niet beschikbaar</string>
     <string name="video_trimmed">Lange video ingekort tot de eerste minuut</string>

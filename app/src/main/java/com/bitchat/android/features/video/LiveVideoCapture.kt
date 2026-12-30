@@ -123,7 +123,9 @@ class LiveVideoCapture(
     /** Opus for the live sound where the phone has an encoder; AAC otherwise. */
     private val preferOpus: Boolean = true,
     /** Debug Mesh Lab: the tone pauses every other second, as speech does. */
-    private val syntheticTonePauses: Boolean = false
+    private val syntheticTonePauses: Boolean = false,
+    /** Opens the microphone, already recording, or throws. Null: a tone takes its place. */
+    private val microphone: (() -> AudioRecord)? = if (synthetic) null else ::openMicrophone
 ) {
     companion object {
         private const val TAG = "LiveVideoCapture"
@@ -287,7 +289,8 @@ class LiveVideoCapture(
                     opus = runCatching { OpusEncoder(quality.audioBitrate) }.getOrNull()
                     if (opus != null) audioCodec = LiveVideoAudioCodec.OPUS_16K_MONO
                 }
-                if (!synthetic && !startMicrophone()) {
+                // Last, or what it hears while the encoders start would shift the sound.
+                if (microphone != null && !startMicrophone(microphone)) {
                     aac?.release()
                     aac = null
                     opus?.release()
@@ -465,41 +468,12 @@ class LiveVideoCapture(
     }
 
     /** False on a device without a working microphone, where the pictures are still worth having. */
-    private fun startMicrophone(): Boolean = try {
-        audioRecord = openMicrophone()
+    private fun startMicrophone(open: () -> AudioRecord): Boolean = try {
+        audioRecord = open()
         true
     } catch (error: Exception) {
         Log.w(TAG, "No microphone; recording without sound: ${error.message}")
         false
-    }
-
-    @SuppressLint("MissingPermission")
-    private fun openMicrophone(): AudioRecord {
-        val minBuffer = AudioRecord.getMinBufferSize(
-            AacEncoder.SAMPLE_RATE,
-            AudioFormat.CHANNEL_IN_MONO,
-            AudioFormat.ENCODING_PCM_16BIT
-        )
-        if (minBuffer <= 0) error("AudioRecord buffer unavailable: $minBuffer")
-        val record = AudioRecord(
-            MediaRecorder.AudioSource.CAMCORDER,
-            AacEncoder.SAMPLE_RATE,
-            AudioFormat.CHANNEL_IN_MONO,
-            AudioFormat.ENCODING_PCM_16BIT,
-            max(minBuffer * 4, AacEncoder.SAMPLES_PER_FRAME * 16)
-        )
-        if (record.state != AudioRecord.STATE_INITIALIZED) {
-            record.release()
-            error("AudioRecord did not initialize")
-        }
-        try {
-            record.startRecording()
-            if (record.recordingState != AudioRecord.RECORDSTATE_RECORDING) error("AudioRecord did not start")
-        } catch (error: Exception) {
-            record.release()
-            throw error
-        }
-        return record
     }
 
     private fun audioLoop() {
@@ -624,7 +598,8 @@ class LiveVideoCapture(
         // The pacer never sends faster than the controller's packet rate, so the queue in front
         // of it is ours to observe; the queues behind it, deep in the Bluetooth stack, are not,
         // and for those the controller relies on what viewers report.
-        val presetBytesPerSecond = quality.totalBitrate / 8.0 * (1.0 + quality.fec.parityRatio) * PACING_HEADROOM
+        val totalBitrate = if (hasAudio) quality.totalBitrate else quality.videoBitrate
+        val presetBytesPerSecond = totalBitrate / 8.0 * (1.0 + quality.fec.parityRatio) * PACING_HEADROOM
         fun budget() = runCatching { sink.packetBudgetPerSecond() }.getOrDefault(DEFAULT_PACKET_BUDGET).coerceAtLeast(4)
         fun highWater(rate: Double) = (rate * 6 / 10).toInt().coerceIn(6, 16)
         fun skipWater(rate: Double) = (rate * 3 / 2).toInt().coerceIn(18, 30)
@@ -635,7 +610,7 @@ class LiveVideoCapture(
             skipWater = skipWater(promised.toDouble()),
             initialPacketRate = promised,
             maxPacketRate = (promised * MAX_PACKET_RATE_GAIN).coerceAtMost(maxOf(MAX_PACKET_RATE, promised)),
-            otherBitrate = if (audioEnabled) quality.audioBitrate else 0,
+            otherBitrate = if (hasAudio) quality.audioBitrate else 0,
             parityRatio = quality.fec.parityRatio
         )
         congestion = controller
@@ -812,4 +787,33 @@ class LiveVideoCapture(
         opus?.release()
         opus = null
     }
+}
+
+@SuppressLint("MissingPermission")
+private fun openMicrophone(): AudioRecord {
+    val minBuffer = AudioRecord.getMinBufferSize(
+        AacEncoder.SAMPLE_RATE,
+        AudioFormat.CHANNEL_IN_MONO,
+        AudioFormat.ENCODING_PCM_16BIT
+    )
+    if (minBuffer <= 0) error("AudioRecord buffer unavailable: $minBuffer")
+    val record = AudioRecord(
+        MediaRecorder.AudioSource.CAMCORDER,
+        AacEncoder.SAMPLE_RATE,
+        AudioFormat.CHANNEL_IN_MONO,
+        AudioFormat.ENCODING_PCM_16BIT,
+        max(minBuffer * 4, AacEncoder.SAMPLES_PER_FRAME * 16)
+    )
+    if (record.state != AudioRecord.STATE_INITIALIZED) {
+        record.release()
+        error("AudioRecord did not initialize")
+    }
+    try {
+        record.startRecording()
+        if (record.recordingState != AudioRecord.RECORDSTATE_RECORDING) error("AudioRecord did not start")
+    } catch (error: Exception) {
+        record.release()
+        throw error
+    }
+    return record
 }

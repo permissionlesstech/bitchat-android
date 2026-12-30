@@ -1,6 +1,7 @@
 package com.bitchat.watch.ui
 
 import android.app.Activity
+import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.speech.RecognizerIntent
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -77,6 +78,14 @@ fun TextInputScreen(
             }
         }
     }
+
+    val dictation = remember {
+        Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+            .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            .putExtra(RecognizerIntent.EXTRA_PROMPT, "Speak")
+    }
+    // A watch without a microphone may have nothing that listens.
+    var canDictate by remember { mutableStateOf(dictation.resolveActivity(context.packageManager) != null) }
 
     fun send() {
         val trimmed = text.trim()
@@ -169,26 +178,25 @@ fun TextInputScreen(
             horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            RoundActionButton(
-                onClick = {
-                    dictationLauncher.launch(
-                        Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
-                            putExtra(
-                                RecognizerIntent.EXTRA_LANGUAGE_MODEL,
-                                RecognizerIntent.LANGUAGE_MODEL_FREE_FORM
-                            )
-                            putExtra(RecognizerIntent.EXTRA_PROMPT, "Speak")
+            if (canDictate) {
+                RoundActionButton(
+                    onClick = {
+                        try {
+                            dictationLauncher.launch(dictation)
+                        } catch (_: ActivityNotFoundException) {
+                            WearHaptics.reject(context)
+                            canDictate = false
                         }
+                    },
+                    container = palette.card,
+                ) {
+                    Icon(
+                        imageVector = PaperIcons.Mic,
+                        contentDescription = "Dictate",
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(ActionIconSize)
                     )
-                },
-                container = palette.card,
-            ) {
-                Icon(
-                    imageVector = PaperIcons.Mic,
-                    contentDescription = "Dictate",
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(ActionIconSize)
-                )
+                }
             }
             RoundActionButton(
                 onClick = { send() },
