@@ -1270,7 +1270,7 @@ class NostrRelayManager internal constructor(
                     return@launch
                 }
                 val delivery = NostrPendingEventQueue.Delivery(
-                    queueId, event, liveLocationToken, owner, deliveryGuard, priority
+                    queueId, event, liveLocationToken, owner, deliveryGuard, priority, expiresAtMonoMs
                 )
                 targetRelays.forEach { relayUrl ->
                     val webSocket = connections[relayUrl] ?: return@forEach
@@ -1458,6 +1458,7 @@ class NostrRelayManager internal constructor(
             }
         }
         publishConfirmations.expect(event.id, connectedUrls, onResult)
+        val expiresAtMonoMs = ttlMs?.let { monotonicClockMs() + it }
         scope.launch {
             sockets.map { (relayUrl, webSocket) ->
                 launch {
@@ -1466,7 +1467,8 @@ class NostrRelayManager internal constructor(
                         deliveryGuard = deliveryGuard,
                         owner = owner,
                         maxWaitMs = if (queueConnectingInboxes) MAX_CONFIRMED_WAIT_MS else MAX_EPHEMERAL_WAIT_MS,
-                        isWorthRepeating = queueConnectingInboxes
+                        isWorthRepeating = queueConnectingInboxes,
+                        expiresAtMonoMs = expiresAtMonoMs
                     )
                     if (!isSent) publishConfirmations.onAnswer(event.id, relayUrl, accepted = false)
                 }
@@ -2076,6 +2078,7 @@ class NostrRelayManager internal constructor(
         maxWaitMs: Long? = null,
         /** Whether to send it again if the relay refuses it for being too fast. */
         isWorthRepeating: Boolean = false,
+        expiresAtMonoMs: Long? = null,
         attempt: Int = 1,
         isStillWanted: () -> Boolean = { true }
     ): Boolean {
@@ -2088,7 +2091,9 @@ class NostrRelayManager internal constructor(
             // Before it is sent, as the answer can be faster than we are.
             unansweredEvents.add(
                 relayUrl,
-                NostrUnansweredEvents.Sent(event, priority, liveLocationToken, owner, deliveryGuard, attempt)
+                NostrUnansweredEvents.Sent(
+                    event, priority, liveLocationToken, owner, deliveryGuard, expiresAtMonoMs, attempt
+                )
             )
         }
         if (sendToRelay(event, webSocket, relayUrl, liveLocationToken, deliveryGuard)) return true
@@ -2106,6 +2111,8 @@ class NostrRelayManager internal constructor(
             delivery.event, webSocket, relayUrl, delivery.priority, delivery.liveLocationToken,
             delivery.deliveryGuard, delivery.owner,
             isWorthRepeating = true,
+            expiresAtMonoMs = delivery.expiresAtMonoMs,
+            attempt = delivery.attempt,
             // It may have expired, been cancelled or gone out another way in the meantime.
             isStillWanted = { messageQueue.isPending(delivery.queueId, relayUrl) }
         )
@@ -2117,19 +2124,31 @@ class NostrRelayManager internal constructor(
         }
     }
 
-    /** Slows down for this relay, and sends the event it refused again unless the caller does. */
+    /**
+     * Slows down for this relay, and queues the event it refused again unless the caller does. In
+     * the queue it can still expire, be cancelled or wait for the next connection.
+     */
     private fun onRateLimited(relayUrl: String, eventID: String, isRepeatedByCaller: Boolean) {
         pacer.onRateLimited(relayUrl)
         val sent = unansweredEvents.take(relayUrl, eventID) ?: return
         if (isRepeatedByCaller || sent.attempt >= MAX_RATE_LIMITED_ATTEMPTS) return
+        val attempt = sent.attempt + 1
+        val queueId = messageQueue.enqueue(
+            event = sent.event,
+            relayUrls = listOf(relayUrl),
+            liveLocationToken = sent.liveLocationToken,
+            owner = sent.owner,
+            deliveryGuard = sent.deliveryGuard,
+            expiresAtMonoMs = sent.expiresAtMonoMs,
+            priority = sent.priority,
+            attempt = attempt
+        ) ?: return
         val webSocket = connections[relayUrl] ?: return
-        scope.launch {
-            sendInTurn(
-                sent.event, webSocket, relayUrl, sent.priority, sent.liveLocationToken, sent.deliveryGuard, sent.owner,
-                isWorthRepeating = true,
-                attempt = sent.attempt + 1
-            )
-        }
+        val delivery = NostrPendingEventQueue.Delivery(
+            queueId, sent.event, sent.liveLocationToken, sent.owner, sent.deliveryGuard, sent.priority,
+            sent.expiresAtMonoMs, attempt
+        )
+        scope.launch { deliverQueued(delivery, webSocket, relayUrl) }
     }
 
     private fun sendToRelay(
