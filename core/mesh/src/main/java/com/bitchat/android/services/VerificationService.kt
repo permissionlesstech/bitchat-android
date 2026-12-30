@@ -152,7 +152,8 @@ object VerificationService {
 
     fun readScannedQR(
         urlString: String,
-        maxAgeSeconds: Long = AppConstants.Verification.QR_MAX_AGE_SECONDS
+        maxAgeSeconds: Long = AppConstants.Verification.QR_MAX_AGE_SECONDS,
+        nowSeconds: Long = System.currentTimeMillis() / 1000L
     ): ScannedQR {
         val service = encryptionServiceRef?.get() ?: return ScannedQR.Invalid
         val qr = VerificationQR.fromUrlString(urlString) ?: return ScannedQR.Invalid
@@ -160,11 +161,10 @@ object VerificationService {
         val signKey = qr.signKeyHex.dataFromHexString() ?: return ScannedQR.Invalid
         if (!service.verifyEd25519Signature(sig, qr.canonicalBytes(), signKey)) return ScannedQR.Invalid
 
-        val now = System.currentTimeMillis() / 1000L
         // Freshness in both directions: a future-dated timestamp must not
         // buy a QR a longer validity window than a fresh one gets. Extreme
         // timestamps saturate the skew instead of wrapping into an accepted age.
-        if (verificationTimestampSkewSeconds(now, qr.ts) > maxAgeSeconds) return ScannedQR.Expired
+        if (verificationTimestampSkewSeconds(nowSeconds, qr.ts) > maxAgeSeconds) return ScannedQR.Expired
         return ScannedQR.Valid(qr)
     }
 

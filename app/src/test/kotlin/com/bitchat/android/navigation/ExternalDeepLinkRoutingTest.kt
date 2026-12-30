@@ -35,7 +35,7 @@ class ExternalDeepLinkRoutingTest {
                 scheme = scheme,
                 host = host,
                 navigator = nav,
-                onVerifyScan = { scannedQr = it },
+                onVerifyRequest = { scannedQr = it },
                 onEndPrivateChat = { endedPrivateChat = true },
                 onSelectGeohash = { selectedGeohash = it }
             )
@@ -66,7 +66,7 @@ class ExternalDeepLinkRoutingTest {
             scheme = "bitchat",
             host = "geohash",
             navigator = nav,
-            onVerifyScan = {},
+            onVerifyRequest = {},
             onEndPrivateChat = { endedPrivateChat = true },
             onSelectGeohash = { selectedGeohash = it }
         )
@@ -78,25 +78,25 @@ class ExternalDeepLinkRoutingTest {
     }
 
     @Test
-    fun `verify deep link routes to VerificationRoute and triggers QR verification`() {
+    fun `verify deep link routes to VerificationRoute and requests confirmation`() {
         val nav = AppNavigator().apply {
             initializeIfEmpty(ChatRoute)
             goTo(ProfileRoute)
         }
-        var scanned: String? = null
+        var requested: String? = null
 
         val handled = routeExternalDeepLink(
             rawUri = "bitchat://verify?foo=bar",
             scheme = "bitchat",
             host = "verify",
             navigator = nav,
-            onVerifyScan = { scanned = it },
+            onVerifyRequest = { requested = it },
             onEndPrivateChat = {},
             onSelectGeohash = {}
         )
 
         assertTrue(handled)
-        assertEquals("bitchat://verify?foo=bar", scanned)
+        assertEquals("bitchat://verify?foo=bar", requested)
         assertEquals(listOf(ChatRoute, VerificationRoute(peerID = null)), nav.backStack.toList())
     }
 
@@ -111,7 +111,7 @@ class ExternalDeepLinkRoutingTest {
                 scheme = "https",
                 host = "bitchat.free",
                 navigator = navOnChat,
-                onVerifyScan = {},
+                onVerifyRequest = {},
                 onEndPrivateChat = {},
                 onSelectGeohash = {}
             )
@@ -122,7 +122,7 @@ class ExternalDeepLinkRoutingTest {
                 scheme = "bitchat",
                 host = "geohash",
                 navigator = navOnChat,
-                onVerifyScan = {},
+                onVerifyRequest = {},
                 onEndPrivateChat = {},
                 onSelectGeohash = {}
             )
@@ -136,7 +136,7 @@ class ExternalDeepLinkRoutingTest {
                 scheme = "https",
                 host = "bitchat.free",
                 navigator = navOnError,
-                onVerifyScan = {},
+                onVerifyRequest = {},
                 onEndPrivateChat = {},
                 onSelectGeohash = {}
             )

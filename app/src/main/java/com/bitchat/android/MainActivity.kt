@@ -92,6 +92,7 @@ import com.bitchat.android.ui.AboutSheet
 import com.bitchat.android.ui.AddFriendSheet
 import com.bitchat.android.ui.ChatScreen
 import com.bitchat.android.ui.ChatViewModel
+import com.bitchat.android.ui.DeepLinkVerificationDialog
 import com.bitchat.android.ui.LocationChannelsSheet
 import com.bitchat.android.ui.MeshPeerListSheet
 import com.bitchat.android.ui.geohashLevelForLength
@@ -610,6 +611,7 @@ class MainActivity : OrientationAwareActivity() {
                                 onDispose {
                                     if (navigator.backStack.none { it is VerificationRoute }) {
                                         chatViewModel.clearQrScan()
+                                        chatViewModel.dismissDeepLinkVerification()
                                     }
                                 }
                             }
@@ -672,6 +674,7 @@ class MainActivity : OrientationAwareActivity() {
                         }
                     }
 
+                    DeepLinkVerificationDialog(chatViewModel, navigator)
                     if (navigator.root == ChatRoute) {
                         SessionDialogs(
                             showPasswordPrompt = chatViewModel.showPasswordPrompt,
@@ -931,7 +934,7 @@ class MainActivity : OrientationAwareActivity() {
             scheme = uri.scheme,
             host = uri.host,
             navigator = navigator,
-            onVerifyScan = chatViewModel::scanQR,
+            onVerifyRequest = chatViewModel::requestDeepLinkVerification,
             onEndPrivateChat = chatViewModel::endPrivateChat,
             onSelectGeohash = { geohash ->
                 val channel = GeohashChannel(geohashLevelForLength(geohash.length), geohash)
@@ -953,7 +956,7 @@ internal fun routeExternalDeepLink(
     scheme: String?,
     host: String?,
     navigator: AppNavigator,
-    onVerifyScan: (String) -> Unit,
+    onVerifyRequest: (String) -> Unit,
     onEndPrivateChat: () -> Unit,
     onSelectGeohash: (String) -> Unit
 ): Boolean {
@@ -963,7 +966,7 @@ internal fun routeExternalDeepLink(
         // cannot bleed into an external verification deep link.
         if (!navigator.popTo(ChatRoute)) return false
         navigator.goTo(VerificationRoute(peerID = null))
-        onVerifyScan(rawUri)
+        onVerifyRequest(rawUri)
         return true
     }
 

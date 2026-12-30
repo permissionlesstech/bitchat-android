@@ -102,10 +102,12 @@ more than one screen there, not here.
   group, who invites, what accepting does, Cancel and Add or Accept. Nothing is accepted before that,
   and an opened link never starts the camera. Accepting tells the other person and opens the chat with
   them, where a line says that they can add you now if it was for a group. The verification scanner hands off here too.
-- **The scanner always answers.** A code that is not ours, has expired, is your own or belongs to
-  someone who is not around says so in a card (`QrScanCard`), as do the check of a good one, its
-  result, and 20 seconds without an answer. A camera or hotspot permission that Android no longer
-  asks for leads to the system settings.
+- **The scanner always answers.** A code that is not ours, has expired, is your own, belongs to
+  someone who is blocked or is not around says so in a card (`QrScanCard`), as do the check of a
+  good one, its result, and 20 seconds without an answer. External `bitchat://verify` links ask
+  first in a dialog showing the connected peer's live announced name, full fingerprint, and
+  whether the link is direct or relayed, starting the check only after confirmation. A camera or
+  hotspot permission that Android no longer asks for leads to the system settings.
 - In a private chat the avatar and name are one target, which reaches to the actions on the right.
   It opens the overview, a page of its own: a large avatar, the name and one line of state
   (`OverviewHero`). The chat stays open behind it. Everything to do there is a row in a card, and

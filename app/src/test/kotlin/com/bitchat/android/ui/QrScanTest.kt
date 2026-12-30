@@ -10,6 +10,7 @@ import com.bitchat.android.mesh.MeshService
 import com.bitchat.android.mesh.PeerInfo
 import com.bitchat.android.noise.NoiseSession
 import com.bitchat.android.service.notifications.NotificationManager
+import com.bitchat.android.services.ContactIdentityResolver
 import com.bitchat.android.services.VerificationService
 import com.bitchat.android.util.hexEncodedString
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -43,7 +44,7 @@ class QrScanTest {
         override fun getResources(): Resources = mock(defaultAnswer = { if (it.method.returnType == String::class.java) "" else null })
     }
     private val peerID = "a1b2c3d4e5f60708"
-    private val fingerprint = "ab".repeat(32)
+    private lateinit var fingerprint: String
     private val mesh = mock<MeshService>()
 
     /** Signs both the code and the answer: the phone being scanned. */
@@ -55,6 +56,7 @@ class QrScanTest {
         adasPhone = EncryptionService(context)
         VerificationService.configure(adasPhone)
         adasKey = adasPhone.getStaticPublicKey()!!
+        fingerprint = ContactIdentityResolver.fingerprintHex(adasKey)
         whenever(mesh.getStaticNoisePublicKey()) doReturn ByteArray(32) { 7 }
         whenever(mesh.getPeerFingerprint(peerID)) doReturn fingerprint
         whenever(mesh.getSessionState(peerID)) doReturn NoiseSession.NoiseSessionState.Established
@@ -76,7 +78,10 @@ class QrScanTest {
             identityManager = SecureIdentityStateManager(prefs, testOnly = true),
             state = state,
             notificationManager = mock<NotificationManager>(),
-            messageManager = MessageManager(state)
+            messageManager = MessageManager(state),
+            isUserBlocked = { false },
+            isPeerBlocked = { false },
+            isNostrPubkeyBlocked = { false }
         )
     }
 
@@ -128,6 +133,7 @@ class QrScanTest {
     fun `only the right answer verifies`() = runTest {
         val scanner = scanner()
         scanner.scanQR(adasCode())
+        assertNull(scanner.pendingDeepLinkVerification.value)
         assertEquals(QrScan.Checking("ada"), scanner.qrScan.value)
 
         scanner.didReceiveVerifyResponse(peerID, answerTo(ByteArray(16)))

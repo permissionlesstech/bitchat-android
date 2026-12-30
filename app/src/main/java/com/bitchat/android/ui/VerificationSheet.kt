@@ -52,6 +52,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -65,6 +66,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -74,9 +76,11 @@ import com.bitchat.android.core.ui.component.paper.PaperHeroIcon
 import com.bitchat.android.core.ui.component.paper.PaperIcons
 import com.bitchat.android.core.ui.component.paper.PaperReveal
 import com.bitchat.android.core.ui.component.paper.MonoLabel
+import com.bitchat.android.core.ui.component.paper.PaperAlertDialog
 import com.bitchat.android.core.ui.component.paper.PaperButton
 import com.bitchat.android.core.ui.component.paper.PaperButtonStyle
 import com.bitchat.android.core.ui.component.paper.PaperCard
+import com.bitchat.android.core.ui.component.paper.PaperDialogAction
 import com.bitchat.android.core.ui.component.paper.PaperElevation
 import com.bitchat.android.core.ui.component.paper.PaperSegmented
 import com.bitchat.android.core.ui.component.paper.PaperShapes
@@ -85,10 +89,13 @@ import com.bitchat.android.core.ui.component.paper.PaperSwap
 import com.bitchat.android.core.ui.component.paper.paperSurface
 import com.bitchat.android.core.ui.component.sheet.BitchatSheetTitle
 import com.bitchat.android.invite.InviteLink
+import com.bitchat.android.navigation.AppNavigator
+import com.bitchat.android.navigation.VerificationRoute
 import com.bitchat.android.onboarding.CameraPermission
 import com.bitchat.android.onboarding.rememberPermissionRequester
 import com.bitchat.android.ui.theme.BitchatMotion
 import com.bitchat.android.ui.theme.LocalPaperPalette
+import com.bitchat.android.ui.theme.PaperType
 import com.google.mlkit.vision.barcode.BarcodeScannerOptions
 import com.google.mlkit.vision.barcode.BarcodeScanning
 import com.google.mlkit.vision.barcode.common.Barcode
@@ -112,9 +119,12 @@ fun VerificationSheet(
     val nickname by viewModel.nickname.collectAsStateWithLifecycle()
     val qrString = rememberMyQrString(viewModel, nickname)
     val scan by viewModel.qrScan.collectAsStateWithLifecycle()
+    val pendingDeepLink by viewModel.pendingDeepLinkVerification.collectAsStateWithLifecycle()
     // Their code is read: now they need ours, and this page says how the check goes.
     val isCodeRead = scan is QrScan.Checking
-    LaunchedEffect(isCodeRead) { if (isCodeRead) selectedTab = 0 }
+    LaunchedEffect(isCodeRead, pendingDeepLink != null) {
+        if (isCodeRead || pendingDeepLink != null) selectedTab = 0
+    }
 
     BitchatScreenContainer(
         modifier = modifier
@@ -195,6 +205,57 @@ fun VerificationSheet(
                 }
             }
         }
+    }
+}
+
+@Composable
+internal fun DeepLinkVerificationDialog(
+    viewModel: ChatViewModel,
+    navigator: AppNavigator
+) {
+    val request by viewModel.pendingDeepLinkVerification.collectAsStateWithLifecycle()
+    val current = request ?: return
+    if (navigator.top != VerificationRoute()) {
+        LaunchedEffect(current.requestId) {
+            viewModel.dismissDeepLinkVerification(current.requestId)
+        }
+        return
+    }
+    key(current.requestId) {
+        val bodyRes = if (current.isDirectConnection) {
+            R.string.verify_deeplink_confirm_direct
+        } else {
+            R.string.verify_deeplink_confirm_relayed
+        }
+        PaperAlertDialog(
+            onDismissRequest = { viewModel.dismissDeepLinkVerification(current.requestId) },
+            title = stringResource(R.string.verify_deeplink_confirm_title, current.liveNickname),
+            confirm = PaperDialogAction(
+                text = stringResource(R.string.verify_title),
+                onClick = {
+                    if (navigator.top == VerificationRoute()) {
+                        viewModel.confirmDeepLinkVerification(current.requestId)
+                    } else {
+                        viewModel.dismissDeepLinkVerification(current.requestId)
+                    }
+                },
+            ),
+            dismiss = PaperDialogAction(
+                text = stringResource(android.R.string.cancel),
+                style = PaperButtonStyle.Text,
+                onClick = { viewModel.dismissDeepLinkVerification(current.requestId) },
+            ),
+            content = {
+                Text(
+                    text = stringResource(bodyRes),
+                    style = MaterialTheme.typography.bodyMedium
+                )
+                Text(
+                    text = formatFingerprint(current.fingerprint),
+                    style = PaperType.monoValue.copy(textDirection = TextDirection.Ltr)
+                )
+            },
+        )
     }
 }
 
@@ -306,6 +367,7 @@ private fun QrScanStatus(scan: QrScan, modifier: Modifier) {
                 QrScan.NotACode -> stringResource(R.string.verify_scan_not_a_code)
                 QrScan.Expired -> stringResource(R.string.verify_scan_expired)
                 QrScan.OwnCode -> stringResource(R.string.verify_scan_own_code)
+                QrScan.Blocked -> stringResource(R.string.friend_invite_error_blocked)
                 is QrScan.NotConnected -> stringResource(R.string.verify_scan_not_connected, scan.name)
                 is QrScan.Checking -> stringResource(R.string.verify_scan_checking, scan.name)
                 is QrScan.NoAnswer -> stringResource(R.string.verify_scan_no_answer, scan.name)

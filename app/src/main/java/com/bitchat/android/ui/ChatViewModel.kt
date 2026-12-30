@@ -187,7 +187,10 @@ class ChatViewModel @Inject constructor(
                 identityManager = identityManager,
                 state = state,
                 notificationManager = notificationManager,
-                messageManager = messageManager
+                messageManager = messageManager,
+                isUserBlocked = dataManager::isUserBlocked,
+                isPeerBlocked = privateChatManager::isPeerBlocked,
+                isNostrPubkeyBlocked = dataManager::isGeohashUserBlocked
             )
             val mediaSendingManager = MediaSendingManager(
                 state = state,
@@ -307,6 +310,7 @@ class ChatViewModel @Inject constructor(
                 groupRuntime = groupRuntime,
                 bridgeRuntime = bridgeRuntime,
                 mediaSendingManager = mediaSendingManager,
+                verificationHandler = verificationHandler,
                 remoteMediaService = remoteMediaService,
                 liveVoiceManager = com.bitchat.android.features.voice.LiveVoiceManager.getInstance(application),
                 liveVideoManager = com.bitchat.android.features.video.LiveVideoManager.getInstance(application),
@@ -392,6 +396,8 @@ class ChatViewModel @Inject constructor(
     val showVerificationSheet: StateFlow<Boolean> = state.showVerificationSheet
     val showSecurityVerificationSheet: StateFlow<Boolean> = state.showSecurityVerificationSheet
     val verifiedFingerprints = verificationHandler.verifiedFingerprints
+    val pendingDeepLinkVerification: StateFlow<PendingDeepLinkVerification?> =
+        verificationHandler.pendingDeepLinkVerification
     val legacyPrivateMediaConsent: StateFlow<LegacyPrivateMediaConsentRequest?> =
         mediaSendingManager.legacyPrivateMediaConsent
     val selectedLocationChannel: StateFlow<ChannelID?> = state.selectedLocationChannel
@@ -634,6 +640,12 @@ class ChatViewModel @Inject constructor(
     val qrScan: StateFlow<QrScan?> = verificationHandler.qrScan
     fun scanQR(code: String) = verificationHandler.scanQR(code)
     fun clearQrScan() = verificationHandler.clearQrScan()
+    fun requestDeepLinkVerification(code: String): Boolean =
+        verificationHandler.requestDeepLinkVerification(code)
+    fun confirmDeepLinkVerification(requestId: String): Boolean =
+        verificationHandler.confirmDeepLinkVerification(requestId)
+    fun dismissDeepLinkVerification(requestId: String? = null) =
+        verificationHandler.dismissDeepLinkVerification(requestId)
     fun getPeerFingerprintForDisplay(peerID: String): String? =
         verificationHandler.getPeerFingerprintForDisplay(peerID)
     fun getMyFingerprint(): String = verificationHandler.getMyFingerprint()
