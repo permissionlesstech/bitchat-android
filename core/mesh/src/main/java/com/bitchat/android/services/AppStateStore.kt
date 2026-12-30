@@ -1310,11 +1310,18 @@ object AppStateStore {
         }
     }
 
-    fun addChannelMessage(channel: String, msg: BitchatMessage) {
-        synchronized(this) {
+    fun addChannelMessage(
+        channel: String,
+        msg: BitchatMessage,
+        requiredMessageID: String? = null
+    ): Boolean {
+        return synchronized(this) {
+            if (requiredMessageID != null &&
+                _channelMessages.value[channel]?.any { it.id == requiredMessageID } != true
+            ) return@synchronized false
             if (seenMessageIds.contains(msg.id) ||
                 _channelMessages.value[channel].orEmpty().any { it.id == msg.id }
-            ) return
+            ) return@synchronized false
             rememberPublicMessageID(msg.id)
             val map = _channelMessages.value.toMutableMap()
             val previous = map.remove(channel).orEmpty()
@@ -1326,8 +1333,27 @@ object AppStateStore {
             }
             _channelMessages.value = map
             discardUnusedChannelMediaLocked(dropped)
+            true
         }
     }
+
+    fun replaceFailedChannelMessage(channel: String, replacedID: String, msg: BitchatMessage): Boolean =
+        synchronized(this) {
+            val existing = _channelMessages.value[channel] ?: return@synchronized false
+            val index = existing.indexOfFirst { it.id == replacedID && it.deliveryStatus is DeliveryStatus.Failed }
+            if (index < 0) return@synchronized false
+            if (seenMessageIds.contains(msg.id) || existing.any { it.id == msg.id }) return@synchronized false
+            seenMessageIds.remove(replacedID)
+            rememberPublicMessageID(msg.id)
+            val map = _channelMessages.value.toMutableMap()
+            map.remove(channel)
+            map[channel] = existing.toMutableList().apply {
+                removeAt(index)
+                add(msg)
+            }
+            _channelMessages.value = map
+            true
+        }
 
     /** Records the ID a published location-channel message is known by on other devices. */
     fun setChannelMessageWireID(channel: String, messageID: String, wireMessageID: String) {

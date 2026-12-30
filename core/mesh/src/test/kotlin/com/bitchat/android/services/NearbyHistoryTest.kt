@@ -745,6 +745,38 @@ class NearbyHistoryTest {
         assertFalse(File(evictedChannel.content).exists())
     }
 
+    @Test
+    fun `replacing a failed channel media message preserves capacity, moves to tail, and refreshes recency`() {
+        val failed = message(type = BitchatMessageType.Image, author = MessageAuthor.Me, status = DeliveryStatus.Failed("err"))
+        repeat(AppStateStore.MAX_PUBLIC_TIMELINE_MESSAGES - 2) { AppStateStore.addChannelMessage("#retry", message(content = "m-$it")) }
+        AppStateStore.addChannelMessage("#retry", failed)
+        AppStateStore.addChannelMessage("#retry", message(content = "after-failed"))
+        AppStateStore.addChannelMessage("#newer", message(content = "newer"))
+        val oldestBefore = AppStateStore.channelMessages.value.getValue("#retry").first().id
+
+        assertFalse(AppStateStore.replaceFailedChannelMessage("#retry", failed.id, failed.copy(id = oldestBefore, deliveryStatus = DeliveryStatus.PartiallyDelivered(0, 100))))
+        assertTrue(AppStateStore.replaceFailedChannelMessage("#retry", failed.id, failed.copy(id = "RETRY-OK", deliveryStatus = DeliveryStatus.PartiallyDelivered(0, 100))))
+        val after = AppStateStore.channelMessages.value.getValue("#retry")
+        assertEquals(AppStateStore.MAX_PUBLIC_TIMELINE_MESSAGES, after.size)
+        assertEquals(oldestBefore, after.first().id)
+        assertFalse(after.any { it.id == failed.id })
+        assertEquals("RETRY-OK", after.last().id)
+        assertEquals("#retry", AppStateStore.channelMessages.value.keys.last())
+        assertTrue(File(failed.content).exists())
+        assertTrue(AppStateStore.addChannelMessage("#retry", message(content = "notice-ok"), requiredMessageID = "RETRY-OK"))
+        assertFalse(AppStateStore.addChannelMessage("#retry", message(content = "stale-after-replace"), requiredMessageID = failed.id))
+
+        AppStateStore.clearChannelMessages("#retry")
+        runBlocking { repository.awaitPendingWrites() }
+        assertFalse(File(failed.content).exists())
+        assertFalse(AppStateStore.addChannelMessage("#retry", message(content = "stale-after-clear"), requiredMessageID = "RETRY-OK"))
+        assertTrue(AppStateStore.channelMessages.value.getValue("#retry").isEmpty())
+
+        AppStateStore.clearChannelMessages("#retry", remove = true)
+        assertFalse(AppStateStore.addChannelMessage("#retry", message(content = "stale-after-remove"), requiredMessageID = "RETRY-OK"))
+        assertFalse("#retry" in AppStateStore.channelMessages.value)
+    }
+
     // MARK: - Helpers
 
     private fun sql(statement: String) = SQLiteDatabase.openDatabase(
