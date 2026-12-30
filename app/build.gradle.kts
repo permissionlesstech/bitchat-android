@@ -195,6 +195,9 @@ dependencies {
     // Cryptography
     implementation(libs.bundles.cryptography)
     
+    // Cashu wallet
+    implementation(libs.cdk.kotlin)
+
     // JSON
     implementation(libs.gson)
     

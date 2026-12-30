@@ -2,6 +2,7 @@ package com.bitchat.android.model
 
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -88,19 +89,28 @@ class IdentityAnnouncementTest {
     }
 
     @Test
-    fun `local announcement send advertises private media and groups`() {
+    fun `local announcement send advertises private media, groups and cashu nearby`() {
         val encoded = IdentityAnnouncement.forLocalPeer(nickname, noiseKey, signingKey).encode()!!
 
+        // Bits 3 (groups), 8 (private media) and 23 (cashu nearby), minimal little-endian.
         assertArrayEquals(
-            byteArrayOf(0x05, 0x02, 0x08, 0x01),
-            encoded.takeLast(4).toByteArray()
+            byteArrayOf(0x05, 0x03, 0x08, 0x01, 0x80.toByte()),
+            encoded.takeLast(5).toByteArray()
         )
         val capabilities = IdentityAnnouncement.decode(encoded)!!.capabilities!!
         assertTrue(capabilities.contains(PeerCapabilities.PRIVATE_MEDIA))
         assertTrue(capabilities.contains(PeerCapabilities.GROUPS))
+        assertTrue(capabilities.contains(PeerCapabilities.CASHU_NEARBY))
         assertEquals(
-            PeerCapabilities.PRIVATE_MEDIA.rawValue or PeerCapabilities.GROUPS.rawValue,
+            PeerCapabilities.PRIVATE_MEDIA.rawValue or PeerCapabilities.GROUPS.rawValue or PeerCapabilities.CASHU_NEARBY.rawValue,
             PeerCapabilities.LOCAL_SUPPORTED.rawValue
         )
+    }
+
+    @Test
+    fun `only the phone app announces nearby payments`() {
+        assertTrue(PeerCapabilities.LOCAL_SUPPORTED.contains(PeerCapabilities.CASHU_NEARBY))
+        assertFalse(PeerCapabilities.SHARED_SUPPORTED.contains(PeerCapabilities.CASHU_NEARBY))
+        assertTrue(PeerCapabilities.SHARED_SUPPORTED.contains(PeerCapabilities.GROUPS))
     }
 }

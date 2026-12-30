@@ -25,6 +25,10 @@ interface CommandHost {
     fun unblockPerson(peerID: String): Boolean
     fun blockUserInGeohash(targetNickname: String, pubkeyHex: String? = null) {}
     fun groupCommandsMeshOnlyMessage(): String
+    /** `/pay <sats>` in a private chat: ecash from the built-in wallet. */
+    fun cashuPay(amount: Long, conversationPeerID: String) {}
+    /** `/wallet` (status) and `/wallet fund <sats>` (Lightning invoice). */
+    fun cashuWallet(fund: Long?) {}
 }
 
 /** Sends a public message a command wrote: its text, mentions, channel, time and result callback. */
@@ -80,6 +84,7 @@ class CommandProcessor(
                 return true
             }
             "/j", "/join" -> handleJoinCommand(parts, myPeerID)
+            "/wallet" -> handleWalletCommand(parts.drop(1), host)
             "/w" -> handleWhoCommand(meshService)
             "/clear" -> handleClearCommand()
             "/pass" -> handlePassCommand(parts, myPeerID)
@@ -379,6 +384,16 @@ class CommandProcessor(
         reply(channelList)
     }
 
+    /** `/wallet` — balance, settle and top-up status; `/wallet fund <sats>` — Lightning invoice. */
+    private fun handleWalletCommand(args: List<String>, host: CommandHost?) {
+        val amount = args.getOrNull(1)?.toLongOrNull()
+        when {
+            args.isEmpty() -> host?.cashuWallet(null)
+            args.size == 2 && args[0].equals("fund", ignoreCase = true) && amount != null && amount > 0 -> host?.cashuWallet(amount)
+            else -> reply(usage("/wallet [fund <sats>]"))
+        }
+    }
+
     private fun handlePayCommand(
         command: String,
         meshService: MeshService,
@@ -390,6 +405,15 @@ class CommandProcessor(
         val args = command.trim().split(Regex("\\s+")).drop(1)
         if (args.isEmpty()) {
             reply(usage("/pay <cashu token> [public]"))
+            onAccepted(true)
+            return
+        }
+
+        // `/pay <sats>` pays the person in this chat from the built-in wallet.
+        args.singleOrNull()?.toLongOrNull()?.let { amount ->
+            val peer = state.getSelectedPrivateChatPeerValue()
+            if (peer == null || GroupIds.isGroup(peer)) reply(strings.get(R.string.cmd_pay_needs_chat, isolateLtr("/pay <sats>")))
+            else host?.cashuPay(amount, peer)
             onAccepted(true)
             return
         }

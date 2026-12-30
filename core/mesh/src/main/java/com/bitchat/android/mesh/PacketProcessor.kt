@@ -191,6 +191,10 @@ class PacketProcessor(
             MessageType.VOICE_FRAME -> validPacket = delegate?.handleVoiceFrame(routed) ?: false
             MessageType.VIDEO_FRAME -> validPacket = delegate?.handleVideoFrame(routed) ?: false
             MessageType.LEAVE -> handleLeave(routed)
+            MessageType.CASHU_REQUEST, MessageType.CASHU_CANCEL -> {
+                if (BroadcastPacketPolicy.isBroadcast(packet)) delegate?.handleCashuBroadcast(routed)
+                else validPacket = false
+            }
             MessageType.FRAGMENT -> {
                 if (!BroadcastPacketPolicy.isFreshBroadcast(packet, clockMs())) {
                     validPacket = false
@@ -364,6 +368,8 @@ interface PacketProcessorDelegate {
     fun handleVoiceFrame(routed: RoutedPacket): Boolean = false
     fun handleVideoFrame(routed: RoutedPacket): Boolean = false
     suspend fun handleLeave(routed: RoutedPacket)
+    /** A signature-verified, fresh Cashu payment request or cancel broadcast. */
+    fun handleCashuBroadcast(routed: RoutedPacket) {}
     fun handleFragment(packet: BitchatPacket): BitchatPacket?
     fun handleRequestSync(routed: RoutedPacket)
     

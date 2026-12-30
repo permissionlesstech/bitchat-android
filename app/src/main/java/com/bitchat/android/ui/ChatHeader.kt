@@ -58,6 +58,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -474,7 +475,8 @@ fun ChatHeaderContent(
     onProfileClick: () -> Unit,
     avatarTaps: QuickTaps,
     onLocationChannelsClick: () -> Unit,
-    onPeopleClick: () -> Unit
+    onPeopleClick: () -> Unit,
+    onWalletClick: () -> Unit = {}
 ) {
     PaperSwap(currentChannel) { channel ->
         if (channel != null) {
@@ -492,6 +494,7 @@ fun ChatHeaderContent(
                 onMessagesClick = onMessagesClick,
                 onLocationChannelsClick = onLocationChannelsClick,
                 onPeopleClick = onPeopleClick,
+                onWalletClick = onWalletClick,
                 viewModel = viewModel
             )
         }
@@ -540,6 +543,7 @@ private fun MainHeader(
     onMessagesClick: () -> Unit,
     onLocationChannelsClick: () -> Unit,
     onPeopleClick: () -> Unit,
+    onWalletClick: () -> Unit,
     viewModel: ChatViewModel
 ) {
     val selectedChannel by viewModel.selectedLocationChannel.collectAsStateWithLifecycle()
@@ -562,7 +566,8 @@ private fun MainHeader(
             people = rememberHeaderPeople(viewModel, isLocationChannel = place != null),
             mark = rememberMessagesMark(viewModel),
             onPeopleClick = onPeopleClick,
-            onMessagesClick = onMessagesClick
+            onMessagesClick = onMessagesClick,
+            onWalletClick = onWalletClick
         )
     }
 }
@@ -615,16 +620,24 @@ private fun rememberHeaderPeople(viewModel: ChatViewModel, isLocationChannel: Bo
     }
 }
 
-/** The people of the current channel and our messages, side by side on one surface. */
+/** The people of the current channel, the wallet and our messages, side by side on one surface. */
 @Composable
 internal fun HeaderIsland(
     people: HeaderPeople,
     mark: MessagesMark,
     onPeopleClick: () -> Unit,
-    onMessagesClick: () -> Unit
+    onMessagesClick: () -> Unit,
+    onWalletClick: (() -> Unit)? = null
 ) {
     PaperIsland {
         PeopleAction(people = people, onClick = onPeopleClick)
+        if (onWalletClick != null) {
+            PaperIslandAction(
+                icon = ImageVector.vectorResource(R.drawable.ic_spec_wallet),
+                contentDescription = stringResource(R.string.cd_open_wallet),
+                onClick = onWalletClick
+            )
+        }
         MessagesAction(mark = mark, onClick = onMessagesClick)
     }
 }

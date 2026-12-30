@@ -29,7 +29,13 @@ enum class NoisePayloadType(val value: UByte) {
     VERIFY_RESPONSE(0x11u),     // Verification response
     FILE_TRANSFER(0x20u),
     /** Authenticated capabilities + Ed25519 binding for the current Noise generation. */
-    PEER_STATE(0x21u);
+    PEER_STATE(0x21u),
+    // Cashu nearby payments, shared with the Cashu wallet app; see docs/cashu-nearby.md.
+    CASHU_OFFER(0x30u),
+    CASHU_TOKEN(0x31u),
+    CASHU_RECEIPT(0x32u),
+    CASHU_SELECT(0x33u),
+    CASHU_VERIFY(0x34u);
 
 
     companion object {

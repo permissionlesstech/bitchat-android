@@ -482,6 +482,30 @@ class CommandProcessorTest {
     assertEquals(0, chatState.getMessagesValue().size)
   }
 
+  @Test
+  fun `pay with an amount needs a private chat, and the wallet commands reach the wallet`() {
+    val host: CommandHost = mock()
+    val accepted = mutableListOf<Boolean>()
+    fun run(command: String) =
+      commandProcessor.processCommand(command, meshService, "self", { _, _, _, _, _ -> }, host) { accepted += it }
+
+    run("/pay 21")
+    assertEquals(
+      EnglishStrings.get(R.string.cmd_pay_needs_chat, "\u2066/pay <sats>\u2069"),
+      chatState.getMessagesValue().single().content
+    )
+    verify(host, Mockito.never()).cashuPay(any(), any())
+
+    chatState.setSelectedPrivateChatPeer("0102030405060708")
+    run("/pay 21")
+    verify(host).cashuPay(21, "0102030405060708")
+    run("/wallet")
+    verify(host).cashuWallet(null)
+    run("/wallet fund 100")
+    verify(host).cashuWallet(100)
+    assertEquals(listOf(true, true, true, true), accepted)
+  }
+
   private val cashuToken = "cashuA" + java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(
     """{"token":[{"mint":"https://mint.example","proofs":[{"amount":2,"id":"a","secret":"s","C":"c"}]}],"unit":"sat"}"""
       .toByteArray()
@@ -572,7 +596,8 @@ class CommandProcessorTest {
       meshAccess = meshAccess,
       sessionScope = sessionScope,
       mediaSendingManager = mock(),
-      conversationListPreferences = mock()
+      conversationListPreferences = mock(),
+      cashuPayments = mock()
     )
     val nostrTransport: NostrTransport = mock()
     val outboxFile = File(context.cacheDir, "cmd-route-result-${UUID.randomUUID()}.sealed")

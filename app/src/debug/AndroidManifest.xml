@@ -15,5 +15,10 @@
                 <action android:name="com.bitchat.droid.TEST_HOOK" />
             </intent-filter>
         </receiver>
+        <!-- Debug-only ADB hook for the Cashu wallet (see CashuDebugReceiver). -->
+        <receiver
+            android:name="com.bitchat.android.testhook.CashuDebugReceiver"
+            android:exported="true"
+            tools:ignore="ExportedReceiver" />
     </application>
 </manifest>

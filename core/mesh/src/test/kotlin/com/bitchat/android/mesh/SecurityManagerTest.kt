@@ -350,6 +350,28 @@ class SecurityManagerTest {
         assertFalse("Future-dated LEAVE must not extend its replay lifetime", securityManager.validatePacket(future, otherPeerID))
     }
 
+    @Test
+    fun `validatePacket takes Cashu request and cancel only signed, fresh and from a known peer`() {
+        for (type in listOf(MessageType.CASHU_REQUEST, MessageType.CASHU_CANCEL)) {
+            fun packet(ageMs: Long, payload: String) = BitchatPacket(
+                type = type.value,
+                ttl = 7u,
+                senderID = MeshPacketUtils.hexStringToByteArray(otherPeerID),
+                timestamp = (System.currentTimeMillis() - ageMs).toULong(),
+                payload = payload.toByteArray()
+            )
+            assertFalse("$type from a peer without a verified announcement", securityManager.validatePacket(packet(0, "a").also { it.signature = validSignature }, otherPeerID))
+            setupKnownPeer(otherPeerID, otherSigningKey)
+            assertFalse("unsigned $type", securityManager.validatePacket(packet(0, "b"), otherPeerID))
+            assertFalse("badly signed $type", securityManager.validatePacket(packet(0, "c").also { it.signature = invalidSignature }, otherPeerID))
+            assertFalse("stale $type", securityManager.validatePacket(packet(5 * 60 * 1_000L + 1, "d").also { it.signature = validSignature }, otherPeerID))
+            val fresh = packet(0, "e").also { it.signature = validSignature }
+            assertTrue("signed $type", securityManager.validatePacket(fresh, otherPeerID))
+            assertFalse("$type twice", securityManager.validatePacket(fresh, otherPeerID))
+            whenever(mockDelegate.getPeerInfo(otherPeerID)).thenReturn(null)
+        }
+    }
+
     private fun signedMessage(offsetMs: Long): BitchatPacket = BitchatPacket(
         type = MessageType.MESSAGE.value,
         ttl = 7u,

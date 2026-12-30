@@ -84,7 +84,7 @@ more than one screen there, not here.
 ## Header and profiles
 
 - The main header has your avatar (your profile), the current channel with an arrow (Channels) and
-  at the end an island (`PaperIsland`): the people of the channel, and Messages with an orange dot
+  at the end an island (`PaperIsland`): the people of the channel, the wallet, and Messages with an orange dot
   while something is unread, or the red `!` of a call for help. Muted conversations never raise the
   dot. A location channel has the name of its place below, as in Place Feed (`PlaceSubtitle`). The
   people are green while anyone is there, and those across the bridge follow in purple after a `+`.
@@ -366,6 +366,29 @@ more than one screen there, not here.
 - A preview names a photo or voice message in words, without an emoji, and times read as they do in
   the chat. A group goes by its plain name everywhere: `#` is for channels.
 - "New group" is an ink pill that floats over the list and shrinks to its plus while scrolled.
+
+## Wallet
+
+- The wallet opens from the main header's island. It is a page with one balance in sat over all
+  mints, Receive and Send, the mints with their balances, the recovery phrase and the activity.
+  The arrows in the top bar sync with the mints and are a spinner meanwhile.
+- A new wallet has no mint. The page says to add one, and so do Receive and Send until there is
+  one; only a pasted token can bring its mint along.
+- A mint's row opens its address and balance. There it can be made the one that takes top-ups, or
+  be removed once it holds nothing: no ecash, no unclaimed token, no payment or invoice under way.
+  The first mint in the list takes the top-ups.
+- Receive and Send are sheets with three tabs (`PaperSegmented`): Lightning, Ecash and Nearby.
+  Receive makes an invoice and closes once it is paid, claims a pasted token, or shows a request to
+  people nearby for as long as the tab is open. Send pays an invoice after it showed the cost, makes
+  a token, or lists the requests of people nearby.
+- Paying someone from the nearby list shows the same four emojis on both phones before anything is
+  sent. "They match" goes on, "they don't match" stops and sends nothing. The outcome is one line in
+  the sheet, and ecash the other side could not claim is back in the wallet. A request that was paid
+  and never answered is not paid again until its token is back.
+- The sheets scroll when the keyboard or large text leaves too little room. Turning the device keeps
+  a request open and a payment going.
+- A token made here stays in the activity. Its row opens it again, to copy it or to take it back.
+- The recovery phrase shows its 12 words only after a tap. The same sheet restores from a phrase.
 
 ## Still to check on a device
 
