@@ -1,5 +1,5 @@
-# Keep only the real analyzer entry point for tests. Do not keep ML Kit internals:
-# doing so would hide regressions in the production dependency-discovery graph.
+# Keep only the real analyzer entry point for tests so release R8 exercises the
+# same code path used by ScannerView.
 -keep class com.bitchat.android.ui.QRCodeAnalyzer {
     <init>(kotlin.jvm.functions.Function1);
     public void analyze(androidx.camera.core.ImageProxy);
