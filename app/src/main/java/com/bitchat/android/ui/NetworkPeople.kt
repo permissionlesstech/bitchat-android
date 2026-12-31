@@ -132,8 +132,7 @@ private fun collectNetworkPeople(
         val noiseHex = info?.noisePublicKey?.hexEncodedString()
             ?: runCatching { identityStateManager.getCachedNoiseKey(peerID) }.getOrNull()
         val nostrHex = runCatching {
-            FavoritesPersistenceService.shared.findNostrPubkeyForPeerID(peerID)
-                ?.let(ContactIdentityResolver::nostrPubkeyHex)
+            ContactDirectory.resolve(peerID).nostrPubkey?.let(ContactIdentityResolver::nostrPubkeyHex)
         }.getOrNull()
         noiseHex?.let { connectedKeys += it.lowercase() }
         nostrHex?.let { connectedKeys += it.lowercase() }

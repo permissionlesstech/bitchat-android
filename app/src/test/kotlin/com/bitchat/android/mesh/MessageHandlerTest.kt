@@ -18,6 +18,7 @@ import com.bitchat.android.noise.NoiseDecryptionResult
 import com.bitchat.android.protocol.BitchatPacket
 import com.bitchat.android.protocol.MessageType
 import com.bitchat.android.protocol.SpecialRecipients
+import com.bitchat.android.services.ContactDirectory
 import com.bitchat.android.services.ContactIdentityResolver
 import com.bitchat.android.services.meshgraph.MeshGraphService
 import com.bitchat.android.util.AppConstants
@@ -1329,9 +1330,9 @@ class MessageHandlerTest {
             receivePrivateMessage(signed(other))
             assertEquals(own, favorites.findNostrPubkey(noiseKey))
 
-            // Nor can they take the npub of someone else.
+            // Nor can they take the npub that someone else proved.
             FavoriteControlMessage.acceptanceVerifier = { _, _ -> true }
-            favorites.updateNostrPublicKey(ByteArray(32) { 0x0C }, other)
+            favorites.updateNostrPublicKey(ByteArray(32) { 0x0C }, other, isProven = true)
             receivePrivateMessage(signed(other))
             assertEquals(own, favorites.findNostrPubkey(noiseKey))
         } finally {
@@ -1340,14 +1341,69 @@ class MessageHandlerTest {
         }
     }
 
-    private fun receivePrivateMessage(content: String) = runBlocking {
+    @Test
+    fun `naming the npub of someone else gives a stranger neither their chat nor their npub`() {
+        val prefs = RuntimeEnvironment.getApplication()
+            .getSharedPreferences("mesh-npub-claim-test", android.content.Context.MODE_PRIVATE)
+        prefs.edit().clear().commit()
+        FavoritesPersistenceService.initializeForTesting(SecureIdentityStateManager(prefs, testOnly = true))
+        ContactDirectory.initialize(RuntimeEnvironment.getApplication()) { null }
+        val verifierBefore = FavoriteControlMessage.acceptanceVerifier
+        FavoriteControlMessage.acceptanceVerifier = { _, _ -> true }
+        try {
+            val favorites = FavoritesPersistenceService.shared
+            val ownerKey = ByteArray(32) { 0x0C }
+            val ownerPeerID = NoisePeerIdentity.derivePeerID(ownerKey)!!
+            val ownerNpub = requireNotNull(ContactIdentityResolver.npubFromHex("22".repeat(32)))
+            val ownerNostrChat = "nostr_" + "22".repeat(8)
+            val ownerChat = ContactIdentityResolver.contactConversationIdForNoiseKey(ownerKey)
+            val strangerChat = ContactIdentityResolver.contactConversationIdForNoiseKey(noiseKey)
+            whenever(delegate.getPeerInfo(peerID)).thenReturn(verifiedPeerInfo())
+            whenever(delegate.getPeerInfo(ownerPeerID)).thenReturn(
+                verifiedPeerInfo().copy(id = ownerPeerID, noisePublicKey = ownerKey)
+            )
+            fun ownerOfNpub() = favorites.findNoiseKey(ownerNpub)?.toList()
+
+            receivePrivateMessage("[FAVORITED]:$ownerNpub")
+            assertNull(ownerOfNpub())
+            assertNull(favorites.findPeerIDForNostrPubkey(ownerNpub))
+            assertEquals(ownerNostrChat, ContactDirectory.canonicalConversationId(ownerNostrChat))
+            assertFalse(ownerNostrChat in ContactDirectory.aliasesForConversation(strangerChat))
+            // That is still where the stranger wants to be reached.
+            assertEquals(ownerNpub, favorites.findNostrPubkey(noiseKey))
+
+            receivePrivateMessage("[FAVORITED]:$ownerNpub:k:s:b", ownerPeerID, ownerKey)
+            assertEquals(ownerKey.toList(), ownerOfNpub())
+            assertEquals(ownerPeerID, favorites.findPeerIDForNostrPubkey(ownerNpub))
+            assertEquals(ownerChat, ContactDirectory.canonicalConversationId(ownerNostrChat))
+            assertNull(favorites.findNostrPubkey(noiseKey))
+            assertNull(favorites.findNostrPubkeyForPeerID(peerID))
+            assertEquals(noiseKey.toList(), favorites.getFavoriteStatus(peerID)?.peerNoisePublicKey?.toList())
+
+            // What is proven stays, whatever the stranger sends next.
+            receivePrivateMessage("[FAVORITED]:$ownerNpub")
+            receivePrivateMessage("[FAVORITED]:$ownerNpub:k:s:b")
+            assertEquals(ownerKey.toList(), ownerOfNpub())
+            assertNull(favorites.findNostrPubkey(noiseKey))
+        } finally {
+            FavoriteControlMessage.acceptanceVerifier = verifierBefore
+            FavoritesPersistenceService.resetForTesting()
+        }
+    }
+
+    private fun receivePrivateMessage(
+        content: String,
+        senderPeerID: String = peerID,
+        senderKey: ByteArray = noiseKey
+    ) = runBlocking {
         val message = requireNotNull(PrivateMessagePacket("message-id", content).encode())
-        whenever(delegate.decryptFromPeer(any(), eq(peerID))).thenReturn(
+        whenever(delegate.decryptFromPeer(any(), eq(senderPeerID))).thenReturn(
             NoiseDecryptionResult(
                 NoisePayload(NoisePayloadType.PRIVATE_MESSAGE, message).encode(),
-                authenticatedSession
+                AuthenticatedNoiseSession(senderKey, ByteArray(32) { 0x5D })
             )
         )
-        handler.handleNoiseEncrypted(RoutedPacket(encryptedPacket(), peerID, "direct-link"))
+        val packet = encryptedPacket().copy(senderID = senderPeerID.hexToBytes())
+        handler.handleNoiseEncrypted(RoutedPacket(packet, senderPeerID, "direct-link"))
     }
 }

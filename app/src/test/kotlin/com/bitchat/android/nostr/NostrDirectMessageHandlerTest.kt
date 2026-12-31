@@ -885,7 +885,17 @@ class NostrDirectMessageHandlerTest {
                 com.bitchat.android.favorites.FavoritesPersistenceService.shared.getFavoriteStatus(inviteeNoise)
             )
             dataManager.removeBlockedUser(invite.noiseFingerprint)
+            // A friend of ours who only named this npub over the mesh does not stand in the way.
+            val friendNoise = ByteArray(32) { 0x55 }
+            com.bitchat.android.favorites.FavoritesPersistenceService.shared.run {
+                updateFavoriteStatus(friendNoise, "friend", true)
+                updateNostrPublicKey(friendNoise, invite.nostrNpub)
+            }
             handler.onGiftWrap(validWrap, geohash = "", identity = inviterNostr)
+            com.bitchat.android.favorites.FavoritesPersistenceService.shared.getFavoriteStatus(friendNoise)!!.let {
+                org.junit.Assert.assertNull(it.peerNostrPublicKey)
+                org.junit.Assert.assertFalse(it.theyFavoritedUs)
+            }
 
             val rel = com.bitchat.android.favorites.FavoritesPersistenceService.shared.getFavoriteStatus(inviteeNoise)
             org.junit.Assert.assertNotNull(rel)

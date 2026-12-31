@@ -692,8 +692,9 @@ class NostrDirectMessageHandler(
                     expectedSenderPubkeyHex = normalizedSenderHex,
                     nickname = senderNickname
                 )
-                val isAboutSomeoneElse = noiseKey != null &&
-                    verifiedInvite?.noisePublicKey?.contentEquals(noiseKey) == false
+                val provenKey = FavoritesPersistenceService.shared.findProvenNoiseKey(normalizedSenderHex)
+                val isAboutSomeoneElse = provenKey != null &&
+                    verifiedInvite?.noisePublicKey?.contentEquals(provenKey) == false
                 if (verifiedInvite != null && !isAboutSomeoneElse) {
                     val identityManager = FavoritesPersistenceService.shared.identityStateManager
                     // Messages can come in before the mesh has started.
@@ -743,7 +744,13 @@ class NostrDirectMessageHandler(
             if (dataManager.isUserBlocked(ContactIdentityResolver.fingerprintHex(noiseKey))) return false
 
             val changed = FavoritesPersistenceService.shared.updatePeerFavoritedUs(noiseKey, control.isFavorite)
-            senderNpub?.let { FavoritesPersistenceService.shared.updateNostrPublicKey(noiseKey, it) }
+            senderNpub?.let {
+                FavoritesPersistenceService.shared.updateNostrPublicKey(
+                    noiseKey,
+                    it,
+                    isProven = acceptedInvite != null
+                )
+            }
             acceptedInvite?.takeIf { it.hasVerifiedEd25519Binding }?.let {
                 FavoritesPersistenceService.shared.updateFromInvite(noiseKey, it.nickname, it.signingPublicKey)
             }

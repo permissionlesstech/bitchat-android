@@ -871,14 +871,19 @@ class MessageHandler(private val myPeerID: String, private val appContext: andro
             val noiseKey = peerInfo?.noisePublicKey
             if (noiseKey != null) {
                 val favorites = com.bitchat.android.favorites.FavoritesPersistenceService.shared
+                val isSigned = FavoriteControlMessage.hasSignedIdentityBundle(content)
                 val validNpub = control.npub?.takeIf { candidateNpub ->
-                    val isSigned = FavoriteControlMessage.hasSignedIdentityBundle(content)
                     if (isSigned && !FavoriteControlMessage.verifyAcceptanceBundle(content, noiseKey)) {
                         return@takeIf false
                     }
                     val candidateHex = com.bitchat.android.services.ContactIdentityResolver.nostrPubkeyHex(candidateNpub)
                         ?: return@takeIf false
-                    val existingOwner = favorites.findNoiseKey(candidateNpub)
+                    // A signature gives way only to an earlier one, not to someone who named the npub.
+                    val existingOwner = if (isSigned) {
+                        favorites.findProvenNoiseKey(candidateNpub)
+                    } else {
+                        favorites.findNoiseKey(candidateNpub)
+                    }
                     if (existingOwner != null && !existingOwner.contentEquals(noiseKey)) {
                         return@takeIf false
                     }
@@ -892,7 +897,7 @@ class MessageHandler(private val myPeerID: String, private val appContext: andro
                 // The session proves who favorited us, so that counts even if their npub does not.
                 val changed = favorites.updatePeerFavoritedUs(noiseKey, control.isFavorite)
                 if (validNpub != null) {
-                    favorites.updateNostrPublicKey(noiseKey, validNpub)
+                    favorites.updateNostrPublicKey(noiseKey, validNpub, isProven = isSigned)
                     favorites.updateNostrPublicKeyForPeerID(fromPeerID, validNpub)
                 }
                 // A repeated control (e.g. re-sent on reconnect) changes nothing worth announcing.
