@@ -57,7 +57,7 @@ class BoardStore internal constructor(
         val tombstone: BoardTombstone,
         val packet: BitchatPacket,
         val retainUntilMs: Long,
-        /** We never had the notice it deletes. Anyone can make these up, so they are limited. */
+        /** We had no notice by its author with that ID. Anyone can make these up, so they are limited. */
         val isOrphan: Boolean
     )
 
@@ -140,8 +140,8 @@ class BoardStore internal constructor(
 
     private fun ingestPostLocked(post: BoardPost, packet: BitchatPacket, nowMs: Long): BoardIngestResult {
         if (!isCredible(post, nowMs)) return BoardIngestResult.REJECTED
-        if (storedTombstones.any { it.tombstone.deletes(post) }) return BoardIngestResult.REJECTED
-        if (storedPosts.any { it.post.postID.contentEquals(post.postID) }) return BoardIngestResult.DUPLICATE
+        if (storedTombstones.any { it.tombstone.isForSameNoticeAs(post) }) return BoardIngestResult.REJECTED
+        if (storedPosts.any { it.post.isForSameNoticeAs(post) }) return BoardIngestResult.DUPLICATE
 
         storedPosts.add(StoredPost(post, packet))
         evictOldestPostsLocked(MAX_POSTS_PER_AUTHOR) { it.isBy(post.authorSigningKey) }
@@ -162,33 +162,21 @@ class BoardStore internal constructor(
         nowMs: Long,
         saved: SavedEntry?
     ): BoardIngestResult {
-        // Compared by author as well: a forged deletion of someone else's notice must not keep
-        // out the real one.
-        if (storedTombstones.any {
-                it.tombstone.postID.contentEquals(tombstone.postID) &&
-                    it.tombstone.isBy(tombstone.authorSigningKey)
-            }
-        ) return BoardIngestResult.DUPLICATE
+        if (storedTombstones.any { it.tombstone.isForSameNoticeAs(tombstone) }) return BoardIngestResult.DUPLICATE
 
         // The sender chooses the time of deletion, so our own clock limits it too.
         val latestDeletion = (nowMs + CLOCK_SKEW_MS).toULong()
         val longestRetentionMs =
             minOf(tombstone.deletedAtMs, latestDeletion).toLong() + BoardWire.MAX_LIFETIME_MS
-        val target = storedPosts.firstOrNull { it.post.postID.contentEquals(tombstone.postID) }
+        val target = storedPosts.firstOrNull { it.post.isForSameNoticeAs(tombstone) }
         val retainUntilMs = when {
-            target != null -> {
-                if (!tombstone.deletes(target.post)) return BoardIngestResult.REJECTED
-                target.post.expiresAtMs.toLong()
-            }
+            target != null -> target.post.expiresAtMs.toLong()
             saved != null -> minOf(saved.retainUntilMs, longestRetentionMs)
             else -> longestRetentionMs
         }
         if (retainUntilMs <= nowMs) return BoardIngestResult.REJECTED
 
-        if (target != null) {
-            storedPosts.remove(target)
-            storedTombstones.removeAll { it.tombstone.postID.contentEquals(tombstone.postID) }
-        }
+        if (target != null) storedPosts.remove(target)
         val isOrphan = target == null && saved?.isOrphan != false
         storedTombstones.add(StoredTombstone(tombstone, packet, retainUntilMs, isOrphan))
         if (isOrphan) {
@@ -317,5 +305,9 @@ class BoardStore internal constructor(
     }
 }
 
-private fun BoardTombstone.deletes(post: BoardPost): Boolean =
-    postID.contentEquals(post.postID) && isBy(post.authorSigningKey)
+/**
+ * Compares the author as well, because anyone can reuse a post ID. Otherwise a stranger could keep out
+ * a notice or its deletion, or make the store forget the deletion.
+ */
+private fun BoardWire.isForSameNoticeAs(other: BoardWire): Boolean =
+    postID.contentEquals(other.postID) && isBy(other.authorSigningKey)

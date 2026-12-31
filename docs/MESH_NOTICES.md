@@ -46,11 +46,14 @@ not checked, and a notice never makes its sender look present.
 `MeshBoardTraffic` receives the packets of every transport and `BoardStore` keeps them. A packet is
 relayed unless it is invalid, expired, deleted, or dated impossibly (more than one hour ahead).
 
+- A post ID and an author key together identify a notice. Anyone can reuse a post ID, so notices and
+  tombstones by different authors with the same ID do not affect each other.
 - At most 200 notices, and 5 per author: a sixth replaces that author's oldest.
 - A tombstone needs the key of the notice it deletes. It is kept until the notice would have expired,
   so that old copies stay deleted.
 - A tombstone for an unknown notice is kept for up to 7 days, at most 100 of them and 5 per author. It
   only keeps out a notice by the same author. The limits still count it after a restart, unlike on iOS.
+  One with the ID of a known notice but another key is also for an unknown notice.
 - Stored in `no_backup/board/notices.bin`, unencrypted because the contents are public. Signatures are
   checked again when it is read. A panic wipe clears it.
 - Wear OS checks and relays notices but keeps none.
