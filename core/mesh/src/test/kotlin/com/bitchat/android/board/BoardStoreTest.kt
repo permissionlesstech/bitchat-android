@@ -99,8 +99,51 @@ class BoardStoreTest {
         val post = author.post(1)
         store.offer(post)
 
-        assertEquals(REJECTED, store.offer(other.tombstone(1)))
+        // Relayed and limited like any deletion of a notice we do not have.
+        (1..6).forEach { assertEquals(ACCEPTED, store.offer(other.tombstone(it))) }
         assertEquals(listOf(post), store.posts.value)
+        assertEquals(1 + BoardStore.MAX_ORPHAN_TOMBSTONES_PER_AUTHOR, store.syncCandidates().size)
+    }
+
+    @Test
+    fun `notices by two authors with the same ID do not affect each other`() {
+        val store = openStore()
+        assertEquals(ACCEPTED, store.offer(other.post(1, content = "Copied ID")))
+        assertEquals(ACCEPTED, store.offer(author.post(1)))
+        assertEquals(setOf("Copied ID", "Notice 1"), store.contents().toSet())
+
+        assertEquals(ACCEPTED, store.offer(author.tombstone(1)))
+        assertEquals(listOf("Copied ID"), store.contents())
+    }
+
+    @Test
+    fun `deleted notices with the same ID stay deleted in every order of arrival`() {
+        val packets = listOf(author.post(1), author.tombstone(1), other.post(1), other.tombstone(1))
+        for (order in packets.permutations()) {
+            val store = openStore(awaitLoad = false)
+            order.forEach { store.offer(it) }
+
+            val arrived = order.joinToString {
+                (if (it.isBy(author.publicKey)) "author's " else "other's ") + it.javaClass.simpleName
+            }
+            assertEquals(arrived, emptyList<BoardPost>(), store.posts.value)
+            assertEquals(arrived, REJECTED, store.offer(author.post(1)))
+            assertEquals(arrived, REJECTED, store.offer(other.post(1)))
+        }
+    }
+
+    @Test
+    fun `a deletion survives a restart next to a notice by someone else with the same ID`() {
+        val before = openStore()
+        before.offer(author.post(1))
+        before.offer(author.tombstone(1))
+        before.offer(other.post(1, content = "Copied ID"))
+        scheduler.advanceUntilIdle()
+
+        val store = openStore()
+
+        assertEquals(listOf("Copied ID"), store.contents())
+        assertEquals(REJECTED, store.offer(author.post(1)))
     }
 
     @Test
@@ -246,4 +289,8 @@ class BoardStoreTest {
 
     private fun BoardStore.offer(wire: BoardWire) = ingest(wire, wire.toPacket())
     private fun BoardStore.contents() = posts.value.map { it.content }
+
+    private fun <T> List<T>.permutations(): List<List<T>> =
+        if (isEmpty()) listOf(emptyList())
+        else flatMap { first -> (this - first).permutations().map { listOf(first) + it } }
 }
