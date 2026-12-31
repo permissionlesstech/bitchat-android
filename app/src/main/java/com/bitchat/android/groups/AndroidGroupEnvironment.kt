@@ -101,8 +101,10 @@ class AndroidGroupEnvironment internal constructor(
         return preferences.isUserBlocked(fingerprint)
     }
 
-    override fun favoriteNostrPubkeyHex(fingerprint: String): String? =
-        favorites().firstOrNull { fingerprintOf(it) == fingerprint }?.let(::nostrPubkeyHex)
+    override fun favoriteNostrPubkeyHex(fingerprint: String, signingKey: ByteArray?): String? =
+        favorites().firstOrNull { fingerprintOf(it) == fingerprint }
+            ?.takeIf { it.isNostrKeyOf(signingKey) }
+            ?.let(::nostrPubkeyHex)
 
     private fun favorites(): List<FavoriteRelationship> =
         runCatching { FavoritesPersistenceService.shared.getAllRelationships() }

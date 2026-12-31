@@ -28,7 +28,7 @@ class WearGroupEnvironment internal constructor(
 
     override fun myNostrIdentity(): NostrKeys? = null
 
-    override fun favoriteNostrPubkeyHex(fingerprint: String): String? = null
+    override fun favoriteNostrPubkeyHex(fingerprint: String, signingKey: ByteArray?): String? = null
 
     /** The watch has no way to block anyone yet. */
     override fun isBlocked(fingerprint: String): Boolean = false

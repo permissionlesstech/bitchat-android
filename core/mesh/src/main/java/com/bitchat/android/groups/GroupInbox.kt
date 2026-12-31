@@ -242,7 +242,7 @@ class GroupInbox(
         val pubkeyHex = plaintext.senderNostrPubkeyHex ?: return
         val belongsToSomeoneElse = record.group.members.any {
             it.fingerprint != member.fingerprint &&
-                environment.favoriteNostrPubkeyHex(it.fingerprint) == pubkeyHex
+                environment.favoriteNostrPubkeyHex(it.fingerprint, it.signingKey) == pubkeyHex
         }
         if (belongsToSomeoneElse) return
         if (store.recordVerifiedRoute(record.group.peerID, member, pubkeyHex)) onRouteLearned()

@@ -290,7 +290,7 @@ internal class TestEnvironment(
             it.nickname,
             groupSupport[it.fingerprint] ?: GroupSupport.SUPPORTED,
             network.isLinked(phone, it.fingerprint),
-            favoriteNostrPubkeyHex(it.fingerprint),
+            favoriteNostrPubkeyHex(it.fingerprint, it.signingKey),
             isInviteReply = it.fingerprint in inviteReplies
         )
     }
@@ -304,7 +304,7 @@ internal class TestEnvironment(
 
     override fun isBlocked(fingerprint: String) = fingerprint in blocked
 
-    override fun favoriteNostrPubkeyHex(fingerprint: String) =
+    override fun favoriteNostrPubkeyHex(fingerprint: String, signingKey: ByteArray?) =
         people[fingerprint]?.nostr?.publicKeyHex?.takeIf { fingerprint in favorites }
 
     override fun sendState(payload: ByteArray, kind: PendingState, peerID: String) {

@@ -50,15 +50,16 @@ abstract class MeshGroupEnvironment(
             val fingerprint = fingerprintOf(peerID) ?: return@forEach
             val peer = transport.getPeerInfo(peerID) ?: return@forEach
             val proven = identities().getAuthenticatedPeerState(fingerprint)
+            val signingKey = proven?.signingPublicKey ?: peer.signingPublicKey?.takeIf { it.size == 32 }
             contacts[fingerprint] = GroupContact(
                 fingerprint,
-                proven?.signingPublicKey ?: peer.signingPublicKey?.takeIf { it.size == 32 },
+                signingKey,
                 nickname,
                 GroupSupport.from(
                     peer.capabilities ?: proven?.capabilities, peer.hasVerifiedAnnouncement
                 ),
                 isOnMesh = true,
-                nostrPubkeyHex = favoriteNostrPubkeyHex(fingerprint)
+                nostrPubkeyHex = favoriteNostrPubkeyHex(fingerprint, signingKey)
             )
         }
         return contacts
