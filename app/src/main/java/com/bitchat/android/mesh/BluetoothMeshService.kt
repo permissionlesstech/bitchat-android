@@ -71,9 +71,9 @@ class BluetoothMeshService(private val context: Context) : TransportBridgeServic
             withAuthenticatedSession = encryptionService::withAuthenticatedSession,
             store = authenticatedPeerStateStore,
             localStateProvider = {
-                AuthenticatedPeerState(
-                    MeshBridgeTraffic.effectiveCapabilities(PeerCapabilities.LOCAL_SUPPORTED),
-                    requireNotNull(encryptionService.getSigningPublicKey())
+                AuthenticatedPeerState.local(
+                    capabilities = MeshBridgeTraffic.effectiveCapabilities(PeerCapabilities.LOCAL_SUPPORTED),
+                    signingPublicKey = requireNotNull(encryptionService.getSigningPublicKey())
                 )
             },
             applyAuthenticatedState = peerManager::applyAuthenticatedPeerState,
