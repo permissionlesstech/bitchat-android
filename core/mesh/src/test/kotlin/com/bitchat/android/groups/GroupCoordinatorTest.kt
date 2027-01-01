@@ -279,6 +279,60 @@ class GroupCoordinatorTest {
     }
 
     @Test
+    fun `a group comes back only with the founder it had`() {
+        val departures = listOf<(String) -> Unit>(
+            { assertTrue(carol.coordinator.leave(it).success) },
+            { assertTrue(bob.coordinator.remove(it, carol.fingerprint).success) },
+            { assertTrue(alice.coordinator.remove(it, carol.fingerprint).success) }
+        )
+        departures.forEach { depart ->
+            val group = trip(bob, carol)
+            network.link(bob, carol)
+            alice.coordinator.setAdmin(group, bob.fingerprint, true)
+            network.run()
+            val before = carol.group
+            depart(group)
+            network.run()
+            assertNull(carol.store.group(group))
+            carol.restart()
+
+            val invite = before.copy(epoch = before.epoch + 2)
+            val withAnotherKey = invite.copy(
+                members = invite.members.map {
+                    if (it.fingerprint != alice.fingerprint) it
+                    else it.copy(signingKey = dave.person.signingKey)
+                }
+            )
+            val withAnotherFounder = invite.copy(
+                creatorFingerprint = bob.fingerprint,
+                adminFingerprints = listOf(bob.fingerprint)
+            )
+            listOf(withAnotherKey, withAnotherFounder).forEach {
+                receive(carol, it, bob, PendingState.INVITE)
+                assertNull(carol.store.group(group))
+            }
+
+            receive(carol, invite, bob, PendingState.INVITE)
+            assertTrue(before.hasSameCreator(carol.group))
+            listOf(alice, bob, carol).forEach { it.coordinator.leave(group) }
+            network.run()
+        }
+    }
+
+    @Test
+    fun `a group cannot come back further ahead than a stored one may move`() {
+        val group = trip(bob)
+        val before = bob.group
+        assertTrue(bob.coordinator.leave(group).success)
+        listOf(before.epoch, before.epoch + 1_025, BitchatGroup.MAX_EPOCH).forEach {
+            receive(bob, before.copy(epoch = it), alice, PendingState.INVITE)
+            assertNull(bob.store.group(group))
+        }
+        receive(bob, before.copy(epoch = before.epoch + 1_024), alice, PendingState.INVITE)
+        assertEquals(before.epoch + 1_024, bob.group.epoch)
+    }
+
+    @Test
     fun `an ordinary member's state is rejected`() {
         trip(bob, carol)
         val before = carol.group
