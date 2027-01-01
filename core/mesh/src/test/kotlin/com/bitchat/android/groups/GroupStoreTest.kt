@@ -144,6 +144,44 @@ class GroupStoreTest {
     }
 
     @Test
+    fun `the founder is remembered exactly as long as the departure`() {
+        val store = open()
+        val key = GroupKey(ByteArray(32) { 0x05 })
+        val first = testGroup(0)
+        assertNotNull(store.accept(first, key))
+        assertTrue(store.remove(first.peerID, 1))
+        val otherKey = first.copy(
+            epoch = 2,
+            members = first.members.map { it.copy(signingKey = member.signingKey) }
+        )
+        assertFalse(open().mayReturn(otherKey))
+        assertTrue(open().mayReturn(first.copy(epoch = 2)))
+
+        // Coming back ends the departure, and a full history drops the oldest one.
+        assertNotNull(store.accept(first.copy(epoch = 2), key))
+        assertTrue(decodeVault().departedFounders.isEmpty())
+        assertTrue(store.remove(first.peerID, 2))
+        (1..GroupStore.MAX_DEPARTED).forEach {
+            assertNotNull(store.accept(testGroup(it), key))
+            assertTrue(store.remove(testGroup(it).peerID, 1))
+        }
+        val snapshot = decodeVault()
+        assertFalse(first.peerID in snapshot.departedEpochs)
+        assertEquals(snapshot.departedEpochs.keys, snapshot.departedFounders.keys)
+    }
+
+    @Test
+    fun `a departure recorded without a founder still holds its epoch`() {
+        val group = testGroup(0, epoch = 5)
+        vault.bytes = GroupStorageCoding.encodeGroups(
+            GroupSnapshot(departedEpochs = mapOf(group.peerID to 5L))
+        )
+        val store = open()
+        assertFalse(store.mayReturn(group))
+        assertTrue(store.mayReturn(group.copy(epoch = 6)))
+    }
+
+    @Test
     fun `an unavailable key store is retried instead of overwritten`() {
         val id = open().create("Trip", founder.member())!!.group.peerID
         vault.isAvailable = false

@@ -75,9 +75,11 @@ A receiver accepts a state only if all of this holds:
    author any rights.
 4. The founder is unchanged.
 5. The epoch is not older than the stored one and not more than 1,024 ahead.
-6. After leaving or being removed, only an invite with a higher epoch counts while that
-   departure remains recorded in the device's bounded 128-entry departure histories (see
-   [Storage and wipe](#storage-and-wipe)).
+6. After leaving or being removed, only an invite counts while that departure remains
+   recorded in the device's bounded 128-entry departure histories (see
+   [Storage and wipe](#storage-and-wipe)). The group then follows the rules of one that
+   is still stored: the founder is unchanged, by fingerprint and signing key, and the
+   epoch is higher by at most 1,024, whoever sends the invite.
 
 If the receiver is not in the new roster, they have been removed, and the group and
 its messages are deleted. The notice to a removed member contains a random key that
@@ -432,6 +434,10 @@ entries. Each map drops its oldest entry when it exceeds 128 entries. When we re
 a group, its active record inherits any protection from the stored departure and the
 group is removed from both maps. Records saved before this flag existed default to
 protected on upgrade.
+
+Each departure also keeps a digest of the founder, `SHA256("bitchat-group-creator-v1" ‖
+group ID ‖ founder hex ‖ founder's Ed25519 key)`, until it is dropped or the group comes
+back. Departures recorded before this existed have no digest and hold only the epoch.
 
 A panic wipe destroys the Keystore key and both files, also if they could never be
 opened, and discards all queued work. Android has no Stealth mode yet.
