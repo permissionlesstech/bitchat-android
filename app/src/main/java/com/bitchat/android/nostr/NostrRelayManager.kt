@@ -182,7 +182,6 @@ class NostrRelayManager internal constructor(
     private val desiredConnected = AtomicBoolean(false)
     private val panicReconnectWithheld = AtomicBoolean(false)
     private val subscriptions = ConcurrentHashMap<String, Set<String>>() // relay URL -> subscription IDs
-    private val messageHandlers = ConcurrentHashMap<String, (NostrEvent) -> Unit>()
     
     // Persistent subscription tracking for robust reconnection
     private val activeSubscriptions = ConcurrentHashMap<String, SubscriptionInfo>() // subscription ID -> info
@@ -627,7 +626,7 @@ class NostrRelayManager internal constructor(
         )
         if (!isNetworkActionAllowed(liveLocationToken)) return id
         val relayUrls = getRelaysForGeohash(geohash)
-        return subscribe(
+        return registerSubscription(
             filter = filter,
             id = id,
             handler = handler,
@@ -635,13 +634,9 @@ class NostrRelayManager internal constructor(
             owner = owner,
             liveLocationToken = liveLocationToken,
             observeOnly = observeOnly,
-            onEose = onEose
-        ).also { subscriptionId ->
-            activeSubscriptions[subscriptionId]?.let { subscription ->
-                activeSubscriptions[subscriptionId] =
-                    subscription.copy(originGeohash = geohash)
-            }
-        }
+            onEose = onEose,
+            originGeohash = geohash
+        )
     }
 
     /**
@@ -976,10 +971,7 @@ class NostrRelayManager internal constructor(
             .filter { it.liveLocationToken != null }
             .mapTo(mutableSetOf()) { it.id }
         closeSubscriptionsOnConnectedRelays(liveSubscriptionIds)
-        liveSubscriptionIds.forEach { id ->
-            activeSubscriptions.remove(id)
-            messageHandlers.remove(id)
-        }
+        liveSubscriptionIds.forEach(activeSubscriptions::remove)
         subscriptions.replaceAll { _, ids -> ids - liveSubscriptionIds }
 
         messageQueue.removeLiveLocationEvents()
@@ -1464,12 +1456,34 @@ class NostrRelayManager internal constructor(
         liveLocationToken: Long? = null,
         observeOnly: Boolean = false,
         onEose: (() -> Unit)? = null
+    ): String = registerSubscription(
+        filter = filter,
+        id = id,
+        handler = handler,
+        targetRelayUrls = targetRelayUrls,
+        owner = owner,
+        liveLocationToken = liveLocationToken,
+        observeOnly = observeOnly,
+        onEose = onEose
+    )
+
+    private fun registerSubscription(
+        filter: NostrFilter,
+        id: String,
+        handler: (NostrEvent) -> Unit,
+        targetRelayUrls: List<String>?,
+        owner: String,
+        liveLocationToken: Long?,
+        observeOnly: Boolean,
+        onEose: (() -> Unit)?,
+        originGeohash: String? = null
     ): String {
         val subscriptionInfo = SubscriptionInfo(
             id = id,
             filter = filter,
             handler = handler,
             targetRelayUrls = targetRelayUrls?.toSet(),
+            originGeohash = originGeohash,
             owner = owner,
             liveLocationToken = liveLocationToken,
             observeOnly = observeOnly,
@@ -1478,7 +1492,6 @@ class NostrRelayManager internal constructor(
         
         runNetworkAction(liveLocationToken) {
             activeSubscriptions[id] = subscriptionInfo
-            messageHandlers[id] = handler
             wakeDegradedBackgroundRelays()
             sendSubscriptionToRelays(subscriptionInfo)
         }
@@ -1567,7 +1580,6 @@ class NostrRelayManager internal constructor(
     fun unsubscribe(id: String) {
         // Remove from persistent tracking
         val subscriptionInfo = activeSubscriptions.remove(id)
-        messageHandlers.remove(id)
         
         if (subscriptionInfo == null) {
             return
@@ -1734,14 +1746,13 @@ class NostrRelayManager internal constructor(
     }
     
     /**
-     * Clear all subscription tracking, message handlers, routing caches, and queued messages.
+     * Clear all subscription tracking, routing caches, and queued messages.
      * Intended for panic/reset flows prior to reconnecting and re-subscribing from scratch.
      */
     fun clearAllSubscriptions() {
         try {
             // Clear persistent subscription tracking
             activeSubscriptions.clear()
-            messageHandlers.clear()
             subscriptions.clear()
 
             // Clear routing caches (per-geohash relay selections)
@@ -2086,22 +2097,28 @@ class NostrRelayManager internal constructor(
                     }
 
                     if (subscriptionInfo.observeOnly) {
-                        messageHandlers[response.subscriptionId]?.invoke(response.event)
+                        subscriptionInfo.handler(response.event)
                         return
                     }
 
-                    // DEDUPLICATION: Check if we've already processed this event
-                    eventDeduplicator.processEvent(response.event) { event ->
-                        // Call handler for new events only
-                        val handler = messageHandlers[response.subscriptionId]
-                        if (handler != null) {
-                            scope.launch(Dispatchers.Main) {
+                    // DEDUPLICATION: Verify signature before recording so forged events cannot poison the cache
+                    var admittedGeneration = 0L
+                    eventDeduplicator.processEvent(
+                        response.event,
+                        admit = {
+                            admittedGeneration = eventDeduplicator.clearGeneration()
+                            activeSubscriptions[response.subscriptionId] === subscriptionInfo &&
+                                isNetworkActionAllowed(subscriptionInfo.liveLocationToken)
+                        }
+                    ) { event ->
+                        scope.launch(Dispatchers.Main) {
+                            if (eventDeduplicator.clearGeneration() == admittedGeneration) {
                                 if (isNetworkActionAllowed(subscriptionInfo.liveLocationToken)) {
-                                    handler(event)
+                                    subscriptionInfo.handler(event)
+                                } else {
+                                    eventDeduplicator.remove(event.id, admittedGeneration)
                                 }
                             }
-                        } else {
-                            Log.w(TAG, "⚠️ No handler for Nostr subscription")
                         }
                     }
 

@@ -3,11 +3,14 @@ package com.bitchat.android.nostr
 import android.app.Application
 import com.bitchat.android.geohash.LiveLocationPrivacyGate
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.setMain
 import okhttp3.Protocol
 import okhttp3.Request
 import okhttp3.Response
@@ -38,6 +41,7 @@ class NostrRelayBackgroundRecoveryRobolectricTest {
 
     @After
     fun tearDown() {
+        NostrEventDeduplicator.getInstance().clear()
         NostrRelayManager.clearPendingGiftWraps()
         LiveLocationPrivacyGate.update(false)
         scope.cancel()
@@ -833,6 +837,219 @@ class NostrRelayBackgroundRecoveryRobolectricTest {
 
         manager.clearAllOnPanic(reconnect = false)
         assertEquals(0, NostrRelayManager.pendingGiftWrapCount())
+    }
+
+    @Test
+    fun `forged event from malicious relay does not poison non-observeOnly deduplication for honest relay`() {
+        val manager = newManager()
+        val relays = NostrRelayManager.defaultRelays()
+        val sender = NostrIdentity.generate()
+        val recipient = NostrIdentity.generate()
+        val genuine = NostrEvent(
+            pubkey = sender.publicKeyHex,
+            createdAt = 1_700_000_000,
+            kind = NostrKind.GIFT_WRAP,
+            tags = listOf(listOf("p", recipient.publicKeyHex)),
+            content = "ciphertext-payload"
+        ).sign(sender.privateKeyHex)
+
+        assertForgedDoesNotPoisonHonestDelivery(manager, relays[0], relays[1], genuine) { onEvent ->
+            manager.subscribe(
+                filter = NostrFilter.giftWrapsFor(recipient.publicKeyHex),
+                id = "dm-sub-auth",
+                handler = onEvent,
+                targetRelayUrls = relays.take(2)
+            )
+        }
+    }
+
+    @Test
+    fun `subscribeForGeohash rejects forged event without poisoning genuine event and delivers via intact subscription`() {
+        val maliciousGeoRelay = "wss://geo-malicious.example"
+        val honestGeoRelay = "wss://geo-honest.example"
+        val manager = newManager(
+            closestRelaysForGeohash = { _, n -> listOf(maliciousGeoRelay, honestGeoRelay).take(n) }
+        )
+        val geohash = "u4pruy"
+        val author = NostrIdentity.generate()
+        val genuine = NostrEvent(
+            pubkey = author.publicKeyHex,
+            createdAt = 1_700_000_000,
+            kind = NostrKind.EPHEMERAL_EVENT,
+            tags = listOf(listOf("g", geohash)),
+            content = "hello geohash"
+        ).sign(author.privateKeyHex)
+
+        val subId = assertForgedDoesNotPoisonHonestDelivery(manager, maliciousGeoRelay, honestGeoRelay, genuine) { onEvent ->
+            manager.subscribeForGeohash(
+                geohash = geohash,
+                filter = NostrFilter.geohashMessages(geohash),
+                id = "geo-sub-auth",
+                handler = onEvent,
+                includeDefaults = false,
+                nRelays = 2
+            )
+        }
+        assertEquals(geohash, manager.getActiveSubscriptions()[subId]?.originGeohash)
+    }
+
+    private fun assertForgedDoesNotPoisonHonestDelivery(
+        manager: NostrRelayManager,
+        maliciousUrl: String,
+        honestUrl: String,
+        genuine: NostrEvent,
+        subscribe: ((NostrEvent) -> Unit) -> String
+    ): String {
+        Dispatchers.setMain(dispatcher)
+        try {
+            manager.connect()
+            dispatcher.scheduler.runCurrent()
+            val received = mutableListOf<NostrEvent>()
+            val subId = subscribe { received += it }
+            dispatcher.scheduler.runCurrent()
+            val (maliciousWs, maliciousListener) = openRelay(maliciousUrl)
+            val (honestWs, honestListener) = openRelay(honestUrl)
+
+            val forged = genuine.copy(sig = "00".repeat(64))
+            repeat(3) {
+                maliciousListener.onMessage(maliciousWs, """["EVENT","$subId",${forged.toJsonString()}]""")
+            }
+            dispatcher.scheduler.runCurrent()
+            assertTrue("Forged event must not reach subscriber", received.isEmpty())
+            assertFalse(NostrEventDeduplicator.getInstance().contains(genuine.id))
+
+            honestListener.onMessage(honestWs, """["EVENT","$subId",${genuine.toJsonString()}]""")
+            dispatcher.scheduler.runCurrent()
+            assertEquals(listOf(genuine), received)
+
+            maliciousListener.onMessage(maliciousWs, """["EVENT","$subId",${genuine.toJsonString()}]""")
+            dispatcher.scheduler.runCurrent()
+            assertEquals(1, received.size)
+            return subId
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun `admitted event still delivers across normal unsubscribe handoff while panic clear suppresses queued dispatch`() {
+        Dispatchers.setMain(dispatcher)
+        try {
+            val manager = newManager()
+            val relayUrl = NostrRelayManager.defaultRelays()[0]
+            manager.connect()
+            dispatcher.scheduler.runCurrent()
+            val (ws, listener) = openRelay(relayUrl)
+
+            val sender = NostrIdentity.generate()
+            val recipient = NostrIdentity.generate()
+            fun signedGiftWrap(content: String) = NostrEvent(
+                pubkey = sender.publicKeyHex,
+                createdAt = 1_700_000_000,
+                kind = NostrKind.GIFT_WRAP,
+                tags = listOf(listOf("p", recipient.publicKeyHex)),
+                content = content
+            ).sign(sender.privateKeyHex)
+
+            val handoffReceived = mutableListOf<NostrEvent>()
+            val handoffSubId = "geo-dm-handoff"
+            manager.subscribe(
+                filter = NostrFilter.giftWrapsFor(recipient.publicKeyHex),
+                id = handoffSubId,
+                handler = { handoffReceived += it },
+                targetRelayUrls = listOf(relayUrl)
+            )
+            dispatcher.scheduler.runCurrent()
+
+            val handoffEvent = signedGiftWrap("handoff-payload")
+            listener.onMessage(ws, """["EVENT","$handoffSubId",${handoffEvent.toJsonString()}]""")
+            manager.unsubscribe(handoffSubId)
+            dispatcher.scheduler.runCurrent()
+            assertEquals(listOf(handoffEvent), handoffReceived)
+
+            val panicReceived = mutableListOf<NostrEvent>()
+            val panicSubId = "chat-messages-panic"
+            manager.subscribe(
+                filter = NostrFilter.giftWrapsFor(recipient.publicKeyHex),
+                id = panicSubId,
+                handler = { panicReceived += it },
+                targetRelayUrls = listOf(relayUrl)
+            )
+            dispatcher.scheduler.runCurrent()
+
+            val panicEvent = signedGiftWrap("pre-panic-payload")
+            listener.onMessage(ws, """["EVENT","$panicSubId",${panicEvent.toJsonString()}]""")
+            manager.clearAllOnPanic(reconnect = false)
+            dispatcher.scheduler.runCurrent()
+            assertTrue("Panic clear must suppress queued pre-panic dispatch", panicReceived.isEmpty())
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun `live-location revocation after admission evicts event id so non-live replay delivers`() {
+        Dispatchers.setMain(dispatcher)
+        try {
+            val manager = newManager()
+            val relayUrl = NostrRelayManager.defaultRelays()[0]
+            manager.connect()
+            dispatcher.scheduler.runCurrent()
+            val (ws, listener) = openRelay(relayUrl)
+
+            LiveLocationPrivacyGate.update(true)
+            val liveToken = requireNotNull(LiveLocationPrivacyGate.captureToken())
+            val sender = NostrIdentity.generate()
+            val recipient = NostrIdentity.generate()
+            val genuine = NostrEvent(
+                pubkey = sender.publicKeyHex,
+                createdAt = 1_700_000_000,
+                kind = NostrKind.GIFT_WRAP,
+                tags = listOf(listOf("p", recipient.publicKeyHex)),
+                content = "geo-dm-payload"
+            ).sign(sender.privateKeyHex)
+
+            val liveReceived = mutableListOf<NostrEvent>()
+            val liveSubId = "geo-dm-live"
+            manager.subscribe(
+                filter = NostrFilter.giftWrapsFor(recipient.publicKeyHex),
+                id = liveSubId,
+                handler = { liveReceived += it },
+                targetRelayUrls = listOf(relayUrl),
+                liveLocationToken = liveToken
+            )
+            dispatcher.scheduler.runCurrent()
+
+            // Admitted on the socket thread, then live-location consent is revoked before Main runs.
+            listener.onMessage(ws, """["EVENT","$liveSubId",${genuine.toJsonString()}]""")
+            assertTrue(NostrEventDeduplicator.getInstance().contains(genuine.id))
+            LiveLocationPrivacyGate.update(false)
+            dispatcher.scheduler.runCurrent()
+
+            assertTrue("Revoked live subscription must not deliver event", liveReceived.isEmpty())
+            assertFalse(
+                "Dropped revoked event must be evicted from deduplicator for replay",
+                NostrEventDeduplicator.getInstance().contains(genuine.id)
+            )
+
+            // Reopening the conversation without live-location gating delivers the replayed DM.
+            val conversationReceived = mutableListOf<NostrEvent>()
+            val conversationSubId = "geo-dm-conversation"
+            manager.subscribe(
+                filter = NostrFilter.giftWrapsFor(recipient.publicKeyHex),
+                id = conversationSubId,
+                handler = { conversationReceived += it },
+                targetRelayUrls = listOf(relayUrl),
+                liveLocationToken = null
+            )
+            dispatcher.scheduler.runCurrent()
+
+            listener.onMessage(ws, """["EVENT","$conversationSubId",${genuine.toJsonString()}]""")
+            dispatcher.scheduler.runCurrent()
+            assertEquals(listOf(genuine), conversationReceived)
+        } finally {
+            Dispatchers.resetMain()
+        }
     }
 
     private fun newManager(

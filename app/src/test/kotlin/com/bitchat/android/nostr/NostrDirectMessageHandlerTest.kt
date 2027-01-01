@@ -690,6 +690,7 @@ class NostrDirectMessageHandlerTest {
         state: ChatState,
         isAppInBackground: () -> Boolean = { false },
         onNotifyPrivateMessage: (String, String, com.bitchat.android.model.BitchatMessage) -> Unit = { _, _, _ -> },
+        clockSeconds: () -> Long = { System.currentTimeMillis() / 1000L },
         contactName: (String) -> String?
     ): NostrDirectMessageHandler {
         val application = RuntimeEnvironment.getApplication()
@@ -714,6 +715,7 @@ class NostrDirectMessageHandlerTest {
             seenStoreProvider = { seenStore },
             contactNameProvider = contactName,
             nostrTransportProvider = { mock<NostrTransport>() },
+            clockSeconds = clockSeconds,
             isAppInBackground = isAppInBackground,
             onNotifyPrivateMessage = onNotifyPrivateMessage
         )
@@ -944,6 +946,38 @@ class NostrDirectMessageHandlerTest {
         } finally {
             com.bitchat.android.favorites.FavoritesPersistenceService.resetForTesting()
         }
+    }
+
+    @Test
+    fun `forged or implausible-timestamp gift wrap does not poison dedup for genuine gift wrap with same id`() {
+        val recipient = NostrIdentity.generate()
+        val state = ChatState(scope).apply { setNickname("recipient") }
+        var clockReads = 0
+        val handler = handlerWithContactNames(
+            state = state,
+            clockSeconds = {
+                clockReads++
+                System.currentTimeMillis() / 1000L
+            }
+        ) { null }
+
+        val genuine = textGiftWrap("msg-unpoisoned-1", recipient)
+        val forgedInvalidSig = genuine.copy(sig = "00".repeat(64))
+        val forgedBadTimestamp = genuine.copy(createdAt = 1)
+
+        handler.onGiftWrap(forgedInvalidSig, geohash = "", identity = recipient)
+        handler.onGiftWrap(forgedBadTimestamp, geohash = "", identity = recipient)
+        assertEquals(0, state.getPrivateChatsValue().values.flatten().size)
+
+        handler.onGiftWrap(genuine, geohash = "", identity = recipient)
+        waitForMessage(state, "msg-unpoisoned-1")
+        assertEquals(listOf("msg-unpoisoned-1"), state.getPrivateChatsValue().values.flatten().map { it.id })
+
+        // Verified duplicate hits the fast-path read-only check before entering processGiftWrap.
+        val clockReadsAfterGenuine = clockReads
+        handler.onGiftWrap(genuine, geohash = "", identity = recipient)
+        assertEquals(clockReadsAfterGenuine, clockReads)
+        assertEquals(1, state.getPrivateChatsValue().values.flatten().size)
     }
 
     private fun privateMessageGiftWrap(
