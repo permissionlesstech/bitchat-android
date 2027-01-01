@@ -3,6 +3,7 @@ package com.bitchat.android.groups
 import com.bitchat.android.util.dataFromHexString
 import com.bitchat.android.util.hexEncodedString
 import com.google.gson.JsonArray
+import com.google.gson.JsonElement
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import java.util.Base64
@@ -24,6 +25,11 @@ object GroupStorageCoding {
                 snapshot.unsolicitedDepartedEpochs.forEach { (id, epoch) -> addProperty(id, epoch) }
             })
         }
+        if (snapshot.departedFounders.isNotEmpty()) {
+            add("departedFounders", JsonObject().apply {
+                snapshot.departedFounders.forEach { (id, digest) -> addProperty(id, digest) }
+            })
+        }
     }.toString().toByteArray()
 
     fun decodeGroups(data: ByteArray): GroupSnapshot {
@@ -33,14 +39,19 @@ object GroupStorageCoding {
         }
         return GroupSnapshot(
             records.associateBy { it.group.peerID },
-            decodeEpochs(root, "departed"),
-            decodeEpochs(root, "unsolicitedDeparted")
+            decodeMap(root, "departed") { it.asLong },
+            decodeMap(root, "unsolicitedDeparted") { it.asLong },
+            decodeMap(root, "departedFounders") { it.asString }
         )
     }
 
-    private fun decodeEpochs(root: JsonObject, key: String): Map<String, Long> =
+    private fun <T> decodeMap(
+        root: JsonObject,
+        key: String,
+        decode: (JsonElement) -> T
+    ): Map<String, T> =
         root[key]?.takeIf { it.isJsonObject }?.asJsonObject?.entrySet().orEmpty().mapNotNull { entry ->
-            runCatching { entry.key to entry.value.asLong }.getOrNull()
+            runCatching { entry.key to decode(entry.value) }.getOrNull()
         }.toMap()
 
     fun encodeOutbox(messages: List<OutboxMessage>): ByteArray =
@@ -163,7 +174,7 @@ object GroupStorageCoding {
     private fun <T> array(items: Iterable<T>, encode: (T) -> JsonObject) =
         JsonArray().apply { items.forEach { add(encode(it)) } }
 
-    private fun JsonArray?.orEmpty(): Iterable<com.google.gson.JsonElement> = this ?: emptyList()
+    private fun JsonArray?.orEmpty(): Iterable<JsonElement> = this ?: emptyList()
     private fun JsonObject.string(name: String): String = this[name].asString
     private fun JsonObject.objects(name: String): List<JsonObject> =
         getAsJsonArray(name)?.filter { it.isJsonObject }?.map { it.asJsonObject }.orEmpty()

@@ -80,7 +80,9 @@ data class GroupSnapshot(
     /** Last epoch of groups we left, participated in, or rejoined after a protected departure. */
     val departedEpochs: Map<String, Long> = emptyMap(),
     /** Last epoch of brand-new unsolicited groups removed remotely. Evictable by churn. */
-    val unsolicitedDepartedEpochs: Map<String, Long> = emptyMap()
+    val unsolicitedDepartedEpochs: Map<String, Long> = emptyMap(),
+    /** [founderDigest] of departed groups. Departures recorded before this existed have none. */
+    val departedFounders: Map<String, String> = emptyMap()
 )
 
 /**
@@ -146,6 +148,18 @@ class GroupStore internal constructor(
             unsolicitedEpoch == null -> protectedEpoch
             else -> maxOf(protectedEpoch, unsolicitedEpoch)
         }
+    }
+
+    /**
+     * Whether [group] may be stored after we left it or were removed. It follows the rules of a
+     * group we still have: the founder stays the same, and the epoch is newer by at most
+     * [BitchatGroup.MAX_EPOCH_STEP]. Who sends the invite does not matter.
+     */
+    internal fun mayReturn(group: BitchatGroup): Boolean {
+        val departedEpoch = departedEpoch(group.peerID) ?: return true
+        val founder = snapshot.departedFounders[group.peerID]
+        return (founder == null || founder == group.founderDigest()) &&
+            group.epoch - departedEpoch in 1..BitchatGroup.MAX_EPOCH_STEP
     }
 
     internal fun create(name: String, creator: GroupMember): GroupRecord? {
@@ -253,7 +267,10 @@ class GroupStore internal constructor(
             snapshot.copy(
                 records = snapshot.records - conversationID,
                 departedEpochs = departed,
-                unsolicitedDepartedEpochs = unsolicitedDeparted
+                unsolicitedDepartedEpochs = unsolicitedDeparted,
+                departedFounders = current?.group?.founderDigest()
+                    ?.let { snapshot.departedFounders + (conversationID to it) }
+                    ?: snapshot.departedFounders
             )
         )
     }
@@ -333,7 +350,13 @@ class GroupStore internal constructor(
         while (size > MAX_DEPARTED) remove(keys.first())
     }
 
-    private fun commit(next: GroupSnapshot): Boolean {
+    private fun commit(changed: GroupSnapshot): Boolean {
+        // A founder is kept exactly as long as the departure it belongs to.
+        val next = changed.copy(
+            departedFounders = changed.departedFounders.filterKeys {
+                it in changed.departedEpochs || it in changed.unsolicitedDepartedEpochs
+            }
+        )
         if (!isReady || !vault.save(GroupStorageCoding.encodeGroups(next))) return false
         publish(next)
         return true
@@ -355,6 +378,21 @@ class GroupStore internal constructor(
     companion object {
         internal const val MAX_DEPARTED = BitchatGroup.MAX_GROUPS * 2
     }
+}
+
+/**
+ * The founder's fingerprint and signing key as a digest bound to the group ID. It is enough to
+ * recognize the founder, and it does not list who founded a group we are no longer in.
+ */
+private fun BitchatGroup.founderDigest(): String? = creator?.let {
+    sha256(
+        concat(
+            "bitchat-group-creator-v1".toByteArray(),
+            groupID,
+            it.fingerprint.toByteArray(),
+            it.signingKey
+        )
+    ).toHexKey()
 }
 
 /** Drops pending deliveries and route proofs that no longer match the roster. */

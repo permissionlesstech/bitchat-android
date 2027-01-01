@@ -351,12 +351,9 @@ class GroupCoordinator(
             // Two admins changed the group at once. Everyone keeps the smaller key.
             if (step == 0L && key > existing.key) return
         } else {
-            val departedEpoch = store.departedEpoch(conversationID)
-            if (departedEpoch != null &&
-                (kind != PendingState.INVITE || state.group.epoch <= departedEpoch)
-            ) {
-                return
-            }
+            val hasDeparted = store.departedEpoch(conversationID) != null
+            if (hasDeparted && kind != PendingState.INVITE) return
+            if (!store.mayReturn(state.group)) return
         }
 
         val ownFingerprint = environment.myFingerprint() ?: return
