@@ -130,7 +130,7 @@ class GroupRuntime private constructor(context: Context) :
                 if (slots.isEmpty()) awaitCancellation()
                 // Deriving a few dozen keys takes a moment.
                 val slotsByKey = withContext(reportReader) { slots.associateBy { it.keys.publicKeyHex } }
-                search.follow(slotsByKey.keys) { event -> readReport(event, slotsByKey) }
+                search.follow(slotsByKey.keys) { event -> readReport(search, event, slotsByKey) }
             }
         }
     }
@@ -164,10 +164,17 @@ class GroupRuntime private constructor(context: Context) :
         }
     }
 
-    private fun readReport(event: NostrEvent, slotsByKey: Map<String, CrewFindSlot>) {
+    private fun readReport(
+        search: CrewReportSearch,
+        event: NostrEvent,
+        slotsByKey: Map<String, CrewFindSlot>
+    ) {
         val slot = CrewFindEvents.recipientHex(event)?.let(slotsByKey::get) ?: return
         scope.launch(reportReader) {
+            if (search.isSeen(event.id)) return@launch
+            if (!event.isValidSignature()) return@launch
             val report = CrewFindEvents.open(event, slot) ?: return@launch
+            if (!search.markSeen(event.id)) return@launch
             post { crewFinder.onReport(slot, report) }
         }
     }

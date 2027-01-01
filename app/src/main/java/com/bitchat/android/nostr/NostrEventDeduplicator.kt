@@ -55,7 +55,10 @@ class NostrEventDeduplicator(
     
     // Lock for thread-safe LRU operations
     private val lruLock = Any()
-    
+
+    // Monotonic generation bumped in clear() so an in-flight verification cannot repopulate a wiped cache
+    private var clearGeneration = 0L
+
     // Statistics
     @Volatile
     private var totalChecks = 0L
@@ -81,47 +84,41 @@ class NostrEventDeduplicator(
     fun isDuplicate(eventId: String): Boolean {
         synchronized(lruLock) {
             totalChecks++
-
-            val existingNode = nodeMap[eventId]
-            
-            if (existingNode != null) {
-                // Event is a duplicate - move to front (most recently used)
-                moveToFront(existingNode)
-                duplicateCount++
-                
-                if (duplicateCount % 100 == 0L) {
-                    Log.v(TAG, "Duplicate event detected: $eventId (${duplicateCount} total duplicates)")
-                }
-                
-                return true
-            } else {
-                // New event - add to front
-                addToFront(eventId)
-                
-                // Check if we need to evict oldest entries
-                if (nodeMap.size > maxCapacity) {
-                    evictOldest()
-                }
-                
-                return false
-            }
+            if (hitExistingLocked(eventId)) return true
+            insertNewLocked(eventId)
+            return false
         }
     }
-    
+
     /**
-     * Process a Nostr event with deduplication
-     * 
+     * Process a Nostr event with fail-closed verification before deduplication.
+     *
+     * Known event IDs drop in O(1) without re-running [verify]. Unseen events run [verify]
+     * outside [lruLock] and are recorded only if verification passes and [clear] did not run
+     * concurrently, so forged events cannot poison the cache or suppress genuine copies.
+     *
      * @param event The Nostr event to process
-     * @param processor Function to call if the event is not a duplicate
-     * @return true if the event was processed (not a duplicate), false if it was deduplicated
+     * @param verify Cryptographic authenticity check (defaults to [NostrEvent.isValidSignature])
+     * @param processor Function to call if the event is verified and not a duplicate
+     * @return true if the event was processed, false if it failed verification or was deduplicated
      */
-    fun processEvent(event: NostrEvent, processor: (NostrEvent) -> Unit): Boolean {
-        return if (!isDuplicate(event.id)) {
-            processor(event)
-            true
-        } else {
-            false
+    fun processEvent(
+        event: NostrEvent,
+        verify: (NostrEvent) -> Boolean = NostrEvent::isValidSignature,
+        processor: (NostrEvent) -> Unit
+    ): Boolean {
+        val generation = synchronized(lruLock) {
+            totalChecks++
+            if (hitExistingLocked(event.id)) return false
+            clearGeneration
         }
+        if (!verify(event)) return false
+        synchronized(lruLock) {
+            if (clearGeneration != generation || hitExistingLocked(event.id)) return false
+            insertNewLocked(event.id)
+        }
+        processor(event)
+        return true
     }
     
     /**
@@ -145,6 +142,7 @@ class NostrEventDeduplicator(
      */
     fun clear() {
         synchronized(lruLock) {
+            clearGeneration++
             nodeMap.clear()
             head.next = tail
             tail.prev = head
@@ -169,9 +167,40 @@ class NostrEventDeduplicator(
      * Get the current size of the cache
      */
     fun size(): Int = nodeMap.size
+
+    internal fun clearGeneration(): Long = synchronized(lruLock) { clearGeneration }
+
+    internal fun remove(eventId: String, expectedGeneration: Long): Boolean {
+        synchronized(lruLock) {
+            if (clearGeneration != expectedGeneration) return false
+            val node = nodeMap.remove(eventId) ?: return false
+            node.prev?.next = node.next
+            node.next?.prev = node.prev
+            node.prev = null
+            node.next = null
+            return true
+        }
+    }
     
     // MARK: - Private LRU Implementation Methods
-    
+
+    private fun hitExistingLocked(eventId: String): Boolean {
+        val existingNode = nodeMap[eventId] ?: return false
+        moveToFront(existingNode)
+        duplicateCount++
+        if (duplicateCount % 100 == 0L) {
+            Log.v(TAG, "Duplicate event detected: $eventId (${duplicateCount} total duplicates)")
+        }
+        return true
+    }
+
+    private fun insertNewLocked(eventId: String) {
+        addToFront(eventId)
+        if (nodeMap.size > maxCapacity) {
+            evictOldest()
+        }
+    }
+
     /**
      * Add a new event ID to the front of the LRU list
      */

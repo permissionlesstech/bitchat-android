@@ -7,6 +7,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -53,7 +54,8 @@ class CrewReportSearchTest {
     fun `the oldest report is found behind many newer ones`() = runTest {
         val relays = FakeRelays(mapOf("a" to (1..95).map { event(it) }), atOnce = 10)
         val found = mutableListOf<String>()
-        val search = launch { CrewReportSearch(relays).follow(listOf("key")) { found += it.id } }
+        val reportSearch = CrewReportSearch(relays)
+        val search = launch { reportSearch.follow(listOf("key")) { if (reportSearch.markSeen(it.id)) found += it.id } }
         runCurrent()
         assertEquals((1..95).map { "event-$it" }.toSet(), found.toSet())
         assertEquals("each once", 95, found.size)
@@ -73,7 +75,8 @@ class CrewReportSearchTest {
         val both = (50..80).map { event(it) }
         val relays = FakeRelays(mapOf("a" to both, "b" to both + event(1), "empty" to emptyList()), atOnce = 10)
         val found = mutableListOf<String>()
-        val search = launch { CrewReportSearch(relays).follow(listOf("key")) { found += it.id } }
+        val reportSearch = CrewReportSearch(relays)
+        val search = launch { reportSearch.follow(listOf("key")) { if (reportSearch.markSeen(it.id)) found += it.id } }
         runCurrent()
         assertEquals(32, found.size)
         assertTrue("event-1" in found)
@@ -85,11 +88,58 @@ class CrewReportSearchTest {
         val sameSecond = FakeRelays(mapOf("a" to (1..30).map { event(it, atSeconds = 7) }), atOnce = 10)
         val endless = FakeRelays(mapOf("a" to (1..1_000).map { event(it) }), atOnce = 2)
         listOf(sameSecond, endless).forEach { relays ->
-            val search = launch { CrewReportSearch(relays).follow(listOf("key")) { } }
+            val reportSearch = CrewReportSearch(relays)
+            val search = launch { reportSearch.follow(listOf("key")) { reportSearch.markSeen(it.id) } }
             runCurrent()
             assertTrue(relays.asked <= CrewReportSearch.MAX_PAGES + 1)
             assertEquals(1, relays.open.size)
             search.cancel()
         }
+    }
+
+    @Test
+    fun `rejected forged crew report does not poison seen for genuine copy from honest relay`() = runTest {
+        val nowMs = 1_700_000_000_000L
+        val groupID = ByteArray(16) { 1 }
+        val slot = CrewFindSlot(
+            "group",
+            groupID,
+            1,
+            CrewFindKeys(ByteArray(32) { 1 }, groupID, 1, CrewFindKeys.hourOf(nowMs))
+        )
+        val genuine = requireNotNull(
+            CrewFindEvents.seal(
+                CrewFindReport(nowMs, position = null, hops = 0, beacon = ByteArray(16) { 7 }),
+                slot.keys.publicKeyHex,
+                nowMs
+            )
+        )
+        val forged = genuine.copy(sig = "00".repeat(64))
+
+        val relays = FakeRelays(
+            mapOf("malicious" to listOf(forged), "honest" to listOf(genuine), "mirror" to listOf(genuine)),
+            atOnce = 10
+        )
+        val reportSearch = CrewReportSearch(relays)
+        var callbackCount = 0
+        val accepted = mutableListOf<NostrEvent>()
+        val search = launch {
+            reportSearch.follow(listOf(slot.keys.publicKeyHex)) { candidate ->
+                callbackCount += 1
+                if (candidate.isValidSignature() && CrewFindEvents.open(candidate, slot) != null) {
+                    if (reportSearch.markSeen(candidate.id)) accepted += candidate
+                }
+            }
+        }
+        runCurrent()
+
+        assertEquals(listOf(genuine), accepted)
+        assertTrue(reportSearch.isSeen(genuine.id))
+        assertFalse(reportSearch.isSeen("unseen"))
+        val callbacksAfterGenuine = callbackCount
+        relays.open.first { it.url == "mirror" }.onEvent(genuine)
+        assertEquals("repeat of seen id drops before invoking callback", callbacksAfterGenuine, callbackCount)
+        search.cancel()
+        runCurrent()
     }
 }

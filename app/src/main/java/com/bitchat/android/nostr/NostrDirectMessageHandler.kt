@@ -101,7 +101,11 @@ class NostrDirectMessageHandler(
     private val seen = HashSet<String>()
     private val max = com.bitchat.android.util.AppConstants.Nostr.DEFAULT_DEDUP_CAPACITY
 
-    private fun dedupe(id: String): Boolean {
+    private fun isSeen(id: String): Boolean = synchronized(seen) {
+        seen.contains(id)
+    }
+
+    private fun dedupe(id: String): Boolean = synchronized(seen) {
         if (seen.contains(id)) return true
         seen.add(id)
         processedIds.addLast(id)
@@ -119,7 +123,7 @@ class NostrDirectMessageHandler(
                 if (!NostrProtocol.isGiftWrapAddressed(giftWrap, identity.publicKeyHex)) {
                     return@launch
                 }
-                if (dedupe(giftWrap.id)) return@launch
+                if (isSeen(giftWrap.id)) return@launch
 
                 if (decryptionDispatcher != null) {
                     processingOrderMutex.withLock {
@@ -135,6 +139,7 @@ class NostrDirectMessageHandler(
     }
 
     private suspend fun processGiftWrap(giftWrap: NostrEvent, geohash: String, identity: NostrIdentity) {
+        if (isSeen(giftWrap.id)) return
         val nowSec = clockSeconds()
         if (!NostrTimestampPolicy.isAcceptableGiftWrapTimestamp(giftWrap.createdAt, nowSec)) {
             Log.v(TAG, "Ignoring gift wrap with implausible created_at")
@@ -157,6 +162,8 @@ class NostrDirectMessageHandler(
             Log.w(TAG, "Dropping Nostr DM with implausible rumor timestamp")
             return
         }
+
+        if (dedupe(giftWrap.id)) return
 
         val content = decrypted.content
         val senderPubkey = decrypted.senderPubkey.lowercase()

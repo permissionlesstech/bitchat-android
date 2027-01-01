@@ -31,7 +31,16 @@ internal class CrewReportSearch(private val relays: Relays) {
 
     private val seen = Collections.synchronizedSet(HashSet<String>())
 
-    /** Hands each report for [keys] to [onReport] once, until cancelled. */
+    fun isSeen(eventId: String): Boolean = eventId in seen
+
+    fun markSeen(eventId: String): Boolean = seen.add(eventId)
+
+    /**
+     * Hands unseen reports for [keys] to [onReport] until cancelled.
+     *
+     * Callers call [markSeen] only after authenticating the event off the relay socket thread so
+     * forged or undecryptable copies cannot poison deduplication and suppress genuine copies.
+     */
     suspend fun follow(keys: Collection<String>, onReport: (NostrEvent) -> Unit): Unit = coroutineScope {
         relays.urls.forEach { url ->
             launch {
@@ -75,7 +84,8 @@ internal class CrewReportSearch(private val relays: Relays) {
 
         fun add(event: NostrEvent) {
             synchronized(this) { oldest = minOf(oldest ?: event.createdAt, event.createdAt) }
-            if (seen.add(event.id)) onReport(event)
+            if (event.id in seen) return
+            onReport(event)
         }
 
         fun finish() {
