@@ -181,4 +181,112 @@ class NostrEventDeduplicatorTest {
             executor.shutdownNow()
         }
     }
+
+    @Test
+    fun `processEvent reject-caches invalid signatures without blocking genuine copy or transient admit rejections`() {
+        val deduplicator = NostrEventDeduplicator(maxCapacity = 10)
+        val identity = NostrIdentity.generate()
+        val genuine = NostrEvent(
+            pubkey = identity.publicKeyHex,
+            createdAt = 1_700_000_002,
+            kind = NostrKind.GIFT_WRAP,
+            tags = listOf(listOf("p", identity.publicKeyHex)),
+            content = "authentic-dm"
+        ).sign(identity.privateKeyHex)
+        val forged = genuine.copy(sig = "00".repeat(64))
+        val altForged = genuine.copy(sig = "11".repeat(64))
+
+        var verifyCount = 0
+        val countingVerify: (NostrEvent) -> Boolean = { candidate ->
+            verifyCount += 1
+            candidate.isValidSignature()
+        }
+        val processed = mutableListOf<NostrEvent>()
+
+        repeat(10) {
+            assertFalse(deduplicator.processEvent(forged, verify = countingVerify) { processed += it })
+        }
+        assertEquals("repeated invalid replays verify once", 1, verifyCount)
+        assertFalse(deduplicator.contains(genuine.id))
+
+        assertFalse(deduplicator.processEvent(altForged, verify = countingVerify) { processed += it })
+        assertFalse(deduplicator.processEvent(altForged, verify = countingVerify) { processed += it })
+        assertEquals("distinct invalid payload verifies once then coalesces", 2, verifyCount)
+
+        deduplicator.clear()
+        assertFalse(deduplicator.processEvent(forged, verify = countingVerify) { processed += it })
+        assertEquals("clear wipes rejected fingerprint cache", 3, verifyCount)
+
+        // Transient admission refusal (such as revoked live-location consent or closed subscription)
+        // must not reject-cache the verified payload.
+        assertFalse(
+            deduplicator.processEvent(
+                genuine,
+                verify = countingVerify,
+                admit = { false }
+            ) { processed += it }
+        )
+        assertEquals(4, verifyCount)
+        assertFalse(deduplicator.contains(genuine.id))
+        assertTrue(processed.isEmpty())
+
+        assertTrue(
+            deduplicator.processEvent(
+                genuine,
+                verify = countingVerify,
+                admit = { true }
+            ) { processed += it }
+        )
+        assertEquals(5, verifyCount)
+        assertEquals(listOf(genuine), processed)
+        assertTrue(deduplicator.contains(genuine.id))
+    }
+
+    @Test
+    fun `processEvent bounds rejected fingerprint cache with access-order LRU eviction`() {
+        assertTrue(
+            runCatching {
+                NostrEventDeduplicator(maxCapacity = 10, maxRejectedFingerprints = 0)
+            }.exceptionOrNull() is IllegalArgumentException
+        )
+
+        val deduplicator = NostrEventDeduplicator(maxCapacity = 10, maxRejectedFingerprints = 2)
+        fun invalid(index: Int) = NostrEvent(
+            id = "forged-$index",
+            pubkey = "pk",
+            createdAt = 1_700_000_000 + index,
+            kind = NostrKind.GIFT_WRAP,
+            tags = emptyList(),
+            content = "bad-$index",
+            sig = "00".repeat(64)
+        )
+        val f1 = invalid(1)
+        val f2 = invalid(2)
+        val f3 = invalid(3)
+
+        var verifyCount = 0
+        val rejectVerify: (NostrEvent) -> Boolean = {
+            verifyCount += 1
+            false
+        }
+
+        assertFalse(deduplicator.processEvent(f1, verify = rejectVerify) {})
+        assertFalse(deduplicator.processEvent(f2, verify = rejectVerify) {})
+        // Refresh f1 so f2 becomes least-recently-used.
+        assertFalse(deduplicator.processEvent(f1, verify = rejectVerify) {})
+        assertEquals(2, verifyCount)
+
+        assertFalse(deduplicator.processEvent(f3, verify = rejectVerify) {})
+        assertEquals(3, verifyCount)
+
+        assertFalse(deduplicator.processEvent(f1, verify = rejectVerify) {})
+        assertFalse(deduplicator.processEvent(f3, verify = rejectVerify) {})
+        assertEquals("refreshed f1 and newest f3 remain cached", 3, verifyCount)
+
+        assertFalse(deduplicator.processEvent(f2, verify = rejectVerify) {})
+        assertEquals("evicted f2 re-verifies once and evicts f1", 4, verifyCount)
+
+        assertFalse(deduplicator.processEvent(f1, verify = rejectVerify) {})
+        assertEquals("evicted f1 re-verifies once", 5, verifyCount)
+    }
 }

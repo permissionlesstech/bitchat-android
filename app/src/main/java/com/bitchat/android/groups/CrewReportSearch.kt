@@ -1,6 +1,7 @@
 package com.bitchat.android.groups
 
 import com.bitchat.android.nostr.NostrEvent
+import com.bitchat.android.util.ByteArrayWrapper
 import java.util.Collections
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.awaitCancellation
@@ -12,7 +13,10 @@ import kotlinx.coroutines.launch
  * with its newest events only, and many reports about some members must not hide the one about
  * whoever is lost.
  */
-internal class CrewReportSearch(private val relays: Relays) {
+internal class CrewReportSearch(
+    private val relays: Relays,
+    private val maxAttemptedFingerprints: Int = MAX_ATTEMPTED_FINGERPRINTS
+) {
     interface Relays {
         val urls: List<String>
 
@@ -30,10 +34,39 @@ internal class CrewReportSearch(private val relays: Relays) {
     }
 
     private val seen = Collections.synchronizedSet(HashSet<String>())
+    private val attemptedFingerprints = object : LinkedHashMap<ByteArrayWrapper, Unit>(
+        INITIAL_ATTEMPTED_CAPACITY,
+        0.75f,
+        true
+    ) {
+        override fun removeEldestEntry(
+            eldest: MutableMap.MutableEntry<ByteArrayWrapper, Unit>?
+        ): Boolean = size > maxAttemptedFingerprints
+    }
+
+    init {
+        require(maxAttemptedFingerprints > 0) { "maxAttemptedFingerprints must be positive" }
+    }
 
     fun isSeen(eventId: String): Boolean = eventId in seen
 
     fun markSeen(eventId: String): Boolean = seen.add(eventId)
+
+    /**
+     * Claims a one-time verification attempt for this exact [event] payload.
+     *
+     * Returns false when [event.id] is already accepted via [markSeen] or the exact same full
+     * event fingerprint is already in the bounded LRU cache (refreshing its recency). A genuine
+     * copy sharing [event.id] with an earlier forged copy hashes to a different fingerprint and
+     * remains eligible until an authentic copy calls [markSeen].
+     */
+    fun claimAttempt(event: NostrEvent): Boolean {
+        if (event.id in seen) return false
+        val fingerprint = event.contentFingerprint()
+        return synchronized(attemptedFingerprints) {
+            attemptedFingerprints.put(fingerprint, Unit) == null
+        }
+    }
 
     /**
      * Hands unseen reports for [keys] to [onReport] until cancelled.
@@ -99,5 +132,10 @@ internal class CrewReportSearch(private val relays: Relays) {
     companion object {
         /** Anyone near can make up reports for a key they heard, so this has to end. */
         const val MAX_PAGES = 40
+
+        /** Caps full-event fingerprints retained to coalesce repeated unauthenticated copies. */
+        const val MAX_ATTEMPTED_FINGERPRINTS = 4_096
+
+        private const val INITIAL_ATTEMPTED_CAPACITY = 64
     }
 }

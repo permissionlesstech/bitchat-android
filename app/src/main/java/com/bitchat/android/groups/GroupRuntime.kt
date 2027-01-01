@@ -15,6 +15,8 @@ import com.bitchat.android.service.notifications.NotificationManager
 import com.bitchat.android.services.ContactIdentityResolver
 import com.bitchat.android.util.hexEncodedString
 import java.util.UUID
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.Flow
@@ -130,7 +132,11 @@ class GroupRuntime private constructor(context: Context) :
                 if (slots.isEmpty()) awaitCancellation()
                 // Deriving a few dozen keys takes a moment.
                 val slotsByKey = withContext(reportReader) { slots.associateBy { it.keys.publicKeyHex } }
-                search.follow(slotsByKey.keys) { event -> readReport(search, event, slotsByKey) }
+                search.follow(slotsByKey.keys) { event ->
+                    readReport(search, event, slotsByKey, scope, reportReader) { slot, report ->
+                        post { crewFinder.onReport(slot, report) }
+                    }
+                }
             }
         }
     }
@@ -161,21 +167,6 @@ class GroupRuntime private constructor(context: Context) :
                 onEose = onStored
             )
             return { relays.unsubscribe(id) }
-        }
-    }
-
-    private fun readReport(
-        search: CrewReportSearch,
-        event: NostrEvent,
-        slotsByKey: Map<String, CrewFindSlot>
-    ) {
-        val slot = CrewFindEvents.recipientHex(event)?.let(slotsByKey::get) ?: return
-        scope.launch(reportReader) {
-            if (search.isSeen(event.id)) return@launch
-            if (!event.isValidSignature()) return@launch
-            val report = CrewFindEvents.open(event, slot) ?: return@launch
-            if (!search.markSeen(event.id)) return@launch
-            post { crewFinder.onReport(slot, report) }
         }
     }
 
@@ -258,6 +249,25 @@ class GroupRuntime private constructor(context: Context) :
 
         /** As many as the default relays answer with at once. [CrewReportSearch] asks for the rest. */
         private const val MAX_REPORTS = 500
+
+        internal fun readReport(
+            search: CrewReportSearch,
+            event: NostrEvent,
+            slotsByKey: Map<String, CrewFindSlot>,
+            scope: CoroutineScope,
+            dispatcher: CoroutineDispatcher,
+            onReport: (CrewFindSlot, ByteArray) -> Unit
+        ) {
+            val slot = CrewFindEvents.recipientHex(event)?.let(slotsByKey::get) ?: return
+            if (!search.claimAttempt(event)) return
+            scope.launch(dispatcher) {
+                if (search.isSeen(event.id)) return@launch
+                if (!event.isValidSignature()) return@launch
+                val report = CrewFindEvents.open(event, slot) ?: return@launch
+                if (!search.markSeen(event.id)) return@launch
+                onReport(slot, report)
+            }
+        }
 
         @Volatile
         private var instance: GroupRuntime? = null

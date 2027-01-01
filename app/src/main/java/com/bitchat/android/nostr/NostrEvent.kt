@@ -1,5 +1,6 @@
 package com.bitchat.android.nostr
 
+import com.bitchat.android.util.ByteArrayWrapper
 import com.bitchat.android.util.toHexString as utilToHexString
 import com.google.gson.Gson
 import com.google.gson.GsonBuilder
@@ -24,6 +25,23 @@ data class NostrEvent(
         private val defaultGson = Gson()
         private val compactGson = GsonBuilder().disableHtmlEscaping().create()
         private val sha256ThreadLocal = ThreadLocal.withInitial { MessageDigest.getInstance("SHA-256") }
+
+        private fun MessageDigest.updateInt(value: Int) {
+            update((value ushr 24).toByte())
+            update((value ushr 16).toByte())
+            update((value ushr 8).toByte())
+            update(value.toByte())
+        }
+
+        private fun MessageDigest.updateString(value: String?) {
+            if (value == null) {
+                updateInt(-1)
+                return
+            }
+            val bytes = value.toByteArray(Charsets.UTF_8)
+            updateInt(bytes.size)
+            update(bytes)
+        }
 
         /**
          * Create from JSON dictionary
@@ -187,6 +205,29 @@ data class NostrEvent(
         } catch (e: Exception) {
             false
         }
+    }
+
+    /**
+     * Computes an injective SHA-256 fingerprint across all fields so callers can coalesce or
+     * reject-cache repeated exact payloads without suppressing a distinct event claiming the same [id].
+     */
+    internal fun contentFingerprint(): ByteArrayWrapper {
+        val digest = requireNotNull(sha256ThreadLocal.get())
+        digest.reset()
+        digest.updateString(id)
+        digest.updateString(pubkey)
+        digest.updateInt(createdAt)
+        digest.updateInt(kind)
+        digest.updateInt(tags.size)
+        for (tag in tags) {
+            digest.updateInt(tag.size)
+            for (item in tag) {
+                digest.updateString(item)
+            }
+        }
+        digest.updateString(content)
+        digest.updateString(sig)
+        return ByteArrayWrapper(digest.digest())
     }
     
     /**

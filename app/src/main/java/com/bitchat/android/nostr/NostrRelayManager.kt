@@ -2105,10 +2105,9 @@ class NostrRelayManager internal constructor(
                     var admittedGeneration = 0L
                     eventDeduplicator.processEvent(
                         response.event,
-                        verify = { event ->
+                        admit = {
                             admittedGeneration = eventDeduplicator.clearGeneration()
-                            event.isValidSignature() &&
-                                activeSubscriptions[response.subscriptionId] === subscriptionInfo &&
+                            activeSubscriptions[response.subscriptionId] === subscriptionInfo &&
                                 isNetworkActionAllowed(subscriptionInfo.liveLocationToken)
                         }
                     ) { event ->

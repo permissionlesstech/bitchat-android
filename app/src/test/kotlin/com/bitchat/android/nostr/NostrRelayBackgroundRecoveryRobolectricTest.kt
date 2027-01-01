@@ -911,7 +911,9 @@ class NostrRelayBackgroundRecoveryRobolectricTest {
             val (honestWs, honestListener) = openRelay(honestUrl)
 
             val forged = genuine.copy(sig = "00".repeat(64))
-            maliciousListener.onMessage(maliciousWs, """["EVENT","$subId",${forged.toJsonString()}]""")
+            repeat(3) {
+                maliciousListener.onMessage(maliciousWs, """["EVENT","$subId",${forged.toJsonString()}]""")
+            }
             dispatcher.scheduler.runCurrent()
             assertTrue("Forged event must not reach subscriber", received.isEmpty())
             assertFalse(NostrEventDeduplicator.getInstance().contains(genuine.id))

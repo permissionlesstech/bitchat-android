@@ -1,6 +1,7 @@
 package com.bitchat.android.nostr
 
 import android.util.Log
+import com.bitchat.android.util.ByteArrayWrapper
 import java.util.concurrent.ConcurrentHashMap
 
 /**
@@ -18,11 +19,14 @@ import java.util.concurrent.ConcurrentHashMap
  * - Memory-bounded to prevent unbounded growth
  */
 class NostrEventDeduplicator(
-    private val maxCapacity: Int = DEFAULT_CAPACITY
+    private val maxCapacity: Int = DEFAULT_CAPACITY,
+    private val maxRejectedFingerprints: Int = DEFAULT_REJECTED_CAPACITY
 ) {
     companion object {
         private const val TAG = "NostrDeduplicator"
         private const val DEFAULT_CAPACITY = com.bitchat.android.util.AppConstants.Nostr.DEFAULT_DEDUP_CAPACITY
+        internal const val DEFAULT_REJECTED_CAPACITY = 4_096
+        private const val INITIAL_REJECTED_CAPACITY = 64
         
         @Volatile
         private var INSTANCE: NostrEventDeduplicator? = null
@@ -59,6 +63,17 @@ class NostrEventDeduplicator(
     // Monotonic generation bumped in clear() so an in-flight verification cannot repopulate a wiped cache
     private var clearGeneration = 0L
 
+    // Bounded access-order LRU of full-event SHA-256 fingerprints that failed cryptographic verification
+    private val rejectedFingerprints = object : LinkedHashMap<ByteArrayWrapper, Unit>(
+        INITIAL_REJECTED_CAPACITY,
+        0.75f,
+        true
+    ) {
+        override fun removeEldestEntry(
+            eldest: MutableMap.MutableEntry<ByteArrayWrapper, Unit>?
+        ): Boolean = size > maxRejectedFingerprints
+    }
+
     // Statistics
     @Volatile
     private var totalChecks = 0L
@@ -68,6 +83,7 @@ class NostrEventDeduplicator(
     private var evictionCount = 0L
     
     init {
+        require(maxRejectedFingerprints > 0) { "maxRejectedFingerprints must be positive" }
         // Initialize the doubly-linked list
         head.next = tail
         tail.prev = head
@@ -93,18 +109,21 @@ class NostrEventDeduplicator(
     /**
      * Process a Nostr event with fail-closed verification before deduplication.
      *
-     * Known event IDs drop in O(1) without re-running [verify]. Unseen events run [verify]
-     * outside [lruLock] and are recorded only if verification passes and [clear] did not run
-     * concurrently, so forged events cannot poison the cache or suppress genuine copies.
+     * Known event IDs drop in O(1) without hashing or running [verify]. Exact replays of events
+     * that failed [verify] short-circuit via a bounded full-event fingerprint LRU cache while
+     * distinct events claiming the same ID remain eligible. Transient policy checks belong in
+     * [admit], which runs after [verify] and is never reject-cached.
      *
      * @param event The Nostr event to process
-     * @param verify Cryptographic authenticity check (defaults to [NostrEvent.isValidSignature])
-     * @param processor Function to call if the event is verified and not a duplicate
-     * @return true if the event was processed, false if it failed verification or was deduplicated
+     * @param verify Pure cryptographic authenticity check (defaults to [NostrEvent.isValidSignature])
+     * @param admit Transient subscription or policy admission check run after [verify]
+     * @param processor Function to call if the event is verified, admitted, and not a duplicate
+     * @return true if the event was processed, false if it failed verification, failed admission, or was deduplicated
      */
     fun processEvent(
         event: NostrEvent,
         verify: (NostrEvent) -> Boolean = NostrEvent::isValidSignature,
+        admit: (NostrEvent) -> Boolean = { true },
         processor: (NostrEvent) -> Unit
     ): Boolean {
         val generation = synchronized(lruLock) {
@@ -112,7 +131,20 @@ class NostrEventDeduplicator(
             if (hitExistingLocked(event.id)) return false
             clearGeneration
         }
-        if (!verify(event)) return false
+        val fingerprint = event.contentFingerprint()
+        synchronized(lruLock) {
+            if (clearGeneration != generation || hitExistingLocked(event.id)) return false
+            if (rejectedFingerprints[fingerprint] != null) return false
+        }
+        if (!verify(event)) {
+            synchronized(lruLock) {
+                if (clearGeneration == generation) {
+                    rejectedFingerprints[fingerprint] = Unit
+                }
+            }
+            return false
+        }
+        if (!admit(event)) return false
         synchronized(lruLock) {
             if (clearGeneration != generation || hitExistingLocked(event.id)) return false
             insertNewLocked(event.id)
@@ -144,6 +176,7 @@ class NostrEventDeduplicator(
         synchronized(lruLock) {
             clearGeneration++
             nodeMap.clear()
+            rejectedFingerprints.clear()
             head.next = tail
             tail.prev = head
             
