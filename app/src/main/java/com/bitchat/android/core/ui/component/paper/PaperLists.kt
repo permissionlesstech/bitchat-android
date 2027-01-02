@@ -238,6 +238,8 @@ fun PaperToggleRow(
                     text = title,
                     style = MaterialTheme.typography.bodyLarge,
                     color = titleColor,
+                    // Measured after the indicator, so a long title wraps and leaves it room.
+                    modifier = Modifier.weight(1f, fill = false),
                 )
                 PaperReveal(statusIndicator, style = PaperRevealStyle.Inline) { shown ->
                     Box(Modifier.padding(start = 8.dp)) { shown() }
