@@ -43,7 +43,7 @@ The following diagram illustrates the structural differences between a standard 
 +-------------------+----------+-------------+-----------------------+------------------+-------------+
 ```
 
-**(*) Note:** A `Route` can be attached to **any** packet type that has a `RecipientID` (flag `HAS_RECIPIENT` set).
+**(*) Note:** A sender can originate a `Route` on **any** packet type that has a `RecipientID` (flag `HAS_RECIPIENT` set) and `TTL > 0`; relayed packets and signature preimages may still carry an attached `Route` with `TTL = 0`.
 
 ### Fixed Header Differences
 
@@ -74,6 +74,12 @@ Topology: `Alice (Sender) -> Bob -> Charlie -> Dave (Recipient)`
 *   Packet `SenderID`: Alice
 *   Packet `RecipientID`: Dave
 *   Packet `Route`: `[Bob, Charlie]` (Count = 2)
+
+### Hop Limit & TTL Bound
+When originating a packet on Android, the sender caps the planned source route to `min(packet.ttl, MESSAGE_TTL_HOPS)` intermediate relays (excluding sender and recipient; `MESSAGE_TTL_HOPS = 7`, so Android's sender ceiling is 7 intermediate relays / 8 links).
+*   **Zero-TTL Packets (`TTL = 0`):** Neighbor-only packets such as `REQUEST_SYNC` send without a source route; any pre-set route is cleared before sending.
+*   **Positive-TTL Packets (`TTL > 0`):** If the shortest confirmed path requires more than `min(packet.ttl, MESSAGE_TTL_HOPS)` intermediate relays, no source route is attached (`route = null`).
+*   **In-Transit & Signing Compatibility:** Each relay reduces `TTL` by at least 1 while preserving the signed `Route` unchanged, so `route.size` may exceed the remaining `TTL` in transit. Reaching `TTL = 0` prevents further relaying while still permitting delivery to the final recipient (for an ordinary packet starting at `TTL = 7`, the seventh intermediate relay decrements `TTL` from 1 to 0 and forwards to the recipient; an intermediate relay receiving `TTL = 0` does not forward). Because `TTL` decrements in transit and signatures serialize with `TTL = 0`, wire decoding accepts routed packets whose `route.size > ttl`.
 
 ---
 

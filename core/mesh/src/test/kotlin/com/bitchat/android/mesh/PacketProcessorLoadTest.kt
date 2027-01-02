@@ -79,7 +79,7 @@ class PacketProcessorLoadTest {
             val routed = invocation.getArgument<RoutedPacket>(0)
             if (routed.packet.timestamp == 0uL) error("synthetic handler failure")
             handled += routed.packet.timestamp
-            Unit
+            true
         }.whenever(delegate).handleMessage(any())
         processor.delegate = delegate
         try {
@@ -103,9 +103,10 @@ class PacketProcessorLoadTest {
             clockMs = { 0L }
         )
         processor.delegate = object : PacketProcessorDelegate by base {
-            override suspend fun handleMessage(routed: RoutedPacket) {
+            override suspend fun handleMessage(routed: RoutedPacket): Boolean {
                 if (routed.packet.timestamp == 0uL) gate.await()
                 handled += routed.packet.timestamp
+                return true
             }
         }
         try {
@@ -132,7 +133,7 @@ class PacketProcessorLoadTest {
         whenever(delegate.validatePacketSecurity(any(), any())).thenReturn(true)
         doAnswer { invocation ->
             handled += invocation.getArgument<RoutedPacket>(0).packet.timestamp
-            Unit
+            true
         }.whenever(delegate).handleMessage(any())
         return delegate
     }

@@ -10,7 +10,6 @@ import com.bitchat.android.geohash.GeohashChannelLevel
 import com.bitchat.android.mesh.MeshService
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.DeliveryStatus
-import com.bitchat.android.nostr.GeohashAliasRegistry
 import com.bitchat.android.nostr.GeohashConversationRegistry
 import com.bitchat.android.nostr.NostrTransport
 import com.bitchat.android.services.ContactIdentityResolver
@@ -85,7 +84,6 @@ class CommandProcessorTest {
     MessageRouter.resetForTesting()
     MessageRouter.disableSchedulerForTesting = false
     GeohashConversationRegistry.clear()
-    GeohashAliasRegistry.clear()
     AppStateStore.clear()
   }
 
@@ -550,8 +548,7 @@ class CommandProcessorTest {
   fun `msg command via MessageRouter updates delivery status for NOSTR and DROPPED routes`() {
     val pubkeyHex = "1234567890abcdef".repeat(4)
     val nostrAlias = "nostr_${pubkeyHex.take(16)}"
-    GeohashConversationRegistry.set(nostrAlias, "s000")
-    GeohashAliasRegistry.put(nostrAlias, pubkeyHex)
+    GeohashConversationRegistry.set(nostrAlias, "s000", pubkeyHex)
     whenever(meshService.myPeerID).thenReturn("1111222233334444")
     whenever(meshService.getPeerNicknames()).thenReturn(mapOf(nostrAlias to "alice"))
 
@@ -644,10 +641,9 @@ class CommandProcessorTest {
     override fun unblockPerson(peerID: String): Boolean = false
     override fun prepareGeohashPrivateChat(pubkeyHex: String): String {
       preparedGeohashPubkeys += pubkeyHex
-      val convKey = "nostr_${pubkeyHex.take(16)}"
+      val convKey = "nostr_${pubkeyHex.lowercase().take(16)}"
       val gh = (chatState.selectedLocationChannel.value as? ChannelID.Location)?.channel?.geohash
-      if (!gh.isNullOrEmpty()) GeohashConversationRegistry.set(convKey, gh)
-      GeohashAliasRegistry.put(convKey, pubkeyHex)
+      GeohashConversationRegistry.set(convKey, gh, pubkeyHex)
       return convKey
     }
     override fun ownGeohashPubkeyHex(geohash: String): String? = ownPubkey
@@ -825,7 +821,7 @@ class CommandProcessorTest {
   @Test
   fun `open geohash DM and account Nostr DM do not cross-route or fall back to mesh squatters`() {
     val openGeoPeer = "nostr_" + "d".repeat(16)
-    GeohashConversationRegistry.set(openGeoPeer, "s000")
+    GeohashConversationRegistry.set(openGeoPeer, "s000", "d".repeat(64))
     chatState.setSelectedLocationChannel(ChannelID.Mesh)
     chatState.setSelectedPrivateChatPeer(openGeoPeer)
     whenever(meshService.getPeerNicknames()).thenReturn(mapOf("deadbeef00001111" to "alice"))
@@ -925,7 +921,7 @@ class CommandProcessorTest {
 
       assertEquals(expectedConvKey, chatState.getSelectedPrivateChatPeerValue())
       assertEquals(geohash, GeohashConversationRegistry.get(expectedConvKey))
-      assertEquals(remoteAlicePubkey, GeohashAliasRegistry.get(expectedConvKey))
+      assertEquals(remoteAlicePubkey, GeohashConversationRegistry.pubkey(expectedConvKey))
       assertEquals(
         DeliveryStatus.Sent,
         chatState.getPrivateChatsValue()[expectedConvKey]?.single()?.deliveryStatus

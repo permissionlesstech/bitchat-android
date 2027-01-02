@@ -8,7 +8,6 @@ import com.bitchat.android.mesh.MeshService
 import com.bitchat.android.mesh.PeerInfo
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.DeliveryStatus
-import com.bitchat.android.nostr.GeohashAliasRegistry
 import com.bitchat.android.nostr.GeohashConversationRegistry
 import com.bitchat.android.nostr.NostrIdentity
 import com.bitchat.android.nostr.NostrPeerInteropStore
@@ -108,7 +107,6 @@ class MessageRouterTest {
         runCatching { FavoritesPersistenceService.resetForTesting() }
         NostrPeerInteropStore.shared.resetForTesting()
         GeohashConversationRegistry.clear()
-        GeohashAliasRegistry.clear()
         DataManager(context).clearAllData()
         AppStateStore.clear()
     }
@@ -916,8 +914,7 @@ class MessageRouterTest {
         val nostrRouter = createRouterWithMocks(nostrTransport = nostrTransport, nostrReady = { true })
         val blockedPubkey = "a1b2c3d4e5f60718".repeat(4)
         val alias = "nostr_${blockedPubkey.take(16)}"
-        GeohashConversationRegistry.set(alias, "s000")
-        GeohashAliasRegistry.put(alias, blockedPubkey)
+        GeohashConversationRegistry.set(alias, "s000", blockedPubkey)
 
         // Unblocked geohash DM routes normally via Nostr.
         assertEquals(

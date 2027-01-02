@@ -16,7 +16,7 @@ import com.bitchat.android.model.PrivateMessagePacket
 import com.bitchat.android.model.ReactionTargets
 import com.bitchat.android.model.ReplyTarget
 import com.bitchat.android.nostr.AccountNostrConversations
-import com.bitchat.android.nostr.GeohashAliasRegistry
+import com.bitchat.android.nostr.GeohashConversationRegistry
 import com.bitchat.android.nostr.NostrIdentityBridge
 import com.bitchat.android.nostr.NostrPeerInteropStore
 import com.bitchat.android.services.ContactDirectory
@@ -171,11 +171,11 @@ class MessageSender @Inject constructor(
     override fun unblockPerson(peerID: String): Boolean = privateChatSession.unblockPerson(peerID)
 
     override fun prepareGeohashPrivateChat(pubkeyHex: String): String {
-        var conversationID = "nostr_${pubkeyHex.take(16)}"
+        var conversationID = "nostr_${pubkeyHex.lowercase().take(16)}"
         geohashSession.startGeohashDM(pubkeyHex) { convKey ->
             conversationID = convKey
         }
-        GeohashAliasRegistry.put(conversationID, pubkeyHex)
+        GeohashConversationRegistry.set(conversationID, null, pubkeyHex)
         return conversationID
     }
 
@@ -460,7 +460,7 @@ class MessageSender @Inject constructor(
                 meshNoiseKeyForPeer = { pid -> mesh.getPeerInfo(pid)?.noisePublicKey },
                 nostrPubHexForAlias = { alias ->
                     NostrPeerInteropStore.shared.accountDmPubkey(alias)
-                        ?: GeohashAliasRegistry.get(alias)
+                        ?: GeohashConversationRegistry.pubkey(alias)
                 },
                 findNoiseKeyForNostr = { key ->
                     FavoritesPersistenceService.shared.findNoiseKey(key)

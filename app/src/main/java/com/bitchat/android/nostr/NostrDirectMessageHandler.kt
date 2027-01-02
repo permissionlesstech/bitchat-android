@@ -1,5 +1,8 @@
 package com.bitchat.android.nostr
 
+import com.bitchat.android.invite.FriendInvite
+import com.bitchat.android.invite.FriendInviteSupport
+import com.bitchat.android.ui.AppStrings
 import com.bitchat.android.ui.appStrings
 import com.bitchat.android.ui.notice
 import android.app.Application
@@ -76,7 +79,8 @@ class NostrDirectMessageHandler(
         senderNickname: String,
         isMutual: Boolean
     ) -> Unit = { _, _, _ -> },
-    private val decryptionDispatcher: CoroutineDispatcher? = null
+    private val decryptionDispatcher: CoroutineDispatcher? = null,
+    private val strings: AppStrings = application.appStrings()
 ) {
     companion object {
         private const val TAG = "NostrDirectMessageHandler"
@@ -384,9 +388,8 @@ class NostrDirectMessageHandler(
         }
 
         repo.putNostrKeyMapping(convKey, senderPubkey)
-        GeohashAliasRegistry.put(convKey, senderPubkey)
         repo.setConversationGeohash(convKey, geohash)
-        GeohashConversationRegistry.set(convKey, geohash)
+        GeohashConversationRegistry.set(convKey, geohash, senderPubkey)
 
         // Ensure sender appears in geohash people list even if they haven't posted publicly yet
         val cached = repo.getCachedNickname(senderPubkey)
@@ -462,11 +465,13 @@ class NostrDirectMessageHandler(
                 val favoriteControl = FavoriteControlMessage.parse(pm.content)
                 if (favoriteControl != null) {
                     val admitted = handleFavoriteControl(
-                        favoriteControl,
-                        conversationID,
-                        senderNickname,
-                        timestamp,
-                        senderPubkey
+                        control = favoriteControl,
+                        rawContent = pm.content,
+                        conversationID = conversationID,
+                        senderNickname = senderNickname,
+                        timestamp = timestamp,
+                        senderPubkey = senderPubkey,
+                        isGeohashDm = isGeohashDm
                     )
                     if (!admitted) return
                     if (!seenStore.hasDelivered(pm.messageID)) {
@@ -657,25 +662,99 @@ class NostrDirectMessageHandler(
 
     private suspend fun handleFavoriteControl(
         control: FavoriteControlMessage,
+        rawContent: String,
         conversationID: String,
         senderNickname: String,
         timestamp: Date,
-        senderPubkey: String
+        senderPubkey: String,
+        isGeohashDm: Boolean
     ): Boolean {
+        if (isGeohashDm) return false
         return try {
-            val senderNpub = control.npub ?: ContactIdentityResolver.npubFromHex(senderPubkey)
-            val noiseKey = senderNpub?.let { FavoritesPersistenceService.shared.findNoiseKey(it) }
-                ?: FavoritesPersistenceService.shared.findNoiseKey(senderPubkey)
+            val normalizedSenderHex = senderPubkey.trim().lowercase()
+            val controlNpub = control.npub
+            if (controlNpub != null) {
+                val claimedHex = ContactIdentityResolver.nostrPubkeyHex(controlNpub)
+                if (claimedHex != normalizedSenderHex) {
+                    Log.w(TAG, "Rejecting Nostr favorite control whose npub does not match sender")
+                    return false
+                }
+            }
+
+            val senderNpub = controlNpub ?: ContactIdentityResolver.npubFromHex(normalizedSenderHex)
+            var acceptedInvite: FriendInvite? = null
+            var noiseKey = senderNpub?.let { FavoritesPersistenceService.shared.findNoiseKey(it) }
+                ?: FavoritesPersistenceService.shared.findNoiseKey(normalizedSenderHex)
+
+            if (control.isFavorite) {
+                val verifiedInvite = FriendInvite.parseFavoriteAcceptancePayload(
+                    content = rawContent.trim(),
+                    expectedSenderPubkeyHex = normalizedSenderHex,
+                    nickname = senderNickname
+                )
+                val isAboutSomeoneElse = noiseKey != null &&
+                    verifiedInvite?.noisePublicKey?.contentEquals(noiseKey) == false
+                if (verifiedInvite != null && !isAboutSomeoneElse) {
+                    val identityManager = FavoritesPersistenceService.shared.identityStateManager
+                    // Messages can come in before the mesh has started.
+                    val myNoiseKey = MeshServiceHolder.unifiedMeshService?.getStaticNoisePublicKey()
+                        ?: identityManager.loadStaticKey()?.second
+                    val fingerprint = verifiedInvite.noiseFingerprint
+                    val isSelf = myNoiseKey == null || myNoiseKey.contentEquals(verifiedInvite.noisePublicKey)
+                    val isBlocked = dataManager.isUserBlocked(fingerprint) ||
+                        dataManager.isGeohashUserBlocked(normalizedSenderHex)
+                    val canBind = !isSelf &&
+                        !isBlocked &&
+                        FriendInviteSupport.canBindNostrIdentityFromUnauthenticatedChannel(
+                            noiseKey = verifiedInvite.noisePublicKey,
+                            signingKey = verifiedInvite.signingPublicKey,
+                            nostrNpub = verifiedInvite.nostrNpub,
+                            hasVerifiedEd25519Binding = verifiedInvite.hasVerifiedEd25519Binding,
+                            favorites = FavoritesPersistenceService.shared,
+                            identityManager = identityManager,
+                            meshService = MeshServiceHolder.unifiedMeshService,
+                            isKnownGroupMember = { fp ->
+                                FriendInviteSupport.isGroupMemberKnown(application, fp)
+                            }
+                        )
+                    if (!canBind) {
+                        Log.w(TAG, "Rejecting Nostr invite acceptance bundle due to policy/conflict")
+                        return false
+                    }
+                    FriendInviteSupport.cacheVerifiedInviteIdentity(
+                        invite = verifiedInvite,
+                        identityManager = identityManager,
+                        peerInteropStore = peerInteropStore
+                    )
+                    FavoritesPersistenceService.shared.updateNostrPublicKeyForPeerID(
+                        verifiedInvite.shortPeerID,
+                        verifiedInvite.nostrNpub
+                    )
+                    noiseKey = verifiedInvite.noisePublicKey
+                    acceptedInvite = verifiedInvite
+                }
+            }
 
             if (noiseKey == null) {
                 Log.w(TAG, "Favorite notification from Nostr sender without known Noise key: ${senderPubkey.take(16)}...")
                 return false
             }
 
+            if (dataManager.isUserBlocked(ContactIdentityResolver.fingerprintHex(noiseKey))) return false
+
             val changed = FavoritesPersistenceService.shared.updatePeerFavoritedUs(noiseKey, control.isFavorite)
             senderNpub?.let { FavoritesPersistenceService.shared.updateNostrPublicKey(noiseKey, it) }
+            acceptedInvite?.takeIf { it.hasVerifiedEd25519Binding }?.let {
+                FavoritesPersistenceService.shared.updateFromInvite(noiseKey, it.nickname, it.signingPublicKey)
+            }
+            val peerFavoritedSet = FavoritesPersistenceService.shared
+                .getAllRelationships()
+                .filter { it.theyFavoritedUs }
+                .map { ContactIdentityResolver.fingerprintHex(it.peerNoisePublicKey) }
+                .toSet()
+            state.setPeerFavoritedUs(peerFavoritedSet)
             if (!changed) return true
-            val targetConversationID = ContactDirectory.canonicalConversationId(conversationID)
+            val targetConversationID = ContactIdentityResolver.contactConversationIdForNoiseKey(noiseKey)
 
             val relationship = FavoritesPersistenceService.shared.getFavoriteStatus(noiseKey)
             val displayName = relationship
@@ -686,7 +765,7 @@ class NostrDirectMessageHandler(
                 content = control.notice(
                     displayName,
                     weFavoriteThem = relationship?.isFavorite == true,
-                    strings = application.appStrings()
+                    strings = strings
                 ),
                 timestamp = timestamp,
                 isPrivate = true,

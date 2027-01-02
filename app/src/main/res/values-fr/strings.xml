@@ -107,6 +107,7 @@
     <string name="crew_compass">Boussole</string>
     <string name="cd_crew_compass">Boussole, fait tourner le radar avec ton téléphone</string>
     <string name="crew_radar_one_pin">Seule la position de %1$s est partagée.</string>
+    <string name="crew_radar_one_seen">Affichez votre position pour voir où était %1$s.</string>
     <string name="crew_radar_center_local">Centré sur toi · non partagé</string>
     <string name="crew_radar_center_member">Distances depuis %1$s</string>
     <string name="crew_radar_center_middle">Centré sur le groupe</string>
@@ -120,7 +121,6 @@
     <string name="cd_crew_radar_summary">Radar du groupe. %1$s</string>
     <string name="cd_crew_radar_member">%1$s, à %2$s, direction %3$s</string>
     <string name="crew_share_title">Partager ma position en direct</string>
-    <string name="crew_share_off_hint">Actualisée toutes les %1$s</string>
     <string name="crew_share_live">Partage en direct</string>
     <string name="cd_crew_share_duration">%1$s. Changer la durée du partage</string>
     <string name="crew_share_locating">Recherche de ta position…</string>
@@ -128,15 +128,21 @@
     <string name="crew_share_unavailable">Position indisponible</string>
     <string name="crew_share_not_sent">Position non envoyée</string>
     <string name="crew_share_duration_1_h">1 h</string>
-    <string name="crew_share_duration_3_h">3 h</string>
+    <string name="crew_share_duration_4_h">4 h</string>
     <string name="crew_share_duration_8_h">8 h</string>
+    <string name="crew_share_duration_24_h">24 h</string>
     <string name="crew_share_duration_until_stopped">Jusqu\'à l\'arrêt</string>
-    <plurals name="cd_crew_share_duration_hours">
+    <plurals name="crew_share_duration_hours">
         <item quantity="one">%d heure</item>
         <item quantity="many">%d heures</item>
         <item quantity="other">%d heures</item>
     </plurals>
-    <string name="crew_share_note">Visible par le groupe uniquement. Effacée %1$s après l\'arrêt.</string>
+    <plurals name="crew_share_for_hours">
+        <item quantity="one">Pendant %d heure</item>
+        <item quantity="many">Pendant %d heures</item>
+        <item quantity="other">Pendant %d heures</item>
+    </plurals>
+    <string name="crew_share_until">jusqu\'à %1$s</string>
     <string name="crew_just_now">à l\'instant</string>
     <plurals name="crew_minutes_left">
         <item quantity="one">encore %d min</item>
@@ -147,16 +153,6 @@
         <item quantity="one">encore %d h</item>
         <item quantity="many">encore %d h</item>
         <item quantity="other">encore %d h</item>
-    </plurals>
-    <plurals name="crew_duration_minutes">
-        <item quantity="one">%d min</item>
-        <item quantity="many">%d min</item>
-        <item quantity="other">%d min</item>
-    </plurals>
-    <plurals name="crew_duration_seconds">
-        <item quantity="one">%d seconde</item>
-        <item quantity="many">%d secondes</item>
-        <item quantity="other">%d secondes</item>
     </plurals>
     <string name="crew_location_needed">Nécessite l\'accès à la position.</string>
     <string name="crew_location_permission_blocked">Accès à la position refusé.</string>
@@ -188,7 +184,12 @@
     <string name="crew_distance_meters">%1$d m</string>
     <string name="crew_distance_kilometers">%1$s km</string>
     <string name="cd_crew_battery">Batterie à %1$d pour cent</string>
-    <string name="crew_privacy_footer">Chiffré · en mémoire uniquement</string>
+    <string name="crew_findable_title">Laisser mon équipe me trouver</string>
+    <string name="crew_findable_note">Les téléphones proches transmettent où vous êtes, même sans réseau ni GPS.</string>
+    <string name="crew_help_find_title">Aider à retrouver les autres</string>
+    <string name="crew_help_find_note">Partage votre position, chiffrée, uniquement avec l’équipe d’une personne proche.</string>
+    <string name="crew_last_seen">Vu pour la dernière fois</string>
+    <string name="crew_privacy_footer">Chiffré · dernière position gardée 24 h</string>
     <string name="crew_direction_n">N</string>
     <string name="crew_direction_ne">NE</string>
     <string name="crew_direction_e">E</string>
@@ -1199,4 +1200,34 @@
     <string name="photo_capture_failed">Impossible de prendre la photo</string>
     <string name="cd_shutter">Prendre une photo ou enregistrer une vidéo</string>
     <string name="cd_stop_recording">Arrêter l\'enregistrement</string>
+    <string name="friend_invite_title">Inviter et ajouter des amis</string>
+    <string name="friend_invite_tab_my_invite">Mon invitation</string>
+    <string name="friend_invite_tab_add_friend">Ajouter un ami</string>
+    <string name="friend_invite_qr_title">Scanne pour m’ajouter</string>
+    <string name="friend_invite_subtitle">Partagez ce lien ou ce code QR avec un ami. En l’ouvrant, vous êtes connectés avec un chiffrement de bout en bout — en ligne via Nostr et hors ligne via le réseau maillé Bluetooth.</string>
+    <string name="friend_invite_share">Partager le lien d’invitation</string>
+    <string name="friend_invite_copy">Copier le lien d’invitation</string>
+    <string name="friend_invite_paste_label">Ou collez un lien d’invitation</string>
+    <string name="friend_invite_add">Ajouter</string>
+    <string name="friend_invite_share_payload">Ajoute-moi (@%1$s) sur bitchat pour discuter en privé — même hors ligne :\n%2$s\n\nTélécharger bitchat : %3$s / %4$s</string>
+    <string name="friend_invite_error_invalid">Ce lien ne semble pas être un lien d’invitation bitchat valide.</string>
+    <string name="friend_invite_error_identity_unavailable">Vos clés d’identité ne sont pas encore prêtes. Réessayez dans un instant.</string>
+    <string name="friend_invite_error_self">C’est votre propre lien d’invitation — partagez-le plutôt avec un ami.</string>
+    <string name="friend_invite_error_blocked">Tu as bloqué cette personne. Débloque-la d’abord dans les Paramètres.</string>
+    <string name="friend_invite_confirm">%1$s t’invite à discuter. Vous serez chacun dans les favoris de l’autre.</string>
+    <string name="group_invite_link">Inviter avec un lien</string>
+    <string name="group_invite_explanation">Partage ceci avec qui doit rejoindre le groupe. Après acceptation, ajoute la personne dans « %1$s ».</string>
+    <string name="group_invite_qr_title">Scanne pour rejoindre</string>
+    <string name="group_invite_share_payload">Rejoins « %1$s » sur bitchat :\n%2$s\n\nTélécharger bitchat : %3$s / %4$s</string>
+    <string name="group_invite_replies">T’ont ajouté</string>
+    <string name="group_invite_confirm">%1$s t’invite dans ce groupe. Accepte pour pouvoir y être ajouté.</string>
+    <string name="group_invite_accept">Accepter</string>
+    <string name="group_invite_accepted">Tu as accepté l’invitation à %1$s. %2$s peut maintenant t’ajouter.</string>
+    <string name="group_invite_error_member">Tu es déjà dans ce groupe.</string>
+    <string name="friend_invite_error_conflict">Ce lien ne correspond pas à la personne que tu connais déjà. Demande-lui-en un nouveau.</string>
+    <string name="channel_share_action">Partager le canal</string>
+    <string name="channel_share_payload">Rejoins le canal #%1$s sur bitchat : bitchat://geohash/%1$s — nouveau sur bitchat ? Télécharge-le sur %2$s / %3$s puis saisis #%1$s dans les canaux localisation.</string>
+    <string name="channel_share_precision_title">Partager un canal de localisation précis ?</string>
+    <string name="channel_share_precision_message">Ce canal couvre une petite zone. Une invitation envoyée par SMS est visible par l’opérateur et les deux appareils — elle révèle un intérêt pour ce lieu, pas seulement que quelqu’un utilise bitchat.</string>
+    <string name="channel_share_precision_confirm">Partager quand même</string>
 </resources>

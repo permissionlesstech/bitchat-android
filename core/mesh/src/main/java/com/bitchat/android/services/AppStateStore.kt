@@ -7,6 +7,7 @@ import com.bitchat.android.model.DeliveryStatus
 import com.bitchat.android.model.MessageAuthor
 import com.bitchat.android.model.MessageReactionCodec
 import com.bitchat.android.model.canBecome
+import com.bitchat.android.nostr.GeohashConversationRegistry
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -82,6 +83,10 @@ object AppStateStore {
     /** Whether the user blocked the sender of a public message. The phone sets this. */
     @Volatile
     private var isPublicSenderBlocked: (BitchatMessage) -> Boolean = { false }
+
+    /** Whether a peer is blocked by peer ID. Defaults to false on Wear. */
+    @Volatile
+    private var peerBlockLookup: (String) -> Boolean = { false }
 
     private val _nickname = MutableStateFlow("")
     val nickname: StateFlow<String> = _nickname.asStateFlow()
@@ -169,11 +174,24 @@ object AppStateStore {
         }
     }
 
+    /** Wires the SharedPreferences-backed sender block checks before persistence initializes. */
+    fun initializeBlockedSenders(context: Context) {
+        val senders = BlockedSenders(context.applicationContext ?: context)
+        isPublicSenderBlocked = senders::sent
+        peerBlockLookup = senders::isBlockedPeer
+    }
+
     fun initializeConversationPersistence(context: Context) {
+        initializeBlockedSenders(context)
         val repository = ConversationRepository.getInstance(context.applicationContext)
         synchronized(this) { attachRepositoryLocked(repository) }
-        isPublicSenderBlocked = BlockedSenders(context.applicationContext)::sent
-        repository.initialize(::restorePrivateConversations)
+        repository.initialize { snapshot ->
+            GeohashConversationRegistry.retainStored(
+                snapshot.chats.keys,
+                ContactDirectory::canonicalConversationId
+            )
+            restorePrivateConversations(snapshot)
+        }
         restoreNearbyHistory(repository)
     }
 
@@ -194,6 +212,7 @@ object AppStateStore {
     ) {
         synchronized(this) { attachRepositoryLocked(repository) }
         this.isPublicSenderBlocked = isPublicSenderBlocked
+        this.peerBlockLookup = { false }
     }
 
     suspend fun awaitConversationPersistence() {
@@ -361,6 +380,9 @@ object AppStateStore {
     private fun isBlocked(msg: BitchatMessage): Boolean =
         msg.author == MessageAuthor.Other && isPublicSenderBlocked(msg)
 
+    /** Returns true if [peerID] is blocked (always false on Wear where no block list is wired). */
+    fun isSenderBlocked(peerID: String): Boolean = peerBlockLookup(peerID)
+
     /**
      * Whether a live stream must not show up in the public chat, because its sender is blocked, the
      * user cleared the chat while it ran, or its finished recording is already there. Whoever is nearby may still want it passed on.
@@ -508,6 +530,26 @@ object AppStateStore {
     fun discardRefusedMedia(message: BitchatMessage) {
         if (message.type !in MEDIA_MESSAGE_TYPES || isPublicMediaPath(message.content)) return
         conversationRepository?.deleteUnusedMedia(message)
+    }
+
+    /** Deletes outgoing channel files dropped from memory when no other timeline or store uses them. */
+    private fun discardUnusedChannelMediaLocked(rows: Collection<BitchatMessage>) {
+        if (privateConversationWritesSuspended || rows.isEmpty()) return
+        val repository = conversationRepository ?: return
+        val candidates = rows.asSequence()
+            .filter { it.author == MessageAuthor.Me && it.type in MEDIA_MESSAGE_TYPES && it.content.isNotBlank() }
+            .distinctBy(BitchatMessage::content)
+            .toList()
+        if (candidates.isEmpty()) return
+        if (candidates.size == 1) {
+            if (!isPublicMediaPath(candidates[0].content)) repository.deleteUnusedMedia(candidates[0])
+            return
+        }
+        val activePaths = HashSet<String>()
+        for (messages in sequenceOf(_publicMessages.value) + _channelMessages.value.values) {
+            for (msg in messages) if (msg.type in MEDIA_MESSAGE_TYPES) activePaths.add(msg.content)
+        }
+        candidates.forEach { if (it.content !in activePaths) repository.deleteUnusedMedia(it) }
     }
 
     /** Whether a public message shows the file at [path], even if the system deleted it since. */
@@ -660,7 +702,10 @@ object AppStateStore {
     fun removePublicMessage(messageID: String) {
         synchronized(this) {
             val row = _publicMessages.value.firstOrNull { it.id == messageID }
-            if (row != null) return removePublicRowsLocked(listOf(row))
+            if (row != null) {
+                return if (isBlocked(row)) deletePublicRowsLocked(listOf(row))
+                else removePublicRowsLocked(listOf(row))
+            }
             val restore = nearbyRestore ?: return
             if (restore.done.count > 0) {
                 restore.removedIDs.add(messageID)
@@ -694,25 +739,35 @@ object AppStateStore {
             } ?: canonicalID
             val messages = map[matchingKey].orEmpty().toMutableList()
             val index = messages.indexOfFirst { it.id == msg.id }
-            val contentChanged = index >= 0 && messages[index].content != msg.content
+            val previous = messages.getOrNull(index)
+            val contentChanged = previous != null && previous.content != msg.content
             if (index >= 0) {
                 messages[index] = msg
             } else {
+                if (msg.id in seenMessageIds) return
                 messages += msg
                 seenMessageIds.add(msg.id)
             }
             map[matchingKey] = messages
             _privateMessages.value = ContactDirectory.canonicalizePrivateChats(map)
+            val aliases = privateConversationAliases(peerID, canonicalID)
             conversationRepository?.upsertMessage(
                 conversationID = canonicalID,
-                aliases = privateConversationAliases(peerID, canonicalID),
+                aliases = aliases,
                 displayName = ContactDirectory.resolve(canonicalID).displayName,
                 message = msg,
                 isRead = forceRead || isReadOnArrival(canonicalID, msg)
             )
             // The stored row keeps the first content it was given, which for a live recording is the
             // partial file that is gone by now.
-            if (contentChanged) conversationRepository?.replaceMessageContent(msg.id, msg.content)
+            if (previous != null && contentChanged) {
+                conversationRepository?.replaceMessageContent(
+                    expected = previous,
+                    content = msg.content,
+                    conversationID = canonicalID,
+                    aliases = aliases
+                )
+            }
         }
     }
 
@@ -735,7 +790,11 @@ object AppStateStore {
             val matchingKey = map.keys.firstOrNull {
                 ContactDirectory.canonicalConversationId(it).equals(canonicalID, ignoreCase = true)
             } ?: canonicalID
-            val messages = map[matchingKey].orEmpty()
+            val existingMessages = map[matchingKey].orEmpty()
+            if (existingMessages.none { it.id == replacement.id } && replacement.id in seenMessageIds) {
+                return
+            }
+            val messages = existingMessages
                 .filterNot { it.id == replacement.id }
                 .toMutableList()
             val index = messages.indexOfFirst { it.id == oldID }
@@ -901,24 +960,57 @@ object AppStateStore {
         }
     }
 
+    fun conversationIdForPrivateMessage(message: BitchatMessage): String? = synchronized(this) {
+        _privateMessages.value.entries.firstOrNull { (_, messages) ->
+            messages.any { it.matchesContentReplacementTarget(message, allowLiveVoiceFallback = false) }
+        }?.key?.let(ContactDirectory::canonicalConversationId)
+    }
+
     /**
      * Points a received media message at its downloaded file. Returns false if the change could not
      * be stored or the message no longer exists; the caller then still owns the file. Once stored,
      * the file belongs to the message even if this process's view of it was cleared meanwhile.
      */
-    suspend fun replacePrivateMessageContent(messageID: String, content: String): Boolean {
+    suspend fun replacePrivateMessageContent(
+        expected: BitchatMessage,
+        content: String,
+        conversationID: String? = null
+    ): Boolean {
+        val canonicalID = conversationID?.let(ContactDirectory::canonicalConversationId)
+        val aliases = if (conversationID != null && canonicalID != null) {
+            privateConversationAliases(conversationID, canonicalID)
+        } else {
+            emptySet()
+        }
         val (repository, generation) = synchronized(this) {
             if (privateConversationWritesSuspended) return false
             conversationRepository to privateConversationGeneration
         }
-        if (repository?.replaceMessageContentAndWait(messageID, content) != true) return false
+        if (repository?.replaceMessageContentAndWait(expected, content, canonicalID, aliases) != true) {
+            return false
+        }
         synchronized(this) {
             if (generation != privateConversationGeneration) return true
-            _privateMessages.value = _privateMessages.value.mapValues { (_, messages) ->
-                if (messages.none { it.id == messageID }) {
+            _privateMessages.value = _privateMessages.value.mapValues { (key, messages) ->
+                val sameConversation = canonicalID == null ||
+                    ContactDirectory.canonicalConversationId(key).equals(canonicalID, ignoreCase = true)
+                if (!sameConversation || messages.none {
+                        it.matchesContentReplacementTarget(
+                            expected,
+                            allowLiveVoiceFallback = canonicalID != null
+                        )
+                    }
+                ) {
                     messages
                 } else {
-                    messages.map { if (it.id == messageID) it.copy(content = content) else it }
+                    messages.map {
+                        if (it.matchesContentReplacementTarget(
+                                expected,
+                                allowLiveVoiceFallback = canonicalID != null
+                            )
+                        ) it.copy(content = content)
+                        else it
+                    }
                 }
             }
         }
@@ -1235,7 +1327,7 @@ object AppStateStore {
         )
     }
 
-    fun removePrivateMessage(messageID: String) {
+    fun removePrivateMessage(messageID: String, deleteFromStoreIfUnloaded: Boolean = false) {
         synchronized(this) {
             val updated = _privateMessages.value.toMutableMap()
             var changed = false
@@ -1251,7 +1343,12 @@ object AppStateStore {
                     changed = true
                 }
             }
-            if (!changed) return
+            if (!changed) {
+                if (deleteFromStoreIfUnloaded && !privateConversationWritesSuspended) {
+                    conversationRepository?.deleteMessage(messageID)
+                }
+                return
+            }
             conversationRepository?.deleteMessage(messageID)
             _privateMessages.value = updated
             val retainedConversationIDs = updated.keys
@@ -1290,19 +1387,50 @@ object AppStateStore {
         }
     }
 
-    fun addChannelMessage(channel: String, msg: BitchatMessage) {
-        synchronized(this) {
+    fun addChannelMessage(
+        channel: String,
+        msg: BitchatMessage,
+        requiredMessageID: String? = null
+    ): Boolean {
+        return synchronized(this) {
+            if (requiredMessageID != null &&
+                _channelMessages.value[channel]?.any { it.id == requiredMessageID } != true
+            ) return@synchronized false
             if (seenMessageIds.contains(msg.id) ||
                 _channelMessages.value[channel].orEmpty().any { it.id == msg.id }
-            ) return
+            ) return@synchronized false
             rememberPublicMessageID(msg.id)
             val map = _channelMessages.value.toMutableMap()
-            val list = appendPublicMessage(map.remove(channel).orEmpty(), msg)
-            map[channel] = list
-            while (map.size > MAX_RETAINED_CHANNEL_TIMELINES) map.remove(map.keys.first())
+            val previous = map.remove(channel).orEmpty()
+            val overflow = previous.dropLast(MAX_PUBLIC_TIMELINE_MESSAGES - 1)
+            map[channel] = appendPublicMessage(previous, msg)
+            val dropped = if (map.size <= MAX_RETAINED_CHANNEL_TIMELINES) overflow else buildList {
+                addAll(overflow)
+                while (map.size > MAX_RETAINED_CHANNEL_TIMELINES) map.remove(map.keys.first())?.let(::addAll)
+            }
             _channelMessages.value = map
+            discardUnusedChannelMediaLocked(dropped)
+            true
         }
     }
+
+    fun replaceFailedChannelMessage(channel: String, replacedID: String, msg: BitchatMessage): Boolean =
+        synchronized(this) {
+            val existing = _channelMessages.value[channel] ?: return@synchronized false
+            val index = existing.indexOfFirst { it.id == replacedID && it.deliveryStatus is DeliveryStatus.Failed }
+            if (index < 0) return@synchronized false
+            if (seenMessageIds.contains(msg.id) || existing.any { it.id == msg.id }) return@synchronized false
+            seenMessageIds.remove(replacedID)
+            rememberPublicMessageID(msg.id)
+            val map = _channelMessages.value.toMutableMap()
+            map.remove(channel)
+            map[channel] = existing.toMutableList().apply {
+                removeAt(index)
+                add(msg)
+            }
+            _channelMessages.value = map
+            true
+        }
 
     /** Records the ID a published location-channel message is known by on other devices. */
     fun setChannelMessageWireID(channel: String, messageID: String, wireMessageID: String) {
@@ -1385,8 +1513,9 @@ object AppStateStore {
     fun clearChannelMessages(channel: String, remove: Boolean = false) {
         synchronized(this) {
             val messages = _channelMessages.value.toMutableMap()
-            if (remove) messages.remove(channel) else if (channel in messages) messages[channel] = emptyList()
+            val dropped = if (remove) messages.remove(channel) else if (channel in messages) messages.put(channel, emptyList()) else null
             _channelMessages.value = messages
+            dropped?.let(::discardUnusedChannelMediaLocked)
         }
     }
 
@@ -1471,6 +1600,7 @@ object AppStateStore {
             }
 
             merged.values.flatten().forEach { seenMessageIds.add(it.id) }
+            seenMessageIds.addAll(snapshot.storedMessageIDs)
             seenMessageIds.addAll(snapshot.deletedMessageIDs)
             _privateConversationDisplayNames.value =
                 snapshot.displayNames + _privateConversationDisplayNames.value

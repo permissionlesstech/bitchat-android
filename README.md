@@ -16,12 +16,14 @@ This is the Android implementation of bitchat, fully protocol-compatible with th
 
 <table>
   <tr>
-    <th>Offline mesh conversation</th>
-    <th>Geohash globe picker</th>
+    <td><img src="docs/screenshots/readme-mesh-chat.png" alt="Mesh chat with nearby people, a photo, reactions and a reply" width="270"/></td>
+    <td><img src="docs/screenshots/readme-geohash-globe.png" alt="Globe at night with glowing geohash chats all over the Americas and Europe" width="270"/></td>
+    <td><img src="docs/screenshots/readme-crew-radar.png" alt="Crew radar with six friends placed around you by distance and direction" width="270"/></td>
   </tr>
   <tr>
-    <td><img src="docs/screenshots/readme-mesh-chat.png" alt="Active four-peer Bitchat mesh conversation with an image, voice messages, and text messages" width="360"/></td>
-    <td><img src="docs/screenshots/readme-geohash-globe.png" alt="Bitchat geohash location picker showing the whole Earth and geohash grid" width="360"/></td>
+    <td><img src="docs/screenshots/readme-walkie-talkie.png" alt="Walkie-talkie in a group while a friend is talking live" width="270"/></td>
+    <td><img src="docs/screenshots/readme-private-chat.png" alt="End-to-end encrypted private chat with a photo of a cat and a voice note" width="270"/></td>
+    <td><img src="docs/screenshots/readme-themes.png" alt="The same chat in the light Paper and the dark Matrix style" width="270"/></td>
   </tr>
 </table>
 

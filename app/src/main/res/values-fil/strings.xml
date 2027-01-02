@@ -105,6 +105,7 @@
     <string name="crew_compass">Kompas</string>
     <string name="cd_crew_compass">Kompas, iniikot ang radar kasabay ng telepono mo</string>
     <string name="crew_radar_one_pin">Si %1$s lang ang nagbabahagi.</string>
+    <string name="crew_radar_one_seen">Ipakita ang posisyon mo para makita kung nasaan si %1$s noon.</string>
     <string name="crew_radar_center_local">Nakasentro sa iyo · hindi ibinabahagi</string>
     <string name="crew_radar_center_member">Mga distansya mula kay %1$s</string>
     <string name="crew_radar_center_middle">Nakasentro sa barkada</string>
@@ -117,7 +118,6 @@
     <string name="cd_crew_radar_summary">Radar ng barkada. %1$s</string>
     <string name="cd_crew_radar_member">%1$s, %2$s sa gawing %3$s</string>
     <string name="crew_share_title">Ibahagi ang live na lokasyon</string>
-    <string name="crew_share_off_hint">Nag-a-update kada %1$s</string>
     <string name="crew_share_live">Ibinabahagi nang live</string>
     <string name="cd_crew_share_duration">%1$s. Baguhin kung gaano katagal ibabahagi</string>
     <string name="crew_share_locating">Hinahanap ang lokasyon mo…</string>
@@ -125,14 +125,19 @@
     <string name="crew_share_unavailable">Hindi available ang lokasyon</string>
     <string name="crew_share_not_sent">Hindi naipadala ang lokasyon</string>
     <string name="crew_share_duration_1_h">1 oras</string>
-    <string name="crew_share_duration_3_h">3 oras</string>
+    <string name="crew_share_duration_4_h">4 oras</string>
     <string name="crew_share_duration_8_h">8 oras</string>
+    <string name="crew_share_duration_24_h">24 oras</string>
     <string name="crew_share_duration_until_stopped">Hanggang itigil</string>
-    <plurals name="cd_crew_share_duration_hours">
+    <plurals name="crew_share_duration_hours">
         <item quantity="one">%d oras</item>
         <item quantity="other">%d oras</item>
     </plurals>
-    <string name="crew_share_note">Para sa grupo lang. Mawawala %1$s pagkatapos mong tumigil.</string>
+    <plurals name="crew_share_for_hours">
+        <item quantity="one">Sa loob ng %d oras</item>
+        <item quantity="other">Sa loob ng %d oras</item>
+    </plurals>
+    <string name="crew_share_until">hanggang %1$s</string>
     <string name="crew_just_now">ngayon lang</string>
     <plurals name="crew_minutes_left">
         <item quantity="one">%d min na lang</item>
@@ -141,14 +146,6 @@
     <plurals name="crew_hours_left">
         <item quantity="one">%d oras na lang</item>
         <item quantity="other">%d oras na lang</item>
-    </plurals>
-    <plurals name="crew_duration_minutes">
-        <item quantity="one">%d min</item>
-        <item quantity="other">%d min</item>
-    </plurals>
-    <plurals name="crew_duration_seconds">
-        <item quantity="one">%d segundo</item>
-        <item quantity="other">%d segundo</item>
     </plurals>
     <string name="crew_location_needed">Kailangan ng pahintulot sa lokasyon.</string>
     <string name="crew_location_permission_blocked">Hindi pinayagan ang lokasyon.</string>
@@ -180,7 +177,12 @@
     <string name="crew_distance_meters">%1$d m</string>
     <string name="crew_distance_kilometers">%1$s km</string>
     <string name="cd_crew_battery">Baterya %1$d porsyento</string>
-    <string name="crew_privacy_footer">Naka-encrypt · nasa memory lang</string>
+    <string name="crew_findable_title">Hayaang mahanap ako ng crew ko</string>
+    <string name="crew_findable_note">Ipinapasa ng mga kalapit na telepono kung nasaan ka, kahit walang signal o GPS.</string>
+    <string name="crew_help_find_title">Tumulong na mahanap ang iba</string>
+    <string name="crew_help_find_note">Ibinabahagi ang lokasyon mo, naka-encrypt, sa crew lang ng taong malapit sa iyo.</string>
+    <string name="crew_last_seen">Huling nakita</string>
+    <string name="crew_privacy_footer">Naka-encrypt · 24 oras ang huling nakita</string>
     <string name="crew_direction_n">H</string>
     <string name="crew_direction_ne">HS</string>
     <string name="crew_direction_e">S</string>
@@ -1187,4 +1189,34 @@
     <string name="photo_capture_failed">Hindi makakuha ng larawan</string>
     <string name="cd_shutter">Kumuha ng larawan o mag-record ng video</string>
     <string name="cd_stop_recording">Itigil ang pagre-record</string>
+    <string name="friend_invite_title">Mag-imbita at Magdagdag ng Kaibigan</string>
+    <string name="friend_invite_tab_my_invite">Aking Imbitasyon</string>
+    <string name="friend_invite_tab_add_friend">Magdagdag ng Kaibigan</string>
+    <string name="friend_invite_qr_title">I-scan para idagdag ako</string>
+    <string name="friend_invite_subtitle">Ibahagi ang link o QR na ito sa isang kaibigan. Ang pag-tap dito ay mag-uugnay sa inyo gamit ang end-to-end encryption — online sa pamamagitan ng Nostr at offline sa pamamagitan ng Bluetooth mesh.</string>
+    <string name="friend_invite_share">Ibahagi ang Link ng Imbitasyon</string>
+    <string name="friend_invite_copy">Kopyahin ang Link ng Imbitasyon</string>
+    <string name="friend_invite_paste_label">O mag-paste ng link ng imbitasyon</string>
+    <string name="friend_invite_add">Idagdag</string>
+    <string name="friend_invite_share_payload">Idagdag ako (@%1$s) sa bitchat para makapag-chat nang pribado — kahit offline:\n%2$s\n\nKunin ang bitchat: %3$s / %4$s</string>
+    <string name="friend_invite_error_invalid">Mukhang hindi iyan wastong link ng imbitasyon sa bitchat.</string>
+    <string name="friend_invite_error_identity_unavailable">Hindi pa handa ang iyong mga identity key. Subukan muli pagkalipas ng ilang sandali.</string>
+    <string name="friend_invite_error_self">Sarili mong link ng imbitasyon iyan — ibahagi ito sa isang kaibigan sa halip.</string>
+    <string name="friend_invite_error_blocked">Na-block mo ang taong ito. I-unblock muna siya sa Mga setting.</string>
+    <string name="friend_invite_confirm">Iniimbitahan ka ni %1$s na mag-chat. Magiging paborito ninyo ang isa\'t isa.</string>
+    <string name="group_invite_link">Mag-imbita gamit ang link</string>
+    <string name="group_invite_explanation">Ibahagi ito sa mga dapat sumali. Kapag tinanggap nila, idagdag sila sa “%1$s”.</string>
+    <string name="group_invite_qr_title">I-scan para sumali</string>
+    <string name="group_invite_share_payload">Sumali sa “%1$s” sa bitchat:\n%2$s\n\nKunin ang bitchat: %3$s / %4$s</string>
+    <string name="group_invite_replies">Nagdagdag sa iyo</string>
+    <string name="group_invite_confirm">Iniimbitahan ka ni %1$s sa grupong ito. Tanggapin para maidagdag ka niya.</string>
+    <string name="group_invite_accept">Tanggapin</string>
+    <string name="group_invite_accepted">Tinanggap mo ang imbitasyon sa %1$s. Maaari ka nang idagdag ni %2$s.</string>
+    <string name="group_invite_error_member">Nasa grupong ito ka na.</string>
+    <string name="friend_invite_error_conflict">Hindi tugma ang link na ito sa taong kilala mo na. Humingi sa kanya ng bago.</string>
+    <string name="channel_share_action">I-share ang channel</string>
+    <string name="channel_share_payload">Sumali sa #%1$s channel sa bitchat: bitchat://geohash/%1$s — bago sa bitchat? Kunin ito sa %2$s / %3$s tapos i-type ang #%1$s sa mga channel ng lokasyon.</string>
+    <string name="channel_share_precision_title">I-share ang isang precise na location channel?</string>
+    <string name="channel_share_precision_message">Maliit na lugar ang saklaw ng channel na ito. Ang invite sa SMS ay makikita ng carrier at ng parehong device — inilalantad nito ang interes sa lugar na iyon, hindi lang na may gumagamit ng bitchat.</string>
+    <string name="channel_share_precision_confirm">I-share pa rin</string>
 </resources>

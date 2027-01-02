@@ -10,7 +10,7 @@ import com.bitchat.android.model.MessageReactionCodec
 import com.bitchat.android.mesh.PeerFingerprintManager
 import com.bitchat.android.mesh.MeshService
 import com.bitchat.android.nostr.AccountNostrConversations
-import com.bitchat.android.nostr.GeohashAliasRegistry
+import com.bitchat.android.nostr.GeohashConversationRegistry
 import com.bitchat.android.services.ContactDirectory
 import com.bitchat.android.services.ContactIdentityResolver
 
@@ -191,7 +191,7 @@ class PrivateChatManager(
                 ?.let { add(it.lowercase()) }
             resolution?.nostrPubkey?.let(ContactIdentityResolver::nostrPubkeyHex)
                 ?.let { add(it.lowercase()) }
-            GeohashAliasRegistry.get(peerID)?.let(ContactIdentityResolver::nostrPubkeyHex)
+            GeohashConversationRegistry.pubkey(peerID)?.let(ContactIdentityResolver::nostrPubkeyHex)
                 ?.let { add(it.lowercase()) }
         }
     }
@@ -298,23 +298,29 @@ class PrivateChatManager(
         if (fingerprint != null) {
             dataManager.addBlockedUser(fingerprint)
             messageManager.removeBlockedPublicMessages()
+            val resolvedMeshPeerID = runCatching { ContactDirectory.resolve(peerID).meshPeerID }.getOrNull()
+            val deterministicPeerID = fingerprint.takeIf { it.length >= 16 }?.take(16)?.lowercase()
+            val peerIDs = listOfNotNull(peerID, resolvedMeshPeerID, deterministicPeerID)
+            runCatching {
+                com.bitchat.android.features.voice.LiveVoiceManager.tryGetInstance()?.discardPeer(peerIDs)
+            }
+            runCatching {
+                com.bitchat.android.features.video.LiveVideoManager.tryGetInstance()?.discardPeer(peerIDs)
+            }
             runCatching {
                 com.bitchat.android.services.MessageRouter.tryGetInstance()?.cancelOutboxFor(peerID)
             }
             runCatching {
                 val gossip = com.bitchat.android.service.MeshServiceHolder.sharedGossipSyncManager
                 gossip?.removePublicMessagesFrom(peerID)
-                val resolvedMeshPeerID = ContactDirectory.resolve(peerID).meshPeerID
                 if (resolvedMeshPeerID != null && !resolvedMeshPeerID.equals(peerID, ignoreCase = true)) {
                     gossip?.removePublicMessagesFrom(resolvedMeshPeerID)
                 }
-                if (fingerprint.length >= 16) {
-                    val deterministicPeerID = fingerprint.take(16).lowercase()
-                    if (!deterministicPeerID.equals(peerID, ignoreCase = true) &&
-                        !deterministicPeerID.equals(resolvedMeshPeerID, ignoreCase = true)
-                    ) {
-                        gossip?.removePublicMessagesFrom(deterministicPeerID)
-                    }
+                if (deterministicPeerID != null &&
+                    !deterministicPeerID.equals(peerID, ignoreCase = true) &&
+                    !deterministicPeerID.equals(resolvedMeshPeerID, ignoreCase = true)
+                ) {
+                    gossip?.removePublicMessagesFrom(deterministicPeerID)
                 }
             }
 

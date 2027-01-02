@@ -48,6 +48,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.input.pointer.changedToUp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -231,9 +232,13 @@ internal fun WalkieKey(
                         while (true) {
                             val event = awaitPointerEvent()
                             val change = event.changes.firstOrNull { it.id == first.id } ?: break
+                            if (!change.pressed) {
+                                lifted = change.changedToUp()
+                                change.consume()
+                                break
+                            }
                             // Swallow the whole gesture so the sheet never drags underneath a hold.
                             change.consume()
-                            if (!change.pressed) break
                             if (!started) continue
                             val nowArmed = WalkieTalkieRules.isCancelGestureOffKey(
                                 change.position.x,
@@ -247,10 +252,9 @@ internal fun WalkieKey(
                                 latestOnCancel(armed)
                             }
                         }
-                        lifted = true
                     } finally {
                         fingerDown = false
-                        // A gesture torn down mid-hold (the key leaving the screen) drops the audio.
+                        // A gesture cancelled or torn down mid-hold drops the audio.
                         if (started) latestOnRelease(armed || !lifted)
                     }
                 }

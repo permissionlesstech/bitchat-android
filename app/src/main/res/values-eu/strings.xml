@@ -105,6 +105,7 @@
     <string name="crew_compass">Norabidea</string>
     <string name="cd_crew_compass">Norabidea, iparrorratzak radarra telefonoarekin batera biratzen du</string>
     <string name="crew_radar_one_pin">%1$s bakarrik ari da partekatzen.</string>
+    <string name="crew_radar_one_seen">Erakutsi zure kokapena %1$s non zegoen ikusteko.</string>
     <string name="crew_radar_center_local">Zu zaude erdian · partekatu gabe</string>
     <string name="crew_radar_center_member">Distantziak %1$s erabiltzailearengandik</string>
     <string name="crew_radar_center_middle">Koadrila erdian</string>
@@ -117,7 +118,6 @@
     <string name="cd_crew_radar_summary">Koadrila-radarra. %1$s</string>
     <string name="cd_crew_radar_member">%1$s, %2$s %3$s</string>
     <string name="crew_share_title">Partekatu zuzeneko kokapena</string>
-    <string name="crew_share_off_hint">Eguneratze-tartea: %1$s</string>
     <string name="crew_share_live">Zuzenean partekatzen</string>
     <string name="cd_crew_share_duration">%1$s. Aldatu zenbat denboraz partekatu</string>
     <string name="crew_share_locating">Zure kokapena bilatzen…</string>
@@ -125,14 +125,19 @@
     <string name="crew_share_unavailable">Kokapena ez dago erabilgarri</string>
     <string name="crew_share_not_sent">Kokapena ez da bidali</string>
     <string name="crew_share_duration_1_h">1 h</string>
-    <string name="crew_share_duration_3_h">3 h</string>
+    <string name="crew_share_duration_4_h">4 h</string>
     <string name="crew_share_duration_8_h">8 h</string>
+    <string name="crew_share_duration_24_h">24 h</string>
     <string name="crew_share_duration_until_stopped">Gelditu arte</string>
-    <plurals name="cd_crew_share_duration_hours">
+    <plurals name="crew_share_duration_hours">
         <item quantity="one">ordubete</item>
         <item quantity="other">%d ordu</item>
     </plurals>
-    <string name="crew_share_note">Taldearentzat soilik. Gelditu eta %1$s geroago desagertzen da.</string>
+    <plurals name="crew_share_for_hours">
+        <item quantity="one">Ordubetez</item>
+        <item quantity="other">%d orduz</item>
+    </plurals>
+    <string name="crew_share_until">%1$s arte</string>
     <string name="crew_just_now">oraintxe</string>
     <plurals name="crew_minutes_left">
         <item quantity="one">%d min falta da</item>
@@ -141,14 +146,6 @@
     <plurals name="crew_hours_left">
         <item quantity="one">%d h falta da</item>
         <item quantity="other">%d h falta dira</item>
-    </plurals>
-    <plurals name="crew_duration_minutes">
-        <item quantity="one">%d min</item>
-        <item quantity="other">%d min</item>
-    </plurals>
-    <plurals name="crew_duration_seconds">
-        <item quantity="one">segundo %d</item>
-        <item quantity="other">%d segundo</item>
     </plurals>
     <string name="crew_location_needed">Kokapen-baimena behar da.</string>
     <string name="crew_location_permission_blocked">Kokapena ukatuta.</string>
@@ -180,7 +177,12 @@
     <string name="crew_distance_meters">%1$d m</string>
     <string name="crew_distance_kilometers">%1$s km</string>
     <string name="cd_crew_battery">Bateria ehuneko %1$d</string>
-    <string name="crew_privacy_footer">Zifratua · memorian soilik</string>
+    <string name="crew_findable_title">Utzi nire taldeari ni aurkitzen</string>
+    <string name="crew_findable_note">Inguruko telefonoek non zauden jakinarazten dute, baita seinalerik edo GPSrik gabe ere.</string>
+    <string name="crew_help_find_title">Lagundu besteak aurkitzen</string>
+    <string name="crew_help_find_note">Zure kokapena zifratuta partekatzen du, gertu duzun norbaiten taldearekin soilik.</string>
+    <string name="crew_last_seen">Azkenekoz ikusia</string>
+    <string name="crew_privacy_footer">Zifratua · azken kokapena 24 orduz</string>
     <string name="crew_direction_n">I</string>
     <string name="crew_direction_ne">IE</string>
     <string name="crew_direction_e">E</string>
@@ -1187,4 +1189,34 @@
     <string name="photo_capture_failed">Ezin izan da argazkia atera</string>
     <string name="cd_shutter">Atera argazki bat edo grabatu bideoa</string>
     <string name="cd_stop_recording">Gelditu grabaketa</string>
+    <string name="friend_invite_title">Gonbidatu eta gehitu lagunak</string>
+    <string name="friend_invite_tab_my_invite">Nire gonbidapena</string>
+    <string name="friend_invite_tab_add_friend">Gehitu laguna</string>
+    <string name="friend_invite_qr_title">Eskaneatu ni gehitzeko</string>
+    <string name="friend_invite_subtitle">Partekatu esteka edo QR hau lagun batekin. Sakatzean muturretik muturrerako zifratzearekin konektatzen zaituzte — sarean Nostr bidez eta lineaz kanpo Bluetooth mesh bidez.</string>
+    <string name="friend_invite_share">Partekatu gonbidapen-esteka</string>
+    <string name="friend_invite_copy">Kopiatu gonbidapen-esteka</string>
+    <string name="friend_invite_paste_label">Edo itsatsi gonbidapen-esteka bat</string>
+    <string name="friend_invite_add">Gehitu</string>
+    <string name="friend_invite_share_payload">Gehitu nazazu (@%1$s) bitchat-en pribatuan hitz egiteko — baita lineaz kanpo ere:\n%2$s\n\nLortu bitchat: %3$s / %4$s</string>
+    <string name="friend_invite_error_invalid">Ez dirudi baliozko bitchat gonbidapen-esteka bat denik.</string>
+    <string name="friend_invite_error_identity_unavailable">Zure identitate-gakoak ez daude prest oraindik. Saiatu berriro une batean.</string>
+    <string name="friend_invite_error_self">Hori zure gonbidapen-esteka da — partekatu lagun batekin horren ordez.</string>
+    <string name="friend_invite_error_blocked">Pertsona hau blokeatu duzu. Desblokeatu lehenik Ezarpenetan.</string>
+    <string name="friend_invite_confirm">%1$s erabiltzaileak txateatzera gonbidatu zaitu. Elkarren gogoko izango zarete.</string>
+    <string name="group_invite_link">Gonbidatu esteka batekin</string>
+    <string name="group_invite_explanation">Partekatu hau sartu behar dutenekin. Onartzen dutenean, gehitu “%1$s” atalean.</string>
+    <string name="group_invite_qr_title">Eskaneatu sartzeko</string>
+    <string name="group_invite_share_payload">Sartu “%1$s” taldean bitchat-en:\n%2$s\n\nLortu bitchat: %3$s / %4$s</string>
+    <string name="group_invite_replies">Gehitu zaituzte</string>
+    <string name="group_invite_confirm">%1$s erabiltzaileak talde honetara gonbidatu zaitu. Onartu, eta gehitu ahal izango zaitu.</string>
+    <string name="group_invite_accept">Onartu</string>
+    <string name="group_invite_accepted">%1$s talderako gonbidapena onartu duzu. %2$s erabiltzaileak gehitu zaitzake orain.</string>
+    <string name="group_invite_error_member">Talde honetan zaude dagoeneko.</string>
+    <string name="friend_invite_error_conflict">Esteka hau ez dator bat lehendik ezagutzen duzun pertsonarekin. Eskatu berri bat.</string>
+    <string name="channel_share_action">Partekatu kanala</string>
+    <string name="channel_share_payload">Sartu bitchat-eko #%1$s kanalean: bitchat://geohash/%1$s — berria zara bitchat-en? Lortu hemen: %2$s / %3$s eta idatzi #%1$s kokapen-kanaletan.</string>
+    <string name="channel_share_precision_title">Kokapen zehatzeko kanal bat partekatu?</string>
+    <string name="channel_share_precision_message">Kanal honek eremu txiki bat hartzen du. SMS bidez bidalitako gonbidapena operadorearentzat eta bi telefonoentzat ikusgai dago — leku horrekiko interesa agerian uzten du, ez bakarrik norbaitek bitchat erabiltzen duela.</string>
+    <string name="channel_share_precision_confirm">Partekatu hala ere</string>
 </resources>

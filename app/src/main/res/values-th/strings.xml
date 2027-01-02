@@ -103,6 +103,7 @@
     <string name="crew_compass">เข็มทิศ</string>
     <string name="cd_crew_compass">เข็มทิศ หมุนเรดาร์ตามโทรศัพท์ของคุณ</string>
     <string name="crew_radar_one_pin">มีเพียง %1$s ที่แชร์อยู่</string>
+    <string name="crew_radar_one_seen">แสดงตำแหน่งของคุณเพื่อดูว่า %1$s เคยอยู่ที่ไหน</string>
     <string name="crew_radar_center_local">คุณอยู่ตรงกลาง · ไม่ได้แชร์</string>
     <string name="crew_radar_center_member">ระยะห่างจาก %1$s</string>
     <string name="crew_radar_center_middle">กลุ่มเพื่อนอยู่ตรงกลาง</string>
@@ -114,7 +115,6 @@
     <string name="cd_crew_radar_summary">เรดาร์กลุ่มเพื่อน %1$s</string>
     <string name="cd_crew_radar_member">%1$s ห่าง %2$s ทาง%3$s</string>
     <string name="crew_share_title">แชร์ตำแหน่งสด</string>
-    <string name="crew_share_off_hint">อัปเดตทุก %1$s</string>
     <string name="crew_share_live">กำลังแชร์สด</string>
     <string name="cd_crew_share_duration">%1$s เปลี่ยนระยะเวลาการแชร์</string>
     <string name="crew_share_locating">กำลังหาตำแหน่งของคุณ…</string>
@@ -122,25 +122,23 @@
     <string name="crew_share_unavailable">ไม่มีข้อมูลตำแหน่ง</string>
     <string name="crew_share_not_sent">ยังไม่ได้ส่งตำแหน่ง</string>
     <string name="crew_share_duration_1_h">1 ชม.</string>
-    <string name="crew_share_duration_3_h">3 ชม.</string>
+    <string name="crew_share_duration_4_h">4 ชม.</string>
     <string name="crew_share_duration_8_h">8 ชม.</string>
+    <string name="crew_share_duration_24_h">24 ชม.</string>
     <string name="crew_share_duration_until_stopped">จนกว่าจะหยุด</string>
-    <plurals name="cd_crew_share_duration_hours">
+    <plurals name="crew_share_duration_hours">
         <item quantity="other">%d ชั่วโมง</item>
     </plurals>
-    <string name="crew_share_note">เห็นเฉพาะในกลุ่ม จะหายไปใน %1$s หลังจากคุณหยุด</string>
+    <plurals name="crew_share_for_hours">
+        <item quantity="other">เป็นเวลา %d ชั่วโมง</item>
+    </plurals>
+    <string name="crew_share_until">จนถึง %1$s</string>
     <string name="crew_just_now">เมื่อสักครู่</string>
     <plurals name="crew_minutes_left">
         <item quantity="other">เหลือ %d นาที</item>
     </plurals>
     <plurals name="crew_hours_left">
         <item quantity="other">เหลือ %d ชม.</item>
-    </plurals>
-    <plurals name="crew_duration_minutes">
-        <item quantity="other">%d นาที</item>
-    </plurals>
-    <plurals name="crew_duration_seconds">
-        <item quantity="other">%d วินาที</item>
     </plurals>
     <string name="crew_location_needed">ต้องใช้สิทธิ์เข้าถึงตำแหน่ง</string>
     <string name="crew_location_permission_blocked">สิทธิ์เข้าถึงตำแหน่งถูกปฏิเสธ</string>
@@ -172,7 +170,12 @@
     <string name="crew_distance_meters">%1$d ม.</string>
     <string name="crew_distance_kilometers">%1$s กม.</string>
     <string name="cd_crew_battery">แบตเตอรี่ %1$d เปอร์เซ็นต์</string>
-    <string name="crew_privacy_footer">เข้ารหัสแล้ว · อยู่ในหน่วยความจำเท่านั้น</string>
+    <string name="crew_findable_title">ให้ทีมค้นหาฉันได้</string>
+    <string name="crew_findable_note">โทรศัพท์ใกล้เคียงช่วยบอกว่าคุณอยู่ที่ไหน แม้ไม่มีสัญญาณหรือ GPS</string>
+    <string name="crew_help_find_title">ช่วยค้นหาผู้อื่น</string>
+    <string name="crew_help_find_note">แชร์ตำแหน่งของคุณแบบเข้ารหัสกับทีมของคนที่อยู่ใกล้คุณเท่านั้น</string>
+    <string name="crew_last_seen">พบล่าสุด</string>
+    <string name="crew_privacy_footer">เข้ารหัสแล้ว · เก็บตำแหน่งล่าสุดไว้ 24 ชม.</string>
     <string name="crew_direction_n">N</string>
     <string name="crew_direction_ne">NE</string>
     <string name="crew_direction_e">E</string>
@@ -1175,4 +1178,34 @@
     <string name="photo_capture_failed">ไม่สามารถถ่ายรูปได้</string>
     <string name="cd_shutter">ถ่ายรูปหรือบันทึกวิดีโอ</string>
     <string name="cd_stop_recording">หยุดบันทึกวิดีโอ</string>
+    <string name="friend_invite_title">เชิญและเพิ่มเพื่อน</string>
+    <string name="friend_invite_tab_my_invite">คำเชิญของฉัน</string>
+    <string name="friend_invite_tab_add_friend">เพิ่มเพื่อน</string>
+    <string name="friend_invite_qr_title">สแกนเพื่อเพิ่มฉัน</string>
+    <string name="friend_invite_subtitle">แชร์ลิงก์หรือ QR นี้ให้เพื่อน การแตะจะเชื่อมต่อคุณด้วยการเข้ารหัสแบบต้นทางถึงปลายทาง — ออนไลน์ผ่าน Nostr และออฟไลน์ผ่าน Bluetooth เมช</string>
+    <string name="friend_invite_share">แชร์ลิงก์เชิญ</string>
+    <string name="friend_invite_copy">คัดลอกลิงก์เชิญ</string>
+    <string name="friend_invite_paste_label">หรือวางลิงก์เชิญ</string>
+    <string name="friend_invite_add">เพิ่ม</string>
+    <string name="friend_invite_share_payload">เพิ่มฉัน (@%1$s) บน bitchat เพื่อแชทแบบส่วนตัว — แม้ในขณะออฟไลน์:\n%2$s\n\nดาวน์โหลด bitchat: %3$s / %4$s</string>
+    <string name="friend_invite_error_invalid">ลิงก์นี้ดูเหมือนไม่ใช่ลิงก์เชิญของ bitchat ที่ถูกต้อง</string>
+    <string name="friend_invite_error_identity_unavailable">กุญแจประจำตัวของคุณยังไม่พร้อม กรุณาลองใหม่อีกครั้งในอีกสักครู่</string>
+    <string name="friend_invite_error_self">นี่คือลิงก์เชิญของคุณเอง — แชร์ให้เพื่อนแทน</string>
+    <string name="friend_invite_error_blocked">คุณบล็อกคนนี้ไว้ เลิกบล็อกในการตั้งค่าก่อน</string>
+    <string name="friend_invite_confirm">%1$s ชวนคุณแชท คุณทั้งสองจะเป็นรายการโปรดของกันและกัน</string>
+    <string name="group_invite_link">เชิญด้วยลิงก์</string>
+    <string name="group_invite_explanation">แชร์ให้คนที่ควรเข้าร่วม เมื่อเขาตอบรับแล้ว ให้เพิ่มที่ “%1$s”</string>
+    <string name="group_invite_qr_title">สแกนเพื่อเข้าร่วม</string>
+    <string name="group_invite_share_payload">เข้าร่วม “%1$s” บน bitchat:\n%2$s\n\nดาวน์โหลด bitchat: %3$s / %4$s</string>
+    <string name="group_invite_replies">เพิ่มคุณแล้ว</string>
+    <string name="group_invite_confirm">%1$s เชิญคุณเข้ากลุ่มนี้ ตอบรับเพื่อให้เขาเพิ่มคุณได้</string>
+    <string name="group_invite_accept">ตอบรับ</string>
+    <string name="group_invite_accepted">คุณตอบรับคำเชิญเข้า %1$s แล้ว ตอนนี้ %2$s เพิ่มคุณได้</string>
+    <string name="group_invite_error_member">คุณอยู่ในกลุ่มนี้แล้ว</string>
+    <string name="friend_invite_error_conflict">ลิงก์นี้ไม่ตรงกับคนที่คุณรู้จักอยู่แล้ว ขอลิงก์ใหม่จากเขา</string>
+    <string name="channel_share_action">แชร์ช่อง</string>
+    <string name="channel_share_payload">เข้าร่วมช่อง #%1$s บน bitchat: bitchat://geohash/%1$s — ใหม่กับ bitchat? ดาวน์โหลดที่ %2$s / %3$s แล้วพิมพ์ #%1$s ในช่องตามตำแหน่ง</string>
+    <string name="channel_share_precision_title">แชร์ช่องตำแหน่งที่แม่นยำ?</string>
+    <string name="channel_share_precision_message">ช่องนี้ครอบคลุมพื้นที่เล็ก คำเชิญทาง SMSเปิดเผยต่อผู้ให้บริการและทั้งสองเครื่อง — มันเผยความสนใจในสถานที่นั้น ไม่ใช่แค่การใช้ bitchat</string>
+    <string name="channel_share_precision_confirm">แชร์อยู่ดี</string>
 </resources>

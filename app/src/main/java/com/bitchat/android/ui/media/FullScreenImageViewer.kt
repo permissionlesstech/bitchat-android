@@ -11,6 +11,7 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.ui.graphics.ImageBitmap
 import com.bitchat.android.features.media.ImageUtils
+import com.bitchat.android.features.media.decodeSampledFile
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Size
@@ -33,7 +34,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.SideEffect
 import android.view.WindowManager
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import java.io.InputStream
 import android.os.Build
 import androidx.compose.foundation.background
@@ -75,6 +75,10 @@ internal data class PhotoCaption(val sender: String?, val sentAtMs: Long) {
     )
 }
 
+internal const val VIEWER_MAX_INPUT_SIDE = 16_384
+internal const val VIEWER_MAX_DECODED_SIDE = 4_096
+internal const val VIEWER_MAX_BYTES = 48L * 1024L * 1024L
+
 /** A photo for the [FullScreenPhotoViewer], from wherever it is kept. */
 internal class ViewerPhoto(
     /** What it is called once saved. */
@@ -88,7 +92,15 @@ internal class ViewerPhoto(
     constructor(path: String, caption: PhotoCaption? = null) : this(
         name = File(path).name,
         caption = caption,
-        decode = { BitmapFactory.decodeFile(path) },
+        decode = {
+            decodeSampledFile(
+                path = path,
+                maxInputSide = VIEWER_MAX_INPUT_SIDE,
+                maxDecodedSide = VIEWER_MAX_DECODED_SIDE,
+                maxBytes = VIEWER_MAX_BYTES,
+                targetMaxSide = 2_560,
+            )
+        },
         open = { File(path).inputStream() },
         file = File(path)
     )

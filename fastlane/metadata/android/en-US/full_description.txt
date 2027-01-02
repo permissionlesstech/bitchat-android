@@ -1,1 +1,35 @@
-A secure, decentralized, peer-to-peer messaging app that works over Bluetooth mesh networks. No internet required, no servers, no phone numbers - just pure encrypted communication.
+bitchat is a messenger that works without internet. Phones talk to each other directly over Bluetooth and pass messages along, so a chat reaches people far beyond your own range. At a festival, on a mountain, on a plane, in a blackout or during a shutdown: if people with bitchat are nearby, you can talk.
+
+No registration. No phone number. No ads, no tracking, no servers of ours in between. Install it, pick a nickname, start chatting.
+
+CHAT NEARBY
+Everyone in reach shares one open mesh chat. Send text, photos, voice messages, video and files. React, reply and mention people. Messages hop from phone to phone.
+
+PRIVATE BY DESIGN
+Private chats are end-to-end encrypted. Compare codes to verify a friend. When you have both added each other as favorites, private messages can also travel over the internet once you are out of range. Triple-tap your picture to erase everything.
+
+GROUPS FOR YOUR PEOPLE
+Create a private group and invite people nearby or with a link. No account needed, and group chats work off the grid.
+
+CREW RADAR
+Share your location with your group for as long as you choose and see each other on a radar, without a map or signal. Check in as safe, moving or at the meetup. Hold the SOS button to ask your group for help. SOS goes to your group only and does not contact emergency services.
+
+WALKIE-TALKIE
+Hold to talk and people hear you live. Use it with everyone nearby, one friend or your group.
+
+LIVE VIDEO
+Stream what you see to people nearby, or send a clip.
+
+PLACES
+With internet, join location channels for your block, neighborhood, city or region. Spin the globe to see where people are talking and drop in anywhere. Place Feed shows posts from people around a place, and posts can disappear by themselves.
+
+ON YOUR WATCH
+bitchat for Wear OS chats over Bluetooth on its own, with private messages, groups, crew radar and walkie-talkie.
+
+MAKE IT YOURS
+Paper or Matrix, light or dark.
+
+OPEN SOURCE
+bitchat is free, its code is in the public domain, and it talks to bitchat on iOS. An optional Tor connection hides your IP address from internet relays.
+
+Bluetooth range depends on your surroundings. The more people use bitchat around you, the farther messages travel.

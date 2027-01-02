@@ -24,21 +24,25 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.bitchat.android.R
 import com.bitchat.android.groups.CrewCheckInPayload
 import com.bitchat.android.groups.CrewCheckInStatus
+import com.bitchat.android.groups.CrewLastSeen
 import com.bitchat.android.groups.CrewLocationBeacon
 import com.bitchat.android.groups.CrewMemberPin
 import com.bitchat.android.groups.CrewShare
 import com.bitchat.android.groups.CrewShareDuration
 import com.bitchat.android.groups.CrewShareHealth
+import com.bitchat.android.groups.CrewSighting
 import com.bitchat.android.groups.CrewTimed
 import kotlin.math.abs
 import org.junit.Assert.assertEquals
@@ -82,6 +86,14 @@ class CrewRadarSheetMotionTest {
                 R.string.crew_alert_sos -> "%1\$s sent SOS"
                 R.string.crew_share_title -> "Share live location"
                 R.string.crew_privacy_footer -> "Memory only"
+                R.string.crew_share_duration_until_stopped -> "Until I stop"
+                R.string.cd_crew_share_duration -> "%1\$s. Change how long to share"
+                R.string.crew_findable_title -> "Let my crew find me"
+                R.string.crew_help_find_title -> "Help others be found"
+                R.string.crew_last_seen -> "Last seen"
+                R.string.crew_radar_one_pin -> "Only %1\$s is sharing"
+                R.string.crew_radar_one_seen -> "Show your position to see where %1\$s was"
+                R.string.crew_member_no_pin -> "no pin"
                 else -> "label"
             }
 
@@ -94,9 +106,12 @@ class CrewRadarSheetMotionTest {
 
     private val listState = LazyListState()
 
-    private fun show(initial: CrewRadarState, height: Dp = 1_900.dp) {
+    private fun show(
+        initial: CrewRadarState,
+        height: Dp = 1_900.dp,
+        actions: CrewRadarActions = CrewRadarActions({}, {}, {}, {}, {}, {}, {})
+    ) {
         state = initial
-        val actions = CrewRadarActions({}, {}, {}, {}, {}, {}, {})
         compose.setContent {
             view = LocalView.current
             CompositionLocalProvider(LocalResources provides words()) {
@@ -217,11 +232,69 @@ class CrewRadarSheetMotionTest {
     fun whatKeepsSharingFromWorkingOpensInTheCard() {
         show(crewState())
         assertGlides(framesOf(footer, crewState().copy(blocker = CrewLocationBlocker.SYSTEM_OFF)), atLeast = 40f)
-        val live = crewState().copy(
-            share = CrewShare(CrewShareDuration.ONE_HOUR, NOW_MS + 3_600_000),
-            shareHealth = CrewShareHealth.LIVE
+        assertGlides(framesOf(footer, live()), atLeast = 40f)
+    }
+
+    @Test
+    fun turningSharingOnOrOffMovesNothingBelowIt() {
+        show(crewState())
+        listOf(live(), crewState()).forEach { next ->
+            val frames = framesOf(footer, next)
+            assertEquals("$frames", 0f, frames.max() - frames.min(), 0f)
+        }
+    }
+
+    @Test
+    fun theDurationsSlideOutUnderTheTimeAndBackInOnceOneIsPicked() {
+        val picked = mutableListOf<CrewShareDuration>()
+        show(crewState(), actions = CrewRadarActions({}, { picked += it }, {}, {}, {}, {}, {}))
+        val time = compose.onNode(hasContentDescription("Change how long to share", substring = true))
+        val untilStopped = compose.onNode(hasContentDescription("Until I stop"))
+        listOf(crewState(), live()).forEach { shown ->
+            compose.runOnUiThread { state = shown }
+            time.assertHeightIsAtLeast(48.dp)
+            val closed = footer.getUnclippedBoundsInRoot().top
+            untilStopped.assertDoesNotExist()
+            time.performClick()
+            assertTrue(footer.getUnclippedBoundsInRoot().top - closed >= 48.dp)
+            untilStopped.assertHeightIsAtLeast(48.dp).performClick()
+            compose.waitUntil { footer.getUnclippedBoundsInRoot().top == closed }
+            untilStopped.assertDoesNotExist()
+        }
+        assertEquals(List(2) { CrewShareDuration.UNTIL_STOPPED }, picked)
+    }
+
+    @Test
+    fun helpingOthersIsOfferedOnceTheCrewMayFindUs() {
+        val changes = mutableListOf<String>()
+        show(
+            crewState(),
+            actions = CrewRadarActions(
+                {}, {}, {}, {}, {}, {}, {},
+                onFindableChange = { changes += "findable $it" },
+                onHelpsFindChange = { changes += "helps $it" }
+            )
         )
-        assertGlides(framesOf(footer, live), atLeast = 60f)
+        compose.onNodeWithText("Help others be found").assertDoesNotExist()
+        compose.onNodeWithText("Let my crew find me").performClick()
+        assertGlides(framesOf(footer, crewState().copy(isFindable = true)), atLeast = 40f)
+        compose.onNodeWithText("Help others be found").performClick()
+        assertEquals(listOf("findable true", "helps true"), changes)
+    }
+
+    @Test
+    fun someoneSeenEarlierIsOnTheRadarAndSaysSo() {
+        val sighting = CrewSighting(place(east = 100), NOW_MS - 600_000, NOW_MS + 600_000, isOwn = false)
+        val carol = pin("carol").copy(
+            lastSeen = CrewLastSeen(NOW_MS - 600_000, NOW_MS + 600_000, batteryPercent = null, sighting = sighting)
+        )
+        show(crewState(carol))
+        // Alone and without us on it there is no radar yet, but nobody is said to share.
+        compose.onNodeWithText("Show your position to see where carol was").assertExists()
+        compose.onNode(hasContentDescription("no pin", substring = true)).assertDoesNotExist()
+        val seen = crewState(carol, pin("me", place = place(east = 0)))
+        assertGlides(framesOf(footer, seen), atLeast = 300f)
+        compose.onNode(hasContentDescription("Last seen", substring = true)).assertExists()
     }
 
     private companion object {
@@ -236,6 +309,11 @@ class CrewRadarSheetMotionTest {
             location = place?.let { CrewTimed(it, NOW_MS, NOW_MS + 120_000) },
             checkIn = status?.let { CrewTimed(CrewCheckInPayload(it), NOW_MS, NOW_MS + 1_800_000) },
             updatedAtMs = NOW_MS
+        )
+
+        fun live() = crewState().copy(
+            share = CrewShare(CrewShareDuration.ONE_HOUR, NOW_MS + 3_600_000),
+            shareHealth = CrewShareHealth.LIVE
         )
 
         fun crewState(vararg pins: CrewMemberPin) = CrewRadarState(
