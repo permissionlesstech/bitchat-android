@@ -59,9 +59,7 @@ import com.bitchat.watch.ui.media.ImageMessageItem
 import com.bitchat.watch.ui.media.VoiceNoteItem
 import com.bitchat.watch.ui.theme.ChatVisualTokens
 import java.io.File
-import java.text.SimpleDateFormat
 import java.util.Date
-import java.util.Locale
 
 @Composable
 fun ChatScreen(
@@ -276,7 +274,7 @@ fun MessageItem(
                     modifier = Modifier.padding(start = 5.dp).weight(1f, fill = false)
                 )
                 Text(
-                    text = formatTime(message.timestamp),
+                    text = rememberMessageTimeFormat().format(message.timestamp),
                     style = ChatVisualTokens.TimestampStyle,
                     color = palette.inkFaint,
                     modifier = Modifier.padding(start = 7.dp)
@@ -347,6 +345,3 @@ internal fun reactionLine(reactions: List<MessageReaction>): String =
 internal fun unreadDescription(count: Int): String =
     if (count == 1) "1 unread message" else "$count unread messages"
 
-private val timeFormat = SimpleDateFormat("HH:mm", Locale.getDefault())
-
-private fun formatTime(date: Date): String = timeFormat.format(date)
