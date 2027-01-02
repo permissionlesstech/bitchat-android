@@ -183,7 +183,7 @@ object DistributionInfoProvider {
         val signature = signatures?.firstOrNull() ?: return null
         return MessageDigest.getInstance("SHA-256")
             .digest(signature.toByteArray())
-            .joinToString("") { "%02x".format(it) }
+            .toHexString()
     }
 
     private fun signingFlags(): Int {
