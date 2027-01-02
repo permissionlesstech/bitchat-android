@@ -61,9 +61,11 @@ class PacketRelayManager(private val myPeerID: String) {
             return
         }
         
-        // Decrement TTL by 1
+        // Cap, then decrement by 1. TTL is not signed, so an incoming value above the
+        // origin default must not extend a packet's reach (iOS caps the same way).
         val networkSize = delegate?.getNetworkSize() ?: 1
-        val decrementedTtl = (packet.ttl - 1u).toUByte()
+        val cappedTtl = minOf(packet.ttl, com.bitchat.android.util.AppConstants.MESSAGE_TTL_HOPS)
+        val decrementedTtl = (cappedTtl - 1u).toUByte()
         val messageType = MessageType.fromValue(packet.type)
         val isLiveMedia = messageType == MessageType.VOICE_FRAME || messageType == MessageType.VIDEO_FRAME
         // Public live video is conservatively capped at 2 hops total (direct neighbors + 1 relay hop)

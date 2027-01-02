@@ -57,6 +57,17 @@ class PacketRelayManagerTest {
     }
 
     @Test
+    fun `relayed TTL never exceeds what an origin would send`() = runTest {
+        val packet = createPacket(null).copy(ttl = UByte.MAX_VALUE)
+
+        packetRelayManager.handlePacketRelay(RoutedPacket(packet, otherPeerID))
+
+        val relayed = argumentCaptor<RoutedPacket>()
+        verify(delegate).broadcastPacket(relayed.capture())
+        assertEquals(6u.toUByte(), relayed.firstValue.packet.ttl)
+    }
+
+    @Test
     fun `low TTL relay obtains network size once`() = runTest {
         val packet = createPacket(null).copy(ttl = 3u)
 
