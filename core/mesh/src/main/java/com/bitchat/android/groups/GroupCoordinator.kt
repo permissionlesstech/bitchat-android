@@ -1,5 +1,6 @@
 package com.bitchat.android.groups
 
+import com.bitchat.android.model.PeerNickname
 
 data class GroupCommandResult(
     val success: Boolean,
@@ -106,7 +107,7 @@ class GroupCoordinator(
             GroupCommandResult(false, failures.joinToString("\n"))
         }
 
-    /** `/group invite @name` or `@name#suffix`, where the suffix ends the person's fingerprint. */
+    /** `/group invite @name` or `@name#prefix`, where the prefix starts the person's fingerprint. */
     fun inviteByName(conversationID: String?, rawName: String): GroupCommandResult =
         asAdmin(conversationID) {
             val selector = MemberSelector.parse(rawName)
@@ -130,7 +131,7 @@ class GroupCoordinator(
         asAdmin(conversationID) { record ->
             val group = record.group
             val member = group.member(fingerprint)
-                ?: return@asAdmin error(GroupText.NOT_A_MEMBER, fingerprint.takeLast(8))
+                ?: return@asAdmin error(GroupText.NOT_A_MEMBER, fingerprint.take(8))
             if (fingerprint == group.creatorFingerprint) {
                 return@asAdmin error(GroupText.CANNOT_REMOVE_CREATOR)
             }
@@ -167,7 +168,7 @@ class GroupCoordinator(
     ): GroupCommandResult = asAdmin(conversationID) { record ->
         val group = record.group
         val member = group.member(fingerprint)
-            ?: return@asAdmin error(GroupText.NOT_A_MEMBER, fingerprint.takeLast(8))
+            ?: return@asAdmin error(GroupText.NOT_A_MEMBER, fingerprint.take(8))
         if (fingerprint == group.creatorFingerprint) {
             return@asAdmin error(GroupText.CANNOT_DEMOTE_CREATOR)
         }
@@ -517,24 +518,27 @@ class GroupCoordinator(
     }
 }
 
-/** `@name` or `@name#suffix`, for telling apart people who use the same name. */
-class MemberSelector private constructor(val nickname: String, private val suffix: String) {
+/** `@name` or `@name#prefix`, for telling apart people who use the same name. */
+class MemberSelector private constructor(val nickname: String, private val prefix: String) {
     fun matches(nickname: String, fingerprint: String): Boolean =
-        nickname.equals(this.nickname, ignoreCase = true) && fingerprint.endsWith(suffix)
+        PeerNickname.canonicalBase(nickname) == PeerNickname.canonicalBase(this.nickname) &&
+            fingerprint.startsWith(prefix, ignoreCase = true)
 
     companion object {
-        private val SUFFIX = Regex("^[0-9a-f]{4,64}$")
+        private val PREFIX = Regex("^[0-9a-f]{4,64}$")
 
         fun parse(raw: String): MemberSelector? {
             val text = raw.trim().removePrefix("@")
-            val nickname = text.substringBeforeLast('#')
-            val suffix = text.substringAfterLast('#', "").lowercase()
+            val nickname = text.substringBeforeLast('#').trim()
+            val prefix = text.substringAfterLast('#', "").lowercase()
             if (nickname.isEmpty()) return null
-            if ('#' in text && !SUFFIX.matches(suffix)) return null
-            return MemberSelector(nickname, suffix)
+            if ('#' in text && !PREFIX.matches(prefix)) return null
+            return MemberSelector(nickname, prefix)
         }
 
         fun choices(people: List<Pair<String, String>>): String =
-            people.joinToString { (nickname, fingerprint) -> "@$nickname#${fingerprint.takeLast(8)}" }
+            people.joinToString { (nickname, fingerprint) ->
+                "@${PeerNickname.splitSuffix(nickname.trim()).first}#${fingerprint.take(8)}"
+            }
     }
 }

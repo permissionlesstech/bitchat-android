@@ -6,6 +6,7 @@ import com.bitchat.android.groups.GroupIds
 import com.bitchat.android.mesh.MeshService
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.MessageAuthor
+import com.bitchat.android.nostr.GeohashConversationRegistry
 import com.bitchat.android.ui.session.launchSend
 import com.bitchat.android.util.RtlBidiHelper.isolateLtr
 import java.util.Date
@@ -17,12 +18,14 @@ import kotlinx.coroutines.CoroutineScope
 interface CommandHost {
     fun sendGroupMessage(content: String, groupPeerID: String, onAccepted: (Boolean) -> Unit = {})
     fun handleGroupCommand(arguments: List<String>, onResult: (String) -> Unit)
-    fun routePrivateMessage(content: String, peerID: String, recipientNickname: String, messageId: String)
+    fun routePrivateMessage(content: String, peerID: String, recipientNickname: String, messageId: String): Boolean
     fun onOpenPrivateChat(peerID: String) {}
     /** Blocks a person under every known identity; returns false if that is not possible. */
     fun blockPerson(peerID: String): Boolean
     /** Lifts every block on a person; returns false if there was none. */
     fun unblockPerson(peerID: String): Boolean
+    fun prepareGeohashPrivateChat(pubkeyHex: String): String
+    fun ownGeohashPubkeyHex(geohash: String): String?
     fun blockUserInGeohash(targetNickname: String, pubkeyHex: String? = null) {}
     fun groupCommandsMeshOnlyMessage(): String
 }
@@ -142,6 +145,15 @@ class CommandProcessor(
         }
     }
     
+    private fun activeGeohashScope(): String? {
+        val selectedPeer = state.getSelectedPrivateChatPeerValue()
+        if (selectedPeer != null) {
+            return GeohashConversationRegistry.get(selectedPeer)
+        }
+        if (state.getCurrentChannelValue() != null) return null
+        return (state.selectedLocationChannel.value as? ChannelID.Location)?.channel?.geohash
+    }
+
     private fun handleMessageCommand(
         parts: List<String>,
         meshService: MeshService,
@@ -151,9 +163,42 @@ class CommandProcessor(
         val hasMessage = parts.size > 2
         if (parts.size > 1) {
             val targetName = parts[1].removePrefix("@")
-            when (val resolved = resolvePeerIDForNickname(targetName, meshService.getPeerNicknames())) {
+            val activeGeohash = activeGeohashScope()
+            val geohashNicknames = if (activeGeohash != null) {
+                val selectedGeohash =
+                    (state.selectedLocationChannel.value as? ChannelID.Location)?.channel?.geohash
+                if (selectedGeohash.equals(activeGeohash, ignoreCase = true)) {
+                    val ownPubkey = host?.ownGeohashPubkeyHex(activeGeohash)
+                    state.geohashPeople.value
+                        .asSequence()
+                        .filterNot { person ->
+                            (ownPubkey != null && person.id.equals(ownPubkey, ignoreCase = true)) ||
+                                privateChatManager.isPeerBlocked(person.id)
+                        }
+                        .associate { it.id to it.displayName }
+                } else {
+                    emptyMap()
+                }
+            } else {
+                null
+            }
+            val resolved = if (geohashNicknames != null) {
+                resolvePeerIDForNickname(targetName, geohashNicknames) { pubkey ->
+                    "#${pubkey.takeLast(4)}"
+                }
+            } else {
+                resolvePeerIDForNickname(targetName, meshService.getPeerNicknames())
+            }
+            when (resolved) {
                 is NicknameResolution.Unique -> {
-                    val peerID = resolved.peerID
+                    val peerID = if (geohashNicknames != null) {
+                        host?.prepareGeohashPrivateChat(resolved.peerID) ?: run {
+                            onAccepted(!hasMessage)
+                            return
+                        }
+                    } else {
+                        resolved.peerID
+                    }
                     val success = privateChatManager.startPrivateChat(peerID, meshService)
 
                     if (success) {
@@ -164,10 +209,14 @@ class CommandProcessor(
                         host?.onOpenPrivateChat(selectedPeer)
                         if (hasMessage) {
                             val messageContent = parts.drop(2).joinToString(" ")
-                            val recipientNickname = getPeerNickname(peerID, meshService)
+                            val recipientNickname = if (geohashNicknames != null) {
+                                geohashNicknames.getValue(resolved.peerID)
+                            } else {
+                                getPeerNickname(peerID, meshService)
+                            }
                             sendPrivateMessage(
                                 messageContent,
-                                peerID,
+                                selectedPeer,
                                 recipientNickname,
                                 state.getNicknameValue(),
                                 getMyPeerID(meshService),
@@ -475,6 +524,17 @@ class CommandProcessor(
     }
     
     private fun getPeerNickname(peerID: String, meshService: MeshService): String {
+        val dmGeohash = GeohashConversationRegistry.get(peerID)
+        if (dmGeohash != null) {
+            val selectedGeohash =
+                (state.selectedLocationChannel.value as? ChannelID.Location)?.channel?.geohash
+            if (selectedGeohash.equals(dmGeohash, ignoreCase = true)) {
+                val geohashNickname = state.geohashPeople.value
+                    .firstOrNull { "nostr_${it.id.take(16)}".equals(peerID, ignoreCase = true) }
+                    ?.displayName
+                if (geohashNickname != null) return geohashNickname
+            }
+        }
         return meshService.getPeerNicknames()[peerID]
             ?: peerID
     }
@@ -497,9 +557,10 @@ class CommandProcessor(
             if (host != null) host.sendGroupMessage(content, peerID, onAccepted) else onAccepted(false)
             return
         }
+        var routeAccepted = true
         val send: (String, String, String, String) -> Unit =
             { messageContent, peerIdParam, recipientNicknameParam, messageId ->
-                sendPrivateMessageVia(
+                routeAccepted = sendPrivateMessageVia(
                     meshService,
                     messageContent,
                     peerIdParam,
@@ -510,19 +571,18 @@ class CommandProcessor(
             }
         val scope = coroutineScope
         if (scope == null) {
-            onAccepted(
-                privateChatManager.sendPrivateMessage(
-                    content,
-                    peerID,
-                    recipientNickname,
-                    senderNickname,
-                    myPeerID,
-                    send
-                )
+            val sent = privateChatManager.sendPrivateMessage(
+                content,
+                peerID,
+                recipientNickname,
+                senderNickname,
+                myPeerID,
+                send
             )
+            onAccepted(sent && routeAccepted)
         } else {
             scope.launchSend(onAccepted) {
-                privateChatManager.sendPrivateMessageDurably(
+                val sent = privateChatManager.sendPrivateMessageDurably(
                     content,
                     peerID,
                     recipientNickname,
@@ -530,6 +590,7 @@ class CommandProcessor(
                     myPeerID,
                     send
                 )
+                sent && routeAccepted
             }
         }
     }
@@ -541,11 +602,12 @@ class CommandProcessor(
         recipientNickname: String,
         messageId: String,
         host: CommandHost?
-    ) {
-        if (host != null) {
+    ): Boolean {
+        return if (host != null) {
             host.routePrivateMessage(content, peerID, recipientNickname, messageId)
         } else {
             meshService.sendPrivateMessage(content, peerID, recipientNickname, messageId)
+            true
         }
     }
 }
