@@ -165,7 +165,7 @@ object DistributionInfoProvider {
         val pinnedGitHubCert = BuildConfig.GITHUB_RELEASE_CERT_SHA256
             .replace(":", "")
             .lowercase()
-            .takeIf { it.matches(Regex("[a-f0-9]{64}")) }
+            .takeIf { it.matches(SHA256_HEX_REGEX) }
         return if (certificateSha256 != null && certificateSha256 == pinnedGitHubCert) {
             "GitHub release"
         } else {
@@ -194,6 +194,8 @@ object DistributionInfoProvider {
             PackageManager.GET_SIGNATURES
         }
     }
+
+    private val SHA256_HEX_REGEX = Regex("[a-f0-9]{64}")
 
     data class DistributionInfo(
         val installSource: String,
