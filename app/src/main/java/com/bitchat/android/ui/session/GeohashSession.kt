@@ -344,15 +344,18 @@ class GeohashSession @Inject constructor(
     fun isPersonTeleported(pubkeyHex: String): Boolean = repo.isPersonTeleported(pubkeyHex)
 
     fun startGeohashDM(pubkeyHex: String, onStartPrivateChat: (String) -> Unit) {
-        val normalizedPubkey = pubkeyHex.lowercase()
-        val convKey = "nostr_${normalizedPubkey.take(16)}"
-        repo.putNostrKeyMapping(convKey, normalizedPubkey)
         val current = state.selectedLocationChannel.value
         val gh = (current as? ChannelID.Location)?.channel?.geohash
-        if (!gh.isNullOrEmpty()) {
-            repo.setConversationGeohash(convKey, gh)
+        if (gh.isNullOrEmpty()) {
+            Log.w(TAG, "Cannot start geohash DM without an active location channel")
+            return
         }
-        GeohashConversationRegistry.set(convKey, gh, normalizedPubkey)
+        val convKey = com.bitchat.android.services.ContactIdentityResolver
+            .geohashDmConversationId(gh, pubkeyHex)
+        if (convKey == null) {
+            Log.w(TAG, "Cannot start geohash DM: invalid geohash or pubkey")
+            return
+        }
         onStartPrivateChat(convKey)
         Log.d(TAG, "🗨️ Started geohash DM")
     }
@@ -375,18 +378,13 @@ class GeohashSession @Inject constructor(
         }
     }
 
-    fun getNostrKeyMapping(): Map<String, String> = repo.getNostrKeyMapping()
-
     /** Hides everything this Nostr key posts, here and later, without a notice in any chat. */
     fun blockPubkey(pubkeyHex: String) {
         val pubkey = pubkeyHex.trim().lowercase()
         if (pubkey.isEmpty()) return
         dataManager.addGeohashBlockedUser(pubkey)
         runCatching {
-            com.bitchat.android.services.MessageRouter.tryGetInstance()?.let { router ->
-                router.cancelOutboxFor(pubkey)
-                router.cancelOutboxFor("nostr_${pubkey.take(16)}")
-            }
+            com.bitchat.android.services.MessageRouter.tryGetInstance()?.cancelOutboxFor(pubkey)
         }
         messageManager.removeGeohashMessagesFromSender(pubkey)
         messageManager.removeBridgedMessagesFromSender(pubkey)
@@ -432,9 +430,7 @@ class GeohashSession @Inject constructor(
     }
 
     fun ensureGeohashDMSubscriptionForConversation(conversationKey: String) {
-        val geohash = repo.getConversationGeohash(conversationKey)
-            ?: NostrBackgroundRuntime.conversationGeohash(conversationKey)
-            ?: return
+        val geohash = GeohashConversationRegistry.get(conversationKey) ?: return
         NostrBackgroundRuntime.ensureConversationDm(geohash)
     }
 
@@ -453,8 +449,7 @@ class GeohashSession @Inject constructor(
     }
 
     fun conversationGeohash(conversationKey: String): String? =
-        repo.getConversationGeohash(conversationKey)
-            ?: NostrBackgroundRuntime.conversationGeohash(conversationKey)
+        GeohashConversationRegistry.get(conversationKey)
 
     fun peerIdentityForNostrPubkey(pubkeyHex: String): PeerIdentity =
         PeerIdentity.nostr(pubkeyHex)

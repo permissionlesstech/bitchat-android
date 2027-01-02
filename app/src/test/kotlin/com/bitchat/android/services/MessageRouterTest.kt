@@ -935,6 +935,77 @@ class MessageRouterTest {
     }
 
     @Test
+    fun `self-describing geohash DM routes without registry writes and isolates blocking and outbox cancellation`() {
+        val accountPubkey = "1122334455667788" + "a".repeat(48)
+        val collidingPubkey = "1122334455667788" + "b".repeat(48)
+        val sharedAlias = "nostr_${accountPubkey.take(16)}"
+        val collidingGeoConvID = "nostr_geo_u4pruy_$collidingPubkey"
+        val accountPeerGeoConvID = "nostr_geo_u4pruy_$accountPubkey"
+
+        val nostrTransport = mock<NostrTransport>()
+        val nostrRouter = createRouterWithMocks(
+            nostrTransport = nostrTransport,
+            nostrReady = { true }
+        )
+        val offlineRouter = createRouterWithMocks(
+            nostrTransport = nostrTransport,
+            nostrReady = { false }
+        )
+        NostrPeerInteropStore.shared.recordAccountDmAlias(sharedAlias, accountPubkey)
+        NostrPeerInteropStore.shared.recordMode(NostrPeerWireMode.STANDARD_NIP17_PLAINTEXT, accountPubkey)
+
+        // 1. Self-describing geohash DM routes cleanly with zero registry writes and suppresses favorite controls.
+        assertEquals(
+            MessageRouter.RouteResult.NOSTR,
+            nostrRouter.sendPrivate("hello geo", collidingGeoConvID, "geo-peer", "msg-geo-self")
+        )
+        verify(nostrTransport, times(1)).sendPrivateMessageGeohash("hello geo", collidingPubkey, "msg-geo-self", "u4pruy")
+        nostrRouter.sendFavoriteNotification(collidingGeoConvID, true)
+        verify(nostrTransport, never()).sendFavoriteNotification(any(), any(), anyOrNull(), anyOrNull())
+
+        // 2. Blocking collidingPubkey drops collidingGeoConvID without blocking accountPubkey on sharedAlias.
+        DataManager(context).addGeohashBlockedUser(collidingPubkey)
+        assertEquals(
+            MessageRouter.RouteResult.DROPPED,
+            nostrRouter.sendPrivate("blocked geo", collidingGeoConvID, "geo-peer", "msg-geo-drop")
+        )
+        assertEquals(
+            MessageRouter.RouteResult.QUEUED,
+            offlineRouter.sendPrivate("queued account", sharedAlias, "acct-peer", "msg-acct-keep")
+        )
+        // Deleting a geohash DM or blocking a colliding peer never cancels accountPubkey's queued outbox,
+        // while blocking accountPubkey cancels it immediately.
+        assertEquals(0, offlineRouter.cancelOutboxFor(collidingPubkey))
+        assertEquals(0, offlineRouter.cancelOutboxFor(accountPeerGeoConvID))
+        assertEquals(1, offlineRouter.pendingMessageCount())
+        assertEquals(1, offlineRouter.cancelOutboxFor(accountPubkey))
+        assertEquals(0, offlineRouter.pendingMessageCount())
+
+        // 3. Blocking a saved favorite by 64-hex Nostr pubkey cancels their queued contact_<fp> outbox.
+        val favNoiseKey = ByteArray(32) { (0x55 + it).toByte() }
+        val favPubkey = "cafebabe" + "9".repeat(56)
+        val favContactID = ContactIdentityResolver.contactConversationIdForNoiseKey(favNoiseKey)
+        val favPrefs = context.getSharedPreferences("router-fav-${UUID.randomUUID()}", Context.MODE_PRIVATE)
+        FavoritesPersistenceService.resetForTesting()
+        FavoritesPersistenceService.initializeForTesting(SecureIdentityStateManager(favPrefs, testOnly = true))
+        try {
+            FavoritesPersistenceService.shared.updateFavoriteStatus(favNoiseKey, "FavPeer", true)
+            FavoritesPersistenceService.shared.updateNostrPublicKey(
+                favNoiseKey,
+                requireNotNull(ContactIdentityResolver.npubFromHex(favPubkey))
+            )
+            assertEquals(
+                MessageRouter.RouteResult.QUEUED,
+                offlineRouter.sendPrivate("queued fav", favContactID, "FavPeer", "msg-fav-cancel")
+            )
+            assertEquals(1, offlineRouter.cancelOutboxFor(favPubkey))
+            assertEquals(0, offlineRouter.pendingMessageCount())
+        } finally {
+            FavoritesPersistenceService.resetForTesting()
+        }
+    }
+
+    @Test
     fun `fast synchronous and concurrent ACKs during mesh sendPrivate remove outbox entry cleanly`() {
         peerReady()
         whenever(mesh.sendPrivateMessage(eq("fast-sync"), eq(peerID), eq("peer"), eq("msg-fast-sync")))

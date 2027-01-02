@@ -8,6 +8,7 @@ import com.bitchat.android.identity.SecureIdentityStateManager
 import com.bitchat.android.mesh.BluetoothMeshService
 import com.bitchat.android.mesh.MeshService
 import com.bitchat.android.mesh.PeerInfo
+import com.bitchat.android.nostr.NostrPeerInteropStore
 import com.bitchat.android.nostr.NostrTransport
 import com.bitchat.android.service.MeshServiceHolder
 import com.bitchat.android.service.notifications.NotificationManager
@@ -68,6 +69,7 @@ class MessageRouterPanicLifecycleTest {
         application = RuntimeEnvironment.getApplication()
         AppStateStore.clear()
         MeshServiceHolder.clear()
+        NostrPeerInteropStore.shared.resetForTesting()
 
         val prefs = application.getSharedPreferences(
             "message-router-panic-test-${UUID.randomUUID()}",
@@ -88,6 +90,7 @@ class MessageRouterPanicLifecycleTest {
     fun tearDown() {
         MessageRouter.resetForTesting()
         MessageRouter.disableSchedulerForTesting = false
+        NostrPeerInteropStore.shared.resetForTesting()
         ContactDirectory.identityManagerProvider = { SecureIdentityStateManager(it) }
         MeshServiceHolder.clear()
         constructionStubs.forEach { it.close() }
@@ -218,6 +221,12 @@ class MessageRouterPanicLifecycleTest {
             MessageRouter.outboxStoreFactory = { MessageOutboxStore(outboxFile, cipher) }
             val router = MessageRouter.getInstance(application, oldUnified)
 
+            // Record account DM ownership so blocking a 64-hex pubkey resolves its nostr_<pub16> outbox bucket.
+            NostrPeerInteropStore.shared.recordAccountDmAlias(aliasGeo, pubkeyGeo)
+            NostrPeerInteropStore.shared.recordAccountDmAlias(aliasBridged, pubkeyBridged)
+            NostrPeerInteropStore.shared.recordAccountDmAlias(aliasPlace, pubkeyPlace)
+            NostrPeerInteropStore.shared.recordAccountDmAlias(aliasKeep, pubkeyKeep)
+
             // Enqueue pending outbox entries keyed by nostr_<pub16> aliases.
             assertEquals(MessageRouter.RouteResult.QUEUED, router.sendPrivate("geo-dm", aliasGeo, "g", "m-geo"))
             assertEquals(MessageRouter.RouteResult.QUEUED, router.sendPrivate("bridged-dm", aliasBridged, "b", "m-br"))
@@ -246,6 +255,7 @@ class MessageRouterPanicLifecycleTest {
             chatVm.blockPlaceFeedAuthor(pubkeyPlace)
             assertEquals(1, router.pendingMessageCount())
         } finally {
+            NostrPeerInteropStore.shared.resetForTesting()
             testScope.cancel()
             Dispatchers.resetMain()
         }

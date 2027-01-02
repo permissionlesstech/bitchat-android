@@ -6,11 +6,13 @@ import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.DeliveryStatus
+import com.bitchat.android.nostr.GeohashConversationRegistry
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -37,6 +39,13 @@ class ConversationRepositoryTest {
 
     @After
     fun tearDown() {
+        AppStateStore.setConversationRepositoryForTest(null)
+        AppStateStore.resumePrivateConversationsAfterPanic()
+        AppStateStore.clear()
+        GeohashConversationRegistry.resetForTesting()
+        context.getSharedPreferences("geohash_conversation_registry", Context.MODE_PRIVATE).edit().clear().commit()
+        context.getSharedPreferences("geohash_alias_registry", Context.MODE_PRIVATE).edit().clear().commit()
+        ContactDirectory.initialize(context) { null }
         if (::repository.isInitialized) repository.closeForTest()
         dispatcher.close()
         context.deleteDatabase(databaseName)
@@ -331,6 +340,199 @@ class ConversationRepositoryTest {
         runBlocking { repository.awaitPendingWrites() }
         assertFalse(bobPhoto.exists())
         assertFalse(sharedPhoto.exists())
+    }
+
+    @Test
+    fun `preference-only legacy geohash retains mapping on upgrade, retires notification immediately, then prunes on next start`() {
+        val cipher = InMemoryConversationStorageCipher()
+        val prefPubkey = "11".repeat(32)
+        val prefAlias = "nostr_${prefPubkey.take(16)}"
+        val stalePubkey = "22".repeat(32)
+        val staleAlias = "nostr_${stalePubkey.take(16)}"
+        val accountPubkey = "33".repeat(32)
+        val accountAlias = "nostr_${accountPubkey.take(16)}"
+        val sqlitePubkey = "44".repeat(32)
+        val sqliteAlias = "nostr_${sqlitePubkey.take(16)}"
+        val sqliteCanonical = requireNotNull(ContactIdentityResolver.geohashDmConversationId("u4pruy", sqlitePubkey))
+
+        repository = openRepository(cipher)
+        store(privateMessage("legacy-sqlite-msg", "hello"), conversationID = sqliteAlias)
+        GeohashConversationRegistry.initialize(context)
+        GeohashConversationRegistry.set(prefAlias, "u4pruy", prefPubkey)
+        GeohashConversationRegistry.set(staleAlias, "zzzzzz", stalePubkey)
+        GeohashConversationRegistry.set(accountAlias, "u4pruy", accountPubkey)
+        GeohashConversationRegistry.set(sqliteAlias, "u4pruy", sqlitePubkey)
+
+        val retiredLaunch1 = coldStart(cipher, accountOwned = { it == accountAlias }) { setOf(prefAlias, accountAlias) }
+
+        assertEquals("u4pruy", GeohashConversationRegistry.get(prefAlias))
+        assertEquals(prefPubkey, GeohashConversationRegistry.pubkey(prefAlias))
+        assertEquals("u4pruy", GeohashConversationRegistry.get(sqliteAlias))
+        assertNull(GeohashConversationRegistry.get(staleAlias))
+        assertNull(GeohashConversationRegistry.get(accountAlias))
+        assertEquals(setOf(prefAlias, staleAlias, sqliteAlias), retiredLaunch1.toSet())
+        assertEquals(3, retiredLaunch1.size)
+        assertTrue(sqliteCanonical in AppStateStore.privateMessages.value)
+
+        // Simulate next cold start after preference migration has persisted canonical IDs.
+        val retiredLaunch2 = coldStart(cipher, accountOwned = { it == accountAlias }, verifyBeforeInit = {
+            assertEquals("u4pruy", GeohashConversationRegistry.get(prefAlias))
+        }) { emptySet() }
+
+        assertEquals(listOf(prefAlias), retiredLaunch2)
+        assertNull(GeohashConversationRegistry.get(prefAlias))
+        assertNull(GeohashConversationRegistry.pubkey(prefAlias))
+        assertEquals("u4pruy", GeohashConversationRegistry.get(sqliteAlias))
+    }
+
+    @Test
+    fun `SQLite-rekeyed preference alias retires once and canonical history extends retention after immediate retirement`() {
+        val cipher = InMemoryConversationStorageCipher()
+        val bothPubkey = "55".repeat(32)
+        val bothAlias = "nostr_${bothPubkey.take(16)}"
+        val prefThenMsgPubkey = "66".repeat(32)
+        val prefThenMsgAlias = "nostr_${prefThenMsgPubkey.take(16)}"
+        val prefThenMsgCanonical =
+            requireNotNull(ContactIdentityResolver.geohashDmConversationId("u4pruy", prefThenMsgPubkey))
+
+        repository = openRepository(cipher)
+        store(privateMessage("both-msg", "hi"), conversationID = bothAlias)
+        GeohashConversationRegistry.initialize(context)
+        GeohashConversationRegistry.set(bothAlias, "u4pruy", bothPubkey)
+        GeohashConversationRegistry.set(prefThenMsgAlias, "u4pruy", prefThenMsgPubkey)
+
+        val retiredLaunch1 = coldStart(cipher) { setOf(bothAlias.uppercase(), prefThenMsgAlias) }
+        assertEquals(listOf(bothAlias, prefThenMsgAlias), retiredLaunch1)
+
+        // A canonical SQLite message arrives during launch 1 before the next cold start.
+        store(privateMessage("canonical-msg-1", "follow-up", 200L), conversationID = prefThenMsgCanonical)
+        val retiredLaunch2 = coldStart(cipher) { emptySet() }
+
+        assertTrue(retiredLaunch2.isEmpty())
+        assertEquals("u4pruy", GeohashConversationRegistry.get(prefThenMsgAlias))
+        assertEquals("u4pruy", GeohashConversationRegistry.get(bothAlias))
+    }
+
+    @Test
+    fun `preference load failure preserves legacy mappings while still restoring SQLite history`() {
+        val cipher = InMemoryConversationStorageCipher()
+        val prefPubkey = "77".repeat(32)
+        val prefAlias = "nostr_${prefPubkey.take(16)}"
+        val sqlitePubkey = "88".repeat(32)
+        val sqliteAlias = "nostr_${sqlitePubkey.take(16)}"
+        val sqliteCanonical =
+            requireNotNull(ContactIdentityResolver.geohashDmConversationId("u4pruy", sqlitePubkey))
+
+        repository = openRepository(cipher)
+        store(privateMessage("sql-msg", "stored"), conversationID = sqliteAlias)
+        GeohashConversationRegistry.initialize(context)
+        GeohashConversationRegistry.set(prefAlias, "u4pruy", prefPubkey)
+        GeohashConversationRegistry.set(sqliteAlias, "u4pruy", sqlitePubkey)
+
+        listOf<() -> Set<String>?>(
+            { null },
+            { throw SecurityException("keystore locked") }
+        ).forEach { provider ->
+            val retired = coldStart(cipher, legacyAliases = provider)
+            assertEquals("u4pruy", GeohashConversationRegistry.get(prefAlias))
+            assertFalse(prefAlias in retired)
+            assertTrue(sqliteCanonical in AppStateStore.privateMessages.value)
+        }
+
+        // When interop ownership failed to load, SQLite also skips legacy re-keying and alias retirement.
+        val unmigratedPubkey = "aa".repeat(32)
+        val unmigratedAlias = "nostr_${unmigratedPubkey.take(16)}"
+        val contactID = "contact_${"bb".repeat(32)}"
+        val contactShortAlias = "nostr_${"cc".repeat(8)}"
+        repository = openRepository(cipher)
+        store(privateMessage("unmigrated-msg", "hold"), conversationID = unmigratedAlias)
+        runBlocking {
+            assertTrue(
+                repository.upsertMessage(
+                    contactID, setOf(contactID, contactShortAlias), null,
+                    privateMessage("contact-msg", "keep alias"), isRead = true
+                ).await()
+            )
+        }
+        GeohashConversationRegistry.initialize(context)
+        GeohashConversationRegistry.set(unmigratedAlias, "u4pruy", unmigratedPubkey)
+
+        val retiredWhenOwnershipFailed = coldStart(
+            cipher = cipher,
+            verifyBeforeInit = { GeohashConversationRegistry.isAccountOwnershipLoadedProvider = { false } },
+            legacyAliases = { null }
+        )
+        assertTrue(retiredWhenOwnershipFailed.isEmpty())
+        assertTrue(unmigratedAlias in AppStateStore.privateMessages.value)
+        assertTrue(contactID in AppStateStore.privateMessages.value)
+        assertEquals(
+            setOf(contactID),
+            runBlocking { repository.loadConversationAndWait(contactShortAlias) }?.chats?.keys
+        )
+        GeohashConversationRegistry.isAccountOwnershipLoadedProvider = { true }
+        assertEquals("u4pruy", GeohashConversationRegistry.get(unmigratedAlias))
+        // Mid-process recovery followed by reload re-keys deferred SQLite history and fires shortcut retirement.
+        val retiredOnReload = mutableListOf<String>()
+        repository.reload(onLegacyGeohashRekeyed = retiredOnReload::add, onLoaded = AppStateStore::restorePrivateConversations)
+        runBlocking { repository.awaitPendingWrites() }
+        assertEquals(listOf(unmigratedAlias), retiredOnReload)
+    }
+
+    @Test
+    fun `panic suspension skips preference callback, retainStored, and notification retirement`() {
+        val cipher = InMemoryConversationStorageCipher()
+        val prefPubkey = "99".repeat(32)
+        val prefAlias = "nostr_${prefPubkey.take(16)}"
+
+        GeohashConversationRegistry.initialize(context)
+        GeohashConversationRegistry.set(prefAlias, "u4pruy", prefPubkey)
+
+        var preferenceCallbackCalled = false
+        val retired = coldStart(
+            cipher = cipher,
+            verifyBeforeInit = { runBlocking { AppStateStore.panicClearPrivateConversations() } },
+            legacyAliases = {
+                preferenceCallbackCalled = true
+                setOf(prefAlias)
+            }
+        )
+
+        assertFalse(preferenceCallbackCalled)
+        assertTrue(retired.isEmpty())
+        assertEquals("u4pruy", GeohashConversationRegistry.get(prefAlias))
+        assertTrue(AppStateStore.privateMessages.value.isEmpty())
+    }
+
+    private fun privateMessage(id: String, content: String, timestampMs: Long = 100L) = BitchatMessage(
+        id = id,
+        sender = "peer",
+        content = content,
+        timestamp = Date(timestampMs),
+        isPrivate = true
+    )
+
+    private fun coldStart(
+        cipher: ConversationStorageCipher,
+        accountOwned: (String) -> Boolean = { false },
+        verifyBeforeInit: () -> Unit = {},
+        legacyAliases: () -> Set<String>?
+    ): List<String> {
+        if (::repository.isInitialized) repository.closeForTest()
+        AppStateStore.setConversationRepositoryForTest(null)
+        AppStateStore.clear()
+        GeohashConversationRegistry.resetForTesting()
+        GeohashConversationRegistry.initialize(context)
+        GeohashConversationRegistry.isAccountOwnedLegacyAliasProvider = accountOwned
+        verifyBeforeInit()
+        val retired = mutableListOf<String>()
+        repository = openRepository(cipher)
+        AppStateStore.initializeConversationPersistence(
+            repository = repository,
+            legacyGeohashPreferenceAliases = legacyAliases,
+            onLegacyGeohashRetired = { retired.add(it) }
+        )
+        runBlocking { repository.awaitPendingWrites() }
+        return retired
     }
 
     private fun openRepository(cipher: ConversationStorageCipher) = ConversationRepository(

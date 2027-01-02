@@ -299,7 +299,10 @@ class MeshDelegateHandler(
                 }
             } catch (_: Exception) { }
         } else {
-            android.util.Log.d("MeshDelegateHandler", "Skipping read receipt - chat not focused (background: $isAppInBackground, current peer: $currentPrivateChatPeer, sender: $senderPeerID)")
+            android.util.Log.d(
+                "MeshDelegateHandler",
+                "Skipping read receipt - chat not focused (background: $isAppInBackground, current peer: ${com.bitchat.android.services.ContactIdentityResolver.redactForLog(currentPrivateChatPeer)}, sender: ${com.bitchat.android.services.ContactIdentityResolver.redactForLog(senderPeerID)})"
+            )
         }
     }
 

@@ -44,7 +44,8 @@ class NotificationManager(
   private val context: Context,
   private val notificationManager: NotificationManagerCompat,
   private val isConversationMuted: (String) -> Boolean = { conversationID ->
-      ConversationListPreferences.getInstance(context.applicationContext).isMuted(conversationID)
+      ConversationListPreferences.getInstance(context.applicationContext)
+          .isMuted(conversationID, includeDeferredLegacyGeohash = true)
   },
   private val resolveString: (Int, Array<out Any>) -> String = { resId, args ->
       if (args.isEmpty()) context.getString(resId) else context.getString(resId, *args)
@@ -101,6 +102,31 @@ class NotificationManager(
 
         internal fun favoriteNotificationId(conversationID: String): Int =
             "favorite:$conversationID".hashCode()
+
+        private fun conversationShortcutID(conversationID: String): String =
+            "dm_" + java.util.UUID.nameUUIDFromBytes(
+                conversationID.lowercase().toByteArray(Charsets.UTF_8)
+            ).toString()
+
+        /**
+         * Cancels pre-upgrade notifications and OS shortcuts keyed by [rawID] directly without
+         * canonicalizing through [ContactDirectory], so retiring a legacy `nostr_<16hex>` geohash
+         * alias removes the old shortcut/notification instead of touching the re-keyed conversation.
+         */
+        fun retireLegacyConversationNotification(context: Context, rawID: String) {
+            val trimmed = rawID.trim()
+            if (trimmed.isEmpty()) return
+            val appContext = context.applicationContext
+            val lowercase = trimmed.lowercase()
+            val manager = NotificationManagerCompat.from(appContext)
+            manager.cancel(trimmed.hashCode())
+            if (lowercase != trimmed) {
+                manager.cancel(lowercase.hashCode())
+            }
+            val shortcutIDs = listOf(conversationShortcutID(trimmed))
+            ShortcutManagerCompat.removeDynamicShortcuts(appContext, shortcutIDs)
+            ShortcutManagerCompat.removeLongLivedShortcuts(appContext, shortcutIDs)
+        }
 
         /** Shared by the check-ins of a group, so that they can be found and cleared together. */
         internal fun crewCheckInNotificationTag(conversationID: String): String =
@@ -286,7 +312,7 @@ class NotificationManager(
      */
     fun setCurrentPrivateChatPeer(peerID: String?) {
         currentPrivateChatPeer = peerID?.let { ContactDirectory.canonicalConversationId(it) }
-        Log.d(TAG, "Current private chat peer changed: $currentPrivateChatPeer")
+        Log.d(TAG, "Current private chat peer changed: ${ContactIdentityResolver.redactForLog(currentPrivateChatPeer)}")
     }
 
     /**
@@ -377,7 +403,7 @@ class NotificationManager(
             resolvePrivateMessageSender(senderPeerID, conversationID, senderNickname)
         }
 
-        Log.d(TAG, "Showing notification for message from $displaySender (conversationID: $conversationID)")
+        Log.d(TAG, "Showing notification for message from $displaySender")
 
         val notification = PendingNotification(
             senderPeerID = conversationID,
@@ -424,18 +450,22 @@ class NotificationManager(
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
 
-        // Create person for better notification styling
+        val isGeohashDm = com.bitchat.android.nostr.GeohashConversationRegistry.get(senderPeerID) != null
+        val shortcutID = conversationShortcutID(senderPeerID)
+        // Create person for better notification styling. Geohash DMs use throwaway location
+        // identities, so keep their Person key hashed and omit long-lived OS ShortcutManager entries.
         val person = Person.Builder()
             .setName(conversationTitle)
-            .setKey(senderPeerID)
+            .setKey(if (isGeohashDm) shortcutID else senderPeerID)
             .build()
-        val shortcutID = conversationShortcutID(senderPeerID)
-        publishConversationShortcut(
-            shortcutID = shortcutID,
-            shortLabel = truncateShortcutLabel(conversationTitle),
-            person = person,
-            contentIntent = intent
-        )
+        if (!isGeohashDm) {
+            publishConversationShortcut(
+                shortcutID = shortcutID,
+                shortLabel = truncateShortcutLabel(conversationTitle),
+                person = person,
+                contentIntent = intent
+            )
+        }
 
         // Build notification content
         val contentText = if (messageCount == 1) {
@@ -459,8 +489,12 @@ class NotificationManager(
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setCategory(NotificationCompat.CATEGORY_MESSAGE)
             .addPerson(person)
-            .setShortcutId(shortcutID)
-            .setLocusId(LocusIdCompat(shortcutID))
+            .apply {
+                if (!isGeohashDm) {
+                    setShortcutId(shortcutID)
+                    setLocusId(LocusIdCompat(shortcutID))
+                }
+            }
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             .setShowWhen(true)
             .setWhen(latestNotification.timestamp)
@@ -591,18 +625,18 @@ class NotificationManager(
         notifySafely(conversationID.hashCode(), notification)
     }
 
-    private fun conversationShortcutID(conversationID: String): String =
-        "dm_" + java.util.UUID.nameUUIDFromBytes(
-            conversationID.lowercase().toByteArray(Charsets.UTF_8)
-        ).toString()
-
     private fun resolvePrivateMessageSender(
         senderPeerID: String,
         conversationID: String,
         senderNickname: String
     ): String =
         PeerNickname.clean(senderNickname)
-            ?: senderPeerID.trim().takeIf { it.isNotEmpty() && !ContactDirectory.isContactConversationID(it) }
+            ?: senderPeerID.trim().takeIf {
+                it.isNotEmpty() &&
+                    !ContactDirectory.isContactConversationID(it) &&
+                    !ContactIdentityResolver.isGeohashDmConversationId(it) &&
+                    !ContactIdentityResolver.isFullNostrAccountConversationId(it)
+            }
             ?: ContactIdentityResolver.fingerprintFromContactConversationId(conversationID)?.take(16)
             ?: text(R.string.unknown)
 
@@ -1158,7 +1192,19 @@ class NotificationManager(
         notificationManager.cancel(favoriteNotificationId(conversationID))
         cancelCrewCheckIns(notificationManager, conversationID)
         
-        Log.d(TAG, "Cleared notifications for conversation: $conversationID")
+        Log.d(TAG, "Cleared notifications for conversation: ${ContactIdentityResolver.redactForLog(conversationID)}")
+    }
+
+    fun retireLegacyConversationNotification(rawID: String) {
+        val trimmed = rawID.trim()
+        if (trimmed.isEmpty()) return
+        pendingNotifications.keys
+            .filter { it.trim().equals(trimmed, ignoreCase = true) }
+            .forEach { key ->
+                pendingNotifications.remove(key)
+                notificationManager.cancel(key.hashCode())
+            }
+        retireLegacyConversationNotification(context, trimmed)
     }
 
     fun removeConversationShortcut(conversationID: String) {

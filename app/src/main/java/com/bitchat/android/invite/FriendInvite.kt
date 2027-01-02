@@ -579,7 +579,11 @@ object FriendInviteSupport {
             )
         )
         invite.nostrPubkeyHex?.let { pubkeyHex ->
-            peerInteropStore.recordAccountDmAlias("nostr_${pubkeyHex.take(16)}", pubkeyHex)
+            val normalized = pubkeyHex.trim().lowercase()
+            peerInteropStore.recordAccountDmAlias(
+                com.bitchat.android.nostr.AccountNostrConversations.selectAliasKey(normalized, peerInteropStore),
+                normalized
+            )
             // Everyone reads the legacy format, so somebody seen to use it keeps it until they change.
             if (peerInteropStore.mode(pubkeyHex) != NostrPeerWireMode.BITCHAT_LEGACY_V2) {
                 peerInteropStore.recordMode(NostrPeerWireMode.BITCHAT_NIP44_V2, pubkeyHex)

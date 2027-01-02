@@ -86,17 +86,39 @@ class BitchatApplication : LocalizedApplication() {
             com.bitchat.android.invite.FriendInviteSupport.installMeshVerifier()
         } catch (_: Exception) { }
 
-        // Restoring conversations looks up who location-channel DMs are with, and drops the records
-        // of those that are gone.
-        try {
-            com.bitchat.android.nostr.GeohashConversationRegistry.initialize(this)
-        } catch (_: Exception) { }
+        // Initialize the encrypted Nostr peer interop store before GeohashConversationRegistry and
+        // conversation restoration so legacy nostr_<16hex> ownership is unambiguous on startup.
+        try { com.bitchat.android.nostr.NostrPeerInteropStore.shared.initialize(this) } catch (_: Exception) { }
+        try { com.bitchat.android.nostr.GeohashConversationRegistry.initialize(this) } catch (_: Exception) { }
+
+        // Initialize ContactDirectory before persistence and preferences load on the background
+        // worker so cached mesh Noise keys resolve even before MeshForegroundService starts.
+        com.bitchat.android.services.ContactDirectory.initialize(this) {
+            com.bitchat.android.service.MeshServiceHolder.unifiedMeshService
+        }
 
         // Restore private conversations before background transports can deliver new messages.
         // AppStateStore merges any in-flight arrivals by message ID, so startup cannot replace
         // newer transport state with an older database snapshot.
         try {
-            com.bitchat.android.services.AppStateStore.initializeConversationPersistence(this)
+            com.bitchat.android.services.AppStateStore.initializeConversationPersistence(
+                context = this,
+                legacyGeohashPreferenceAliases = {
+                    if (!com.bitchat.android.nostr.NostrPeerInteropStore.shared.isAccountOwnershipLoaded()) {
+                        null
+                    } else {
+                        com.bitchat.android.services.ConversationListPreferences
+                            .getInstance(this)
+                            .startupLegacyGeohashAliases
+                    }
+                },
+                onLegacyGeohashRetired = { legacyID ->
+                    runCatching {
+                        com.bitchat.android.service.notifications.NotificationManager
+                            .retireLegacyConversationNotification(this, legacyID)
+                    }
+                }
+            )
         } catch (_: Exception) { }
 
         // Warm up Nostr identity to ensure npub is available for favorite notifications
@@ -120,11 +142,6 @@ class BitchatApplication : LocalizedApplication() {
         try {
             val enabled = com.bitchat.android.diagnostics.DebugPreferenceManager.getWifiAwareEnabled(false)
             com.bitchat.android.wifiaware.WifiAwareController.initialize(this, enabled)
-        } catch (_: Exception) { }
-
-        // Initialize the encrypted Nostr peer interop store for persistence
-        try {
-            com.bitchat.android.nostr.NostrPeerInteropStore.shared.initialize(this)
         } catch (_: Exception) { }
 
         // Keeps notices from the mesh board, must be there before any transport delivers or syncs them

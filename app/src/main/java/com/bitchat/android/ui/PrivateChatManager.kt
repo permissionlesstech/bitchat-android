@@ -185,14 +185,17 @@ class PrivateChatManager(
     /** Every Nostr key, in lowercase hex, that [peerID] is known to write with. */
     fun nostrPubkeysOf(peerID: String): Set<String> {
         val resolution = runCatching { ContactDirectory.resolve(peerID) }.getOrNull()
+        val accountPubkey = runCatching { AccountNostrConversations.pubkeyHex(peerID) }.getOrNull()
         return buildSet {
             ContactIdentityResolver.nostrPubkeyHex(peerID)?.let { add(it.lowercase()) }
-            runCatching { AccountNostrConversations.pubkeyHex(peerID) }.getOrNull()
-                ?.let { add(it.lowercase()) }
+            accountPubkey?.let { add(it.lowercase()) }
             resolution?.nostrPubkey?.let(ContactIdentityResolver::nostrPubkeyHex)
                 ?.let { add(it.lowercase()) }
-            GeohashConversationRegistry.pubkey(peerID)?.let(ContactIdentityResolver::nostrPubkeyHex)
-                ?.let { add(it.lowercase()) }
+            if (accountPubkey == null) {
+                GeohashConversationRegistry.pubkey(peerID)
+                    ?.let(ContactIdentityResolver::nostrPubkeyHex)
+                    ?.let { add(it.lowercase()) }
+            }
         }
     }
 
@@ -217,11 +220,11 @@ class PrivateChatManager(
     fun toggleFavorite(peerID: String) {
         val fingerprint = favoriteFingerprint(peerID)
         if (fingerprint == null) {
-            Log.w(TAG, "toggleFavorite: no fingerprint for peerID=$peerID; ignoring toggle")
+            Log.w(TAG, "toggleFavorite: no fingerprint for peerID=${ContactIdentityResolver.redactForLog(peerID)}; ignoring toggle")
             return
         }
 
-        Log.d(TAG, "toggleFavorite called for peerID: $peerID, fingerprint: $fingerprint")
+        Log.d(TAG, "toggleFavorite called for peerID: ${ContactIdentityResolver.redactForLog(peerID)}, fingerprint: $fingerprint")
 
         val wasFavorite = dataManager.isFavorite(fingerprint)
         Log.d(TAG, "Current favorite status: $wasFavorite")
@@ -250,7 +253,7 @@ class PrivateChatManager(
         val fingerprint = favoriteFingerprint(peerID)
 
         if (fingerprint != null && dataManager.isFavorite(fingerprint)) {
-            Log.d(TAG, "isFavorite check: peerID=$peerID, fingerprint=$fingerprint, result=true")
+            Log.d(TAG, "isFavorite check: peerID=${ContactIdentityResolver.redactForLog(peerID)}, fingerprint=$fingerprint, result=true")
             return true
         }
 
@@ -259,7 +262,7 @@ class PrivateChatManager(
         } catch (_: Exception) {
             false
         }
-        Log.d(TAG, "isFavorite check: peerID=$peerID, fingerprint=$fingerprint, result=$persistedFavorite")
+        Log.d(TAG, "isFavorite check: peerID=${ContactIdentityResolver.redactForLog(peerID)}, fingerprint=$fingerprint, result=$persistedFavorite")
         return persistedFavorite
     }
 
@@ -515,7 +518,7 @@ class PrivateChatManager(
         val messages = chats[canonicalConversationID].orEmpty()
 
         if (messages.isEmpty()) {
-            Log.d(TAG, "No messages found for conversation $canonicalConversationID to send read receipts")
+            Log.d(TAG, "No messages found for conversation ${ContactIdentityResolver.redactForLog(canonicalConversationID)} to send read receipts")
         }
 
         val myNickname = state.getNicknameValue() ?: "unknown"
@@ -553,7 +556,7 @@ class PrivateChatManager(
 
         Log.d(
             TAG,
-            "Sent $sentCount read receipts for conversation $canonicalConversationID via mesh peer $meshPeerID"
+            "Sent $sentCount read receipts for conversation ${ContactIdentityResolver.redactForLog(canonicalConversationID)} via mesh peer $meshPeerID"
         )
     }
 
@@ -633,8 +636,7 @@ class PrivateChatManager(
             }
             try {
                 FavoritesPersistenceService.shared.findNostrPubkey(noiseKey)
-                    ?.let { ContactIdentityResolver.nostrAliasForPubkey(it) }
-                    ?.let { tryMergeKeys.add(it) }
+                    ?.let { tryMergeKeys.addAll(AccountNostrConversations.accountAliasesForPubkey(it)) }
             } catch (_: Exception) { }
         }
 

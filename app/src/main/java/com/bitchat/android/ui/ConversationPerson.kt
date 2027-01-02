@@ -88,7 +88,9 @@ internal fun rememberConversationPerson(peerID: String, viewModel: ChatViewModel
     val isGroup = GroupIds.isGroup(peerID)
     val contact = remember(peerID, connectedPeers, favoritePeers) { ContactDirectory.resolve(peerID) }
     val meshPeerID = contact.meshPeerID
-    val isNostrPeer = peerID.startsWith("nostr_") || peerID.startsWith("nostr:")
+    val isNostrPeer = peerID.trim().let {
+        it.startsWith("nostr_", ignoreCase = true) || it.startsWith("nostr:", ignoreCase = true)
+    }
     // Account-mailbox Nostr DMs share the `nostr_` prefix with geohash DMs but must never be
     // titled or handled as a location persona.
     val accountNostrPubkey = remember(peerID) {

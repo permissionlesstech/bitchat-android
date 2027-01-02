@@ -787,6 +787,68 @@ class ConversationDatabaseTest {
         )
     }
 
+    @Test
+    fun `rekeyConversation migrates messages, unread state, and encrypted display name while vacating old alias`() {
+        val oldID = "nostr_aabbccdd11223344"
+        val newID = "nostr_geo_u4pruy_" + "aabbccdd11223344".repeat(4)
+        database.upsertMessage(oldID, setOf(oldID), "GeoAlice", message("geo-1", "GeoAlice", 100L), isRead = false)
+        database.upsertMessage(oldID, setOf(oldID), "GeoAlice", message("geo-2", "GeoAlice", 200L), isRead = true)
+
+        database.rekeyConversation(oldID, newID)
+
+        val snapshot = database.loadSnapshot()
+        assertEquals(setOf(newID), snapshot.chats.keys)
+        assertEquals(listOf("geo-1", "geo-2"), snapshot.chats.getValue(newID).map { it.id })
+        assertEquals("GeoAlice", snapshot.displayNames[newID])
+        assertEquals(mapOf(newID to setOf("geo-1")), database.loadUnreadMessageIDs())
+
+        // Old nostr_<16hex> alias was vacated so an unrelated account DM never merges into newID.
+        database.upsertMessage(oldID, setOf(oldID), "AccountBob", message("acct-1", "AccountBob", 300L), isRead = false)
+        val after = database.loadSnapshot()
+        assertEquals(setOf(newID, oldID), after.chats.keys)
+        assertEquals(listOf("geo-1", "geo-2"), after.chats.getValue(newID).map { it.id })
+        assertEquals(listOf("acct-1"), after.chats.getValue(oldID).map { it.id })
+    }
+
+    @Test
+    fun `stale short nostr alias for contact is retired and non-contact ops cannot absorb or delete contact`() {
+        val contactID = "contact_" + "ab".repeat(32)
+        val shortAlias = "nostr_1122334455667788"
+        val fullAlias = "nostr_" + "1122334455667788".repeat(4)
+        database.upsertMessage(
+            contactID,
+            setOf(contactID, shortAlias, fullAlias),
+            "SavedAlice",
+            message("contact-1", "SavedAlice", 100L),
+            isRead = false
+        )
+
+        // Even before startup retirement, deleting or writing shortAlias cannot delete or absorb contactID.
+        database.deleteConversation(shortAlias, setOf(shortAlias))
+        val afterDelete = database.loadSnapshot()
+        assertEquals(setOf(contactID), afterDelete.chats.keys)
+        assertEquals(listOf("contact-1"), afterDelete.chats.getValue(contactID).map { it.id })
+
+        database.upsertMessage(
+            shortAlias,
+            setOf(shortAlias),
+            null,
+            message("stranger-1", "Stranger", 200L),
+            isRead = false
+        )
+        val afterUpsert = database.loadSnapshot()
+        assertEquals(setOf(contactID, shortAlias), afterUpsert.chats.keys)
+        assertEquals(listOf("contact-1"), afterUpsert.chats.getValue(contactID).map { it.id })
+        assertEquals("SavedAlice", afterUpsert.displayNames[contactID])
+        assertEquals(null, afterUpsert.displayNames[shortAlias])
+
+        // Startup retirement removes unverified short nostr_<16hex> -> contact_<fp> alias rows while keeping nostr_<64hex>.
+        database.deleteConversation(shortAlias, setOf(shortAlias))
+        database.mergeAliases(contactID, setOf(shortAlias))
+        assertEquals(1, database.retireUnverifiedShortNostrAliases { _, _ -> false })
+        assertEquals(0, database.retireUnverifiedShortNostrAliases { _, _ -> false })
+    }
+
     private fun message(id: String, sender: String, timestamp: Long) = BitchatMessage(
         id = id,
         sender = sender,

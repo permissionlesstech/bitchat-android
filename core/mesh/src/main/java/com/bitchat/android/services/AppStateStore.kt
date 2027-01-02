@@ -64,6 +64,8 @@ object AppStateStore {
 
     @Volatile
     private var conversationRepository: ConversationRepository? = null
+    @Volatile
+    private var legacyGeohashRetiredHandler: (String) -> Unit = {}
     private var privateConversationWritesSuspended = false
     private var privateConversationGeneration = 0L
 
@@ -181,17 +183,59 @@ object AppStateStore {
         peerBlockLookup = senders::isBlockedPeer
     }
 
-    fun initializeConversationPersistence(context: Context) {
+    fun initializeConversationPersistence(
+        context: Context,
+        legacyGeohashPreferenceAliases: () -> Set<String>? = { emptySet() },
+        onLegacyGeohashRetired: (String) -> Unit = {}
+    ) {
         initializeBlockedSenders(context)
         val repository = ConversationRepository.getInstance(context.applicationContext)
+        initializeConversationPersistence(
+            repository = repository,
+            legacyGeohashPreferenceAliases = legacyGeohashPreferenceAliases,
+            onLegacyGeohashRetired = onLegacyGeohashRetired
+        )
+    }
+
+    internal fun initializeConversationPersistence(
+        repository: ConversationRepository,
+        legacyGeohashPreferenceAliases: () -> Set<String>? = { emptySet() },
+        onLegacyGeohashRetired: (String) -> Unit = {}
+    ) {
+        legacyGeohashRetiredHandler = onLegacyGeohashRetired
         synchronized(this) { attachRepositoryLocked(repository) }
-        repository.initialize { snapshot ->
-            GeohashConversationRegistry.retainStored(
-                snapshot.chats.keys,
-                ContactDirectory::canonicalConversationId
-            )
-            restorePrivateConversations(snapshot)
-        }
+        val rekeyedLegacyIDs = mutableSetOf<String>()
+        repository.initialize(
+            onLoaded = { snapshot ->
+                if (synchronized(this) { privateConversationWritesSuspended }) return@initialize
+                val preferenceAliases = runCatching { legacyGeohashPreferenceAliases() }.getOrNull()
+                if (synchronized(this) { privateConversationWritesSuspended }) return@initialize
+                if (preferenceAliases != null) {
+                    val migratedPreferenceAliases = preferenceAliases
+                        .asSequence()
+                        .map { it.trim().lowercase() }
+                        .filter {
+                            ContactIdentityResolver.isNostrAlias(it) &&
+                                GeohashConversationRegistry.get(it) != null
+                        }
+                        .toCollection(linkedSetOf())
+                    GeohashConversationRegistry.retainStored(
+                        conversationIDs = snapshot.chats.keys + migratedPreferenceAliases,
+                        canonicalID = ContactDirectory::canonicalConversationId,
+                        onLegacyGeohashRetired = onLegacyGeohashRetired
+                    )
+                    migratedPreferenceAliases
+                        .filter { it !in rekeyedLegacyIDs && GeohashConversationRegistry.get(it) != null }
+                        .forEach(onLegacyGeohashRetired)
+                }
+                restorePrivateConversations(snapshot)
+            },
+            onLegacyGeohashRekeyed = { legacyID ->
+                if (synchronized(this) { privateConversationWritesSuspended }) return@initialize
+                rekeyedLegacyIDs.add(legacyID.trim().lowercase())
+                onLegacyGeohashRetired(legacyID)
+            }
+        )
         restoreNearbyHistory(repository)
     }
 
@@ -202,7 +246,14 @@ object AppStateStore {
     fun reloadConversationPersistence(context: Context) {
         val repository = ConversationRepository.getInstance(context.applicationContext)
         synchronized(this) { attachRepositoryLocked(repository) }
-        repository.reload(::restorePrivateConversations)
+        repository.reload(
+            onLegacyGeohashRekeyed = { legacyID ->
+                if (!synchronized(this) { privateConversationWritesSuspended }) {
+                    legacyGeohashRetiredHandler(legacyID)
+                }
+            },
+            onLoaded = ::restorePrivateConversations
+        )
         restoreNearbyHistory(repository)
     }
 

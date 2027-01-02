@@ -4,8 +4,8 @@ import com.bitchat.android.services.ContactDirectory
 import com.bitchat.android.services.ContactIdentityResolver
 
 /**
- * Classifies `nostr_<16hex>` conversations that belong to the account Nostr identity, as opposed
- * to geohash (location channel) DMs, and resolves their peer's wire mode and display label.
+ * Classifies account Nostr conversations (`nostr_<16hex>`, `nostr_<64hex>`, and saved `contact_…`),
+ * as opposed to geohash (location channel) DMs, and resolves their peer's wire mode and display label.
  *
  * A conversation counts as an account DM only when [GeohashConversationRegistry] does not claim
  * it and [NostrPeerInteropStore] holds its account alias, so a geohash DM is never shown or routed
@@ -20,8 +20,8 @@ object AccountNostrConversations {
      *
      * A saved contact's conversation is keyed by its `contact_…` ID rather than the `nostr_…`
      * alias, so it is reached through the contact's Nostr key ([contactNostrPubkey]). That key
-     * counts only if this account recorded an account alias for exactly it, and no location
-     * channel claims the alias.
+     * counts only if this account recorded an account alias (`nostr_<16hex>` or `nostr_<64hex>`)
+     * for exactly it.
      */
     fun pubkeyHex(
         peerID: String,
@@ -37,8 +37,47 @@ object AccountNostrConversations {
             ?.let(ContactIdentityResolver::nostrPubkeyHex)
             ?: return null
         val alias = "nostr_${contactKey.take(16)}"
-        if (GeohashConversationRegistry.get(alias) != null) return null
         return store.accountDmPubkey(alias)?.takeIf { it.equals(contactKey, ignoreCase = true) }
+            ?: store.accountDmPubkey("nostr_$contactKey")?.takeIf { it.equals(contactKey, ignoreCase = true) }
+    }
+
+    /**
+     * Picks the account DM alias key for [pubkeyHex]: defaults to `nostr_<16hex>` and sticks to
+     * disjoint `nostr_<64hex>` whenever a legacy geohash entry or another account peer claims the
+     * 16-hex prefix, or when a `nostr_<64hex>` alias is already recorded for this peer.
+     */
+    fun selectAliasKey(
+        pubkeyHex: String,
+        store: NostrPeerInteropStore = NostrPeerInteropStore.shared
+    ): String {
+        val normalized = pubkeyHex.trim().lowercase()
+        val shortAlias = "nostr_${normalized.take(16)}"
+        val fullAlias = "nostr_$normalized"
+        val existingOwner = store.accountDmPubkey(shortAlias)
+        val useFullAlias = GeohashConversationRegistry.get(shortAlias) != null ||
+            (existingOwner != null && !existingOwner.equals(normalized, ignoreCase = true)) ||
+            store.accountDmPubkey(fullAlias) != null
+        return if (useFullAlias) fullAlias else shortAlias
+    }
+
+    /**
+     * Account alias keys (`nostr_<64hex>`, plus `nostr_<16hex>` only when not claimed by a legacy
+     * geohash conversation and owned by exactly [pubkeyHex]).
+     */
+    fun accountAliasesForPubkey(
+        pubkeyHex: String,
+        store: NostrPeerInteropStore = NostrPeerInteropStore.shared
+    ): List<String> {
+        val normalized = ContactIdentityResolver.nostrPubkeyHex(pubkeyHex) ?: return emptyList()
+        val shortAlias = "nostr_${normalized.take(16)}"
+        return buildList(2) {
+            if (GeohashConversationRegistry.get(shortAlias) == null &&
+                store.accountDmPubkey(shortAlias)?.equals(normalized, ignoreCase = true) == true
+            ) {
+                add(shortAlias)
+            }
+            add("nostr_$normalized")
+        }
     }
 
     /**

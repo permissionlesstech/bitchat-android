@@ -16,6 +16,7 @@ value class PeerIdentity private constructor(val stableKey: String) {
         private const val CONTACT_PREFIX = "contact_"
         private const val SHORT_ID_LENGTH = 16
         private val key64 = Regex("^[0-9a-f]{64}$")
+        private val geohashDmId = Regex("^nostr_geo_[0-9b-hjkmnp-z]{1,12}_([0-9a-f]{64})$")
 
         /**
          * A mesh user, by any ID the app holds for them: the 16-character peer ID, a saved
@@ -69,6 +70,7 @@ value class PeerIdentity private constructor(val stableKey: String) {
 
         private fun normalizeNostrIdentifier(value: String): String {
             var normalized = normalize(value)
+            geohashDmId.matchEntire(normalized)?.let { return it.groupValues[1] }
             while (normalized.startsWith("nostr:") || normalized.startsWith("nostr_")) {
                 normalized = normalized.removePrefix("nostr:").removePrefix("nostr_")
             }
@@ -104,9 +106,13 @@ fun peerIdentityForMessage(message: BitchatMessage): PeerIdentity {
 }
 
 /** Resolve the identity of the other person in a private conversation, the same as their messages. */
-fun peerIdentityForConversation(conversationID: String, nostrPubkey: String?): PeerIdentity =
-    when {
+fun peerIdentityForConversation(conversationID: String, nostrPubkey: String?): PeerIdentity {
+    val trimmed = conversationID.trim()
+    return when {
         PeerIdentity.isContact(conversationID) -> PeerIdentity.mesh(conversationID)
         !nostrPubkey.isNullOrBlank() -> PeerIdentity.nostr(nostrPubkey)
+        trimmed.startsWith("nostr_", ignoreCase = true) ||
+            trimmed.startsWith("nostr:", ignoreCase = true) -> PeerIdentity.nostr(trimmed)
         else -> PeerIdentity.mesh(conversationID)
     }
+}

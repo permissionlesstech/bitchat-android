@@ -60,7 +60,7 @@ class ContactFavorites @Inject constructor(
     }
 
     fun toggleFavorite(peerID: String) {
-        Log.d(TAG, "toggleFavorite called for peerID: $peerID")
+        Log.d(TAG, "toggleFavorite called for peerID: ${ContactIdentityResolver.redactForLog(peerID)}")
         privateChatManager.toggleFavorite(peerID)
 
         try {

@@ -113,4 +113,16 @@ class VerificationHandlerNostrPrefixTest {
         // Asking twice must not turn a fallback into a remembered name.
         assertEquals("Unknown", handler.resolvePeerDisplayNameForFingerprint(fingerprint))
     }
+
+    @Test
+    fun `fresh install resolves nostr colon pubkey without registry and isolates nostr underscore IDs`() {
+        val pubkey = "deadbeef" + "2".repeat(56)
+        val noiseKey = ByteArray(32) { (it + 3).toByte() }
+        val expectedFingerprint = ContactIdentityResolver.fingerprintHex(noiseKey)
+        val handler = createHandler(mapOf(pubkey to noiseKey))
+
+        assertEquals(expectedFingerprint, handler.getPeerFingerprintForDisplay("  NOSTR:${pubkey.uppercase()}  "))
+        assertNull(handler.getPeerFingerprintForDisplay("nostr_geo_u4pruy_$pubkey"))
+        assertNull(handler.getPeerFingerprintForDisplay("NOSTR_${pubkey.take(16).uppercase()}"))
+    }
 }

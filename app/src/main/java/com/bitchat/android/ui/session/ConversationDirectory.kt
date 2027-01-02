@@ -7,10 +7,12 @@ import com.bitchat.android.ui.unknownPersonLabel
 import android.app.Application
 import com.bitchat.android.favorites.FavoritesChangeListener
 import com.bitchat.android.favorites.FavoritesPersistenceService
+import com.bitchat.android.geohash.ChannelID
 import com.bitchat.android.groups.BitchatGroup
 import com.bitchat.android.groups.CrewGroupPins
 import com.bitchat.android.groups.GroupIds
 import com.bitchat.android.groups.GroupRuntime
+import com.bitchat.android.nostr.AccountNostrConversations
 import com.bitchat.android.nostr.GeohashConversationRegistry
 import com.bitchat.android.services.AppStateStore
 import com.bitchat.android.services.ContactDirectory
@@ -50,7 +52,8 @@ private data class ConversationLiveIdentityState(
     val connectedPeerIDs: List<String>,
     val peerNicknames: Map<String, String>,
     val persistedDisplayNames: Map<String, String>,
-    val geohashNicknames: Map<String, String>
+    val geohashNicknames: Map<String, String>,
+    val currentGeohash: String?
 )
 
 private data class GroupListState(
@@ -118,6 +121,10 @@ class ConversationDirectory @Inject constructor(
         }
     }
 
+    private val currentGeohashFlow = state.selectedLocationChannel
+        .map { (it as? ChannelID.Location)?.channel?.geohash?.lowercase() }
+        .distinctUntilChanged()
+
     private val geohashConversationNames = state.geohashPeople
         .map(::projectGeohashConversationNames)
         .distinctUntilChanged()
@@ -125,9 +132,10 @@ class ConversationDirectory @Inject constructor(
     private val conversationIdentitySignals = combine(
         state.peerFingerprints,
         conversationDirectoryRevision,
-        geohashConversationNames
-    ) { _, _, geohashNames ->
-        geohashNames
+        geohashConversationNames,
+        currentGeohashFlow
+    ) { _, _, geohashNames, currentGeohash ->
+        geohashNames to currentGeohash
     }
 
     private val conversationLiveIdentityState = combine(
@@ -135,13 +143,14 @@ class ConversationDirectory @Inject constructor(
         state.peerNicknames,
         conversationIdentitySignals,
         AppStateStore.privateConversationDisplayNames
-    ) { connectedPeerIDs, peerNicknames, geohashNames, persistedDisplayNames ->
+    ) { connectedPeerIDs, peerNicknames, (geohashNames, currentGeohash), persistedDisplayNames ->
         ConversationLiveIdentityState(
             connectedPeerIDs = connectedPeerIDs,
             peerNicknames = peerNicknames,
             persistedDisplayNames = persistedDisplayNames
                 .mapKeys { (conversationID, _) -> conversationID.lowercase() },
-            geohashNicknames = geohashNames
+            geohashNicknames = geohashNames,
+            currentGeohash = currentGeohash
         )
     }
 
@@ -168,18 +177,27 @@ class ConversationDirectory @Inject constructor(
             canonicalize = ContactDirectory::canonicalConversationId,
             unnamedLabel = unknownPersonLabel(application)
         ).map { summary ->
+            val parsedGeo = ContactIdentityResolver.parseGeohashDmConversationId(summary.conversationID)
+            val sourceGeohash = parsedGeo?.geohash ?: GeohashConversationRegistry.get(summary.conversationID)
             val resolution = ContactDirectory.resolve(summary.conversationID)
-            val resolvedNostrPubkey = summary.nostrPubkey
-                ?: resolution.nostrPubkey?.let(ContactIdentityResolver::nostrPubkeyHex)
+            val resolvedNostrPubkey = parsedGeo?.pubkeyHex
+                ?: summary.nostrPubkey
+                ?: if (sourceGeohash == null) {
+                    resolution.nostrPubkey?.let(ContactIdentityResolver::nostrPubkeyHex)
+                } else {
+                    GeohashConversationRegistry.pubkey(summary.conversationID)
+                }
             val aliases = buildSet {
                 addAll(summary.identityAliases)
                 add(summary.conversationID)
                 add(resolution.conversationID)
                 resolution.meshPeerID?.let(::add)
                 resolution.noiseKeyHex?.let(::add)
-                resolvedNostrPubkey
-                    ?.let(ContactIdentityResolver::nostrAliasForPubkey)
-                    ?.let(::add)
+                if (sourceGeohash == null) {
+                    resolvedNostrPubkey?.let {
+                        addAll(AccountNostrConversations.accountAliasesForPubkey(it))
+                    }
+                }
             }.mapTo(mutableSetOf()) { it.lowercase() }
             val connectedPeerID = aliases
                 .asSequence()
@@ -191,6 +209,14 @@ class ConversationDirectory @Inject constructor(
                 .asSequence()
                 .mapNotNull(liveIdentity.persistedDisplayNames::get)
                 .firstOrNull()
+            val geohashNicknames = if (
+                sourceGeohash != null &&
+                liveIdentity.currentGeohash?.equals(sourceGeohash, ignoreCase = true) == true
+            ) {
+                liveIdentity.geohashNicknames
+            } else {
+                emptyMap()
+            }
 
             summary.copy(
                 displayName = resolveConversationDisplayName(
@@ -199,7 +225,7 @@ class ConversationDirectory @Inject constructor(
                     peerNicknames = liveIdentity.peerNicknames,
                     resolvedContactName = resolution.displayName,
                     persistedDisplayName = persistedDisplayName,
-                    geohashNicknames = liveIdentity.geohashNicknames,
+                    geohashNicknames = geohashNicknames,
                     nostrPubkey = resolvedNostrPubkey,
                     identityAliases = aliases
                 ),
@@ -212,10 +238,7 @@ class ConversationDirectory @Inject constructor(
                 identityAliases = aliases,
                 isConnected = connectedPeerID != null,
                 connectedPeerID = connectedPeerID,
-                sourceGeohash = aliases
-                    .asSequence()
-                    .mapNotNull(GeohashConversationRegistry::get)
-                    .firstOrNull()
+                sourceGeohash = sourceGeohash
             )
         }
     }
@@ -337,14 +360,15 @@ class ConversationDirectory @Inject constructor(
             combine(
                 state.peerNicknames,
                 state.connectedPeers,
-                geohashConversationNames,
+                combine(geohashConversationNames, currentGeohashFlow, ::Pair),
                 state.peerFingerprints,
                 state.privateChats.map { it.keys }.distinctUntilChanged()
-            ) { peerNicknames, connectedPeers, geohashNames, _, _ ->
+            ) { peerNicknames, connectedPeers, (geohashNames, currentGeohash), _, _ ->
                 buildConnectedConversationDisplayNames(
                     peerNicknames = peerNicknames,
                     connectedPeers = connectedPeers,
-                    geohashConversationNames = geohashNames
+                    geohashConversationNames = geohashNames,
+                    currentGeohash = currentGeohash
                 )
             }.collect { connectedNames ->
                 conversationListPreferences.canonicalizeAliases()
@@ -370,7 +394,7 @@ class ConversationDirectory @Inject constructor(
         if (!takeDeletionNotice(notice)) return
         scope.launch {
             if (!restoreDeletedConversation(notice.deletion)) {
-                AppStateStore.finishConversationDeletion(notice.deletion)
+                finishDeletedConversation(notice.deletion)
                 showDeletionNotice(ConversationDeletionNotice.RestoreFailed)
             }
         }
@@ -380,7 +404,26 @@ class ConversationDirectory @Inject constructor(
     internal fun dismissDeletionNotice(notice: ConversationDeletionNotice) {
         if (!takeDeletionNotice(notice)) return
         if (notice is ConversationDeletionNotice.Deleted) {
-            AppStateStore.finishConversationDeletion(notice.deletion)
+            finishDeletedConversation(notice.deletion)
+        }
+    }
+
+    private fun finishDeletedConversation(deletion: DeletedPrivateConversation) {
+        AppStateStore.finishConversationDeletion(deletion)
+        val id = deletion.conversationID
+        val parsedGeo = ContactIdentityResolver.parseGeohashDmConversationId(id)
+        if (parsedGeo != null) {
+            val legacyAlias = "nostr_${parsedGeo.pubkeyHex.take(16)}"
+            if (GeohashConversationRegistry.isAccountOwnershipLoadedProvider() &&
+                GeohashConversationRegistry.get(legacyAlias)?.equals(parsedGeo.geohash, ignoreCase = true) == true &&
+                GeohashConversationRegistry.pubkey(legacyAlias)?.equals(parsedGeo.pubkeyHex, ignoreCase = true) == true
+            ) {
+                notificationManager.retireLegacyConversationNotification(legacyAlias)
+                GeohashConversationRegistry.remove(legacyAlias)
+            }
+        } else if (ContactIdentityResolver.isNostrAlias(id) && GeohashConversationRegistry.get(id) != null) {
+            notificationManager.retireLegacyConversationNotification(id)
+            GeohashConversationRegistry.remove(id)
         }
     }
 

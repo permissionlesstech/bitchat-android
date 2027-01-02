@@ -13,6 +13,7 @@ import com.bitchat.android.model.DeliveryStatus
 import com.bitchat.android.model.MessageAuthor
 import com.bitchat.android.model.MessageReactionCodec
 import com.bitchat.android.model.canBecome
+import com.bitchat.android.nostr.GeohashConversationRegistry
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
@@ -58,6 +59,8 @@ internal inline fun <T> SQLiteDatabase.inTransaction(block: SQLiteDatabase.() ->
 /** What the overview of a chat lists as shared. Voice notes are speech, not something to look up. */
 internal val SHARED_MEDIA_TYPES =
     setOf(BitchatMessageType.Image, BitchatMessageType.Video, BitchatMessageType.File)
+
+private val SHORT_NOSTR_ALIAS_REGEX = Regex("^nostr_[0-9a-f]{16}$", RegexOption.IGNORE_CASE)
 
 /**
  * Process-wide, serialized persistence for private conversations and the public mesh chat.
@@ -129,8 +132,19 @@ class ConversationRepository constructor(
     }
 
     fun initialize(onLoaded: (PersistedConversationSnapshot) -> Unit) {
+        initialize(onLegacyGeohashRekeyed = {}, onLoaded = onLoaded)
+    }
+
+    fun initialize(
+        onLegacyGeohashRekeyed: (String) -> Unit,
+        onLoaded: (PersistedConversationSnapshot) -> Unit
+    ) {
         if (!initialized.compareAndSet(false, true)) return
-        enqueueSnapshotLoad(pruneFirst = true, onLoaded = onLoaded)
+        enqueueSnapshotLoad(
+            pruneFirst = true,
+            onLegacyGeohashRekeyed = onLegacyGeohashRekeyed,
+            onLoaded = onLoaded
+        )
     }
 
     /**
@@ -140,11 +154,23 @@ class ConversationRepository constructor(
      * reused the still-running process when the user immediately reopened the UI.
      */
     fun reload(onLoaded: (PersistedConversationSnapshot) -> Unit) {
-        enqueueSnapshotLoad(pruneFirst = false, onLoaded = onLoaded)
+        reload(onLegacyGeohashRekeyed = {}, onLoaded = onLoaded)
+    }
+
+    fun reload(
+        onLegacyGeohashRekeyed: (String) -> Unit,
+        onLoaded: (PersistedConversationSnapshot) -> Unit
+    ) {
+        enqueueSnapshotLoad(
+            pruneFirst = false,
+            onLegacyGeohashRekeyed = onLegacyGeohashRekeyed,
+            onLoaded = onLoaded
+        )
     }
 
     private fun enqueueSnapshotLoad(
         pruneFirst: Boolean,
+        onLegacyGeohashRekeyed: (String) -> Unit = {},
         onLoaded: (PersistedConversationSnapshot) -> Unit
     ) {
         scope.launch {
@@ -156,7 +182,29 @@ class ConversationRepository constructor(
                     // Transfers live in memory, so none started by an earlier process is running.
                     database.failInterruptedTransfers()
                 }
-                onLoaded(database.loadInitialSnapshot())
+                val accountOwnershipLoaded = GeohashConversationRegistry.isAccountOwnershipLoadedProvider()
+                if (accountOwnershipLoaded) {
+                    database.retireUnverifiedShortNostrAliases { alias, contactID ->
+                        ContactDirectory.canonicalConversationId(alias).equals(contactID, ignoreCase = true)
+                    }
+                }
+                val initialSnapshot = database.loadInitialSnapshot()
+                val rekeyedLegacyIDs = mutableListOf<String>()
+                if (accountOwnershipLoaded) {
+                    initialSnapshot.chats.keys.forEach { storedID ->
+                        if (ContactIdentityResolver.isNostrAlias(storedID)) {
+                            val canonical = ContactDirectory.canonicalConversationId(storedID)
+                            if (ContactIdentityResolver.isGeohashDmConversationId(canonical)) {
+                                database.rekeyConversation(storedID, canonical)
+                                rekeyedLegacyIDs.add(storedID)
+                            }
+                        }
+                    }
+                }
+                rekeyedLegacyIDs.forEach(onLegacyGeohashRekeyed)
+                onLoaded(
+                    if (rekeyedLegacyIDs.isNotEmpty()) database.loadInitialSnapshot() else initialSnapshot
+                )
                 publishUnread()
                 _storeState.value = ConversationStoreState.Ready
             } catch (error: Exception) {
@@ -1338,6 +1386,86 @@ internal class ConversationDatabase(
         }
     }
 
+    fun retireUnverifiedShortNostrAliases(
+        isVerifiedAliasForContact: (alias: String, contactID: String) -> Boolean
+    ): Int {
+        val candidates = readableDatabase.rawQuery(
+            """
+            SELECT alias, conversation_id FROM conversation_aliases
+            WHERE LOWER(alias) LIKE 'nostr_%' AND LOWER(conversation_id) LIKE 'contact_%'
+            """.trimIndent(),
+            emptyArray()
+        ).use { cursor ->
+            buildList {
+                while (cursor.moveToNext()) {
+                    val alias = cursor.getString(0)
+                    val contactID = cursor.getString(1)
+                    if (SHORT_NOSTR_ALIAS_REGEX.matches(alias.trim()) &&
+                        ContactIdentityResolver.isContactConversationId(contactID)
+                    ) {
+                        add(alias to contactID)
+                    }
+                }
+            }
+        }
+        val stale = candidates.filterNot { (alias, contactID) ->
+            isVerifiedAliasForContact(alias, contactID)
+        }
+        if (stale.isEmpty()) return 0
+        writableDatabase.inTransaction {
+            stale.forEach { (alias, contactID) ->
+                delete(
+                    "conversation_aliases",
+                    "alias = ? COLLATE NOCASE AND conversation_id = ? COLLATE NOCASE",
+                    arrayOf(alias, contactID)
+                )
+            }
+        }
+        return stale.size
+    }
+
+    fun rekeyConversation(oldConversationID: String, newConversationID: String) {
+        if (oldConversationID.isBlank() || newConversationID.isBlank()) return
+        if (oldConversationID.equals(newConversationID, ignoreCase = true)) return
+        writableDatabase.inTransaction {
+            val exists = longForQuery(
+                "SELECT COUNT(*) FROM conversations WHERE conversation_id = ? COLLATE NOCASE",
+                arrayOf(oldConversationID)
+            ) > 0L
+            if (!exists) return@inTransaction
+            val now = System.currentTimeMillis()
+            val displayName = storedConversationDisplayNameLocked(this, newConversationID)
+                ?: storedConversationDisplayNameLocked(this, oldConversationID)
+            ensureConversationLocked(this, newConversationID, displayName, now)
+            update(
+                "private_messages",
+                ContentValues().apply { put("conversation_id", newConversationID) },
+                "conversation_id = ? COLLATE NOCASE",
+                arrayOf(oldConversationID)
+            )
+            delete(
+                "conversation_aliases",
+                "alias = ? COLLATE NOCASE OR conversation_id = ? COLLATE NOCASE",
+                arrayOf(oldConversationID, oldConversationID)
+            )
+            delete(
+                "conversations",
+                "conversation_id = ? COLLATE NOCASE",
+                arrayOf(oldConversationID)
+            )
+            insertWithOnConflict(
+                "conversation_aliases",
+                null,
+                ContentValues().apply {
+                    put("alias", newConversationID)
+                    put("conversation_id", newConversationID)
+                },
+                SQLiteDatabase.CONFLICT_REPLACE
+            )
+            updateConversationMetadataLocked(this, newConversationID, displayName, now)
+        }
+    }
+
     fun updateConversationIdentity(
         conversationID: String,
         aliases: Set<String>,
@@ -1365,10 +1493,16 @@ internal class ConversationDatabase(
         pendingDeletionID: String? = null
     ): Set<String> =
         writableDatabase.inTransaction {
+            val targetIsContact = ContactIdentityResolver.isContactConversationId(conversationID)
             val ids = linkedSetOf<String>()
             (aliases + conversationID).forEach { value ->
-                ids.add(resolveStoredConversationLocked(this, value))
-                ids.add(value)
+                val resolved = resolveStoredConversationLocked(this, value)
+                if (targetIsContact || !ContactIdentityResolver.isContactConversationId(resolved)) {
+                    ids.add(resolved)
+                }
+                if (targetIsContact || !ContactIdentityResolver.isContactConversationId(value)) {
+                    ids.add(value)
+                }
             }
             ids.filter { it.isNotBlank() }.forEach { id ->
                 execSQL(
@@ -1745,7 +1879,8 @@ internal class ConversationDatabase(
             .map(String::trim)
             .filter(String::isNotBlank)
             .toSet()
-        val sourceIDs = normalizedAliases
+        val targetIsContact = ContactIdentityResolver.isContactConversationId(targetConversationID)
+        val rawSourceIDs = normalizedAliases
             .mapTo(linkedSetOf()) { resolveStoredConversationLocked(db, it) }
             .plus(
                 db.queryValues(
@@ -1754,8 +1889,18 @@ internal class ConversationDatabase(
                     selectionValues = normalizedAliases
                 )
             )
+        val sourceIDs = if (targetIsContact) {
+            rawSourceIDs
+        } else {
+            rawSourceIDs.filterNotTo(linkedSetOf()) { ContactIdentityResolver.isContactConversationId(it) }
+        }
+        val safeAliases = if (targetIsContact) {
+            normalizedAliases
+        } else {
+            normalizedAliases.filterNotTo(linkedSetOf()) { ContactIdentityResolver.isContactConversationId(it) }
+        }
         val effectiveDisplayName = displayName
-            ?: (listOf(targetConversationID) + sourceIDs + normalizedAliases)
+            ?: (listOf(targetConversationID) + sourceIDs + safeAliases)
                 .asSequence()
                 .mapNotNull { storedConversationDisplayNameLocked(db, it) }
                 .firstOrNull()
@@ -1783,7 +1928,7 @@ internal class ConversationDatabase(
                 )
             }
 
-        (normalizedAliases + sourceIDs + targetConversationID).forEach { alias ->
+        (safeAliases + sourceIDs + targetConversationID).forEach { alias ->
             db.insertWithOnConflict(
                 "conversation_aliases",
                 null,

@@ -3,14 +3,15 @@ package com.bitchat.android.nostr
 import android.content.Context
 import android.content.SharedPreferences
 import androidx.core.content.edit
+import com.bitchat.android.services.ContactIdentityResolver
 
 /**
- * What it takes to answer a location-channel DM: for each `nostr_<pub16>` conversation, the full
- * key of the other person and the geohash whose identity we talk to them with.
+ * Resolves the source geohash and recipient key for location-channel DMs.
  *
- * Both live in one persisted record that exists only for as long as its conversation does, so
- * neither can be lost while the other remains, and people who merely post in a channel take up no
- * space. Records whose conversation is gone are dropped by [retainStored] on start.
+ * Self-describing `nostr_geo_<geohash>_<64hex>` IDs parse directly with zero SharedPreferences
+ * writes. Pre-upgrade legacy `nostr_<pub16>` records remain supported until retired or deleted,
+ * while legacy aliases explicitly owned by an account DM in `NostrPeerInteropStore` stay isolated
+ * from geohash routing and migration.
  */
 object GeohashConversationRegistry {
     private const val PREFS_NAME = "geohash_conversation_registry"
@@ -32,49 +33,68 @@ object GeohashConversationRegistry {
     private var prefs: SharedPreferences? = null
     private var legacyPrefs: SharedPreferences? = null
 
-    fun initialize(context: Context) = synchronized(lock) {
-        if (prefs != null) return
-        val stored = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        val legacy = context.getSharedPreferences(LEGACY_ALIAS_PREFS_NAME, Context.MODE_PRIVATE)
-        prefs = stored
-        legacyPrefs = legacy
-        legacyKeys = legacy.all.mapNotNull { (alias, key) ->
-            (key as? String)?.takeIf(String::isNotEmpty)?.let { alias.lowercase() to it.lowercase() }
-        }.toMap()
+    /**
+     * Optional predicate returning true when a legacy `nostr_<16hex>` key is explicitly recorded
+     * as an account DM alias in `NostrPeerInteropStore`. Wired by phone startup so `:core:mesh`
+     * and `:wear` stay decoupled from phone-only interop storage.
+     */
+    @Volatile
+    var isAccountOwnedLegacyAliasProvider: (String) -> Boolean = { false }
 
-        val upgraded = HashMap<String, Entry>()
-        stored.all.forEach { (rawKey, value) ->
-            val key = rawKey.lowercase()
-            val text = value as? String ?: return@forEach
-            val entry = if (SEPARATOR in text) {
-                Entry(
-                    text.substringBefore(SEPARATOR).ifEmpty { null },
-                    text.substringAfter(SEPARATOR).ifEmpty { null }
-                )
-            } else {
-                // Earlier versions kept only the geohash here and the key in the alias file.
-                Entry(text.ifEmpty { null }, legacyKeys[key]).also { upgraded[rawKey] = it }
+    /**
+     * False when phone interop storage failed a recoverable read or decryption at startup, so
+     * legacy `nostr_<16hex>` ownership cannot be confirmed and legacy migration/pruning defer.
+     */
+    @Volatile
+    var isAccountOwnershipLoadedProvider: () -> Boolean = { true }
+
+    fun initialize(context: Context) {
+        synchronized(lock) {
+            if (prefs != null) return
+            val stored = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            val legacy = context.getSharedPreferences(LEGACY_ALIAS_PREFS_NAME, Context.MODE_PRIVATE)
+            prefs = stored
+            legacyPrefs = legacy
+            legacyKeys = legacy.all.mapNotNull { (alias, key) ->
+                (key as? String)?.takeIf(String::isNotEmpty)?.let { alias.trim().lowercase() to it.trim().lowercase() }
+            }.toMap()
+
+            val upgraded = HashMap<String, Entry>()
+            stored.all.forEach { (rawKey, value) ->
+                val key = rawKey.trim().lowercase()
+                val text = value as? String ?: return@forEach
+                val entry = if (SEPARATOR in text) {
+                    Entry(
+                        text.substringBefore(SEPARATOR).ifEmpty { null },
+                        text.substringAfter(SEPARATOR).ifEmpty { null }
+                    )
+                } else {
+                    // Earlier versions kept only the geohash here and the key in the alias file.
+                    Entry(text.ifEmpty { null }, legacyKeys[key]).also { upgraded[rawKey] = it }
+                }
+                entries.putIfAbsent(key, entry)
             }
-            entries.putIfAbsent(key, entry)
-        }
-        if (upgraded.isNotEmpty()) {
-            stored.edit {
-                upgraded.forEach { (rawKey, entry) ->
-                    remove(rawKey)
-                    putString(rawKey.lowercase(), entry.encode())
+            if (upgraded.isNotEmpty()) {
+                stored.edit {
+                    upgraded.forEach { (rawKey, entry) ->
+                        remove(rawKey)
+                        putString(rawKey.trim().lowercase(), entry.encode())
+                    }
                 }
             }
         }
     }
 
-    /** Records who a conversation is with. Without a [geohash], the one already known is kept. */
+    /** Records who a legacy conversation is with. Self-describing `nostr_geo_...` IDs are ignored. */
     fun set(convKey: String, geohash: String?, pubkeyHex: String) {
-        if (convKey.isEmpty() || pubkeyHex.isEmpty()) return
-        val key = convKey.lowercase()
+        if (ContactIdentityResolver.isGeohashDmConversationId(convKey)) return
+        val key = convKey.trim().lowercase()
+        val normalizedPubkey = pubkeyHex.trim().lowercase()
+        if (key.isEmpty() || normalizedPubkey.isEmpty()) return
         synchronized(lock) {
             val entry = Entry(
                 geohash?.ifEmpty { null } ?: entries[key]?.geohash,
-                pubkeyHex.lowercase()
+                normalizedPubkey
             )
             recentlySet?.add(key)
             if (entries.put(key, entry) != entry) prefs?.edit { putString(key, entry.encode()) }
@@ -82,12 +102,34 @@ object GeohashConversationRegistry {
     }
 
     /** The geohash this conversation belongs to, or null if it is not a location-channel DM. */
-    fun get(convKey: String): String? = synchronized(lock) { entries[convKey.lowercase()]?.geohash }
+    fun get(convKey: String): String? {
+        ContactIdentityResolver.parseGeohashDmConversationId(convKey)?.let { return it.geohash }
+        val key = convKey.trim().lowercase()
+        val legacy = synchronized(lock) { entries[key]?.geohash } ?: return null
+        if (isAccountOwnedLegacyAliasProvider(key)) return null
+        return legacy
+    }
 
     /** The full Nostr key of the person in this conversation. */
-    fun pubkey(convKey: String): String? = synchronized(lock) {
-        val key = convKey.lowercase()
-        entries[key]?.pubkeyHex ?: legacyKeys[key]
+    fun pubkey(convKey: String): String? {
+        ContactIdentityResolver.parseGeohashDmConversationId(convKey)?.let { return it.pubkeyHex }
+        val key = convKey.trim().lowercase()
+        val legacy = synchronized(lock) { entries[key]?.pubkeyHex ?: legacyKeys[key] } ?: return null
+        if (isAccountOwnedLegacyAliasProvider(key)) return null
+        return legacy
+    }
+
+    /**
+     * Canonicalizes a pre-upgrade legacy `nostr_<16hex>` geohash DM key onto its disjoint
+     * `nostr_geo_<geohash>_<64hex>` ID, or returns null when [alias] is not an unambiguous
+     * legacy geohash conversation.
+     */
+    fun canonicalLegacyConversationId(alias: String): String? {
+        val geohash = get(alias) ?: return null
+        if (!isAccountOwnershipLoadedProvider()) return alias.trim().lowercase()
+        return pubkey(alias)
+            ?.let { pubkey -> ContactIdentityResolver.geohashDmConversationId(geohash, pubkey) }
+            ?: alias.trim().lowercase()
     }
 
     /** The keys of everyone there is a conversation with. */
@@ -95,26 +137,59 @@ object GeohashConversationRegistry {
         entries.values.mapNotNullTo(HashSet(legacyKeys.values)) { it.pubkeyHex }
     }
 
-    /**
-     * Drops the records of conversations that are no longer stored. Call it once per process, with
-     * the ID of every stored conversation, before any deletion that can still be undone.
-     * [canonicalID] maps a conversation to the ID it is stored under once the person is a contact.
-     */
-    fun retainStored(conversationIDs: Collection<String>, canonicalID: (String) -> String) {
-        val stored = conversationIDs.mapTo(HashSet()) { it.lowercase() }
-        val known = synchronized(lock) {
-            if (prefs == null || recentlySet == null) return
-            entries.keys.toList()
-        }
-        // Resolving a contact reads this registry again, so it must not happen under the lock.
-        val gone = known.filterNot { it in stored || canonicalID(it).lowercase() in stored }
+    /** Removes a legacy `nostr_<16hex>` registry entry once its conversation deletion finalizes. */
+    fun remove(convKey: String) {
+        val key = convKey.trim().lowercase()
         synchronized(lock) {
+            entries.remove(key)
+            recentlySet?.remove(key)
+            val stored = prefs ?: return
+            stored.edit {
+                stored.all.keys
+                    .filter { it.trim().equals(key, ignoreCase = true) }
+                    .forEach(::remove)
+                remove(convKey)
+                remove(key)
+            }
+        }
+    }
+
+    /**
+     * Drops the records of conversations that are no longer stored and any legacy aliases now
+     * owned by account DMs in `NostrPeerInteropStore`. Call it once per process, with the ID of
+     * every stored conversation, before any deletion that can still be undone.
+     * [canonicalID] maps a conversation to the ID it is stored under once migrated or a contact.
+     * [onLegacyGeohashRetired] runs outside the lock for each retired pre-upgrade geohash key.
+     */
+    fun retainStored(
+        conversationIDs: Collection<String>,
+        onLegacyGeohashRetired: (String) -> Unit = {},
+        canonicalID: (String) -> String
+    ) {
+        if (!isAccountOwnershipLoadedProvider()) return
+        val stored = conversationIDs.mapTo(HashSet()) { it.trim().lowercase() }
+        val (knownGeohashFlags, legacyKeySet) = synchronized(lock) {
+            if (prefs == null || recentlySet == null) return
+            entries.mapValues { it.value.geohash != null } to legacyKeys.keys.toSet()
+        }
+        // Evaluate contact/interop lookups outside lock (they may read this registry or await interop load).
+        val accountOwned = (knownGeohashFlags.keys + stored.filter { it in legacyKeySet })
+            .filterTo(HashSet()) { isAccountOwnedLegacyAliasProvider(it) }
+        val gone = knownGeohashFlags.keys.filter { key ->
+            key in accountOwned || (key !in stored && canonicalID(key).lowercase() !in stored)
+        }
+        val retiredLegacyGeohashes = synchronized(lock) {
             val recent = recentlySet ?: return
             recentlySet = null
             val removed = gone.filter { it !in recent }
+            val retired = removed.filter { key ->
+                knownGeohashFlags[key] == true && key !in accountOwned
+            }
             entries.keys.removeAll(removed.toSet())
             // Older versions also kept the key of an account DM in the alias file only.
-            val rescued = stored.filter { entries[it] == null }
+            // Never re-insert aliases already owned by NostrPeerInteropStore.
+            val rescued = stored
+                .filter { entries[it] == null && it !in accountOwned }
                 .mapNotNull { key -> legacyKeys[key]?.let { key to Entry(geohash = null, it) } }
             entries.putAll(rescued)
             prefs?.edit {
@@ -125,7 +200,9 @@ object GeohashConversationRegistry {
                 legacyKeys = emptyMap()
                 legacyPrefs?.edit { clear() }
             }
+            retired
         }
+        retiredLegacyGeohashes.forEach(onLegacyGeohashRetired)
     }
 
     fun clear() = synchronized(lock) {
@@ -143,5 +220,7 @@ object GeohashConversationRegistry {
         recentlySet = HashSet()
         prefs = null
         legacyPrefs = null
+        isAccountOwnedLegacyAliasProvider = { false }
+        isAccountOwnershipLoadedProvider = { true }
     }
 }

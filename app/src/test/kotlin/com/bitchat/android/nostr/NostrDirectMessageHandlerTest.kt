@@ -885,7 +885,17 @@ class NostrDirectMessageHandlerTest {
                 com.bitchat.android.favorites.FavoritesPersistenceService.shared.getFavoriteStatus(inviteeNoise)
             )
             dataManager.removeBlockedUser(invite.noiseFingerprint)
+            // Even when a pre-upgrade legacy geohash entry claims nostr_<16hex>, the invite
+            // acceptance still binds contact_<fp> and records a disjoint nostr_<64hex> alias.
+            val legacyInviteeAlias = "nostr_${inviteeNostr.publicKeyHex.take(16)}"
+            NostrPeerInteropStore.shared.resetForTesting()
+            GeohashConversationRegistry.set(legacyInviteeAlias, "u4pruy", inviteeNostr.publicKeyHex)
             handler.onGiftWrap(validWrap, geohash = "", identity = inviterNostr)
+            org.junit.Assert.assertNull(NostrPeerInteropStore.shared.accountDmPubkey(legacyInviteeAlias))
+            assertEquals(
+                inviteeNostr.publicKeyHex,
+                NostrPeerInteropStore.shared.accountDmPubkey("nostr_${inviteeNostr.publicKeyHex.lowercase()}")
+            )
 
             val rel = com.bitchat.android.favorites.FavoritesPersistenceService.shared.getFavoriteStatus(inviteeNoise)
             org.junit.Assert.assertNotNull(rel)
@@ -942,6 +952,8 @@ class NostrDirectMessageHandlerTest {
                 com.bitchat.android.favorites.FavoritesPersistenceService.shared.getFavoriteStatus(myNoiseKey)
             )
         } finally {
+            GeohashConversationRegistry.clear()
+            NostrPeerInteropStore.shared.resetForTesting()
             com.bitchat.android.favorites.FavoritesPersistenceService.resetForTesting()
         }
     }

@@ -927,4 +927,40 @@ class NotificationManagerTest {
             lines.toSet()
         )
     }
+
+    @Test
+    fun `geohash DM notifications omit ShortcutManager shortcuts, avoid raw ID titles, and retire legacy IDs raw`() {
+        val pubkey = "ab12cd34".repeat(8)
+        val geoID = "nostr_geo_u4pruy_$pubkey"
+        val legacyAlias = "nostr_${pubkey.take(16)}"
+
+        manager.showPrivateMessageNotification(
+            senderPeerID = geoID,
+            senderNickname = "   ",
+            messageContent = "hi from location"
+        )
+
+        val notification = shadowOf(systemManager).getNotification(geoID.hashCode())
+        assertNotNull(notification)
+        assertNull(notification!!.shortcutId)
+        assertEquals(resolveShippedString(R.string.unknown), notification.extras.getString(Notification.EXTRA_TITLE))
+        assertTrue(ShortcutManagerCompat.getDynamicShortcuts(application).isEmpty())
+
+        // Simulate a pre-upgrade notification posted under raw legacyAlias, then seed the legacy
+        // geohash registry so canonicalConversationId(legacyAlias) maps to geoID.
+        manager.showPrivateMessageNotification(
+            senderPeerID = legacyAlias,
+            senderNickname = "LegacyPeer",
+            messageContent = "old geo msg"
+        )
+        assertNotNull(shadowOf(systemManager).getNotification(legacyAlias.hashCode()))
+        com.bitchat.android.nostr.GeohashConversationRegistry.set(legacyAlias, "u4pruy", pubkey)
+        try {
+            manager.retireLegacyConversationNotification(legacyAlias)
+            assertNull(shadowOf(systemManager).getNotification(legacyAlias.hashCode()))
+            assertNotNull(shadowOf(systemManager).getNotification(geoID.hashCode()))
+        } finally {
+            com.bitchat.android.nostr.GeohashConversationRegistry.clear()
+        }
+    }
 }
