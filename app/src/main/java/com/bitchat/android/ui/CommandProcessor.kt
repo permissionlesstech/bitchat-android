@@ -57,10 +57,10 @@ class CommandProcessor(
     ): Boolean {
         if (!command.startsWith("/")) return false
         val trimmed = command.trim()
-        val cmd = trimmed.split(Regex("\\s+"), limit = 2).first().lowercase()
+        val cmd = trimmed.split(WHITESPACE_REGEX, limit = 2).first().lowercase()
         val parts = when (cmd) {
-            "/m", "/msg" -> trimmed.split(Regex("\\s+"), limit = 3)
-            else -> trimmed.split(Regex("\\s+"))
+            "/m", "/msg" -> trimmed.split(WHITESPACE_REGEX, limit = 3)
+            else -> trimmed.split(WHITESPACE_REGEX)
         }
         when (cmd) {
             "/m", "/msg" -> {
@@ -387,7 +387,7 @@ class CommandProcessor(
         host: CommandHost?,
         onAccepted: (Boolean) -> Unit
     ) {
-        val args = command.trim().split(Regex("\\s+")).drop(1)
+        val args = command.trim().split(WHITESPACE_REGEX).drop(1)
         if (args.isEmpty()) {
             reply(usage("/pay <cashu token> [public]"))
             onAccepted(true)
@@ -547,5 +547,9 @@ class CommandProcessor(
         } else {
             meshService.sendPrivateMessage(content, peerID, recipientNickname, messageId)
         }
+    }
+
+    private companion object {
+        val WHITESPACE_REGEX = Regex("\\s+")
     }
 }
