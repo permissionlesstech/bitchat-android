@@ -1,5 +1,6 @@
 package com.bitchat.android.board
 
+import com.bitchat.android.groups.GroupTlv
 import com.bitchat.android.util.toHexString
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -100,15 +101,39 @@ class BoardPacketsTest {
 
     @Test
     fun `fields of the wrong length, broken text and unknown kinds are rejected`() {
-        val payload = author.post(1).encode()
-        // A later field replaces an earlier one of the same type.
-        assertNull("kind", BoardWire.decode(payload + byteArrayOf(0x01, 0, 1, 3)))
-        assertNull("post ID", BoardWire.decode(payload + byteArrayOf(0x02, 0, 1, 0)))
-        assertNull("content", BoardWire.decode(payload + byteArrayOf(0x04, 0, 1, 0xff.toByte())))
-        assertNull("key", BoardWire.decode(payload + byteArrayOf(0x05, 0, 1, 0)))
-        assertNull("created at", BoardWire.decode(payload + byteArrayOf(0x07, 0, 1, 0)))
-        assertNull("flags", BoardWire.decode(payload + byteArrayOf(0x09, 0, 2, 0, 0)))
-        assertNull("signature", BoardWire.decode(payload + byteArrayOf(0x0a, 0, 1, 0)))
+        val fields = GroupTlv.parse(author.post(1).encode())!!
+        fun replaceField(targetType: Int, replacement: ByteArray): ByteArray =
+            GroupTlv.encode(fields.map { it.type to if (it.type == targetType) replacement else it.value })
+        assertNull("kind", BoardWire.decode(replaceField(0x01, byteArrayOf(3))))
+        assertNull("post ID", BoardWire.decode(replaceField(0x02, byteArrayOf(0))))
+        assertNull("content", BoardWire.decode(replaceField(0x04, byteArrayOf(0xff.toByte()))))
+        assertNull("key", BoardWire.decode(replaceField(0x05, byteArrayOf(0))))
+        assertNull("created at", BoardWire.decode(replaceField(0x07, byteArrayOf(0))))
+        assertNull("flags", BoardWire.decode(replaceField(0x09, byteArrayOf(0, 0))))
+        assertNull("signature", BoardWire.decode(replaceField(0x0a, byteArrayOf(0))))
+    }
+
+    @Test
+    fun `duplicate known fields and oversized unknown fields are rejected`() {
+        val post = author.post(1).encode()
+        val tombstone = author.tombstone(1).encode()
+
+        assertNull("duplicate content", BoardWire.decode(post + byteArrayOf(0x04, 0, 1, 'x'.code.toByte())))
+        assertNull("duplicate author key", BoardWire.decode(tombstone + byteArrayOf(0x05, 0, 32) + author.publicKey))
+
+        val maxUnknown = byteArrayOf(0x7f, 0, (BoardWire.MAX_UNKNOWN_TLV_BYTES - 3).toByte()) +
+            ByteArray(BoardWire.MAX_UNKNOWN_TLV_BYTES - 3)
+        val overUnknown = byteArrayOf(0x7f, 0, (BoardWire.MAX_UNKNOWN_TLV_BYTES - 2).toByte()) +
+            ByteArray(BoardWire.MAX_UNKNOWN_TLV_BYTES - 2)
+        assertNotNull(BoardWire.decode(tombstone + maxUnknown))
+        assertNull(BoardWire.decode(tombstone + overUnknown))
+
+        val emptyUnknown = byteArrayOf(0x7f, 0, 0)
+        assertNotNull(BoardWire.decode(tombstone + ByteArray(85 * 3) { emptyUnknown[it % 3] }))
+        assertNull(BoardWire.decode(tombstone + ByteArray(86 * 3) { emptyUnknown[it % 3] }))
+
+        assertNull(BoardWire.decode(ByteArray(BoardWire.MAX_PAYLOAD_BYTES + 1)))
+        assertNull("timestamp length", BoardWire.decode(post + byteArrayOf(0x0b, 0, 9) + ByteArray(9)))
     }
 
     private fun hex(value: String): ByteArray =

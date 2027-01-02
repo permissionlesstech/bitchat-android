@@ -12,11 +12,13 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
-import java.io.ByteArrayInputStream
+import java.io.BufferedInputStream
 import java.io.ByteArrayOutputStream
 import java.io.DataInputStream
 import java.io.DataOutputStream
+import java.io.EOFException
 import java.io.File
+import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.io.IOException
 import java.nio.file.Files
@@ -131,6 +133,9 @@ class BoardStore internal constructor(
         nowMs: Long,
         saved: SavedEntry? = null
     ): BoardIngestResult {
+        if (packet.payload.size > BoardWire.MAX_PAYLOAD_BYTES ||
+            (packet.wirePayload?.bytes?.size ?: 0) > BoardWire.MAX_PAYLOAD_BYTES
+        ) return BoardIngestResult.REJECTED
         pruneLocked(nowMs)
         return when (wire) {
             is BoardPost -> ingestPostLocked(wire, packet, nowMs)
@@ -190,18 +195,28 @@ class BoardStore internal constructor(
             storedTombstones.removeAll { it.tombstone.postID.contentEquals(tombstone.postID) }
         }
         val isOrphan = target == null && saved?.isOrphan != false
-        storedTombstones.add(StoredTombstone(tombstone, packet, retainUntilMs, isOrphan))
-        if (isOrphan) {
-            evictOldestOrphansLocked(MAX_ORPHAN_TOMBSTONES_PER_AUTHOR) { it.isBy(tombstone.authorSigningKey) }
-            evictOldestOrphansLocked(MAX_ORPHAN_TOMBSTONES) { true }
-        }
+        addTombstoneLocked(StoredTombstone(tombstone, packet, retainUntilMs, isOrphan))
         return BoardIngestResult.ACCEPTED
     }
 
-    private fun evictOldestOrphansLocked(limit: Int, counts: (BoardTombstone) -> Boolean) {
-        val candidates = storedTombstones.filter { it.isOrphan && counts(it.tombstone) }
-        // Listed in the order received.
-        val victims = candidates.take(maxOf(0, candidates.size - limit)).toSet()
+    private fun addTombstoneLocked(entry: StoredTombstone) {
+        storedTombstones.add(entry)
+        val perAuthorLimit =
+            if (entry.isOrphan) MAX_ORPHAN_TOMBSTONES_PER_AUTHOR else MAX_NON_ORPHAN_TOMBSTONES_PER_AUTHOR
+        val totalLimit = if (entry.isOrphan) MAX_ORPHAN_TOMBSTONES else MAX_NON_ORPHAN_TOMBSTONES
+        evictOldestTombstonesLocked(entry.isOrphan, perAuthorLimit) { it.isBy(entry.tombstone.authorSigningKey) }
+        evictOldestTombstonesLocked(entry.isOrphan, totalLimit) { true }
+    }
+
+    private fun evictOldestTombstonesLocked(
+        isOrphan: Boolean,
+        limit: Int,
+        counts: (BoardTombstone) -> Boolean
+    ) {
+        val candidates = storedTombstones.filter { it.isOrphan == isOrphan && counts(it.tombstone) }
+        if (candidates.size <= limit) return
+        // Listed in the order received (FIFO) so 7-day churn cannot evict short-lived honest deletions first.
+        val victims = candidates.take(candidates.size - limit).toSet()
         storedTombstones.removeAll { it in victims }
     }
 
@@ -229,23 +244,74 @@ class BoardStore internal constructor(
             if (isLoaded) return
             isLoaded = true
             val nowMs = clockMs()
-            for ((wire, packet, entry) in saved) ingestLocked(wire, packet, nowMs, entry)
+            for ((wire, packet, entry) in saved) {
+                if (wire is BoardPost) ingestLocked(wire, packet, nowMs, entry)
+            }
+            val startupTombstones = storedTombstones.toList()
+            storedTombstones.clear()
+            for ((wire, packet, entry) in saved) {
+                if (wire is BoardTombstone) ingestLocked(wire, packet, nowMs, entry)
+            }
+            for (entry in startupTombstones) {
+                if (entry.retainUntilMs <= nowMs) continue
+                val existingIndex = storedTombstones.indexOfFirst {
+                    it.tombstone.postID.contentEquals(entry.tombstone.postID) &&
+                        it.tombstone.isBy(entry.tombstone.authorSigningKey)
+                }
+                if (existingIndex < 0) {
+                    addTombstoneLocked(entry)
+                    continue
+                }
+                val existing = storedTombstones[existingIndex]
+                val preferred = if (entry.tombstone.deletedAtMs > existing.tombstone.deletedAtMs) entry else existing
+                when {
+                    existing.isOrphan && !entry.isOrphan -> {
+                        storedTombstones.removeAt(existingIndex)
+                        addTombstoneLocked(
+                            StoredTombstone(preferred.tombstone, preferred.packet, entry.retainUntilMs, isOrphan = false)
+                        )
+                    }
+                    existing.isOrphan == entry.isOrphan && entry.retainUntilMs > existing.retainUntilMs -> {
+                        storedTombstones[existingIndex] = StoredTombstone(
+                            preferred.tombstone,
+                            preferred.packet,
+                            entry.retainUntilMs,
+                            existing.isOrphan
+                        )
+                    }
+                }
+            }
             changedLocked()
         }
     }
 
     private fun readFile(): List<SavedEntry> {
-        if (!file.exists() || file.length() > MAX_FILE_BYTES) return emptyList()
+        if (!file.exists()) return emptyList()
+        var remaining = minOf(file.length(), MAX_FILE_BYTES)
+        if (remaining < HEADER_BYTES) return emptyList()
         val entries = ArrayList<SavedEntry>()
-        val bytes = file.readBytes()
-        DataInputStream(ByteArrayInputStream(bytes)).use { input ->
-            if (input.available() < 5 || input.readInt() != MAGIC || input.readByte() != VERSION) return emptyList()
-            while (input.available() >= ENTRY_HEADER_BYTES) {
-                val retainUntilMs = input.readLong()
-                val isOrphan = input.readBoolean()
-                val length = input.readInt()
-                if (length !in 1..input.available()) break
-                entries.add(SavedEntry(ByteArray(length).also(input::readFully), retainUntilMs, isOrphan))
+        DataInputStream(BufferedInputStream(FileInputStream(file))).use { input ->
+            try {
+                if (input.readInt() != MAGIC || input.readByte() != VERSION) return emptyList()
+                remaining -= HEADER_BYTES
+                while (remaining >= ENTRY_HEADER_BYTES) {
+                    val retainUntilMs = input.readLong()
+                    val isOrphan = input.readBoolean()
+                    val length = input.readInt()
+                    remaining -= ENTRY_HEADER_BYTES
+                    if (length <= 0 || length.toLong() > remaining) break
+                    if (length > MAX_ENTRY_BYTES) {
+                        if (input.skipBytes(length) != length) break
+                        remaining -= length
+                        continue
+                    }
+                    val packetBytes = ByteArray(length)
+                    input.readFully(packetBytes)
+                    remaining -= length
+                    entries.add(SavedEntry(packetBytes, retainUntilMs, isOrphan))
+                }
+            } catch (_: EOFException) {
+                // File shrank while reading; keep entries decoded cleanly so far.
             }
         }
         return entries
@@ -258,22 +324,25 @@ class BoardStore internal constructor(
         }
         val temporary = File("${file.path}.tmp")
         try {
-            if (entries.isEmpty()) {
-                Files.deleteIfExists(temporary.toPath())
-                Files.deleteIfExists(file.toPath())
-                return
-            }
+            var writtenCount = 0
             val bytes = ByteArrayOutputStream()
             DataOutputStream(bytes).use { output ->
                 output.writeInt(MAGIC)
                 output.writeByte(VERSION.toInt())
                 for ((packet, retainUntilMs, isOrphan) in entries) {
                     val encoded = packet.toBinaryData(padding = false) ?: continue
+                    if (encoded.size !in 1..MAX_ENTRY_BYTES) continue
                     output.writeLong(retainUntilMs)
                     output.writeBoolean(isOrphan)
                     output.writeInt(encoded.size)
                     output.write(encoded)
+                    writtenCount++
                 }
+            }
+            if (writtenCount == 0) {
+                Files.deleteIfExists(temporary.toPath())
+                Files.deleteIfExists(file.toPath())
+                return
             }
             file.parentFile?.mkdirs()
             FileOutputStream(temporary).use { output ->
@@ -293,6 +362,8 @@ class BoardStore internal constructor(
         private const val TAG = "BoardStore"
         const val MAX_POSTS = 200
         const val MAX_POSTS_PER_AUTHOR = 5
+        internal const val MAX_NON_ORPHAN_TOMBSTONES = 100
+        internal const val MAX_NON_ORPHAN_TOMBSTONES_PER_AUTHOR = 10
         internal const val MAX_ORPHAN_TOMBSTONES = 100
         internal const val MAX_ORPHAN_TOMBSTONES_PER_AUTHOR = 5
         /** How far ahead of ours an author's clock may be. */
@@ -300,9 +371,12 @@ class BoardStore internal constructor(
 
         private const val MAGIC = 0x42434E42 // "BCNB"
         private const val VERSION: Byte = 1
+        private const val HEADER_BYTES = Int.SIZE_BYTES + 1
         /** When it can be forgotten, whether it is an orphan, and how long the packet is. */
         private const val ENTRY_HEADER_BYTES = Long.SIZE_BYTES + 1 + Int.SIZE_BYTES
-        private const val MAX_FILE_BYTES = 4 * 1024 * 1024L
+        /** Covers a max [BoardWire.MAX_PAYLOAD_BYTES] payload plus max 255-hop v2 outer frame. */
+        internal const val MAX_ENTRY_BYTES = 4096
+        internal const val MAX_FILE_BYTES = 4 * 1024 * 1024L
 
         fun open(context: Context): BoardStore =
             BoardStore(File(File(context.noBackupFilesDir, "board"), "notices.bin"))

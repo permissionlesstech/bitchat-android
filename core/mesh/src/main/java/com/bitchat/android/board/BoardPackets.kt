@@ -62,6 +62,10 @@ sealed class BoardWire(
         const val MAX_CONTENT_BYTES = 512
         const val MAX_NICKNAME_BYTES = 64
         const val MAX_LIFETIME_MS: Long = 7 * 24 * 60 * 60 * 1000L
+        /** Android ceiling covering a max post (748 B) plus [MAX_UNKNOWN_TLV_BYTES] and 2 B remainder. */
+        internal const val MAX_PAYLOAD_BYTES = 1024
+        /** Total unknown TLV bytes allowed per payload, including each 3-byte TLV header. */
+        internal const val MAX_UNKNOWN_TLV_BYTES = 256
         internal const val SIGNING_KEY_LENGTH = 32
         internal const val SIGNATURE_LENGTH = 64
         internal const val MAX_GEOHASH_LENGTH = 12
@@ -109,30 +113,40 @@ sealed class BoardWire(
         }
 
         private fun readFields(payload: ByteArray): Map<Int, ByteArray>? {
+            if (payload.size > MAX_PAYLOAD_BYTES) return null
             val fields = HashMap<Int, ByteArray>()
             var offset = 0
+            var unknownBytes = 0
             // Like iOS, ignore a remainder that is too short to be a TLV header.
             while (offset + 3 <= payload.size) {
                 val type = payload[offset].toInt() and 0xff
                 val length = ((payload[offset + 1].toInt() and 0xff) shl 8) or
                     (payload[offset + 2].toInt() and 0xff)
                 offset += 3
-                if (offset + length > payload.size || !isAllowedLength(type, length)) return null
-                fields[type] = payload.copyOfRange(offset, offset + length)
+                if (offset + length > payload.size) return null
+                val allowed = isAllowedKnownLength(type, length)
+                if (allowed != null) {
+                    if (!allowed || type in fields) return null
+                    fields[type] = payload.copyOfRange(offset, offset + length)
+                } else {
+                    unknownBytes += 3 + length
+                    if (unknownBytes > MAX_UNKNOWN_TLV_BYTES) return null
+                }
                 offset += length
             }
             return fields
         }
 
-        private fun isAllowedLength(type: Int, length: Int): Boolean = when (type) {
+        private fun isAllowedKnownLength(type: Int, length: Int): Boolean? = when (type) {
             KIND, FLAGS -> length == 1
             POST_ID -> length == POST_ID_LENGTH
             GEOHASH -> length <= MAX_GEOHASH_LENGTH
             CONTENT -> length <= MAX_CONTENT_BYTES
             AUTHOR_KEY -> length == SIGNING_KEY_LENGTH
             NICKNAME -> length <= MAX_NICKNAME_BYTES
+            CREATED_AT, EXPIRES_AT, DELETED_AT -> length == Long.SIZE_BYTES
             SIGNATURE -> length == SIGNATURE_LENGTH
-            else -> true
+            else -> null
         }
 
         private fun ByteArray.toStrictUtf8(): String? = try {

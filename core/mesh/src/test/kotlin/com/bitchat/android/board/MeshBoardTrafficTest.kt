@@ -9,6 +9,7 @@ import com.bitchat.android.protocol.BinaryProtocol
 import com.bitchat.android.protocol.BitchatPacket
 import com.bitchat.android.protocol.MessageType
 import com.bitchat.android.protocol.SpecialRecipients
+import com.bitchat.android.protocol.WirePayload
 import com.bitchat.android.util.AppConstants
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -76,6 +77,20 @@ class MeshBoardTrafficTest {
         assertTrue(MeshBoardTraffic.receive(author.post(1).toPacket(), NOW_MS))
         assertTrue(MeshBoardTraffic.receive(author.tombstone(1).toPacket(), NOW_MS))
         assertFalse(MeshBoardTraffic.receive(author.post(1).toPacket(), NOW_MS + DAY_MS))
+    }
+
+    @Test
+    fun `a tombstone with an oversized compressed wire payload is neither kept nor relayed`() {
+        val tombstone = author.tombstone(1)
+        val bloated = tombstone.toPacket().copy(
+            wirePayload = WirePayload(ByteArray(BoardWire.MAX_PAYLOAD_BYTES + 1), true, tombstone.encode())
+        )
+
+        assertFalse(MeshBoardTraffic.receive(bloated, NOW_MS))
+        assertTrue(store.syncCandidates().isEmpty())
+
+        MeshBoardTraffic.store = null
+        assertFalse(MeshBoardTraffic.receive(bloated, NOW_MS))
     }
 
     @Test
