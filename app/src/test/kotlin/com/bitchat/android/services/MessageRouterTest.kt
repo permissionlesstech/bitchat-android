@@ -1,6 +1,8 @@
 package com.bitchat.android.services
 
 import android.content.Context
+import android.content.ContextWrapper
+import android.content.SharedPreferences
 import android.os.Build
 import com.bitchat.android.favorites.FavoritesPersistenceService
 import com.bitchat.android.identity.SecureIdentityStateManager
@@ -15,6 +17,7 @@ import com.bitchat.android.nostr.NostrPeerWireMode
 import com.bitchat.android.nostr.NostrProtocol
 import com.bitchat.android.nostr.NostrTransport
 import com.bitchat.android.services.DataManager
+import com.bitchat.android.services.MessageRouter.InternetSendResult
 import com.bitchat.android.util.AppConstants
 import kotlinx.coroutines.flow.MutableStateFlow
 import java.security.KeyStoreException
@@ -1654,6 +1657,68 @@ class MessageRouterTest {
         assertEquals(MessageRouter.RouteResult.MESH, testRouter.sendPrivate("c", peerID, "peer", "msg-ready"))
     }
 
+    @Test
+    fun `sendOverInternet rejects blocked peer by fingerprint or Nostr pubkey while keeping canReachOverInternet true`() {
+        val nostrTransport: NostrTransport = mock()
+        val nostrIdentity = setupMutualFavoriteWithNostr(noiseKey, peerID, "offline-fav")
+        val contactID = ContactIdentityResolver.contactConversationIdForNoiseKey(noiseKey)
+        val fingerprint = ContactIdentityResolver.fingerprintHex(noiseKey)
+        val testRouter = createRouterWithMocks(nostrTransport) { true }
+        peerOffline()
+        val dataManager = DataManager(context)
+
+        dataManager.addBlockedUser(fingerprint)
+        assertTrue(testRouter.canReachOverInternet(peerID))
+        assertEquals(InternetSendResult.BLOCKED, testRouter.sendOverInternet("media-ref", peerID, "offline-fav", "media-fp-mesh"))
+        assertEquals(InternetSendResult.BLOCKED, testRouter.sendOverInternet("media-ref", contactID, "offline-fav", "media-fp-conv"))
+        verify(nostrTransport, never()).sendPrivateMessage(any(), any(), any(), any())
+        dataManager.removeBlockedUser(fingerprint)
+
+        dataManager.addGeohashBlockedUser(nostrIdentity.publicKeyHex)
+        assertTrue(testRouter.canReachOverInternet(contactID))
+        assertEquals(InternetSendResult.BLOCKED, testRouter.sendOverInternet("media-ref", contactID, "offline-fav", "media-nostr-conv"))
+        verify(nostrTransport, never()).sendPrivateMessage(any(), any(), any(), any())
+        dataManager.removeGeohashBlockedUser(nostrIdentity.publicKeyHex)
+
+        val unreachableKey = ByteArray(32) { 0x55 }
+        val unreachableContactID = ContactIdentityResolver.contactConversationIdForNoiseKey(unreachableKey)
+        dataManager.addBlockedUser(ContactIdentityResolver.fingerprintHex(unreachableKey))
+        assertFalse(testRouter.canReachOverInternet(unreachableContactID))
+        assertEquals(InternetSendResult.BLOCKED, testRouter.sendOverInternet("media-ref", unreachableContactID, "stranger", "media-blocked-unreachable"))
+
+        whenever(mesh.getPeerNicknames()).thenAnswer {
+            dataManager.addBlockedUser(fingerprint)
+            emptyMap<String, String>()
+        }
+        assertEquals(InternetSendResult.BLOCKED, testRouter.sendOverInternet("media-ref", contactID, "offline-fav", "media-race"))
+        verify(nostrTransport, never()).sendPrivateMessage(any(), any(), any(), any())
+        whenever(mesh.getPeerNicknames()).thenReturn(mapOf(peerID to "peer", peerB to "peerB"))
+        dataManager.removeBlockedUser(fingerprint)
+
+        assertEquals(InternetSendResult.SENT, testRouter.sendOverInternet("media-ref", contactID, "offline-fav", "media-unblocked"))
+        verify(nostrTransport).sendPrivateMessage("media-ref", ContactIdentityResolver.noiseKeyHex(noiseKey), "offline-fav", "media-unblocked")
+    }
+
+    @Test
+    fun `sendOverInternet fails closed when block preferences cannot be read`() {
+        val nostrTransport: NostrTransport = mock()
+        setupMutualFavoriteWithNostr(noiseKey, peerID, "offline-fav")
+        val contactID = ContactIdentityResolver.contactConversationIdForNoiseKey(noiseKey)
+        val failingContext = object : ContextWrapper(context) {
+            override fun getApplicationContext(): Context = this
+            override fun getSharedPreferences(name: String?, mode: Int): SharedPreferences {
+                if (name == "bitchat_prefs") throw IllegalStateException("prefs unavailable")
+                return super.getSharedPreferences(name, mode)
+            }
+        }
+        val testRouter = createRouterWithMocks(nostrTransport, failingContext) { true }
+        peerOffline()
+
+        assertTrue(testRouter.isPeerBlockedFailClosed(contactID))
+        assertEquals(InternetSendResult.BLOCKED, testRouter.sendOverInternet("media-ref", contactID, "offline-fav", "media-prefs-err"))
+        verify(nostrTransport, never()).sendPrivateMessage(any(), any(), any(), any())
+    }
+
     private fun setupMutualFavoriteWithNostr(
         peerNoiseKey: ByteArray,
         meshPeerID: String,
@@ -1676,6 +1741,7 @@ class MessageRouterTest {
 
     private fun createRouterWithMocks(
         nostrTransport: NostrTransport,
+        routerContext: Context = context,
         nostrReady: () -> Boolean
     ): MessageRouter {
         MessageRouter.resetForTesting()
@@ -1683,7 +1749,7 @@ class MessageRouterTest {
         MessageRouter.outboxStoreFactory = { MessageOutboxStore(outboxFile, cipher) }
         MessageRouter.nostrTransportFactory = { nostrTransport }
         MessageRouter.nostrReadyProvider = { nostrReady() }
-        return MessageRouter.getInstance(context, mesh).also {
+        return MessageRouter.getInstance(routerContext, mesh).also {
             it.clock = { fakeTime }
             it.onMessageExpired = { id -> expired.add(id) }
         }

@@ -190,61 +190,58 @@ class MessageRouter private constructor(
         }.getOrNull()
 
         private fun defaultIsPeerBlocked(context: Context, peerID: String, mesh: MeshService): Boolean {
-            return runCatching {
-                val prefs = context.getSharedPreferences("bitchat_prefs", Context.MODE_PRIVATE)
-                val blockedFingerprints = prefs.getStringSet("blocked_users", emptySet()).orEmpty()
-                val blockedNostrPubkeys = prefs.getStringSet("geohash_blocked_users", emptySet()).orEmpty()
-                if (blockedFingerprints.isEmpty() && blockedNostrPubkeys.isEmpty()) return false
+            val prefs = context.getSharedPreferences("bitchat_prefs", Context.MODE_PRIVATE)
+            val blockedFingerprints = prefs.getStringSet("blocked_users", emptySet()).orEmpty()
+            val blockedNostrPubkeys = prefs.getStringSet("geohash_blocked_users", emptySet()).orEmpty()
+            if (blockedFingerprints.isEmpty() && blockedNostrPubkeys.isEmpty()) return false
 
-                if (blockedFingerprints.isNotEmpty()) {
-                    val resolution = runCatching { ContactDirectory.resolve(peerID) }.getOrNull()
-                    val candidateFingerprints = buildSet {
-                        runCatching { PeerFingerprintManager.getInstance().getFingerprintForPeer(peerID) }
-                            .getOrNull()?.let { add(it.lowercase()) }
-                        resolution?.conversationID?.let {
-                            ContactIdentityResolver.fingerprintFromContactConversationId(it)
-                        }?.let { add(it.lowercase()) }
-                        ContactIdentityResolver.fingerprintFromContactConversationId(peerID)
-                            ?.let { add(it.lowercase()) }
-                        resolution?.noisePublicKey?.let {
+            val resolution = runCatching { ContactDirectory.resolve(peerID) }.getOrNull()
+            if (blockedFingerprints.isNotEmpty()) {
+                val candidateFingerprints = buildSet {
+                    runCatching { PeerFingerprintManager.getInstance().getFingerprintForPeer(peerID) }
+                        .getOrNull()?.let { add(it.lowercase()) }
+                    resolution?.conversationID?.let {
+                        ContactIdentityResolver.fingerprintFromContactConversationId(it)
+                    }?.let { add(it.lowercase()) }
+                    ContactIdentityResolver.fingerprintFromContactConversationId(peerID)
+                        ?.let { add(it.lowercase()) }
+                    resolution?.noisePublicKey?.let {
+                        add(ContactIdentityResolver.fingerprintHex(it).lowercase())
+                    }
+                    runCatching { mesh.getPeerInfo(peerID)?.noisePublicKey }.getOrNull()?.let {
+                        add(ContactIdentityResolver.fingerprintHex(it).lowercase())
+                    }
+                    if (ContactIdentityResolver.isNoiseKeyHex(peerID)) {
+                        ContactIdentityResolver.bytesFromHex(peerID)?.let {
                             add(ContactIdentityResolver.fingerprintHex(it).lowercase())
                         }
-                        runCatching { mesh.getPeerInfo(peerID)?.noisePublicKey }.getOrNull()?.let {
-                            add(ContactIdentityResolver.fingerprintHex(it).lowercase())
-                        }
-                        if (ContactIdentityResolver.isNoiseKeyHex(peerID)) {
-                            ContactIdentityResolver.bytesFromHex(peerID)?.let {
-                                add(ContactIdentityResolver.fingerprintHex(it).lowercase())
-                            }
-                        }
-                    }
-                    if (candidateFingerprints.any { candidate ->
-                            blockedFingerprints.any { it.equals(candidate, ignoreCase = true) }
-                        }
-                    ) {
-                        return true
                     }
                 }
+                if (candidateFingerprints.any { candidate ->
+                        blockedFingerprints.any { it.equals(candidate, ignoreCase = true) }
+                    }
+                ) {
+                    return true
+                }
+            }
 
-                if (blockedNostrPubkeys.isNotEmpty()) {
-                    val resolution = runCatching { ContactDirectory.resolve(peerID) }.getOrNull()
-                    val candidatePubkeys = buildSet {
-                        ContactIdentityResolver.nostrPubkeyHex(peerID)?.let { add(it.lowercase()) }
-                        AccountNostrConversations.pubkeyHex(peerID)?.let { add(it.lowercase()) }
-                        resolution?.nostrPubkey?.let(ContactIdentityResolver::nostrPubkeyHex)
-                            ?.let { add(it.lowercase()) }
-                        GeohashConversationRegistry.pubkey(peerID)?.let(ContactIdentityResolver::nostrPubkeyHex)
-                            ?.let { add(it.lowercase()) }
-                    }
-                    if (candidatePubkeys.any { candidate ->
-                            blockedNostrPubkeys.any { it.equals(candidate, ignoreCase = true) }
-                        }
-                    ) {
-                        return true
-                    }
+            if (blockedNostrPubkeys.isNotEmpty()) {
+                val candidatePubkeys = buildSet {
+                    ContactIdentityResolver.nostrPubkeyHex(peerID)?.let { add(it.lowercase()) }
+                    AccountNostrConversations.pubkeyHex(peerID)?.let { add(it.lowercase()) }
+                    resolution?.nostrPubkey?.let(ContactIdentityResolver::nostrPubkeyHex)
+                        ?.let { add(it.lowercase()) }
+                    GeohashConversationRegistry.pubkey(peerID)?.let(ContactIdentityResolver::nostrPubkeyHex)
+                        ?.let { add(it.lowercase()) }
                 }
-                false
-            }.getOrDefault(false)
+                if (candidatePubkeys.any { candidate ->
+                        blockedNostrPubkeys.any { it.equals(candidate, ignoreCase = true) }
+                    }
+                ) {
+                    return true
+                }
+            }
+            return false
         }
 
         fun tryGetInstance(): MessageRouter? = INSTANCE
@@ -650,8 +647,17 @@ class MessageRouter private constructor(
     @Synchronized
     fun cancelOutboxFor(peerID: String): Int = cancelOutboxForLocked(peerID)
 
-    private fun cancelOutboxForLocked(peerID: String): Int {
+    @Synchronized
+    internal fun cancelOutboxForBlock(peerID: String): Set<String> {
         val scopes = matchingPeerScopes(peerID)
+        cancelOutboxForScopesLocked(scopes)
+        return scopes
+    }
+
+    private fun cancelOutboxForLocked(peerID: String): Int =
+        cancelOutboxForScopesLocked(matchingPeerScopes(peerID))
+
+    private fun cancelOutboxForScopesLocked(scopes: Set<String>): Int {
         if (scopes.isEmpty()) return 0
 
         // Advance the scoped cancellation revision even when outbox is already empty so any
@@ -684,7 +690,7 @@ class MessageRouter private constructor(
 
         if (removedCount > 0) {
             persistOutboxLocked()
-            Log.d(TAG, "Cancelled $removedCount outbox message(s) for ${peerID.take(16)}…")
+            Log.d(TAG, "Cancelled $removedCount outbox message(s) for ${scopes.first().take(16)}…")
         } else if (deferredRecoveryActive || outboxStore.isLoadDeferred) {
             outboxWakeup.trySend(Unit)
         }
@@ -745,17 +751,26 @@ class MessageRouter private constructor(
         return hasNostrRoute(conversationID)
     }
 
-    /** Sends through Nostr even if the mesh is available. Returns false if there is no such route. */
+    enum class InternetSendResult { SENT, BLOCKED, UNREACHABLE }
+
+    /** Sends through Nostr even if the mesh is available. */
     fun sendOverInternet(
         content: String,
         toPeerID: String,
         recipientNickname: String,
         messageID: String
-    ): Boolean {
-        if (!canReachOverInternet(toPeerID)) return false
-        val nostrTarget = ContactDirectory.resolve(toPeerID).noiseKeyHex ?: toPeerID
+    ): InternetSendResult {
+        val resolution = ContactDirectory.resolve(toPeerID)
+        val reachable = canReachOverInternet(toPeerID)
+        if (isPeerBlockedFailClosed(toPeerID) ||
+            (resolution.conversationID != toPeerID && isPeerBlockedFailClosed(resolution.conversationID))
+        ) {
+            return InternetSendResult.BLOCKED
+        }
+        if (!reachable) return InternetSendResult.UNREACHABLE
+        val nostrTarget = resolution.noiseKeyHex ?: toPeerID
         nostr.sendPrivateMessage(content, nostrTarget, recipientNickname, messageID)
-        return true
+        return InternetSendResult.SENT
     }
 
     fun sendReadReceipt(receipt: ReadReceipt, toPeerID: String) {
@@ -1881,6 +1896,10 @@ class MessageRouter private constructor(
     private fun isNostrReady(): Boolean = runCatching {
         nostrReadyProvider(context)
     }.getOrDefault(false)
+
+    internal fun isPeerBlockedFailClosed(peerID: String): Boolean = runCatching {
+        blockedPeerChecker(context, peerID, mesh)
+    }.getOrDefault(true)
 
     private fun isPeerBlocked(peerID: String, currentMesh: MeshService = mesh): Boolean = runCatching {
         blockedPeerChecker(context, peerID, currentMesh)

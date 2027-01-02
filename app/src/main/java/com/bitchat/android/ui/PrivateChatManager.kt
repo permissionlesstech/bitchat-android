@@ -307,8 +307,17 @@ class PrivateChatManager(
             runCatching {
                 com.bitchat.android.features.video.LiveVideoManager.tryGetInstance()?.discardPeer(peerIDs)
             }
+            val blockedScopes = buildSet {
+                peerIDs.forEach { id -> id.trim().lowercase().takeIf(String::isNotEmpty)?.let(::add) }
+                ContactIdentityResolver.contactConversationIdForFingerprint(fingerprint)
+                    ?.lowercase()?.let(::add)
+                runCatching {
+                    com.bitchat.android.services.MessageRouter.tryGetInstance()?.cancelOutboxForBlock(peerID)
+                }.getOrNull()?.let(::addAll)
+            }
             runCatching {
-                com.bitchat.android.services.MessageRouter.tryGetInstance()?.cancelOutboxFor(peerID)
+                com.bitchat.android.features.media.remote.RemoteMediaService
+                    .tryGetInstance()?.cancelUploadsForPeerScopes(blockedScopes)
             }
             runCatching {
                 val gossip = com.bitchat.android.service.MeshServiceHolder.sharedGossipSyncManager
