@@ -123,7 +123,10 @@ fun VoiceNotePlayer(
             onLongPress = onLongPress
         )
         val shownMs = if (isPlaying || progress in 0.001f..0.999f) (durationMs * progress).toInt() else durationMs
-        val durText = if (durationMs > 0) String.format(java.util.Locale.ROOT, "%d:%02d", (shownMs / 1000) / 60, (shownMs / 1000) % 60) else "–:––"
+        val shownSecs = shownMs / 1000
+        val mins = shownSecs / 60
+        val remSecs = shownSecs % 60
+        val durText = if (durationMs > 0) "$mins:${if (remSecs < 10) "0" else ""}$remSecs" else "–:––"
         Text(text = durText, style = PaperType.monoValue, color = paper?.muted ?: palette.inkMuted)
     }
 }
