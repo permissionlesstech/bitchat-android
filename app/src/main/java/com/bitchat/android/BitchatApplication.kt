@@ -91,14 +91,34 @@ class BitchatApplication : LocalizedApplication() {
         try { com.bitchat.android.nostr.NostrPeerInteropStore.shared.initialize(this) } catch (_: Exception) { }
         try { com.bitchat.android.nostr.GeohashConversationRegistry.initialize(this) } catch (_: Exception) { }
 
+        // Initialize ContactDirectory before persistence and preferences load on the background
+        // worker so cached mesh Noise keys resolve even before MeshForegroundService starts.
+        com.bitchat.android.services.ContactDirectory.initialize(this) {
+            com.bitchat.android.service.MeshServiceHolder.unifiedMeshService
+        }
+
         // Restore private conversations before background transports can deliver new messages.
         // AppStateStore merges any in-flight arrivals by message ID, so startup cannot replace
         // newer transport state with an older database snapshot.
         try {
-            com.bitchat.android.services.AppStateStore.initializeConversationPersistence(this) { legacyID ->
-                com.bitchat.android.service.notifications.NotificationManager
-                    .retireLegacyConversationNotification(this, legacyID)
-            }
+            com.bitchat.android.services.AppStateStore.initializeConversationPersistence(
+                context = this,
+                legacyGeohashPreferenceAliases = {
+                    if (!com.bitchat.android.nostr.NostrPeerInteropStore.shared.isAccountOwnershipLoaded()) {
+                        null
+                    } else {
+                        com.bitchat.android.services.ConversationListPreferences
+                            .getInstance(this)
+                            .startupLegacyGeohashAliases
+                    }
+                },
+                onLegacyGeohashRetired = { legacyID ->
+                    runCatching {
+                        com.bitchat.android.service.notifications.NotificationManager
+                            .retireLegacyConversationNotification(this, legacyID)
+                    }
+                }
+            )
         } catch (_: Exception) { }
 
         // Warm up Nostr identity to ensure npub is available for favorite notifications

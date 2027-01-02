@@ -41,6 +41,13 @@ object GeohashConversationRegistry {
     @Volatile
     var isAccountOwnedLegacyAliasProvider: (String) -> Boolean = { false }
 
+    /**
+     * False when phone interop storage failed a recoverable read or decryption at startup, so
+     * legacy `nostr_<16hex>` ownership cannot be confirmed and legacy migration/pruning defer.
+     */
+    @Volatile
+    var isAccountOwnershipLoadedProvider: () -> Boolean = { true }
+
     fun initialize(context: Context) {
         synchronized(lock) {
             if (prefs != null) return
@@ -119,6 +126,7 @@ object GeohashConversationRegistry {
      */
     fun canonicalLegacyConversationId(alias: String): String? {
         val geohash = get(alias) ?: return null
+        if (!isAccountOwnershipLoadedProvider()) return alias.trim().lowercase()
         return pubkey(alias)
             ?.let { pubkey -> ContactIdentityResolver.geohashDmConversationId(geohash, pubkey) }
             ?: alias.trim().lowercase()
@@ -158,6 +166,7 @@ object GeohashConversationRegistry {
         onLegacyGeohashRetired: (String) -> Unit = {},
         canonicalID: (String) -> String
     ) {
+        if (!isAccountOwnershipLoadedProvider()) return
         val stored = conversationIDs.mapTo(HashSet()) { it.trim().lowercase() }
         val (knownGeohashFlags, legacyKeySet) = synchronized(lock) {
             if (prefs == null || recentlySet == null) return
@@ -212,5 +221,6 @@ object GeohashConversationRegistry {
         prefs = null
         legacyPrefs = null
         isAccountOwnedLegacyAliasProvider = { false }
+        isAccountOwnershipLoadedProvider = { true }
     }
 }

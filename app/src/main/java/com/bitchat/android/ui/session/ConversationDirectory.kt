@@ -360,10 +360,10 @@ class ConversationDirectory @Inject constructor(
             combine(
                 state.peerNicknames,
                 state.connectedPeers,
-                geohashConversationNames,
-                currentGeohashFlow,
-                state.peerFingerprints
-            ) { peerNicknames, connectedPeers, geohashNames, currentGeohash, _ ->
+                combine(geohashConversationNames, currentGeohashFlow, ::Pair),
+                state.peerFingerprints,
+                state.privateChats.map { it.keys }.distinctUntilChanged()
+            ) { peerNicknames, connectedPeers, (geohashNames, currentGeohash), _, _ ->
                 buildConnectedConversationDisplayNames(
                     peerNicknames = peerNicknames,
                     connectedPeers = connectedPeers,
@@ -414,7 +414,8 @@ class ConversationDirectory @Inject constructor(
         val parsedGeo = ContactIdentityResolver.parseGeohashDmConversationId(id)
         if (parsedGeo != null) {
             val legacyAlias = "nostr_${parsedGeo.pubkeyHex.take(16)}"
-            if (GeohashConversationRegistry.get(legacyAlias)?.equals(parsedGeo.geohash, ignoreCase = true) == true &&
+            if (GeohashConversationRegistry.isAccountOwnershipLoadedProvider() &&
+                GeohashConversationRegistry.get(legacyAlias)?.equals(parsedGeo.geohash, ignoreCase = true) == true &&
                 GeohashConversationRegistry.pubkey(legacyAlias)?.equals(parsedGeo.pubkeyHex, ignoreCase = true) == true
             ) {
                 notificationManager.retireLegacyConversationNotification(legacyAlias)

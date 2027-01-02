@@ -13,6 +13,7 @@ import com.bitchat.android.model.DeliveryStatus
 import com.bitchat.android.model.MessageAuthor
 import com.bitchat.android.model.MessageReactionCodec
 import com.bitchat.android.model.canBecome
+import com.bitchat.android.nostr.GeohashConversationRegistry
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
@@ -153,7 +154,18 @@ class ConversationRepository constructor(
      * reused the still-running process when the user immediately reopened the UI.
      */
     fun reload(onLoaded: (PersistedConversationSnapshot) -> Unit) {
-        enqueueSnapshotLoad(pruneFirst = false, onLoaded = onLoaded)
+        reload(onLegacyGeohashRekeyed = {}, onLoaded = onLoaded)
+    }
+
+    fun reload(
+        onLegacyGeohashRekeyed: (String) -> Unit,
+        onLoaded: (PersistedConversationSnapshot) -> Unit
+    ) {
+        enqueueSnapshotLoad(
+            pruneFirst = false,
+            onLegacyGeohashRekeyed = onLegacyGeohashRekeyed,
+            onLoaded = onLoaded
+        )
     }
 
     private fun enqueueSnapshotLoad(
@@ -170,17 +182,22 @@ class ConversationRepository constructor(
                     // Transfers live in memory, so none started by an earlier process is running.
                     database.failInterruptedTransfers()
                 }
-                database.retireUnverifiedShortNostrAliases { alias, contactID ->
-                    ContactDirectory.canonicalConversationId(alias).equals(contactID, ignoreCase = true)
+                val accountOwnershipLoaded = GeohashConversationRegistry.isAccountOwnershipLoadedProvider()
+                if (accountOwnershipLoaded) {
+                    database.retireUnverifiedShortNostrAliases { alias, contactID ->
+                        ContactDirectory.canonicalConversationId(alias).equals(contactID, ignoreCase = true)
+                    }
                 }
                 val initialSnapshot = database.loadInitialSnapshot()
                 val rekeyedLegacyIDs = mutableListOf<String>()
-                initialSnapshot.chats.keys.forEach { storedID ->
-                    if (ContactIdentityResolver.isNostrAlias(storedID)) {
-                        val canonical = ContactDirectory.canonicalConversationId(storedID)
-                        if (ContactIdentityResolver.isGeohashDmConversationId(canonical)) {
-                            database.rekeyConversation(storedID, canonical)
-                            rekeyedLegacyIDs.add(storedID)
+                if (accountOwnershipLoaded) {
+                    initialSnapshot.chats.keys.forEach { storedID ->
+                        if (ContactIdentityResolver.isNostrAlias(storedID)) {
+                            val canonical = ContactDirectory.canonicalConversationId(storedID)
+                            if (ContactIdentityResolver.isGeohashDmConversationId(canonical)) {
+                                database.rekeyConversation(storedID, canonical)
+                                rekeyedLegacyIDs.add(storedID)
+                            }
                         }
                     }
                 }

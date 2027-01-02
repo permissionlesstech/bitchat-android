@@ -192,5 +192,20 @@ class GeohashConversationRegistryTest {
         assertTrue(accountOwned !in stored.all)
         assertTrue(deletedGeo !in stored.all)
         assertEquals(pubkey(3), GeohashConversationRegistry.pubkey(rescuedOldAccount))
+
+        // When ownership failed to load, legacy entries stay intact for isolation while migration and retainStored defer.
+        val uncertainLegacy = conversation(5)
+        GeohashConversationRegistry.set(uncertainLegacy, "u4pruy", pubkey(5))
+        restart()
+        GeohashConversationRegistry.isAccountOwnershipLoadedProvider = { false }
+        assertEquals("u4pruy", GeohashConversationRegistry.get(geoID))
+        assertEquals("u4pruy", GeohashConversationRegistry.get(uncertainLegacy))
+        assertEquals(pubkey(5), GeohashConversationRegistry.pubkey(uncertainLegacy))
+        assertEquals(uncertainLegacy, GeohashConversationRegistry.canonicalLegacyConversationId(uncertainLegacy))
+        val retiredWhileUnavailable = mutableListOf<String>()
+        GeohashConversationRegistry.retainStored(emptyList(), onLegacyGeohashRetired = retiredWhileUnavailable::add) { it }
+        assertTrue(retiredWhileUnavailable.isEmpty())
+        GeohashConversationRegistry.isAccountOwnershipLoadedProvider = { true }
+        assertEquals("nostr_geo_u4pruy_${pubkey(5)}", GeohashConversationRegistry.canonicalLegacyConversationId(uncertainLegacy))
     }
 }

@@ -1238,6 +1238,20 @@ class NostrNip17InteropSimulationTest {
         assertEquals(MessageRouter.RouteResult.NOSTR, harness.router.sendPrivate("fallback reply", fullFallbackKey, "LegacyPeer", "acct-fallback-reply"))
         assertTrue(harness.geoOut.isEmpty())
         assertEquals(listOf(androidAccount.publicKeyHex), decryptOutbound(harness.accountOut, legacyPeer))
+
+        // After legacy mapping removal, subsequent account DMs and replies remain on sticky nostr_<64hex>.
+        GeohashConversationRegistry.remove(legacyAlias)
+        harness.handler.onGiftWrap(
+            NostrProtocol.createNip17PrivateMessage("account msg 3", androidAccount.publicKeyHex, legacyPeer),
+            geohash = "", identity = androidAccount
+        )
+        assertEquals(listOf("account msg 1", "account msg 2", "account msg 3"), harness.state.getPrivateChatsValue()[fullFallbackKey]?.map { it.content })
+        assertNull(harness.state.getPrivateChatsValue()[legacyAlias])
+        harness.accountOut.clear()
+        harness.geoOut.clear()
+        assertEquals(MessageRouter.RouteResult.NOSTR, harness.router.sendPrivate("fallback reply 2", fullFallbackKey, "LegacyPeer", "acct-fallback-reply-2"))
+        assertTrue(harness.geoOut.isEmpty())
+        assertEquals(listOf(androidAccount.publicKeyHex), decryptOutbound(harness.accountOut, legacyPeer))
     }
 
     @Test

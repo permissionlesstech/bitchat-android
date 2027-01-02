@@ -44,7 +44,8 @@ class NotificationManager(
   private val context: Context,
   private val notificationManager: NotificationManagerCompat,
   private val isConversationMuted: (String) -> Boolean = { conversationID ->
-      ConversationListPreferences.getInstance(context.applicationContext).isMuted(conversationID)
+      ConversationListPreferences.getInstance(context.applicationContext)
+          .isMuted(conversationID, includeDeferredLegacyGeohash = true)
   },
   private val resolveString: (Int, Array<out Any>) -> String = { resId, args ->
       if (args.isEmpty()) context.getString(resId) else context.getString(resId, *args)

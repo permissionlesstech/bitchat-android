@@ -102,6 +102,7 @@ class NostrPeerInteropStore internal constructor(
     /** Open while the sealed file is still being read; accessors wait on it. */
     @Volatile
     private var loadGate: CountDownLatch? = null
+    private var ownershipLoadFailed: Boolean = false
 
     init {
         if (file != null && cipher != null) {
@@ -118,6 +119,7 @@ class NostrPeerInteropStore internal constructor(
         startLoading(File(dir, STORAGE_FILE), AndroidConversationStorageCipher(KEY_ALIAS))
         ContactDirectory.accountDmPubkeyProvider = this::accountDmPubkey
         GeohashConversationRegistry.isAccountOwnedLegacyAliasProvider = this::hasExplicitAccountAlias
+        GeohashConversationRegistry.isAccountOwnershipLoadedProvider = this::isAccountOwnershipLoaded
     }
 
     /** Points the store at [file] and reads it through [runInBackground]. */
@@ -132,6 +134,7 @@ class NostrPeerInteropStore internal constructor(
         synchronized(lock) {
             storageFile = file
             storageCipher = cipher
+            ownershipLoadFailed = false
             loadGate = gate
         }
         runInBackground {
@@ -219,6 +222,15 @@ class NostrPeerInteropStore internal constructor(
     }
 
     /**
+     * False when an existing sealed interop file failed a recoverable read or Keystore decryption
+     * during startup load, so legacy `nostr_<16hex>` account ownership cannot be confirmed safely.
+     */
+    fun isAccountOwnershipLoaded(): Boolean {
+        awaitLoaded()
+        return synchronized(lock) { !ownershipLoadFailed }
+    }
+
+    /**
      * True iff [convKey] is a legacy `nostr_<16hex>` key explicitly recorded as a 1:1 account DM
      * alias in [accountAliases] (never falls back to group-shared [modesByPubkey]).
      */
@@ -296,6 +308,7 @@ class NostrPeerInteropStore internal constructor(
         dmRelaysByPubkey.clear()
         accountAliases.clear()
         ownOutgoingRumors.clear()
+        ownershipLoadFailed = false
 
         val cipher = storageCipher
         val file = storageFile
@@ -320,6 +333,7 @@ class NostrPeerInteropStore internal constructor(
         dmRelaysByPubkey.clear()
         accountAliases.clear()
         ownOutgoingRumors.clear()
+        ownershipLoadFailed = false
         loadGate = null
         storageFile = file
         storageCipher = cipher
@@ -347,6 +361,7 @@ class NostrPeerInteropStore internal constructor(
     }
 
     private fun loadLocked() {
+        ownershipLoadFailed = false
         val file = storageFile ?: return
         val cipher = storageCipher ?: return
         if (!file.exists()) return
@@ -354,6 +369,11 @@ class NostrPeerInteropStore internal constructor(
         val sealed = try {
             file.readBytes()
         } catch (e: IOException) {
+            ownershipLoadFailed = true
+            Log.w(TAG, "Unable to read sealed interop store: ${e.message}")
+            return
+        } catch (e: SecurityException) {
+            ownershipLoadFailed = true
             Log.w(TAG, "Unable to read sealed interop store: ${e.message}")
             return
         }
@@ -367,6 +387,7 @@ class NostrPeerInteropStore internal constructor(
             Log.w(TAG, "Interop store envelope invalid; ignoring corrupt file")
             return
         } catch (e: Exception) {
+            ownershipLoadFailed = true
             Log.w(TAG, "Interop store decryption unavailable: ${e.message}")
             return
         }
@@ -433,6 +454,19 @@ class NostrPeerInteropStore internal constructor(
     private fun persistLocked(): Boolean {
         val file = storageFile ?: return true
         val cipher = storageCipher ?: return true
+        if (ownershipLoadFailed) {
+            val pendingModes = LinkedHashMap(modesByPubkey)
+            val pendingRelays = LinkedHashMap(dmRelaysByPubkey)
+            val pendingAliases = LinkedHashMap(accountAliases)
+            val pendingRumors = LinkedHashMap(ownOutgoingRumors)
+            loadLocked()
+            pendingModes.forEach { (pub, mode) -> putBounded(modesByPubkey, pub, mode) }
+            pendingRelays.forEach { (pub, relays) -> putBounded(dmRelaysByPubkey, pub, relays) }
+            pendingAliases.forEach { (alias, pub) -> putBounded(accountAliases, alias, pub) }
+            pendingRumors.forEach { (id, sentAt) -> ownOutgoingRumors[id] = sentAt }
+            pruneOwnOutgoingRumorsLocked()
+            if (ownershipLoadFailed) return false
+        }
         val temporary = File(file.path + ".tmp")
 
         val payload = JsonObject().apply {

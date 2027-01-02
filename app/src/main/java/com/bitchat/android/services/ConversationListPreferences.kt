@@ -2,10 +2,12 @@ package com.bitchat.android.services
 
 import android.content.Context
 import com.bitchat.android.identity.SecureIdentityStateManager
+import com.bitchat.android.nostr.GeohashConversationRegistry
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import org.json.JSONArray
+import org.json.JSONException
 import org.json.JSONObject
 
 /**
@@ -50,12 +52,33 @@ class ConversationListPreferences private constructor(
             }
     }
 
-    private val _pinned = MutableStateFlow(loadSet(PINNED_KEY))
-    val pinned: StateFlow<Set<String>> = _pinned.asStateFlow()
-    private val _muted = MutableStateFlow(loadSet(MUTED_KEY))
-    val muted: StateFlow<Set<String>> = _muted.asStateFlow()
-    private val _drafts = MutableStateFlow(loadDrafts())
-    val drafts: StateFlow<Map<String, String>> = _drafts.asStateFlow()
+    private val _pinned: MutableStateFlow<Set<String>>
+    val pinned: StateFlow<Set<String>>
+    private val _muted: MutableStateFlow<Set<String>>
+    val muted: StateFlow<Set<String>>
+    private val _drafts: MutableStateFlow<Map<String, String>>
+    val drafts: StateFlow<Map<String, String>>
+
+    /**
+     * Raw pre-upgrade legacy geohash aliases (`nostr_<16hex>`) that migrated onto self-describing
+     * `nostr_geo_...` keys during initial preference loading, or `null` if initial loading failed.
+     */
+    val startupLegacyGeohashAliases: Set<String>?
+
+    init {
+        val migratedLegacyGeohashAliases = linkedSetOf<String>()
+        var loadFailed = !GeohashConversationRegistry.isAccountOwnershipLoadedProvider()
+        val onLoadFailed = { loadFailed = true }
+        _pinned = MutableStateFlow(loadSet(PINNED_KEY, migratedLegacyGeohashAliases, onLoadFailed))
+        pinned = _pinned.asStateFlow()
+        _muted = MutableStateFlow(loadSet(MUTED_KEY, migratedLegacyGeohashAliases, onLoadFailed))
+        muted = _muted.asStateFlow()
+        _drafts = MutableStateFlow(loadDrafts(migratedLegacyGeohashAliases, onLoadFailed))
+        drafts = _drafts.asStateFlow()
+        if (!GeohashConversationRegistry.isAccountOwnershipLoadedProvider()) loadFailed = true
+        startupLegacyGeohashAliases =
+            if (loadFailed) null else migratedLegacyGeohashAliases.toSet()
+    }
 
     fun togglePinned(conversationID: String) {
         _pinned.value = _pinned.value.toggle(normalize(conversationID))
@@ -67,8 +90,19 @@ class ConversationListPreferences private constructor(
         saveSet(MUTED_KEY, _muted.value)
     }
 
-    fun isMuted(conversationID: String): Boolean =
-        normalize(conversationID) in _muted.value
+    fun isMuted(
+        conversationID: String,
+        includeDeferredLegacyGeohash: Boolean = false
+    ): Boolean {
+        val normalized = normalize(conversationID)
+        if (normalized in _muted.value) return true
+        if (!includeDeferredLegacyGeohash) return false
+        val parsed = ContactIdentityResolver.parseGeohashDmConversationId(normalized) ?: return false
+        val legacyAlias = "nostr_${parsed.pubkeyHex.take(16)}"
+        return legacyAlias in _muted.value &&
+            GeohashConversationRegistry.get(legacyAlias)?.equals(parsed.geohash, ignoreCase = true) == true &&
+            GeohashConversationRegistry.pubkey(legacyAlias)?.equals(parsed.pubkeyHex, ignoreCase = true) == true
+    }
 
     fun isPinned(conversationID: String): Boolean =
         normalize(conversationID) in _pinned.value
@@ -169,41 +203,86 @@ class ConversationListPreferences private constructor(
         return cleared
     }
 
-    private fun loadSet(key: String): Set<String> = runCatching {
+    private fun loadSet(
+        key: String,
+        migratedLegacyGeohashAliases: MutableSet<String>,
+        onLoadFailed: () -> Unit
+    ): Set<String> = try {
         val array = JSONArray(stateManager.getSecureValue(key) ?: return emptySet())
         var needsMigration = false
+        val migrated = mutableListOf<String>()
         val loaded = buildSet {
             for (index in 0 until array.length()) {
                 val raw = array.getString(index)
                 val normalized = normalize(raw)
                 if (normalized != raw) needsMigration = true
+                if (ContactIdentityResolver.isNostrAlias(raw) &&
+                    ContactIdentityResolver.isGeohashDmConversationId(normalized)
+                ) {
+                    migrated.add(raw.trim().lowercase())
+                }
                 add(normalized)
             }
         }
-        if (needsMigration) saveSet(key, loaded)
+        if (needsMigration) {
+            try {
+                saveSet(key, loaded)
+            } catch (_: Exception) {
+                onLoadFailed()
+                return loaded
+            }
+        }
+        migratedLegacyGeohashAliases.addAll(migrated)
         loaded
-    }.getOrDefault(emptySet())
+    } catch (_: JSONException) {
+        emptySet()
+    } catch (_: Exception) {
+        onLoadFailed()
+        emptySet()
+    }
 
     private fun saveSet(key: String, values: Set<String>) {
         stateManager.storeSecureValue(key, JSONArray(values.sorted()).toString())
     }
 
-    private fun loadDrafts(): Map<String, String> = runCatching {
+    private fun loadDrafts(
+        migratedLegacyGeohashAliases: MutableSet<String>,
+        onLoadFailed: () -> Unit
+    ): Map<String, String> = try {
         val json = JSONObject(stateManager.getSecureValue(DRAFTS_KEY) ?: return emptyMap())
         var needsMigration = false
+        val migrated = mutableListOf<String>()
         val loaded = buildMap {
             json.keys().forEach { key ->
                 val normalized = normalize(key)
                 if (normalized != key) needsMigration = true
                 json.optString(key).takeIf(String::isNotBlank)?.let {
+                    if (ContactIdentityResolver.isNostrAlias(key) &&
+                        ContactIdentityResolver.isGeohashDmConversationId(normalized)
+                    ) {
+                        migrated.add(key.trim().lowercase())
+                    }
                     put(normalized, it.take(MAX_DRAFT_CHARS_TOTAL))
                 }
             }
         }
         val bounded = boundDrafts(loaded)
-        if (needsMigration) saveDrafts(bounded)
+        if (needsMigration) {
+            try {
+                saveDrafts(bounded)
+            } catch (_: Exception) {
+                onLoadFailed()
+                return bounded
+            }
+        }
+        migratedLegacyGeohashAliases.addAll(migrated)
         bounded
-    }.getOrDefault(emptyMap())
+    } catch (_: JSONException) {
+        emptyMap()
+    } catch (_: Exception) {
+        onLoadFailed()
+        emptyMap()
+    }
 
     private fun saveDrafts(values: Map<String, String>) {
         stateManager.storeSecureValue(
