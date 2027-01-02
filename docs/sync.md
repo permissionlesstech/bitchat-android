@@ -75,6 +75,7 @@ Encode/Decode implementation: `com.bitchat.android.model.RequestSyncPacket` and 
 - Periodic: every 30 seconds by default in the foreground (60 s in foreground low-battery modes; 120–300 s while backgrounded), send a primary `REQUEST_SYNC` (`ANNOUNCE | MESSAGE | GROUP_MESSAGE`) when peers are connected. Send a separate `FRAGMENT | FILE_TRANSFER` `REQUEST_SYNC` when fresh fragments/files are cached or every 3rd periodic tick. If notices do not fit the filter of the primary request, send a separate `BOARD_POST` one every 2nd tick.
 - Initial per-peer: upon observing a direct announcement from a peer, schedule a unicast primary `REQUEST_SYNC` to that peer (`TTL = 0`), followed by one for `BOARD_POST` if notices do not fit it.
 - Include TLV `0x05` (`sinceTimestamp`) whenever the built filter trimmed away older fresh non-announce packets, preventing peers with larger caches or filter budgets from repeatedly retransmitting older packets that cannot fit in the requester's filter.
+- Dedicated `BOARD_POST` sync rounds expand to the 1,024-byte GCS filter limit and full bounded board capacity (400 packets) so a full board fits without advancing `sinceTimestamp`.
 
 ### Receiver behavior
 

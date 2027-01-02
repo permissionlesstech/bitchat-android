@@ -3,6 +3,7 @@ package com.bitchat.android.board
 import com.bitchat.android.board.BoardIngestResult.ACCEPTED
 import com.bitchat.android.board.BoardIngestResult.DUPLICATE
 import com.bitchat.android.board.BoardIngestResult.REJECTED
+import com.bitchat.android.protocol.WirePayload
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -14,7 +15,9 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
+import java.io.DataOutputStream
 import java.io.File
+import java.io.FileOutputStream
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class BoardStoreTest {
@@ -238,6 +241,132 @@ class BoardStoreTest {
 
         assertTrue(store.posts.value.isEmpty())
         assertFalse(file.exists())
+    }
+
+    @Test
+    fun `non-orphan deletions are capped per author and overall in FIFO order`() {
+        val store = openStore()
+        (1..10).forEach {
+            store.offer(author.post(it, expiresAtMs = NOW_MS + 7 * DAY_MS))
+            store.offer(author.tombstone(it))
+        }
+        store.offer(author.post(11, expiresAtMs = NOW_MS + HOUR_MS))
+        store.offer(author.tombstone(11))
+
+        assertEquals(BoardStore.MAX_NON_ORPHAN_TOMBSTONES_PER_AUTHOR, store.syncCandidates().size)
+        assertEquals("Short-lived deletion stays", REJECTED, store.offer(author.post(11, expiresAtMs = NOW_MS + HOUR_MS)))
+        assertEquals("Oldest deletion was evicted first", ACCEPTED, store.offer(author.post(1, expiresAtMs = NOW_MS + 7 * DAY_MS)))
+
+        repeat(110) {
+            val writer = TestAuthor(it % 25 + 10)
+            store.offer(writer.post(200 + it))
+            store.offer(writer.tombstone(200 + it))
+        }
+        assertEquals(
+            BoardStore.MAX_NON_ORPHAN_TOMBSTONES,
+            store.syncCandidates().count { BoardWire.decode(it.payload) is BoardTombstone }
+        )
+    }
+
+    @Test
+    fun `non-orphan churn and orphan floods keep separate budgets`() {
+        val store = openStore()
+        repeat(BoardStore.MAX_ORPHAN_TOMBSTONES) {
+            store.offer(TestAuthor(it % 25 + 10).tombstone(500 + it))
+        }
+        repeat(BoardStore.MAX_NON_ORPHAN_TOMBSTONES + 10) {
+            val writer = TestAuthor(it % 25 + 40)
+            store.offer(writer.post(700 + it))
+            store.offer(writer.tombstone(700 + it))
+        }
+
+        assertEquals(
+            BoardStore.MAX_ORPHAN_TOMBSTONES + BoardStore.MAX_NON_ORPHAN_TOMBSTONES,
+            store.syncCandidates().size
+        )
+        assertEquals("Orphan slot was not starved", REJECTED, store.offer(TestAuthor(10).post(500)))
+
+        repeat(50) { store.offer(TestAuthor(it % 10 + 80).tombstone(900 + it)) }
+        assertEquals("Non-orphan slot was not starved", REJECTED, store.offer(TestAuthor(50).post(710)))
+    }
+
+    @Test
+    fun `non-orphan limits persist across restart and keep newer startup deletions`() {
+        val before = openStore()
+        (1..10).forEach {
+            before.offer(author.post(it))
+            before.offer(author.tombstone(it))
+        }
+        before.offer(other.post(20))
+        scheduler.advanceUntilIdle()
+
+        val after = openStore(awaitLoad = false)
+        after.offer(other.tombstone(20))
+        after.offer(author.post(11))
+        after.offer(author.tombstone(11))
+        scheduler.advanceUntilIdle()
+
+        assertTrue("Startup deletion suppresses saved post", after.posts.value.isEmpty())
+        val authorTombstones = after.syncCandidates().count {
+            val wire = BoardWire.decode(it.payload)
+            wire is BoardTombstone && wire.isBy(author.publicKey)
+        }
+        assertEquals(BoardStore.MAX_NON_ORPHAN_TOMBSTONES_PER_AUTHOR, authorTombstones)
+        assertEquals("Newer startup deletion survives load merge", REJECTED, after.offer(author.post(11)))
+        assertEquals("Oldest saved deletion was evicted first", ACCEPTED, after.offer(author.post(1)))
+    }
+
+    @Test
+    fun `oversized raw and compressed wire payloads are rejected`() {
+        val store = openStore()
+        val post = author.post(1)
+        val bloatedWire = post.toPacket().copy(
+            wirePayload = WirePayload(ByteArray(BoardWire.MAX_PAYLOAD_BYTES + 1), true, post.encode())
+        )
+        val bloatedPayload = post.toPacket().copy(payload = ByteArray(BoardWire.MAX_PAYLOAD_BYTES + 1))
+
+        assertEquals(REJECTED, store.ingest(post, bloatedWire))
+        assertEquals(REJECTED, store.ingest(post, bloatedPayload))
+        assertTrue(store.syncCandidates().isEmpty())
+    }
+
+    @Test
+    fun `oversized notices file streams valid prefix, skips oversized entries, and stops on truncated framing`() {
+        file.parentFile!!.mkdirs()
+        fun writeEntries(vararg entries: ByteArray, trailingTruncated: Boolean = false) {
+            DataOutputStream(FileOutputStream(file)).use { output ->
+                output.writeInt(0x42434E42)
+                output.writeByte(1)
+                for (bytes in entries) {
+                    output.writeLong(NOW_MS + DAY_MS)
+                    output.writeBoolean(false)
+                    output.writeInt(bytes.size)
+                    output.write(bytes)
+                }
+                if (trailingTruncated) {
+                    output.writeLong(NOW_MS + DAY_MS)
+                    output.writeBoolean(false)
+                    output.writeInt(100)
+                    output.write(ByteArray(4))
+                }
+            }
+        }
+
+        val valid = author.post(1).toPacket().toBinaryData(padding = false)!!
+        val filler = ByteArray(BoardStore.MAX_ENTRY_BYTES)
+        writeEntries(valid, *Array(1100) { filler })
+        assertTrue(file.length() > BoardStore.MAX_FILE_BYTES)
+        val recovered = openStore()
+        assertEquals(listOf("Notice 1"), recovered.contents())
+        assertTrue(file.length() <= BoardStore.MAX_FILE_BYTES)
+
+        writeEntries(
+            author.post(2).toPacket().toBinaryData(padding = false)!!,
+            ByteArray(BoardStore.MAX_ENTRY_BYTES + 1),
+            author.post(3).toPacket().toBinaryData(padding = false)!!,
+            trailingTruncated = true
+        )
+        assertEquals(listOf("Notice 2", "Notice 3"), openStore().contents())
     }
 
     private fun openStore(awaitLoad: Boolean = true): BoardStore =

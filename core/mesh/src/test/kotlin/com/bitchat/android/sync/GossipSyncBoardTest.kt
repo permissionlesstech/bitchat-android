@@ -1,5 +1,9 @@
 package com.bitchat.android.sync
 
+import com.bitchat.android.board.BoardStore
+import com.bitchat.android.board.DAY_MS
+import com.bitchat.android.board.TestAuthor
+import com.bitchat.android.board.toPacket
 import com.bitchat.android.model.RequestSyncPacket
 import com.bitchat.android.protocol.BitchatPacket
 import com.bitchat.android.protocol.MessageType
@@ -125,13 +129,49 @@ class GossipSyncBoardTest {
         manager.stop()
     }
 
-    private fun manager(keepsNotices: Boolean = true) = GossipSyncManager(
+    @Test
+    fun `a full board fits in a dedicated board sync request with zero resends between converged peers`() {
+        val oldTimeMs = NOW_MS - 5 * DAY_MS
+        val live = List(BoardStore.MAX_POSTS) { index ->
+            TestAuthor(index % 50 + 1).post(index, createdAtMs = oldTimeMs, expiresAtMs = NOW_MS + DAY_MS)
+                .toPacket(timestampMs = oldTimeMs + index)
+        }
+        val tombstones = List(BoardStore.MAX_NON_ORPHAN_TOMBSTONES + BoardStore.MAX_ORPHAN_TOMBSTONES) { index ->
+            TestAuthor(index % 50 + 51).tombstone(1_000 + index, deletedAtMs = NOW_MS)
+                .toPacket(timestampMs = NOW_MS - index)
+        }
+        notices = live + tombstones
+        assertEquals(GossipSyncManager.BOARD_CAPACITY, notices.size)
+
+        val requester = manager(fpr = 0.01)
+        val responder = manager(fpr = 0.01)
+        requester.onPublicPacketSeen(message(1))
+        requester.scheduleInitialSyncToPeer(PEER_ID, delayMs = 0)
+        scope.runCurrent()
+
+        val requests = sent.map { RequestSyncPacket.decode(it.payload)!! }
+        assertEquals(listOf(GossipSyncManager.PRIMARY_SYNC_TYPES, SyncTypeFlags.BOARD), requests.map { it.types })
+        val boardRequest = requests.last()
+        assertNull("A full bounded board must fit without advancing sinceTimestamp", boardRequest.sinceTimestamp)
+        val filter = GCSFilter.decodeToSortedSet(boardRequest.p, boardRequest.m, boardRequest.data)
+        assertTrue(notices.all { packet ->
+            val mapped = GCSFilter.h64(PacketIdUtil.computeIdBytes(packet)) % boardRequest.m
+            GCSFilter.contains(filter, if (mapped == 0L) 1L else mapped)
+        })
+
+        sent.clear()
+        responder.handleRequestSync(PEER_ID, boardRequest)
+        scope.advanceUntilIdle()
+        assertTrue("Converged responder must resend 0 packets", sent.isEmpty())
+    }
+
+    private fun manager(keepsNotices: Boolean = true, fpr: Double = 0.0001) = GossipSyncManager(
         myPeerID = "0102030405060708",
         scope = scope,
         configProvider = object : GossipSyncManager.ConfigProvider {
             override fun seenCapacity() = 100
             override fun gcsMaxBytes() = 400
-            override fun gcsTargetFpr() = 0.0001
+            override fun gcsTargetFpr() = fpr
         },
         syncIntervalProvider = { INTERVAL_MS },
         ioDispatcher = dispatcher,

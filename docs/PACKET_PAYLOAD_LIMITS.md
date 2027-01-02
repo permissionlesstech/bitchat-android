@@ -53,7 +53,10 @@ produces for the type. Only media-carrying types keep the framed-file ceiling.
 Types marked by name only (courier envelope, prekey bundle, ping, pong) are iOS-only
 today; Android caps them so it can still relay them safely. Group messages are
 described in `PRIVATE_GROUPS.md`, `NOSTR_CARRIER` in `MESH_BRIDGE_AND_GATEWAY.md` and
-`BOARD_POST` in `MESH_NOTICES.md`.
+`BOARD_POST` in `MESH_NOTICES.md`. Android's `BoardWire.decode` and board ingress further cap
+decoded and compressed wire `BOARD_POST` payloads at 1,024 bytes (with at most 256 bytes of unknown
+TLVs including headers and no duplicate known fields) while keeping the 4 KiB decoded payload limit
+(6,492 bytes including maximum outer frame overhead).
 
 A new type that needs more than a v1 frame (65,535 bytes) must be added to this
 table, on both platforms, before it ships, or current receivers drop it at

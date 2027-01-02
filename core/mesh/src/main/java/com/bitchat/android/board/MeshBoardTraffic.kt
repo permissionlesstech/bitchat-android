@@ -22,6 +22,7 @@ object MeshBoardTraffic {
     /** Checks and keeps a packet from the mesh or from us. Returns whether [packet] may be relayed. */
     fun receive(packet: BitchatPacket, nowMs: Long): Boolean {
         if (!BroadcastPacketPolicy.isBroadcast(packet)) return false
+        if ((packet.wirePayload?.bytes?.size ?: 0) > BoardWire.MAX_PAYLOAD_BYTES) return false
         val wire = BoardWire.decode(packet.payload)?.takeIf { it.hasValidSignature() } ?: return false
         val store = store ?: return wire !is BoardPost || BoardStore.isCredible(wire, nowMs)
         return store.ingest(wire, packet) != BoardIngestResult.REJECTED

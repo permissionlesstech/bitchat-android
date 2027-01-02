@@ -1,6 +1,7 @@
 package com.bitchat.android.sync
 
 import android.util.Log
+import com.bitchat.android.board.BoardStore
 import com.bitchat.android.mesh.AnnouncementIdentityValidator
 import com.bitchat.android.mesh.BroadcastPacketPolicy
 import com.bitchat.android.mesh.GroupMessagePacketPolicy
@@ -101,6 +102,8 @@ class GossipSyncManager(
         const val FRAGMENT_MAX_BYTES: Int = 4 * 1024 * 1024
         const val FILE_TRANSFER_CAPACITY: Int = 200
         const val FILE_TRANSFER_MAX_BYTES: Int = 4 * 1024 * 1024
+        internal const val BOARD_CAPACITY: Int =
+            BoardStore.MAX_POSTS + BoardStore.MAX_NON_ORPHAN_TOMBSTONES + BoardStore.MAX_ORPHAN_TOMBSTONES
 
         const val MAX_RESPONSES_PER_PEER_WINDOW: Int = 8
         const val RESPONSE_RATE_LIMIT_WINDOW_MS: Long = 30_000L
@@ -1054,13 +1057,18 @@ class GossipSyncManager(
     }
 
     private fun buildSyncSnapshot(types: SyncTypeFlags): SyncSnapshot {
-        val maxBytes = try { configProvider.gcsMaxBytes() } catch (_: Exception) { defaultMaxBytes }
+        val configuredMaxBytes = try { configProvider.gcsMaxBytes() } catch (_: Exception) { defaultMaxBytes }
+        val maxBytes = if (types == SyncTypeFlags.BOARD) {
+            maxOf(configuredMaxBytes, SyncDefaults.MAX_ACCEPT_FILTER_BYTES)
+        } else {
+            configuredMaxBytes
+        }
         val fpr = try { configProvider.gcsTargetFpr() } catch (_: Exception) { defaultFpr }
         val configuredCap = configProvider.seenCapacity().coerceAtLeast(1)
-        val cap = if (types == MEDIA_SYNC_TYPES) {
-            maxOf(configuredCap, FRAGMENT_CAPACITY + FILE_TRANSFER_CAPACITY)
-        } else {
-            configuredCap
+        val cap = when (types) {
+            MEDIA_SYNC_TYPES -> maxOf(configuredCap, FRAGMENT_CAPACITY + FILE_TRANSFER_CAPACITY)
+            SyncTypeFlags.BOARD -> maxOf(configuredCap, BOARD_CAPACITY)
+            else -> configuredCap
         }
         val now = wallClockMs()
         val version = stateVersion.get()

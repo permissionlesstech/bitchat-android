@@ -27,7 +27,10 @@ payload is a list of TLVs: type (1 byte), length (2 bytes, big-endian), value.
 | `0x0A` | signature | Ed25519, 64 bytes | ✓ | ✓ |
 | `0x0B` | deleted at | u64, ms | | ✓ |
 
-Unknown types are skipped. A missing field, a wrong length, or invalid text makes the payload invalid.
+Unknown types are skipped up to 256 bytes total (including each 3-byte TLV header), duplicate known
+fields are rejected, and both decoded and compressed wire payloads are capped at 1,024 bytes on
+Android (the `BinaryProtocol` decoded payload limit remains 4 KiB, or 6,492 bytes including maximum
+outer frame overhead). A missing field, a wrong length, or invalid text makes the payload invalid.
 
 The author signs these bytes, where `str` is a 2-byte big-endian length followed by UTF-8:
 
@@ -48,11 +51,14 @@ relayed unless it is invalid, expired, deleted, or dated impossibly (more than o
 
 - At most 200 notices, and 5 per author: a sixth replaces that author's oldest.
 - A tombstone needs the key of the notice it deletes. It is kept until the notice would have expired,
-  so that old copies stay deleted.
+  so that old copies stay deleted. Known-notice tombstones are capped separately at 100 total and 10
+  per author (oldest received dropped first), so churn cannot exhaust memory, disk, or orphan slots.
 - A tombstone for an unknown notice is kept for up to 7 days, at most 100 of them and 5 per author. It
   only keeps out a notice by the same author. The limits still count it after a restart, unlike on iOS.
-- Stored in `no_backup/board/notices.bin`, unencrypted because the contents are public. Signatures are
-  checked again when it is read. A panic wipe clears it.
+- Stored in `no_backup/board/notices.bin`, unencrypted because the contents are public. Entries are
+  capped at 4,096 bytes and loads stream up to 4 MiB, skipping complete oversized entries and
+  stopping on invalid or truncated framing. Signatures are checked again when it is read. A panic
+  wipe clears it.
 - Wear OS checks and relays notices but keeps none.
 
 ## Sync
