@@ -1,6 +1,7 @@
 package com.bitchat.android.ui
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 class CrewHeadingTest {
@@ -32,5 +33,35 @@ class CrewHeadingTest {
         assertEquals(270f, CrewHeading.onScreen(0.0, 90f), 0.001f)
         // Without a compass the radar stays north up.
         assertEquals(135f, CrewHeading.onScreen(135.0, null), 0.001f)
+    }
+
+    @Test
+    fun `the first reading is shown as it is and a still phone is left alone`() {
+        val filter = CrewHeadingFilter()
+        assertEquals(10f, filter.next(10f)!!, 0.001f)
+        assertNull(filter.next(10f))
+    }
+
+    @Test
+    fun `a turn smaller than the old dead band still arrives`() {
+        val filter = CrewHeadingFilter()
+        var shown = filter.next(0f)!!
+        repeat(100) { shown = filter.next(2f) ?: shown }
+        assertEquals(2f, shown, CrewHeading.MIN_CHANGE_DEGREES)
+    }
+
+    @Test
+    fun `jitter around one heading is not shown`() {
+        val filter = CrewHeadingFilter()
+        filter.next(90f)
+        repeat(50) { assertNull(filter.next(if (it % 2 == 0) 90.4f else 89.6f)) }
+    }
+
+    @Test
+    fun `a slow turn across north is followed the short way`() {
+        val filter = CrewHeadingFilter()
+        var shown = filter.next(359f)!!
+        repeat(100) { shown = filter.next(1f) ?: shown }
+        assertEquals(0f, CrewHeading.shortestTurn(shown, 1f), CrewHeading.MIN_CHANGE_DEGREES)
     }
 }
