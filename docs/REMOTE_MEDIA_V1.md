@@ -78,7 +78,10 @@ Tor when it is enabled and wait for it instead of connecting directly.
 
 The mesh is used whenever the contact is there. Otherwise the internet is used
 if the contact is a mutual favorite with a known Nostr key, the same condition as
-for text. Geohash DMs can receive references but not send them.
+for text. Geohash DMs can receive references but not send them. Blocked contacts
+are not sent media over the internet: blocked direct uploads are rejected before
+upload, active direct uploads are canceled when the contact is blocked, and
+references are blocked before dispatch.
 
 ## Implementation
 

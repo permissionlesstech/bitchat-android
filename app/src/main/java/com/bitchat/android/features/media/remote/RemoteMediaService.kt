@@ -23,6 +23,7 @@ import com.bitchat.android.services.AppStateStore
 import com.bitchat.android.services.ContactDirectory
 import com.bitchat.android.services.ContactIdentityResolver
 import com.bitchat.android.services.MessageRouter
+import com.bitchat.android.services.MessageRouter.InternetSendResult
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
@@ -86,7 +87,9 @@ class RemoteMediaService internal constructor(
     private val groups: GroupMediaRoute
 ) : InternetMediaSender {
 
-    private val uploads = ConcurrentHashMap<String, Job>()
+    private class Upload(val peerID: String, val job: Job)
+
+    private val uploads = ConcurrentHashMap<String, Upload>()
     private val downloads = ConcurrentHashMap<String, Job>()
 
     private val _loads = MutableStateFlow<Map<String, RemoteMediaLoad>>(emptyMap())
@@ -123,12 +126,26 @@ class RemoteMediaService internal constructor(
         file: BitchatFilePacket,
         walkieOptions: WalkieMediaSendOptions?
     ) {
-        launchTracked(uploads, messageID) { job ->
+        launchTrackedUpload(peerID, messageID) { upload ->
+            var removed = false
             try {
-                val reference = upload(file, messageID)
-                // Taking the job out of the map is what decides a race with cancel().
-                if (!uploads.remove(messageID, job)) return@launchTracked
-                job.ensureActive()
+                // Checked after putIfAbsent so a concurrent block cannot slip in between.
+                if (!GroupIds.isGroup(peerID)) {
+                    val currentRouter = router() ?: throw RemoteMediaException(Reason.RECIPIENT_UNREACHABLE)
+                    if (currentRouter.isPeerBlockedFailClosed(peerID)) {
+                        if (uploads.remove(messageID, upload) && !uploads.containsKey(messageID)) {
+                            markBlockedFailure(messageID)
+                        }
+                        return@launchTrackedUpload
+                    }
+                }
+                val reference = upload(file, messageID, upload)
+                // Taking the upload out of the map is what decides a race with cancel().
+                if (!uploads.remove(messageID, upload)) {
+                    return@launchTrackedUpload
+                }
+                removed = true
+                upload.job.ensureActive()
                 if (GroupIds.isGroup(peerID)) {
                     // The group reports the status itself: it knows whom the message reached.
                     val sent = groups.send(
@@ -138,20 +155,27 @@ class RemoteMediaService internal constructor(
                         walkieOptions?.walkiePtt
                     )
                     if (!sent) throw RemoteMediaException(Reason.RECIPIENT_UNREACHABLE)
-                    return@launchTracked
+                    return@launchTrackedUpload
                 }
-                val sent = router()?.sendOverInternet(
-                    reference.encode(), peerID, recipientNickname, messageID
-                ) == true
-                if (!sent) throw RemoteMediaException(Reason.RECIPIENT_UNREACHABLE)
-                AppStateStore.updatePrivateMessageStatus(messageID, DeliveryStatus.Sent)
+                when (
+                    router()?.sendOverInternet(
+                        reference.encode(), peerID, recipientNickname, messageID
+                    )
+                ) {
+                    InternetSendResult.SENT ->
+                        AppStateStore.updatePrivateMessageStatus(messageID, DeliveryStatus.Sent)
+                    InternetSendResult.BLOCKED ->
+                        markBlockedFailure(messageID)
+                    InternetSendResult.UNREACHABLE, null ->
+                        throw RemoteMediaException(Reason.RECIPIENT_UNREACHABLE)
+                }
             } catch (error: RemoteMediaException) {
-                onSendFailed(peerID, messageID, file, error.reason, walkieOptions)
+                onSendFailed(peerID, messageID, file, error.reason, walkieOptions, upload, removed)
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Exception) {
                 Log.e(TAG, "Remote media send failed: ${error.javaClass.simpleName}")
-                onSendFailed(peerID, messageID, file, Reason.SERVER_UNREACHABLE, walkieOptions)
+                onSendFailed(peerID, messageID, file, Reason.SERVER_UNREACHABLE, walkieOptions, upload, removed)
             }
         }
     }
@@ -161,10 +185,13 @@ class RemoteMediaService internal constructor(
         messageID: String,
         file: BitchatFilePacket,
         reason: Reason,
-        walkieOptions: WalkieMediaSendOptions?
+        walkieOptions: WalkieMediaSendOptions?,
+        upload: Upload,
+        alreadyRemoved: Boolean
     ) {
         // Makes room first: showing the failure lets the user send the same message again.
-        uploads.remove(messageID)
+        // If cancel or a block already removed this token, leave status and any retry alone.
+        if (!alreadyRemoved && !uploads.remove(messageID, upload)) return
         val heardLiveOverMesh = walkieOptions?.streamedLiveOverMesh
             ?: (LiveVoiceManager.burstIDFromVoiceFileName(file.fileName) != null)
         when {
@@ -181,12 +208,51 @@ class RemoteMediaService internal constructor(
     }
 
     override fun cancel(messageID: String): Boolean {
-        val job = uploads.remove(messageID) ?: return false
-        job.cancel()
+        val upload = uploads.remove(messageID) ?: return false
+        upload.job.cancel()
         return true
     }
 
-    private suspend fun upload(file: BitchatFilePacket, messageID: String): RemoteMediaReference {
+    /** Cancels active direct-message uploads whose recipient matches any of [peerScopes]. */
+    fun cancelUploadsForPeerScopes(peerScopes: Set<String>) {
+        if (uploads.isEmpty() || peerScopes.isEmpty()) return
+        val normalizedScopes = peerScopes.mapNotNullTo(HashSet(peerScopes.size)) {
+            it.trim().lowercase().takeIf(String::isNotEmpty)
+        }
+        if (normalizedScopes.isEmpty()) return
+        val cancelled = mutableListOf<Pair<String, Upload>>()
+        for ((messageID, upload) in uploads.entries) {
+            if (GroupIds.isGroup(upload.peerID)) continue
+            if (upload.peerID.trim().lowercase() !in normalizedScopes) continue
+            if (uploads.remove(messageID, upload)) {
+                upload.job.cancel()
+                cancelled += messageID to upload
+            }
+        }
+        if (cancelled.isEmpty()) return
+        scope.launch {
+            for ((messageID, upload) in cancelled) {
+                synchronized(upload) {
+                    if (!uploads.containsKey(messageID)) {
+                        markBlockedFailure(messageID)
+                    }
+                }
+            }
+        }
+    }
+
+    private fun markBlockedFailure(messageID: String) {
+        AppStateStore.updatePrivateMessageStatus(
+            messageID,
+            DeliveryStatus.Failed(context.getString(Reason.RECIPIENT_UNREACHABLE.messageRes))
+        )
+    }
+
+    private suspend fun upload(
+        file: BitchatFilePacket,
+        messageID: String,
+        upload: Upload
+    ): RemoteMediaReference {
         val sealed = RemoteMediaCipher.seal(file.content)
         var reportedPercent = 0
         val url = blossom.upload(sealed.blob, sealed.blobSha256) { sentBytes ->
@@ -194,12 +260,14 @@ class RemoteMediaService internal constructor(
                 PROGRESS_STEP_PERCENT * PROGRESS_STEP_PERCENT
             // Every update is stored, so report steps rather than each chunk. A retry on another
             // server starts again at zero, which would look like going backwards.
-            if (percent > reportedPercent && uploads.containsKey(messageID)) {
-                reportedPercent = percent
-                AppStateStore.updatePrivateMessageStatus(
-                    messageID,
-                    DeliveryStatus.PartiallyDelivered(percent, 100)
-                )
+            synchronized(upload) {
+                if (uploads[messageID] === upload && percent > reportedPercent) {
+                    reportedPercent = percent
+                    AppStateStore.updatePrivateMessageStatus(
+                        messageID,
+                        DeliveryStatus.PartiallyDelivered(percent, 100)
+                    )
+                }
             }
         }
         return sealed.referenceAt(url, file.mimeType, file.fileName.takeLast(MAX_SENT_NAME_LENGTH))
@@ -424,19 +492,20 @@ class RemoteMediaService internal constructor(
         _loads.value = emptyMap()
     }
 
-    /** Runs [block] as the only transfer for [messageID] in [jobs]. */
-    private fun launchTracked(
-        jobs: ConcurrentHashMap<String, Job>,
+    /** Runs [block] as the only upload for [messageID] in [uploads]. */
+    private fun launchTrackedUpload(
+        peerID: String,
         messageID: String,
-        block: suspend (Job) -> Unit
+        block: suspend (Upload) -> Unit
     ) {
-        lateinit var job: Job
-        job = scope.launch(start = CoroutineStart.LAZY) { block(job) }
-        if (jobs.putIfAbsent(messageID, job) != null) {
+        lateinit var upload: Upload
+        val job = scope.launch(start = CoroutineStart.LAZY) { block(upload) }
+        upload = Upload(peerID, job)
+        if (uploads.putIfAbsent(messageID, upload) != null) {
             job.cancel()
             return
         }
-        job.invokeOnCompletion { jobs.remove(messageID, job) }
+        job.invokeOnCompletion { uploads.remove(messageID, upload) }
         job.start()
     }
 
@@ -449,7 +518,9 @@ class RemoteMediaService internal constructor(
         // Holds only the application context, which lives as long as the process.
         @SuppressLint("StaticFieldLeak")
         @Volatile
-        private var instance: RemoteMediaService? = null
+        internal var instance: RemoteMediaService? = null
+
+        fun tryGetInstance(): RemoteMediaService? = instance
 
         fun getInstance(context: Context): RemoteMediaService =
             instance ?: synchronized(this) {

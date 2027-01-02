@@ -16,14 +16,22 @@ import com.bitchat.android.services.AppStateStore
 import com.bitchat.android.services.ConversationRepository
 import com.bitchat.android.services.InMemoryConversationStorageCipher
 import com.bitchat.android.services.MessageRouter
+import com.bitchat.android.services.MessageRouter.InternetSendResult
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.job
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
@@ -45,6 +53,7 @@ import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.doAnswer
+import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
@@ -55,6 +64,7 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.shadows.ShadowBitmapFactory
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.IOException
 import java.util.Date
 import java.util.UUID
 
@@ -92,7 +102,7 @@ class RemoteMediaServiceTest {
         )
         AppStateStore.clear()
         AppStateStore.setConversationRepositoryForTest(repository)
-        whenever(router.sendOverInternet(any(), any(), any(), any())).thenReturn(true)
+        whenever(router.sendOverInternet(any(), any(), any(), any())).thenReturn(InternetSendResult.SENT)
         service = RemoteMediaService(
             context = context,
             blossom = BlossomClient(
@@ -285,13 +295,15 @@ class RemoteMediaServiceTest {
 
     @Test
     fun `contact lost during the upload fails the message`(): Unit = runBlocking {
-        whenever(router.sendOverInternet(any(), any(), any(), any())).thenReturn(false)
+        whenever(router.sendOverInternet(any(), any(), any(), any())).thenReturn(InternetSendResult.UNREACHABLE)
         storeMessage(outgoing("photo"))
         server.enqueue(uploaded("/stored"))
 
         service.send(contact, "bob", "photo", file(jpeg(8, 8)))
 
         awaitMessage("photo") { it.deliveryStatus is DeliveryStatus.Failed }
+        scope.coroutineContext.job.children.forEach { it.join() }
+        assertTrue(AppStateStore.privateMessages.value[contact]!!.any { it.isAppNotice })
     }
 
     @Test
@@ -307,6 +319,142 @@ class RemoteMediaServiceTest {
         routeReady.complete(true)
         assertEquals(0, server.requestCount)
         verify(router, never()).sendOverInternet(any(), any(), any(), any())
+    }
+
+    @Test
+    fun `blocked direct upload fails silently before Blossom or at router handoff`(): Unit = runBlocking {
+        whenever(router.isPeerBlockedFailClosed(contact)).thenReturn(true)
+        storeMessage(outgoing("pre-blocked"))
+
+        service.send(contact, "bob", "pre-blocked", file(jpeg(8, 8)))
+
+        awaitMessage("pre-blocked") { it.deliveryStatus is DeliveryStatus.Failed }
+        scope.coroutineContext.job.children.forEach { it.join() }
+        assertEquals(0, server.requestCount)
+        assertEquals(1, AppStateStore.privateMessages.value[contact]!!.size)
+        verify(router, never()).sendOverInternet(any(), any(), any(), any())
+
+        whenever(router.isPeerBlockedFailClosed(contact)).thenReturn(false)
+        whenever(router.sendOverInternet(any(), any(), any(), eq("at-router"))).thenReturn(InternetSendResult.BLOCKED)
+        storeMessage(outgoing("at-router"))
+        server.enqueue(uploaded("/stored"))
+
+        service.send(contact, "bob", "at-router", file(jpeg(8, 8)))
+
+        awaitMessage("at-router") { it.deliveryStatus is DeliveryStatus.Failed }
+        scope.coroutineContext.job.children.forEach { it.join() }
+        assertEquals(2, AppStateStore.privateMessages.value[contact]!!.size)
+        assertFalse(AppStateStore.privateMessages.value[contact]!!.any { it.isAppNotice })
+    }
+
+    @Test
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun `cancelUploadsForPeerScopes cancels matching direct upload synchronously before status updates and skips groups`(): Unit =
+        runBlocking {
+            val otherContact = "1122334455667788"
+            val releaseUploads = CompletableDeferred<String>()
+            val dispatcher = StandardTestDispatcher()
+            withMockBlossom({ _, _ -> releaseUploads.await() }, dispatcher) { testService, _ ->
+                whenever(groups.isMember(group)).thenReturn(true)
+                whenever(groups.send(any(), any(), any(), anyOrNull())).thenReturn(true)
+                storeMessage(outgoing("direct"), contact)
+                storeMessage(outgoing("other"), otherContact)
+                storeMessage(outgoing("group-note"), group)
+
+                testService.send(contact, "bob", "direct", file(ByteArray(4)))
+                testService.send(otherContact, "carol", "other", file(ByteArray(4)))
+                testService.send(group, "Trip", "group-note", voiceNote("voice_note.m4a"))
+                dispatcher.scheduler.runCurrent()
+
+                testService.cancelUploadsForPeerScopes(setOf(" ${contact.uppercase()} ", group))
+                assertFalse(message("direct").deliveryStatus is DeliveryStatus.Failed)
+                releaseUploads.complete(server.url("/stored").toString())
+                dispatcher.scheduler.advanceUntilIdle()
+
+                verify(groups).send(eq(group), eq("group-note"), any(), eq(null))
+                verify(router).sendOverInternet(any(), eq(otherContact), eq("carol"), eq("other"))
+                verify(router, never()).sendOverInternet(any(), eq(contact), any(), any())
+                assertEquals(DeliveryStatus.Sent, message("other").deliveryStatus)
+                assertTrue(message("direct").deliveryStatus is DeliveryStatus.Failed)
+                assertEquals(1, AppStateStore.privateMessages.value[contact]!!.size)
+            }
+        }
+
+    @Test
+    fun `late progress and late failure after block cancellation leave failed status and retry unaffected`(): Unit =
+        runBlocking {
+            val progress = mutableListOf<(Long) -> Unit>()
+            val allowFirstThrow = CompletableDeferred<Unit>()
+            val secondUpload = CompletableDeferred<String>()
+            var blobSize = 0L
+            withMockBlossom({ blob, onProgress ->
+                blobSize = blob.size.toLong()
+                progress += onProgress
+                if (progress.size == 1) {
+                    try {
+                        CompletableDeferred<String>().await()
+                    } catch (_: CancellationException) {
+                        withContext(NonCancellable) { allowFirstThrow.await() }
+                        throw IOException("late socket error")
+                    }
+                } else {
+                    secondUpload.await()
+                }
+            }) { testService, testScope ->
+                val photo = file(ByteArray(4))
+                storeMessage(outgoing("photo"))
+                testService.send(contact, "bob", "photo", photo)
+                progress[0](blobSize / 4)
+
+                var retriedOnFailed = false
+                val retryCollector = testScope.launch {
+                    AppStateStore.privateMessages.collect { chats ->
+                        if (!retriedOnFailed && chats[contact].orEmpty().any {
+                                it.id == "photo" && it.deliveryStatus is DeliveryStatus.Failed
+                            }
+                        ) {
+                            retriedOnFailed = true
+                            progress[0](blobSize / 2)
+                            assertTrue(message("photo").deliveryStatus is DeliveryStatus.Failed)
+                            whenever(router.isPeerBlockedFailClosed(contact)).thenReturn(false)
+                            testService.send(contact, "bob", "photo", photo)
+                        }
+                    }
+                }
+                whenever(router.isPeerBlockedFailClosed(contact)).thenReturn(true)
+                testService.cancelUploadsForPeerScopes(setOf(contact))
+                retryCollector.cancel()
+                assertTrue(retriedOnFailed)
+
+                progress[1](blobSize / 2)
+                val retryStatus = message("photo").deliveryStatus
+                assertTrue(retryStatus is DeliveryStatus.PartiallyDelivered)
+                allowFirstThrow.complete(Unit)
+                assertEquals(retryStatus, message("photo").deliveryStatus)
+                assertEquals(1, AppStateStore.privateMessages.value[contact]!!.size)
+
+                secondUpload.complete(server.url("/stored").toString())
+                assertEquals(DeliveryStatus.Sent, message("photo").deliveryStatus)
+                verify(router).sendOverInternet(any(), eq(contact), eq("bob"), eq("photo"))
+            }
+        }
+
+    private suspend fun withMockBlossom(
+        onUpload: suspend (ByteArray, (Long) -> Unit) -> String,
+        dispatcher: CoroutineDispatcher = Dispatchers.Unconfined,
+        block: suspend (RemoteMediaService, CoroutineScope) -> Unit
+    ) {
+        val mockBlossom = mock<BlossomClient> {
+            on { upload(any(), any(), any()) } doSuspendableAnswer { inv ->
+                onUpload(inv.getArgument(0), inv.getArgument(2))
+            }
+        }
+        val testScope = CoroutineScope(SupervisorJob() + dispatcher)
+        try {
+            block(RemoteMediaService(context, mockBlossom, { router }, { true }, testScope, groups), testScope)
+        } finally {
+            testScope.cancel()
+        }
     }
 
     @Test

@@ -382,11 +382,20 @@ class GeohashSession @Inject constructor(
         val pubkey = pubkeyHex.trim().lowercase()
         if (pubkey.isEmpty()) return
         dataManager.addGeohashBlockedUser(pubkey)
-        runCatching {
-            com.bitchat.android.services.MessageRouter.tryGetInstance()?.let { router ->
-                router.cancelOutboxFor(pubkey)
-                router.cancelOutboxFor("nostr_${pubkey.take(16)}")
+        val nostrAlias = "nostr_${pubkey.take(16)}"
+        val blockedScopes = buildSet {
+            add(pubkey)
+            add(nostrAlias)
+            runCatching {
+                com.bitchat.android.services.MessageRouter.tryGetInstance()?.let { router ->
+                    addAll(router.cancelOutboxForBlock(pubkey))
+                    addAll(router.cancelOutboxForBlock(nostrAlias))
+                }
             }
+        }
+        runCatching {
+            com.bitchat.android.features.media.remote.RemoteMediaService
+                .tryGetInstance()?.cancelUploadsForPeerScopes(blockedScopes)
         }
         messageManager.removeGeohashMessagesFromSender(pubkey)
         messageManager.removeBridgedMessagesFromSender(pubkey)

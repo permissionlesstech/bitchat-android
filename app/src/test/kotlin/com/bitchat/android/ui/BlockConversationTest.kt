@@ -4,6 +4,7 @@ import android.app.Application
 import android.content.Context
 import android.os.Build
 import com.bitchat.android.favorites.FavoritesPersistenceService
+import com.bitchat.android.features.media.remote.RemoteMediaService
 import com.bitchat.android.identity.SecureIdentityStateManager
 import com.bitchat.android.mesh.BluetoothMeshService
 import com.bitchat.android.mesh.MeshService
@@ -39,6 +40,8 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.MockedConstruction
 import org.mockito.Mockito
+import org.mockito.kotlin.any
+import org.mockito.kotlin.doAnswer
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.whenever
 import org.robolectric.RobolectricTestRunner
@@ -227,5 +230,50 @@ class BlockConversationTest {
         viewModel.blockMeshUser("fixture-stranger", "nostr_0123456789abcdef")
 
         assertTrue(viewModel.messages.value.isEmpty())
+    }
+
+    @Test
+    fun `blocking by fingerprint or place feed pubkey persists block and passes resolved scopes to media cancellation`() {
+        val noiseKey = ByteArray(32) { 0x47 }
+        val fingerprint = ContactIdentityResolver.fingerprintHex(noiseKey)
+        val contactID = ContactIdentityResolver.contactConversationIdForNoiseKey(noiseKey)
+        val nostr = NostrIdentity.generate()
+        FavoritesPersistenceService.shared.updateFavoriteStatus(noiseKey, "fixture-friend", true)
+        FavoritesPersistenceService.shared.updateNostrPublicKey(noiseKey, nostr.npub)
+        MessageRouter.resetForTesting()
+        MessageRouter.nostrTransportFactory = { mock() }
+        MessageRouter.getInstance(application, mesh)
+
+        val calls = mutableListOf<Pair<Boolean, Set<String>>>()
+        val media = mock<RemoteMediaService> {
+            on { cancelUploadsForPeerScopes(any()) } doAnswer { inv ->
+                val scopes = inv.getArgument<Set<String>>(0)
+                val dataManager = DataManager(application).apply {
+                    loadBlockedUsers()
+                    loadGeohashBlockedUsers()
+                }
+                val persisted = if (calls.isEmpty()) {
+                    dataManager.isUserBlocked(fingerprint)
+                } else {
+                    dataManager.isGeohashUserBlocked(nostr.publicKeyHex)
+                }
+                calls += persisted to scopes
+                Unit
+            }
+        }
+
+        val original = RemoteMediaService.instance
+        RemoteMediaService.instance = media
+        try {
+            assertTrue(viewModel.privateChatManager.blockPeer(contactID, mesh, announces = false))
+            viewModel.blockPlaceFeedAuthor(nostr.publicKeyHex)
+        } finally {
+            RemoteMediaService.instance = original
+        }
+        assertEquals(2, calls.size)
+        assertTrue(calls[0].first)
+        assertTrue(contactID in calls[0].second && fingerprint.take(16) in calls[0].second)
+        assertTrue(calls[1].first)
+        assertTrue(nostr.publicKeyHex in calls[1].second && contactID in calls[1].second)
     }
 }
