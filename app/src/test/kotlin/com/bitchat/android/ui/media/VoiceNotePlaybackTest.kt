@@ -200,4 +200,19 @@ class VoiceNotePlaybackTest {
         assertTrue(playback.isUnplayable("note"))
         assertNull(playback.playing)
     }
+
+    @Test
+    fun `a note paused from outside keeps its place and frees the speaker`() = runTest {
+        val playback = playback()
+        playback.toggle("note")
+        runCurrent()
+        latest("note").positionMs = 700
+        advanceTimeBy(150)
+        playback.pause()
+        runCurrent()
+
+        assertTrue(latest("note").isReleased)
+        assertEquals(0, speakersTaken)
+        assertEquals(0.7f, playback.position("note"), 0.001f)
+    }
 }

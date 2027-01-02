@@ -7,6 +7,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.ProcessLifecycleOwner
 import com.bitchat.android.features.voice.LiveVoiceManager
 import com.bitchat.android.features.voice.VoiceSpeaker
 import kotlinx.coroutines.CancellationException
@@ -156,6 +157,11 @@ class VoiceNotePlayback internal constructor(
             val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
             val speaker = VoiceNoteSpeaker { onLost -> VoiceSpeaker.take(context, onLost) }
             val playback = VoiceNotePlayback(scope, speaker, ::openMediaPlayer)
+            // The process lifecycle also stops when the screen locks. Observers are added on the
+            // main thread, which this scope runs on.
+            scope.launch {
+                ProcessLifecycleOwner.get().lifecycle.addObserver(PauseInBackground(playback::pause))
+            }
             // Someone talking live on the walkie-talkie is not talked over.
             scope.launch {
                 LiveVoiceManager.getInstance(context).playbackLevel.collect { if (it > 0f) playback.pause() }
