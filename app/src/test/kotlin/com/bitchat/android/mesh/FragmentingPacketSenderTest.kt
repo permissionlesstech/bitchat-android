@@ -5,8 +5,10 @@ import com.bitchat.android.protocol.BitchatPacket
 import com.bitchat.android.protocol.MessageType
 import com.bitchat.android.util.AppConstants
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -84,6 +86,21 @@ class FragmentingPacketSenderTest {
             }
         }
         assertTrue(writes.get() > AppConstants.Fragmentation.MAX_FRAGMENTS_PER_ID)
+    }
+
+    @Test
+    fun `a transfer the link stops taking is reported as unsent`() = runBlocking {
+        val scope = CoroutineScope(Dispatchers.Default + SupervisorJob())
+        val sender = FragmentingPacketSender(scope, FragmentManager(), "test", interFragmentDelayMs = 0L)
+        val unsent = async(Dispatchers.Default, start = CoroutineStart.UNDISPATCHED) {
+            TransferProgressManager.events.first { it.transferId == "broken-link-test" && it.unsent }
+        }
+
+        sender.send(RoutedPacket(packetWithPayload(10_000), transferId = "broken-link-test"), "test") { false }
+
+        val event = withTimeout(5_000) { unsent.await() }
+        assertFalse(event.completed)
+        assertFalse(event.failed)
     }
 
     @Test

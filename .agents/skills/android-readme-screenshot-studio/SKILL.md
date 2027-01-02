@@ -43,6 +43,11 @@ state model, or composition has changed.
 When a populated screen requires a debug fixture, also read
 [../android-ui-visual-review/references/fixture-recipes.md](../android-ui-visual-review/references/fixture-recipes.md).
 
+The current README images are small copies (720 x 1280, 256 colors) of the Google Play phone screenshots. To
+refresh them, follow `tools/store_screenshots/README.md`, whose demo content and
+scripts stay in the repository. Use the fixture, crop and cleanup steps below
+only for other images.
+
 ## Work in a fresh tree
 
 Protect the user's active checkout:
@@ -183,7 +188,11 @@ python3 \
   --readme README.md \
   --require-same-size \
   --asset docs/screenshots/readme-mesh-chat.png \
-  --asset docs/screenshots/readme-geohash-globe.png
+  --asset docs/screenshots/readme-geohash-globe.png \
+  --asset docs/screenshots/readme-crew-radar.png \
+  --asset docs/screenshots/readme-walkie-talkie.png \
+  --asset docs/screenshots/readme-private-chat.png \
+  --asset docs/screenshots/readme-themes.png
 ```
 
 When replacing only one image in an existing pair, pass both the changed and

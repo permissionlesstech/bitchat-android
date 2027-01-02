@@ -112,3 +112,12 @@ binary parser separately enforces the unchanged 10 MiB payload cap. Framing
 allowance must not cause a valid maximum payload to be rejected, or let an
 oversized declared payload through. `NostrEmbeddedPacketDecoderTest` covers
 both cases with synthetic frames.
+
+### Tor fail-closed routing
+
+Tor routing defaults fail-closed before initialization completes, remains
+fail-closed if initialization fails, and stays fail-closed during application
+shutdown so in-flight HTTP or WebSocket callers cannot silently fall back to
+direct connections. Route waiters must check `awaitSelectedRoute` and abort the
+request when it returns `false`. `ArtiTorManagerFailClosedRobolectricTest` and
+`OkHttpProviderTest` cover these invariants.

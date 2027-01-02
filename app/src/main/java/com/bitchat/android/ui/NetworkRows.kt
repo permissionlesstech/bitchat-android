@@ -21,21 +21,18 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -43,10 +40,10 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.bitchat.android.R
 import com.bitchat.android.core.ui.component.paper.MonoLabel
 import com.bitchat.android.core.ui.component.paper.PaperCardSlice
@@ -54,9 +51,10 @@ import com.bitchat.android.core.ui.component.paper.PaperDivider
 import com.bitchat.android.core.ui.component.paper.PaperDot
 import com.bitchat.android.core.ui.component.paper.PaperEmptyState
 import com.bitchat.android.core.ui.component.paper.PaperIcons
+import com.bitchat.android.core.ui.component.paper.PaperReveal
+import com.bitchat.android.core.ui.component.paper.PaperRevealStyle
 import com.bitchat.android.core.ui.component.paper.PaperShapes
 import com.bitchat.android.core.ui.component.paper.PaperSpacing
-import com.bitchat.android.core.ui.component.paper.paperTextFieldColors
 import com.bitchat.android.ui.theme.LocalPaperPalette
 import com.bitchat.android.ui.theme.PaperType
 import com.bitchat.android.ui.theme.colorForPeer
@@ -87,7 +85,8 @@ internal fun NetworkCardRow(
 
 /**
  * The one row layout of the network sheet: an avatar, a [title] line and optional [details].
- * Avatars share one slot, so names line up across the whole sheet.
+ * Avatars share one slot, so names line up across the whole sheet. What comes and goes in the
+ * [details] brings its own gap to the rest.
  */
 @Composable
 internal fun NetworkRow(
@@ -115,20 +114,17 @@ internal fun NetworkRow(
         horizontalArrangement = Arrangement.spacedBy(AvatarGutter)
     ) {
         Box(modifier = Modifier.width(PeerAvatarSize), contentAlignment = Alignment.Center) { avatar() }
-        Column(
-            modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(3.dp)
-        ) {
+        Column(modifier = Modifier.weight(1f)) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 content = title
             )
-            if (details != null) {
+            PaperReveal(details) { shown ->
                 Row(
+                    modifier = Modifier.padding(top = 3.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    content = details
+                    content = shown
                 )
             }
         }
@@ -159,9 +155,9 @@ internal fun RowScope.NetworkName(
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f, fill = false)
         )
-        if (suffix.isNotEmpty()) {
+        PaperReveal(suffix.takeIf { it.isNotEmpty() }, style = PaperRevealStyle.Inline) { shown ->
             Text(
-                text = suffix,
+                text = shown,
                 style = suffixStyle,
                 color = LocalPaperPalette.current.inkFaint,
                 maxLines = 1,
@@ -217,10 +213,31 @@ internal fun reachabilityDescription(
     }
 )
 
-/** Someone we have not written with yet. */
+/** What is typed but not sent to [conversationID]. Empty when nothing is. */
+@Composable
+internal fun rememberConversationDraft(viewModel: ChatViewModel, conversationID: String): String {
+    val drafts by viewModel.conversationDrafts.collectAsStateWithLifecycle()
+    return remember(drafts, conversationID) { viewModel.conversationDraft(conversationID).trim() }
+}
+
+/** Says that a [draft] waits in this person's chat. */
+@Composable
+internal fun RowScope.DraftPreview(draft: String) {
+    Text(
+        text = stringResource(R.string.conversation_draft_preview, draft),
+        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+        color = LocalPaperPalette.current.accentOrange,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+        modifier = Modifier.weight(1f)
+    )
+}
+
+/** Someone we have not written with yet, perhaps with a [draft] waiting. */
 @Composable
 internal fun NetworkPersonRow(
     person: NetworkPerson,
+    draft: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -249,9 +266,9 @@ internal fun NetworkPersonRow(
         modifier = modifier,
         onClick = onClick,
         // The badge says how someone in range is connected. Words are for those who are not.
-        details = if (person.isConnected) null else {
+        details = if (person.isConnected && draft.isEmpty()) null else {
             {
-                PeerPresenceLabel(
+                if (draft.isNotEmpty()) DraftPreview(draft) else PeerPresenceLabel(
                     text = reachabilityDescription(
                         isConnected = false,
                         isReachableOverNostr = person.isReachableOverNostr,
@@ -309,52 +326,6 @@ internal fun NetworkSectionLabel(
             )
         }
     }
-}
-
-@Composable
-internal fun NetworkSearchField(
-    query: String,
-    onQueryChange: (String) -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val focusManager = LocalFocusManager.current
-    OutlinedTextField(
-        value = query,
-        onValueChange = onQueryChange,
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = PaperSpacing.Screen)
-            .padding(bottom = 12.dp),
-        singleLine = true,
-        textStyle = MaterialTheme.typography.bodyLarge,
-        placeholder = {
-            Text(
-                text = stringResource(R.string.network_search),
-                style = MaterialTheme.typography.bodyLarge,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-        },
-        leadingIcon = {
-            Icon(PaperIcons.Search, contentDescription = null, modifier = Modifier.size(20.dp))
-        },
-        trailingIcon = if (query.isEmpty()) null else {
-            {
-                IconButton(onClick = { onQueryChange("") }) {
-                    Icon(
-                        imageVector = PaperIcons.Close,
-                        contentDescription = stringResource(R.string.clear),
-                        modifier = Modifier.size(20.dp)
-                    )
-                }
-            }
-        },
-        // Results follow the text, so the search key only has to get the keyboard out of the way.
-        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-        keyboardActions = KeyboardActions(onSearch = { focusManager.clearFocus() }),
-        colors = paperTextFieldColors(),
-        shape = PaperShapes.Pill
-    )
 }
 
 /** Starts a group from anywhere in the list. Shrinks to its icon once the list is scrolled. */

@@ -1,5 +1,7 @@
 package com.bitchat.android.mesh
 
+import com.bitchat.android.board.MeshBoardTraffic
+import com.bitchat.android.favorites.FavoriteControlMessage
 import android.content.Context
 import android.util.Log
 import com.bitchat.android.crypto.EncryptionService
@@ -18,7 +20,6 @@ import com.bitchat.android.protocol.MessageType
 import com.bitchat.android.protocol.SpecialRecipients
 import com.bitchat.android.service.TransportBridgeService
 import com.bitchat.android.sync.GossipSyncManager
-import com.bitchat.android.util.toHexString
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
@@ -59,7 +60,9 @@ class MeshCore(
         val onReadReceiptSent: ((String) -> Unit)? = null,
         val announcementNicknameProvider: (() -> String?)? = null,
         val leavePayloadProvider: (() -> ByteArray)? = null,
-        val onPeerFavoritedUs: ((conversationID: String, senderNickname: String, isMutual: Boolean) -> Unit)? = null
+        val onPeerFavoritedUs: ((conversationID: String, senderNickname: String, isMutual: Boolean) -> Unit)? = null,
+        /** The chat line about a favorite in the user's language; English without it. */
+        val favoriteNotice: ((FavoriteControlMessage, peerName: String, weFavoriteThem: Boolean) -> String)? = null
     )
 
     private val peerManager = PeerManager()
@@ -122,8 +125,16 @@ class MeshCore(
     private val securityManager = SecurityManager(encryptionService, myPeerID)
     private val messageHandler = MessageHandler(myPeerID, context.applicationContext)
     private val packetProcessor = PacketProcessor(myPeerID)
-    private data class VoiceFrameRequest(val recipientPeerID: String?, val payload: ByteArray)
-    private val voiceFrameQueue = Channel<VoiceFrameRequest>(capacity = 128)
+    /** Live voice and live video share one best-effort, drop-when-full send queue. */
+    private data class LiveFrameRequest(
+        val recipientPeerID: String?,
+        val payload: ByteArray,
+        val isVideo: Boolean,
+        /** Public packet addressed to one peer (a viewer's report to the streamer); never encrypted. */
+        val publicRecipient: String? = null
+    )
+    private val liveFrameQueue = Channel<LiveFrameRequest>(capacity = 512)
+    private val liveFrameQueueDepth = java.util.concurrent.atomic.AtomicInteger(0)
     private val directPeers = ConcurrentHashMap.newKeySet<String>()
     private val handshakeRecovery = NoiseHandshakeRecoveryDispatcher(
         isPeerReachable = { peerID -> isActive && peerManager.isPeerActive(peerID) },
@@ -168,7 +179,10 @@ class MeshCore(
 
     init {
         scope.launch {
-            for (request in voiceFrameQueue) dispatchVoiceFrame(request)
+            for (request in liveFrameQueue) {
+                liveFrameQueueDepth.decrementAndGet()
+                dispatchLiveFrame(request)
+            }
         }
         messageHandler.packetProcessor = packetProcessor
         peerManager.isPeerDirectlyConnected = { peerID -> directPeers.contains(peerID) }
@@ -186,6 +200,11 @@ class MeshCore(
 
                 override fun sendPacketToPeer(peerID: String, packet: BitchatPacket) {
                     transport.sendPacketToPeer(peerID, packet)
+                    TransportBridgeService.sendToPeer(transport.id, peerID, packet)
+                }
+
+                override suspend fun sendBulkToPeer(peerID: String, packet: BitchatPacket) {
+                    transport.sendBulkToPeer(peerID, packet)
                     TransportBridgeService.sendToPeer(transport.id, peerID, packet)
                 }
 
@@ -292,6 +311,7 @@ class MeshCore(
         peerManager.delegate = object : PeerManagerDelegate {
             override fun onPeerListUpdated(peerIDs: List<String>) {
                 try { com.bitchat.android.services.AppStateStore.setTransportPeers(transport.id, peerIDs) } catch (_: Exception) { }
+                publishDirectPeers()
                 try { hooks.onPeerListUpdated?.invoke(peerIDs) } catch (_: Exception) { }
                 delegate?.didUpdatePeerList(peerIDs)
             }
@@ -334,7 +354,12 @@ class MeshCore(
                     payload = response,
                     ttl = maxTtl
                 )
-                dispatchGlobal(RoutedPacket(signPacketBeforeBroadcast(responsePacket)))
+                val signedPacket = signPacketBeforeBroadcast(responsePacket)
+                if (directPeers.contains(peerID)) {
+                    transport.broadcastPacket(RoutedPacket(signedPacket))
+                } else {
+                    dispatchGlobal(RoutedPacket(signedPacket))
+                }
             }
 
             override fun getPeerInfo(peerID: String): PeerInfo? = peerManager.getPeerInfo(peerID)
@@ -358,10 +383,6 @@ class MeshCore(
             override fun removePeer(peerID: String) {
                 peerManager.removePeer(peerID)
                 gossipSyncManager.removeGroupMessagesFrom(peerID)
-            }
-
-            override fun updatePeerNickname(peerID: String, nickname: String) {
-                peerManager.addOrUpdatePeer(peerID, nickname)
             }
 
             override fun getPeerNickname(peerID: String): String? {
@@ -459,6 +480,9 @@ class MeshCore(
             override fun getAuthenticatedSigningKey(noisePublicKey: ByteArray): ByteArray? =
                 authenticatedPeerState.persistedSigningKeyFor(noisePublicKey)
 
+            override fun isPrivateMediaPinned(noisePublicKey: ByteArray): Boolean =
+                authenticatedPeerState.isPrivateMediaPinned(noisePublicKey)
+
             override fun hasNoiseSession(peerID: String): Boolean {
                 return encryptionService.hasEstablishedSession(peerID)
             }
@@ -552,6 +576,13 @@ class MeshCore(
                 MeshGroupTraffic.handler?.onGroupMessage(payload)
             }
 
+            override fun favoriteNotice(
+                control: FavoriteControlMessage,
+                peerName: String,
+                weFavoriteThem: Boolean
+            ): String = hooks.favoriteNotice?.invoke(control, peerName, weFavoriteThem)
+                ?: control.notice(peerName, weFavoriteThem)
+
             override fun onPeerFavoritedUs(
                 conversationID: String,
                 senderNickname: String,
@@ -605,9 +636,9 @@ class MeshCore(
                 }
             }
 
-            override suspend fun handleMessage(routed: RoutedPacket) {
+            override suspend fun handleMessage(routed: RoutedPacket): Boolean {
                 val accepted = messageHandler.handleMessage(routed)
-                if (!accepted) return
+                if (!accepted) return false
                 try {
                     val pkt = routed.packet
                     val isBroadcast = BroadcastPacketPolicy.isBroadcast(pkt)
@@ -615,6 +646,7 @@ class MeshCore(
                         recordPublicPacketForGossip(pkt)
                     }
                 } catch (_: Exception) { }
+                return true
             }
 
             override suspend fun handleGroupMessage(routed: RoutedPacket): Boolean {
@@ -634,6 +666,9 @@ class MeshCore(
 
             override fun handleVoiceFrame(routed: RoutedPacket): Boolean =
                 messageHandler.handlePublicVoiceFrame(routed)
+
+            override fun handleVideoFrame(routed: RoutedPacket): Boolean =
+                messageHandler.handlePublicVideoFrame(routed)
 
             override suspend fun handleLeave(routed: RoutedPacket) {
                 messageHandler.handleLeave(routed)
@@ -786,39 +821,76 @@ class MeshCore(
 
     fun sendVoiceFrame(recipientPeerID: String?, payload: ByteArray) {
         if (payload.isEmpty()) return
-        voiceFrameQueue.trySend(VoiceFrameRequest(recipientPeerID, payload.copyOf()))
+        if (liveFrameQueue.trySend(LiveFrameRequest(recipientPeerID, payload.copyOf(), isVideo = false)).isSuccess) {
+            liveFrameQueueDepth.incrementAndGet()
+        }
     }
 
-    private fun dispatchVoiceFrame(request: VoiceFrameRequest) {
+    fun sendVideoFrame(recipientPeerID: String?, payload: ByteArray) {
+        if (payload.isEmpty()) return
+        if (liveFrameQueue.trySend(LiveFrameRequest(recipientPeerID, payload.copyOf(), isVideo = true)).isSuccess) {
+            liveFrameQueueDepth.incrementAndGet()
+        }
+    }
+
+    fun sendVideoFeedback(streamerPeerID: String, isPrivate: Boolean, payload: ByteArray) {
+        if (payload.isEmpty()) return
+        val request = if (isPrivate) {
+            LiveFrameRequest(streamerPeerID, payload.copyOf(), isVideo = true)
+        } else {
+            LiveFrameRequest(null, payload.copyOf(), isVideo = true, publicRecipient = streamerPeerID)
+        }
+        if (liveFrameQueue.trySend(request).isSuccess) liveFrameQueueDepth.incrementAndGet()
+    }
+
+    fun liveSendBacklog(): Int = liveFrameQueueDepth.get().coerceAtLeast(0)
+
+    private fun dispatchLiveFrame(request: LiveFrameRequest) {
         try {
             val recipientPeerID = request.recipientPeerID
-            val packet = if (recipientPeerID == null) {
-                BitchatPacket(
+            // The transport cannot read an encrypted packet, so say here what a full queue may drop.
+            val livePriority = if (request.isVideo) {
+                com.bitchat.android.features.video.VideoBurstPacket.priorityOf(request.payload)
+            } else {
+                -1
+            }
+            if (recipientPeerID == null) {
+                val packet = BitchatPacket(
                     version = 1u,
-                    type = MessageType.VOICE_FRAME.value,
+                    type = if (request.isVideo) MessageType.VIDEO_FRAME.value else MessageType.VOICE_FRAME.value,
                     senderID = MeshPacketUtils.hexStringToByteArray(myPeerID),
-                    recipientID = SpecialRecipients.BROADCAST,
+                    recipientID = request.publicRecipient?.let { MeshPacketUtils.hexStringToByteArray(it) } ?: SpecialRecipients.BROADCAST,
                     timestamp = System.currentTimeMillis().toULong(),
                     payload = request.payload,
-                    ttl = maxTtl
+                    ttl = if (request.isVideo) com.bitchat.android.util.AppConstants.LIVE_VIDEO_TTL_HOPS else maxTtl
                 )
+                dispatchGlobal(RoutedPacket(signPacketBeforeBroadcast(packet), liveMedia = true, livePriority = livePriority))
             } else {
                 if (!encryptionService.hasEstablishedSession(recipientPeerID)) return
-                val plaintext = NoisePayload(NoisePayloadType.VOICE_FRAME, request.payload).encode()
+                val innerType = if (request.isVideo) NoisePayloadType.VIDEO_FRAME else NoisePayloadType.VOICE_FRAME
+                val plaintext = NoisePayload(innerType, request.payload).encode()
                 val ciphertext = encryptionService.encrypt(plaintext, recipientPeerID)
-                BitchatPacket(
+                // Noise AEAD already authenticates DM live media; skip redundant outer Ed25519 signature.
+                val packet = BitchatPacket(
                     version = 1u,
                     type = MessageType.NOISE_ENCRYPTED.value,
                     senderID = MeshPacketUtils.hexStringToByteArray(myPeerID),
                     recipientID = MeshPacketUtils.hexStringToByteArray(recipientPeerID),
                     timestamp = System.currentTimeMillis().toULong(),
                     payload = ciphertext,
-                    ttl = maxTtl
+                    ttl = if (request.isVideo) com.bitchat.android.util.AppConstants.LIVE_VIDEO_TTL_HOPS else maxTtl
                 )
+                val routed = RoutedPacket(packet, liveMedia = true, livePriority = livePriority)
+                // Never bridge locally-originated direct DM Noise ciphertexts to other transports:
+                // each transport holds its own NoiseSessionManager, so bridging floods BLE and fails decrypt.
+                if (directPeers.contains(recipientPeerID)) {
+                    transport.broadcastPacket(routed)
+                } else {
+                    dispatchGlobal(routed)
+                }
             }
-            dispatchGlobal(RoutedPacket(signPacketBeforeBroadcast(packet)))
         } catch (e: Exception) {
-            Log.w("MeshCore", "Live voice frame send failed: ${e.message}")
+            Log.w("MeshCore", "Live frame send failed: ${e.message}")
         }
     }
 
@@ -841,7 +913,7 @@ class MeshCore(
             PrivateMediaBuildOutcome.AwaitingPeerState ->
                 PrivateMediaPreparation.AwaitingPeerState
             is PrivateMediaBuildOutcome.Rejected ->
-                PrivateMediaPreparation.Rejected(outcome.reason)
+                PrivateMediaPreparation.Rejected(outcome.reason, outcome.cause)
             is PrivateMediaBuildOutcome.Ready -> {
                 val built = outcome.built
                 val routed = RoutedPacket(
@@ -976,6 +1048,15 @@ class MeshCore(
         )
     }
 
+    fun sendBoardPayload(payload: ByteArray): Boolean {
+        val packet = signPacketBeforeBroadcast(
+            MeshBoardTraffic.createPacket(payload, MeshPacketUtils.hexStringToByteArray(myPeerID), maxTtl)
+        )
+        if (!MeshBoardTraffic.receive(packet, System.currentTimeMillis())) return false
+        scope.launch { dispatchGlobal(RoutedPacket(packet)) }
+        return true
+    }
+
     fun broadcastGroupMessage(payload: ByteArray, recordForGossip: Boolean = true) {
         if (payload.isEmpty()) return
         scope.launch {
@@ -994,6 +1075,11 @@ class MeshCore(
                 try { recordPublicPacketForGossip(packet) } catch (_: Exception) { }
             }
         }
+    }
+
+    fun broadcastCrewBeacon(payload: ByteArray, senderID: ByteArray) {
+        val packet = MeshCrewBeacons.createPacket(payload, senderID, System.currentTimeMillis())
+        scope.launch { dispatchGlobal(RoutedPacket(packet)) }
     }
 
     fun sendNostrCarrier(payload: ByteArray, recipientPeerID: String? = null): Boolean {
@@ -1114,15 +1200,18 @@ class MeshCore(
         return tlvPayload
     }
 
+    /** Tell the app which peers have a link on this transport right now. */
+    private fun publishDirectPeers(): Set<String> {
+        val localDirect = directPeers.toSet()
+        try { com.bitchat.android.services.AppStateStore.setTransportDirectPeers(transport.id, localDirect) } catch (_: Exception) { }
+        return localDirect
+    }
+
     private fun getDirectPeerIDsForGossip(): List<String> {
         return try {
-            val verifiedDirect = peerManager.getVerifiedPeers()
-                .filter { it.value.isDirectConnection }
-                .keys
-            val localDirect = (verifiedDirect + directPeers).toSet()
-            // Publish this transport's direct peers and gossip the cross-transport union so a
-            // node connected via multiple transports advertises a complete neighbor list.
-            try { com.bitchat.android.services.AppStateStore.setTransportDirectPeers(transport.id, localDirect) } catch (_: Exception) { }
+            // Gossip the cross-transport union so a node connected via multiple transports
+            // advertises a complete neighbor list.
+            val localDirect = publishDirectPeers()
             val union = try {
                 com.bitchat.android.services.AppStateStore.getDirectPeers().ifEmpty { localDirect }
             } catch (_: Exception) { localDirect }
@@ -1220,6 +1309,8 @@ class MeshCore(
 
     fun getPeerInfo(peerID: String): PeerInfo? = peerManager.getPeerInfo(peerID)
 
+    fun getHistoricalPeerInfo(peerID: String): PeerInfo? = peerManager.getHistoricalPeerInfo(peerID)
+
     fun updatePeerInfo(
         peerID: String,
         nickname: String,
@@ -1280,31 +1371,8 @@ class MeshCore(
     fun clearAllEncryptionData(): Boolean =
         encryptionService.clearPersistentIdentity()
 
-    private fun applyRouteIfAvailable(packet: BitchatPacket): BitchatPacket {
-        return try {
-            val recipient = packet.recipientID
-            if (recipient != null && !recipient.contentEquals(SpecialRecipients.BROADCAST)) {
-                val destination = recipient.toHexString()
-                val path = com.bitchat.android.services.meshgraph.RoutePlanner.shortestPath(
-                    myPeerID,
-                    destination
-                )
-                if (path != null && path.size >= 3) {
-                    val intermediates = path.subList(1, path.size - 1)
-                    packet.copy(
-                        route = intermediates.map { MeshPacketUtils.hexStringToByteArray(it) },
-                        version = 2u
-                    )
-                } else {
-                    packet.copy(route = null)
-                }
-            } else {
-                packet
-            }
-        } catch (_: Exception) {
-            packet
-        }
-    }
+    private fun applyRouteIfAvailable(packet: BitchatPacket): BitchatPacket =
+        com.bitchat.android.services.meshgraph.RoutePlanner.applyRoute(myPeerID, packet)
 
     private fun routeAndSignPrivateMediaStrict(packet: BitchatPacket): BitchatPacket? {
         val routed = applyRouteIfAvailable(packet)

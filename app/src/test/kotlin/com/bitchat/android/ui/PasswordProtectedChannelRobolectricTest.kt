@@ -3,9 +3,14 @@ package com.bitchat.android.ui
 import android.app.Application
 import androidx.test.core.app.ApplicationProvider
 import com.bitchat.android.mesh.MeshService
+import com.bitchat.android.model.BitchatMessage
+import com.bitchat.android.model.BitchatMessageType
+import com.bitchat.android.model.DeliveryStatus
+import com.bitchat.android.model.MessageAuthor
 import com.bitchat.android.services.AppStateStore
 import java.nio.charset.StandardCharsets
 import java.util.Base64
+import java.util.Date
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -50,12 +55,13 @@ class PasswordProtectedChannelRobolectricTest {
     fun setUp() {
         AppStateStore.clear()
         val context = ApplicationProvider.getApplicationContext<Application>()
-        channels = ChannelManager(state, messages, DataManager(context), scope)
+        channels = ChannelManager(state, messages, DataManager(context), scope, strings = EnglishStrings)
         commands = CommandProcessor(
             state,
             messages,
             channels,
-            PrivateChatManager(state, messages, DataManager(context), mock<NoiseSessionDelegate>())
+            PrivateChatManager(state, messages, DataManager(context), mock<NoiseSessionDelegate>(), strings = EnglishStrings),
+            strings = EnglishStrings
         )
         state.setNickname("synthetic-nick")
     }
@@ -71,7 +77,7 @@ class PasswordProtectedChannelRobolectricTest {
             command,
             mesh,
             myPeerID,
-            { content, _, target, _ -> forwarded += content to target },
+            { content, _, target, _, _ -> forwarded += content to target },
             host = null
         )
     }
@@ -90,7 +96,7 @@ class PasswordProtectedChannelRobolectricTest {
 
     private fun timeline() = state.getChannelMessagesValue()[channel].orEmpty()
 
-    private fun userMessages() = timeline().filter { it.sender != "system" }
+    private fun userMessages() = timeline().filter { !it.isAppNotice }
 
     private fun assertRefusedVisibly() {
         assertTrue("nothing may reach the mesh: $forwarded", forwarded.isEmpty())
@@ -212,5 +218,30 @@ class PasswordProtectedChannelRobolectricTest {
 
         assertNull(state.getCurrentChannelValue())
         assertTrue(state.getMessagesValue().last().content.contains(channel))
+    }
+
+    @Test
+    fun `refusing a protected channel retry suppresses the notice after clear or leave`() {
+        joinAndProtect()
+        val failed = BitchatMessage(
+            id = "FAILED-MEDIA", sender = "me", content = "synthetic-photo.jpg", type = BitchatMessageType.Image,
+            timestamp = Date(), channel = channel, deliveryStatus = DeliveryStatus.Failed("err"), author = MessageAuthor.Me
+        )
+        messages.addChannelMessage(channel, failed)
+        state.setCurrentChannel("#other")
+
+        assertTrue(channels.refuseSendIfPasswordProtected(channel, requiredMessageID = failed.id))
+        assertTrue(timeline().last().content.startsWith("not sent:"))
+
+        messages.clearChannelMessages(channel)
+        assertTrue(channels.refuseSendIfPasswordProtected(channel, requiredMessageID = failed.id))
+        assertTrue(timeline().isEmpty())
+        assertNull(state.getUnreadChannelMessagesValue()[channel])
+
+        channels.leaveChannel(channel)
+        assertTrue(channels.refuseSendIfPasswordProtected(channel, requiredMessageID = failed.id))
+        assertFalse(channel in AppStateStore.channelMessages.value)
+        assertFalse(channel in state.getChannelMessagesValue())
+        assertNull(state.getUnreadChannelMessagesValue()[channel])
     }
 }

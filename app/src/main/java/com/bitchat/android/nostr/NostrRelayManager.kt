@@ -7,6 +7,9 @@ import android.net.NetworkCapabilities
 import android.util.Log
 import com.bitchat.android.geohash.LiveLocationPrivacyGate
 import com.bitchat.android.net.ArtiTorManager
+import com.bitchat.android.net.TorCircuitHealth
+import com.bitchat.android.net.TorCircuits
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -36,6 +39,11 @@ class NostrRelayManager internal constructor(
             true
         }
     },
+    private val torCircuits: Flow<TorCircuits> =
+        ArtiTorManager.getInstance().statusFlow.map { it.circuits },
+    private val tryTorCircuit: suspend (host: String, port: Int) -> Unit = { host, port ->
+        ArtiTorManager.getInstance().tryCircuit(host, port)
+    },
     private val backgroundStateFlow: StateFlow<Boolean>? = null,
     private val closestRelaysForGeohash: (String, Int) -> List<String> = RelayDirectory::closestRelaysForGeohash,
     private val ephemeralUplinkIdleTimeoutMs: Long = EPHEMERAL_UPLINK_IDLE_RELEASE_MS
@@ -47,6 +55,29 @@ class NostrRelayManager internal constructor(
     )
 
     companion object {
+        /**
+         * Relays that carry private messages, the same set as iOS `builtInRelays`.
+         *
+         * A relay belongs here only if it returns the NIP-59 gift wraps (kind 1059) it accepts,
+         * without NIP-42 AUTH, and works over Tor. An `OK` alone is not enough: relay.damus.io
+         * acknowledges gift wraps and then never serves them.
+         *
+         * Declared before [shared], whose `init` block reads it.
+         */
+        private val DEFAULT_RELAYS = listOf(
+            "wss://relay.primal.net",
+            "wss://relay.ditto.pub",
+            "wss://nostr.bitcoiner.social",
+            "wss://nostr.data.haus"
+        )
+
+        /**
+         * Default relay of v2.2.0 that still delivers private messages, though it refuses Tor.
+         * Without it, location-channel DMs with that version share only relay.primal.net.
+         * The other two defaults of v2.2.0 no longer deliver. Remove once v2.2.0 is rare.
+         */
+        private const val LEGACY_GEOHASH_DM_RELAY = "wss://offchain.pub"
+
         @JvmStatic
         val shared = NostrRelayManager()
         
@@ -81,14 +112,6 @@ class NostrRelayManager internal constructor(
             return shared
         }
 
-        // Default relay list (same as iOS)
-        private val DEFAULT_RELAYS = listOf(
-            "wss://relay.damus.io",
-            "wss://relay.primal.net",
-            "wss://offchain.pub",
-            "wss://nostr21.com"
-        )
-        
         // Reconnect backoff lives in RelayReconnectPolicy.
 
         // Track gift-wraps we initiated for logging (bounded so unacknowledged/timed-out publishes
@@ -121,6 +144,9 @@ class NostrRelayManager internal constructor(
             synchronized(pendingGiftWrapIDs) { pendingGiftWrapIDs.size }
 
         fun defaultRelays(): List<String> = DEFAULT_RELAYS
+
+        /** Relays that carry location-channel DMs. */
+        fun geohashDmRelays(): List<String> = DEFAULT_RELAYS + LEGACY_GEOHASH_DM_RELAY
     }
     
     /**
@@ -266,6 +292,78 @@ class NostrRelayManager internal constructor(
         }
     }
 
+    /** Tries one relay after another for as long as [health] leaves a question open. */
+    private suspend fun probeTor(health: TorCircuitHealth) {
+        val probed = mutableListOf<String>()
+        var probes = 0
+        var elapsedMs = 0L
+        while (true) {
+            val delayMs = TorProbePolicy.nextDelayMs(health, probes, elapsedMs, isAppBackgrounded())
+                ?: return
+            delay(delayMs)
+            elapsedMs += delayMs
+            if (!desiredConnected.get() || !networkAvailable.get()) continue
+            val relay = nextRelayToProbe(probed) ?: continue
+            probes++
+            probed.remove(relay.url)
+            probed.add(relay.url)
+            // Not children of this coroutine: an answer ends the probing, but not the connect.
+            if (relay.isConnected) {
+                scope.launchIfAllowed(relay.url) { tryOpenRelay(relay.url) }
+            } else {
+                backgroundThrottledRelays.remove(relay.url)
+                reconnectJobs.remove(relay.url)?.cancel()
+                scope.launchIfAllowed(relay.url) { connectToRelay(relay.url, it) }
+            }
+        }
+    }
+
+    /** An open socket reveals nothing by itself: it may be idle, or dead unnoticed. */
+    private suspend fun tryOpenRelay(url: String) {
+        val job = currentCoroutineContext().job
+        openRelayTries.add(job)
+        try {
+            if (!desiredConnected.get() || !networkAvailable.get()) return
+            val address = Request.Builder().url(url).build().url
+            tryTorCircuit(address.host, address.port)
+        } finally {
+            openRelayTries.remove(job)
+        }
+    }
+
+    /**
+     * The relay tried longest ago, because only different relays settle the matter. Relays that are
+     * connecting are left out, as they will have an answer soon.
+     */
+    private fun nextRelayToProbe(probed: List<String>): Relay? {
+        val candidates = synchronized(relaysList) {
+            relaysList
+                .sortedWith(compareBy({ probed.indexOf(it.url) }, { it.lastDisconnectedAt ?: 0L }))
+                .map { it.copy() }
+        }
+        return candidates.firstOrNull {
+            it.isConnected == connections.containsKey(it.url) && authorizeRelayConnection(it.url).first
+        }
+    }
+
+    /**
+     * Runs [action] if the relay may be contacted. Losing access to the live location cancels it
+     * when the relay depends on that access. The job is registered before access is checked again,
+     * so that a revocation at any moment is seen either by the check or by the job.
+     */
+    private fun CoroutineScope.launchIfAllowed(url: String, action: suspend (liveToken: Long?) -> Unit) {
+        val (allowed, liveToken) = authorizeRelayConnection(url)
+        if (!allowed) return
+        val job = launch(start = CoroutineStart.LAZY) {
+            if (authorizeRelayConnection(url, liveToken).first) action(liveToken)
+        }
+        if (liveToken != null) {
+            liveLocationConnectionJobs.add(job)
+            job.invokeOnCompletion { liveLocationConnectionJobs.remove(job) }
+        }
+        job.start()
+    }
+
     internal fun reconnectDisconnectedRelays(resetBackoff: Boolean) {
         if (!desiredConnected.get()) return
         val snapshot = synchronized(relaysList) {
@@ -282,18 +380,7 @@ class NostrRelayManager internal constructor(
         scope.launch {
             snapshot.forEach { url ->
                 if (!desiredConnected.get()) return@launch
-                if (!connections.containsKey(url)) {
-                    val (allowed, liveToken) = authorizeRelayConnection(url)
-                    if (allowed) {
-                        val job = launch {
-                            connectToRelay(url, liveToken)
-                        }
-                        if (liveToken != null) {
-                            liveLocationConnectionJobs.add(job)
-                            job.invokeOnCompletion { liveLocationConnectionJobs.remove(job) }
-                        }
-                    }
-                }
+                if (!connections.containsKey(url)) launchIfAllowed(url) { connectToRelay(url, it) }
             }
         }
     }
@@ -332,6 +419,7 @@ class NostrRelayManager internal constructor(
      */
     private val directMessageExtraRelayUrls = LinkedHashMap<String, Unit>(16, 0.75f, true)
     private val liveLocationConnectionJobs = ConcurrentHashMap.newKeySet<Job>()
+    private val openRelayTries = ConcurrentHashMap.newKeySet<Job>()
 
     // --- Public API for geohash-specific operation ---
 
@@ -987,22 +1075,26 @@ class NostrRelayManager internal constructor(
     }
 
     init {
-        // Initialize with default relays - avoid static initialization order issues
         try {
-            val defaultRelayUrls = listOf(
-                "wss://relay.damus.io",
-                "wss://relay.primal.net",
-                "wss://offchain.pub",
-                "wss://nostr21.com"
-            )
-            relaysList.addAll(defaultRelayUrls.map { Relay(it) })
-            nonLiveRelayUrls.addAll(defaultRelayUrls)
+            relaysList.addAll(DEFAULT_RELAYS.map { Relay(it) })
+            nonLiveRelayUrls.addAll(DEFAULT_RELAYS)
             _relays.value = relaysList.map { it.copy() }
             updateConnectionStatus()
             LiveLocationPrivacyGate.addRevocationListener(::revokeLiveLocationAccess)
             scope.launch {
                 ArtiTorManager.getInstance().routeChanges.collect {
                     resetAllConnections()
+                }
+            }
+            scope.launch {
+                var wasFailing = false
+                torCircuits.distinctUntilChanged().collectLatest { (health) ->
+                    // One relay's retry is enough to show that Tor recovered from an outage. The
+                    // others would otherwise sit out the backoff they built up during it.
+                    val recovered = wasFailing && health != TorCircuitHealth.FAILING
+                    wasFailing = health == TorCircuitHealth.FAILING
+                    if (recovered) reconnectDisconnectedRelays(resetBackoff = true)
+                    probeTor(health)
                 }
             }
             if (backgroundStateFlow != null) {
@@ -1057,6 +1149,7 @@ class NostrRelayManager internal constructor(
         reconnectJobs.clear()
         liveLocationConnectionJobs.forEach(Job::cancel)
         liveLocationConnectionJobs.clear()
+        openRelayTries.forEach(Job::cancel)
 
         val sockets = buildList { connections.values.forEach { add(it) } }
         connections.clear()
@@ -2249,7 +2342,7 @@ class NostrRelayManager internal constructor(
         val connectedUrls = relaysList.filter { it.isConnected && it.url != relayUrl }
             .mapTo(HashSet()) { it.url }
         if (connectedUrls.isEmpty()) return false
-        // Default relays back the account DM/group inbox (which subscribes with targetRelayUrls = null).
+        // Default relays back the account DM/group inbox (which targets only them).
         // A connected geohash, Place Feed, Bridge, or peer extra relay is NOT a healthy alternative
         // for the default DM pool.
         if (relayUrl in DEFAULT_RELAYS && connectedUrls.none { it in DEFAULT_RELAYS }) {

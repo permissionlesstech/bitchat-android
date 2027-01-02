@@ -1,5 +1,6 @@
 package com.bitchat.android.core.ui.component.sheet
 
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.ColumnScope
@@ -67,6 +68,8 @@ fun BitchatBottomSheet(
      */
     contentWindowInsets: @Composable () -> WindowInsets = { BottomSheetDefaults.windowInsets },
     onDismissRequest: () -> Unit,
+    /** Set to false to close it from the outside: it slides down, then calls [onDismissRequest]. */
+    isOpen: Boolean = true,
     content: @Composable (ColumnScope.() -> Unit),
 ) {
     val scope = rememberCoroutineScope()
@@ -82,6 +85,8 @@ fun BitchatBottomSheet(
             }
         }
     }
+
+    LaunchedEffect(isOpen) { if (!isOpen) animatedDismiss() }
 
     val palette = LocalPaperPalette.current
     // Soft Paper: the sheet is a fresh sheet of the same paper, laid over a warm ink scrim, with a

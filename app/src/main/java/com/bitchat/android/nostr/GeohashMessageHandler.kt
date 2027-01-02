@@ -55,7 +55,7 @@ class GeohashMessageHandler(
     }
 
     init {
-        // A restored channel can receive events before the activity finishes onboarding.
+        // A restored channel can receive events before the activity finishes starting up.
         // Load the saved filter before this handler can accept its first event.
         PoWPreferenceManager.init(application)
     }
@@ -110,10 +110,6 @@ class GeohashMessageHandler(
                 
                 event.tags.find { it.size >= 2 && it[0] == "n" }?.let { repo.cacheNickname(pubkey, it[1]) }
                 event.tags.find { it.size >= 2 && it[0] == "t" && it[1] == "teleport" }?.let { repo.markTeleported(pubkey) }
-                // Register a geohash DM alias for this participant so MessageRouter can route DMs via Nostr
-                try {
-                    com.bitchat.android.nostr.GeohashAliasRegistry.put("nostr_${pubkey.take(16)}", pubkey)
-                } catch (_: Exception) { }
 
                 // Stop here for presence events - they don't produce chat messages
                 if (event.kind == NostrKind.GEOHASH_PRESENCE) return@launch

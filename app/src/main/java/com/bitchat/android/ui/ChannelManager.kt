@@ -1,5 +1,6 @@
 package com.bitchat.android.ui
 
+import com.bitchat.android.R
 import com.bitchat.android.geohash.ChannelID
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -10,6 +11,7 @@ import javax.crypto.spec.SecretKeySpec
 import com.bitchat.android.model.BitchatMessage
 import java.util.*
 import com.bitchat.android.services.DataManager
+import com.bitchat.android.util.RtlBidiHelper
 
 /**
  * Handles channel management including creation, joining, leaving, and encryption
@@ -19,6 +21,7 @@ class ChannelManager(
     private val messageManager: MessageManager,
     private val dataManager: DataManager,
     private val coroutineScope: CoroutineScope,
+    private val strings: AppStrings,
     private val onSwitchToMeshLocation: () -> Unit = {}
 ) {
     
@@ -131,7 +134,7 @@ class ChannelManager(
     private fun refuseUnverifiablePassword(channel: String): Boolean {
         hidePasswordPrompt()
         messageManager.addSystemMessageToActiveTimeline(
-            "could not join $channel: password-protected channels can't be verified yet."
+            strings.get(R.string.channel_join_protected, RtlBidiHelper.isolateLtr(channel))
         )
         return false
     }
@@ -179,17 +182,12 @@ class ChannelManager(
      * refused. There is no encrypted channel format, and the transport would carry the content
      * as plaintext, so callers must check this before echoing anything locally.
      */
-    fun refuseSendIfPasswordProtected(channel: String): Boolean {
+    fun refuseSendIfPasswordProtected(channel: String, requiredMessageID: String? = null): Boolean {
         if (!isChannelPasswordProtected(channel)) return false
-        addChannelMessage(
+        messageManager.addChannelMessage(
             channel,
-            BitchatMessage(
-                sender = "system",
-                content = "not sent: password-protected channels can't send messages yet.",
-                timestamp = Date(),
-                isRelay = false
-            ),
-            senderPeerID = null
+            BitchatMessage.appNotice(strings.get(R.string.channel_send_protected)),
+            requiredMessageID
         )
         return true
     }

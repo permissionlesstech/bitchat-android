@@ -57,7 +57,10 @@ class VoiceRecordButtonGestureTest {
         .around(compose)
 
     private val events = mutableListOf<String>()
+    private val stopCanceledArgs = mutableListOf<Boolean>()
     private lateinit var view: View
+    private var slidesToCancel = false
+    private lateinit var noteFile: File
 
     /** Local JVM tests do not package app resources, so every label resolves to a placeholder. */
     private fun labelResources(): Resources {
@@ -69,10 +72,22 @@ class VoiceRecordButtonGestureTest {
     }
 
     private fun setContent(hasWalkieTalkie: Boolean = true) {
-        val note = File(RuntimeEnvironment.getApplication().cacheDir, "note.m4a")
+        stopCanceledArgs.clear()
+        noteFile = File(RuntimeEnvironment.getApplication().cacheDir, "note.m4a").apply {
+            writeBytes(byteArrayOf(1, 2, 3))
+        }
         val recorder = mock<VoiceRecorder> {
-            on { start() } doReturn note
-            on { stop(any()) } doReturn note
+            on { start() } doReturn noteFile
+            on { stop(any()) }.thenAnswer { invocation ->
+                val canceled = invocation.getArgument<Boolean>(0)
+                stopCanceledArgs += canceled
+                if (canceled) {
+                    noteFile.delete()
+                    null
+                } else {
+                    noteFile
+                }
+            }
         }
         compose.setContent {
             view = LocalView.current
@@ -85,8 +100,11 @@ class VoiceRecordButtonGestureTest {
                     } else null,
                     onStart = { events += "start" },
                     onAmplitude = { _, _ -> },
+                    onFull = { events += "full" },
                     onFinish = { events += "finish" },
-                    onCancel = { events += "cancel" }
+                    shouldCancel = { slidesToCancel },
+                    onCancel = { events += "cancel" },
+                    onHoldNeeded = { events += "hint" }
                 )
             }
         }
@@ -124,15 +142,73 @@ class VoiceRecordButtonGestureTest {
         setContent()
         press { longPress -> longPress + 300 }
         assertEquals(listOf("start", "finish"), events)
+        assertEquals(listOf(false), stopCanceledArgs)
     }
 
     @Test
-    fun `without a walkie-talkie a tap does nothing and a long-press still records`() {
+    fun `cancelling the touch mid-recording discards the audio instead of sending`() {
+        setContent()
+        compose.onNodeWithTag("mic").performTouchInput {
+            down(center)
+            advanceEventTime(viewConfiguration.longPressTimeoutMillis + 300)
+        }
+        compose.mainClock.advanceTimeBy(1_000)
+        compose.waitForIdle()
+        assertEquals(listOf("start"), events)
+
+        compose.onNodeWithTag("mic").performTouchInput { cancel() }
+        compose.mainClock.advanceTimeBy(1_000)
+        compose.waitForIdle()
+
+        assertEquals(listOf("start", "cancel"), events)
+        assertEquals(listOf(true), stopCanceledArgs)
+        assertEquals(false, noteFile.exists())
+    }
+
+    @Test
+    fun `without a walkie-talkie a tap says to hold and a long-press still records`() {
         setContent(hasWalkieTalkie = false)
         press { 50 }
-        assertEquals(emptyList<String>(), events)
+        assertEquals(listOf("hint"), events)
         press { longPress -> longPress + 300 }
-        assertEquals(listOf("start", "finish"), events)
+        assertEquals(listOf("hint", "start", "finish"), events)
+    }
+
+    /** Holds the microphone until the recording has reached its limit. */
+    private fun holdUntilFull() {
+        val mic = compose.onNodeWithTag("mic")
+        mic.performTouchInput {
+            down(center)
+            advanceEventTime(viewConfiguration.longPressTimeoutMillis + 50)
+            move()
+        }
+        compose.mainClock.advanceTimeBy(1_000)
+        compose.waitForIdle()
+        ShadowSystemClock.advanceBy(Duration.ofMillis(MaxRecordingMs))
+        compose.mainClock.advanceTimeBy(1_000)
+        compose.waitForIdle()
+    }
+
+    @Test
+    fun `a full recording is not sent before the finger lifts`() {
+        setContent()
+        holdUntilFull()
+        assertEquals(listOf("start", "full"), events)
+
+        compose.onNodeWithTag("mic").performTouchInput { up() }
+        compose.waitForIdle()
+        assertEquals(listOf("start", "full", "finish"), events)
+    }
+
+    @Test
+    fun `a full recording can still be cancelled`() {
+        setContent()
+        holdUntilFull()
+        slidesToCancel = true
+
+        compose.onNodeWithTag("mic").performTouchInput { up() }
+        compose.waitForIdle()
+        assertEquals(listOf("start", "full", "cancel"), events)
     }
 
     @Test

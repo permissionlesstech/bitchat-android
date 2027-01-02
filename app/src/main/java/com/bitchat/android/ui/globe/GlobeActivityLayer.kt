@@ -7,6 +7,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import com.bitchat.android.nostr.GeohashChannelActivity
@@ -208,9 +209,7 @@ internal fun layoutGlobeMarkers(
 internal fun DrawScope.drawGlobeMarkers(
     frames: List<MarkerFrame>,
     colors: GlobeActivityColors,
-    selectedGeohash: String,
     pulsePhase: Float,
-    nowSeconds: Long,
     textPaint: Paint,
     typeface: Typeface?,
     density: Float
@@ -226,57 +225,17 @@ internal fun DrawScope.drawGlobeMarkers(
         if (radius < 0.5f || frame.alpha <= 0.01f) continue
         val a = frame.alpha.coerceIn(0f, 1f)
         val center = Offset(frame.x, frame.y)
-        val color = markerColor(marker.messages, colors)
-        val selected = marker.channels.any { it.geohash == selectedGeohash }
 
-        if (marker.isAmbient) {
-            drawCircle(
-                brush = Brush.radialGradient(
-                    0f to color.copy(alpha = 0.22f * a),
-                    1f to Color.Transparent,
-                    center = center,
-                    radius = radius * AMBIENT_GLOW_SCALE
-                ),
-                radius = radius * AMBIENT_GLOW_SCALE,
-                center = center
-            )
-            drawCircle(color.copy(alpha = 0.30f * a), radius = radius, center = center)
-            drawCircle(color.copy(alpha = 0.85f * a), radius = radius, center = center, style = Stroke(1.2f * density))
-        } else {
-            drawCircle(
-                brush = Brush.radialGradient(
-                    0f to color.copy(alpha = 0.45f * a),
-                    0.45f to color.copy(alpha = 0.16f * a),
-                    1f to Color.Transparent,
-                    center = center,
-                    radius = radius * GLOW_SCALE
-                ),
-                radius = radius * GLOW_SCALE,
-                center = center
-            )
-            if (nowSeconds - marker.lastActiveAt < MARKER_RECENT_SECONDS) {
-                drawCircle(
-                    color = color.copy(alpha = 0.6f * (1f - pulsePhase) * a),
-                    radius = radius * (1f + 1.1f * pulsePhase),
-                    center = center,
-                    style = Stroke(width = 1.6f * density)
-                )
-            }
-            if (marker.isCluster) {
-                drawCircle(color.copy(alpha = 0.28f * a), radius = radius + 3f * density, center = center)
-            }
-            drawCircle(color.copy(alpha = a), radius = radius, center = center)
-            drawCircle(
-                color = Color.White.copy(alpha = 0.5f * a),
-                radius = radius - 0.5f * density,
-                center = center,
-                style = Stroke(width = 1f * density)
-            )
+        // A circle whose first message arrives, or whose last one lapses, shows a mix of both.
+        if (frame.chat < 1f) drawQuietMarker(colors.quiet, center, radius, a * (1f - frame.chat), density)
+        if (frame.chat > 0f) {
+            val color = markerColor(frame.chatMessages, colors)
+            drawChatMarker(frame, color, center, radius, a * frame.chat, pulsePhase, density)
         }
 
-        if (selected) {
+        if (frame.ring > 0f) {
             drawCircle(
-                color = colors.selection.copy(alpha = a),
+                color = colors.selection.copy(alpha = a * frame.ring),
                 radius = radius + 4.5f * density,
                 center = center,
                 style = Stroke(width = 2f * density)
@@ -284,10 +243,10 @@ internal fun DrawScope.drawGlobeMarkers(
         }
 
         // Whether a count fits is decided at full size; the text then scales with the animation.
-        if (marker.radius >= LABEL_MIN_RADIUS_DP * density) {
+        if (frame.label > 0f) {
             val label = compactCount(marker.people)
-            val textColor = if (marker.isAmbient) colors.quietText else colors.text
-            textPaint.color = textColor.copy(alpha = textColor.alpha * a).toArgb()
+            val textColor = lerp(colors.quietText, colors.text, frame.chat)
+            textPaint.color = textColor.copy(alpha = textColor.alpha * a * frame.label).toArgb()
             textPaint.textSize = (marker.radius * 0.95f).coerceIn(9f * density, 12.5f * density) *
                 (if (label.length >= 3) 0.84f else 1f) * (radius / marker.radius)
             if (textPaint.textSize < 2f * density) continue
@@ -295,6 +254,61 @@ internal fun DrawScope.drawGlobeMarkers(
             canvas.drawText(label, frame.x, baseline, textPaint)
         }
     }
+}
+
+private fun DrawScope.drawQuietMarker(color: Color, center: Offset, radius: Float, a: Float, density: Float) {
+    drawCircle(
+        brush = Brush.radialGradient(
+            0f to color.copy(alpha = 0.22f * a),
+            1f to Color.Transparent,
+            center = center,
+            radius = radius * AMBIENT_GLOW_SCALE
+        ),
+        radius = radius * AMBIENT_GLOW_SCALE,
+        center = center
+    )
+    drawCircle(color.copy(alpha = 0.30f * a), radius = radius, center = center)
+    drawCircle(color.copy(alpha = 0.85f * a), radius = radius, center = center, style = Stroke(1.2f * density))
+}
+
+private fun DrawScope.drawChatMarker(
+    frame: MarkerFrame,
+    color: Color,
+    center: Offset,
+    radius: Float,
+    a: Float,
+    pulsePhase: Float,
+    density: Float
+) {
+    drawCircle(
+        brush = Brush.radialGradient(
+            0f to color.copy(alpha = 0.45f * a),
+            0.45f to color.copy(alpha = 0.16f * a),
+            1f to Color.Transparent,
+            center = center,
+            radius = radius * GLOW_SCALE
+        ),
+        radius = radius * GLOW_SCALE,
+        center = center
+    )
+    if (frame.pulse > 0f) {
+        drawCircle(
+            color = color.copy(alpha = 0.6f * (1f - pulsePhase) * a * frame.pulse),
+            radius = radius * (1f + 1.1f * pulsePhase),
+            center = center,
+            style = Stroke(width = 1.6f * density)
+        )
+    }
+    if (frame.halo > 0f) {
+        drawCircle(color.copy(alpha = 0.28f * a * frame.halo), radius = radius + 3f * density, center = center)
+    }
+    drawCircle(color.copy(alpha = a), radius = radius, center = center)
+    drawCircle(
+        color = Color.White.copy(alpha = 0.5f * a),
+        radius = radius - 0.5f * density,
+        center = center,
+        style = Stroke(width = 1f * density)
+    )
 }
 
 /** Chat markers active this recently pulse. */
@@ -307,7 +321,7 @@ private const val CLUSTER_MIN_RADIUS_DP = 9f
 private const val AMBIENT_MIN_RADIUS_DP = 2.5f
 private const val AMBIENT_RADIUS_PER_SQRT_PERSON_DP = 1.3f
 private const val AMBIENT_MAX_RADIUS_DP = 9.5f
-private const val LABEL_MIN_RADIUS_DP = 8.5f
+internal const val LABEL_MIN_RADIUS_DP = 8.5f
 private const val HOT_MESSAGES_PER_HOUR = 60f
 /** Markers fade out toward the limb (see [limbFade]), so they can stay in layout until it. */
 private const val MIN_VISIBLE_COS = 0f

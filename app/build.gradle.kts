@@ -39,8 +39,8 @@ android {
         applicationId = "com.bitchat.droid"
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = libs.versions.targetSdk.get().toInt()
-        versionCode = 42
-        versionName = "2.2.0"
+        versionCode = 43
+        versionName = "3.0.0"
         buildConfigField(
             "String",
             "GITHUB_RELEASE_CERT_SHA256",
@@ -183,9 +183,6 @@ dependencies {
     implementation(libs.androidx.hilt.navigation.compose)
     ksp(libs.hilt.compiler)
     
-    // Permissions
-    implementation(libs.accompanist.permissions)
-
     // QR
     implementation(libs.zxing.core)
     implementation(libs.mlkit.barcode.scanning)
@@ -247,6 +244,9 @@ dependencies {
 // Robolectric resolves Android runtime jars itself (outside Gradle dependency resolution).
 // Its legacy repo1 endpoint rejects cold GitHub-hosted runners with HTTP 403.
 tasks.withType<org.gradle.api.tasks.testing.Test>().configureEach {
+    // Robolectric keeps every Android version it has run in memory. The tests need more than
+    // Gradle's 512 MB, and near that limit they are slow enough to run into their timeouts.
+    maxHeapSize = "2g"
     systemProperty(
         "robolectric.dependency.repo.url",
         "https://repo.maven.apache.org/maven2"

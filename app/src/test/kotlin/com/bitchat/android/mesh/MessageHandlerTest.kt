@@ -1,12 +1,16 @@
 package com.bitchat.android.mesh
 
 import android.os.Build
+import com.bitchat.android.favorites.FavoriteControlMessage
+import com.bitchat.android.favorites.FavoritesPersistenceService
+import com.bitchat.android.identity.SecureIdentityStateManager
 import com.bitchat.android.model.IdentityAnnouncement
 import com.bitchat.android.model.AuthenticatedPeerState
 import com.bitchat.android.model.BitchatFilePacket
 import com.bitchat.android.model.NoisePayload
 import com.bitchat.android.model.NoisePayloadType
 import com.bitchat.android.model.PeerCapabilities
+import com.bitchat.android.model.PrivateMessagePacket
 import com.bitchat.android.model.RoutedPacket
 import com.bitchat.android.noise.NoisePeerIdentity
 import com.bitchat.android.noise.AuthenticatedNoiseSession
@@ -14,6 +18,7 @@ import com.bitchat.android.noise.NoiseDecryptionResult
 import com.bitchat.android.protocol.BitchatPacket
 import com.bitchat.android.protocol.MessageType
 import com.bitchat.android.protocol.SpecialRecipients
+import com.bitchat.android.services.ContactIdentityResolver
 import com.bitchat.android.services.meshgraph.MeshGraphService
 import com.bitchat.android.util.AppConstants
 import kotlinx.coroutines.runBlocking
@@ -31,6 +36,7 @@ import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.never
+import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import org.robolectric.RobolectricTestRunner
@@ -64,6 +70,7 @@ class MessageHandlerTest {
 
         whenever(delegate.getPeerInfo(peerID)).thenReturn(null)
         whenever(delegate.verifyEd25519Signature(any(), any(), any())).thenReturn(true)
+        whenever(delegate.isPrivateMediaPinned(any())).thenReturn(false)
         whenever(
             delegate.updatePeerInfoFromVerifiedAnnouncement(
                 any(), any(), any(), any(), any(), anyOrNull(), anyOrNull(), any()
@@ -130,6 +137,21 @@ class MessageHandlerTest {
     }
 
     @Test
+    fun `handleAnnounce names a peer that announced nothing to see after its ID`() {
+        runBlocking {
+            for (blank in listOf("", "   ", "\u200B")) {
+                val packet = announcePacket(ageMs = 0, nickname = blank)
+                assertTrue(handler.handleAnnounce(RoutedPacket(packet, peerID, "direct-link")))
+            }
+
+            verify(delegate, times(3)).updatePeerInfoFromVerifiedAnnouncement(
+                eq(peerID), eq("anon${peerID.take(4)}"), any(), any(), eq(true),
+                anyOrNull(), anyOrNull(), any()
+            )
+        }
+    }
+
+    @Test
     fun `handleAnnounce rejects announce older than clock skew tolerance`() {
         runBlocking {
             val packet = announcePacket(ageMs = announceClockSkewToleranceMs + 1_000)
@@ -161,7 +183,10 @@ class MessageHandlerTest {
     @Test
     fun `directed raw private media requires a valid signature`() {
         runBlocking {
+            val nowMs = 1_700_000_000_000L
+            handler.clockMs = { nowMs }
             whenever(delegate.getBroadcastRecipient()).thenReturn(SpecialRecipients.BROADCAST)
+            whenever(delegate.getPeerInfo(peerID)).thenReturn(verifiedPeerInfo())
             whenever(delegate.getPeerNickname(peerID)).thenReturn(nickname)
             whenever(delegate.verifySignature(any(), eq(peerID))).thenReturn(false)
             val file = BitchatFilePacket(
@@ -175,15 +200,17 @@ class MessageHandlerTest {
                 type = MessageType.FILE_TRANSFER.value,
                 senderID = peerID.hexToBytes(),
                 recipientID = myPeerID.hexToBytes(),
-                timestamp = System.currentTimeMillis().toULong(),
+                timestamp = nowMs.toULong(),
                 payload = file.encode()!!,
                 signature = null,
                 ttl = 7u
             )
 
-            handler.handleMessage(RoutedPacket(unsigned, peerID, "direct-link"))
-            handler.handleMessage(
-                RoutedPacket(unsigned.copy(signature = ByteArray(64) { 1 }), peerID, "direct-link")
+            assertFalse(handler.handleMessage(RoutedPacket(unsigned, peerID, "direct-link")))
+            assertFalse(
+                handler.handleMessage(
+                    RoutedPacket(unsigned.copy(signature = ByteArray(64) { 1 }), peerID, "direct-link")
+                )
             )
 
             verify(delegate, never()).onMessageReceived(any())
@@ -193,31 +220,117 @@ class MessageHandlerTest {
     @Test
     fun `valid signed directed raw private media remains interoperable`() {
         runBlocking {
+            val nowMs = 1_700_000_000_000L
+            handler.clockMs = { nowMs }
             whenever(delegate.getBroadcastRecipient()).thenReturn(SpecialRecipients.BROADCAST)
+            whenever(delegate.getPeerInfo(peerID)).thenReturn(verifiedPeerInfo())
             whenever(delegate.getPeerNickname(peerID)).thenReturn(nickname)
             whenever(delegate.verifySignature(any(), eq(peerID))).thenReturn(true)
-            val file = BitchatFilePacket(
-                fileName = "legacy-valid.jpg",
-                fileSize = 3,
-                mimeType = "image/jpeg",
-                content = byteArrayOf(1, 2, 3)
-            )
             val packet = BitchatPacket(
                 version = 2u,
                 type = MessageType.FILE_TRANSFER.value,
                 senderID = peerID.hexToBytes(),
                 recipientID = myPeerID.hexToBytes(),
-                timestamp = System.currentTimeMillis().toULong(),
-                payload = file.encode()!!,
+                timestamp = nowMs.toULong(),
+                payload = "01000161020004000000020300016d0400000002dead".hexToBytes(),
                 signature = signature,
                 ttl = 7u
             )
 
-            handler.handleMessage(RoutedPacket(packet, peerID, "direct-link"))
+            assertTrue(handler.handleMessage(RoutedPacket(packet, peerID, "direct-link")))
 
             verify(delegate).verifySignature(packet, peerID)
-            verify(delegate).onMessageReceived(any())
+            verify(delegate).isPrivateMediaPinned(noiseKey)
+            val captor = argumentCaptor<com.bitchat.android.model.BitchatMessage>()
+            verify(delegate).onMessageReceived(captor.capture())
+            assertTrue(captor.firstValue.isPrivate)
+            assertTrue(java.io.File(captor.firstValue.content).readBytes().contentEquals("dead".hexToBytes()))
+            verify(delegate, never()).addOrUpdatePeer(any(), any())
         }
+    }
+
+    private fun directedPacket(
+        type: MessageType = MessageType.FILE_TRANSFER,
+        version: UByte = 2u,
+        nowMs: Long = 1_700_000_000_000L,
+        timestamp: ULong = nowMs.toULong(),
+        payload: ByteArray = BitchatFilePacket("legacy.jpg", 3L, "image/jpeg", byteArrayOf(1, 2, 3)).encode()!!
+    ): RoutedPacket {
+        handler.clockMs = { nowMs }
+        whenever(delegate.getBroadcastRecipient()).thenReturn(SpecialRecipients.BROADCAST)
+        whenever(delegate.getPeerInfo(peerID)).thenReturn(verifiedPeerInfo())
+        whenever(delegate.getPeerNickname(peerID)).thenReturn(nickname)
+        whenever(delegate.verifySignature(any(), eq(peerID))).thenReturn(true)
+        val packet = BitchatPacket(
+            version = version, type = type.value, senderID = peerID.hexToBytes(),
+            recipientID = myPeerID.hexToBytes(), timestamp = timestamp,
+            payload = payload, signature = signature, ttl = 7u
+        )
+        return RoutedPacket(packet, peerID, "direct-link")
+    }
+
+    @Test
+    fun `directed raw FILE_TRANSFER from HSTS-pinned peer is rejected without noise session`() = runBlocking {
+        val routed = directedPacket()
+        whenever(delegate.hasNoiseSession(peerID)).thenReturn(false)
+        whenever(delegate.isPrivateMediaPinned(noiseKey)).thenReturn(true)
+
+        assertFalse(handler.handleMessage(routed))
+        verify(delegate).isPrivateMediaPinned(noiseKey)
+        verify(delegate, never()).onMessageReceived(any())
+        verify(delegate, never()).addOrUpdatePeer(any(), any())
+        Unit
+    }
+
+    @Test
+    fun `directed MESSAGE and malformed FILE_TRANSFER never fall back to public mesh`() = runBlocking {
+        assertFalse(handler.handleMessage(directedPacket(type = MessageType.MESSAGE)))
+        assertFalse(handler.handleMessage(directedPacket(type = MessageType.MESSAGE, version = 1u, payload = "spoofed mesh line".toByteArray(Charsets.UTF_8))))
+        assertFalse(handler.handleMessage(directedPacket(payload = byteArrayOf(0x01, 0x05))))
+        verify(delegate, never()).onMessageReceived(any())
+        verify(delegate, never()).addOrUpdatePeer(any(), any())
+        Unit
+    }
+
+    @Test
+    fun `directed raw FILE_TRANSFER enforces 15m past and 10m future freshness bounds`() = runBlocking {
+        val nowMs = 1_700_000_000_000L
+        val maxAge = BroadcastPacketPolicy.SHORT_PACKET_MAX_AGE_MS
+        val maxFuture = AnnouncementIdentityValidator.MAX_CLOCK_SKEW_MS
+        for (ts in listOf((nowMs - maxAge - 1L).toULong(), (nowMs + maxFuture + 1L).toULong(), ULong.MAX_VALUE)) {
+            assertFalse(handler.handleMessage(directedPacket(nowMs = nowMs, timestamp = ts)))
+        }
+        verify(delegate, never()).onMessageReceived(any())
+
+        assertTrue(handler.handleMessage(directedPacket(nowMs = nowMs, timestamp = (nowMs - maxAge).toULong())))
+        assertTrue(handler.handleMessage(directedPacket(nowMs = nowMs, timestamp = (nowMs + maxFuture).toULong())))
+        verify(delegate, times(2)).onMessageReceived(any())
+    }
+
+    @Test
+    fun `directed raw FILE_TRANSFER fails closed without bound noise key or delegate`() = runBlocking {
+        val routed = directedPacket()
+        val badPeers = listOf(null, verifiedPeerInfo().copy(noisePublicKey = null), verifiedPeerInfo().copy(noisePublicKey = ByteArray(32) { 0x7E }))
+        for (peerInfo in badPeers) {
+            whenever(delegate.getPeerInfo(peerID)).thenReturn(peerInfo)
+            assertFalse(handler.handleMessage(routed))
+        }
+        handler.delegate = null
+        assertFalse(handler.handleMessage(routed))
+        verify(delegate, never()).onMessageReceived(any())
+    }
+
+    @Test
+    fun `directed raw FILE_TRANSFER fails closed on pin error and propagates CancellationException`() = runBlocking {
+        val routed = directedPacket()
+        whenever(delegate.isPrivateMediaPinned(noiseKey))
+            .thenThrow(IllegalStateException("pin read failed"), kotlinx.coroutines.CancellationException("cancelled"))
+
+        assertFalse(handler.handleMessage(routed))
+        assertTrue(runCatching { handler.handleMessage(routed) }.exceptionOrNull() is kotlinx.coroutines.CancellationException)
+        verify(delegate, never()).onMessageReceived(any())
+        verify(delegate, never()).addOrUpdatePeer(any(), any())
+        Unit
     }
 
     @Test
@@ -563,6 +676,92 @@ class MessageHandlerTest {
         assertTrue(handler.handleNoiseEncrypted(RoutedPacket(encryptedPacket(), peerID, "direct-link")))
     }
 
+    private class RecordingVideoSink : LiveVideoSink {
+        val frames = mutableListOf<ByteArray>()
+
+        override fun handleFrame(
+            peerID: String,
+            nickname: String,
+            isPrivate: Boolean,
+            payload: ByteArray,
+            timestampMs: Long
+        ): Boolean {
+            frames += payload
+            return true
+        }
+
+        override fun absorbFinalizedVideo(message: com.bitchat.android.model.BitchatMessage): Boolean = false
+    }
+
+    private fun publicVideoPacket(payload: ByteArray, recipient: ByteArray?) = BitchatPacket(
+        version = 1u,
+        type = MessageType.VIDEO_FRAME.value,
+        senderID = MeshPacketUtils.hexStringToByteArray(peerID),
+        recipientID = recipient,
+        timestamp = System.currentTimeMillis().toULong(),
+        payload = payload,
+        signature = signature,
+        ttl = 1u
+    )
+
+    private val videoStreamID = ByteArray(8) { (0x30 + it).toByte() }
+    private val videoMedia = com.bitchat.android.features.video.VideoBurstPacket.create(
+        videoStreamID,
+        0,
+        com.bitchat.android.features.video.VideoBurstPacket.Kind.Canceled
+    )!!.encode()
+    private val videoReport = com.bitchat.android.features.video.VideoBurstPacket.create(
+        videoStreamID,
+        0,
+        com.bitchat.android.features.video.VideoBurstPacket.Kind.Feedback(false, 40, 10, 10)
+    )!!.encode()
+
+    private fun withVideoSink(block: (RecordingVideoSink) -> Unit) {
+        val previous = LiveVideoIngress.sink
+        val sink = RecordingVideoSink()
+        LiveVideoIngress.sink = sink
+        try {
+            whenever(delegate.getBroadcastRecipient()).thenReturn(SpecialRecipients.BROADCAST)
+            whenever(delegate.getPeerInfo(peerID)).thenReturn(verifiedPeerInfo())
+            block(sink)
+        } finally {
+            LiveVideoIngress.sink = previous
+        }
+    }
+
+    @Test
+    fun `public live video media must be broadcast and a viewer report must be addressed`() = withVideoSink { sink ->
+        val me = MeshPacketUtils.hexStringToByteArray(myPeerID)
+        assertTrue(handler.handlePublicVideoFrame(RoutedPacket(publicVideoPacket(videoMedia, SpecialRecipients.BROADCAST), peerID)))
+        assertTrue(handler.handlePublicVideoFrame(RoutedPacket(publicVideoPacket(videoReport, me), peerID)))
+        assertEquals(2, sink.frames.size)
+
+        // Media aimed at one peer and a report sent to everyone are both refused, so neither
+        // is read here nor relayed.
+        assertFalse(handler.handlePublicVideoFrame(RoutedPacket(publicVideoPacket(videoMedia, me), peerID)))
+        assertFalse(handler.handlePublicVideoFrame(RoutedPacket(publicVideoPacket(videoReport, SpecialRecipients.BROADCAST), peerID)))
+        assertEquals(2, sink.frames.size)
+    }
+
+    @Test
+    fun `a viewer report for another streamer is relayed without being read`() = withVideoSink { sink ->
+        val other = MeshPacketUtils.hexStringToByteArray("5555666677778888")
+        assertTrue(handler.handlePublicVideoFrame(RoutedPacket(publicVideoPacket(videoReport, other), peerID)))
+        assertTrue("another streamer's report must never reach the local player", sink.frames.isEmpty())
+
+        // A malformed one is not relayed either.
+        val malformed = videoReport.copyOf(videoReport.size - 1)
+        assertFalse(handler.handlePublicVideoFrame(RoutedPacket(publicVideoPacket(malformed, other), peerID)))
+    }
+
+    @Test
+    fun `a viewer report from an unverified peer is refused`() = withVideoSink { sink ->
+        whenever(delegate.getPeerInfo(peerID)).thenReturn(verifiedPeerInfo(isVerified = false))
+        val me = MeshPacketUtils.hexStringToByteArray(myPeerID)
+        assertFalse(handler.handlePublicVideoFrame(RoutedPacket(publicVideoPacket(videoReport, me), peerID)))
+        assertTrue(sink.frames.isEmpty())
+    }
+
     private fun verifiedPeerInfo(isVerified: Boolean = true): PeerInfo = PeerInfo(
         id = peerID,
         nickname = nickname,
@@ -592,7 +791,8 @@ class MessageHandlerTest {
         ageMs: Long,
         ttl: UByte = (AppConstants.MESSAGE_TTL_HOPS.toInt() - 1).toUByte(),
         capabilities: PeerCapabilities? = null,
-        noisePublicKey: ByteArray = noiseKey
+        noisePublicKey: ByteArray = noiseKey,
+        nickname: String = this.nickname
     ): BitchatPacket {
         val announcement = IdentityAnnouncement(
             nickname = nickname,
@@ -964,7 +1164,8 @@ class MessageHandlerTest {
             assertEquals(nickname, firstValue.sender)
             assertEquals("from-departed-peer", firstValue.content)
         }
-        verify(delegate, never()).updatePeerNickname(any(), any())
+        verify(delegate, never()).addOrUpdatePeer(any(), any())
+        Unit
     }
 
     @Test
@@ -1096,5 +1297,57 @@ class MessageHandlerTest {
         } finally {
             pm.shutdown()
         }
+    }
+
+    @Test
+    fun `a signed npub over a session replaces one somebody else claimed, a plain one does not`() {
+        val prefs = RuntimeEnvironment.getApplication()
+            .getSharedPreferences("mesh-favorite-test", android.content.Context.MODE_PRIVATE)
+        prefs.edit().clear().commit()
+        FavoritesPersistenceService.initializeForTesting(SecureIdentityStateManager(prefs, testOnly = true))
+        val verifierBefore = FavoriteControlMessage.acceptanceVerifier
+        try {
+            val favorites = FavoritesPersistenceService.shared
+            val (claimed, own, other) = listOf("11", "22", "33").map {
+                requireNotNull(ContactIdentityResolver.npubFromHex(it.repeat(32)))
+            }
+            whenever(delegate.getPeerInfo(peerID)).thenReturn(verifiedPeerInfo())
+            fun signed(npub: String) = "[FAVORITED]:$npub:k:s:b"
+
+            favorites.updateNostrPublicKey(noiseKey, claimed)
+            FavoriteControlMessage.acceptanceVerifier = { _, _ -> true }
+            receivePrivateMessage("[FAVORITED]:$own")
+            assertEquals(claimed, favorites.findNostrPubkey(noiseKey))
+            assertTrue(favorites.getFavoriteStatus(noiseKey)?.theyFavoritedUs == true)
+
+            receivePrivateMessage(signed(own))
+            assertEquals(own, favorites.findNostrPubkey(noiseKey))
+
+            FavoriteControlMessage.acceptanceVerifier = { _, _ -> false }
+            receivePrivateMessage(signed(other))
+            FavoriteControlMessage.acceptanceVerifier = null
+            receivePrivateMessage(signed(other))
+            assertEquals(own, favorites.findNostrPubkey(noiseKey))
+
+            // Nor can they take the npub of someone else.
+            FavoriteControlMessage.acceptanceVerifier = { _, _ -> true }
+            favorites.updateNostrPublicKey(ByteArray(32) { 0x0C }, other)
+            receivePrivateMessage(signed(other))
+            assertEquals(own, favorites.findNostrPubkey(noiseKey))
+        } finally {
+            FavoriteControlMessage.acceptanceVerifier = verifierBefore
+            FavoritesPersistenceService.resetForTesting()
+        }
+    }
+
+    private fun receivePrivateMessage(content: String) = runBlocking {
+        val message = requireNotNull(PrivateMessagePacket("message-id", content).encode())
+        whenever(delegate.decryptFromPeer(any(), eq(peerID))).thenReturn(
+            NoiseDecryptionResult(
+                NoisePayload(NoisePayloadType.PRIVATE_MESSAGE, message).encode(),
+                authenticatedSession
+            )
+        )
+        handler.handleNoiseEncrypted(RoutedPacket(encryptedPacket(), peerID, "direct-link"))
     }
 }

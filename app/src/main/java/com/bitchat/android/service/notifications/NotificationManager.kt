@@ -1,8 +1,6 @@
 package com.bitchat.android.service.notifications
 
 import android.Manifest
-import android.app.NotificationChannel
-import android.app.NotificationManager as AndroidNotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
@@ -21,11 +19,13 @@ import androidx.core.graphics.drawable.IconCompat
 import com.bitchat.android.MainActivity
 import com.bitchat.android.R
 import com.bitchat.android.model.MessageReplyCodec
+import com.bitchat.android.model.PeerNickname
 import com.bitchat.android.groups.CrewCheckInPayload
 import com.bitchat.android.groups.CrewCheckInStatus
 import com.bitchat.android.groups.GroupIds
 import com.bitchat.android.service.ConversationNotificationReceiver
 import com.bitchat.android.services.ContactDirectory
+import com.bitchat.android.services.ContactIdentityResolver
 import com.bitchat.android.services.ConversationListPreferences
 import java.util.Collections
 import java.util.WeakHashMap
@@ -48,29 +48,33 @@ class NotificationManager(
   },
   private val resolveString: (Int, Array<out Any>) -> String = { resId, args ->
       if (args.isEmpty()) context.getString(resId) else context.getString(resId, *args)
+  },
+  private val resolveShortcutIcon: () -> IconCompat = {
+      IconCompat.createWithResource(context, R.mipmap.ic_launcher)
   }
 ) {
 
     companion object {
         private const val TAG = "NotificationManager"
-        private const val CHANNEL_ID = "bitchat_dm_notifications"
-        private const val GEOHASH_CHANNEL_ID = "bitchat_geohash_notifications"
-        internal const val CREW_CHECK_IN_CHANNEL_ID = "bitchat_crew_checkin_notifications"
-        internal const val PLACE_FEED_CHANNEL_ID = "bitchat_place_feed_notifications"
+        private val CHANNEL_ID = AppNotificationChannel.DirectMessages.id
+        private val GEOHASH_CHANNEL_ID = AppNotificationChannel.Geohash.id
+        internal val CREW_CHECK_IN_CHANNEL_ID = AppNotificationChannel.CrewCheckIns.id
+        internal val PLACE_FEED_CHANNEL_ID = AppNotificationChannel.PlaceFeed.id
         private const val GROUP_KEY_DM = "bitchat_dm_group"
         private const val GROUP_KEY_GEOHASH = "bitchat_geohash_group"
         private const val NOTIFICATION_REQUEST_CODE = 1000
         private const val GEOHASH_NOTIFICATION_REQUEST_CODE = 2000
         private const val GROUP_INVITE_NOTIFICATION_REQUEST_CODE = 5000
         private const val CREW_CHECK_IN_NOTIFICATION_REQUEST_CODE = 6000
-        private const val CREW_URGENT_NOTIFICATION_REQUEST_CODE = 7000
         private const val GROUP_EVENT_NOTIFICATION_REQUEST_CODE = 8000
         private const val FAVORITE_NOTIFICATION_REQUEST_CODE = 9000
         private const val PLACE_FEED_NOTIFICATION_REQUEST_CODE = 9500
+        private const val REPLY_NOT_SENT_NOTIFICATION_REQUEST_CODE = 9700
         private const val SUMMARY_NOTIFICATION_ID = 999
         private const val GEOHASH_SUMMARY_NOTIFICATION_ID = 998
         internal const val PLACE_FEED_NOTIFICATION_ID = 4001
         private const val MAX_MESSAGES_IN_NOTIFICATION = 25
+        private const val MAX_SHORTCUT_LABEL_CHARS = 40
 
         // Intent extras for notification handling
         const val EXTRA_OPEN_PRIVATE_CHAT = "open_private_chat"
@@ -98,8 +102,33 @@ class NotificationManager(
         internal fun favoriteNotificationId(conversationID: String): Int =
             "favorite:$conversationID".hashCode()
 
-        internal fun crewCheckInNotificationId(conversationID: String, isUrgent: Boolean): Int =
-            (if (isUrgent) "crew_urgent:" else "crew_checkin:").plus(conversationID).hashCode()
+        /** Shared by the check-ins of a group, so that they can be found and cleared together. */
+        internal fun crewCheckInNotificationTag(conversationID: String): String =
+            "crew_checkin:${conversationID.hashCode()}"
+
+        /** One for each member, so that a check-in replaces only what the same member sent before. */
+        internal fun crewCheckInNotificationId(memberFingerprint: String): Int =
+            memberFingerprint.lowercase().hashCode()
+
+        private fun cancelCrewCheckIns(compat: NotificationManagerCompat, conversationID: String) {
+            if (!GroupIds.isGroup(conversationID)) return
+            val tag = crewCheckInNotificationTag(conversationID)
+            compat.activeNotifications.filter { it.tag == tag }.forEach { compat.cancel(tag, it.id) }
+        }
+
+        /** The radar of [conversationID] is on screen: it shows every check-in by itself. */
+        fun onCrewRadarShown(context: Context, conversationID: String) {
+            val canonicalID = ContactDirectory.canonicalConversationId(conversationID)
+            NotificationFocusState.visibleCrewRadar = canonicalID
+            cancelCrewCheckIns(NotificationManagerCompat.from(context), canonicalID)
+        }
+
+        fun onCrewRadarHidden(conversationID: String) {
+            // The radar of another group may have come up in the meantime.
+            if (NotificationFocusState.visibleCrewRadar == ContactDirectory.canonicalConversationId(conversationID)) {
+                NotificationFocusState.visibleCrewRadar = null
+            }
+        }
 
         private val liveManagers: MutableSet<NotificationManager> =
             Collections.newSetFromMap(WeakHashMap<NotificationManager, Boolean>())
@@ -118,12 +147,31 @@ class NotificationManager(
                 compat.cancel(groupAdminNotificationId(canonicalID))
                 compat.cancel(groupRemovedNotificationId(canonicalID))
                 compat.cancel(favoriteNotificationId(canonicalID))
-                compat.cancel(crewCheckInNotificationId(canonicalID, isUrgent = false))
-                compat.cancel(crewCheckInNotificationId(canonicalID, isUrgent = true))
+                cancelCrewCheckIns(compat, canonicalID)
             } else {
                 managers.forEach { it.clearNotificationsForSenderLocal(canonicalID) }
                 reconcileDmSummary(managers)
             }
+        }
+
+        /**
+         * Turns the notification of a conversation into one that says [reply] was not sent. It has
+         * to be the same one: Android keeps a notification that was replied to, with the reply in
+         * it as if it had been sent. It lets go only for an update, and not if we cancel first.
+         */
+        fun showReplyNotSent(
+            context: Context,
+            conversationID: String,
+            nickname: String?,
+            reply: String
+        ) {
+            val canonicalID = ContactDirectory.canonicalConversationId(conversationID)
+            val managers = synchronized(liveManagers) { liveManagers.toList() }
+            managers.forEach { it.pendingNotifications.remove(canonicalID) }
+            reconcileDmSummary(managers)
+            val manager = managers.firstOrNull()
+                ?: NotificationManager(context.applicationContext, NotificationManagerCompat.from(context))
+            manager.showReplyNotSent(canonicalID, nickname, reply)
         }
 
         private fun reconcileDmSummary(managers: List<NotificationManager>) {
@@ -168,9 +216,6 @@ class NotificationManager(
         }
     }
 
-    private val systemNotificationManager =
-        context.getSystemService(Context.NOTIFICATION_SERVICE) as AndroidNotificationManager
-    
     // Track pending notifications per sender to enable grouping
     private val pendingNotifications = ConcurrentHashMap<String, MutableList<PendingNotification>>()
     private val pendingGeohashNotifications = ConcurrentHashMap<String, MutableList<GeohashNotification>>()
@@ -189,12 +234,16 @@ class NotificationManager(
     @Volatile
     private var isPlaceFeedVisible = false
 
+    @Volatile
+    private var isPublicTimelineVisible = true
+
     data class PendingNotification(
         val senderPeerID: String,
-        val senderNickname: String, 
+        val senderNickname: String,
         val messageContent: String,
         val timestamp: Long,
-        val isReply: Boolean = false
+        val isReply: Boolean = false,
+        val groupName: String? = null
     )
 
     data class GeohashNotification(
@@ -210,65 +259,16 @@ class NotificationManager(
 
     init {
         synchronized(liveManagers) { liveManagers.add(this) }
-        createNotificationChannel()
+        createNotificationChannels()
     }
 
-    private fun createNotificationChannel() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            // DM notifications channel
-            val dmName = text(R.string.notification_channel_direct_messages)
-            val dmDescriptionText =
-                text(R.string.notification_channel_direct_messages_description)
-            val dmImportance = AndroidNotificationManager.IMPORTANCE_HIGH
-            val dmChannel = NotificationChannel(CHANNEL_ID, dmName, dmImportance).apply {
-                description = dmDescriptionText
-                enableVibration(true)
-                setShowBadge(true)
-            }
-            systemNotificationManager.createNotificationChannel(dmChannel)
-
-            // Geohash notifications channel
-            val geohashName = text(R.string.notification_channel_geohash)
-            val geohashDescriptionText =
-                text(R.string.notification_channel_geohash_description)
-            val geohashImportance = AndroidNotificationManager.IMPORTANCE_HIGH
-            val geohashChannel = NotificationChannel(GEOHASH_CHANNEL_ID, geohashName, geohashImportance).apply {
-                description = geohashDescriptionText
-                enableVibration(true)
-                setShowBadge(true)
-            }
-            systemNotificationManager.createNotificationChannel(geohashChannel)
-
-            // Crew Radar check-in & SOS notifications channel
-            val crewName = text(R.string.notification_channel_crew_check_ins)
-            val crewDescriptionText =
-                text(R.string.notification_channel_crew_check_ins_description)
-            val crewChannel = NotificationChannel(
-                CREW_CHECK_IN_CHANNEL_ID,
-                crewName,
-                AndroidNotificationManager.IMPORTANCE_HIGH
-            ).apply {
-                description = crewDescriptionText
-                enableVibration(true)
-                setShowBadge(true)
-            }
-            systemNotificationManager.createNotificationChannel(crewChannel)
-
-            // Place Feed notifications channel
-            val placeFeedName = text(R.string.notification_channel_place_feed)
-            val placeFeedDescription =
-                text(R.string.notification_channel_place_feed_description)
-            val placeFeedChannel = NotificationChannel(
-                PLACE_FEED_CHANNEL_ID,
-                placeFeedName,
-                AndroidNotificationManager.IMPORTANCE_DEFAULT
-            ).apply {
-                description = placeFeedDescription
-                enableVibration(true)
-                setShowBadge(true)
-            }
-            systemNotificationManager.createNotificationChannel(placeFeedChannel)
-        }
+    private fun createNotificationChannels() {
+        listOf(
+            AppNotificationChannel.DirectMessages,
+            AppNotificationChannel.Geohash,
+            AppNotificationChannel.CrewCheckIns,
+            AppNotificationChannel.PlaceFeed,
+        ).forEach { channel -> channel.create(context) { text(it) } }
     }
 
     private fun text(resId: Int, vararg args: Any): String = resolveString(resId, args)
@@ -303,6 +303,11 @@ class NotificationManager(
         NotificationFocusState.isPlaceFeedVisible = visible
     }
 
+    fun setPublicTimelineVisible(visible: Boolean) {
+        isPublicTimelineVisible = visible
+        NotificationFocusState.isPublicTimelineVisible = visible
+    }
+
     /**
      * Synchronizes this manager instance with process-wide UI focus state before posting from a
      * background or service-owned runtime.
@@ -313,12 +318,44 @@ class NotificationManager(
             ?.let(ContactDirectory::canonicalConversationId)
         currentGeohash = NotificationFocusState.currentGeohash
         isPlaceFeedVisible = NotificationFocusState.isPlaceFeedVisible
+        isPublicTimelineVisible = NotificationFocusState.isPublicTimelineVisible
     }
 
     /**
      * Show a notification for a private message with proper grouping and state awareness
      */
     fun showPrivateMessageNotification(senderPeerID: String, senderNickname: String, messageContent: String) {
+        enqueueConversationNotification(
+            senderPeerID = senderPeerID,
+            senderNickname = senderNickname,
+            messageContent = messageContent,
+            groupName = null
+        )
+    }
+
+    /**
+     * Show a notification for a private group message with per-sender attribution.
+     */
+    fun showGroupMessageNotification(
+        groupPeerID: String,
+        groupName: String,
+        senderNickname: String,
+        messageContent: String
+    ) {
+        enqueueConversationNotification(
+            senderPeerID = groupPeerID,
+            senderNickname = senderNickname,
+            messageContent = messageContent,
+            groupName = PeerNickname.clean(groupName) ?: text(R.string.unknown)
+        )
+    }
+
+    private fun enqueueConversationNotification(
+        senderPeerID: String,
+        senderNickname: String,
+        messageContent: String,
+        groupName: String?
+    ) {
         val conversationID = ContactDirectory.canonicalConversationId(senderPeerID)
         if (isConversationMuted(conversationID)) {
             Log.d(TAG, "Skipping muted conversation notification")
@@ -333,13 +370,21 @@ class NotificationManager(
             return
         }
 
-        Log.d(TAG, "Showing notification for message from $senderNickname (conversationID: $conversationID)")
+        val isGroup = GroupIds.isGroup(conversationID)
+        val displaySender = if (isGroup) {
+            PeerNickname.clean(senderNickname) ?: text(R.string.unknown)
+        } else {
+            resolvePrivateMessageSender(senderPeerID, conversationID, senderNickname)
+        }
+
+        Log.d(TAG, "Showing notification for message from $displaySender (conversationID: $conversationID)")
 
         val notification = PendingNotification(
             senderPeerID = conversationID,
-            senderNickname = senderNickname,
+            senderNickname = displaySender,
             messageContent = messageContent,
-            timestamp = System.currentTimeMillis()
+            timestamp = System.currentTimeMillis(),
+            groupName = if (isGroup) groupName else null
         )
 
         // Add to pending notifications for this sender
@@ -360,13 +405,16 @@ class NotificationManager(
 
         val latestNotification = notifications.last()
         val messageCount = notifications.size
+        val isGroup = GroupIds.isGroup(senderPeerID)
+        val groupName = if (isGroup) latestNotification.groupName else null
+        val conversationTitle = groupName ?: latestNotification.senderNickname
 
         // Create intent to open the specific private chat
         val intent = Intent(context, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
             putExtra(EXTRA_OPEN_PRIVATE_CHAT, true)
             putExtra(EXTRA_PEER_ID, senderPeerID)
-            putExtra(EXTRA_SENDER_NICKNAME, latestNotification.senderNickname)
+            putExtra(EXTRA_SENDER_NICKNAME, conversationTitle)
         }
 
         val pendingIntent = PendingIntent.getActivity(
@@ -378,12 +426,13 @@ class NotificationManager(
 
         // Create person for better notification styling
         val person = Person.Builder()
-            .setName(latestNotification.senderNickname)
+            .setName(conversationTitle)
             .setKey(senderPeerID)
             .build()
         val shortcutID = conversationShortcutID(senderPeerID)
         publishConversationShortcut(
             shortcutID = shortcutID,
+            shortLabel = truncateShortcutLabel(conversationTitle),
             person = person,
             contentIntent = intent
         )
@@ -396,9 +445,9 @@ class NotificationManager(
         }
 
         val contentTitle = if (messageCount == 1) {
-            latestNotification.senderNickname
+            conversationTitle
         } else {
-            "${latestNotification.senderNickname} ($messageCount messages)"
+            "$conversationTitle ($messageCount messages)"
         }
 
         val builder = NotificationCompat.Builder(context, CHANNEL_ID)
@@ -430,21 +479,21 @@ class NotificationManager(
             .addAction(
                 NotificationCompat.Action.Builder(
                     R.drawable.ic_notification,
-                    context.getString(R.string.notification_mark_read),
+                    text(R.string.notification_mark_read),
                     markReadPendingIntent
                 ).build()
             )
             .setPublicVersion(
                 NotificationCompat.Builder(context, CHANNEL_ID)
                     .setSmallIcon(R.drawable.ic_notification)
-                    .setContentTitle(context.getString(R.string.notification_private_message))
-                    .setContentText(context.getString(R.string.notification_content_hidden))
+                    .setContentTitle(text(R.string.notification_private_message))
+                    .setContentText(text(R.string.notification_content_hidden))
                     .build()
             )
 
         // The reply action sends a direct message. A private group has no single recipient, so it
         // is opened in the app to reply.
-        if (!GroupIds.isGroup(senderPeerID)) {
+        if (!isGroup) {
             val replyIntent = Intent(context, ConversationNotificationReceiver::class.java).apply {
                 action = ACTION_REPLY_TO_CONVERSATION
                 putExtra(EXTRA_PEER_ID, senderPeerID)
@@ -457,12 +506,12 @@ class NotificationManager(
                 PendingIntent.FLAG_MUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
             )
             val remoteInput = RemoteInput.Builder(KEY_TEXT_REPLY)
-                .setLabel(context.getString(R.string.notification_reply))
+                .setLabel(text(R.string.notification_reply))
                 .build()
             builder.addAction(
                 NotificationCompat.Action.Builder(
                     R.drawable.ic_notification,
-                    context.getString(R.string.notification_reply),
+                    text(R.string.notification_reply),
                     replyPendingIntent
                 )
                     .addRemoteInput(remoteInput)
@@ -477,16 +526,24 @@ class NotificationManager(
         }
 
         val self = Person.Builder()
-            .setName(context.getString(R.string.you))
+            .setName(text(R.string.you))
             .setKey("bitchat-self")
             .build()
         val messagingStyle = NotificationCompat.MessagingStyle(self)
-            .setGroupConversation(false)
+            .setGroupConversation(isGroup)
+        if (groupName != null) {
+            messagingStyle.setConversationTitle(groupName)
+        }
         notifications.takeLast(MAX_MESSAGES_IN_NOTIFICATION).forEach { notification ->
+            val messagePerson = if (isGroup) {
+                Person.Builder().setName(notification.senderNickname).build()
+            } else {
+                person
+            }
             messagingStyle.addMessage(
                 notification.messageContent,
                 notification.timestamp,
-                person
+                messagePerson
             )
         }
         builder.setStyle(messagingStyle)
@@ -498,25 +555,90 @@ class NotificationManager(
         Log.d(TAG, "Displayed notification for $contentTitle with ID $notificationId")
     }
 
+    /** Opens the chat, where the reply waits to be sent again. */
+    private fun showReplyNotSent(conversationID: String, nickname: String?, reply: String) {
+        val intent = Intent(context, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            putExtra(EXTRA_OPEN_PRIVATE_CHAT, true)
+            putExtra(EXTRA_PEER_ID, conversationID)
+            putExtra(EXTRA_SENDER_NICKNAME, nickname)
+        }
+        val pendingIntent = PendingIntent.getActivity(
+            context,
+            REPLY_NOT_SENT_NOTIFICATION_REQUEST_CODE + conversationID.hashCode(),
+            intent,
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        )
+        val name = PeerNickname.clean(nickname) ?: text(R.string.unknown)
+        val notification = NotificationCompat.Builder(context, CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle(text(R.string.notification_reply_not_sent_title, name))
+            .setContentText(reply)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(reply))
+            .setContentIntent(pendingIntent)
+            .setAutoCancel(true)
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setCategory(NotificationCompat.CATEGORY_ERROR)
+            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+            .setPublicVersion(
+                NotificationCompat.Builder(context, CHANNEL_ID)
+                    .setSmallIcon(R.drawable.ic_notification)
+                    .setContentTitle(text(R.string.group_message_not_delivered))
+                    .setContentText(text(R.string.notification_content_hidden))
+                    .build()
+            )
+            .build()
+        notifySafely(conversationID.hashCode(), notification)
+    }
+
     private fun conversationShortcutID(conversationID: String): String =
         "dm_" + java.util.UUID.nameUUIDFromBytes(
             conversationID.lowercase().toByteArray(Charsets.UTF_8)
         ).toString()
 
+    private fun resolvePrivateMessageSender(
+        senderPeerID: String,
+        conversationID: String,
+        senderNickname: String
+    ): String =
+        PeerNickname.clean(senderNickname)
+            ?: senderPeerID.trim().takeIf { it.isNotEmpty() && !ContactDirectory.isContactConversationID(it) }
+            ?: ContactIdentityResolver.fingerprintFromContactConversationId(conversationID)?.take(16)
+            ?: text(R.string.unknown)
+
+    private fun truncateShortcutLabel(label: String): String {
+        if (label.length <= MAX_SHORTCUT_LABEL_CHARS) return label
+        val end = if (Character.isHighSurrogate(label[MAX_SHORTCUT_LABEL_CHARS - 1])) {
+            MAX_SHORTCUT_LABEL_CHARS - 1
+        } else {
+            MAX_SHORTCUT_LABEL_CHARS
+        }
+        return label.substring(0, end).trimEnd()
+    }
+
     private fun publishConversationShortcut(
         shortcutID: String,
+        shortLabel: String,
         person: Person,
         contentIntent: Intent
     ) {
-        val shortcut = ShortcutInfoCompat.Builder(context, shortcutID)
-            .setShortLabel(person.name?.toString()?.take(40).orEmpty())
-            .setLongLived(true)
-            .setPerson(person)
-            .setLocusId(LocusIdCompat(shortcutID))
-            .setIcon(IconCompat.createWithResource(context, R.mipmap.ic_launcher))
-            .setIntent(Intent(contentIntent).apply { action = Intent.ACTION_VIEW })
-            .build()
-        ShortcutManagerCompat.pushDynamicShortcut(context, shortcut)
+        // Android rejects a shortcut it cannot accept, or any while the user is locked. The message
+        // must be shown regardless.
+        try {
+            val shortcut = ShortcutInfoCompat.Builder(context, shortcutID)
+                .setShortLabel(shortLabel)
+                .setLongLived(true)
+                .setPerson(person)
+                .setLocusId(LocusIdCompat(shortcutID))
+                .setIcon(resolveShortcutIcon())
+                .setIntent(Intent(contentIntent).apply { action = Intent.ACTION_VIEW })
+                .build()
+            ShortcutManagerCompat.pushDynamicShortcut(context, shortcut)
+        } catch (error: IllegalArgumentException) {
+            Log.w(TAG, "Failed to publish conversation shortcut: ${error.message}")
+        } catch (error: IllegalStateException) {
+            Log.w(TAG, "Failed to publish conversation shortcut: ${error.message}")
+        }
     }
 
     /**
@@ -582,25 +704,31 @@ class NotificationManager(
     /**
      * Show a dedicated Crew Radar check-in notification (Safe, Moving, At meetup, Need help, SOS).
      * Tapping opens the group chat with its Crew Radar sheet ready to view.
+     *
+     * Each member has one notification per group, which always is about their latest check-in. One
+     * that is not worth a notification still takes down the previous one, which no longer holds.
      */
     fun showCrewCheckInNotification(
         groupPeerID: String,
         groupName: String,
         senderNickname: String,
+        senderFingerprint: String,
         checkIn: CrewCheckInPayload,
         hasLocation: Boolean
     ) {
         val conversationID = ContactDirectory.canonicalConversationId(groupPeerID)
+        val notificationTag = crewCheckInNotificationTag(conversationID)
+        val notificationId = crewCheckInNotificationId(senderFingerprint)
         val isUrgent = checkIn.status.isUrgent
-        // Routine check-ins honor conversation mute; urgent help/SOS alerts break through soft mute
-        // so muting casual chat never silences an emergency check-in.
-        if (!isUrgent && isConversationMuted(conversationID)) {
-            Log.d(TAG, "Skipping muted crew check-in notification")
-            return
-        }
-        val shouldNotify = isAppInBackground || currentPrivateChatPeer != conversationID
-        if (!shouldNotify) {
-            Log.d(TAG, "Skipping crew check-in notification - viewing group")
+        val isRadarVisible = !isAppInBackground && NotificationFocusState.visibleCrewRadar == conversationID
+        val isChatVisible = !isAppInBackground && currentPrivateChatPeer == conversationID
+        // A call for help breaks through soft mute and an open chat, where it is easily missed
+        // between messages. Only the radar itself makes it plain enough.
+        val isSuppressed = isRadarVisible ||
+            (!isUrgent && (isChatVisible || isConversationMuted(conversationID)))
+        if (isSuppressed) {
+            Log.d(TAG, "Skipping crew check-in notification - muted or viewing group")
+            notificationManager.cancel(notificationTag, notificationId)
             return
         }
 
@@ -611,14 +739,9 @@ class NotificationManager(
             putExtra(EXTRA_PEER_ID, conversationID)
             putExtra(EXTRA_SENDER_NICKNAME, groupName)
         }
-        val requestCodeBase = if (isUrgent) {
-            CREW_URGENT_NOTIFICATION_REQUEST_CODE
-        } else {
-            CREW_CHECK_IN_NOTIFICATION_REQUEST_CODE
-        }
         val pendingIntent = PendingIntent.getActivity(
             context,
-            requestCodeBase + conversationID.hashCode(),
+            CREW_CHECK_IN_NOTIFICATION_REQUEST_CODE + conversationID.hashCode(),
             intent,
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
@@ -676,9 +799,8 @@ class NotificationManager(
             .setShowWhen(true)
             .setWhen(System.currentTimeMillis())
 
-        val notificationId = crewCheckInNotificationId(conversationID, isUrgent)
-        notifySafely(notificationId, builder.build())
-        Log.d(TAG, "Displayed crew check-in notification (urgent=$isUrgent) with ID $notificationId")
+        notifySafely(notificationId, builder.build(), notificationTag)
+        Log.d(TAG, "Displayed crew check-in notification (urgent=$isUrgent)")
     }
 
     private fun crewCheckInStatusLabelRes(status: CrewCheckInStatus): Int = when (status) {
@@ -983,10 +1105,16 @@ class NotificationManager(
         pendingNotifications.entries.take(5).forEach { (peerID, notifications) ->
             val latestNotif = notifications.last()
             val count = notifications.size
+            val groupName = latestNotif.groupName
             val line = if (count == 1) {
-                "${latestNotif.senderNickname}: ${latestNotif.messageContent}"
+                if (groupName != null) {
+                    "$groupName: ${latestNotif.senderNickname}: ${latestNotif.messageContent}"
+                } else {
+                    "${latestNotif.senderNickname}: ${latestNotif.messageContent}"
+                }
             } else {
-                "${latestNotif.senderNickname}: $count messages"
+                val label = groupName ?: latestNotif.senderNickname
+                "$label: $count messages"
             }
             style.addLine(line)
         }
@@ -1028,8 +1156,7 @@ class NotificationManager(
         notificationManager.cancel(groupAdminNotificationId(conversationID))
         notificationManager.cancel(groupRemovedNotificationId(conversationID))
         notificationManager.cancel(favoriteNotificationId(conversationID))
-        notificationManager.cancel(crewCheckInNotificationId(conversationID, isUrgent = false))
-        notificationManager.cancel(crewCheckInNotificationId(conversationID, isUrgent = true))
+        cancelCrewCheckIns(notificationManager, conversationID)
         
         Log.d(TAG, "Cleared notifications for conversation: $conversationID")
     }
@@ -1057,6 +1184,7 @@ class NotificationManager(
     ) {
         // Only show notifications if app is in background OR user is not actively viewing this geohash
         val isViewingThisGeohash = !isAppInBackground &&
+            isPublicTimelineVisible &&
             currentPrivateChatPeer == null &&
             !isPlaceFeedVisible &&
             currentGeohash == geohash
@@ -1270,17 +1398,18 @@ class NotificationManager(
             val latestNotification = notifications.last()
             val geohashDisplay = latestNotification.locationName?.let { "$it (#$geohash)" } ?: "#$geohash"
             val extraCount = messageCount - attentionCount
+            val heading = when {
+                attentionCount == 0 -> text(R.string.notification_messages_in, geohashDisplay)
+                mentionCount == 0 && replyCount == 1 -> text(R.string.notification_geohash_reply_in, geohashDisplay)
+                mentionCount == 0 -> text(R.string.notification_geohash_replies_in_plural, replyCount, geohashDisplay)
+                replyCount == 0 && mentionCount == 1 -> text(R.string.notification_mentions_in, geohashDisplay)
+                replyCount == 0 -> text(R.string.notification_mentions_in_plural, mentionCount, geohashDisplay)
+                else -> text(R.string.notification_geohash_attention_in_plural, attentionCount, geohashDisplay)
+            }
             val line = when {
-                replyCount > 0 && mentionCount == 0 && extraCount == 0 ->
-                    if (replyCount == 1) "$geohashDisplay: 1 reply" else "$geohashDisplay: $replyCount replies"
-                attentionCount > 0 && extraCount > 0 ->
-                    "$geohashDisplay: $attentionCount mentions/replies (+$extraCount more)"
-                mentionCount > 0 && replyCount == 0 ->
-                    if (mentionCount == 1) "$geohashDisplay: 1 mention" else "$geohashDisplay: $mentionCount mentions"
-                attentionCount > 0 ->
-                    "$geohashDisplay: $attentionCount replies and mentions"
-                messageCount == 1 -> "$geohashDisplay: 1 message"
-                else -> "$geohashDisplay: $messageCount messages"
+                attentionCount == 0 -> "$heading ($messageCount)"
+                extraCount > 0 -> "$heading (+$extraCount)"
+                else -> heading
             }
             style.addLine(line)
         }
@@ -1327,8 +1456,8 @@ class NotificationManager(
         isReply: Boolean = false
     ) {
         // Only show notifications if app is in background OR user is not viewing mesh chat
-        // User is viewing mesh chat when: not in private chat, not in geohash chat, and not in Place Feed
-        val isViewingMeshChat =
+        // User is viewing mesh chat when: on the public timeline, not in private chat, not in geohash chat, and not in Place Feed
+        val isViewingMeshChat = isPublicTimelineVisible &&
             currentPrivateChatPeer == null && currentGeohash == null && !isPlaceFeedVisible
         val shouldNotify = isAppInBackground || !isViewingMeshChat
 
@@ -1495,7 +1624,11 @@ class NotificationManager(
         Log.d(TAG, "Cleared all notifications")
     }
 
-    private fun notifySafely(notificationID: Int, notification: android.app.Notification) {
+    private fun notifySafely(
+        notificationID: Int,
+        notification: android.app.Notification,
+        tag: String? = null
+    ) {
         if (
             Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             ContextCompat.checkSelfPermission(
@@ -1506,7 +1639,7 @@ class NotificationManager(
             return
         }
         try {
-            notificationManager.notify(notificationID, notification)
+            notificationManager.notify(tag, notificationID, notification)
         } catch (error: SecurityException) {
             Log.w(TAG, "Notification permission was revoked: ${error.message}")
         }

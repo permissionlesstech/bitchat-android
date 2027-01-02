@@ -30,25 +30,12 @@ class MessageManager(private val state: ChatState) {
 
     // Log a system message into the main chat (visible to user)
     fun addSystemMessage(text: String) {
-        val sys = BitchatMessage(
-            sender = "system",
-            content = text,
-            timestamp = Date(),
-            isRelay = false
-        )
-        addMessage(sys)
+        addMessage(BitchatMessage.appNotice(text))
     }
     
     /** Adds a system message to whichever conversation the user is currently looking at. */
     fun addSystemMessageToActiveTimeline(content: String) {
-        addCommandReply(
-            BitchatMessage(
-                sender = "system",
-                content = content,
-                timestamp = Date(),
-                isRelay = false
-            )
-        )
+        addCommandReply(BitchatMessage.appNotice(content))
     }
 
     /** Local command feedback belongs to the conversation currently being viewed. */
@@ -80,8 +67,8 @@ class MessageManager(private val state: ChatState) {
     
     // MARK: - Channel Message Management
     
-    fun addChannelMessage(channel: String, message: BitchatMessage) {
-        com.bitchat.android.services.AppStateStore.addChannelMessage(channel, message)
+    fun addChannelMessage(channel: String, message: BitchatMessage, requiredMessageID: String? = null) {
+        if (!com.bitchat.android.services.AppStateStore.addChannelMessage(channel, message, requiredMessageID)) return
         state.setChannelMessages(com.bitchat.android.services.AppStateStore.channelMessages.value)
         
         // Update unread count if not currently viewing this channel
@@ -142,7 +129,7 @@ class MessageManager(private val state: ChatState) {
             false
         }
         if (!accepted) return
-        publishAcceptedPrivateMessage(conversationID, message, forceRead = false)
+        publishAcceptedPrivateMessage(conversationID, message)
     }
 
     /**
@@ -167,14 +154,13 @@ class MessageManager(private val state: ChatState) {
             false
         }
         if (!accepted) return false
-        publishAcceptedPrivateMessage(conversationID, message, forceRead)
+        publishAcceptedPrivateMessage(conversationID, message)
         return true
     }
 
     private fun publishAcceptedPrivateMessage(
         conversationID: String,
-        message: BitchatMessage,
-        forceRead: Boolean
+        message: BitchatMessage
     ) {
         val currentPrivateChats = state.getPrivateChatsValue().toMutableMap()
         if (!currentPrivateChats.containsKey(conversationID)) {
@@ -185,20 +171,6 @@ class MessageManager(private val state: ChatState) {
         chatMessages.add(message)
         currentPrivateChats[conversationID] = chatMessages
         state.setPrivateChats(ContactDirectory.canonicalizePrivateChats(currentPrivateChats))
-        
-        // Mark as unread if not currently viewing this chat
-        val selectedConversationID = state.getSelectedPrivateChatPeerValue()
-            ?.let(ContactDirectory::canonicalConversationId)
-        if (
-            !forceRead &&
-            !MessageReactionCodec.isReaction(message) &&
-            selectedConversationID != conversationID &&
-            message.sender != state.getNicknameValue()
-        ) {
-            val currentUnread = state.getUnreadPrivateMessagesValue().toMutableSet()
-            currentUnread.add(conversationID)
-            state.setUnreadPrivateMessages(currentUnread)
-        }
     }
 
     // Variant that does not mark unread (used when we know the message has been read already, e.g., persisted Nostr read store)
@@ -214,7 +186,7 @@ class MessageManager(private val state: ChatState) {
             false
         }
         if (!accepted) return
-        publishAcceptedPrivateMessage(conversationID, message, forceRead = true)
+        publishAcceptedPrivateMessage(conversationID, message)
     }
     
     fun clearPrivateMessages(peerID: String) {
@@ -226,7 +198,6 @@ class MessageManager(private val state: ChatState) {
                 .equals(conversationID, ignoreCase = true)
         }
         state.setPrivateChats(updatedChats)
-        clearPrivateUnreadMessages(conversationID)
     }
     
     fun initializePrivateChat(peerID: String) {
@@ -236,20 +207,6 @@ class MessageManager(private val state: ChatState) {
         val updatedChats = state.getPrivateChatsValue().toMutableMap()
         updatedChats[conversationID] = emptyList()
         state.setPrivateChats(updatedChats)
-    }
-    
-    fun clearPrivateUnreadMessages(
-        peerID: String,
-        aliases: Set<String> = emptySet()
-    ) {
-        val conversationID = ContactDirectory.canonicalConversationId(peerID)
-        val updatedUnread = state.getUnreadPrivateMessagesValue().toMutableSet()
-        val normalizedAliases = (aliases + peerID + conversationID)
-            .mapTo(mutableSetOf()) { it.lowercase() }
-        updatedUnread.removeAll { unreadID ->
-            unreadID.lowercase() in normalizedAliases
-        }
-        state.setUnreadPrivateMessages(updatedUnread)
     }
     
     // MARK: - Message Deduplication
@@ -374,6 +331,8 @@ class MessageManager(private val state: ChatState) {
             if (!isUnchangedDelivery(current, finalStatus)) {
                 updatedMessages[messageIndex] = updatedMessages[messageIndex].copy(deliveryStatus = finalStatus)
                 state.setMessages(updatedMessages)
+                // The store too, or the next message to arrive would bring the old status back.
+                com.bitchat.android.services.AppStateStore.setTimelineMessageStatus(messageID, finalStatus)
             }
         }
 
@@ -390,6 +349,7 @@ class MessageManager(private val state: ChatState) {
                     channelMessagesList[channelMessageIndex] = channelMessagesList[channelMessageIndex].copy(deliveryStatus = finalStatus)
                     updatedChannelMessages[channel] = channelMessagesList
                     channelUpdated = true
+                    com.bitchat.android.services.AppStateStore.setTimelineMessageStatus(messageID, finalStatus)
                 }
             }
         }
@@ -410,6 +370,12 @@ class MessageManager(private val state: ChatState) {
         state.setMessages(com.bitchat.android.services.AppStateStore.publicMessages.value)
     }
 
+    /** Drop what people who are blocked by now said in the public #mesh timeline. */
+    fun removeBlockedPublicMessages() {
+        com.bitchat.android.services.AppStateStore.forgetBlockedPublicMessages()
+        state.setMessages(com.bitchat.android.services.AppStateStore.publicMessages.value)
+    }
+
     // Remove a message from all locations (main timeline, private chats, channels)
     fun removeMessageById(messageID: String) {
         // Main timeline
@@ -419,6 +385,7 @@ class MessageManager(private val state: ChatState) {
             if (idx >= 0) {
                 list.removeAt(idx)
                 state.setMessages(list)
+                com.bitchat.android.services.AppStateStore.removePublicMessage(messageID)
             }
         }
         // Private chats
@@ -452,7 +419,10 @@ class MessageManager(private val state: ChatState) {
                     changed = true
                 }
             }
-            if (changed) state.setChannelMessages(chans)
+            if (changed) {
+                state.setChannelMessages(chans)
+                com.bitchat.android.services.AppStateStore.removeChannelMessage(messageID)
+            }
         }
     }
     
@@ -481,7 +451,6 @@ class MessageManager(private val state: ChatState) {
         state.setMessages(emptyList())
         state.setPrivateChats(emptyMap())
         state.setChannelMessages(emptyMap())
-        state.setUnreadPrivateMessages(emptySet())
         state.setUnreadChannelMessages(emptyMap())
         processedUIMessages.clear()
         recentSystemEvents.clear()

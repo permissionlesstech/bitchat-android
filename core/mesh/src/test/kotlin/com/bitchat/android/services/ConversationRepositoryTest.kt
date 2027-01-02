@@ -84,6 +84,41 @@ class ConversationRepositoryTest {
     }
 
     @Test
+    fun `photos, videos and files are read without the rest of the conversation`() {
+        repository = ConversationRepository(
+            context = context,
+            dispatcher = dispatcher,
+            databaseName = databaseName,
+            storageCipher = InMemoryConversationStorageCipher()
+        )
+        fun store(conversationID: String, id: String, type: BitchatMessageType) = repository.upsertMessage(
+            conversationID = conversationID,
+            aliases = setOf(conversationID),
+            displayName = conversationID,
+            message = BitchatMessage(
+                id = id,
+                sender = "alice",
+                content = "/media/$id",
+                type = type,
+                timestamp = Date(100L),
+                isPrivate = true
+            ),
+            isRead = true
+        )
+        store("peer-alice", "photo", BitchatMessageType.Image)
+        store("peer-alice", "text", BitchatMessageType.Message)
+        store("peer-alice", "voice", BitchatMessageType.Audio)
+        store("peer-alice", "video", BitchatMessageType.Video)
+        store("peer-alice", "file", BitchatMessageType.File)
+        store("peer-bob", "other photo", BitchatMessageType.Image)
+
+        val media = runBlocking { repository.loadPhotosAndFiles("PEER-alice") }
+
+        assertEquals(listOf("photo", "video", "file"), media.map { it.id })
+        assertEquals("/media/photo", media.first().content)
+    }
+
+    @Test
     fun `panic clear drains queued writes and leaves database empty`() {
         repository = ConversationRepository(
             context = context,
@@ -111,7 +146,6 @@ class ConversationRepositoryTest {
         repository.reload(snapshot::set)
         runBlocking { repository.awaitPendingWrites() }
         assertTrue(snapshot.get().chats.isEmpty())
-        assertTrue(snapshot.get().readMessageIDs.isEmpty())
         assertTrue(snapshot.get().deletedMessageIDs.isEmpty())
     }
 
@@ -165,11 +199,50 @@ class ConversationRepositoryTest {
         )
         repository.upsertMessage("peer-alice", setOf("peer-alice"), "alice", message, isRead = true)
 
-        assertTrue(runBlocking { repository.replaceMessageContentAndWait("photo", "/photo.jpg") })
-        assertFalse(runBlocking { repository.replaceMessageContentAndWait("missing", "/x.jpg") })
+        assertTrue(runBlocking { repository.replaceMessageContentAndWait(message, "/photo.jpg") })
+        assertFalse(runBlocking { repository.replaceMessageContentAndWait(message.copy(id = "missing"), "/x.jpg") })
 
         val stored = runBlocking { repository.loadConversationAndWait("peer-alice") }!!
         assertEquals(listOf(message.copy(content = "/photo.jpg")), stored.chats.values.flatten())
+    }
+
+    @Test
+    fun `cold start addPrivateMessage rejects an older stored message ID before updating memory`() {
+        repository = ConversationRepository(
+            context = context,
+            dispatcher = dispatcher,
+            databaseName = databaseName,
+            storageCipher = InMemoryConversationStorageCipher()
+        )
+        val older = BitchatMessage(
+            id = "older-victim-msg",
+            sender = "alice",
+            content = "older message",
+            timestamp = Date(100L),
+            isPrivate = true
+        )
+        val latest = older.copy(id = "latest-victim-msg", content = "latest message", timestamp = Date(200L))
+        repository.upsertMessage("group_victim", setOf("group_victim"), "Team", older, isRead = true)
+        repository.upsertMessage("group_victim", setOf("group_victim"), "Team", latest, isRead = true)
+        runBlocking { repository.awaitPendingWrites() }
+
+        AppStateStore.clear()
+        AppStateStore.setConversationRepositoryForTest(repository)
+        try {
+            repository.reload(AppStateStore::restorePrivateConversations)
+            runBlocking { repository.awaitPendingWrites() }
+
+            val admitted = AppStateStore.addPrivateMessage(
+                "group_attacker",
+                older.copy(sender = "mallory", content = "colliding")
+            )
+            assertFalse(admitted)
+            assertFalse("group_attacker" in AppStateStore.privateMessages.value)
+            assertFalse("group_attacker" in AppStateStore.unreadPrivateMessageIDs.value)
+        } finally {
+            AppStateStore.setConversationRepositoryForTest(null)
+            AppStateStore.clear()
+        }
     }
 
     @Test
@@ -281,9 +354,9 @@ class ConversationRepositoryTest {
 
     private fun store(message: BitchatMessage, conversationID: String = "peer-alice") = runBlocking {
         assertTrue(
-            repository.upsertMessageAndWait(
+            repository.upsertMessage(
                 conversationID, setOf(conversationID), null, message, isRead = true
-            )
+            ).await()
         )
     }
 

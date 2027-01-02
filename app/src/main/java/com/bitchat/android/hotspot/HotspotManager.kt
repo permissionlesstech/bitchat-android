@@ -1,6 +1,7 @@
 package com.bitchat.android.hotspot
 
-import android.Manifest
+import com.bitchat.android.R
+import androidx.annotation.StringRes
 import android.annotation.SuppressLint
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -111,7 +112,7 @@ class HotspotManager(private val context: Context) {
                     // the group cannot form, and any group already up is now dead.
                     if (state == WIFI_P2P_STATE_DISABLED && (isStarting || hasNotifiedStarted)) {
                         Log.w(TAG, "Wi-Fi P2P was disabled; aborting hotspot")
-                        failStartup(HotspotStartupPolicy.P2P_DISABLED_MESSAGE)
+                        failStartup(R.string.hotspot_error_unavailable)
                     }
                 }
                 WifiP2pManager.WIFI_P2P_CONNECTION_CHANGED_ACTION -> {
@@ -138,19 +139,14 @@ class HotspotManager(private val context: Context) {
 
         if (wifiP2pManager == null) {
             Log.e(TAG, "Wi-Fi P2P not available on this device")
-            callback.onError("Wi-Fi Direct not supported on this device")
+            callback.onError(R.string.hotspot_error_unsupported)
             return
         }
 
         val missingPermissions = HotspotPermissions.missingFrom(context)
         if (missingPermissions.isNotEmpty()) {
             Log.w(TAG, "Cannot start hotspot; missing required permissions: $missingPermissions")
-            val message = if (Manifest.permission.ACCESS_LOCAL_NETWORK in missingPermissions) {
-                "Local network permission is required to share the app over the hotspot"
-            } else {
-                "Nearby Wi-Fi permission is required to start the hotspot"
-            }
-            callback.onError(message)
+            callback.onError(R.string.hotspot_error_permission)
             return
         }
 
@@ -379,7 +375,7 @@ class HotspotManager(private val context: Context) {
         if (newChannel == null) {
             // The service is unobtainable; retrying will not change that.
             Log.e(TAG, "Failed to initialize P2P channel")
-            failStartup(HotspotStartupPolicy.P2P_UNSUPPORTED_MESSAGE)
+            failStartup(R.string.hotspot_error_unsupported)
             return
         }
 
@@ -411,7 +407,7 @@ class HotspotManager(private val context: Context) {
             }
         } catch (e: SecurityException) {
             Log.e(TAG, "Wi-Fi permission was revoked while reading P2P state", e)
-            failStartup("A required Wi-Fi or local network permission was revoked. Grant it and try again.")
+            failStartup(R.string.hotspot_error_permission)
         }
     }
 
@@ -443,7 +439,7 @@ class HotspotManager(private val context: Context) {
                         if (name == null) {
                             // Unreachable while the policy requires a name, but there
                             // is nothing safe to bind consent to without one.
-                            failStartup(HotspotStartupPolicy.P2P_BUSY_MESSAGE)
+                            failStartup(R.string.hotspot_error_busy)
                         } else {
                             Log.i(TAG, "Existing group '$name' is not ours; asking the user")
                             reportExistingGroupConflict(name)
@@ -459,7 +455,7 @@ class HotspotManager(private val context: Context) {
             }
         } catch (e: SecurityException) {
             Log.e(TAG, "Wi-Fi permission was revoked while reading group info", e)
-            failStartup("A required Wi-Fi or local network permission was revoked. Grant it and try again.")
+            failStartup(R.string.hotspot_error_permission)
         }
     }
 
@@ -480,7 +476,7 @@ class HotspotManager(private val context: Context) {
             })
         } catch (e: SecurityException) {
             Log.e(TAG, "Wi-Fi permission was revoked while removing the existing group", e)
-            failStartup("A required Wi-Fi or local network permission was revoked. Grant it and try again.")
+            failStartup(R.string.hotspot_error_permission)
         }
     }
 
@@ -519,7 +515,7 @@ class HotspotManager(private val context: Context) {
             }
         } catch (e: SecurityException) {
             Log.e(TAG, "Wi-Fi permission was revoked while creating the group", e)
-            failStartup("A required Wi-Fi or local network permission was revoked. Grant it and try again.")
+            failStartup(R.string.hotspot_error_permission)
         }
     }
 
@@ -585,7 +581,7 @@ class HotspotManager(private val context: Context) {
      * callbacks) before notifying the callback, so a failed attempt doesn't leak
      * and block subsequent attempts.
      */
-    private fun failStartup(message: String) {
+    private fun failStartup(@StringRes message: Int) {
         val cb = callback
         stopHotspot()
         cb?.onError(message)
@@ -621,7 +617,7 @@ class HotspotManager(private val context: Context) {
                     elapsedMillis >= GROUP_FORMATION_TIMEOUT_MILLIS
                 ) {
                     Log.e(TAG, "Group never formed within ${GROUP_FORMATION_TIMEOUT_MILLIS}ms")
-                    failStartup("Hotspot failed to start. Please try again.")
+                    failStartup(R.string.hotspot_error_failed)
                     return
                 }
 
@@ -690,7 +686,7 @@ class HotspotManager(private val context: Context) {
             }
         } catch (e: SecurityException) {
             Log.e(TAG, "Wi-Fi permission was revoked while reading group info", e)
-            failStartup("A required Wi-Fi or local network permission was revoked. Grant it and try again.")
+            failStartup(R.string.hotspot_error_permission)
         }
     }
 
@@ -874,6 +870,6 @@ class HotspotManager(private val context: Context) {
          */
         fun onExistingGroupConflict(groupName: String)
 
-        fun onError(message: String)
+        fun onError(@StringRes message: Int)
     }
 }

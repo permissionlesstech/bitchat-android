@@ -1,14 +1,21 @@
 package com.bitchat.android.ui
 
+import com.bitchat.android.R
+import com.bitchat.android.mesh.PrivateMediaRejection
 import com.bitchat.android.features.media.remote.InternetMediaSender
+import com.bitchat.android.features.video.LiveVideoLimits
 import com.bitchat.android.groups.GroupIds
+import com.bitchat.android.mesh.MeshPacketUtils
 import com.bitchat.android.mesh.MeshService
 import com.bitchat.android.mesh.PeerInfo
 import com.bitchat.android.mesh.PreparedPrivateMediaTransfer
 import com.bitchat.android.mesh.PrivateMediaPreparation
 import com.bitchat.android.mesh.PrivateMediaWireMode
+import com.bitchat.android.mesh.TransferProgressEvent
 import com.bitchat.android.model.BitchatMessageType
+import com.bitchat.android.model.BitchatFilePacket
 import com.bitchat.android.model.DeliveryStatus
+import com.bitchat.android.model.MessageAuthor
 import com.bitchat.android.services.AppStateStore
 import com.bitchat.android.services.ContactIdentityResolver
 import com.bitchat.android.services.ConversationRepository
@@ -21,12 +28,15 @@ import kotlinx.coroutines.test.TestCoroutineScheduler
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.kotlin.any
+import org.mockito.kotlin.anyOrNull
+import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
@@ -48,6 +58,7 @@ class MediaSendingManagerMigrationTest {
     private val group = GroupIds.peerID(ByteArray(16) { 7 })
     private lateinit var state: ChatState
     private lateinit var mesh: MeshService
+    private lateinit var channelManager: ChannelManager
     private val internetMedia = mock<InternetMediaSender>()
     private lateinit var manager: MediaSendingManager
     private lateinit var file: File
@@ -70,17 +81,15 @@ class MediaSendingManagerMigrationTest {
         mesh = mock()
         whenever(mesh.myPeerID).thenReturn("0011223344556677")
         whenever(mesh.getPeerNicknames()).thenReturn(mapOf(peerID to "old peer"))
+        channelManager = mock()
         manager = MediaSendingManager(
             state,
             MessageManager(state),
-            mock(),
+            channelManager,
             CoroutineScope(SupervisorJob() + Dispatchers.Unconfined),
             internetMedia = internetMedia,
             mediaWorkDispatcher = Dispatchers.Unconfined,
-            // Unit tests run without the app's resources.
-            getString = { id ->
-                if (id == com.bitchat.android.R.string.file_too_large_to_send) "%s is too large: %s of %s" else "text $id"
-            },
+            getString = { id -> EnglishStrings.get(id) },
             getMeshService = { mesh }
         )
         file = kotlin.io.path.createTempFile("private-media", ".jpg").toFile().apply {
@@ -101,13 +110,13 @@ class MediaSendingManagerMigrationTest {
     @Test
     fun `preflight rejection creates only a visible failure and no file echo or send`() {
         whenever(mesh.prepareFilePrivate(eq(peerID), any(), any(), eq(false)))
-            .thenReturn(PrivateMediaPreparation.Rejected("too many fragments"))
+            .thenReturn(PrivateMediaPreparation.Rejected("too many fragments", PrivateMediaRejection.TOO_LARGE))
 
         manager.sendImageNote(peerID, null, file.absolutePath)
 
         val messages = state.privateChats.value[peerID].orEmpty()
         assertEquals(1, messages.size)
-        assertTrue(messages.single().content.contains("too many fragments"))
+        assertEquals(text(R.string.media_error_too_large_nearby), messages.single().content)
         assertTrue(messages.none { it.type == com.bitchat.android.model.BitchatMessageType.Image })
         assertEquals(null, manager.legacyPrivateMediaConsent.value)
         verify(mesh, never()).sendFilePrivate(any(), any())
@@ -135,7 +144,7 @@ class MediaSendingManagerMigrationTest {
                 CoroutineScope(SupervisorJob() + Dispatchers.Unconfined),
                 internetMedia = mock(),
                 mediaWorkDispatcher = dispatcher,
-                getString = org.robolectric.RuntimeEnvironment.getApplication()::getString,
+                getString = { id -> EnglishStrings.get(id) },
                 getMeshService = { mesh }
             )
 
@@ -150,19 +159,29 @@ class MediaSendingManagerMigrationTest {
     }
 
     @Test
+    fun `video is offered only where the mesh can carry it`() {
+        val connected = mock<PeerInfo>()
+        whenever(connected.isConnected).thenReturn(true)
+
+        assertTrue(manager.canSendVideo(null))
+        assertEquals(false, manager.canSendVideo(peerID))
+        whenever(mesh.getPeerInfo(peerID)).thenReturn(connected)
+        assertTrue(manager.canSendVideo(peerID))
+        assertEquals(false, manager.canSendVideo(group))
+    }
+
+    @Test
     fun `pinned downgrade rejection is visible without a file echo or send`() {
         whenever(mesh.prepareFilePrivate(eq(peerID), any(), any(), eq(false)))
             .thenReturn(
-                PrivateMediaPreparation.Rejected(
-                    "Encrypted private media was previously pinned, but this session proved no support; send blocked"
-                )
+                PrivateMediaPreparation.Rejected("pinned", PrivateMediaRejection.NOT_ENCRYPTABLE)
             )
 
         manager.sendImageNote(peerID, null, file.absolutePath)
 
         val messages = state.privateChats.value[peerID].orEmpty()
         assertEquals(1, messages.size)
-        assertTrue(messages.single().content.contains("previously pinned"))
+        assertTrue(messages.single().content == text(R.string.media_error_not_encrypted))
         assertTrue(messages.none { it.type == com.bitchat.android.model.BitchatMessageType.Image })
         verify(mesh, never()).sendFilePrivate(any(), any())
     }
@@ -447,10 +466,7 @@ class MediaSendingManagerMigrationTest {
         assertEquals(2, messages.size)
         val fileEcho = messages.single { it.type == BitchatMessageType.Image }
         assertTrue(fileEcho.deliveryStatus is DeliveryStatus.Failed)
-        assertTrue(
-            messages.single { it.sender == "system" }
-                .content.contains("could not be committed")
-        )
+        assertEquals(text(R.string.media_not_sent), messages.single { it.isAppNotice }.content)
     }
 
     @Test
@@ -526,17 +542,21 @@ class MediaSendingManagerMigrationTest {
     }
 
     @Test
-    fun `a group gets voice notes but no photos`() {
+    fun `a group gets photos and voice notes over the internet`() {
         whenever(internetMedia.canReach(group)).thenReturn(true)
 
         manager.sendVoiceNote(group, null, file.absolutePath)
         manager.sendImageNote(group, null, file.absolutePath)
 
-        val (note, refusal) = state.privateChats.value[group].orEmpty()
-        assertEquals(BitchatMessageType.Audio, note.type)
-        assertEquals(note.id, note.wireMessageID)
-        assertEquals("system", refusal.sender)
-        verify(internetMedia).send(eq(group), any(), eq(note.id), any())
+        val messages = state.privateChats.value[group].orEmpty()
+        assertEquals(
+            listOf(BitchatMessageType.Audio, BitchatMessageType.Image),
+            messages.map { it.type }
+        )
+        messages.forEach { message ->
+            assertEquals(message.id, message.wireMessageID)
+            verify(internetMedia).send(eq(group), any(), eq(message.id), any())
+        }
         verify(mesh, never()).prepareFilePrivate(any(), any(), any(), any())
     }
 
@@ -554,7 +574,7 @@ class MediaSendingManagerMigrationTest {
         whenever(internetMedia.canReach(peerID)).thenReturn(true)
         peerIsConnected(true)
         whenever(mesh.prepareFilePrivate(eq(peerID), any(), any(), eq(false)))
-            .thenReturn(PrivateMediaPreparation.Rejected("too many fragments"))
+            .thenReturn(PrivateMediaPreparation.Rejected("too many fragments", PrivateMediaRejection.TOO_LARGE))
 
         manager.sendImageNote(peerID, null, file.absolutePath)
 
@@ -611,9 +631,64 @@ class MediaSendingManagerMigrationTest {
         scheduler.advanceTimeBy(MediaSendingManager.PENDING_PRIVATE_MEDIA_TIMEOUT_MS + 1)
 
         val notice = state.privateChats.value[peerID].orEmpty().single()
-        assertEquals("system", notice.sender)
-        assertTrue(notice.content.contains("secure session setup timed out"))
+        assertTrue(notice.isAppNotice)
+        assertEquals(text(R.string.media_not_sent), notice.content)
         verify(internetMedia, never()).send(any(), any(), any(), any())
+    }
+
+    @Test
+    fun `a photo whose connection timed out waits above the field again`() {
+        val scheduler = TestCoroutineScheduler()
+        val manager = managerWithVirtualTime(scheduler)
+        peerIsConnected(true)
+        whenever(mesh.prepareFilePrivate(eq(peerID), any(), any(), eq(false)))
+            .thenReturn(PrivateMediaPreparation.NeedsHandshake)
+        val photo = ComposerAttachment(file.absolutePath, AttachmentKind.Photo)
+        manager.attach(peerID, null, photo)
+
+        manager.sendAttachment(peerID, null) {}
+        assertTrue(manager.attachments.value.isEmpty())
+        scheduler.advanceTimeBy(MediaSendingManager.PENDING_PRIVATE_MEDIA_TIMEOUT_MS + 1)
+
+        assertEquals(mapOf(attachmentChat(peerID, null) to photo), manager.attachments.value)
+        assertTrue(file.exists())
+    }
+
+    @Test
+    fun `a photo that timed out does not replace one chosen meanwhile`() {
+        val scheduler = TestCoroutineScheduler()
+        val manager = managerWithVirtualTime(scheduler)
+        peerIsConnected(true)
+        whenever(mesh.prepareFilePrivate(eq(peerID), any(), any(), eq(false)))
+            .thenReturn(PrivateMediaPreparation.NeedsHandshake)
+        manager.attach(peerID, null, ComposerAttachment(file.absolutePath, AttachmentKind.Photo))
+        manager.sendAttachment(peerID, null) {}
+        val chosenMeanwhile = ComposerAttachment("other.jpg", AttachmentKind.Photo)
+        manager.attach(peerID, null, chosenMeanwhile)
+
+        scheduler.advanceTimeBy(MediaSendingManager.PENDING_PRIVATE_MEDIA_TIMEOUT_MS + 1)
+
+        assertEquals(listOf(chosenMeanwhile), manager.attachments.value.values.toList())
+        assertTrue(!file.exists())
+    }
+
+    @Test
+    fun `a photo that was rejected or declined waits above the field again`() {
+        whenever(mesh.prepareFilePrivate(eq(peerID), any(), any(), eq(false)))
+            .thenReturn(PrivateMediaPreparation.Rejected("no transport"))
+            .thenReturn(PrivateMediaPreparation.RequiresLegacyConsent("relay-visible warning"))
+        val photo = ComposerAttachment(file.absolutePath, AttachmentKind.Photo)
+        val waiting = mapOf(attachmentChat(peerID, null) to photo)
+        manager.attach(peerID, null, photo)
+
+        manager.sendAttachment(peerID, null) {}
+        assertEquals(waiting, manager.attachments.value)
+
+        manager.sendAttachment(peerID, null) {}
+        assertTrue(manager.attachments.value.isEmpty())
+        manager.cancelLegacyPrivateMedia(manager.legacyPrivateMediaConsent.value!!.requestId)
+        assertEquals(waiting, manager.attachments.value)
+        assertTrue(file.exists())
     }
 
     @Test
@@ -624,7 +699,7 @@ class MediaSendingManagerMigrationTest {
         manager.sendFileNote(peerID, null, file.absolutePath)
 
         val message = state.privateChats.value[peerID].orEmpty().single()
-        assertEquals("system", message.sender)
+        assertTrue(message.isAppNotice)
         assertTrue(message.content.contains("unsupported"))
         verify(internetMedia, never()).send(any(), any(), any(), any())
     }
@@ -683,6 +758,7 @@ class MediaSendingManagerMigrationTest {
         verify(mesh, times(1)).initiateNoiseHandshake(peerID)
 
         scheduler.advanceTimeBy(MediaSendingManager.PENDING_PRIVATE_MEDIA_TIMEOUT_MS + 1)
+        assertTrue(manager.attachments.value.isEmpty())
         manager.retryFailed(failed, peerID)
         verify(mesh, times(2)).initiateNoiseHandshake(peerID)
     }
@@ -758,7 +834,271 @@ class MediaSendingManagerMigrationTest {
         assertTrue(!file.exists())
     }
 
+    @Test
+    fun `a failed public photo is sent again in place of the failed one`() {
+        manager.sendImageNote(null, null, file.absolutePath)
+        val first = state.messages.value.single()
+
+        manager.retryFailedPublic(first)
+        verify(mesh, times(1)).sendFileBroadcast(any())
+
+        MessageManager(state).updateMessageDeliveryStatus(first.id, DeliveryStatus.Failed("synthetic"))
+        manager.retryFailedPublic(state.messages.value.single())
+        verify(mesh, times(2)).sendFileBroadcast(any())
+        val second = state.messages.value.single()
+        assertTrue(second.id != first.id)
+        assertEquals(file.absolutePath, second.content)
+    }
+
+    @Test
+    fun `sending a failed public photo again keeps the one file both messages show`() {
+        val photo = java.io.File(
+            org.robolectric.RuntimeEnvironment.getApplication().filesDir, "images/outgoing/photo.jpg"
+        )
+        photo.parentFile!!.mkdirs()
+        file.copyTo(photo, overwrite = true)
+        manager.sendImageNote(null, null, photo.absolutePath)
+        val first = state.messages.value.single()
+        MessageManager(state).updateMessageDeliveryStatus(first.id, DeliveryStatus.Failed("synthetic"))
+
+        manager.retryFailedPublic(state.messages.value.single())
+
+        assertTrue(state.messages.value.single().id != first.id)
+        assertTrue(photo.isFile)
+    }
+
+    @Test
+    fun `a failed public photo whose file is gone stays and says why`() {
+        manager.sendImageNote(null, null, file.absolutePath)
+        val messages = MessageManager(state)
+        messages.updateMessageDeliveryStatus(
+            state.messages.value.single().id, DeliveryStatus.Failed("synthetic")
+        )
+        val failed = state.messages.value.single()
+        file.delete()
+
+        manager.retryFailedPublic(failed)
+
+        verify(mesh, times(1)).sendFileBroadcast(any())
+        assertEquals(
+            listOf(failed.content, text(R.string.media_retry_file_gone)),
+            state.messages.value.map { it.content }
+        )
+        // The notice did not make the photo look sent.
+        assertEquals(failed.deliveryStatus, state.messages.value.first().deliveryStatus)
+    }
+
+    @Test
+    fun `a photo cancelled in the public chat does not come back with the next message`() {
+        whenever(mesh.cancelFileTransfer(any())).thenReturn(true)
+        manager.sendImageNote(null, null, file.absolutePath)
+
+        manager.cancelMediaSend(state.messages.value.single().id)
+        MessageManager(state).addSystemMessage("next")
+
+        assertEquals(listOf("next"), state.messages.value.map { it.content })
+    }
+
+    @Test
+    fun `a recording too long to send again is shown to its author only`() {
+        file.writeBytes(ByteArray(LiveVideoLimits.MAX_VIDEO_FILE_BYTES.toInt() + 1))
+        var done = 0
+
+        manager.sendStreamRecording(null, null, file.absolutePath) { done++ }
+
+        verify(mesh, never()).sendFileBroadcast(any())
+        val shown = state.messages.value.single()
+        assertEquals(BitchatMessageType.Video, shown.type)
+        assertTrue(shown.isFromSelf(mesh.myPeerID))
+        assertEquals(1, done)
+    }
+
+    @Test
+    fun `a clip that did not reach the chat waits above the field`() {
+        val scheduler = TestCoroutineScheduler()
+        val manager = managerWithVirtualTime(scheduler)
+        whenever(mesh.prepareFilePrivate(eq(peerID), any(), any(), eq(false)))
+            .thenReturn(PrivateMediaPreparation.NeedsHandshake)
+        peerIsConnected(true)
+        val clip = ComposerAttachment(file.absolutePath, AttachmentKind.Video)
+
+        manager.attach(peerID, null, clip)
+        manager.sendAttachment(peerID, null) {}
+        scheduler.advanceTimeBy(MediaSendingManager.PENDING_PRIVATE_MEDIA_TIMEOUT_MS + 1)
+        scheduler.runCurrent()
+
+        assertEquals(mapOf(attachmentChat(peerID, null) to clip), manager.attachments.value)
+    }
+
+    /** The transfer of the one public message, as the mesh reports on it. */
+    private fun report(event: (transferID: String) -> TransferProgressEvent) {
+        val sent = argumentCaptor<BitchatFilePacket>()
+        verify(mesh).sendFileBroadcast(sent.capture())
+        manager.handleTransferProgressEvent(event(MeshPacketUtils.sha256Hex(sent.firstValue.encode()!!)))
+    }
+
+    @Test
+    fun `a photo no link takes stops loading and can still arrive`() {
+        manager.sendImageNote(null, null, file.absolutePath)
+        assertTrue(state.messages.value.single().deliveryStatus is DeliveryStatus.PartiallyDelivered)
+
+        report { TransferProgressEvent(it, 0, 0, completed = false, unsent = true) }
+        assertEquals(DeliveryStatus.Sent, state.messages.value.single().deliveryStatus)
+
+        report { TransferProgressEvent(it, 1, 1, completed = true) }
+        assertTrue(state.messages.value.single().deliveryStatus is DeliveryStatus.Delivered)
+    }
+
+    @Test
+    fun `an attachment is sent only to the chat it was chosen in and only once`() {
+        val attachment = ComposerAttachment(file.absolutePath, AttachmentKind.Photo)
+        manager.attach(null, null, attachment)
+        var done = 0
+
+        manager.sendAttachment(null, "#other") { done++ }
+        verify(mesh, never()).sendFileBroadcast(any())
+
+        manager.sendAttachment(null, null) { done++ }
+        manager.sendAttachment(null, null) { done++ }
+        verify(mesh, times(1)).sendFileBroadcast(any())
+        assertEquals(3, done)
+        assertTrue(manager.attachments.value.isEmpty())
+        assertTrue(file.exists())
+    }
+
+    @Test
+    fun `an attachment that is removed or replaced or wiped leaves no file behind`() {
+        val replacement = kotlin.io.path.createTempFile("replacement", ".jpg").toFile()
+        manager.attach(peerID, null, ComposerAttachment(file.absolutePath, AttachmentKind.Photo))
+        manager.attach(peerID, null, ComposerAttachment(replacement.absolutePath, AttachmentKind.Photo))
+        assertTrue(!file.exists() && replacement.exists())
+
+        manager.removeAttachment(peerID, null)
+        assertTrue(!replacement.exists() && manager.attachments.value.isEmpty())
+
+        file.writeBytes(ByteArray(1))
+        manager.attach(peerID, null, ComposerAttachment(file.absolutePath, AttachmentKind.Photo))
+        manager.clearPendingPrivateMediaConsent()
+        assertTrue(!file.exists() && manager.attachments.value.isEmpty())
+    }
+
+    @Test
+    fun `a chat knows that its photo waits for a secure connection`() {
+        val scheduler = TestCoroutineScheduler()
+        val manager = managerWithVirtualTime(scheduler)
+        peerIsConnected(true)
+        whenever(mesh.prepareFilePrivate(eq(peerID), any(), any(), eq(false)))
+            .thenReturn(PrivateMediaPreparation.NeedsHandshake)
+
+        manager.sendImageNote(peerID, null, file.absolutePath)
+        assertEquals(peerID, manager.waitingConversationID.value)
+
+        scheduler.advanceTimeBy(MediaSendingManager.PENDING_PRIVATE_MEDIA_TIMEOUT_MS + 1)
+        assertEquals(null, manager.waitingConversationID.value)
+    }
+
+    @Test
+    fun `retrying a failed group walkie voice note clears autoplay flag and streamedLiveOverMesh`() {
+        val groupID = com.bitchat.android.groups.GroupIds.peerID(ByteArray(16) { (it + 1).toByte() })
+        val burstHex = "0102030405060708"
+        val voiceFile = kotlin.io.path.createTempDirectory("group-retry").toFile()
+            .resolve("voice_${burstHex}.m4a")
+            .apply { writeBytes(byteArrayOf(0x00, 0x01, 0x02, 0x03)) }
+        try {
+            val capturedOptions = mutableListOf<com.bitchat.android.features.media.remote.WalkieMediaSendOptions?>()
+            whenever(internetMedia.canReach(groupID)).thenReturn(true)
+            whenever(internetMedia.rejectionReason(any())).thenReturn(null)
+            whenever(internetMedia.send(eq(groupID), any(), any(), any(), any())).thenAnswer { invocation ->
+                capturedOptions += invocation.getArgument<com.bitchat.android.features.media.remote.WalkieMediaSendOptions?>(4)
+                Unit
+            }
+            val failed = com.bitchat.android.model.BitchatMessage(
+                id = "FAILED-GROUP-WALKIE",
+                wireMessageID = "FAILED-GROUP-WALKIE",
+                sender = "me",
+                content = voiceFile.absolutePath,
+                type = BitchatMessageType.Audio,
+                timestamp = java.util.Date(0),
+                isPrivate = true,
+                deliveryStatus = DeliveryStatus.Failed("offline")
+            )
+            AppStateStore.addPrivateMessage(groupID, failed)
+
+            manager.retryFailed(failed, groupID)
+
+            val options = capturedOptions.single()
+            assertNotNull(options)
+            assertEquals(false, options!!.streamedLiveOverMesh)
+            assertNotNull(options.walkiePtt)
+            assertEquals(burstHex, options.walkiePtt!!.burstIDHex)
+            assertEquals(false, options.walkiePtt!!.isAutoplayPtt)
+            assertEquals(true, options.walkiePtt!!.isFinal)
+        } finally {
+            voiceFile.parentFile?.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun `clearing a channel while a failed retry is in flight deletes the file without resurrecting the row`() {
+        val photo = File(org.robolectric.RuntimeEnvironment.getApplication().filesDir, "images/outgoing/retry-clear.jpg")
+        photo.parentFile!!.mkdirs()
+        file.copyTo(photo, overwrite = true)
+        val messages = MessageManager(state)
+        val failed = failedMessage("FAILED-CH-CLEAR", BitchatMessageType.Image)
+            .copy(content = photo.absolutePath, isPrivate = false, channel = "#team", author = MessageAuthor.Me)
+        state.setJoinedChannels(setOf("#team"))
+        messages.addChannelMessage("#team", failed)
+        whenever(channelManager.refuseSendIfPasswordProtected("#team", "FAILED-CH-CLEAR")).thenAnswer {
+            messages.clearChannelMessages("#team")
+            false
+        }
+        try {
+            manager.retryFailedPublic(failed)
+            verify(mesh, never()).sendFileBroadcast(any())
+            assertTrue(state.getChannelMessagesValue()["#team"].orEmpty().isEmpty())
+            assertFalse(photo.exists())
+        } finally {
+            photo.delete()
+        }
+    }
+
+    @Test
+    fun `missing-file channel retry posts notice only while the failed message still exists`() {
+        val messages = MessageManager(state)
+        val missing = File(org.robolectric.RuntimeEnvironment.getApplication().filesDir, "images/outgoing/missing.jpg")
+        val failed = failedMessage("FAILED-GONE", BitchatMessageType.Image)
+            .copy(content = missing.absolutePath, isPrivate = false, channel = "#team", author = MessageAuthor.Me)
+        state.setCurrentChannel("#other")
+
+        messages.addChannelMessage("#team", failed)
+        manager.retryFailedPublic(failed)
+        assertTrue(state.getChannelMessagesValue()["#team"].orEmpty().any { it.content == text(R.string.media_retry_file_gone) })
+
+        AppStateStore.clearChannelMessages("#team", remove = true)
+        state.setUnreadChannelMessages(emptyMap())
+        manager.retryFailedPublic(failed)
+        assertFalse("#team" in AppStateStore.channelMessages.value)
+        assertEquals(null, state.getUnreadChannelMessagesValue()["#team"])
+    }
+
+    @Test
+    fun `retrying in an unjoined channel skips direct file deletion`() {
+        val messages = MessageManager(state)
+        val failed = failedMessage("FAILED-CH-LEAVE", BitchatMessageType.Image)
+            .copy(isPrivate = false, channel = "#team", author = MessageAuthor.Me)
+        messages.addChannelMessage("#team", failed)
+        state.setJoinedChannels(setOf("#other"))
+
+        manager.retryFailedPublic(failed)
+
+        verify(channelManager, never()).refuseSendIfPasswordProtected(any(), anyOrNull())
+        verify(mesh, never()).sendFileBroadcast(any())
+        assertTrue(file.exists())
+    }
+
     /** A manager whose pending-send timeout runs on [scheduler]'s virtual clock. */
+    private fun text(id: Int): String = EnglishStrings.get(id)
+
     private fun managerWithVirtualTime(scheduler: TestCoroutineScheduler): MediaSendingManager {
         val dispatcher = UnconfinedTestDispatcher(scheduler)
         return MediaSendingManager(
@@ -768,7 +1108,7 @@ class MediaSendingManagerMigrationTest {
             CoroutineScope(SupervisorJob() + dispatcher),
             internetMedia = internetMedia,
             mediaWorkDispatcher = dispatcher,
-            getString = org.robolectric.RuntimeEnvironment.getApplication()::getString,
+            getString = { id -> EnglishStrings.get(id) },
             getMeshService = { mesh }
         )
     }

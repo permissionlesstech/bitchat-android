@@ -1,5 +1,7 @@
 package com.bitchat.android.core.ui.component.text
 
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.geometry.CornerRadius
@@ -21,9 +23,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.text
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
@@ -54,6 +60,24 @@ internal fun findAnnotationAt(
             }
     }
     return null
+}
+
+/**
+ * This text as a screen reader needs it. Taps on [annotationTags] are found by their position,
+ * which says nothing to a screen reader; as links they are listed and opened from its own menu.
+ */
+internal fun AnnotatedString.withLinksFor(
+    annotationTags: List<String>,
+    onClick: (tag: String, item: String) -> Unit,
+): AnnotatedString {
+    val annotations = annotationTags.flatMap { getStringAnnotations(it, 0, length) }
+    if (annotations.isEmpty()) return this
+    return buildAnnotatedString {
+        append(this@withLinksFor)
+        annotations.forEach { range ->
+            addLink(LinkAnnotation.Clickable(range.tag) { onClick(range.tag, range.item) }, range.start, range.end)
+        }
+    }
 }
 
 /** One rounded box per line of each [ROUNDED_HIGHLIGHT_TAG] range. */
@@ -98,6 +122,12 @@ fun AnnotatedClickableText(
     annotationTags: List<String>,
     onAnnotationClick: (tag: String, item: String) -> Boolean,
     modifier: Modifier = Modifier,
+    /**
+     * Set when the text as a whole does one thing: a screen reader then offers its first annotation
+     * as a button that says this, rather than as a link within the words.
+     */
+    clickLabel: String? = null,
+    /** Knocks as it fires, so a caller must not add a second haptic. */
     onLongPress: (() -> Unit)? = null,
     color: Color = Color.Unspecified,
     fontFamily: FontFamily? = null,
@@ -109,6 +139,11 @@ fun AnnotatedClickableText(
     var layoutResult by remember { mutableStateOf<TextLayoutResult?>(null) }
     val currentOnAnnotationClick by rememberUpdatedState(onAnnotationClick)
     val currentOnLongPress by rememberUpdatedState(onLongPress)
+    val haptic = LocalHapticFeedback.current
+    val spokenText = remember(text, annotationTags, clickLabel != null) {
+        if (clickLabel != null) text
+        else text.withLinksFor(annotationTags) { tag, item -> currentOnAnnotationClick(tag, item) }
+    }
 
     val highlightPadding = with(LocalDensity.current) { 1.dp.toPx() }
     val highlightRadius = with(LocalDensity.current) { 5.dp.toPx() }
@@ -141,23 +176,31 @@ fun AnnotatedClickableText(
                 },
                 // Looked up when it fires: this block outlives many recompositions.
                 onLongPress = if (onLongPress != null) {
-                    { currentOnLongPress?.invoke() }
+                    {
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        currentOnLongPress?.invoke()
+                    }
                 } else {
                     null
                 },
             )
-        }.then(
-            if (onLongPress != null) {
-                Modifier.semantics {
-                    onLongClick {
-                        currentOnLongPress?.invoke()
-                        true
+        }.semantics {
+            this.text = spokenText
+            if (clickLabel != null) {
+                onClick(clickLabel) {
+                    annotationTags.any { tag ->
+                        text.getStringAnnotations(tag, 0, text.length).firstOrNull()
+                            ?.let { currentOnAnnotationClick(tag, it.item) } == true
                     }
                 }
-            } else {
-                Modifier
             }
-        ),
+            if (onLongPress != null) {
+                onLongClick {
+                    currentOnLongPress?.invoke()
+                    true
+                }
+            }
+        },
         color = color,
         fontFamily = fontFamily,
         softWrap = softWrap,

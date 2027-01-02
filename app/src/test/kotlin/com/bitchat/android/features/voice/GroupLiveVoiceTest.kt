@@ -1,13 +1,17 @@
 package com.bitchat.android.features.voice
 
 import android.app.Application
+import android.content.Context
 import com.bitchat.android.groups.GroupIds
 import com.bitchat.android.mesh.GroupVoiceRoute
 import com.bitchat.android.mesh.MeshGroupTraffic
 import com.bitchat.android.mesh.MeshGroupTrafficHandler
+import com.bitchat.android.mesh.MeshService
 import com.bitchat.android.mesh.MessageHandler
 import com.bitchat.android.mesh.MessageHandlerDelegate
+import com.bitchat.android.mesh.PeerFingerprintManager
 import com.bitchat.android.mesh.PeerInfo
+import com.bitchat.android.model.BitchatFilePacket
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.BitchatMessageType
 import com.bitchat.android.model.NoisePayload
@@ -21,17 +25,28 @@ import com.bitchat.android.protocol.BitchatPacket
 import com.bitchat.android.protocol.MessageType
 import com.bitchat.android.protocol.SpecialRecipients
 import com.bitchat.android.services.AppStateStore
+import com.bitchat.android.services.ContactIdentityResolver
+import com.bitchat.android.services.ConversationRepository
+import com.bitchat.android.services.DataManager
+import com.bitchat.android.services.InMemoryConversationStorageCipher
+import com.bitchat.android.ui.ChatState
+import com.bitchat.android.ui.EnglishStrings
+import com.bitchat.android.ui.MessageManager
+import com.bitchat.android.ui.PrivateChatManager
 import com.bitchat.android.util.dataFromHexString
 import java.io.File
 import java.util.Base64
 import java.util.Date
+import java.util.UUID
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -40,11 +55,13 @@ import org.mockito.kotlin.any
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.never
+import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 
-/** Live voice spoken into a private group, from the decrypted frame to the conversation. */
+/** Live voice in private groups and from blocked people, from the frame to the conversation. */
 @RunWith(RobolectricTestRunner::class)
 class GroupLiveVoiceTest {
     private val application: Application = RuntimeEnvironment.getApplication()
@@ -55,15 +72,39 @@ class GroupLiveVoiceTest {
     private val group = GroupIds.peerID(groupID)
     private val burstID = ByteArray(8) { (it + 1).toByte() }
     private val frame = ByteArray(40) { 0x42 }
+    private val recording =
+        BitchatFilePacket("voice_0102030405060708.m4a", 3, "audio/mp4", byteArrayOf(1, 2, 3)).encode()!!
+    private val incomingDir = File(application.cacheDir, "files/incoming")
     private val delegate = mock<MessageHandlerDelegate>()
     private val handler = MessageHandler(myPeerID, application).also { it.delegate = delegate }
-    private val liveVoice = LiveVoiceManager.getInstance(application)
+    private val liveVoice = run {
+        // Every test gets its own storage; the shared instance would keep reading the first one's.
+        LiveVoiceManager::class.java.getDeclaredField("instance")
+            .apply { isAccessible = true }.set(null, null)
+        LiveVoiceManager.getInstance(application)
+    }
+    private val blockList = DataManager(application)
+    private val fingerprint = ContactIdentityResolver.fingerprintHex(noiseKey)
+    private val chatState = ChatState(TestScope())
+    private val privateChatManager = PrivateChatManager(
+        state = chatState,
+        messageManager = MessageManager(chatState),
+        dataManager = blockList,
+        noiseSessionDelegate = mock(),
+        strings = EnglishStrings
+    )
+    private val meshService = mock<MeshService>()
     private val groups = mock<MeshGroupTrafficHandler>()
 
     @Before
     fun setUp() {
+        PeerFingerprintManager.getInstance().clearAllFingerprints()
+        clearBlockedPrefs()
         AppStateStore.clear()
+        AppStateStore.initializeBlockedSenders(application)
+        LiveVoicePreferences.setEnabled(application, true)
         liveVoice.reset()
+        liveVoice.setAppForeground(false)
         liveVoice.clearVisibleConversation()
         whenever(delegate.getPeerNickname(talker)).thenReturn("mesh name")
         whenever(delegate.getBroadcastRecipient()).thenReturn(SpecialRecipients.BROADCAST)
@@ -75,8 +116,17 @@ class GroupLiveVoiceTest {
     @After
     fun tearDown() {
         MeshGroupTraffic.handler = null
+        liveVoice.livePlayerFactoryForTest = null
+        liveVoice.filePlayerFactoryForTest = null
+        liveVoice.setAppForeground(false)
+        liveVoice.clearVisibleConversation()
         liveVoice.reset()
+        PeerFingerprintManager.getInstance().clearAllFingerprints()
+        clearBlockedPrefs()
+        AppStateStore.setConversationRepositoryForTest(null)
         AppStateStore.clear()
+        LiveVoiceManager::class.java.getDeclaredField("instance")
+            .apply { isAccessible = true }.set(null, null)
     }
 
     @Test
@@ -267,6 +317,289 @@ class GroupLiveVoiceTest {
         assertFalse(liveVoice.absorbFinalizedGroupNote(group, note()))
     }
 
+    @Test
+    fun `a blocked person's direct voice and finished recording are dropped`() {
+        blockList.addBlockedUser(fingerprint)
+        val players = installLivePlayerSpy()
+        liveVoice.setAppForeground(true)
+        liveVoice.showDirectMessage(talker)
+
+        speak(start(groupID = null), frames(1, groupID = null), end(total = 1, groupID = null))
+        sendRecording()
+
+        assertTrue(players.isEmpty())
+        assertTrue(liveVoice.activeTalkers.value.isEmpty())
+        assertTrue(rows(talker).isEmpty())
+        assertTrue(burstFiles().isEmpty())
+        verify(delegate, never()).onMessageReceived(any())
+        verify(delegate).encryptForPeer(any(), eq(talker))
+    }
+
+    @Test
+    fun `a blocked person's public voice is relayed but never played or shown`() {
+        stubTalkerPeerInfo()
+        val players = installLivePlayerSpy()
+        blockList.addBlockedUser(fingerprint)
+        liveVoice.setAppForeground(true)
+        liveVoice.showPublicMesh()
+
+        assertTrue(publicVoice(start(groupID = null)))
+        assertTrue(publicVoice(frames(1, groupID = null)))
+        assertTrue(publicVoice(end(total = 1, groupID = null)))
+        assertTrue(players.isEmpty())
+        assertTrue(liveVoice.activeTalkers.value.isEmpty())
+        assertNull(liveVoice.activePublicTalker.value)
+        assertTrue(AppStateStore.publicMessages.value.isEmpty())
+
+        assertTrue(sendPublicRecording())
+        assertTrue(AppStateStore.publicMessages.value.isEmpty())
+        assertTrue(burstFiles().isEmpty())
+        verify(delegate, never()).onMessageReceived(any())
+    }
+
+    @Test
+    fun `blocking mid-burst stops a direct voice, removes its live row, and discards its recording`() {
+        val players = installLivePlayerSpy()
+        liveVoice.setAppForeground(true)
+        liveVoice.showDirectMessage(talker)
+
+        speak(start(groupID = null), frames(1, groupID = null))
+        assertEquals(1, players.size)
+        assertEquals(1, liveVoice.activeTalkers.value.size)
+        assertEquals(1, rows(talker).size)
+
+        blockTalker()
+        speak(frames(2, groupID = null), end(total = 2, groupID = null))
+        sendRecording()
+
+        verify(players.single()).stop()
+        assertTrue(liveVoice.activeTalkers.value.isEmpty())
+        assertTrue(liveVoice.liveMessageIDs.value.isEmpty())
+        assertTrue(rows(talker).isEmpty())
+        assertNull(AppStateStore.privateMessages.value[talker])
+        assertTrue(burstFiles().isEmpty())
+        verify(delegate, never()).onMessageReceived(any())
+    }
+
+    @Test
+    fun `blocking mid-burst stops a public voice, removes its live row, and keeps its recording refused after unblock`() {
+        stubTalkerPeerInfo()
+        val players = installLivePlayerSpy()
+        liveVoice.setAppForeground(true)
+        liveVoice.showPublicMesh()
+
+        assertTrue(publicVoice(start(groupID = null)))
+        assertTrue(publicVoice(frames(1, groupID = null)))
+        assertEquals(1, players.size)
+        assertEquals("mesh name", liveVoice.activePublicTalker.value)
+        assertEquals(1, AppStateStore.publicMessages.value.size)
+
+        // Persist the block first, then let a live frame arrive before public-message cleanup runs.
+        blockList.addBlockedUser(fingerprint)
+        assertTrue(publicVoice(frames(2, groupID = null)))
+        blockTalker()
+        assertTrue(publicVoice(end(total = 2, groupID = null)))
+        assertTrue(sendPublicRecording())
+
+        verify(players.single()).stop()
+        assertTrue(liveVoice.activeTalkers.value.isEmpty())
+        assertNull(liveVoice.activePublicTalker.value)
+        assertTrue(AppStateStore.publicMessages.value.isEmpty())
+        assertTrue(burstFiles().isEmpty())
+        verify(delegate, never()).onMessageReceived(any())
+
+        assertTrue(privateChatManager.unblockPeer(talker, meshService, announces = false))
+        assertFalse(AppStateStore.isSenderBlocked(talker))
+        assertTrue(AppStateStore.refusesPublicStream(talker, BitchatMessageType.Audio, "0102030405060708"))
+        val finalizedRecording = BitchatMessage(
+            sender = "mesh name",
+            content = File(incomingDir, "voice_0102030405060708.m4a").absolutePath,
+            type = BitchatMessageType.Audio,
+            timestamp = Date(),
+            senderPeerID = talker
+        )
+        assertFalse(AppStateStore.addPublicMessage(finalizedRecording))
+        assertTrue(AppStateStore.publicMessages.value.isEmpty())
+    }
+
+    @Test
+    fun `blocking mid-burst deletes a compacted transient group voice row from persistence`() = runBlocking {
+        val dbName = "group-live-voice-${UUID.randomUUID()}.db"
+        val repository = ConversationRepository(
+            context = application,
+            databaseName = dbName,
+            storageCipher = InMemoryConversationStorageCipher()
+        )
+        try {
+            AppStateStore.setConversationRepositoryForTest(repository)
+            AppStateStore.initializeBlockedSenders(application)
+
+            speak(start(), frames(1))
+            val transientRow = rows(group).single()
+            val partialFile = File(transientRow.content)
+            assertTrue(partialFile.exists())
+
+            val bobText = BitchatMessage(
+                id = "BOB-TEXT",
+                sender = "bob",
+                content = "still here",
+                timestamp = Date(transientRow.timestamp.time + 1_000L),
+                isPrivate = true,
+                recipientNickname = "Trip",
+                senderPeerID = "abcdef0123456789"
+            )
+            assertTrue(AppStateStore.addPrivateMessage(group, bobText))
+            AppStateStore.awaitConversationPersistence()
+            AppStateStore.releasePrivateConversationHistory(group)
+
+            assertEquals(listOf(bobText.id), rows(group).map { it.id })
+            assertEquals(1, liveVoice.activeTalkers.value.size)
+
+            blockTalker()
+            AppStateStore.awaitConversationPersistence()
+            assertTrue(AppStateStore.loadPrivateConversationHistory(group))
+
+            assertEquals(listOf(bobText.id), rows(group).map { it.id })
+            assertFalse(partialFile.exists())
+        } finally {
+            AppStateStore.setConversationRepositoryForTest(null)
+            application.deleteDatabase(dbName)
+        }
+    }
+
+    @Test
+    fun `blocking mid-burst stops a group stream, restores its existing note, and blocks internet claim`() {
+        val players = installLivePlayerSpy()
+        val existingNote = note()
+        AppStateStore.addPrivateMessage(group, existingNote)
+        liveVoice.setAppForeground(true)
+        liveVoice.showGroup(group)
+
+        speak(start(), frames(1))
+        assertEquals(1, players.size)
+        assertEquals(1, liveVoice.activeTalkers.value.size)
+        assertTrue(liveVoice.claimInternetGroupBurst(talker, group, "0203040506070809"))
+
+        blockTalker()
+
+        verify(players.single()).stop()
+        assertTrue(liveVoice.activeTalkers.value.isEmpty())
+        val restored = rows(group).single()
+        assertEquals(existingNote.id, restored.id)
+        assertEquals(existingNote.content, restored.content)
+        assertTrue(burstFiles().isEmpty())
+        assertFalse(liveVoice.claimInternetGroupBurst(talker, group, "030405060708090a"))
+    }
+
+    @Test
+    fun `blocking stops an active internet group playback and drains the next queued clip`() {
+        val otherTalker = "abcdef0123456789"
+        val fileHandles =
+            mutableListOf<Triple<File, WalkiePlaybackHandle, Pair<(Float) -> Unit, (Boolean, Long) -> Unit>>>()
+        liveVoice.filePlayerFactoryForTest = { file, onLevel, onFinished ->
+            mock<WalkiePlaybackHandle>().also { fileHandles += Triple(file, it, onLevel to onFinished) }
+        }
+        liveVoice.setAppForeground(true)
+        liveVoice.showGroup(group)
+
+        val aliceClip = writeIncomingClip("0203040506070809", byteArrayOf(1, 2, 3))
+        val bobClip = writeIncomingClip("030405060708090a", byteArrayOf(4, 5, 6))
+        assertTrue(liveVoice.playInternetGroupBurst(talker, "alice", group, "0203040506070809", aliceClip))
+        assertTrue(liveVoice.playInternetGroupBurst(otherTalker, "bob", group, "030405060708090a", bobClip))
+        val (_, aliceHandle, aliceCallbacks) = fileHandles.single()
+        aliceCallbacks.first(0.6f)
+        assertEquals(0.6f, liveVoice.playbackLevel.value)
+
+        blockTalker()
+
+        verify(aliceHandle).stop()
+        assertEquals(0f, liveVoice.playbackLevel.value)
+        assertEquals(listOf(aliceClip, bobClip), fileHandles.map { it.first })
+        assertEquals(listOf(otherTalker), liveVoice.activeTalkers.value.map { it.peerID })
+
+        aliceCallbacks.second(true, 100L)
+        verify(fileHandles[1].second, never()).stop()
+        assertEquals(listOf(otherTalker), liveVoice.activeTalkers.value.map { it.peerID })
+    }
+
+    @Test
+    fun `unblocked direct voice plays and absorbs, while late block cancels finalization and stops draining playback`() {
+        val players = installLivePlayerSpy()
+        liveVoice.setAppForeground(true)
+        liveVoice.showDirectMessage(talker)
+
+        val blockedBurst = ByteArray(8) { (it + 2).toByte() }
+        speak(
+            start(groupID = null, id = blockedBurst),
+            frames(1, groupID = null, id = blockedBurst),
+            frames(3, groupID = null, id = blockedBurst),
+            end(total = 3, groupID = null, id = blockedBurst)
+        )
+        assertEquals(1, players.size)
+        assertEquals(1, rows(talker).size)
+
+        blockList.addBlockedUser(fingerprint)
+        awaitEnd()
+
+        verify(players[0]).stop()
+        assertTrue(liveVoice.activeTalkers.value.isEmpty())
+        assertTrue(rows(talker).isEmpty())
+        assertTrue(burstFiles("0203040506070809").isEmpty())
+
+        clearBlockedPrefs()
+        speak(start(groupID = null), frames(1, groupID = null), end(total = 1, groupID = null))
+        sendRecording()
+
+        assertEquals(2, players.size)
+        assertTrue(liveVoice.activeTalkers.value.isEmpty())
+        val absorbed = rows(talker).single()
+        assertTrue(File(absorbed.content).exists())
+        verify(players[1], never()).stop()
+
+        blockTalker()
+        verify(players[1]).stop()
+        assertEquals(listOf(absorbed), rows(talker))
+    }
+
+    private fun blockTalker() {
+        PeerFingerprintManager.getInstance().storeFingerprintForPeer(talker, noiseKey)
+        assertTrue(privateChatManager.blockPeer(talker, meshService, announces = false))
+    }
+
+    private fun clearBlockedPrefs() {
+        application.getSharedPreferences("bitchat_prefs", Context.MODE_PRIVATE).edit()
+            .remove("blocked_users")
+            .commit()
+    }
+
+    private fun stubTalkerPeerInfo() {
+        whenever(delegate.getPeerInfo(talker)).thenReturn(
+            PeerInfo(talker, "mesh name", true, true, noiseKey, ByteArray(32), true, 0L)
+        )
+    }
+
+    private fun installLivePlayerSpy(): MutableList<LivePlaybackHandle> =
+        mutableListOf<LivePlaybackHandle>().also { players ->
+            liveVoice.livePlayerFactoryForTest = { _, _ -> mock<LivePlaybackHandle>().also(players::add) }
+        }
+
+    private fun writeIncomingClip(burstHex: String, bytes: ByteArray): File =
+        File(incomingDir.apply { mkdirs() }, "voice_$burstHex.m4a").apply { writeBytes(bytes) }
+
+    private fun burstFiles(burstHex: String = "0102030405060708"): List<File> =
+        incomingDir.listFiles().orEmpty().filter { it.name.contains(burstHex) }
+
+    private fun publicVoice(payload: ByteArray): Boolean =
+        handler.handlePublicVoiceFrame(
+            RoutedPacket(packet(MessageType.VOICE_FRAME, SpecialRecipients.BROADCAST, payload), talker)
+        )
+
+    private fun sendPublicRecording(): Boolean = runBlocking {
+        handler.handleMessage(
+            RoutedPacket(packet(MessageType.FILE_TRANSFER, SpecialRecipients.BROADCAST, recording), talker)
+        )
+    }
+
     /** Waits until the receiver gives up on the missing packets. */
     private fun awaitEnd() = runBlocking {
         withTimeout(10_000) { liveVoice.activeTalkers.first { it.isEmpty() } }
@@ -275,28 +608,37 @@ class GroupLiveVoiceTest {
     private fun rows(conversationID: String) =
         AppStateStore.privateMessages.value[conversationID].orEmpty()
 
-    private fun start(groupID: ByteArray? = this.groupID) =
-        burst(0, VoiceBurstPacket.Kind.Start(VoiceBurstCodec.AAC_LC_16K_MONO), groupID)
+    private fun start(groupID: ByteArray? = this.groupID, id: ByteArray = burstID) =
+        burst(0, VoiceBurstPacket.Kind.Start(VoiceBurstCodec.AAC_LC_16K_MONO), groupID, id)
 
-    private fun frames(sequence: Int, groupID: ByteArray? = this.groupID) =
-        burst(sequence, VoiceBurstPacket.Kind.Frames(listOf(frame)), groupID)
+    private fun frames(sequence: Int, groupID: ByteArray? = this.groupID, id: ByteArray = burstID) =
+        burst(sequence, VoiceBurstPacket.Kind.Frames(listOf(frame)), groupID, id)
 
-    private fun end(total: Int) = burst(total + 1, VoiceBurstPacket.Kind.End(total, 64L), groupID)
+    private fun end(total: Int, groupID: ByteArray? = this.groupID, id: ByteArray = burstID) =
+        burst(total + 1, VoiceBurstPacket.Kind.End(total, 64L), groupID, id)
 
-    private fun burst(sequence: Int, kind: VoiceBurstPacket.Kind, groupID: ByteArray?) =
-        VoiceBurstPacket.create(burstID, sequence, kind, groupID)!!.encode()
+    private fun burst(
+        sequence: Int,
+        kind: VoiceBurstPacket.Kind,
+        groupID: ByteArray?,
+        id: ByteArray = burstID
+    ) = VoiceBurstPacket.create(id, sequence, kind, groupID)!!.encode()
 
     /** Delivers decrypted live voice frames as they come out of the talker's Noise session. */
-    private fun speak(vararg frames: ByteArray) = frames.forEach { payload ->
+    private fun speak(vararg frames: ByteArray) =
+        frames.forEach { receiveDirect(NoisePayloadType.VOICE_FRAME, it) }
+
+    /** Delivers the finished recording that follows a direct burst. */
+    private fun sendRecording() = receiveDirect(NoisePayloadType.FILE_TRANSFER, recording)
+
+    private fun receiveDirect(type: NoisePayloadType, payload: ByteArray) {
         whenever(delegate.decryptFromPeer(any(), eq(talker))).thenReturn(
             NoiseDecryptionResult(
-                NoisePayload(NoisePayloadType.VOICE_FRAME, payload).encode(),
+                NoisePayload(type, payload).encode(),
                 AuthenticatedNoiseSession(noiseKey, ByteArray(32) { 0x5D })
             )
         )
-        val packet = packet(
-            MessageType.NOISE_ENCRYPTED, myPeerID.dataFromHexString()!!, byteArrayOf(1)
-        )
+        val packet = packet(MessageType.NOISE_ENCRYPTED, myPeerID.dataFromHexString()!!, byteArrayOf(1))
         runBlocking { handler.handleNoiseEncrypted(RoutedPacket(packet, talker)) }
     }
 

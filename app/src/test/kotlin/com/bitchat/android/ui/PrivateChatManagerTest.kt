@@ -8,7 +8,6 @@ import com.bitchat.android.mesh.MeshService
 import com.bitchat.android.mesh.PeerFingerprintManager
 import com.bitchat.android.mesh.PeerInfo
 import com.bitchat.android.model.BitchatMessage
-import com.bitchat.android.nostr.GeohashAliasRegistry
 import com.bitchat.android.nostr.GeohashConversationRegistry
 import com.bitchat.android.nostr.NostrIdentity
 import com.bitchat.android.nostr.NostrPeerInteropStore
@@ -61,7 +60,8 @@ class PrivateChatManagerTest {
             state = state,
             messageManager = MessageManager(state),
             dataManager = dataManager,
-            noiseSessionDelegate = mock()
+            noiseSessionDelegate = mock(),
+            strings = EnglishStrings
         )
     }
 
@@ -73,7 +73,6 @@ class PrivateChatManagerTest {
         runCatching { FavoritesPersistenceService.resetForTesting() }
         NostrPeerInteropStore.shared.resetForTesting()
         GeohashConversationRegistry.clear()
-        GeohashAliasRegistry.clear()
         PeerFingerprintManager.getInstance().clearAllFingerprints()
         DataManager(RuntimeEnvironment.getApplication()).clearAllData()
         AppStateStore.clear()
@@ -102,31 +101,40 @@ class PrivateChatManagerTest {
     }
 
     @Test
-    fun `headless Nostr processing stores messages without retaining UI unread work`() {
-        val headlessManager = PrivateChatManager(
-            state = state,
-            messageManager = MessageManager(state),
-            dataManager = DataManager(RuntimeEnvironment.getApplication()),
-            noiseSessionDelegate = mock(),
-            trackUnreadMessages = false
+    fun `a Nostr message is unread as soon as it is stored`() {
+        val app = RuntimeEnvironment.getApplication()
+        val dbName = "headless-nostr-${UUID.randomUUID()}.db"
+        val repo = com.bitchat.android.services.ConversationRepository(
+            context = app,
+            databaseName = dbName,
+            storageCipher = InMemoryConversationStorageCipher()
         )
-        val message = BitchatMessage(
-            id = "background-nostr-message",
-            sender = "alice",
-            content = "background",
-            timestamp = Date(1),
-            isPrivate = true,
-            senderPeerID = "nostr_background"
-        )
-
-        headlessManager.handleIncomingPrivateMessage(
-            message = message,
-            suppressUnread = false,
-            origin = PrivateMessageOrigin.NOSTR
-        )
-
-        assertEquals(listOf(message), AppStateStore.privateMessages.value["nostr_background"])
-        assertTrue(state.getUnreadPrivateMessagesValue().isEmpty())
+        AppStateStore.setConversationRepositoryForTest(repo)
+        try {
+            val message = BitchatMessage(
+                id = "background-nostr-durable",
+                sender = "alice",
+                content = "hello over nostr",
+                timestamp = Date(1),
+                isPrivate = true,
+                senderPeerID = "nostr_background_durable"
+            )
+            val admitted = kotlinx.coroutines.runBlocking {
+                manager.handleIncomingPrivateMessageDurably(
+                    message = message,
+                    suppressUnread = false,
+                    origin = PrivateMessageOrigin.NOSTR
+                )
+            }
+            assertTrue(admitted)
+            assertEquals(
+                mapOf("nostr_background_durable" to setOf("background-nostr-durable")),
+                AppStateStore.unreadPrivateMessageIDs.value
+            )
+        } finally {
+            AppStateStore.setConversationRepositoryForTest(null)
+            app.deleteDatabase(dbName)
+        }
     }
 
     @Test
@@ -168,29 +176,6 @@ class PrivateChatManagerTest {
     }
 
     @Test
-    fun `opening canonical unread conversation clears all source aliases`() {
-        val canonicalID = "contact_alice"
-        val nostrAlias = "nostr_0123456789abcdef"
-        val meshAlias = "0123456789abcdef"
-        val unrelatedConversation = "other-contact"
-        val meshService = mock<MeshService>()
-        state.setUnreadPrivateMessages(
-            setOf(canonicalID, nostrAlias, meshAlias, unrelatedConversation)
-        )
-
-        manager.startPrivateChat(
-            peerID = canonicalID,
-            meshService = meshService,
-            unreadAliases = setOf(canonicalID, nostrAlias, meshAlias)
-        )
-
-        assertEquals(
-            setOf(unrelatedConversation),
-            state.getUnreadPrivateMessagesValue()
-        )
-    }
-
-    @Test
     fun `opening chat skips messages whose receipt send already completed`() {
         val noiseKey = ByteArray(32) { 8 }
         val meshPeerID = ContactIdentityResolver.peerIdForNoiseKey(noiseKey)
@@ -214,7 +199,8 @@ class PrivateChatManagerTest {
             messageManager = MessageManager(state),
             dataManager = DataManager(RuntimeEnvironment.getApplication()),
             noiseSessionDelegate = mock(),
-            hasReadReceiptBeenSent = { it == oldMessage.id }
+            hasReadReceiptBeenSent = { it == oldMessage.id },
+            strings = EnglishStrings
         )
         state.setNickname("bob")
         state.setPrivateChats(mapOf(conversationID to listOf(oldMessage, unreadMessage)))
@@ -265,7 +251,7 @@ class PrivateChatManagerTest {
     }
 
     @Test
-    fun `blockPeer cancels pending outbox messages for blocked peer while preserving other peers`() {
+    fun `blockPeer cancels outbox messages and removes public messages of blocked peer while preserving other peers`() {
         val app = RuntimeEnvironment.getApplication()
         val blockedKey = ByteArray(32) { 0x31 }
         val otherKey = ByteArray(32) { 0x32 }
@@ -301,6 +287,15 @@ class PrivateChatManagerTest {
         )
         PeerFingerprintManager.getInstance().storeFingerprintForPeer(blockedPeerID, blockedKey)
 
+        val blockedFingerprint = ContactIdentityResolver.fingerprintHex(blockedKey)
+        AppStateStore.setConversationRepositoryForTest(null) {
+            it.senderPeerID == blockedPeerID && dataManager.isUserBlocked(blockedFingerprint)
+        }
+        listOf(blockedPeerID, otherPeerID).forEach { peerID ->
+            AppStateStore.addPublicMessage(
+                BitchatMessage(sender = "x", content = peerID, timestamp = Date(), senderPeerID = peerID)
+            )
+        }
         val outboxFile = File(app.cacheDir, "pcm-block-outbox-${UUID.randomUUID()}.sealed")
         try {
             MessageRouter.disableSchedulerForTesting = true
@@ -321,7 +316,12 @@ class PrivateChatManagerTest {
 
             assertTrue(manager.blockPeer(blockedPeerID, meshService))
             assertEquals(1, router.pendingMessageCount())
+            assertEquals(
+                listOf(otherPeerID),
+                AppStateStore.publicMessages.value.mapNotNull { it.senderPeerID }
+            )
         } finally {
+            AppStateStore.setConversationRepositoryForTest(null)
             outboxFile.delete()
             File(outboxFile.path + ".tmp").delete()
         }
@@ -405,7 +405,7 @@ class PrivateChatManagerTest {
 
         val geoIdentity = NostrIdentity.generate()
         val geoAlias = "nostr_${geoIdentity.publicKeyHex.take(16)}"
-        GeohashAliasRegistry.put(geoAlias, geoIdentity.publicKeyHex)
+        GeohashConversationRegistry.set(geoAlias, "zzzzzz", geoIdentity.publicKeyHex)
 
         val accountIdentity = NostrIdentity.generate()
         val accountAlias = "nostr_${accountIdentity.publicKeyHex.take(16)}"
@@ -430,7 +430,7 @@ class PrivateChatManagerTest {
         dataManager.addGeohashBlockedUser(favNostrIdentity.publicKeyHex)
         dataManager.addGeohashBlockedUser(directIdentity.publicKeyHex)
 
-        assertTrue("GeohashAliasRegistry alias must report blocked", manager.isPeerBlocked(geoAlias))
+        assertTrue("Geohash DM alias must report blocked", manager.isPeerBlocked(geoAlias))
         assertTrue("AccountNostrConversations alias must report blocked", manager.isPeerBlocked(accountAlias))
         assertTrue("ContactDirectory nostrPubkey must report blocked", manager.isPeerBlocked(favContactID))
         assertTrue("Direct 64-hex Nostr pubkey must report blocked", manager.isPeerBlocked(directIdentity.publicKeyHex))

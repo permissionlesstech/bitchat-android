@@ -39,13 +39,13 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.bitchat.android.R
 import com.bitchat.android.core.ui.component.paper.PaperCard
 import com.bitchat.android.core.ui.component.paper.PaperDivider
 import com.bitchat.android.core.ui.component.paper.PaperIcons
+import com.bitchat.android.core.ui.component.paper.PaperReveal
 import com.bitchat.android.core.ui.component.paper.PaperRow
 import com.bitchat.android.core.ui.component.paper.PaperRowIcon
 import com.bitchat.android.core.ui.component.paper.PaperRowIconInset
@@ -63,7 +63,8 @@ fun ProfileScreen(
     onDismiss: () -> Unit,
     onScan: () -> Unit,
     onOpenSettings: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onInviteFriends: () -> Unit = {}
 ) {
     val palette = LocalPaperPalette.current
     val nickname by viewModel.nickname.collectAsStateWithLifecycle()
@@ -75,7 +76,7 @@ fun ProfileScreen(
             BitchatSheetTopBar(
                 onClose = onDismiss,
                 title = { BitchatSheetTitle(text = stringResource(R.string.profile_title)) },
-                backgroundAlpha = if (scrollState.value > 0) 1f else 0f,
+                backgroundAlpha = rememberTopBarAlpha { scrollState.value > 0 },
                 modifier = Modifier.zIndex(1f)
             )
             Column(
@@ -93,20 +94,19 @@ fun ProfileScreen(
                 Spacer(Modifier.height(16.dp))
                 NicknameField(nickname = nickname, onSave = viewModel::setNickname)
 
-                if (qrString.isNotBlank()) {
-                    Spacer(Modifier.height(PaperSpacing.Group))
-                    QrCard(data = qrString, size = 190.dp)
-                    Spacer(Modifier.height(12.dp))
-                    Text(
-                        text = stringResource(R.string.verify_my_qr_title),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = palette.inkMuted,
-                        textAlign = TextAlign.Center
-                    )
+                PaperReveal(qrString.ifBlank { null }) { data ->
+                    QrCard(data = data, nickname = nickname, modifier = Modifier.padding(top = PaperSpacing.Group))
                 }
 
                 Spacer(Modifier.height(PaperSpacing.Group))
                 PaperCard(modifier = Modifier.fillMaxWidth()) {
+                    PaperRow(
+                        title = stringResource(R.string.friend_invite_title),
+                        leading = { PaperRowIcon(icon = PaperIcons.UserPlus) },
+                        trailing = { RowChevron() },
+                        onClick = onInviteFriends
+                    )
+                    PaperDivider(startInset = PaperRowIconInset)
                     PaperRow(
                         title = stringResource(R.string.verify_scan_someone),
                         leading = { PaperRowIcon(icon = PaperIcons.ScanQrCode) },

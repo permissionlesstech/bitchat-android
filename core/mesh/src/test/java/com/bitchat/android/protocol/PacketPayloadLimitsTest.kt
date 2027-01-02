@@ -27,8 +27,10 @@ class PacketPayloadLimitsTest {
         MessageType.NOISE_HANDSHAKE.value,
         MessageType.REQUEST_SYNC.value,
         MessageType.VOICE_FRAME.value,
+        MessageType.VIDEO_FRAME.value,
         0x04u, // courier envelope (iOS only)
-        0x23u, // board post (iOS only)
+        MessageType.BOARD_POST.value,
+        MessageType.CREW_BEACON.value,
         0x25u, // group message (iOS only)
         0x28u, // Nostr carrier (iOS only)
         0x7Fu // unassigned: future types keep a v1 frame's worth
@@ -43,6 +45,7 @@ class PacketPayloadLimitsTest {
         assertEquals(64 * 1024, PacketPayloadLimits.maxPayloadBytes(0x04u))
         assertEquals(64 * 1024, PacketPayloadLimits.maxPayloadBytes(0x28u))
         assertEquals(4 * 1024, PacketPayloadLimits.maxPayloadBytes(0x26u))
+        assertEquals(4 * 1024, PacketPayloadLimits.maxPayloadBytes(MessageType.CREW_BEACON.value))
         assertEquals(128 * 1024, PacketPayloadLimits.maxPayloadBytes(0x7Fu))
         assertEquals(32, PacketPayloadLimits.maxDeflateRatio(MessageType.FILE_TRANSFER.value))
         assertEquals(32, PacketPayloadLimits.maxDeflateRatio(MessageType.NOISE_ENCRYPTED.value))

@@ -8,7 +8,6 @@ import com.bitchat.android.mesh.MeshService
 import com.bitchat.android.mesh.PeerInfo
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.DeliveryStatus
-import com.bitchat.android.nostr.GeohashAliasRegistry
 import com.bitchat.android.nostr.GeohashConversationRegistry
 import com.bitchat.android.nostr.NostrIdentity
 import com.bitchat.android.nostr.NostrPeerInteropStore
@@ -108,7 +107,6 @@ class MessageRouterTest {
         runCatching { FavoritesPersistenceService.resetForTesting() }
         NostrPeerInteropStore.shared.resetForTesting()
         GeohashConversationRegistry.clear()
-        GeohashAliasRegistry.clear()
         DataManager(context).clearAllData()
         AppStateStore.clear()
     }
@@ -916,8 +914,7 @@ class MessageRouterTest {
         val nostrRouter = createRouterWithMocks(nostrTransport = nostrTransport, nostrReady = { true })
         val blockedPubkey = "a1b2c3d4e5f60718".repeat(4)
         val alias = "nostr_${blockedPubkey.take(16)}"
-        GeohashConversationRegistry.set(alias, "s000")
-        GeohashAliasRegistry.put(alias, blockedPubkey)
+        GeohashConversationRegistry.set(alias, "s000", blockedPubkey)
 
         // Unblocked geohash DM routes normally via Nostr.
         assertEquals(
@@ -1636,6 +1633,25 @@ class MessageRouterTest {
 
         assertEquals(listOf("msg-wipe-1"), sentIds)
         assertEquals(0, testRouter.pendingMessageCount())
+    }
+
+    /** The composer's reach disc mirrors this decision in `personReach`. */
+    @Test
+    fun `connected mutual favorite goes over Nostr until the mesh session is established`() {
+        val nostrTransport = mock<NostrTransport>()
+        setupMutualFavoriteWithNostr(noiseKey, peerID, "peer")
+        var nostrOnline = true
+        val testRouter = createRouterWithMocks(nostrTransport = nostrTransport, nostrReady = { nostrOnline })
+
+        peerConnectedNoSession()
+        assertEquals(MessageRouter.RouteResult.NOSTR, testRouter.sendPrivate("a", peerID, "peer", "msg-pending"))
+
+        nostrOnline = false
+        assertEquals(MessageRouter.RouteResult.QUEUED, testRouter.sendPrivate("b", peerID, "peer", "msg-queued"))
+
+        nostrOnline = true
+        peerReady()
+        assertEquals(MessageRouter.RouteResult.MESH, testRouter.sendPrivate("c", peerID, "peer", "msg-ready"))
     }
 
     private fun setupMutualFavoriteWithNostr(

@@ -2,6 +2,7 @@ package com.bitchat.android.services
 
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.DeliveryStatus
+import com.bitchat.android.model.MessageAuthor
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -60,6 +61,37 @@ class AppStateStoreTest {
         AppStateStore.addPublicMessage(second)
 
         assertEquals(listOf(first, second), AppStateStore.publicMessages.value)
+    }
+
+    @Test
+    fun `status of a sent photo stays with its public or channel message`() {
+        val public = BitchatMessage(id = "public", sender = "me", content = "photo", timestamp = Date(1))
+        val channel = BitchatMessage(id = "channel", sender = "me", content = "photo", timestamp = Date(2))
+        val failed = DeliveryStatus.Failed("not sent")
+        AppStateStore.addPublicMessage(public)
+        AppStateStore.addChannelMessage("#test", channel)
+
+        AppStateStore.setTimelineMessageStatus("public", failed)
+        AppStateStore.setTimelineMessageStatus("channel", failed)
+
+        assertEquals(listOf(public.copy(deliveryStatus = failed)), AppStateStore.publicMessages.value)
+        assertEquals(
+            listOf(channel.copy(deliveryStatus = failed)),
+            AppStateStore.channelMessages.value["#test"]
+        )
+    }
+
+    @Test
+    fun `removed channel message is gone from its channel only`() {
+        val removed = BitchatMessage(id = "removed", sender = "me", content = "photo", timestamp = Date(1))
+        val kept = BitchatMessage(id = "kept", sender = "me", content = "hello", timestamp = Date(2))
+        AppStateStore.addChannelMessage("#test", removed)
+        AppStateStore.addChannelMessage("#other", kept)
+
+        AppStateStore.removeChannelMessage("removed")
+
+        assertEquals(emptyList<BitchatMessage>(), AppStateStore.channelMessages.value["#test"])
+        assertEquals(listOf(kept), AppStateStore.channelMessages.value["#other"])
     }
 
     @Test
@@ -157,7 +189,7 @@ class AppStateStoreTest {
     }
 
     @Test
-    fun `restored unread and nickname state canonicalize with message aliases`() {
+    fun `restored chats and nicknames canonicalize with message aliases`() {
         val noiseKeyHex = "02".repeat(32)
         val contactID = ContactIdentityResolver.contactConversationIdForNoiseKey(
             ByteArray(32) { 2 }
@@ -173,16 +205,13 @@ class AppStateStoreTest {
         AppStateStore.restorePrivateConversations(
             PersistedConversationSnapshot(
                 chats = mapOf(noiseKeyHex to listOf(message)),
-                readMessageIDs = emptySet(),
                 arrivalOrder = listOf(message.id),
                 deletedMessageIDs = emptySet(),
-                displayNames = mapOf(noiseKeyHex to "Alice Renamed"),
-                unreadCounts = mapOf(noiseKeyHex to 1)
+                displayNames = mapOf(noiseKeyHex to "Alice Renamed")
             )
         )
 
         assertEquals(setOf(contactID), AppStateStore.privateMessages.value.keys)
-        assertEquals(mapOf(contactID to 1), AppStateStore.unreadPrivateMessageCounts.value)
         assertEquals(
             mapOf(contactID to "Alice Renamed"),
             AppStateStore.privateConversationDisplayNames.value
@@ -216,12 +245,11 @@ class AppStateStoreTest {
     }
 
     @Test
-    fun `a message that learns its shared ID keeps its place and read state`() {
+    fun `a message that learns its shared ID keeps its place`() {
         val before = privateMessage("before")
         val live = privateMessage("live-note")
         val after = privateMessage("after")
         listOf(before, live, after).forEach { AppStateStore.addPrivateMessage("peer-a", it) }
-        AppStateStore.markPrivateMessageRead(live.id)
         val final = live.copy(id = "media-00112233445566778899aabbccddeeff", content = "final.m4a")
 
         AppStateStore.replacePrivateMessage("peer-a", live.id, final)
@@ -230,8 +258,6 @@ class AppStateStoreTest {
             listOf(before, final, after),
             AppStateStore.privateMessages.value.values.single()
         )
-        assertTrue(AppStateStore.isPrivateMessageRead(final.id))
-        assertFalse(AppStateStore.isPrivateMessageRead(live.id))
         assertTrue(AppStateStore.hasSeenMessage(final.id))
     }
 
@@ -244,6 +270,38 @@ class AppStateStoreTest {
         AppStateStore.replacePrivateMessage("peer-a", "missing", replacement)
 
         assertEquals(listOf(existing, replacement), AppStateStore.privateMessages.value.values.single())
+    }
+
+    @Test
+    fun `replacePrivateMessage ignores a replacement ID already stored in another conversation`() {
+        val victim = privateMessage("shared-id")
+        val live = privateMessage("live-1").copy(sender = "mallory")
+        AppStateStore.addPrivateMessage("peer-alice", victim)
+        AppStateStore.addPrivateMessage("peer-mallory", live)
+
+        AppStateStore.replacePrivateMessage(
+            "peer-mallory",
+            live.id,
+            victim.copy(sender = "mallory", content = "forged")
+        )
+
+        assertEquals(listOf(victim), AppStateStore.privateMessages.value.getValue("peer-alice"))
+        assertEquals(listOf(live), AppStateStore.privateMessages.value.getValue("peer-mallory"))
+    }
+
+    @Test
+    fun `upsertPrivateMessage ignores a message ID already stored in another conversation`() {
+        val victim = privateMessage("shared-id")
+        AppStateStore.addPrivateMessage("peer-alice", victim, forceRead = false)
+
+        AppStateStore.upsertPrivateMessage(
+            "peer-mallory",
+            victim.copy(sender = "mallory", content = "forged"),
+            forceRead = true
+        )
+
+        assertEquals(listOf(victim), AppStateStore.privateMessages.value.getValue("peer-alice"))
+        assertFalse("peer-mallory" in AppStateStore.privateMessages.value)
     }
 
     @Test
@@ -364,6 +422,38 @@ class AppStateStoreTest {
     }
 
     @Test
+    fun `someone who takes our nickname is still somebody else`() {
+        AppStateStore.setNickname("me")
+
+        AppStateStore.addPrivateMessage("peer-a", from("peer-a", sender = "me"))
+
+        assertEquals("me", AppStateStore.privateConversationDisplayNames.value["peer-a"])
+    }
+
+    @Test
+    fun `a message we sent under an earlier name does not name the chat`() {
+        // As an older version stored it: nothing says that it is ours.
+        AppStateStore.addPrivateMessage("peer-a", from("my-peer-id", sender = "earlier"), forceRead = true)
+        AppStateStore.setNickname("me")
+
+        runBlocking {
+            AppStateStore.addPrivateMessageDurably(
+                "peer-a", from("my-peer-id", sender = "me").copy(author = MessageAuthor.Me), forceRead = false
+            )
+        }
+
+        assertEquals(null, AppStateStore.privateConversationDisplayNames.value["peer-a"])
+    }
+
+    private fun from(senderPeerID: String, sender: String) = BitchatMessage(
+        sender = sender,
+        content = "synthetic",
+        timestamp = Date(1),
+        isPrivate = true,
+        senderPeerID = senderPeerID
+    )
+
+    @Test
     fun `long lived process applies the same bounded private history policy`() {
         AppStateStore.setNickname("me")
         repeat(ConversationDatabase.MAX_MESSAGES_PER_CONVERSATION) { index ->
@@ -396,7 +486,7 @@ class AppStateStoreTest {
     }
 
     @Test
-    fun `private message admission is atomic and can durably classify known read messages`() {
+    fun `private message admission is atomic`() {
         val message = BitchatMessage(
             id = "same-transport-message",
             sender = "alice",
@@ -405,11 +495,10 @@ class AppStateStoreTest {
             isPrivate = true
         )
 
-        assertTrue(AppStateStore.addPrivateMessage("peer-a", message, forceRead = true))
+        assertTrue(AppStateStore.addPrivateMessage("peer-a", message))
         assertFalse(AppStateStore.addPrivateMessage("peer-a", message))
 
         assertEquals(1, AppStateStore.privateMessages.value.getValue("peer-a").size)
-        assertTrue(AppStateStore.isPrivateMessageRead(message.id))
     }
 
     @Test

@@ -25,13 +25,13 @@ class GroupChatSession @Inject constructor(
 ) {
     val groups: StateFlow<List<BitchatGroup>> = groupRuntime.groups
 
-    /** [onAccepted] gets false when the message was refused, so that its draft can be kept. */
+    /** [onAccepted] gets false when the message was refused; the chat then says why. */
     fun sendGroupMessage(
         content: String,
         groupPeerID: String,
         onAccepted: (Boolean) -> Unit = {}
     ) {
-        sessionScope.scope.launch { onAccepted(groupRuntime.send(content, groupPeerID)) }
+        sessionScope.scope.launchSend(onAccepted) { groupRuntime.send(content, groupPeerID) }
     }
 
     /** Sends [message], which the group's conversation already shows as failed, once more. */
@@ -92,6 +92,14 @@ class GroupChatSession @Inject constructor(
     fun liveVoiceTarget(groupPeerID: String) = groupRuntime.liveVoiceTarget(groupPeerID)
 
     fun liveListenerCount(groupPeerID: String) = groupRuntime.liveListenerCount(groupPeerID)
+
+    fun internetListenerCount(groupPeerID: String) = groupRuntime.internetListenerCount(groupPeerID)
+
+    fun internetOnlyListenerCount(groupPeerID: String) =
+        groupRuntime.internetOnlyListenerCount(groupPeerID)
+
+    fun canReachWalkieOverInternet(groupPeerID: String) =
+        groupRuntime.canReachWalkieOverInternet(groupPeerID)
 
     fun prepareLiveVoice(groupPeerID: String) = groupRuntime.prepareLiveVoice(groupPeerID)
 }

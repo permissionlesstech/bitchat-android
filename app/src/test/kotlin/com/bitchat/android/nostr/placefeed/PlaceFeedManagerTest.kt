@@ -25,6 +25,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.util.concurrent.CopyOnWriteArrayList
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class PlaceFeedManagerTest {
@@ -47,20 +48,24 @@ class PlaceFeedManagerTest {
         var liveTokenValid: Boolean = true
     ) {
         val relayConnectedFlow = MutableStateFlow(relaysConnected)
-        val sentEvents = mutableListOf<Pair<NostrEvent, List<String>>>()
-        val defaultRelayEvents = mutableListOf<NostrEvent>()
+        // Appended to by the manager's thread while a test looks through them.
+        val sentEvents = CopyOnWriteArrayList<Pair<NostrEvent, List<String>>>()
+        val defaultRelayEvents = CopyOnWriteArrayList<NostrEvent>()
         val meshUplinks = mutableListOf<Triple<NostrEvent, String, Long?>>()
         val gatewayDownlinks = mutableListOf<Triple<NostrEvent, String, Long?>>()
         val ownPostEngagements = mutableListOf<PlaceFeedEngagementEvent>()
         val blockedPubkeys = mutableSetOf<String>()
         /** Cells whose relays were connected before publishing, with the live token used. */
-        val connectedCells = mutableListOf<Pair<String, Long?>>()
+        val connectedCells = CopyOnWriteArrayList<Pair<String, Long?>>()
         val subscribedFilters = mutableListOf<NostrFilter>()
-        val unsubscribedIds = mutableListOf<String>()
+        val unsubscribedIds = CopyOnWriteArrayList<String>()
         var lastEventHandler: ((NostrEvent) -> Unit)? = null
         /** When set, identity lookups block on it (on [ioOverride]) to hold a publish mid-flight. */
         var identityGate: java.util.concurrent.CountDownLatch? = null
         var ioOverride: CoroutineDispatcher? = null
+        var onSend: (() -> Unit)? = null
+        /** The cell whose identity cannot be read, so that a post there fails. */
+        var brokenIdentityCell: String? = null
         /** When true, each cell gets its own synthetic persona instead of one shared key. */
         var perCellPersonas: Boolean = false
         private val eoseHandlers = mutableListOf<() -> Unit>()
@@ -89,11 +94,15 @@ class PlaceFeedManagerTest {
                     id
                 },
                 unsubscribe = { id -> unsubscribedIds.add(id) },
-                sendEvent = { event, urls, _ -> sentEvents.add(event to urls) },
+                sendEvent = { event, urls, _ ->
+                    sentEvents.add(event to urls)
+                    onSend?.invoke()
+                },
                 connectRelaysForCell = { cell, token -> connectedCells.add(cell to token) },
                 sendToDefaultRelays = { event, _ -> defaultRelayEvents.add(event) },
                 deriveIdentity = { cell ->
                     identityGate?.await(5, java.util.concurrent.TimeUnit.SECONDS)
+                    check(cell != brokenIdentityCell)
                     if (perCellPersonas) NostrIdentity.fromSeed("synthetic-persona-$cell") else placeId
                 },
                 publicIdentity = { publicId },
@@ -795,6 +804,62 @@ class PlaceFeedManagerTest {
     }
 
     @Test
+    fun openingAnotherPlaceDuringTheSendStillReportsThePostAsSent() = runTest {
+        val dispatcher = UnconfinedTestDispatcher(testScheduler)
+        val harness = Harness(backgroundScope, dispatcher)
+        val manager = harness.createManager(placeIdentity, publicIdentity)
+        manager.openPlace(syntheticGeohash, isLiveDerived = false)
+
+        // The user moves on just as the event leaves.
+        harness.onSend = { manager.openPlace("s0", isLiveDerived = false) }
+        val done = CompletableDeferred<Boolean>()
+        manager.sendPost(
+            content = "Synthetic parting post",
+            nickname = "maple",
+            identityMode = PostingIdentityMode.PLACE_PERSONA,
+            powDifficulty = 0,
+            onComplete = { done.complete(it) }
+        )
+
+        assertTrue(awaitReal(done))
+        assertEquals("s0", manager.target.value?.geohash)
+        assertTrue(manager.posts.value.isEmpty())
+        assertNull(manager.error.value)
+    }
+
+    @Test
+    fun aPostThatFailsAfterOpeningAnotherPlaceShowsNoErrorThere() = runTest {
+        val dispatcher = UnconfinedTestDispatcher(testScheduler)
+        val harness = Harness(backgroundScope, dispatcher)
+        harness.ioOverride = Dispatchers.Default
+        val manager = harness.createManager(placeIdentity, publicIdentity)
+        manager.openPlace(syntheticGeohash, isLiveDerived = false)
+        awaitCondition { manager.ownPlacePubkey.value != null }
+        harness.brokenIdentityCell = syntheticGeohash
+
+        suspend fun sendAndThen(whileSending: () -> Unit) {
+            val gate = java.util.concurrent.CountDownLatch(1)
+            harness.identityGate = gate
+            val done = CompletableDeferred<Boolean>()
+            manager.sendPost(
+                content = "Synthetic failing post",
+                nickname = "maple",
+                identityMode = PostingIdentityMode.PLACE_PERSONA,
+                powDifficulty = 0,
+                onComplete = { done.complete(it) }
+            )
+            whileSending()
+            gate.countDown()
+            assertFalse(awaitReal(done))
+        }
+
+        sendAndThen {}
+        assertEquals(PlaceFeedError.NOT_POSTED, manager.error.value)
+        sendAndThen { manager.openPlace("s0", isLiveDerived = false) }
+        assertNull(manager.error.value)
+    }
+
+    @Test
     fun deletingOneOfTwoReactionEventsKeepsTheReactionShown() = runTest {
         val dispatcher = UnconfinedTestDispatcher(testScheduler)
         val harness = Harness(backgroundScope, dispatcher, includeNeighbors = false)
@@ -1225,7 +1290,7 @@ class PlaceFeedManagerTest {
         )
         assertFalse(awaitReal(failedPostDone))
         assertTrue(manager.posts.value.isEmpty())
-        assertEquals("Failed to send post", manager.errorMessage.value)
+        assertEquals(PlaceFeedError.NOT_POSTED, manager.error.value)
 
         // 2. Seed a post via successful mesh handoff, then fail reaction add/retract and post delete.
         harness.meshUplinkSucceeds = true
@@ -1248,7 +1313,7 @@ class PlaceFeedManagerTest {
         // Failed reaction add does not apply locally.
         harness.meshUplinkSucceeds = false
         manager.toggleReaction("🔥", seededPost)
-        awaitCondition { manager.errorMessage.value == "Failed to update reaction" }
+        awaitCondition { manager.error.value == PlaceFeedError.REACTION_FAILED }
         assertTrue(manager.reactionsForPost(seededPost.id).isEmpty())
 
         // Succeed adding reaction, then fail retracting it -> reaction remains shown.
@@ -1262,7 +1327,7 @@ class PlaceFeedManagerTest {
 
         // Failed post deletion keeps the post locally.
         manager.deletePost(seededPost)
-        awaitCondition { manager.errorMessage.value == "Failed to delete post" }
+        awaitCondition { manager.error.value == PlaceFeedError.NOT_DELETED }
         assertEquals(1, manager.posts.value.size)
     }
 

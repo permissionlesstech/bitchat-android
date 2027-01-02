@@ -10,11 +10,17 @@ import android.util.Log
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.BitchatMessageType
 import com.bitchat.android.model.DeliveryStatus
+import com.bitchat.android.model.MessageAuthor
+import com.bitchat.android.model.MessageReactionCodec
 import com.bitchat.android.model.canBecome
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -28,8 +34,33 @@ import java.util.Date
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 
+/** Messages whose content is the path of a file. */
+internal val MEDIA_MESSAGE_TYPES = setOf(
+    BitchatMessageType.Audio,
+    BitchatMessageType.Image,
+    BitchatMessageType.File,
+    BitchatMessageType.Video
+)
+
+internal class AttachmentCandidate(val pathHash: ByteArray, val canonicalPath: String)
+
+internal inline fun <T> SQLiteDatabase.inTransaction(block: SQLiteDatabase.() -> T): T {
+    beginTransaction()
+    return try {
+        val result = block()
+        setTransactionSuccessful()
+        result
+    } finally {
+        endTransaction()
+    }
+}
+
+/** What the overview of a chat lists as shared. Voice notes are speech, not something to look up. */
+internal val SHARED_MEDIA_TYPES =
+    setOf(BitchatMessageType.Image, BitchatMessageType.Video, BitchatMessageType.File)
+
 /**
- * Process-wide, serialized persistence for private conversations.
+ * Process-wide, serialized persistence for private conversations and the public mesh chat.
  *
  * Android's SQLite database is deliberately kept behind this small repository instead of leaking
  * cursors or database threading into the mesh and UI layers. Every mutation is queued on one
@@ -44,10 +75,12 @@ class ConversationRepository constructor(
         }
         .asCoroutineDispatcher(),
     databaseName: String = ConversationDatabase.DEFAULT_DATABASE_NAME,
-    storageCipher: ConversationStorageCipher = AndroidConversationStorageCipher()
+    storageCipher: ConversationStorageCipher = AndroidConversationStorageCipher(),
+    private val now: () -> Long = System::currentTimeMillis
 ) {
     companion object {
         private const val TAG = "ConversationRepository"
+        private const val NEARBY_EXPIRY_CHECK_MS = 15 * 60 * 1000L
 
         @Volatile
         private var instance: ConversationRepository? = null
@@ -70,9 +103,30 @@ class ConversationRepository constructor(
     )
     private val scope = CoroutineScope(SupervisorJob() + dispatcher)
     private val initialized = AtomicBoolean(false)
+    private var nearbyRetentionJob: Job? = null
+    private var isNearbyComplete = false
+
+    /** Exists while something the user removed from the public chat may still be stored. */
+    private val unfinishedRemoval = File(applicationContext.noBackupFilesDir, "$databaseName.nearby-removal")
     private val _storeState =
         MutableStateFlow<ConversationStoreState>(ConversationStoreState.Loading)
     val storeState: StateFlow<ConversationStoreState> = _storeState.asStateFlow()
+
+    /**
+     * Called on the writer with every unread message by conversation, after each write that may have
+     * changed them. In the order of the writes, so the last call is always right.
+     */
+    @Volatile
+    internal var onUnreadChanged: ((Map<String, Set<String>>) -> Unit)? = null
+
+    private fun publishUnread() {
+        val listener = onUnreadChanged ?: return
+        try {
+            listener(database.loadUnreadMessageIDs())
+        } catch (error: Exception) {
+            Log.e(TAG, "Unable to read unread messages: ${error.message}")
+        }
+    }
 
     fun initialize(onLoaded: (PersistedConversationSnapshot) -> Unit) {
         if (!initialized.compareAndSet(false, true)) return
@@ -103,6 +157,7 @@ class ConversationRepository constructor(
                     database.failInterruptedTransfers()
                 }
                 onLoaded(database.loadInitialSnapshot())
+                publishUnread()
                 _storeState.value = ConversationStoreState.Ready
             } catch (error: Exception) {
                 Log.e(TAG, "Unable to restore private conversations", error)
@@ -134,25 +189,25 @@ class ConversationRepository constructor(
         }
     }
 
+    /** The photos, videos and files of a conversation in arrival order, without reading its other messages. */
+    suspend fun loadPhotosAndFiles(conversationID: String): List<BitchatMessage> =
+        withContext(dispatcher) {
+            try {
+                database.loadPhotosAndFiles(conversationID)
+            } catch (error: Exception) {
+                Log.e(TAG, "Unable to load photos and files: ${error.message}")
+                emptyList()
+            }
+        }
+
+    /** Queued at the call, not when awaited. Returns whether the message was not stored before. */
     fun upsertMessage(
         conversationID: String,
         aliases: Set<String>,
         displayName: String?,
         message: BitchatMessage,
         isRead: Boolean
-    ) {
-        scope.launch {
-            upsertMessageLocked(conversationID, aliases, displayName, message, isRead)
-        }
-    }
-
-    suspend fun upsertMessageAndWait(
-        conversationID: String,
-        aliases: Set<String>,
-        displayName: String?,
-        message: BitchatMessage,
-        isRead: Boolean
-    ): Boolean = withContext(dispatcher) {
+    ): Deferred<Boolean> = scope.async {
         upsertMessageLocked(conversationID, aliases, displayName, message, isRead)
     }
 
@@ -171,6 +226,7 @@ class ConversationRepository constructor(
             isRead = isRead
         )
         deleteStoredMedia(result.orphanedMediaPaths)
+        publishUnread()
         _storeState.value = ConversationStoreState.Ready
         result.inserted
     } catch (error: Exception) {
@@ -191,11 +247,32 @@ class ConversationRepository constructor(
         }
     }
 
-    suspend fun replaceMessageContentAndWait(messageID: String, content: String): Boolean =
+    /** [replaceMessageContentAndWait], queued behind the writes already under way. */
+    fun replaceMessageContent(
+        expected: BitchatMessage,
+        content: String,
+        conversationID: String? = null,
+        aliases: Set<String> = emptySet()
+    ) {
+        scope.launch { replaceMessageContentAndWait(expected, content, conversationID, aliases) }
+    }
+
+    suspend fun replaceMessageContentAndWait(
+        expected: BitchatMessage,
+        content: String,
+        conversationID: String? = null,
+        aliases: Set<String> = emptySet()
+    ): Boolean =
         withContext(dispatcher) {
             try {
-                val result = database.replaceMessageContent(messageID, content)
+                val result = database.replaceMessageContent(
+                    expected = expected,
+                    content = content,
+                    conversationID = conversationID,
+                    aliases = aliases
+                )
                 deleteStoredMedia(result.orphanedMediaPaths)
+                publishUnread()
                 result.replaced
             } catch (error: Exception) {
                 Log.e(TAG, "Unable to persist message content: ${error.message}")
@@ -203,31 +280,23 @@ class ConversationRepository constructor(
             }
         }
 
-    fun markRead(messageID: String) {
-        scope.launch {
-            try {
-                database.markRead(messageID)
-            } catch (error: Exception) {
-                Log.e(TAG, "Unable to persist local read state: ${error.message}")
-            }
-        }
-    }
-
-    internal suspend fun setConversationReadAndWait(
+    /** Queued at the call, not when awaited. Returns whether the change is stored. */
+    fun setConversationRead(
         conversationID: String,
-        isRead: Boolean
-    ): ConversationReadResult = withContext(dispatcher) {
+        aliases: Set<String>,
+        isRead: Boolean,
+        notShownMessageIDs: Set<String> = emptySet()
+    ): Deferred<Boolean> = scope.async {
         try {
-            ConversationReadResult(
-                success = true,
-                affectedMessageID = database.setConversationRead(conversationID, isRead)
-            )
+            database.setConversationRead(conversationID, aliases, isRead, notShownMessageIDs)
+            publishUnread()
+            true
         } catch (error: Exception) {
             Log.e(TAG, "Unable to update conversation read state", error)
             _storeState.value = ConversationStoreState.Error(
                 error.message ?: "Unable to update conversation"
             )
-            ConversationReadResult(success = false)
+            false
         }
     }
 
@@ -235,6 +304,7 @@ class ConversationRepository constructor(
         scope.launch {
             try {
                 database.mergeAliases(targetConversationID, aliases)
+                publishUnread()
             } catch (error: Exception) {
                 Log.e(TAG, "Unable to merge conversation aliases: ${error.message}")
             }
@@ -249,6 +319,7 @@ class ConversationRepository constructor(
         scope.launch {
             try {
                 database.updateConversationIdentity(conversationID, aliases, displayName)
+                publishUnread()
             } catch (error: Exception) {
                 Log.e(TAG, "Unable to persist conversation identity: ${error.message}")
             }
@@ -311,6 +382,7 @@ class ConversationRepository constructor(
                     readMessageIDs
                 )
             )
+            publishUnread()
             _storeState.value = ConversationStoreState.Ready
             true
         } catch (error: Exception) {
@@ -328,6 +400,7 @@ class ConversationRepository constructor(
         pendingDeletionID: String? = null
     ): Boolean = try {
         deleteStoredMedia(database.deleteConversation(conversationID, aliases, pendingDeletionID))
+        publishUnread()
         _storeState.value = ConversationStoreState.Ready
         true
     } catch (error: Exception) {
@@ -353,6 +426,7 @@ class ConversationRepository constructor(
                     oldMessageID, conversationID, aliases, displayName, message, isRead
                 )
                 deleteStoredMedia(result.orphanedMediaPaths)
+                publishUnread()
                 _storeState.value = ConversationStoreState.Ready
             } catch (error: Exception) {
                 Log.e(TAG, "Unable to replace private message", error)
@@ -367,6 +441,7 @@ class ConversationRepository constructor(
         scope.launch {
             try {
                 deleteStoredMedia(database.deleteMessage(messageID))
+                publishUnread()
             } catch (error: Exception) {
                 Log.e(TAG, "Unable to delete private message: ${error.message}")
             }
@@ -382,6 +457,7 @@ class ConversationRepository constructor(
     suspend fun clearAllAndWait(): Boolean = withContext(dispatcher) {
         try {
             database.clearAll()
+            unfinishedRemoval.delete()
             _storeState.value = ConversationStoreState.Ready
             true
         } catch (error: Exception) {
@@ -394,6 +470,105 @@ class ConversationRepository constructor(
         }
     }
 
+    // MARK: - Public mesh chat
+
+    /** Reads the stored public chat. Always calls [onLoaded], with nothing if it cannot be read. */
+    fun loadNearby(onLoaded: (NearbySnapshot) -> Unit) {
+        scope.launch {
+            var snapshot = NearbySnapshot(emptyList(), emptySet(), isComplete = false)
+            changeNearby("load") {
+                if (unfinishedRemoval.exists()) {
+                    deleteStoredMedia(clear(emptySet(), now()).orphanedMediaPaths)
+                    unfinishedRemoval.delete()
+                }
+                val (loaded, change) = load(now())
+                snapshot = loaded
+                change
+            }
+            isNearbyComplete = snapshot.isComplete
+            onLoaded(snapshot)
+            keepNearbyRetention()
+        }
+    }
+
+    /** Keeps the place in the order of arrival for a stream that is stored once it ended. */
+    fun reserveNearby(messageID: String) {
+        scope.launch {
+            changeNearby("reserve") {
+                reserve(messageID)
+                NearbyChange()
+            }
+        }
+    }
+
+    /** [onEvicted] names messages whose files had to go to make room for this one. */
+    fun recordNearby(message: BitchatMessage, onEvicted: (Set<String>) -> Unit) {
+        scope.launch {
+            val change = changeNearby("save") { record(message, now()) }
+            change?.evictedMessageIDs?.takeIf { it.isNotEmpty() }?.let(onEvicted)
+        }
+    }
+
+    /** Removes messages and their files. [forgottenKeys] stay hidden if a peer sends them again. */
+    fun forgetNearby(messageIDs: Set<String>, forgottenKeys: Set<String> = emptySet()) {
+        scope.launch { removeNearby { forget(messageIDs, forgottenKeys, now()) } }
+    }
+
+    fun clearNearby(forgottenKeys: Set<String>) {
+        scope.launch { removeNearby { clear(forgottenKeys, now()) } }
+    }
+
+    /**
+     * Hands the messages of the sync archive to [onImported] that the history takes over. While
+     * the history cannot be read, that is all of them, so that at least they are shown.
+     */
+    fun importNearby(messages: List<BitchatMessage>, onImported: (List<BitchatMessage>) -> Unit) {
+        scope.launch {
+            var imported = if (isNearbyComplete) emptyList() else messages
+            if (isNearbyComplete) changeNearby("import") {
+                imported = importArchived(messages, now())
+                NearbyChange()
+            }
+            if (imported.isNotEmpty()) onImported(imported)
+        }
+    }
+
+    /** Deletes the file of a message that was not let in, unless a stored one uses it as well. */
+    fun deleteUnusedMedia(message: BitchatMessage) {
+        scope.launch { changeNearby("clean up") { unusedMedia(message) } }
+    }
+
+    /** What the user removed must not return, so if it cannot be deleted the next start clears all. */
+    private inline fun removeNearby(change: NearbyHistory.() -> NearbyChange) {
+        if (changeNearby("remove", change) == null) {
+            runCatching { unfinishedRemoval.createNewFile() }
+                .onFailure { Log.e(TAG, "Unable to note a removal: ${it.message}") }
+        }
+    }
+
+    private inline fun changeNearby(
+        action: String,
+        change: NearbyHistory.() -> NearbyChange
+    ): NearbyChange? = try {
+        database.nearby.change().also { deleteStoredMedia(it.orphanedMediaPaths) }
+    } catch (error: Exception) {
+        Log.e(TAG, "Unable to $action public messages: ${error.message}")
+        null
+    }
+
+    private fun keepNearbyRetention() {
+        if (nearbyRetentionJob?.isActive == true) return
+        nearbyRetentionJob = scope.launch {
+            while (true) {
+                delay(NEARBY_EXPIRY_CHECK_MS)
+                changeNearby("expire") {
+                    expire(now())
+                    NearbyChange()
+                }
+            }
+        }
+    }
+
     private fun deleteStoredMedia(paths: Collection<String>) {
         if (paths.isEmpty()) return
         com.bitchat.android.features.file.FileUtils.deleteStoredMediaPaths(
@@ -403,6 +578,7 @@ class ConversationRepository constructor(
     }
 
     fun closeForTest() {
+        nearbyRetentionJob?.cancel()
         database.close()
     }
 }
@@ -412,11 +588,6 @@ sealed interface ConversationStoreState {
     data object Ready : ConversationStoreState
     data class Error(val message: String) : ConversationStoreState
 }
-
-internal data class ConversationReadResult(
-    val success: Boolean,
-    val affectedMessageID: String? = null
-)
 
 internal data class ConversationUpsertResult(
     val inserted: Boolean,
@@ -430,13 +601,12 @@ internal data class ConversationContentReplacement(
 
 data class PersistedConversationSnapshot(
     val chats: Map<String, List<BitchatMessage>>,
-    val readMessageIDs: Set<String>,
     val arrivalOrder: List<String>,
     val deletedMessageIDs: Set<String>,
     val displayNames: Map<String, String> = emptyMap(),
-    val unreadCounts: Map<String, Int> = emptyMap(),
     val receivedAtByMessageID: Map<String, Long> = emptyMap(),
-    val arrivalSequenceByMessageID: Map<String, Long> = emptyMap()
+    val arrivalSequenceByMessageID: Map<String, Long> = emptyMap(),
+    val storedMessageIDs: Set<String> = emptySet()
 )
 
 /**
@@ -465,7 +635,7 @@ internal class ConversationDatabase(
         const val MAX_MEDIA_BYTES = 256L * 1024L * 1024L
 
         internal const val DEFAULT_DATABASE_NAME = "private_conversations.db"
-        internal const val DATABASE_VERSION = 5
+        internal const val DATABASE_VERSION = 6
         private const val PRUNE_INTERVAL = 64
         private const val PARTIALLY_DELIVERED_TYPE = 6
         private const val PRUNE_BATCH_SIZE = 256
@@ -473,6 +643,9 @@ internal class ConversationDatabase(
 
     private val applicationContext = context.applicationContext
     private var writesSinceGlobalPrune = 0
+
+    /** The public chat keeps its own tables, so what strangers send cannot push out a private message. */
+    val nearby = NearbyHistory(this, storageCipher, maxMediaBytes)
 
     init {
         setWriteAheadLoggingEnabled(true)
@@ -583,6 +756,7 @@ internal class ConversationDatabase(
                 "ON deleted_private_messages(deleted_at)"
         )
         createPendingMediaDeletionsTable(db)
+        nearby.createTables(db)
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
@@ -621,6 +795,11 @@ internal class ConversationDatabase(
         if (version == 4) {
             createPendingMediaDeletionsTable(db)
             version = 5
+        }
+        if (version == 5) {
+            nearby.createTables(db)
+            nearby.rememberUpgrade(db, System.currentTimeMillis())
+            version = 6
         }
         check(version == newVersion) {
             "Missing conversation database migration from $version to $newVersion"
@@ -744,7 +923,7 @@ internal class ConversationDatabase(
             selectionArgs = null,
             orderBy = "arrival_sequence ASC",
             displayNameConversationID = null
-        )
+        ).copy(storedMessageIDs = loadStoredMessageIDs())
     }
 
     fun loadConversation(conversationID: String): PersistedConversationSnapshot {
@@ -757,6 +936,22 @@ internal class ConversationDatabase(
         )
     }
 
+    fun loadPhotosAndFiles(conversationID: String): List<BitchatMessage> =
+        readableDatabase.query(
+            "private_messages",
+            MESSAGE_COLUMNS,
+            "conversation_id = ? COLLATE NOCASE AND message_type IN (${SHARED_MEDIA_TYPES.joinToString { "?" }})",
+            arrayOf(
+                resolveStoredConversationLocked(readableDatabase, conversationID),
+                *SHARED_MEDIA_TYPES.map { it.ordinal.toString() }.toTypedArray()
+            ),
+            null,
+            null,
+            "arrival_sequence ASC"
+        ).use { cursor ->
+            buildList { while (cursor.moveToNext()) add(cursor.toMessage()) }
+        }
+
     private fun loadMessages(
         selection: String?,
         selectionArgs: Array<String>?,
@@ -764,7 +959,6 @@ internal class ConversationDatabase(
         displayNameConversationID: String?
     ): PersistedConversationSnapshot {
         val chats = linkedMapOf<String, MutableList<BitchatMessage>>()
-        val readIDs = linkedSetOf<String>()
         val arrivalOrder = mutableListOf<String>()
         val receivedAtByMessageID = linkedMapOf<String, Long>()
         val arrivalSequenceByMessageID = linkedMapOf<String, Long>()
@@ -784,16 +978,13 @@ internal class ConversationDatabase(
                 arrivalOrder.add(message.id)
                 receivedAtByMessageID[message.id] = cursor.long("received_at")
                 arrivalSequenceByMessageID[message.id] = cursor.long("arrival_sequence")
-                if (cursor.boolean("is_read")) readIDs.add(message.id)
             }
         }
         return PersistedConversationSnapshot(
             chats = chats.mapValues { it.value.toList() },
-            readMessageIDs = readIDs,
             arrivalOrder = arrivalOrder,
             deletedMessageIDs = loadDeletedMessageIDs(),
             displayNames = loadConversationDisplayNames(displayNameConversationID),
-            unreadCounts = loadUnreadCounts(),
             receivedAtByMessageID = receivedAtByMessageID,
             arrivalSequenceByMessageID = arrivalSequenceByMessageID
         )
@@ -837,6 +1028,22 @@ internal class ConversationDatabase(
         }
     }
 
+    private fun loadStoredMessageIDs(): Set<String> {
+        readableDatabase.query(
+            "private_messages",
+            arrayOf("message_id"),
+            null,
+            null,
+            null,
+            null,
+            null
+        ).use { cursor ->
+            return buildSet {
+                while (cursor.moveToNext()) add(cursor.getString(0))
+            }
+        }
+    }
+
     private fun loadDeletedMessageIDs(): Set<String> {
         readableDatabase.query(
             "deleted_private_messages",
@@ -853,18 +1060,15 @@ internal class ConversationDatabase(
         }
     }
 
-    private fun loadUnreadCounts(): Map<String, Int> =
+    fun loadUnreadMessageIDs(): Map<String, Set<String>> =
         readableDatabase.rawQuery(
-            """
-            SELECT conversation_id, COUNT(*)
-            FROM private_messages
-            WHERE is_read = 0
-            GROUP BY conversation_id
-            """.trimIndent(),
+            "SELECT conversation_id, message_id FROM private_messages WHERE is_read = 0",
             null
         ).use { cursor ->
-            buildMap {
-                while (cursor.moveToNext()) put(cursor.getString(0), cursor.getInt(1))
+            buildMap<String, MutableSet<String>> {
+                while (cursor.moveToNext()) {
+                    getOrPut(cursor.getString(0)) { mutableSetOf() }.add(cursor.getString(1))
+                }
             }
         }
 
@@ -879,62 +1083,43 @@ internal class ConversationDatabase(
         if (normalizedID.isBlank()) {
             return ConversationUpsertResult(inserted = false, orphanedMediaPaths = emptySet())
         }
+        val normalizedAliases = normalizeAliases(normalizedID, aliases)
         val now = System.currentTimeMillis()
         val orphanedMediaPaths = linkedSetOf<String>()
         var messageInserted = false
         writableDatabase.inTransaction {
             if (isDeletedMessageLocked(this, message.id)) return@inTransaction
+            val existing = findExistingMessageLocked(this, message.id)
+            if (existing != null && !isSameConversationLocked(this, existing.conversationID, normalizedAliases)) {
+                return@inTransaction
+            }
             mergeAliasesLocked(
                 db = this,
                 targetConversationID = normalizedID,
-                aliases = aliases + normalizedID,
+                aliases = normalizedAliases,
                 displayName = displayName,
                 now = now
             )
-            val values = message.toContentValues(normalizedID, isRead)
-            val inserted = insertWithOnConflict(
-                "private_messages",
-                null,
-                values,
-                SQLiteDatabase.CONFLICT_IGNORE
-            )
-            messageInserted = inserted != -1L
-            if (inserted != -1L) {
-                registerAttachmentLocked(this, message)
-            }
-            if (inserted == -1L) {
-                val existingConversation = rawQuery(
-                    "SELECT conversation_id, is_read FROM private_messages WHERE message_id = ?",
-                    arrayOf(message.id)
-                ).use { cursor ->
-                    if (cursor.moveToFirst()) {
-                        cursor.string("conversation_id") to cursor.boolean("is_read")
-                    } else {
-                        null
-                    }
-                }
-                if (existingConversation != null) {
-                    val canonicalExisting = resolveStoredConversationLocked(
-                        this,
-                        existingConversation.first
+            if (existing != null) {
+                if (isRead && !existing.isRead) {
+                    update(
+                        "private_messages",
+                        ContentValues().apply { put("is_read", 1) },
+                        "message_id = ?",
+                        arrayOf(message.id)
                     )
-                    if (!canonicalExisting.equals(normalizedID, ignoreCase = true)) {
-                        mergeAliasesLocked(
-                            db = this,
-                            targetConversationID = normalizedID,
-                            aliases = aliases + canonicalExisting,
-                            displayName = displayName,
-                            now = now
-                        )
-                    }
-                    if (isRead && !existingConversation.second) {
-                        update(
-                            "private_messages",
-                            ContentValues().apply { put("is_read", 1) },
-                            "message_id = ?",
-                            arrayOf(message.id)
-                        )
-                    }
+                }
+            } else {
+                val values = message.toContentValues(normalizedID, isRead)
+                val inserted = insertWithOnConflict(
+                    "private_messages",
+                    null,
+                    values,
+                    SQLiteDatabase.CONFLICT_IGNORE
+                )
+                messageInserted = inserted != -1L
+                if (inserted != -1L) {
+                    registerAttachmentLocked(this, message)
                 }
             }
             updateConversationMetadataLocked(this, normalizedID, displayName, now)
@@ -985,23 +1170,47 @@ internal class ConversationDatabase(
      * bytes no insert accounted for, so the retention limits are enforced right away.
      * `replaced` is false if the message does not exist (any more).
      */
-    fun replaceMessageContent(messageID: String, content: String): ConversationContentReplacement {
+    fun replaceMessageContent(
+        expected: BitchatMessage,
+        content: String,
+        conversationID: String? = null,
+        aliases: Set<String> = emptySet()
+    ): ConversationContentReplacement {
+        val normalizedID = conversationID?.trim()?.takeIf(String::isNotBlank)
+        val normalizedAliases = normalizedID?.let { normalizeAliases(it, aliases) }
         val replaced = writableDatabase.inTransaction {
             val current = rawQuery(
                 "SELECT ${MESSAGE_COLUMNS.joinToString(",")} " +
                     "FROM private_messages WHERE message_id = ?",
-                arrayOf(messageID)
+                arrayOf(expected.id)
             ).use { cursor ->
-                if (cursor.moveToFirst()) cursor.toMessage() else null
+                if (cursor.moveToFirst()) {
+                    cursor.string("conversation_id") to cursor.toMessage()
+                } else {
+                    null
+                }
             } ?: return@inTransaction false
-            val replacement = current.copy(content = content)
+            val (storedConversationID, storedMessage) = current
+            val sameConversation = normalizedAliases != null &&
+                isSameConversationLocked(this, storedConversationID, normalizedAliases)
+            if (normalizedAliases != null && !sameConversation) {
+                return@inTransaction false
+            }
+            if (!storedMessage.matchesContentReplacementTarget(
+                    expected,
+                    allowLiveVoiceFallback = sameConversation
+                )
+            ) {
+                return@inTransaction false
+            }
+            val replacement = storedMessage.copy(content = content)
             update(
                 "private_messages",
                 ContentValues().apply {
                     put("payload_ciphertext", encryptMessagePayload(replacement))
                 },
                 "message_id = ?",
-                arrayOf(messageID)
+                arrayOf(expected.id)
             )
             registerAttachmentLocked(this, replacement)
             true
@@ -1055,51 +1264,66 @@ internal class ConversationDatabase(
         }
     }
 
-    fun markRead(messageID: String) {
-        writableDatabase.update(
-            "private_messages",
-            ContentValues().apply { put("is_read", 1) },
-            "message_id = ?",
-            arrayOf(messageID)
-        )
-    }
-
-    fun setConversationRead(conversationID: String, isRead: Boolean): String? {
-        val resolved = resolveStoredConversationLocked(writableDatabase, conversationID)
-        return writableDatabase.inTransaction {
+    /**
+     * Marks everything stored for [conversationID] and its [aliases] read except
+     * [notShownMessageIDs], or its latest incoming message unread. Without an incoming one it is the
+     * latest of any kind.
+     */
+    fun setConversationRead(
+        conversationID: String,
+        aliases: Set<String>,
+        isRead: Boolean,
+        notShownMessageIDs: Set<String> = emptySet()
+    ) {
+        writableDatabase.inTransaction {
+            val resolved = resolveStoredConversationLocked(this, conversationID)
             if (isRead) {
-                update(
-                    "private_messages",
-                    ContentValues().apply { put("is_read", 1) },
-                    "conversation_id = ? COLLATE NOCASE",
-                    arrayOf(resolved)
-                )
-                null
-            } else {
-                val latestMessageID = rawQuery(
-                    """
-                    SELECT message_id
-                    FROM private_messages
-                    WHERE conversation_id = ? COLLATE NOCASE
-                    ORDER BY arrival_sequence DESC
-                    LIMIT 1
-                    """.trimIndent(),
-                    arrayOf(resolved)
-                ).use { cursor ->
-                    if (cursor.moveToFirst()) cursor.getString(0) else null
+                val stored = aliases.mapTo(mutableSetOf(resolved)) {
+                    resolveStoredConversationLocked(this, it)
                 }
-                if (latestMessageID != null) {
+                val notShown = notShownMessageIDs.joinToString(",") { "?" }
+                stored.forEach {
                     update(
                         "private_messages",
-                        ContentValues().apply { put("is_read", 0) },
-                        "message_id = ?",
-                        arrayOf(latestMessageID)
+                        ContentValues().apply { put("is_read", 1) },
+                        "conversation_id = ? COLLATE NOCASE AND is_read = 0 " +
+                            "AND message_id NOT IN ($notShown)",
+                        arrayOf(it, *notShownMessageIDs.toTypedArray())
                     )
                 }
-                latestMessageID
+            } else {
+                val messageID = messageToMarkUnreadLocked(this, resolved) ?: return@inTransaction
+                update(
+                    "private_messages",
+                    ContentValues().apply { put("is_read", 0) },
+                    "message_id = ?",
+                    arrayOf(messageID)
+                )
             }
         }
     }
+
+    private fun messageToMarkUnreadLocked(db: SQLiteDatabase, conversationID: String): String? =
+        db.rawQuery(
+            """
+            SELECT ${MESSAGE_COLUMNS.joinToString(",")}
+            FROM private_messages
+            WHERE conversation_id = ? COLLATE NOCASE
+            ORDER BY arrival_sequence DESC
+            """.trimIndent(),
+            arrayOf(conversationID)
+        ).use { cursor ->
+            // Encrypted, so only reading a message tells who wrote it and whether it is a reaction.
+            var latestID: String? = null
+            while (cursor.moveToNext()) {
+                val message = cursor.toMessage()
+                if (message.author == MessageAuthor.Other && !MessageReactionCodec.isReaction(message)) {
+                    return message.id
+                }
+                latestID = latestID ?: message.id
+            }
+            latestID
+        }
 
     fun mergeAliases(targetConversationID: String, aliases: Set<String>) {
         if (targetConversationID.isBlank()) return
@@ -1224,7 +1448,7 @@ internal class ConversationDatabase(
         )
     }
 
-    private fun rememberPendingMediaDeletionLocked(
+    internal fun rememberPendingMediaDeletionLocked(
         db: SQLiteDatabase,
         deletionID: String,
         path: String
@@ -1248,8 +1472,9 @@ internal class ConversationDatabase(
 
     /**
      * Stores [message] in the place of [oldMessageID], keeping its arrival position, so a message
-     * that learns its shared ID does not move to the end of the conversation. Falls back to a
-     * plain upsert when the old row is gone or the new ID is already stored.
+     * that learns its shared ID does not move to the end of the conversation. It stays read if the
+     * old row was, or if [isRead] says so. Falls back to a plain upsert when the old row is gone;
+     * refuses cross-conversation ID collisions.
      */
     fun replaceMessage(
         oldMessageID: String,
@@ -1260,38 +1485,80 @@ internal class ConversationDatabase(
         isRead: Boolean
     ): ConversationUpsertResult {
         val normalizedID = conversationID.trim()
+        if (normalizedID.isBlank()) {
+            return ConversationUpsertResult(inserted = false, orphanedMediaPaths = emptySet())
+        }
+        val normalizedAliases = normalizeAliases(normalizedID, aliases)
         val replaced = writableDatabase.inTransaction {
-            if (normalizedID.isBlank() || isDeletedMessageLocked(this, message.id)) {
-                return@inTransaction null
+            if (isDeletedMessageLocked(this, message.id)) {
+                return@inTransaction ConversationUpsertResult(
+                    inserted = false,
+                    orphanedMediaPaths = emptySet()
+                )
             }
-            val sequence = rawQuery(
-                "SELECT arrival_sequence FROM private_messages WHERE message_id = ?",
-                arrayOf(oldMessageID)
-            ).use { cursor -> if (cursor.moveToFirst()) cursor.getLong(0) else null }
-                ?: return@inTransaction null
-            val newIDStored = rawQuery(
-                "SELECT 1 FROM private_messages WHERE message_id = ?",
-                arrayOf(message.id)
-            ).use { it.moveToFirst() }
-            if (newIDStored) return@inTransaction null
-
+            val existingNew = findExistingMessageLocked(this, message.id)
+            if (existingNew != null) {
+                if (!isSameConversationLocked(this, existingNew.conversationID, normalizedAliases)) {
+                    return@inTransaction ConversationUpsertResult(
+                        inserted = false,
+                        orphanedMediaPaths = emptySet()
+                    )
+                }
+                val oldRow = findExistingMessageLocked(this, oldMessageID)
+                val sameOldRow = if (
+                    oldRow != null &&
+                    isSameConversationLocked(this, oldRow.conversationID, normalizedAliases)
+                ) oldRow else null
+                val isNowRead = isRead || sameOldRow?.isRead == true
+                if (isNowRead && !existingNew.isRead) {
+                    update(
+                        "private_messages",
+                        ContentValues().apply { put("is_read", 1) },
+                        "message_id = ?",
+                        arrayOf(message.id)
+                    )
+                }
+                val orphaned = if (oldMessageID != message.id && sameOldRow != null) {
+                    val candidates = attachmentCandidatesLocked(this, listOf(oldMessageID))
+                    delete("private_messages", "message_id = ?", arrayOf(oldMessageID))
+                    unreferencedAttachmentPathsLocked(this, candidates)
+                } else {
+                    emptySet()
+                }
+                return@inTransaction ConversationUpsertResult(
+                    inserted = false,
+                    orphanedMediaPaths = orphaned
+                )
+            }
+            val oldRow = findExistingMessageLocked(this, oldMessageID) ?: return@inTransaction null
+            if (!isSameConversationLocked(this, oldRow.conversationID, normalizedAliases)) {
+                return@inTransaction ConversationUpsertResult(
+                    inserted = false,
+                    orphanedMediaPaths = emptySet()
+                )
+            }
+            val isNowRead = isRead || oldRow.isRead
+            val now = System.currentTimeMillis()
+            mergeAliasesLocked(
+                db = this,
+                targetConversationID = normalizedID,
+                aliases = normalizedAliases,
+                displayName = displayName,
+                now = now
+            )
             val attachmentCandidates = attachmentCandidatesLocked(this, listOf(oldMessageID))
             delete("private_messages", "message_id = ?", arrayOf(oldMessageID))
-            val values = message.toContentValues(normalizedID, isRead)
-                .apply { put("arrival_sequence", sequence) }
+            val values = message.toContentValues(normalizedID, isNowRead)
+                .apply { put("arrival_sequence", oldRow.arrivalSequence) }
             insertOrThrow("private_messages", null, values)
             registerAttachmentLocked(this, message)
+            updateConversationMetadataLocked(this, normalizedID, displayName, now)
             ConversationUpsertResult(
                 inserted = true,
                 orphanedMediaPaths = unreferencedAttachmentPathsLocked(this, attachmentCandidates)
             )
         }
-        return replaced
-            ?: upsertMessage(normalizedID, aliases, displayName, message, isRead).let { result ->
-                result.copy(
-                    orphanedMediaPaths = result.orphanedMediaPaths + deleteMessage(oldMessageID)
-                )
-            }
+        return replaced ?: upsertMessage(normalizedID, aliases, displayName, message, isRead)
     }
 
     fun deleteMessage(messageID: String): Set<String> =
@@ -1370,6 +1637,7 @@ internal class ConversationDatabase(
             delete("private_messages", null, null)
             delete("conversations", null, null)
             delete("deleted_private_messages", null, null)
+            nearby.deleteAllLocked(this)
             execSQL("DELETE FROM sqlite_sequence WHERE name = 'private_messages'")
         }
         writableDatabase.rawQuery("PRAGMA wal_checkpoint(TRUNCATE)", null).use { }
@@ -1780,7 +2048,7 @@ internal class ConversationDatabase(
      * The candidates no message uses. A file an undo may still need is left out as well:
      * [pendingMediaDeletions] returns it later. What [ignoredDeletionID] kept does not count.
      */
-    private fun unreferencedAttachmentPathsLocked(
+    internal fun unreferencedAttachmentPathsLocked(
         db: SQLiteDatabase,
         candidates: Collection<AttachmentCandidate>,
         ignoredDeletionID: String? = null
@@ -1797,9 +2065,10 @@ internal class ConversationDatabase(
         ignoredDeletionID: String? = null
     ): Boolean {
         val hash = pathHash.toHex().uppercase()
-        val args = mutableListOf(hash)
+        val args = mutableListOf(hash, hash)
         val sql = StringBuilder(
-            "SELECT (SELECT COUNT(*) FROM message_attachments WHERE hex(path_hash) = ?)"
+            "SELECT (SELECT COUNT(*) FROM message_attachments WHERE hex(path_hash) = ?)" +
+                " + (SELECT COUNT(*) FROM nearby_messages WHERE hex(path_hash) = ?)"
         )
         if (countPending) {
             sql.append(" + (SELECT COUNT(*) FROM pending_media_deletions WHERE hex(path_hash) = ?")
@@ -1816,12 +2085,18 @@ internal class ConversationDatabase(
         }
     }
 
-    private fun appOwnedCanonicalPath(value: String): String? {
-        val file = runCatching { File(value.trim()).canonicalFile }.getOrNull() ?: return null
-        val roots = listOf(applicationContext.filesDir, applicationContext.cacheDir)
+    private fun appOwnedRoots(): List<File> =
+        listOf(applicationContext.filesDir, applicationContext.cacheDir)
             .mapNotNull { runCatching { it.canonicalFile }.getOrNull() }
+
+    /** The canonical paths of all files of the app. Only for what cannot be found otherwise. */
+    internal fun appOwnedFiles(): List<String> =
+        appOwnedRoots().flatMap { root -> root.walkTopDown().filter(File::isFile).map(File::getPath) }
+
+    internal fun appOwnedCanonicalPath(value: String): String? {
+        val file = runCatching { File(value.trim()).canonicalFile }.getOrNull() ?: return null
         return file.path.takeIf { path ->
-            roots.any { root ->
+            appOwnedRoots().any { root ->
                 path == root.path || path.startsWith(root.path + File.separator)
             }
         }
@@ -1835,21 +2110,53 @@ internal class ConversationDatabase(
 
     private fun ByteArray.toHex(): String = joinToString("") { "%02x".format(it) }
 
+    private data class ExistingMessageRow(
+        val conversationID: String,
+        val arrivalSequence: Long,
+        val isRead: Boolean
+    )
+
+    private fun findExistingMessageLocked(
+        db: SQLiteDatabase,
+        messageID: String
+    ): ExistingMessageRow? = db.rawQuery(
+        "SELECT conversation_id, arrival_sequence, is_read FROM private_messages WHERE message_id = ?",
+        arrayOf(messageID)
+    ).use { cursor ->
+        if (cursor.moveToFirst()) {
+            ExistingMessageRow(
+                conversationID = cursor.string("conversation_id"),
+                arrivalSequence = cursor.long("arrival_sequence"),
+                isRead = cursor.boolean("is_read")
+            )
+        } else {
+            null
+        }
+    }
+
+    private fun normalizeAliases(conversationID: String, aliases: Set<String>): Set<String> =
+        (aliases + conversationID)
+            .map(String::trim)
+            .filter(String::isNotBlank)
+            .toSet()
+
+    private fun isSameConversationLocked(
+        db: SQLiteDatabase,
+        existingConversationID: String,
+        normalizedAliases: Set<String>
+    ): Boolean {
+        val canonicalExisting = resolveStoredConversationLocked(db, existingConversationID)
+        return normalizedAliases.any { alias ->
+            alias.equals(canonicalExisting, ignoreCase = true) ||
+                resolveStoredConversationLocked(db, alias)
+                    .equals(canonicalExisting, ignoreCase = true)
+        }
+    }
+
     private data class ConversationStorageStats(
         val messageCount: Long,
         val payloadBytes: Long,
         val mediaBytes: Long
-    )
-
-    private data class AttachmentCandidate(
-        val pathHash: ByteArray,
-        val canonicalPath: String
-    )
-
-    private val MEDIA_MESSAGE_TYPES = setOf(
-        BitchatMessageType.Audio,
-        BitchatMessageType.Image,
-        BitchatMessageType.File
     )
 
     private fun pruneCandidatesLocked(
@@ -1943,17 +2250,6 @@ internal class ConversationDatabase(
             cursor.getLong(0)
         }
 
-    private inline fun <T> SQLiteDatabase.inTransaction(block: SQLiteDatabase.() -> T): T {
-        beginTransaction()
-        return try {
-            val result = block()
-            setTransactionSuccessful()
-            result
-        } finally {
-            endTransaction()
-        }
-    }
-
     private fun BitchatMessage.toContentValues(
         conversationID: String,
         isRead: Boolean
@@ -2037,7 +2333,7 @@ internal class ConversationDatabase(
             deliveryStatus = toDeliveryStatus(payload.deliveryText),
             senderNostrPubkey = payload.senderNostrPubkey,
             wireMessageID = payload.wireMessageID
-        )
+        ).withStoredAuthor(payload.author)
     }
 
     private fun Cursor.toLegacyMessage(): BitchatMessage = BitchatMessage(
@@ -2059,7 +2355,21 @@ internal class ConversationDatabase(
         isEncrypted = boolean("is_encrypted"),
         deliveryStatus = toDeliveryStatus(),
         senderNostrPubkey = nullableString("sender_nostr_pubkey")
-    )
+    ).withStoredAuthor(null)
+
+    /**
+     * Rows of older versions have no author. Those versions named their notices "system" and left
+     * out who the notice was for, while a message somebody sent always names its recipient.
+     */
+    private fun BitchatMessage.withStoredAuthor(stored: String?): BitchatMessage = when {
+        stored != null -> copy(
+            author = MessageAuthor.entries.firstOrNull { it.name == stored } ?: MessageAuthor.Other
+        )
+        sender == "system" && recipientNickname == null && senderNostrPubkey == null &&
+            deliveryStatus == null && type == BitchatMessageType.Message ->
+            copy(author = MessageAuthor.App)
+        else -> this
+    }
 
     private fun Cursor.toDeliveryStatus(deliveryText: String? = nullableString("delivery_text")):
         DeliveryStatus? = when (int("delivery_type")) {
@@ -2121,6 +2431,7 @@ internal class ConversationDatabase(
             putNullable("delivery_text", message.deliveryStatus.sensitiveText())
             putNullable("sender_nostr_pubkey", message.senderNostrPubkey)
             putNullable("wire_message_id", message.wireMessageID)
+            put("author", message.author.name)
         }
         return storageCipher.encrypt(
             json.toString().toByteArray(Charsets.UTF_8),
@@ -2149,7 +2460,8 @@ internal class ConversationDatabase(
             },
             deliveryText = json.optionalString("delivery_text"),
             senderNostrPubkey = json.optionalString("sender_nostr_pubkey"),
-            wireMessageID = json.optionalString("wire_message_id")
+            wireMessageID = json.optionalString("wire_message_id"),
+            author = json.optionalString("author")
         )
     }
 
@@ -2208,7 +2520,8 @@ internal class ConversationDatabase(
         val encryptedContent: ByteArray?,
         val deliveryText: String?,
         val senderNostrPubkey: String?,
-        val wireMessageID: String?
+        val wireMessageID: String?,
+        val author: String?
     )
 
     private val MESSAGE_COLUMNS = arrayOf(
@@ -2243,3 +2556,19 @@ internal class ConversationDatabase(
         it == "payload_ciphertext" || it == "received_at"
     }.toTypedArray()
 }
+
+internal fun BitchatMessage.matchesContentReplacementTarget(
+    expected: BitchatMessage,
+    allowLiveVoiceFallback: Boolean = false
+): Boolean =
+    id == expected.id &&
+        type == expected.type &&
+        sender == expected.sender &&
+        senderPeerID == expected.senderPeerID &&
+        senderNostrPubkey == expected.senderNostrPubkey &&
+        (content == expected.content ||
+            (allowLiveVoiceFallback &&
+                type == BitchatMessageType.Audio &&
+                wireMessageID != null &&
+                wireMessageID == expected.wireMessageID &&
+                File(content).name.startsWith("voice_live_")))

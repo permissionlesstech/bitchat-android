@@ -5,6 +5,7 @@ import com.bitchat.android.favorites.FavoriteControlMessage
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.BitchatMessageType
 import com.bitchat.android.model.AuthenticatedPeerState
+import com.bitchat.android.model.PeerNickname
 import com.bitchat.android.model.RoutedPacket
 import com.bitchat.android.protocol.BitchatPacket
 import com.bitchat.android.protocol.MessageType
@@ -165,7 +166,9 @@ class MessageHandler(private val myPeerID: String, private val appContext: andro
                             senderPeerID = peerID
                         )
 
-                        if (!LiveVoiceManager.getInstance(appContext).absorbFinalizedVoiceNote(message)) {
+                        if (!LiveVoiceManager.getInstance(appContext).absorbFinalizedVoiceNote(message) &&
+                            LiveVideoIngress.sink?.absorbFinalizedVideo(message) != true
+                        ) {
                             delegate?.onMessageReceived(message)
                         }
 
@@ -183,6 +186,17 @@ class MessageHandler(private val myPeerID: String, private val appContext: andro
                         payload = noisePayload.data,
                         timestampMs = packet.timestamp.toLong()
                     )
+                }
+
+                com.bitchat.android.model.NoisePayloadType.VIDEO_FRAME -> {
+                    // Without a registered player (Wear OS) the frame is accepted and dropped.
+                    return LiveVideoIngress.sink?.handleFrame(
+                        peerID = peerID,
+                        nickname = delegate?.getPeerNickname(peerID) ?: peerID,
+                        isPrivate = true,
+                        payload = noisePayload.data,
+                        timestampMs = packet.timestamp.toLong()
+                    ) ?: true
                 }
 
                 com.bitchat.android.model.NoisePayloadType.PEER_STATE -> {
@@ -446,7 +460,7 @@ class MessageHandler(private val myPeerID: String, private val appContext: andro
         }
         
         // Extract nickname and public keys from TLV data
-        val nickname = announcement.nickname
+        val nickname = PeerNickname.orAnonymous(announcement.nickname, peerID)
         val noisePublicKey = announcement.noisePublicKey
         val signingPublicKey = announcement.signingPublicKey
 
@@ -489,7 +503,7 @@ class MessageHandler(private val myPeerID: String, private val appContext: andro
                 .updateFromAnnouncement(peerID, nickname, neighborsOrNull, packet.timestamp)
         } catch (_: Exception) { }
 
-        Log.d(TAG, "Verified announce from $peerID (${announcement.nickname})")
+        Log.d(TAG, "Verified announce from $peerID ($nickname)")
         return AnnounceHandlingResult.Accepted(isFirstAnnounce)
     }
     
@@ -536,22 +550,15 @@ class MessageHandler(private val myPeerID: String, private val appContext: andro
         val packet = routed.packet
         val peerID = routed.peerID ?: "unknown"
         if (peerID == myPeerID) return false
-        val activePeer = delegate?.getPeerInfo(peerID)
-        val senderNickname = activePeer?.nickname ?: delegate?.getPeerNickname(peerID)
-        if (activePeer != null && senderNickname != null) {
-            Log.d(TAG, "Received message from $senderNickname")
-            delegate?.updatePeerNickname(peerID, senderNickname)
-        }
-        
+
         val recipientID = packet.recipientID?.takeIf { !it.contentEquals(delegate?.getBroadcastRecipient()) }
-        
+
         return if (recipientID == null) {
             // BROADCAST MESSAGE
             handleBroadcastMessage(routed)
         } else if (recipientID.toHexString() == myPeerID) {
             // PRIVATE MESSAGE FOR US
-            handlePrivateMessage(packet, peerID)
-            true
+            handlePrivateMessage(packet, peerID, delegate?.getPeerInfo(peerID))
         } else {
             true
         }
@@ -605,6 +612,37 @@ class MessageHandler(private val myPeerID: String, private val appContext: andro
         )
     }
     
+    /** Validate and ingest an ephemeral public live video packet (same rules as live voice). */
+    fun handlePublicVideoFrame(routed: RoutedPacket): Boolean {
+        val packet = routed.packet
+        val peerID = routed.peerID ?: return false
+        if (peerID == myPeerID) return true
+        val recipient = packet.recipientID
+        val isBroadcast = recipient == null || recipient.contentEquals(delegate?.getBroadcastRecipient())
+        // Media goes to everyone; a viewer's report goes to the streamer and nobody else.
+        val isFeedback = com.bitchat.android.features.video.VideoBurstPacket.isFeedback(packet.payload)
+        if (isBroadcast == isFeedback) return false
+        if (packet.timestamp > Long.MAX_VALUE.toULong()) return false
+        val ageMs = System.currentTimeMillis() - packet.timestamp.toLong()
+        if (ageMs !in -30_000L..30_000L) return false
+        val peerInfo = delegate?.getPeerInfo(peerID)
+        if (peerInfo == null || !peerInfo.isVerifiedNickname) return false
+        if (isFeedback && recipient?.toHexString() != myPeerID) {
+            // Someone else's report passing through: relay it if it is well formed, never read it.
+            return com.bitchat.android.features.video.VideoBurstPacket.decode(packet.payload) != null
+        }
+        val sink = LiveVideoIngress.sink
+            // No local player: relay only structurally valid packets.
+            ?: return com.bitchat.android.features.video.VideoBurstPacket.decode(packet.payload) != null
+        return sink.handleFrame(
+            peerID = peerID,
+            nickname = delegate?.getPeerNickname(peerID) ?: peerID,
+            isPrivate = false,
+            payload = packet.payload,
+            timestampMs = packet.timestamp.toLong()
+        )
+    }
+
     /**
      * Handle broadcast message with freshness and verification enforcement
      */
@@ -644,7 +682,9 @@ class MessageHandler(private val myPeerID: String, private val appContext: andro
                     senderPeerID = peerID,
                     timestamp = Date(packet.timestamp.toLong())
                 )
-                if (!LiveVoiceManager.getInstance(appContext).absorbFinalizedVoiceNote(message)) {
+                if (!LiveVoiceManager.getInstance(appContext).absorbFinalizedVoiceNote(message) &&
+                    LiveVideoIngress.sink?.absorbFinalizedVideo(message) != true
+                ) {
                     delegate?.onMessageReceived(message)
                 }
                 return true
@@ -679,64 +719,83 @@ class MessageHandler(private val myPeerID: String, private val appContext: andro
     }
     
     /**
-     * Handle (decrypted) private message addressed to us
+     * Handle legacy unencrypted directed private media addressed to us.
+     *
+     * Only signed, fresh `FILE_TRANSFER` (`0x22`) packets from unpinned peers are accepted during
+     * the pre-0x20 migration window. Directed `MESSAGE` (`0x02`) packets and malformed file
+     * payloads are rejected fail-closed so they cannot bypass HSTS pins or enter `#mesh`.
      */
-    private suspend fun handlePrivateMessage(packet: BitchatPacket, peerID: String) {
-        try {
-            val isFileTransfer = com.bitchat.android.protocol.MessageType.fromValue(packet.type) ==
-                com.bitchat.android.protocol.MessageType.FILE_TRANSFER
+    private suspend fun handlePrivateMessage(
+        packet: BitchatPacket,
+        peerID: String,
+        peerInfo: PeerInfo?
+    ): Boolean {
+        return try {
+            val activeDelegate = delegate ?: return false
+            val isFileTransfer = MessageType.fromValue(packet.type) == MessageType.FILE_TRANSFER
+            if (!isFileTransfer) {
+                Log.w(TAG, "Dropping unencrypted directed packet type=${packet.type} from ${peerID.take(8)}")
+                return false
+            }
+            if (packet.timestamp > Long.MAX_VALUE.toULong()) {
+                Log.w(TAG, "Dropping invalid-timestamp directed FILE_TRANSFER from ${peerID.take(8)}")
+                return false
+            }
+            val nowMs = clockMs()
+            val packetTs = packet.timestamp.toLong()
+            if (packetTs < nowMs - BroadcastPacketPolicy.SHORT_PACKET_MAX_AGE_MS ||
+                packetTs > nowMs + AnnouncementIdentityValidator.MAX_CLOCK_SKEW_MS
+            ) {
+                Log.w(TAG, "Dropping stale or future-dated directed FILE_TRANSFER from ${peerID.take(8)}")
+                return false
+            }
             val signatureIsValid = packet.signature != null &&
-                delegate?.verifySignature(packet, peerID) == true
-
-            // Migration fallback is visible to relays, so sender authenticity
-            // is mandatory. Never accept an unsigned directed raw file.
-            if (isFileTransfer && !signatureIsValid) {
+                activeDelegate.verifySignature(packet, peerID)
+            if (!signatureIsValid) {
                 Log.w(TAG, "Unsigned or invalid signed private file from $peerID")
-                return
+                return false
+            }
+            val noisePublicKey = peerInfo?.noisePublicKey
+            if (noisePublicKey == null ||
+                !com.bitchat.android.noise.NoisePeerIdentity.matchesClaimedPeerID(peerID, noisePublicKey)
+            ) {
+                Log.w(TAG, "Dropping directed FILE_TRANSFER without bound Noise key for ${peerID.take(8)}")
+                return false
+            }
+            if (activeDelegate.isPrivateMediaPinned(noisePublicKey)) {
+                Log.w(TAG, "Dropping directed raw FILE_TRANSFER from HSTS-pinned peer ${peerID.take(8)}")
+                return false
             }
 
-            // Preserve prior behavior for other directed packet types: verify
-            // a signature whenever one is present.
-            if (!isFileTransfer && packet.signature != null && !signatureIsValid) {
-                Log.w(TAG, "Invalid signature for private message from $peerID")
-                return
-            }
-
-            // Try file packet first (voice, image, etc.) and log outcome for FILE_TRANSFER
             val file = com.bitchat.android.model.BitchatFilePacket.decode(packet.payload)
-            if (file != null) {
-
-                val savedPath = com.bitchat.android.features.file.FileUtils.saveIncomingFile(appContext, file)
-                val message = BitchatMessage(
-                    id = java.util.UUID.randomUUID().toString().uppercase(),
-                    sender = delegate?.getPeerNickname(peerID) ?: "unknown",
-                    content = savedPath,
-                    type = com.bitchat.android.features.file.FileUtils.messageTypeForMime(file.mimeType),
-                    senderPeerID = peerID,
-                    timestamp = Date(packet.timestamp.toLong()),
-                    isPrivate = true,
-                    recipientNickname = delegate?.getMyNickname()
-                )
-                Log.d(TAG, "📄 Saved incoming file to $savedPath")
-                if (!LiveVoiceManager.getInstance(appContext).absorbFinalizedVoiceNote(message)) {
-                    delegate?.onMessageReceived(message)
-                }
-                return
-            } else if (isFileTransfer) {
-                Log.w(TAG, "⚠️ FILE_TRANSFER decode failed (private) from ${peerID.take(8)} payloadSize=${packet.payload.size}")
+            if (file == null) {
+                Log.w(TAG, "FILE_TRANSFER decode failed (private) from ${peerID.take(8)} payloadSize=${packet.payload.size}")
+                return false
             }
 
-            // Fallback: plain text
+            val savedPath = com.bitchat.android.features.file.FileUtils.saveIncomingFile(appContext, file)
             val message = BitchatMessage(
-                sender = delegate?.getPeerNickname(peerID) ?: "unknown",
-                content = String(packet.payload, Charsets.UTF_8),
+                id = java.util.UUID.randomUUID().toString().uppercase(),
+                sender = activeDelegate.getPeerNickname(peerID) ?: "unknown",
+                content = savedPath,
+                type = com.bitchat.android.features.file.FileUtils.messageTypeForMime(file.mimeType),
                 senderPeerID = peerID,
-                timestamp = Date(packet.timestamp.toLong())
+                timestamp = Date(packetTs),
+                isPrivate = true,
+                recipientNickname = activeDelegate.getMyNickname()
             )
-            delegate?.onMessageReceived(message)
-
+            Log.d(TAG, "Saved incoming file to $savedPath")
+            if (!LiveVoiceManager.getInstance(appContext).absorbFinalizedVoiceNote(message) &&
+                LiveVideoIngress.sink?.absorbFinalizedVideo(message) != true
+            ) {
+                activeDelegate.onMessageReceived(message)
+            }
+            true
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (e: Exception) {
             Log.e(TAG, "Failed to process private message from $peerID: ${e.message}")
+            false
         }
     }
 
@@ -811,33 +870,46 @@ class MessageHandler(private val myPeerID: String, private val appContext: andro
             val peerInfo = delegate?.getPeerInfo(fromPeerID)
             val noiseKey = peerInfo?.noisePublicKey
             if (noiseKey != null) {
-                val changed = com.bitchat.android.favorites.FavoritesPersistenceService.shared.updatePeerFavoritedUs(noiseKey, control.isFavorite)
-                if (control.npub != null) {
-                    com.bitchat.android.favorites.FavoritesPersistenceService.shared.updateNostrPublicKey(noiseKey, control.npub)
-                    com.bitchat.android.favorites.FavoritesPersistenceService.shared.updateNostrPublicKeyForPeerID(fromPeerID, control.npub)
+                val favorites = com.bitchat.android.favorites.FavoritesPersistenceService.shared
+                val validNpub = control.npub?.takeIf { candidateNpub ->
+                    val isSigned = FavoriteControlMessage.hasSignedIdentityBundle(content)
+                    if (isSigned && !FavoriteControlMessage.verifyAcceptanceBundle(content, noiseKey)) {
+                        return@takeIf false
+                    }
+                    val candidateHex = com.bitchat.android.services.ContactIdentityResolver.nostrPubkeyHex(candidateNpub)
+                        ?: return@takeIf false
+                    val existingOwner = favorites.findNoiseKey(candidateNpub)
+                    if (existingOwner != null && !existingOwner.contentEquals(noiseKey)) {
+                        return@takeIf false
+                    }
+                    // The session and the signature together prove the pair. What is stored may come
+                    // from somebody who claimed this Noise key over Nostr before we met its owner.
+                    if (isSigned) return@takeIf true
+                    val storedForPeer = favorites.findNostrPubkey(noiseKey)
+                        ?.let { com.bitchat.android.services.ContactIdentityResolver.nostrPubkeyHex(it) }
+                    storedForPeer == null || storedForPeer == candidateHex
+                }
+                // The session proves who favorited us, so that counts even if their npub does not.
+                val changed = favorites.updatePeerFavoritedUs(noiseKey, control.isFavorite)
+                if (validNpub != null) {
+                    favorites.updateNostrPublicKey(noiseKey, validNpub)
+                    favorites.updateNostrPublicKeyForPeerID(fromPeerID, validNpub)
                 }
                 // A repeated control (e.g. re-sent on reconnect) changes nothing worth announcing.
                 if (!changed) return
 
                 val rel = com.bitchat.android.favorites.FavoritesPersistenceService.shared.getFavoriteStatus(noiseKey)
-                val notice = control.notice(peerInfo.nickname, weFavoriteThem = rel?.isFavorite == true)
-                val sys = com.bitchat.android.model.BitchatMessage(
-                    sender = "system",
-                    content = notice,
-                    timestamp = java.util.Date(),
-                    isRelay = false
-                )
+                val notice = delegate?.favoriteNotice(control, peerInfo.nickname, weFavoriteThem = rel?.isFavorite == true)
+                    ?: return
+                val sys = com.bitchat.android.model.BitchatMessage.appNotice(notice)
                 delegate?.onMessageReceived(sys)
 
                 // Mirror the notice into the private conversation so it's visible while chatting
                 try {
                     val conversationID = com.bitchat.android.services.ContactDirectory
                         .canonicalConversationId(fromPeerID)
-                    val sysPrivate = com.bitchat.android.model.BitchatMessage(
-                        sender = "system",
+                    val sysPrivate = com.bitchat.android.model.BitchatMessage.appNotice(
                         content = notice,
-                        timestamp = java.util.Date(),
-                        isRelay = false,
                         isPrivate = true,
                         senderPeerID = conversationID
                     )
@@ -866,7 +938,6 @@ interface MessageHandlerDelegate {
     // Peer management
     fun addOrUpdatePeer(peerID: String, nickname: String): Boolean
     fun removePeer(peerID: String)
-    fun updatePeerNickname(peerID: String, nickname: String)
     fun getPeerNickname(peerID: String): String?
     fun getNetworkSize(): Int
     fun getMyNickname(): String?
@@ -905,6 +976,7 @@ interface MessageHandlerDelegate {
     ): com.bitchat.android.noise.NoiseDecryptionResult?
     fun verifyEd25519Signature(signature: ByteArray, data: ByteArray, publicKey: ByteArray): Boolean
     fun getAuthenticatedSigningKey(noisePublicKey: ByteArray): ByteArray? = null
+    fun isPrivateMediaPinned(noisePublicKey: ByteArray): Boolean
     
     // Noise protocol operations
     fun hasNoiseSession(peerID: String): Boolean
@@ -942,4 +1014,7 @@ interface MessageHandlerDelegate {
     ) {}
     fun onGroupMessageReceived(payload: ByteArray, timestampMs: Long) {}
     fun onPeerFavoritedUs(conversationID: String, senderNickname: String, isMutual: Boolean) {}
+    /** The chat line that says [peerName] favorited us, or no longer does. */
+    fun favoriteNotice(control: FavoriteControlMessage, peerName: String, weFavoriteThem: Boolean): String =
+        control.notice(peerName, weFavoriteThem)
 }
