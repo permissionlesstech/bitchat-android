@@ -1219,4 +1219,17 @@
     <string name="channel_share_precision_title">सटीक लोकेशन चैनल साझा करें?</string>
     <string name="channel_share_precision_message">यह चैनल छोटे क्षेत्र को कवर करता है। SMS से भेजा निमंत्रण कैरियर और दोनों हैंडसेट को दिखता है — इससे bitchat इस्तेमाल करने के अलावा उस जगह में रुचि भी ज़ाहिर होती है।</string>
     <string name="channel_share_precision_confirm">फिर भी साझा करें</string>
+    <!-- Custom Nostr relays -->
+    <string name="about_nostr_relays_title">Nostr रिले</string>
+    <string name="about_nostr_relays_desc">डिफ़ॉल्ट रिले ऐप के साथ आते हैं। अगर वे ब्लॉक या अनुपलब्ध हों तो अपने रिले जोड़ें।</string>
+    <string name="about_nostr_relays_built_in">पहले से मौजूद</string>
+    <string name="about_nostr_relays_placeholder">wss://relay.example.com</string>
+    <string name="about_nostr_relays_add_cd">रिले जोड़ें</string>
+    <string name="about_nostr_relays_remove_cd">रिले हटाएँ</string>
+    <string name="about_nostr_relays_error_malformed">यह रिले URL जैसा नहीं लगता</string>
+    <string name="about_nostr_relays_error_duplicate">यह रिले पहले से सूची में है</string>
+    <string name="about_nostr_relays_error_limit">अधिकतम %1$d कस्टम रिले</string>
+    <string name="about_nostr_relays_remove_title">यह रिले हटाएँ?</string>
+    <string name="about_nostr_relays_remove_message">%1$s अब इस डिवाइस पर इस्तेमाल नहीं होगा।</string>
+    <string name="about_nostr_relays_remove_confirm">हटाएँ</string>
 </resources>

@@ -1230,4 +1230,17 @@
     <string name="channel_share_precision_title">לשתף ערוץ מיקום מדויק?</string>
     <string name="channel_share_precision_message">הערוץ הזה מכסה אזור קטן. הזמנה ב-SMS גלויה לספק ולשני המכשירים — היא חושפת עניין במקום, לא רק שמישהו משתמש ב-bitchat.</string>
     <string name="channel_share_precision_confirm">שתף בכל זאת</string>
+    <!-- Custom Nostr relays -->
+    <string name="about_nostr_relays_title">ממסרי Nostr</string>
+    <string name="about_nostr_relays_desc">ממסרי ברירת המחדל מגיעים עם האפליקציה. הוסיפו ממסרים משלכם אם אלה חסומים או לא זמינים.</string>
+    <string name="about_nostr_relays_built_in">מובנה</string>
+    <string name="about_nostr_relays_placeholder">wss://relay.example.com</string>
+    <string name="about_nostr_relays_add_cd">הוספת ממסר</string>
+    <string name="about_nostr_relays_remove_cd">הסרת ממסר</string>
+    <string name="about_nostr_relays_error_malformed">זה לא נראה כמו כתובת ממסר</string>
+    <string name="about_nostr_relays_error_duplicate">הממסר הזה כבר ברשימה</string>
+    <string name="about_nostr_relays_error_limit">לכל היותר %1$d ממסרים מותאמים</string>
+    <string name="about_nostr_relays_remove_title">להסיר את הממסר הזה?</string>
+    <string name="about_nostr_relays_remove_message">%1$s לא ישמש יותר במכשיר הזה.</string>
+    <string name="about_nostr_relays_remove_confirm">הסרה</string>
 </resources>

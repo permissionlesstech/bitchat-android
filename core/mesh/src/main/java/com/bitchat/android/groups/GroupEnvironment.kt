@@ -80,6 +80,11 @@ interface GroupEnvironment {
     fun broadcastMessage(payload: ByteArray, recordForGossip: Boolean = true)
 
     val isNostrConnected: Boolean
+    /**
+     * Whether a relay that can confirm a group delivery to [pubkeyHex] is connected.
+     * A sender-only custom relay can still carry the event, but its OK does not count.
+     */
+    fun isNostrConfirmConnected(pubkeyHex: String): Boolean = isNostrConnected
     /** [onResult] gets true once a relay has accepted the event. */
     fun sendStateViaNostr(
         payload: ByteArray,

@@ -164,6 +164,8 @@ internal class TestPhone(private val network: TestNetwork, val person: TestPerso
     val outboxVault = MemoryVault()
     val environment = TestEnvironment(network, this)
     var isOnNostr = false
+    /** When false, a connected custom relay does not count as group confirmation. */
+    var isConfirmRelayConnected = true
     lateinit var store: GroupStore
         private set
     lateinit var outbox: GroupOutbox
@@ -327,6 +329,9 @@ internal class TestEnvironment(
     }
 
     override val isNostrConnected get() = phone.isOnNostr
+
+    override fun isNostrConfirmConnected(pubkeyHex: String): Boolean =
+        phone.isOnNostr && phone.isConfirmRelayConnected
 
     override fun sendStateViaNostr(
         payload: ByteArray,

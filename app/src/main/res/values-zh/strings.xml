@@ -1208,4 +1208,17 @@
     <string name="channel_share_precision_title">分享精确的位置频道？</string>
     <string name="channel_share_precision_message">此频道覆盖范围很小。通过短信发送的邀请对运营商和双方设备可见——它会暴露对该地点的兴趣，而不仅是有人在使用 bitchat。</string>
     <string name="channel_share_precision_confirm">仍然分享</string>
+    <!-- Custom Nostr relays -->
+    <string name="about_nostr_relays_title">Nostr 中继</string>
+    <string name="about_nostr_relays_desc">默认中继随应用提供。如果这些中继被屏蔽或无法访问，请添加你自己的中继。</string>
+    <string name="about_nostr_relays_built_in">内置</string>
+    <string name="about_nostr_relays_placeholder">wss://relay.example.com</string>
+    <string name="about_nostr_relays_add_cd">添加中继</string>
+    <string name="about_nostr_relays_remove_cd">移除中继</string>
+    <string name="about_nostr_relays_error_malformed">这看起来不像中继 URL</string>
+    <string name="about_nostr_relays_error_duplicate">该中继已在列表中</string>
+    <string name="about_nostr_relays_error_limit">最多 %1$d 个自定义中继</string>
+    <string name="about_nostr_relays_remove_title">要移除这个中继吗？</string>
+    <string name="about_nostr_relays_remove_message">%1$s 将不再在此设备上使用。</string>
+    <string name="about_nostr_relays_remove_confirm">移除</string>
 </resources>

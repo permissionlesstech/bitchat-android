@@ -1263,4 +1263,17 @@
     <string name="channel_share_precision_title">مشاركة قناة موقع دقيقة؟</string>
     <string name="channel_share_precision_message">تغطي هذه القناة منطقة صغيرة. الدعوة عبر الرسائل تظهر لمشغّل الشبكة والجهازين — وتكشف الاهتمام بذلك المكان، وليس فقط أن شخصًا يستخدم bitchat.</string>
     <string name="channel_share_precision_confirm">المشاركة على أي حال</string>
+    <!-- Custom Nostr relays -->
+    <string name="about_nostr_relays_title">مرحلات Nostr</string>
+    <string name="about_nostr_relays_desc">تأتي المرحلات الافتراضية مع التطبيق. أضف مرحلاتك إذا كانت تلك محظورة أو يتعذر الوصول إليها.</string>
+    <string name="about_nostr_relays_built_in">مدمج</string>
+    <string name="about_nostr_relays_placeholder">wss://relay.example.com</string>
+    <string name="about_nostr_relays_add_cd">إضافة مرحل</string>
+    <string name="about_nostr_relays_remove_cd">إزالة المرحل</string>
+    <string name="about_nostr_relays_error_malformed">هذا لا يبدو عنوان مرحل</string>
+    <string name="about_nostr_relays_error_duplicate">هذا المرحل موجود بالفعل في القائمة</string>
+    <string name="about_nostr_relays_error_limit">بحد أقصى %1$d مرحلات مخصصة</string>
+    <string name="about_nostr_relays_remove_title">هل تريد إزالة هذا المرحّل؟</string>
+    <string name="about_nostr_relays_remove_message">لن يُستخدم %1$s بعد الآن على هذا الجهاز.</string>
+    <string name="about_nostr_relays_remove_confirm">إزالة</string>
 </resources>

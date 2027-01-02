@@ -1219,4 +1219,17 @@
     <string name="channel_share_precision_title">Dela en precis platskanal?</string>
     <string name="channel_share_precision_message">Denna kanal täcker ett litet område. En inbjudan via sms syns för operatören och båda enheterna — den avslöjar intresse för platsen, inte bara att någon använder bitchat.</string>
     <string name="channel_share_precision_confirm">Dela ändå</string>
+    <!-- Custom Nostr relays -->
+    <string name="about_nostr_relays_title">Nostr-reläer</string>
+    <string name="about_nostr_relays_desc">Standardreläerna följer med appen. Lägg till egna om de är blockerade eller inte går att nå.</string>
+    <string name="about_nostr_relays_built_in">inbyggd</string>
+    <string name="about_nostr_relays_placeholder">wss://relay.example.com</string>
+    <string name="about_nostr_relays_add_cd">Lägg till relä</string>
+    <string name="about_nostr_relays_remove_cd">Ta bort relä</string>
+    <string name="about_nostr_relays_error_malformed">Det ser inte ut som en relä-URL</string>
+    <string name="about_nostr_relays_error_duplicate">Det reläet finns redan i listan</string>
+    <string name="about_nostr_relays_error_limit">Högst %1$d egna reläer</string>
+    <string name="about_nostr_relays_remove_title">Ta bort den här relän?</string>
+    <string name="about_nostr_relays_remove_message">%1$s kommer inte längre att användas på den här enheten.</string>
+    <string name="about_nostr_relays_remove_confirm">Ta bort</string>
 </resources>

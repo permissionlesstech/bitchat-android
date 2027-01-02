@@ -39,6 +39,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentHeight
@@ -76,6 +78,8 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -92,7 +96,9 @@ import com.bitchat.android.core.ui.component.paper.PaperDialogAction
 import com.bitchat.android.core.ui.component.paper.PaperDivider
 import com.bitchat.android.core.ui.component.paper.PaperDot
 import com.bitchat.android.core.ui.component.paper.PaperGroup
+import com.bitchat.android.core.ui.component.paper.PaperIconButton
 import com.bitchat.android.core.ui.component.paper.PaperReveal
+import com.bitchat.android.core.ui.component.paper.PaperRevealRows
 import com.bitchat.android.core.ui.component.paper.PaperRevealStyle
 import com.bitchat.android.core.ui.component.paper.PaperRow
 import com.bitchat.android.core.ui.component.paper.PaperRowIcon
@@ -111,6 +117,8 @@ import com.bitchat.android.net.TorMode
 import com.bitchat.android.net.ArtiTorManager.TorState
 import com.bitchat.android.net.TorPreferenceManager
 import com.bitchat.android.nostr.NostrProofOfWork
+import com.bitchat.android.nostr.NostrRelayManager
+import com.bitchat.android.nostr.NostrRelaySettings
 import com.bitchat.android.nostr.PoWPreferenceManager
 import com.bitchat.android.spam.SpamFilterPreferences
 import com.bitchat.android.ui.theme.BitchatMotion
@@ -301,6 +309,10 @@ internal fun AboutSheet(
 
                         item(key = "network") {
                             NetworkGroup(itemMotion(page))
+                        }
+
+                        item(key = "nostr_relays") {
+                            CustomNostrRelaysSection(itemMotion(page))
                         }
 
                         item(key = "share") {
@@ -1249,6 +1261,168 @@ private fun ApkShareExplanationDialog(
                     )
                 }
             }
+        )
+    }
+}
+
+/**
+ * Hand-added Nostr relays (parity with iOS AppInfo settings). Built-ins are
+ * listed read-only; customs can be removed. Bounded by [NostrRelaySettings.maxCustomRelays].
+ */
+@Composable
+private fun CustomNostrRelaysSection(modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val palette = LocalPaperPalette.current
+    LaunchedEffect(Unit) {
+        NostrRelaySettings.init(context)
+        NostrRelayManager.getInstance(context)
+    }
+    val customRelays by NostrRelaySettings.customRelaysFlow.collectAsState()
+    var relayInput by remember { mutableStateOf("") }
+    var relayError by remember { mutableStateOf<NostrRelaySettings.AddFailure?>(null) }
+    var relayPendingRemoval by remember { mutableStateOf<String?>(null) }
+
+    fun addRelay() {
+        when (val result = NostrRelaySettings.add(relayInput, NostrRelayManager.builtInRelayUrls)) {
+            is NostrRelaySettings.AddResult.Success -> {
+                relayInput = ""
+                relayError = null
+                NostrRelayManager.shared.syncCustomRelays()
+            }
+            is NostrRelaySettings.AddResult.Failure -> {
+                relayError = result.reason
+            }
+        }
+    }
+
+    PaperGroup(
+        modifier = modifier
+            .padding(horizontal = AboutHorizontalPadding)
+            .padding(top = PaperSpacing.Group),
+        title = stringResource(R.string.about_nostr_relays_title),
+        footer = stringResource(R.string.about_nostr_relays_desc)
+    ) {
+        NostrRelayManager.builtInRelayUrls.sorted().forEachIndexed { index, relay ->
+            if (index > 0) PaperDivider(startInset = PaperRowDividerInset)
+            PaperRow(
+                title = relay,
+                subtitle = stringResource(R.string.about_nostr_relays_built_in),
+                leading = { PaperRowIcon(icon = PaperIcons.RadioTower) }
+            )
+        }
+
+        PaperReveal(visible = customRelays.isNotEmpty()) {
+            PaperDivider(startInset = PaperRowDividerInset)
+        }
+        PaperRevealRows(
+            items = customRelays,
+            itemKey = { it },
+            dividerInset = PaperRowDividerInset
+        ) { relay ->
+            PaperRow(
+                title = relay,
+                leading = { PaperRowIcon(icon = PaperIcons.Link) },
+                trailing = {
+                    PaperIconButton(
+                        icon = PaperIcons.Trash,
+                        contentDescription = stringResource(R.string.about_nostr_relays_remove_cd),
+                        onClick = { relayPendingRemoval = relay },
+                        flat = true,
+                        tint = palette.accentRed
+                    )
+                }
+            )
+        }
+
+        PaperReveal(visible = customRelays.size < NostrRelaySettings.maxCustomRelays) {
+            Column {
+                PaperDivider(startInset = PaperRowDividerInset)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = PaperSpacing.Card, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    OutlinedTextField(
+                        value = relayInput,
+                        onValueChange = {
+                            relayInput = it
+                            relayError = null
+                        },
+                        modifier = Modifier.weight(1f),
+                        placeholder = {
+                            Text(
+                                text = stringResource(R.string.about_nostr_relays_placeholder),
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                        },
+                        singleLine = true,
+                        textStyle = MaterialTheme.typography.bodySmall,
+                        shape = PaperShapes.CardSmall,
+                        colors = paperTextFieldColors(),
+                        keyboardOptions = KeyboardOptions(
+                            keyboardType = KeyboardType.Uri,
+                            imeAction = ImeAction.Done,
+                            autoCorrectEnabled = false
+                        ),
+                        keyboardActions = KeyboardActions(onDone = { addRelay() })
+                    )
+                    PaperIconButton(
+                        icon = PaperIcons.Plus,
+                        contentDescription = stringResource(R.string.about_nostr_relays_add_cd),
+                        onClick = { addRelay() },
+                        flat = true,
+                        enabled = relayInput.trim().isNotEmpty(),
+                        tint = if (relayInput.trim().isNotEmpty()) palette.action else palette.inkFaint
+                    )
+                }
+            }
+        }
+
+        PaperReveal(relayError) { reason ->
+            val err = when (reason) {
+                NostrRelaySettings.AddFailure.Malformed ->
+                    stringResource(R.string.about_nostr_relays_error_malformed)
+                NostrRelaySettings.AddFailure.AlreadyPresent ->
+                    stringResource(R.string.about_nostr_relays_error_duplicate)
+                NostrRelaySettings.AddFailure.LimitReached ->
+                    stringResource(
+                        R.string.about_nostr_relays_error_limit,
+                        NostrRelaySettings.maxCustomRelays
+                    )
+            }
+            Text(
+                text = err,
+                style = MaterialTheme.typography.bodySmall,
+                color = palette.accentRed,
+                modifier = Modifier
+                    .padding(horizontal = PaperSpacing.Card, vertical = 8.dp)
+                    .semantics { liveRegion = LiveRegionMode.Polite }
+            )
+        }
+    }
+
+    relayPendingRemoval?.let { relay ->
+        PaperAlertDialog(
+            onDismissRequest = { relayPendingRemoval = null },
+            title = stringResource(R.string.about_nostr_relays_remove_title),
+            text = stringResource(R.string.about_nostr_relays_remove_message, relay),
+            confirm = PaperDialogAction(
+                text = stringResource(R.string.about_nostr_relays_remove_confirm),
+                onClick = {
+                    NostrRelaySettings.remove(relay)
+                    NostrRelayManager.shared.syncCustomRelays()
+                    relayError = null
+                    relayPendingRemoval = null
+                },
+                style = PaperButtonStyle.Destructive
+            ),
+            dismiss = PaperDialogAction(
+                text = stringResource(R.string.cancel),
+                onClick = { relayPendingRemoval = null },
+                style = PaperButtonStyle.Text
+            )
         )
     }
 }

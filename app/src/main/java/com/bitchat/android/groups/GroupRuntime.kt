@@ -10,6 +10,7 @@ import com.bitchat.android.nostr.NostrEvent
 import com.bitchat.android.nostr.NostrFilter
 import com.bitchat.android.nostr.NostrKind
 import com.bitchat.android.nostr.NostrRelayManager
+import com.bitchat.android.nostr.NostrRelaySettings
 import com.bitchat.android.service.MeshForegroundService
 import com.bitchat.android.service.notifications.NotificationManager
 import com.bitchat.android.services.ContactIdentityResolver
@@ -62,7 +63,11 @@ class GroupRuntime private constructor(context: Context) :
         relays.sendEventConfirmed(
             event,
             queueConnectingInboxes = false,
-            deliveryGuard = isAllowed
+            deliveryGuard = isAllowed,
+            // Crew lookup searches the built-in relays and any custom relays this device added.
+            // A custom relay's OK is not enough to drop the outbox, because another member may
+            // not have that URL and the built-in set is what every client still searches.
+            confirmRelayUrls = NostrRelayManager.defaultRelays()
         ) { isAccepted -> post { onResult(isAccepted) } }
 
     /** Opens reports away from the thread of the group state, one at a time. */
@@ -136,7 +141,8 @@ class GroupRuntime private constructor(context: Context) :
     }
 
     private val reportRelays = object : CrewReportSearch.Relays {
-        override val urls get() = NostrRelayManager.defaultRelays()
+        override val urls
+            get() = (NostrRelayManager.defaultRelays() + NostrRelaySettings.customRelays()).distinct()
 
         override fun subscribe(
             url: String,
@@ -231,16 +237,22 @@ class GroupRuntime private constructor(context: Context) :
     private fun watchRelays() {
         scope.launch {
             relays.relays
-                .map(relays::isDirectMessageRelayConnected)
+                .map { snapshot ->
+                    relays.isDirectMessageRelayConnected(snapshot) to relays.isDefaultRelayConnected(snapshot)
+                }
                 .distinctUntilChanged()
-                .collect { isConnected ->
+                .collect { (dmConnected, defaultConnected) ->
                     if (isSuspended) return@collect
-                    if (isConnected) {
+                    if (dmConnected) {
                         coordinator.flush()
                         crewFindHelper.flush()
-                        ownReports.flush()
                     } else {
                         coordinator.onRelaysDisconnected()
+                    }
+                    // Crew reports confirm only on the built-in relays. A custom
+                    // relay staying up must not hide a later default-relay recovery.
+                    if (defaultConnected) {
+                        ownReports.flush()
                     }
                 }
         }

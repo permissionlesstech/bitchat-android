@@ -1219,4 +1219,17 @@
     <string name="channel_share_precision_title">Präzisen Standort-Kanal teilen?</string>
     <string name="channel_share_precision_message">Dieser Kanal deckt ein kleines Gebiet ab. Eine Einladung per SMS ist für den Netzanbieter und beide Geräte sichtbar — sie verrät Interesse an diesem Ort, nicht nur dass jemand bitchat nutzt.</string>
     <string name="channel_share_precision_confirm">Trotzdem teilen</string>
+    <!-- Custom Nostr relays -->
+    <string name="about_nostr_relays_title">Nostr-Relays</string>
+    <string name="about_nostr_relays_desc">Die Standard-Relays sind in der App enthalten. Füge eigene hinzu, wenn diese gesperrt oder nicht erreichbar sind.</string>
+    <string name="about_nostr_relays_built_in">integriert</string>
+    <string name="about_nostr_relays_placeholder">wss://relay.example.com</string>
+    <string name="about_nostr_relays_add_cd">Relay hinzufügen</string>
+    <string name="about_nostr_relays_remove_cd">Relay entfernen</string>
+    <string name="about_nostr_relays_error_malformed">Das sieht nicht nach einer Relay-URL aus</string>
+    <string name="about_nostr_relays_error_duplicate">Dieses Relay steht schon auf der Liste</string>
+    <string name="about_nostr_relays_error_limit">Höchstens %1$d eigene Relays</string>
+    <string name="about_nostr_relays_remove_title">Dieses Relay entfernen?</string>
+    <string name="about_nostr_relays_remove_message">%1$s wird auf diesem Gerät nicht mehr verwendet.</string>
+    <string name="about_nostr_relays_remove_confirm">Entfernen</string>
 </resources>

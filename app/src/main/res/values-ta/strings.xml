@@ -1219,4 +1219,17 @@
     <string name="channel_share_precision_title">துல்லியமான இட சேனலைப் பகிரவா?</string>
     <string name="channel_share_precision_message">இந்த சேனல் சிறிய பகுதியை உள்ளடக்குகிறது. SMS அழைப்பு கேரியருக்கும் இரு சாதனங்களுக்கும் தெரியும் — bitchat பயன்படுத்துவது மட்டுமல்ல, அந்த இடத்தில் ஆர்வமும் வெளிப்படும்.</string>
     <string name="channel_share_precision_confirm">இருந்தாலும் பகிர்</string>
+    <!-- Custom Nostr relays -->
+    <string name="about_nostr_relays_title">Nostr ரிலேக்கள்</string>
+    <string name="about_nostr_relays_desc">இயல்புநிலை ரிலேக்கள் செயலியுடன் வரும். அவை தடுக்கப்பட்டாலோ அணுக முடியாவிட்டாலோ உங்களுடையதைச் சேர்க்கவும்.</string>
+    <string name="about_nostr_relays_built_in">உள்ளமைந்த</string>
+    <string name="about_nostr_relays_placeholder">wss://relay.example.com</string>
+    <string name="about_nostr_relays_add_cd">ரிலேவைச் சேர்</string>
+    <string name="about_nostr_relays_remove_cd">ரிலேவை நீக்கு</string>
+    <string name="about_nostr_relays_error_malformed">இது ரிலே URL போலத் தெரியவில்லை</string>
+    <string name="about_nostr_relays_error_duplicate">அந்த ரிலே ஏற்கனவே பட்டியலில் உள்ளது</string>
+    <string name="about_nostr_relays_error_limit">அதிகபட்சம் %1$d தனிப்பயன் ரிலேக்கள்</string>
+    <string name="about_nostr_relays_remove_title">இந்த ரிலேவை நீக்கவா?</string>
+    <string name="about_nostr_relays_remove_message">%1$s இனி இந்தச் சாதனத்தில் பயன்படுத்தப்படாது.</string>
+    <string name="about_nostr_relays_remove_confirm">நீக்கு</string>
 </resources>

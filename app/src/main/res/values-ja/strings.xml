@@ -1208,4 +1208,17 @@
     <string name="channel_share_precision_title">精密なロケーションチャンネルを共有しますか？</string>
     <string name="channel_share_precision_message">このチャンネルは狭い範囲をカバーします。SMSで送った招待は通信事業者と双方の端末に見えます — bitchatを使っていることだけでなく、その場所への関心も伝わります。</string>
     <string name="channel_share_precision_confirm">それでも共有</string>
+    <!-- Custom Nostr relays -->
+    <string name="about_nostr_relays_title">Nostrリレー</string>
+    <string name="about_nostr_relays_desc">既定のリレーはアプリに含まれています。それらが遮断または到達不能な場合は独自のリレーを追加してください。</string>
+    <string name="about_nostr_relays_built_in">標準</string>
+    <string name="about_nostr_relays_placeholder">wss://relay.example.com</string>
+    <string name="about_nostr_relays_add_cd">リレーを追加</string>
+    <string name="about_nostr_relays_remove_cd">リレーを削除</string>
+    <string name="about_nostr_relays_error_malformed">リレーのURLではないようです</string>
+    <string name="about_nostr_relays_error_duplicate">そのリレーはすでに一覧にあります</string>
+    <string name="about_nostr_relays_error_limit">カスタムリレーは最大%1$d件です</string>
+    <string name="about_nostr_relays_remove_title">このリレーを削除しますか？</string>
+    <string name="about_nostr_relays_remove_message">%1$s はこの端末では使われなくなります。</string>
+    <string name="about_nostr_relays_remove_confirm">削除</string>
 </resources>

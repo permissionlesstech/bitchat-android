@@ -1219,4 +1219,17 @@
     <string name="channel_share_precision_title">Kokapen zehatzeko kanal bat partekatu?</string>
     <string name="channel_share_precision_message">Kanal honek eremu txiki bat hartzen du. SMS bidez bidalitako gonbidapena operadorearentzat eta bi telefonoentzat ikusgai dago — leku horrekiko interesa agerian uzten du, ez bakarrik norbaitek bitchat erabiltzen duela.</string>
     <string name="channel_share_precision_confirm">Partekatu hala ere</string>
+    <!-- Custom Nostr relays -->
+    <string name="about_nostr_relays_title">Nostr erreleak</string>
+    <string name="about_nostr_relays_desc">Errele lehenetsiak aplikazioarekin datoz. Gehitu zeureak horiek blokeatuta edo eskuraezin badaude.</string>
+    <string name="about_nostr_relays_built_in">integratua</string>
+    <string name="about_nostr_relays_placeholder">wss://relay.example.com</string>
+    <string name="about_nostr_relays_add_cd">Gehitu errelea</string>
+    <string name="about_nostr_relays_remove_cd">Kendu errelea</string>
+    <string name="about_nostr_relays_error_malformed">Horrek ez dirudi errele URL bat</string>
+    <string name="about_nostr_relays_error_duplicate">Errele hori dagoeneko zerrendan dago</string>
+    <string name="about_nostr_relays_error_limit">Gehienez %1$d errele pertsonalizatu</string>
+    <string name="about_nostr_relays_remove_title">Errelebo hau kendu?</string>
+    <string name="about_nostr_relays_remove_message">%1$s ez da gehiago erabiliko gailu honetan.</string>
+    <string name="about_nostr_relays_remove_confirm">Kendu</string>
 </resources>

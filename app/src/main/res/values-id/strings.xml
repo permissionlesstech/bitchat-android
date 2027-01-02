@@ -1208,4 +1208,17 @@
     <string name="channel_share_precision_title">Bagikan kanal lokasi yang tepat?</string>
     <string name="channel_share_precision_message">Kanal ini mencakup area kecil. Undangan lewat SMS terlihat oleh operator dan kedua perangkat — itu mengungkapkan minat pada tempat itu, bukan hanya bahwa seseorang memakai bitchat.</string>
     <string name="channel_share_precision_confirm">Bagikan saja</string>
+    <!-- Custom Nostr relays -->
+    <string name="about_nostr_relays_title">Relai Nostr</string>
+    <string name="about_nostr_relays_desc">Relai bawaan sudah ada di aplikasi. Tambahkan milik Anda jika relai itu diblokir atau tidak terjangkau.</string>
+    <string name="about_nostr_relays_built_in">bawaan</string>
+    <string name="about_nostr_relays_placeholder">wss://relay.example.com</string>
+    <string name="about_nostr_relays_add_cd">Tambah relai</string>
+    <string name="about_nostr_relays_remove_cd">Hapus relai</string>
+    <string name="about_nostr_relays_error_malformed">Itu tidak terlihat seperti URL relai</string>
+    <string name="about_nostr_relays_error_duplicate">Relai itu sudah ada di daftar</string>
+    <string name="about_nostr_relays_error_limit">Paling banyak %1$d relai kustom</string>
+    <string name="about_nostr_relays_remove_title">Hapus relay ini?</string>
+    <string name="about_nostr_relays_remove_message">%1$s tidak akan digunakan lagi di perangkat ini.</string>
+    <string name="about_nostr_relays_remove_confirm">Hapus</string>
 </resources>

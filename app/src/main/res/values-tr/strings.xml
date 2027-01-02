@@ -1219,4 +1219,17 @@
     <string name="channel_share_precision_title">Hassas bir konum kanalı paylaşılsın mı?</string>
     <string name="channel_share_precision_message">Bu kanal küçük bir alanı kapsar. Sms ile gönderilen davet operatör ve her iki cihazda görünür — yalnızca birinin bitchat kullandığını değil, o yere ilgiyi de açığa çıkarır.</string>
     <string name="channel_share_precision_confirm">Yine de paylaş</string>
+    <!-- Custom Nostr relays -->
+    <string name="about_nostr_relays_title">Nostr röleleri</string>
+    <string name="about_nostr_relays_desc">Varsayılan röleler uygulamayla gelir. Bunlar engelli veya erişilemezse kendi rölelerinizi ekleyin.</string>
+    <string name="about_nostr_relays_built_in">yerleşik</string>
+    <string name="about_nostr_relays_placeholder">wss://relay.example.com</string>
+    <string name="about_nostr_relays_add_cd">Röle ekle</string>
+    <string name="about_nostr_relays_remove_cd">Röleyi kaldır</string>
+    <string name="about_nostr_relays_error_malformed">Bu bir röle URL\'si gibi görünmüyor</string>
+    <string name="about_nostr_relays_error_duplicate">Bu röle zaten listede</string>
+    <string name="about_nostr_relays_error_limit">En fazla %1$d özel röle</string>
+    <string name="about_nostr_relays_remove_title">Bu röle kaldırılsın mı?</string>
+    <string name="about_nostr_relays_remove_message">%1$s artık bu cihazda kullanılmayacak.</string>
+    <string name="about_nostr_relays_remove_confirm">Kaldır</string>
 </resources>

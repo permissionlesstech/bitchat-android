@@ -1219,4 +1219,17 @@
     <string name="channel_share_precision_title">გაზიარდეს ზუსტი ადგილის არხი?</string>
     <string name="channel_share_precision_message">ეს არხი მცირე ტერიტორიას ფარავს. SMS-ით გაგზავნილი მოწვევა ხილულია ოპერატორისთვის და ორივე მოწყობილობაზე — ის ამჟღავნებს ინტერესს ამ ადგილის მიმართ და არა მხოლოდ bitchat-ის გამოყენებას.</string>
     <string name="channel_share_precision_confirm">მაინც გაზიარება</string>
+    <!-- Custom Nostr relays -->
+    <string name="about_nostr_relays_title">Nostr რელეები</string>
+    <string name="about_nostr_relays_desc">ნაგულისხმევი რელეები აპს მოჰყვება. დაამატეთ საკუთარი, თუ ისინი დაბლოკილია ან მიუწვდომელია.</string>
+    <string name="about_nostr_relays_built_in">ჩაშენებული</string>
+    <string name="about_nostr_relays_placeholder">wss://relay.example.com</string>
+    <string name="about_nostr_relays_add_cd">რელეს დამატება</string>
+    <string name="about_nostr_relays_remove_cd">რელეს წაშლა</string>
+    <string name="about_nostr_relays_error_malformed">ეს რელეს URL-ს არ ჰგავს</string>
+    <string name="about_nostr_relays_error_duplicate">ეს რელე უკვე არის სიაში</string>
+    <string name="about_nostr_relays_error_limit">მაქსიმუმ %1$d მორგებული რელე</string>
+    <string name="about_nostr_relays_remove_title">წავშალოთ ეს რელე?</string>
+    <string name="about_nostr_relays_remove_message">%1$s ამ მოწყობილობაზე აღარ გამოიყენება.</string>
+    <string name="about_nostr_relays_remove_confirm">წაშლა</string>
 </resources>

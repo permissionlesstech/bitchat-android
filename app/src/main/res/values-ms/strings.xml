@@ -1208,4 +1208,17 @@
     <string name="channel_share_precision_title">Kongsi saluran lokasi yang tepat?</string>
     <string name="channel_share_precision_message">Saluran ini meliputi kawasan kecil. Jemputan melalui SMS kelihatan kepada operator dan kedua-dua peranti — ia mendedahkan minat terhadap tempat itu, bukan hanya bahawa seseorang menggunakan bitchat.</string>
     <string name="channel_share_precision_confirm">Kongsi juga</string>
+    <!-- Custom Nostr relays -->
+    <string name="about_nostr_relays_title">Geganti Nostr</string>
+    <string name="about_nostr_relays_desc">Geganti lalai disertakan dengan apl. Tambah milik anda jika geganti itu disekat atau tidak dapat dihubungi.</string>
+    <string name="about_nostr_relays_built_in">terbina dalam</string>
+    <string name="about_nostr_relays_placeholder">wss://relay.example.com</string>
+    <string name="about_nostr_relays_add_cd">Tambah geganti</string>
+    <string name="about_nostr_relays_remove_cd">Buang geganti</string>
+    <string name="about_nostr_relays_error_malformed">Itu tidak kelihatan seperti URL geganti</string>
+    <string name="about_nostr_relays_error_duplicate">Geganti itu sudah ada dalam senarai</string>
+    <string name="about_nostr_relays_error_limit">Paling banyak %1$d geganti tersuai</string>
+    <string name="about_nostr_relays_remove_title">Buang geganti ini?</string>
+    <string name="about_nostr_relays_remove_message">%1$s tidak akan digunakan lagi pada peranti ini.</string>
+    <string name="about_nostr_relays_remove_confirm">Buang</string>
 </resources>

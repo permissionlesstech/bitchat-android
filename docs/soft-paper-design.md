@@ -95,6 +95,12 @@ more than one screen there, not here.
 - **Your profile** holds your nickname, your QR code, Invite and add friends, the scanner and Settings. A tap on the code
   fills the screen with it on white, at full brightness, in every theme. "Erase everything" is
   the last row of Settings, in red.
+- **Nostr relays** in Settings lists the built-in relays first; those stay and cannot be removed.
+  Below them, up to eight relays added by hand. A hostname is stored as `wss://`. Plain `ws://` is
+  kept only for an `.onion` address or this device. A URL that is malformed, already on the list, or
+  over the limit shows a red line under the field and is not added. Adding connects at once;
+  removing closes that socket unless a channel still needs it. The add field leaves when eight
+  customs are on the list. "Erase everything" clears the added relays.
 - **Invite and add friends** is also in the top-bar island of Messages. "My invite" shows a signed
   multi-key QR code and link, with **Copy invite link** before **Share invite link**. "Add friend"
   scans an invite QR or takes a pasted link. As soon as there is a valid invite, scanned, pasted or

@@ -107,10 +107,15 @@ class NostrRelayManager internal constructor(
          */
         fun getInstance(context: android.content.Context): NostrRelayManager {
             shared.appContext = context.applicationContext
+            NostrRelaySettings.init(context.applicationContext)
+            shared.syncCustomRelays()
             shared.ensureNetworkCallbackRegistered()
             shared.ensureBackgroundObserverRegistered()
             return shared
         }
+
+        /** Built-in clearnet set — used when rejecting duplicate custom adds. */
+        val builtInRelayUrls: Set<String> = DEFAULT_RELAYS.toSet()
 
         // Reconnect backoff lives in RelayReconnectPolicy.
 
@@ -162,7 +167,8 @@ class NostrRelayManager internal constructor(
         var messagesReceived: Int = 0,
         var reconnectAttempts: Int = 0,
         var lastDisconnectedAt: Long? = null,
-        var nextReconnectTime: Long? = null
+        var nextReconnectTime: Long? = null,
+        var isDirectMessageRelay: Boolean = false
     )
     
     // Published state
@@ -407,6 +413,7 @@ class NostrRelayManager internal constructor(
     private val liveGeohashTokens = ConcurrentHashMap<String, Long>()
     private val liveLocationRelayTokens = ConcurrentHashMap<String, Long>()
     private val nonLiveRelayUrls = ConcurrentHashMap.newKeySet<String>()
+    private val customRelayUrls = ConcurrentHashMap.newKeySet<String>()
     private val ownerRelayLeases = ConcurrentHashMap<String, OwnerRelayLease>()
     /**
      * Bounded LRU pool for ephemeral geo-relay uplinks (e.g. peer-deposited bridge/gateway events).
@@ -491,6 +498,7 @@ class NostrRelayManager internal constructor(
         val dmExtras = synchronized(directMessageExtraRelayUrls) { directMessageExtraRelayUrls.keys.toSet() }
         val releasable = relayUrls.toSet() -
             DEFAULT_RELAYS.toSet() -
+            customRelayUrls.toSet() -
             routed -
             targeted -
             leased -
@@ -1078,7 +1086,7 @@ class NostrRelayManager internal constructor(
         try {
             relaysList.addAll(DEFAULT_RELAYS.map { Relay(it) })
             nonLiveRelayUrls.addAll(DEFAULT_RELAYS)
-            _relays.value = relaysList.map { it.copy() }
+            updateRelaysList()
             updateConnectionStatus()
             LiveLocationPrivacyGate.addRevocationListener(::revokeLiveLocationAccess)
             scope.launch {
@@ -1106,6 +1114,80 @@ class NostrRelayManager internal constructor(
             _relays.value = emptyList()
             _isConnected.value = false
         }
+    }
+
+    /**
+     * Reconcile hand-added relays against [NostrRelaySettings]. Called when the
+     * manager first gets a context and whenever the settings store changes.
+     */
+    fun syncCustomRelays() {
+        val desired = NostrRelaySettings.customRelays().toSet()
+        val previous = customRelayUrls.toSet()
+        val toAdd = desired - previous
+        val toDrop = previous - desired
+        if (toAdd.isEmpty() && toDrop.isEmpty()) return
+
+        if (toAdd.isNotEmpty()) {
+            synchronized(relaysList) {
+                toAdd.forEach { url ->
+                    if (relaysList.none { it.url == url }) {
+                        relaysList.add(Relay(url))
+                    }
+                }
+            }
+            toAdd.forEach { url ->
+                customRelayUrls.add(url)
+                nonLiveRelayUrls.add(url)
+                if (desiredConnected.get()) {
+                    scope.launch {
+                        if (desiredConnected.get() && !connections.containsKey(url)) {
+                            connectToRelay(url, null)
+                        }
+                    }
+                }
+            }
+        }
+
+        toDrop.forEach { url ->
+            customRelayUrls.remove(url)
+            val stillNeeded = url in DEFAULT_RELAYS ||
+                geohashToRelays.values.any { url in it } ||
+                synchronized(directMessageExtraRelayUrls) { url in directMessageExtraRelayUrls } ||
+                ownerRelayLeases.values.any { url in it.relayUrls } ||
+                synchronized(ephemeralUplinkRelays) { url in ephemeralUplinkRelays } ||
+                activeSubscriptions.values.any { info -> info.targetRelayUrls?.contains(url) == true }
+            // Adding a custom URL put it in nonLiveRelayUrls, which skips live-location tokens.
+            // A remaining lease or subscription is temporary, so dropping the custom must
+            // restore that gating even when the socket stays up for the lease.
+            val persistentNonLive = url in DEFAULT_RELAYS ||
+                geohashToRelays.any { (geohash, urls) ->
+                    url in urls && !liveGeohashTokens.containsKey(geohash)
+                } ||
+                synchronized(directMessageExtraRelayUrls) { url in directMessageExtraRelayUrls }
+            if (!persistentNonLive) {
+                nonLiveRelayUrls.remove(url)
+                val liveToken = liveLocationTokenHolding(url)
+                if (liveToken != null) {
+                    liveLocationRelayTokens[url] = liveToken
+                } else {
+                    liveLocationRelayTokens.remove(url)
+                }
+            }
+            if (!stillNeeded) {
+                backgroundThrottledRelays.remove(url)
+                nonLiveRelayUrls.remove(url)
+                liveLocationRelayTokens.remove(url)
+                reconnectJobs.remove(url)?.cancel()
+                connections.remove(url)?.close(1000, "Custom relay removed")
+                subscriptions.remove(url)
+                synchronized(relaysList) {
+                    relaysList.removeAll { it.url == url }
+                }
+            }
+        }
+
+        updateRelaysList()
+        updateConnectionStatus()
     }
     
     /**
@@ -1279,14 +1361,19 @@ class NostrRelayManager internal constructor(
             .distinct()
         if (validated.isEmpty()) return emptyList()
 
-        val eligibleExtras = validated
-            .filterNot { it in DEFAULT_RELAYS }
+        val inboxRelays = validated.filterNot { it in DEFAULT_RELAYS }
+        val eligibleExtras = inboxRelays
+            .filterNot { it in customRelayUrls }
             .take(MAX_DIRECT_MESSAGE_EXTRA_RELAYS)
+        // Custom URLs stay connected as user relays, but a recipient inbox still needs
+        // its own ownership entry. Otherwise removing the custom URL drops the socket
+        // while a queued delivery is waiting for that inbox to connect.
+        val ownedInboxes = inboxRelays.filter { it in customRelayUrls || it in eligibleExtras }
         val evicted = mutableListOf<String>()
         synchronized(directMessageExtraRelayUrls) {
             // put() also marks an already-held relay as most recently used.
-            eligibleExtras.forEach { directMessageExtraRelayUrls[it] = Unit }
-            val requested = eligibleExtras.toSet()
+            ownedInboxes.forEach { directMessageExtraRelayUrls[it] = Unit }
+            val requested = ownedInboxes.toSet()
             val iterator = directMessageExtraRelayUrls.keys.iterator()
             while (directMessageExtraRelayUrls.size > MAX_DIRECT_MESSAGE_EXTRA_RELAYS && iterator.hasNext()) {
                 val relayUrl = iterator.next()
@@ -1312,12 +1399,16 @@ class NostrRelayManager internal constructor(
             }
         }
 
-        return validated.filter { it in DEFAULT_RELAYS || it in eligibleExtras }
+        return validated.filter { it in DEFAULT_RELAYS || it in customRelayUrls || it in eligibleExtras }
     }
 
+    private fun configuredDirectMessageRelays(): List<String> =
+        (DEFAULT_RELAYS + customRelayUrls).distinct()
+
     /**
-     * Sends a direct-message event to [DEFAULT_RELAYS] plus any validated recipient kind-10050
-     * relay hints. Connections always traverse the existing Tor-aware WebSocket client.
+     * Sends a direct-message event to [DEFAULT_RELAYS], any user-configured custom relays, plus
+     * any validated recipient kind-10050 relay hints. Connections always traverse the existing
+     * Tor-aware WebSocket client.
      */
     fun sendEventToDirectMessageRelays(
         event: NostrEvent,
@@ -1332,7 +1423,7 @@ class NostrRelayManager internal constructor(
         } else {
             emptyList()
         }
-        val targets = (DEFAULT_RELAYS + validatedExtra).distinct()
+        val targets = (configuredDirectMessageRelays() + validatedExtra).distinct()
         sendEvent(
             event = event,
             relayUrls = targets,
@@ -1372,16 +1463,27 @@ class NostrRelayManager internal constructor(
         get() = isDirectMessageRelayConnected(relays.value)
 
     fun isDirectMessageRelayConnected(relays: List<Relay>): Boolean =
+        relays.any { it.isConnected && (it.url in DEFAULT_RELAYS || it.url in customRelayUrls) }
+
+    /** Whether a built-in relay that Crew reports confirm against is connected. */
+    fun isDefaultRelayConnected(relays: List<Relay> = this.relays.value): Boolean =
         relays.any { it.isConnected && it.url in DEFAULT_RELAYS }
 
     /**
-     * Publishes [event] to the connected default DM relays (plus any validated [extraRelayUrls])
-     * and reports whether at least one connected relay accepted it via NIP-01 `OK`.
-     * Unlike [sendEvent], nothing is queued for the default relays: the caller keeps the message
-     * and retries. When [queueConnectingInboxes] is true, requested inbox relays that are still
-     * connecting get the event queued, since the caller stops retrying once a default relay accepts
-     * it. Ephemeral payloads (such as Crew live location pins) pass `queueConnectingInboxes = false`
-     * so stale coordinates are never held in [messageQueue].
+     * Relays this account can advertise on kind 10050: the built-in set plus any
+     * public `wss://` custom relays. Onion and private URLs stay local.
+     */
+    fun advertisedDirectMessageRelays(): List<String> =
+        (DEFAULT_RELAYS + customRelayUrls.mapNotNull(NostrProtocol::normalizeRelayUrl)).distinct()
+
+    /**
+     * Publishes [event] to the connected default and custom DM relays (plus any validated
+     * [extraRelayUrls]) and reports whether at least one connected relay accepted it via NIP-01
+     * `OK`. Unlike [sendEvent], nothing is queued for the default/custom DM relays: the caller
+     * keeps the message and retries. When [queueConnectingInboxes] is true, requested inbox relays
+     * that are still connecting get the event queued, since the caller stops retrying once a DM
+     * relay accepts it. Ephemeral payloads (such as Crew live location pins) pass
+     * `queueConnectingInboxes = false` so stale coordinates are never held in [messageQueue].
      */
     fun sendEventConfirmed(
         event: NostrEvent,
@@ -1390,6 +1492,7 @@ class NostrRelayManager internal constructor(
         deliveryGuard: (() -> Boolean)? = null,
         owner: String? = null,
         ttlMs: Long? = null,
+        confirmRelayUrls: Collection<String>? = null,
         onResult: (Boolean) -> Unit
     ) {
         if (deliveryGuard?.invoke() == false) {
@@ -1401,7 +1504,8 @@ class NostrRelayManager internal constructor(
         } else {
             emptyList()
         }
-        val targetSet = (DEFAULT_RELAYS + validatedExtra).toSet()
+        val configuredRelays = configuredDirectMessageRelays()
+        val targetSet = (configuredRelays + validatedExtra).toSet()
         val sockets = relays.value
             .filter { it.isConnected && it.url in targetSet }
             .mapNotNull { relay -> connections[relay.url]?.let { relay.url to it } }
@@ -1410,10 +1514,10 @@ class NostrRelayManager internal constructor(
             return onResult(false)
         }
         val connectedUrls = sockets.mapTo(HashSet()) { it.first }
-        // An inbox relay requested just now is still connecting, and a default relay's OK ends the
+        // An inbox relay requested just now is still connecting, and a DM relay's OK ends the
         // caller's retries, so non-ephemeral events wait in the queue for that inbox to connect.
         if (queueConnectingInboxes) {
-            val connectingInboxes = validatedExtra.filter { it !in connectedUrls && it !in DEFAULT_RELAYS }
+            val connectingInboxes = validatedExtra.filter { it !in connectedUrls }
             if (connectingInboxes.isNotEmpty()) {
                 sendEvent(
                     event = event,
@@ -1424,7 +1528,23 @@ class NostrRelayManager internal constructor(
                 )
             }
         }
-        publishConfirmations.expect(event.id, connectedUrls, onResult)
+        val confirmationUrls = if (confirmRelayUrls != null) {
+            connectedUrls.intersect(confirmRelayUrls.toSet())
+        } else {
+            connectedUrls
+        }
+        if (confirmationUrls.isEmpty()) {
+            // Custom sockets may still take the event, but their OK must not clear a Crew
+            // outbox: confirmation stays on the built-in relays every member can search.
+            scope.launch {
+                sockets.forEach { (relayUrl, webSocket) ->
+                    sendToRelay(event, webSocket, relayUrl, deliveryGuard = deliveryGuard)
+                }
+            }
+            consumePendingGiftWrap(event.id)
+            return onResult(false)
+        }
+        publishConfirmations.expect(event.id, confirmationUrls, onResult)
         scope.launch {
             sockets.forEach { (relayUrl, webSocket) ->
                 if (deliveryGuard?.invoke() == false || !sendToRelay(event, webSocket, relayUrl, deliveryGuard = deliveryGuard)) {
@@ -1790,6 +1910,7 @@ class NostrRelayManager internal constructor(
     private fun forgetSessionRelays() {
         liveGeohashTokens.clear()
         liveLocationRelayTokens.clear()
+        customRelayUrls.clear()
         ownerRelayLeases.clear()
         synchronized(ephemeralUplinkRelays) {
             ephemeralUplinkRelays.values.forEach { it.idleReleaseJob?.cancel() }
@@ -2359,8 +2480,50 @@ class NostrRelayManager internal constructor(
         return true
     }
 
+    private fun isHeldForNonLiveUse(url: String): Boolean {
+        if (url in DEFAULT_RELAYS || url in customRelayUrls) return true
+        if (geohashToRelays.any { (geohash, urls) ->
+                url in urls && !liveGeohashTokens.containsKey(geohash)
+            }
+        ) {
+            return true
+        }
+        if (synchronized(directMessageExtraRelayUrls) { directMessageExtraRelayUrls.containsKey(url) }) {
+            return true
+        }
+        if (hasNonLiveLeaseFor(url)) return true
+        return activeSubscriptions.values.any { info ->
+            info.liveLocationToken == null && info.targetRelayUrls?.contains(url) == true
+        }
+    }
+
+    private fun liveLocationTokenHolding(url: String): Long? {
+        liveLocationRelayTokens[url]?.let { return it }
+        geohashToRelays.forEach { (geohash, urls) ->
+            if (url in urls) liveGeohashTokens[geohash]?.let { return it }
+        }
+        ownerRelayLeases.values.forEach { lease ->
+            if (url in lease.relayUrls) lease.liveLocationToken?.let { return it }
+        }
+        synchronized(ephemeralUplinkRelays) {
+            ephemeralUplinkRelays[url]?.liveLocationToken
+        }?.let { return it }
+        activeSubscriptions.values.forEach { info ->
+            if (info.targetRelayUrls?.contains(url) == true) {
+                info.liveLocationToken?.let { return it }
+            }
+        }
+        return null
+    }
+
     private fun updateRelaysList() {
-        _relays.value = synchronized(relaysList) { relaysList.map { it.copy() } }
+        _relays.value = synchronized(relaysList) {
+            relaysList.map { relay ->
+                relay.copy(
+                    isDirectMessageRelay = relay.url in DEFAULT_RELAYS || relay.url in customRelayUrls
+                )
+            }
+        }
     }
     
     private fun updateConnectionStatus() {
