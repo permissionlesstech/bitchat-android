@@ -317,6 +317,80 @@ class BoardStoreTest {
     }
 
     @Test
+    fun `load preserves a longer-lived startup duplicate tombstone across restarts`() {
+        val before = openStore()
+        before.offer(author.tombstone(1, deletedAtMs = NOW_MS - 5 * DAY_MS))
+        before.offer(other.tombstone(2, deletedAtMs = NOW_MS))
+        scheduler.advanceUntilIdle()
+
+        val after = openStore(awaitLoad = false)
+        val newer = author.tombstone(1, deletedAtMs = NOW_MS)
+        after.offer(newer)
+        after.offer(other.tombstone(2, deletedAtMs = NOW_MS - 5 * DAY_MS))
+        scheduler.advanceUntilIdle()
+
+        assertTrue(after.syncCandidates().any { it.payload.contentEquals(newer.encode()) })
+        nowMs += 2 * DAY_MS
+        val stillLive = author.post(1, expiresAtMs = NOW_MS + 5 * DAY_MS)
+        assertEquals(REJECTED, after.offer(stillLive))
+        assertEquals(REJECTED, openStore().offer(stillLive))
+        assertEquals(REJECTED, after.offer(other.post(2, expiresAtMs = NOW_MS + 5 * DAY_MS)))
+    }
+
+    @Test
+    fun `load keeps saved non-orphan expiry and FIFO order on startup orphan echo`() {
+        val before = openStore()
+        before.offer(other.post(100, expiresAtMs = NOW_MS + HOUR_MS))
+        before.offer(other.tombstone(100))
+        (1..BoardStore.MAX_NON_ORPHAN_TOMBSTONES_PER_AUTHOR).forEach {
+            before.offer(author.post(it))
+            before.offer(author.tombstone(it))
+        }
+        (21 until 21 + BoardStore.MAX_ORPHAN_TOMBSTONES_PER_AUTHOR).forEach { before.offer(author.tombstone(it)) }
+        scheduler.advanceUntilIdle()
+
+        val after = openStore(awaitLoad = false)
+        after.offer(other.tombstone(100))
+        after.offer(author.tombstone(1))
+        after.offer(author.post(11))
+        after.offer(author.tombstone(11))
+        scheduler.advanceUntilIdle()
+
+        assertEquals("Newer saved deletion stays ahead in FIFO", REJECTED, after.offer(author.post(2)))
+        assertEquals("Oldest echoed deletion was evicted first", ACCEPTED, after.offer(author.post(1)))
+        assertEquals("Saved orphan was not evicted", REJECTED, after.offer(author.post(21)))
+        assertEquals("Saved non-orphan still suppresses notice before expiry", REJECTED, after.offer(other.post(100, expiresAtMs = NOW_MS + HOUR_MS)))
+
+        nowMs += HOUR_MS
+        assertTrue(
+            "Saved 1-hour non-orphan expires on schedule",
+            after.syncCandidates().none { (BoardWire.decode(it.payload) as? BoardTombstone)?.isBy(other.publicKey) == true }
+        )
+    }
+
+    @Test
+    fun `load promotes saved orphan to non-orphan with post expiry and cap`() {
+        val before = openStore()
+        (1..BoardStore.MAX_NON_ORPHAN_TOMBSTONES_PER_AUTHOR).forEach {
+            before.offer(author.post(it))
+            before.offer(author.tombstone(it))
+        }
+        before.offer(author.tombstone(11))
+        scheduler.advanceUntilIdle()
+
+        val after = openStore(awaitLoad = false)
+        after.offer(author.post(11, expiresAtMs = NOW_MS + HOUR_MS))
+        after.offer(author.tombstone(11))
+        scheduler.advanceUntilIdle()
+
+        assertEquals(BoardStore.MAX_NON_ORPHAN_TOMBSTONES_PER_AUTHOR, after.syncCandidates().size)
+
+        nowMs += HOUR_MS
+        assertEquals("Promoted tombstone expires with its 1-hour post", BoardStore.MAX_NON_ORPHAN_TOMBSTONES_PER_AUTHOR - 1, after.syncCandidates().size)
+        assertEquals("Oldest saved non-orphan was evicted", ACCEPTED, after.offer(author.post(1)))
+    }
+
+    @Test
     fun `oversized raw and compressed wire payloads are rejected`() {
         val store = openStore()
         val post = author.post(1)

@@ -254,12 +254,32 @@ class BoardStore internal constructor(
             }
             for (entry in startupTombstones) {
                 if (entry.retainUntilMs <= nowMs) continue
-                if (storedTombstones.any {
-                        it.tombstone.postID.contentEquals(entry.tombstone.postID) &&
-                            it.tombstone.isBy(entry.tombstone.authorSigningKey)
+                val existingIndex = storedTombstones.indexOfFirst {
+                    it.tombstone.postID.contentEquals(entry.tombstone.postID) &&
+                        it.tombstone.isBy(entry.tombstone.authorSigningKey)
+                }
+                if (existingIndex < 0) {
+                    addTombstoneLocked(entry)
+                    continue
+                }
+                val existing = storedTombstones[existingIndex]
+                val preferred = if (entry.tombstone.deletedAtMs > existing.tombstone.deletedAtMs) entry else existing
+                when {
+                    existing.isOrphan && !entry.isOrphan -> {
+                        storedTombstones.removeAt(existingIndex)
+                        addTombstoneLocked(
+                            StoredTombstone(preferred.tombstone, preferred.packet, entry.retainUntilMs, isOrphan = false)
+                        )
                     }
-                ) continue
-                addTombstoneLocked(entry)
+                    existing.isOrphan == entry.isOrphan && entry.retainUntilMs > existing.retainUntilMs -> {
+                        storedTombstones[existingIndex] = StoredTombstone(
+                            preferred.tombstone,
+                            preferred.packet,
+                            entry.retainUntilMs,
+                            existing.isOrphan
+                        )
+                    }
+                }
             }
             changedLocked()
         }
