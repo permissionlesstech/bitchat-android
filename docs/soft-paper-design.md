@@ -80,6 +80,8 @@ more than one screen there, not here.
 - The display stays on for up to 3 minutes while the radar is in front.
 - In People, groups come first after ourselves, with unread or new ones on top. A group's disc turns
   red with a siren while someone in it asks for help.
+- Nickname entry keeps spaces and the cursor while typing, stops at 24 characters, and trims the
+  name only when it is confirmed.
 
 ## Header and profiles
 
