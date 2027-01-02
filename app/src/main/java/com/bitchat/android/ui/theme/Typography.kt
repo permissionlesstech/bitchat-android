@@ -28,16 +28,26 @@ private val JoinedScriptLanguages = setOf("ar", "fa", "ur", "pa", "hi", "ne", "b
 internal fun TextStyle.withSpacingFor(language: String): TextStyle =
     if (language in JoinedScriptLanguages) copy(letterSpacing = 0.em) else this
 
+/** The language the app is shown in, which before Android 13 need not be the process default. */
+@Volatile
+private var paperTypeLanguage: String? = null
+
 private class SpacedStyle(style: TextStyle) {
     private val spaced = style
     private val joined = style.withSpacingFor("ar")
-    fun current(): TextStyle = if (Locale.getDefault().language in JoinedScriptLanguages) joined else spaced
+    fun current(): TextStyle =
+        if ((paperTypeLanguage ?: Locale.getDefault().language) in JoinedScriptLanguages) joined else spaced
 }
 
 /**
  * Soft Paper type roles that Material's scale has no slot for.
  */
 object PaperType {
+    /** Call when the language of the screen is known; null goes back to the process default. */
+    internal fun useLanguage(language: String?) {
+        paperTypeLanguage = language
+    }
+
     /** Tiny uppercase mono caption: `09:16 · READ · 2 HOPS`, section headers, badges. */
     val monoLabel: TextStyle get() = monoLabelStyle.current()
     private val monoLabelStyle = SpacedStyle(TextStyle(
@@ -92,7 +102,7 @@ object PaperType {
  * timestamps, IDs) opt into [PaperType] explicitly.
  */
 fun paperTypography(language: String = Locale.getDefault().language) = Typography(
-    displaySmall = PaperType.display,
+    displaySmall = PaperType.display.withSpacingFor(language),
     headlineLarge = TextStyle(
         fontFamily = PaperSansFamily,
         fontWeight = FontWeight.Bold,
@@ -114,7 +124,7 @@ fun paperTypography(language: String = Locale.getDefault().language) = Typograph
         lineHeight = 26.sp,
         letterSpacing = (-0.015).em,
     ).withSpacingFor(language),
-    titleLarge = PaperType.title,
+    titleLarge = PaperType.title.withSpacingFor(language),
     titleMedium = TextStyle(
         fontFamily = PaperSansFamily,
         fontWeight = FontWeight.SemiBold,
